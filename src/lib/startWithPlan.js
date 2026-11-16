@@ -25,7 +25,11 @@
  *        currentPlanName, receipt, thinSessions, blockedCount, blockStatus }.
  *        `otherPlansCount` is how many non-archived plans the athlete has
  *        today -- every one of them is archived by the commit.
- *        `reason` on a refusal: 'no_user' | 'preflight_hold' | 'dry_run_failed'.
+ *        `reason` on a refusal: 'no_user' | 'profile_incomplete' |
+ *        'preflight_hold' | 'dry_run_failed'. 'profile_incomplete' means the
+ *        profile has no training goal (a quick-start person has given none):
+ *        retrying can never work, so the caller sends the person to coaching
+ *        setup instead of toasting a failure.
  *
  *   commitStartWithPlan(userId, userProfile)
  *     -> Promise<generateAndSavePlan result>  (ok, programmeId, partial,
@@ -50,6 +54,7 @@ import { buildChangeReceipt } from './planRationale';
 import { readActiveBlockStatus } from './planSwitch';
 import { logError } from './errorLog';
 import { profileWithOption } from './structure/adapt';
+import { missingCoachingFields } from './coachingSetup';
 
 /**
  * Read the current active plan into a comparable summary (NA-coaching-13:
@@ -88,6 +93,17 @@ export async function prepareStartWithPlan(userId, userProfile, {
   preflightDone = false,
 } = {}) {
   if (!userId) return { ok: false, reason: 'no_user', preview: null, otherPlansCount: 0 };
+
+  // B-J2-3: the generator builds nothing without a training goal
+  // (planAutoGen.buildPlanInputs), and a quick-start person has given none.
+  // Said here, before the pre-flight, as its own reason: it used to surface as
+  // 'dry_run_failed' ("Profile incomplete"), which every caller toasts as
+  // "Could not start your plan. Please try again." and a retry can never
+  // succeed. Nothing is written and no default is invented; the goal is asked
+  // by the coaching setup flow, with its own onboarding gates.
+  if (missingCoachingFields(userProfile).includes('trainingGoal')) {
+    return { ok: false, reason: 'profile_incomplete', preview: null, otherPlansCount: 0 };
+  }
 
   // CC27 (section 9.6) red-team finding 1: the pre-flight runs before the
   // generator on every generation surface. Holding leaves the athlete where

@@ -28,22 +28,31 @@
  * iconSize.md respectively -- a sub-pixel-level visual difference at most.
  * The RULE this test pins (onPrimary ink, never background) is unchanged;
  * only the literal-vs-token assertions below were re-anchored to match.
+ *
+ * B-A1 (Stage-0 quick fixes, 2026-11-16, re-pointed under AC-0.2, nothing
+ * loosened): the half-strength onPrimary ink this file used to pin measured
+ * 2.74:1 on the dark card and 2.13:1 (sub-line) and 3.79:1 (title) on the
+ * light card, under the 4.5:1 bar. The rule it pins is the same, ink is the
+ * "ink on a fill" token and never `colors.background`, now stated with the
+ * success fill's own token, `onSuccess` (near-black in dark, white in light),
+ * at full strength. The contrast itself is pinned for every palette in
+ * src/styles/__tests__/continueCardContrast.test.js.
  */
 const fs = require('fs');
 const path = require('path');
 
 const HOME = fs.readFileSync(path.resolve(__dirname, '../HomeScreen.js'), 'utf8');
 
-describe('AC-3: Continue-workout card ink uses colors.onPrimary, not colors.background', () => {
-  test('the chevron ink is withAlpha(t.colors.onPrimary, alpha.half)', () => {
+describe('AC-3 / B-A1: Continue-workout card ink uses colors.onSuccess, not colors.background', () => {
+  test('the chevron ink is t.colors.onSuccess', () => {
     expect(HOME).toMatch(
-      /<Ionicons name="chevron-forward" size=\{iconSize\.md\} color=\{withAlpha\(t\.colors\.onPrimary, alpha\.half\)\} \/>/,
+      /<Ionicons name="chevron-forward" size=\{iconSize\.md\} color=\{t\.colors\.onSuccess\} \/>/,
     );
   });
 
-  test('the subtitle (continueSub) ink is withAlpha(colors.onPrimary, alpha.half)', () => {
+  test('the subtitle (continueSub) ink is colors.onSuccess', () => {
     expect(HOME).toMatch(
-      /continueSub: \{ \.\.\.type\.caption, color: withAlpha\(colors\.onPrimary, alpha\.half\), marginTop: spacing\.xxs \},/,
+      /continueSub: \{ \.\.\.type\.caption, color: colors\.onSuccess, marginTop: spacing\.xxs \},/,
     );
   });
 
@@ -58,7 +67,7 @@ describe('AC-3: Continue-workout card ink uses colors.onPrimary, not colors.back
     expect(window).toMatch(/backgroundColor: withAlpha\(colors\.background, alpha\.soft\)/);
   });
 
-  test('continueTitle and the fixed ink sites agree on colors.onPrimary', () => {
-    expect(HOME).toMatch(/continueTitle: \{ \.\.\.type\.bodyStrong, color: colors\.onPrimary \},/);
+  test('continueTitle and the fixed ink sites agree on colors.onSuccess', () => {
+    expect(HOME).toMatch(/continueTitle: \{ \.\.\.type\.bodyStrong, color: colors\.onSuccess \},/);
   });
 });

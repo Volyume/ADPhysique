@@ -205,9 +205,12 @@ export default function HomeScreen({ navigation, route }) {
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
-    continueIcon: { backgroundColor: withAlpha(t.colors.background, alpha.soft) },
-    continueTitle: { ...t.type.bodyStrong, color: t.colors.onPrimary },
-    continueSub: { ...t.type.caption, color: withAlpha(t.colors.onPrimary, alpha.half) },
+    // B-A1: the card is the flat success fill, so its ink is onSuccess (the
+    // dark theme's near-black, white on the darker light green), at full
+    // strength; half-strength ink measured 2.74:1 dark and 2.13:1 light.
+    continueIcon: { backgroundColor: withAlpha(t.colors.onSuccess, alpha.soft) },
+    continueTitle: { ...t.type.bodyStrong, color: t.colors.onSuccess },
+    continueSub: { ...t.type.caption, color: t.colors.onSuccess },
     workoutName: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
     workoutMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     heroBody: { ...t.type.bodySm, color: t.colors.textSecondary },
@@ -1614,6 +1617,12 @@ export default function HomeScreen({ navigation, route }) {
     try {
       const prep = await prepareStartWithPlan(user.id, userProfile, { mode: 'first' });
       if (!prep.ok) {
+        // B-J2-3: no training goal (a quick-start person): a retry cannot work,
+        // so the button leads to the setup that asks for it.
+        if (prep.reason === 'profile_incomplete') {
+          openCoachingSetup(navigation);
+          return;
+        }
         // A hold at the pre-flight leaves the empty state in place to try
         // again, and says nothing extra: the choice was the athlete's.
         if (prep.reason === 'dry_run_failed') {
@@ -2541,13 +2550,13 @@ export default function HomeScreen({ navigation, route }) {
           >
             <View style={styles.continueInner}>
               <View style={[styles.continueIcon, live.continueIcon]}>
-                <Ionicons name="play" size={20} color={t.colors.onPrimary} />
+                <Ionicons name="play" size={20} color={t.colors.onSuccess} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.continueTitle, live.continueTitle]}>Workout in progress</Text>
                 <Text style={[styles.continueSub, live.continueSub]}>Tap to return to your workout</Text>
               </View>
-              <Ionicons name="chevron-forward" size={iconSize.md} color={withAlpha(t.colors.onPrimary, alpha.half)} />
+              <Ionicons name="chevron-forward" size={iconSize.md} color={t.colors.onSuccess} />
             </View>
           </PressableCard>
         ) : blockAwaitingDecision ? (
@@ -3170,8 +3179,10 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.background, alpha.soft),
     alignItems: 'center', justifyContent: 'center',
   },
-  continueTitle: { ...type.bodyStrong, color: colors.onPrimary },
-  continueSub: { ...type.caption, color: withAlpha(colors.onPrimary, alpha.half), marginTop: spacing.xxs },
+  // B-A1: onSuccess at full strength, as the live layer above (half-strength
+  // ink measured 2.74:1 dark, 2.13:1 light); the value, not a new key.
+  continueTitle: { ...type.bodyStrong, color: colors.onSuccess },
+  continueSub: { ...type.caption, color: colors.onSuccess, marginTop: spacing.xxs },
 
   // Hero plan card. Restrained: one primary CTA, two discreet text links
   // underneath. Stat goes in the eyebrow line so we don't waste a row on a

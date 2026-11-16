@@ -79,6 +79,15 @@ const baseColors = {
   // not "large text", so `errorFill` (below) is the fill chosen to clear it.
   onError: '#FFFFFF',
 
+  // Ink on the flat `success` FILL (the Home "Workout in progress" card, B-A1).
+  // Dark keeps the near-black ink the card always had (the bright green clears
+  // it by a wide margin); light flips to white, because the darker light green
+  // fails 4.5:1 against near-black ink (3.8:1) and clears it with white. Both
+  // lines of the card use this one ink at full strength; a half-strength ink
+  // on the green measured 2.74:1 (dark) and 2.13:1 (light). Pinned for every
+  // palette in continueCardContrast.test.js.
+  onSuccess: '#0D0D0D',
+
   // Semantic status. warning is Okabe-Ito yellow (#F0E442), retuned off the
   // amber axis (COMP-027): the old #FFC107 sat ~7 deg from brand amber
   // #F5A623, so a 'watch' status mark and an amber action chip weren't
@@ -228,6 +237,7 @@ export const colors = { ...baseColors };
 // its bar. Brand note: the darkened amber ink (#8A5200) and the light hues need
 // the founder's on-device sign-off before public release (blueprint risk #3).
 const lightColors = {
+  onSuccess: '#FFFFFF',      // B-A1: white on the darker light-theme success fill (see baseColors)
   background: '#FAFAF7',       // warm near-white, not #FFFFFF (glare; lets white cards register)
   surface: '#FFFFFF',          // cards/sheets, separated by shadow + borderSubtle
   surfaceElevated: '#F6F6F1',  // nested cards (inset darkens on light)

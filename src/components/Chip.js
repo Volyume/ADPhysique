@@ -33,15 +33,11 @@ export default function Chip({
   labelStyle,
   selectedLabelStyle,
   numberOfLines,
-  // Launch accessibility audit AX-05 (2026-07-12): this used to default to
-  // 1.3 so a row of chips could not blow past its container, silently
-  // reintroducing the app-wide 1.3x cap EP-14 removed everywhere else and
-  // denying low-vision users their requested text size on 49 call sites. No
-  // default now -- the label scales with the system like every other Text.
-  // A caller with a genuinely fixed-geometry need may still pass its own
-  // value; none currently do.
-  // D104-1 (phase 2b): a chip is chrome, capped at the table's chrome value
-  // unless a caller passes its own.
+  // Text-size cap. AX-05 (launch accessibility audit, 2026-07-12) removed the
+  // old 1.3 default so low-vision users got their requested size. D104-1
+  // (phase 2b) then put a cap back by design: a chip is chrome, so it defaults
+  // to the table's chrome value (fontScaleCaps.chrome, 1.3), and a caller may
+  // pass its own. The label otherwise scales with the system like any Text.
   maxFontSizeMultiplier = fontScaleCaps.chrome,
   testID,
 }) {

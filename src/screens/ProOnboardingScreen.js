@@ -422,8 +422,8 @@ function StageRow({ label, state, reduceMotion, t, live }) {
       return;
     }
     Animated.parallel([
-      Animated.timing(textOpacity, { toValue: textTo, duration: motion.fast, useNativeDriver: true }),
-      Animated.timing(tickOpacity, { toValue: tickTo, duration: motion.fast, useNativeDriver: true }),
+      Animated.timing(textOpacity, { toValue: textTo, duration: motion.state, useNativeDriver: true }),
+      Animated.timing(tickOpacity, { toValue: tickTo, duration: motion.state, useNativeDriver: true }),
     ]).start();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, reduceMotion]);
@@ -1586,8 +1586,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
     } else {
       await new Promise((resolve) => {
         Animated.parallel([
-          Animated.timing(stageContentOpacity, { toValue: 0, duration: motion.fast, useNativeDriver: true }),
-          Animated.timing(payoffOpacity, { toValue: 1, duration: motion.fast, delay: 80, useNativeDriver: true }),
+          Animated.timing(stageContentOpacity, { toValue: 0, duration: motion.exit, useNativeDriver: true }),
+          Animated.timing(payoffOpacity, { toValue: 1, duration: motion.exit, delay: 80, useNativeDriver: true }),
         ]).start(() => resolve());
       });
     }
@@ -2820,7 +2820,6 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   value={bodyFat}
                   onChangeText={setBodyFat}
                   placeholder="e.g. 15"
-                  placeholderTextColor={t.colors.textDisabled}
                   keyboardType="decimal-pad"
                   maxLength={4}
                   autoComplete="off"

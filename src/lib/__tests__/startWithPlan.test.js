@@ -46,6 +46,12 @@ const { generatePlanDryRun, generateAndSavePlan } = require('../planAutoGen');
 const { capabilityPreflight, offerCapabilityPreflightChoice } = require('../capability/preflight');
 const { prepareStartWithPlan, commitStartWithPlan, readActivePlanSummary } = require('../startWithPlan');
 
+// A profile the generator can build from. The real generator refuses any
+// profile without a training goal ('Profile incomplete'), and prepare now says
+// so up front as 'profile_incomplete' (B-J2-3, startWithPlan.quickStart.test.js),
+// so these tests, which stub the generator, hand it a profile that has one.
+const PROFILE = { trainingGoal: 'muscle' };
+
 const DRY_OK = {
   ok: true,
   plan: { splitType: 'upper_lower', workouts: [{ name: 'Upper A', exercises: [{ exerciseName: 'Back Squat' }] }] },
@@ -66,30 +72,30 @@ beforeEach(() => {
 describe('prepareStartWithPlan', () => {
   test('returns the preview and never reaches the committing generator', async () => {
     getAllPlansForUser.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
-    const res = await prepareStartWithPlan('u1', { daysPerWeek: 4 });
+    const res = await prepareStartWithPlan('u1', { ...PROFILE, daysPerWeek: 4 });
     expect(res.ok).toBe(true);
     expect(res.preview.mode).toBe('first');
     expect(res.preview.plan).toBe(DRY_OK.plan);
     expect(res.otherPlansCount).toBe(2);
-    expect(generatePlanDryRun).toHaveBeenCalledWith('u1', { daysPerWeek: 4 });
+    expect(generatePlanDryRun).toHaveBeenCalledWith('u1', { ...PROFILE, daysPerWeek: 4 });
     expect(generateAndSavePlan).not.toHaveBeenCalled();
   });
 
   test('carries the block position so the sheet and the confirm dialogue agree', async () => {
     getActiveBlock.mockResolvedValue({ startDate: Date.now() - (14 * 86400000), plannedWeeks: 6 });
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res.preview.blockStatus.currentWeek).toBe(3);
     expect(res.preview.blockStatus.totalWeeks).toBe(6);
   });
 
   test('diffs against the current plan when there is one, and against nothing when there is not', async () => {
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res.preview.diff).toBeNull();
 
     getActivePlan.mockResolvedValue({ id: 'plan1' });
     getRoutinesForPlan.mockResolvedValue([{ id: 'r1', splitType: 'full_body' }]);
     getRoutineExercisesWithDetails.mockResolvedValue([{ exercise: { name: 'Deadlift' } }]);
-    const res2 = await prepareStartWithPlan('u1', {}, { mode: 'goal', currentSessionLengthMinutes: 45 });
+    const res2 = await prepareStartWithPlan('u1', PROFILE, { mode: 'goal', currentSessionLengthMinutes: 45 });
     expect(res2.preview.mode).toBe('goal');
     expect(res2.preview.diff.sessionLength.now).toBe(45);
     expect(res2.preview.diff.sessionLength.after).toBe(60);
@@ -99,7 +105,7 @@ describe('prepareStartWithPlan', () => {
   test('a pre-flight hold writes nothing and never runs the dry run', async () => {
     capabilityPreflight.mockResolvedValue({ proceed: false });
     offerCapabilityPreflightChoice.mockImplementation(({ onHold }) => onHold());
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res).toEqual({ ok: false, reason: 'preflight_hold', preview: null, otherPlansCount: 0 });
     expect(generatePlanDryRun).not.toHaveBeenCalled();
     expect(generateAndSavePlan).not.toHaveBeenCalled();
@@ -108,14 +114,14 @@ describe('prepareStartWithPlan', () => {
   test('continuing past the pre-flight proceeds to the dry run', async () => {
     capabilityPreflight.mockResolvedValue({ proceed: false });
     offerCapabilityPreflightChoice.mockImplementation(({ onContinue }) => onContinue());
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res.ok).toBe(true);
     expect(generatePlanDryRun).toHaveBeenCalled();
   });
 
   test('a failed dry run returns the reason with no preview to show', async () => {
     generatePlanDryRun.mockResolvedValue({ ok: false, error: 'plan_engine_error' });
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('dry_run_failed');
     expect(res.error).toBe('plan_engine_error');
@@ -124,14 +130,14 @@ describe('prepareStartWithPlan', () => {
 
   test('a thrown dry run is caught, logged and reported, never crashed through', async () => {
     generatePlanDryRun.mockRejectedValue(new Error('boom'));
-    const res = await prepareStartWithPlan('u1', {});
+    const res = await prepareStartWithPlan('u1', PROFILE);
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('dry_run_failed');
     expect(require('../errorLog').logError).toHaveBeenCalledWith('startWithPlan.prepare', expect.any(Error), { userId: 'u1' });
   });
 
   test('no user is refused before anything is read', async () => {
-    const res = await prepareStartWithPlan(null, {});
+    const res = await prepareStartWithPlan(null, PROFILE);
     expect(res).toEqual({ ok: false, reason: 'no_user', preview: null, otherPlansCount: 0 });
     expect(capabilityPreflight).not.toHaveBeenCalled();
   });
