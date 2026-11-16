@@ -65,7 +65,8 @@ import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
 import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
-import { formatNumber, formatWithUnit } from '../lib/format';
+import { formatNumber, formatWithUnit, DOT_JOIN, TIMES } from '../lib/format';
+import SetLockup from '../components/SetLockup';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { logError } from '../lib/errorLog';
 import { touchTarget } from '../styles/layout';
@@ -1529,7 +1530,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // and say what the number actually counts.
   const prLine = detectedPRs.length === 1
     ? `New best on ${prExerciseNames || '1 lift'}`
-    : `New bests on ${detectedPRs.length} lifts${prExerciseNames ? ` - ${prExerciseNames}` : ''}`;
+    : `New bests on ${detectedPRs.length} lifts${prExerciseNames ? `${DOT_JOIN}${prExerciseNames}` : ''}`;
 
   // Founder order 2026-09-22: what the Community share strip under the
   // hero says (see the render comment there). Null until the auto-share
@@ -1904,9 +1905,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     {workingSets.length > 0 ? (
                       <View style={styles.exerciseSetsList}>
                         {workingSets.map((s, si) => (
-                          <Text key={si} style={[styles.exerciseSetChip, live.exerciseSetChip]}>
-                            {s.weight > 0 ? `${s.weight}${units}` : 'BW'} x {s.reps}
-                          </Text>
+                          <SetLockup key={si} weight={s.weight} reps={s.reps} units={units} style={[styles.exerciseSetChip, live.exerciseSetChip]} />
                         ))}
                       </View>
                     ) : (
@@ -1917,7 +1916,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                             or " x -" from History) as if sets were done. */}
                         {(ex.loggedSets ?? []).length > 0
                           ? `${(ex.loggedSets ?? []).length} warm-up ${(ex.loggedSets ?? []).length === 1 ? 'set' : 'sets'}`
-                          : (ex.recommendedSets ? `${ex.recommendedSets} x ${ex.repsMin}-${ex.repsMax}` : '')}
+                          : (ex.recommendedSets ? `${ex.recommendedSets}${TIMES}${ex.repsMin}-${ex.repsMax}` : '')}
                       </Text>
                     )}
                   </View>
@@ -2288,7 +2287,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               <Text style={[styles.adjustedSummaryText, live.adjustedSummaryText]}>
                 Adjusted today: {sessionAdjustments.map(a =>
                   `${(MUSCLE_DISPLAY_NAMES[a.muscle] || a.muscle).toLowerCase()}, ${a.setDelta < 0 ? '1 set fewer' : '1 set added'}`,
-                ).join(' - ')}
+                ).join(DOT_JOIN)}
               </Text>
             </View>
           </RevealSection>
@@ -2673,7 +2672,7 @@ export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = 
   return (
     <Animated.View style={[styles.statBox, live.statBox, { opacity, transform: [{ translateY }] }]}>
       <Ionicons name={icon} size={20} color={t.colors.textSecondary} />
-      {numeral(styles.statValue, live.statValue)}
+      {numeral(styles.statValue, live.statValue, fontScaleCaps.numeral)}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
         <Text style={[styles.statLabel, live.statLabel]}>{label}</Text>
         {tooltip ? <InfoTooltip size={10} text={tooltip} /> : null}
@@ -2758,7 +2757,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroValueWrap: { alignItems: 'center', gap: spacing.xs },
-  heroValue: { ...type.num('display'), color: colors.primary },
+  heroValue: { ...type.numHero, color: colors.primary },
   heroValueLabel: { ...type.caption, color: colors.textSecondary },
   verdictRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
@@ -2777,7 +2776,7 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg,
     padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.borderSubtle,
   },
-  statValue: { ...type.num('h3'), color: colors.textPrimary },
+  statValue: { ...type.numLg, color: colors.textPrimary },
   statLabel: { ...type.caption, color: colors.textSecondary },
   prRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
@@ -3069,13 +3068,13 @@ function buildLiveStyles(t) {
     phaseActionText: { fontSize: t.fontSize.sm, color: t.colors.primary },
     phaseShareBtn: { borderColor: withAlpha(t.colors.primary, 0.376) },
     blockArcName: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    heroValue: { ...t.type.num('display'), color: t.colors.primary },
+    heroValue: { ...t.type.numHero, color: t.colors.primary },
     heroValueLabel: { ...t.type.caption, color: t.colors.textSecondary },
     verdictRow: { borderTopColor: t.colors.borderSubtle },
     verdictHeadline: { ...t.type.bodyStrong },
     verdictSub: { ...t.type.captionTight, color: t.colors.textMuted },
     statBox: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    statValue: { ...t.type.num('h3'), color: t.colors.textPrimary },
+    statValue: { ...t.type.numLg, color: t.colors.textPrimary },
     statLabel: { ...t.type.caption, color: t.colors.textSecondary },
     prRow: { backgroundColor: t.colors.warningBg, borderColor: withAlpha(t.colors.warning, 0.251) },
     prRowText: { ...t.type.label, color: t.colors.warning },

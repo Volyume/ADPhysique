@@ -39,8 +39,9 @@ import useTheme from '../../../hooks/useTheme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
+import { kg, kgByReps } from '../../../lib/format';
+import SetLockup from '../../SetLockup';
 
-const TIMES = '×';
 const MIDDLE_DOT = '\u00B7';
 const EMPTY_TEXT = 'No sets logged yet for this exercise.';
 const EMPTY_RECENT_TEXT = 'No sets in the last three months.';
@@ -78,7 +79,7 @@ function setText(set, units, kind = 'weight_reps') {
   if (kind === 'reps_only') return `${set.reps} ${Number(set.reps) === 1 ? 'rep' : 'reps'}`;
   if (kind === 'duration') return formatSeconds(set.reps);
   if (kind === 'distance') return `${figure(set.weight)} ${distanceWord(units)} ${MIDDLE_DOT} ${formatSeconds(set.reps)}`;
-  return `${figure(set.weight)} ${units} ${TIMES} ${set.reps}`;
+  return kgByReps(set.weight, set.reps, { units });
 }
 
 function distanceWord(units) {
@@ -89,7 +90,7 @@ function chipLabel(set, units, kind) {
   if (kind === 'reps_only') return String(set.reps);
   if (kind === 'duration') return formatSeconds(set.reps);
   if (kind === 'distance') return `${figure(set.weight)} ${MIDDLE_DOT} ${formatSeconds(set.reps)}`;
-  return `${figure(set.weight)} ${TIMES} ${set.reps}`;
+  return kgByReps(set.weight, set.reps, { showUnit: false });
 }
 
 function chipSpoken(set, units, kind) {
@@ -124,25 +125,25 @@ function recordRows(period, units, kind = 'weight_reps') {
       key: 'heaviest',
       label: 'Heaviest set',
       record: p.heaviest,
-      value: (r) => setText(r, units),
+      value: (r, style) => <SetLockup weight={r.weight} reps={r.reps} units={units} style={style} />,
     },
     {
       key: 'mostRepsAtWeight',
       label: 'Most reps at this weight',
       record: p.mostRepsAtWeight,
-      value: (r) => setText(r, units),
+      value: (r, style) => <SetLockup weight={r.weight} reps={r.reps} units={units} style={style} />,
     },
     {
       key: 'bestEstimatedMax',
       label: 'Best estimated max',
       record: p.bestEstimatedMax,
-      value: (r) => `${figure(r.value)} ${units}`,
+      value: (r) => kg(r.value, { units, maxDp: 1 }),
     },
     {
       key: 'bestSessionVolume',
       label: 'Best session volume',
       record: p.bestSessionVolume,
-      value: (r) => `${figure(r.value)} ${units}`,
+      value: (r) => kg(r.value, { units, maxDp: 1 }),
     },
   ];
 }
@@ -237,7 +238,7 @@ export default function HistorySheet({
               <View style={styles.recordValue}>
                 {row.record ? (
                   <>
-                    <Text style={[styles.right, live.rowValue]}>{row.value(row.record)}</Text>
+                    <Text style={[styles.right, live.rowValue]}>{row.value(row.record, [styles.right, live.rowValue])}</Text>
                     {row.record.dateLabel ? (
                       <Text style={[styles.right, live.rowDate]}>{row.record.dateLabel}</Text>
                     ) : null}
@@ -272,7 +273,7 @@ export default function HistorySheet({
                 accessibilityLabel={pressLabel(figure(row.weight), row.reps, units)}
                 testID={`volyume-records-reps-${i}`}
               >
-                <Text style={[styles.cellWeight, live.cellStrong]}>{`${figure(row.weight)} ${units}`}</Text>
+                <Text style={[styles.cellWeight, live.cellStrong]}>{kg(row.weight, { units, maxDp: 1 })}</Text>
                 <Text style={[styles.cellReps, live.cellStrong]}>{String(row.reps)}</Text>
                 <Text style={[styles.cellDate, styles.right, live.cellDate]}>{row.dateLabel}</Text>
               </TouchableOpacity>

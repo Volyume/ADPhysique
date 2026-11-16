@@ -17,7 +17,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import { assembleDayPlan } from '../../lib/food/mealPlanAssembler';
 import { mealSlotLabel } from '../../lib/food/mealSlots';
@@ -58,14 +58,14 @@ export default function TodaysPlateTeaser() {
           <View key={slot.slot} style={[styles.plate, live.plate]}>
             <View style={styles.plateHead}>
               <Text style={[styles.plateSlot, live.plateSlot]}>{mealSlotLabel(slot.slot)}</Text>
-              <Text style={[styles.plateKcal, live.plateKcal]}>{toEnergy(slot.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
+              <Text style={[styles.plateKcal, live.plateKcal]}>{formatEnergy(slot.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
             </View>
             <Text style={[styles.plateName, live.plateName]} numberOfLines={1}>{slot.name}</Text>
           </View>
         ))}
         <View style={styles.totalRow}>
           <Text style={[styles.totalText, live.totalText]}>
-            {`${toEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${Math.round(day.totals.protein)} g · C ${Math.round(day.totals.carbs)} g · F ${Math.round(day.totals.fat)} g`}
+            {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${Math.round(day.totals.protein)} g · C ${Math.round(day.totals.carbs)} g · F ${Math.round(day.totals.fat)} g`}
           </Text>
         </View>
       </View>

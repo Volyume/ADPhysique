@@ -47,7 +47,7 @@ import {
 } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { todayLocalKey, localDayKey } from '../../lib/dayKey';
-import { formatNumber, formatWithUnit } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
 import { respectFailureLine } from '../../lib/community/restriction';
 
@@ -86,10 +86,10 @@ export function postRowLines(post, { detail = false } = {}) {
   const units = p.units === 'lbs' ? 'lbs' : 'kg';
   switch (post?.kind) {
     case 'pr': {
-      const lift = `${p.exerciseName ?? 'Lift'} ${p.weight ?? ''} ${units} x ${p.reps ?? ''}`.replace(/\s+/g, ' ').trim();
+      const lift = `${p.exerciseName ?? 'Lift'} ${kgByReps(p.weight, p.reps, { units, noLoad: null })}`.trim();
       return {
         achievement: lift,
-        stats: p.previousBest ? `was ${p.previousBest} ${units}` : '',
+        stats: p.previousBest ? `was ${kg(p.previousBest, { units })}` : '',
         extra: '',
         record: true,
         noteRest: caption,
@@ -123,7 +123,7 @@ export function postRowLines(post, { detail = false } = {}) {
       ].filter(Boolean).join(MIDDOT);
       const lifts = detail && Array.isArray(p.lifts) ? p.lifts.slice(0, 3) : [];
       const gains = lifts
-        .map((l) => `${l?.exerciseName ?? 'Lift'} +${l?.deltaKg ?? 0} ${l?.units === 'lbs' ? 'lbs' : 'kg'}`)
+        .map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(l?.deltaKg ?? 0, { units: l?.units === 'lbs' ? 'lbs' : 'kg' })}`)
         .join(MIDDOT);
       return { achievement: p.planName || 'Block complete', stats, extra: gains, record: false, noteRest: caption };
     }

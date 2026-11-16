@@ -98,7 +98,7 @@ describe('PostRow', () => {
     expect(postRowLines(milestone, { detail: true }).stats).toBe('25 sessions · Since March');
     expect(postRowLines(milestone).achievement).toBe('25 sessions');
     const block = { kind: 'block', payload: { planName: 'Push Pull', weeks: 8, sessions: 24, lifts: [{ exerciseName: 'Squat', deltaKg: 10, units: 'kg' }] } };
-    expect(postRowLines(block, { detail: true }).extra).toBe('Squat +10 kg');
+    expect(postRowLines(block, { detail: true }).extra).toBe('Squat +10\u00a0kg') // P1-07: kg() puts a no-break space before the unit;
     expect(postRowLines(block).extra).toBe('');
     const session = { kind: 'session', payload: { sessionName: 'Legs', planName: 'Upper Lower', duration: 50 } };
     expect(postRowLines(session, { detail: true }).extra).toBe('Plan: Upper Lower');

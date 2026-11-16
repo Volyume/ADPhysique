@@ -211,8 +211,8 @@ describe('ShareCardScreen — PR selector (founder 2026-07-01)', () => {
     const [row] = findByA11yLabel(tree, 'Personal record: Bench Press. Change');
     expect(row).toBeTruthy();
     await TestRenderer.act(async () => { row.props.onPress(); });
-    expect(findByA11yLabel(tree, 'Bench Press, 100 kg × 1').length).toBeGreaterThan(0);
-    expect(findByA11yLabel(tree, 'Back Squat, 140 kg × 1').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Bench Press, 100\u00a0kg\u2009×\u20091').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Back Squat, 140\u00a0kg\u2009×\u20091').length).toBeGreaterThan(0);
   });
 
   test('a single PR shows NO selector (nothing to choose)', async () => {
@@ -257,35 +257,35 @@ describe('ShareCardScreen — top lifts (founder orders 2026-09-26)', () => {
 
   test('it opens on the lift that set a new best, and the row says which', async () => {
     const tree = await mount(LIFTS);
-    expect(findByA11yLabel(tree, 'Top lift: Bench Press, 100 kg × 5. Change').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Top lift: Bench Press, 100\u00a0kg\u2009×\u20095. Change').length).toBeGreaterThan(0);
     expect(heading(tree, 'Top lift')).toBe(1);
     await waitFor(() => liftNames() === 'Bench Press');
   });
 
   test('any number can be ticked, in the list order, and the heading follows: Top lift, Top lifts, none', async () => {
     const tree = await mount(LIFTS);
-    await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100 kg × 5. Change')[0]);
-    expect(findByA11yLabel(tree, 'Bench Press, 100 kg × 5, New best').length).toBeGreaterThan(0);
-    expect(findByA11yLabel(tree, 'Leg Press, 120 kg × 5').length).toBeGreaterThan(0);
-    expect(findByA11yLabel(tree, 'Cable Fly, 30 kg × 12').length).toBeGreaterThan(0);
+    await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100\u00a0kg\u2009×\u20095. Change')[0]);
+    expect(findByA11yLabel(tree, 'Bench Press, 100\u00a0kg\u2009×\u20095, New best').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912').length).toBeGreaterThan(0);
     // Ticking adds to the choice rather than replacing it.
-    await press(findByA11yLabel(tree, 'Cable Fly, 30 kg × 12')[0]);
+    await press(findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912')[0]);
     await waitFor(() => liftNames() === 'Bench Press|Cable Fly');
-    await press(findByA11yLabel(tree, 'Leg Press, 120 kg × 5')[0]);
+    await press(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095')[0]);
     await waitFor(() => liftNames() === 'Bench Press|Leg Press|Cable Fly');
     await press(findByA11yLabel(tree, 'Done')[0]);
-    expect(findByA11yLabel(tree, 'Top lifts: Bench Press, 100 kg × 5; Leg Press, 120 kg × 5; Cable Fly, 30 kg × 12. Change').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Top lifts: Bench Press, 100\u00a0kg\u2009×\u20095; Leg Press, 120\u00a0kg\u2009×\u20095; Cable Fly, 30\u00a0kg\u2009×\u200912. Change').length).toBeGreaterThan(0);
     expect(heading(tree, 'Top lifts')).toBe(1);
     // Unticking takes one off; one left is "Top lift" again.
-    await press(findByA11yLabel(tree, 'Top lifts: Bench Press, 100 kg × 5; Leg Press, 120 kg × 5; Cable Fly, 30 kg × 12. Change')[0]);
-    await press(findByA11yLabel(tree, 'Bench Press, 100 kg × 5, New best')[0]);
-    await press(findByA11yLabel(tree, 'Leg Press, 120 kg × 5')[0]);
+    await press(findByA11yLabel(tree, 'Top lifts: Bench Press, 100\u00a0kg\u2009×\u20095; Leg Press, 120\u00a0kg\u2009×\u20095; Cable Fly, 30\u00a0kg\u2009×\u200912. Change')[0]);
+    await press(findByA11yLabel(tree, 'Bench Press, 100\u00a0kg\u2009×\u20095, New best')[0]);
+    await press(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095')[0]);
     await waitFor(() => liftNames() === 'Cable Fly');
     await press(findByA11yLabel(tree, 'Done')[0]);
-    expect(findByA11yLabel(tree, 'Top lift: Cable Fly, 30 kg × 12. Change').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Top lift: Cable Fly, 30\u00a0kg\u2009×\u200912. Change').length).toBeGreaterThan(0);
     expect(heading(tree, 'Top lift')).toBe(1);
     // None at all is a choice too.
-    await press(findByA11yLabel(tree, 'Top lift: Cable Fly, 30 kg × 12. Change')[0]);
+    await press(findByA11yLabel(tree, 'Top lift: Cable Fly, 30\u00a0kg\u2009×\u200912. Change')[0]);
     await press(findByA11yLabel(tree, "Do not show any lifts")[0]);
     await waitFor(() => liftNames() === '');
     expect(findByA11yLabel(tree, 'Top lift: not shown. Choose a lift').length).toBeGreaterThan(0);
@@ -296,15 +296,15 @@ describe('ShareCardScreen — top lifts (founder orders 2026-09-26)', () => {
     mockFit.mockImplementation(({ lifts }) => Math.min(lifts.length, 2));
     try {
       const tree = await mount(LIFTS);
-      await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100 kg × 5. Change')[0]);
-      await press(findByA11yLabel(tree, 'Leg Press, 120 kg × 5')[0]);
+      await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100\u00a0kg\u2009×\u20095. Change')[0]);
+      await press(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095')[0]);
       await waitFor(() => liftNames() === 'Bench Press|Leg Press');
-      await waitFor(() => findByA11yLabel(tree, 'Cable Fly, 30 kg × 12, No room on this image').length > 0);
-      const full = findByA11yLabel(tree, 'Cable Fly, 30 kg × 12, No room on this image');
+      await waitFor(() => findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912, No room on this image').length > 0);
+      const full = findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912, No room on this image');
       expect(full.some((n) => n.props.disabled === true || (n.props.accessibilityState && n.props.accessibilityState.disabled === true))).toBe(true);
       // Taking one off makes room again.
-      await press(findByA11yLabel(tree, 'Leg Press, 120 kg × 5')[0]);
-      await waitFor(() => findByA11yLabel(tree, 'Cable Fly, 30 kg × 12').length > 0);
+      await press(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095')[0]);
+      await waitFor(() => findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912').length > 0);
     } finally {
       mockFit.mockImplementation(({ lifts }) => lifts.length);
     }
@@ -313,9 +313,9 @@ describe('ShareCardScreen — top lifts (founder orders 2026-09-26)', () => {
   test('when fewer fit than were chosen, the screen says so', async () => {
     const { sessionLiftsThatFit: mockFit } = require('../../lib/shareCard/drawShareCard');
     const tree = await mount(LIFTS);
-    await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100 kg × 5. Change')[0]);
-    await press(findByA11yLabel(tree, 'Leg Press, 120 kg × 5')[0]);
-    await press(findByA11yLabel(tree, 'Cable Fly, 30 kg × 12')[0]);
+    await press(findByA11yLabel(tree, 'Top lift: Bench Press, 100\u00a0kg\u2009×\u20095. Change')[0]);
+    await press(findByA11yLabel(tree, 'Leg Press, 120\u00a0kg\u2009×\u20095')[0]);
+    await press(findByA11yLabel(tree, 'Cable Fly, 30\u00a0kg\u2009×\u200912')[0]);
     await press(findByA11yLabel(tree, 'Done')[0]);
     mockFit.mockImplementation(({ lifts }) => Math.min(lifts.length, 2));
     try {
@@ -340,7 +340,7 @@ describe('ShareCardScreen — top lifts (founder orders 2026-09-26)', () => {
     const tree = await mount({
       sessionData: { sessionName: 'Legs', workingSets: 9, topSet: { weight: 140, reps: 3, exerciseName: 'Squat' } },
     });
-    expect(findByA11yLabel(tree, 'Top lift: Squat, 140 kg × 3. Change').length).toBeGreaterThan(0);
+    expect(findByA11yLabel(tree, 'Top lift: Squat, 140\u00a0kg\u2009×\u20093. Change').length).toBeGreaterThan(0);
   });
 });
 

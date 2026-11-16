@@ -35,7 +35,7 @@ import {
   getYearOfLiftsData, getRecapData, getBlockReflectionData, getOpenEdPatternFlag,
   getLifetimeTonnage, getLifetimeWorkoutStats,
 } from '../lib/database';
-import { safeDate, safeToFixed } from '../lib/safeFormat';
+import { safeDate } from '../lib/safeFormat';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
@@ -45,6 +45,7 @@ import { VolyumeMark } from '../components/BrandMark';
 import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
+import { joinDot, int, kg } from '../lib/format';
 
 // How long each story card holds before auto-advancing (Instagram-story feel).
 const STORY_MS = 5000;
@@ -178,7 +179,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       subline: 'Estimated max lifts logged this year',
       rows: data.topPRs.slice(0, 5).map(pr => ({
         primary: pr.exerciseName ?? pr.exercise_name,
-        secondary: `${safeToFixed(pr.value, 1)}${units}`,
+        secondary: kg(pr.value, { units, maxDp: 1 }),
       })),
     });
   }
@@ -195,7 +196,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       tone: 'primary',
       value: lifetime.sessions.toLocaleString('en-GB'),
       unit: lifetime.sessions === 1 ? 'session, lifetime' : 'sessions, lifetime',
-      caption: `${lifetime.tonnage.toLocaleString('en-GB')} ${u} lifted and ${lifetime.reps.toLocaleString('en-GB')} reps, all time.`,
+      caption: `${kg(lifetime.tonnage, { units: u })} lifted and ${lifetime.reps.toLocaleString('en-GB')} reps, all time.`,
     });
   }
 
@@ -277,7 +278,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
     content.push({
       type: 'list', icon: 'trophy', tone: 'gold',
       headline: 'Personal records', subline: 'Estimated max lifts this month',
-      rows: data.topPRs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: `${safeToFixed(pr.value, 1)}${units}` })),
+      rows: data.topPRs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: kg(pr.value, { units, maxDp: 1 }) })),
     });
   }
 
@@ -368,7 +369,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
     content.push({
       type: 'list', icon: 'trophy', tone: 'gold',
       headline: 'Personal records', subline: 'Estimated max lifts this week',
-      rows: data.topPRs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: `${safeToFixed(pr.value, 1)}${units}` })),
+      rows: data.topPRs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: kg(pr.value, { units, maxDp: 1 }) })),
     });
   }
 
@@ -413,7 +414,7 @@ export function buildBlockCards(data, units) {
   const shapeBits = [];
   if (weeks) shapeBits.push(`${weeks} week${weeks === 1 ? '' : 's'}`);
   if (startMs && endMs) shapeBits.push(`${fmtDate(startMs)} to ${fmtDate(endMs)}`);
-  cards.push({ type: 'intro', icon: 'sparkles', tone: 'gold', headline: name, subline: shapeBits.join(' - ') });
+  cards.push({ type: 'intro', icon: 'sparkles', tone: 'gold', headline: name, subline: joinDot(shapeBits) });
 
   // FB-17 (D96): the figure now compares the first week with the last
   // BUILD week, not with the deliberately halved recovery week, so a gold
@@ -438,7 +439,7 @@ export function buildBlockCards(data, units) {
     cards.push({
       type: 'list', icon: 'barbell', tone: 'primary',
       headline: 'Your best lifts', subline: 'Estimated max lifts this block',
-      rows: data.prs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: `${safeToFixed(pr.value, 1)}${units}` })),
+      rows: data.prs.slice(0, 5).map(pr => ({ primary: pr.exerciseName ?? pr.exercise_name, secondary: kg(pr.value, { units, maxDp: 1 }) })),
     });
   }
 
@@ -446,7 +447,7 @@ export function buildBlockCards(data, units) {
     type: 'stat', icon: 'layers', tone: 'primary',
     value: data.totalSessions.toLocaleString('en-GB'),
     unit: data.totalSessions === 1 ? 'session' : 'sessions',
-    caption: `${data.totalSets.toLocaleString('en-GB')} sets - ${data.tonnage.toLocaleString('en-GB')} ${u} moved.`,
+    caption: `${joinDot(`${int(data.totalSets)} sets`, `${kg(Math.round(Number(data.tonnage) || 0), { units: u })} moved`)}.`,
   });
 
   // FB-23 (D96): "Recover well, then go again" told a user who had just

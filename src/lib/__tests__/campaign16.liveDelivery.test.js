@@ -100,7 +100,8 @@ describe('C16-LIVE job 11: the rebuild receipt is rendered', () => {
     expect(s).toMatch(/receipt\.stays\.map/);
     expect(s).toMatch(/receipt\.changes\.map/);
     // The why is rendered, not dropped.
-    expect(s).toMatch(/l\.why \? ` - \$\{l\.why\}` : ''/);
+    // P1-07: the join is the shared middle dot (DOT_JOIN), no longer a hand-written " - ".
+    expect(s).toMatch(/l\.why \? `\$\{DOT_JOIN\}\$\{l\.why\}` : ''/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { MIN_INTAKE_DAYS } from '../lib/coachContext';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { formatEnergy, energyUnitLabel, DOT_JOIN } from '../lib/format';
 import { appAlert } from '../components/AppAlert';
 import { View, ScrollView, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from '../components/Text';
@@ -1222,7 +1222,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
                       promises days and the engine credits one weigh-in per
                       local day. */}
                   {weighInsThisWeek} {weighInsThisWeek === 1 ? 'day' : 'days'} logged
-                  {trendKg && !withholdWeight ? ` - trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}
+                  {trendKg && !withholdWeight ? `${DOT_JOIN}trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}
                 </Text>
                 {!alreadyLoggedToday && (
                   <Text style={[styles.weightSummaryMissed, live.weightSummaryMissed]}>Not yet today</Text>
@@ -1577,7 +1577,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         key: 'weight',
         icon: 'scale-outline',
         label: 'Weight',
-        value: `${weighInsThisWeek} ${weighInsThisWeek === 1 ? 'day' : 'days'} logged${trendKg && !withholdWeight ? ` - trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}`,
+        value: `${weighInsThisWeek} ${weighInsThisWeek === 1 ? 'day' : 'days'} logged${trendKg && !withholdWeight ? `${DOT_JOIN}trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}`,
       },
       // Progress scan context row (integration-plan.md §5): read-only,
       // shown only when a valid packet exists for this window; absent
@@ -2520,7 +2520,7 @@ function buildLiveStyles(t) {
     headerQuickTag: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
     fastSummaryCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     fastSummaryLabel: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    fastSummaryValue: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
+    fastSummaryValue: { ...t.type.numSm, color: t.colors.textPrimary },
     fastSummaryProvenance: { ...t.type.caption, color: t.colors.textMuted },
     fastExpandBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
     fastExpandText: { ...t.type.label, color: t.colors.textPrimary },

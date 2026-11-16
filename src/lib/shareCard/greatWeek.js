@@ -26,6 +26,7 @@
  */
 
 import { trendInBand } from '../trendInBand';
+import { kgByReps } from '../format';
 
 const HEADLINE = 'Textbook Week';
 
@@ -135,7 +136,7 @@ export function buildWeeklyRecapParams(output, { suppress = false, includeProgre
     // the feature block below.
     hero = {
       heading: String(bestLiftBlock.exerciseName || 'best lift'),
-      value: `${bestLiftBlock.weight} ${bestLiftBlock.units || units} × ${bestLiftBlock.reps}`,
+      value: kgByReps(bestLiftBlock.weight, bestLiftBlock.reps, { units: bestLiftBlock.units || units, noLoad: null }),
       context: bestLiftBlock.isNewBest ? 'new personal record' : 'your best set this week',
     };
     bestLiftBlock = null;

@@ -27,6 +27,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 // so a muscle the plan raised reads inside its focus range with the reason and
 // nothing here calls planned focus volume "more than you can recover from".
 import { judgeWeek, roleFor, toneColors, GROUP, TONE } from '../lib/volumeJudgement';
+import { DOT_JOIN } from '../lib/format';
 
 // --- Helpers -----------------------------------------------------------------
 
@@ -338,7 +339,7 @@ export default function CoachReviewScreen() {
 
   const dateLabel =
     weekRange.start && weekRange.end
-      ? `${format(weekRange.start, 'd MMM')} - ${format(weekRange.end, 'd MMM yyyy')}`
+      ? `${format(weekRange.start, 'd MMM')} to ${format(weekRange.end, 'd MMM yyyy')}`
       : '';
 
   function retryLoad() {
@@ -474,7 +475,7 @@ export default function CoachReviewScreen() {
                         key={muscle}
                         icon="checkmark-circle-outline"
                         iconColor={t.colors.success}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle} - ${j.label.toLowerCase()}`}
+                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
                         subtext={j.reason ?? j.line}
                       />
                     );
@@ -484,7 +485,7 @@ export default function CoachReviewScreen() {
                       key={`win-${i}`}
                       icon="trending-up-outline"
                       iconColor={t.colors.primary}
-                      text={`${win.exerciseName} - ${win.detail}`}
+                      text={`${win.exerciseName}${DOT_JOIN}${win.detail}`}
                       subtext="Consistent small improvements are the foundation of long-term progress."
                     />
                   ))}
@@ -510,7 +511,7 @@ export default function CoachReviewScreen() {
                         key={muscle}
                         icon="information-circle-outline"
                         iconColor={j.tone === TONE.BEYOND ? t.colors.macroCarb : t.colors.textMuted}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle} - ${j.label.toLowerCase()}`}
+                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
                         subtext={j.line}
                       />
                     );

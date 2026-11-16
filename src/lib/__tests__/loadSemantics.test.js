@@ -122,7 +122,7 @@ describe('buildRecordLine agrees with detectPR on the assisted branch (D87)', ()
     const line = buildRecordLine({
       weight: 0, reps: 0, historySets: history, units: 'kg', loadSemantics: 'assisted',
     });
-    expect(line.bestLabel).toBe('Best 25kg assistance × 6');
+    expect(line.bestLabel).toBe('Best 25\u00a0kg assistance\u2009×\u20096');
   });
 
   test('the line flags exactly when detectPR would award (lower assistance, >= reps)', () => {

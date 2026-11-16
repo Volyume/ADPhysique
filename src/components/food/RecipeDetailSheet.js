@@ -5,7 +5,7 @@ import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { perServingTotals } from '../../lib/food/macros';
 
 /**
@@ -68,12 +68,12 @@ export default function RecipeDetailSheet({
           <Text style={[styles.title, live.title]} numberOfLines={2} accessibilityRole="header">{recipe.name}</Text>
           {perServing ? (
             <Text style={[styles.subtitle, live.subtitle]}>
-              Per serving - {toEnergy(perServing.kcal, energyUnit)} {energyUnitLabel(energyUnit)} | {perServing.protein}g protein | {perServing.carbs}g carbs | {perServing.fat}g fat
+              {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${perServing.protein}g protein`, `${perServing.carbs}g carbs`, `${perServing.fat}g fat`)}
             </Text>
           ) : null}
           {totals ? (
             <Text style={[styles.subtitleWhole, live.subtitle]}>
-              Whole recipe ({servings} {servings === 1 ? 'serving' : 'servings'}) - {toEnergy(totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)} | {totals.protein}g protein | {totals.carbs}g carbs | {totals.fat}g fat
+              {joinDot(`Whole recipe (${servings} ${servings === 1 ? 'serving' : 'servings'})`, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${totals.protein}g protein`, `${totals.carbs}g carbs`, `${totals.fat}g fat`)}
             </Text>
           ) : null}
 
@@ -91,7 +91,7 @@ export default function RecipeDetailSheet({
                   <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
                     <Text style={[styles.itemName, live.itemName]} numberOfLines={1}>{it.name ?? 'Food'}</Text>
                     <Text style={[styles.itemMeta, live.itemMeta]}>
-                      {Math.round(it.quantityG ?? 0)}g | {toEnergy(it.kcal ?? 0, energyUnit)} {energyUnitLabel(energyUnit)}
+                      {joinDot(`${Math.round(it.quantityG ?? 0)}g`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
                     </Text>
                   </View>
                 ))}

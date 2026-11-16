@@ -179,7 +179,8 @@ describe('chartWindows: e1rmTakeaway', () => {
   const dateOf = (p) => p.t;
   test('best in window + first-to-last delta', () => {
     expect(e1rmTakeaway({ windowKey: '6M', coversAll: false, points, dateOf, values: [134.5, 140, 142], unit: 'kg' }))
-      .toBe('6 months: best 142 kg, up 7.5 kg.');
+      // P1-07: a weight is written by kg(): the unit after a no-break space.
+      .toBe('6 months: best 142\u00a0kg, up 7.5\u00a0kg.');
   });
 });
 

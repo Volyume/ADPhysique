@@ -9,6 +9,8 @@
  * derivation makes that defect class unrepresentable.
  */
 
+import { kgByReps } from './format';
+
 // Drop sets count for weekly volume but NOT towards the set-target progress.
 // Only straight, amrap, myo-reps, rest-pause and superset sets tick the
 // target counter.
@@ -251,7 +253,7 @@ export function formatSeconds(total) {
  * seconds; reps_only carries no load. Without this, a logged run printed
  * "400kg × 90" with a bogus "Est. max ≈…kg" (the weight column held metres).
  * weight_reps / weighted_bodyweight (and any unknown type, for safety) keep the
- * original "{weight}{units} × {reps}" with the 1RM estimate shown.
+ * one set grammar (kgByReps: "72.5 kg × 8") with the 1RM estimate shown.
  *
  * @param {object} set            logged set ({ weight, actualReps|reps })
  * @param {string} units          the user's gym unit label (kg)
@@ -273,7 +275,7 @@ export function formatLoggedSet(set, units, exerciseType = 'weight_reps') {
     const dist = set.weight ?? 0;
     return { text: `${dist}${distUnit} · ${formatSeconds(reps)}`, showE1RM: false };
   }
-  return { text: `${set.weight}${units} × ${reps}`, showE1RM: true };
+  return { text: kgByReps(set.weight, reps, { units }), showE1RM: true };
 }
 
 // ─── Entry provenance (D219 learner data path) ───────────────────────────────

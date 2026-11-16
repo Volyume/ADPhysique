@@ -66,6 +66,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { kg } from '../lib/format';
 
 /**
  * T2-32 (D112 R5, closes audit T2-32): the plan-view marker for one routine
@@ -1438,7 +1439,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               </Text>
               {routineExercise.startingWeight > 0 ? (
                 <Text style={[styles.exerciseStartWeight, live.exerciseStartWeight]}>
-                  Start: {routineExercise.startingWeight} kg
+                  Start: {kg(routineExercise.startingWeight)}
                 </Text>
               ) : null}
               <Text style={[styles.exerciseMuscle, live.exerciseMuscle]}>

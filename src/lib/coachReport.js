@@ -52,6 +52,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY } from './wellbeing';
 import { robustEwma } from './robustTrend';
+import { kg, kgByReps } from './format';
 import { deriveSafetyState } from './safetyState';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -111,14 +112,14 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
       `<tr><td>Sessions completed</td><td class="n">${fmtInt(recap.totalSessions)}</td></tr>`,
       `<tr><td>Average sessions per week</td><td class="n">${htmlEscape(recap.avgSessionsPerWeek ?? '')}</td></tr>`,
       `<tr><td>Working sets</td><td class="n">${fmtInt(recap.totalSets)}</td></tr>`,
-      `<tr><td>Total lifted (kg)</td><td class="n">${fmtInt(recap.tonnage)} kg</td></tr>`,
+      `<tr><td>Total lifted (kg)</td><td class="n">${kg(recap.tonnage, { maxDp: 0 })}</td></tr>`,
       `<tr><td>Different exercises trained</td><td class="n">${fmtInt(recap.uniqueExercises)}</td></tr>`,
     ].join('');
     const top = (recap.topExercises ?? [])
       .map((t) => `<li>${htmlEscape(t.name)} (${fmtInt(t.sets)} sets)</li>`)
       .join('');
     const prs = neutral ? '' : (recap.topPRs ?? [])
-      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(p.value)} kg × ${htmlEscape(p.reps)}</li>`)
+      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(kgByReps(p.value, p.reps, { noLoad: null }) || kg(p.value))}</li>`)
       .join('');
     sections.push(
       `<h2>Training</h2><table>${lines}</table>`

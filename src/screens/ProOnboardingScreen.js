@@ -95,6 +95,7 @@ import { dateOfBirthFromAgeYears } from '../lib/profileAge';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { DOT_JOIN } from '../lib/format';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
@@ -384,8 +385,8 @@ function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coachi
       {coaching ? null : <ProOnboardingProgressBar step={step} skipGym={skipGym} />}
       <Text style={[styles.stepCount, live.stepCount]}>
         {coaching
-          ? `Step ${COACHING_STEPS.indexOf(step) + 1} of ${COACHING_STEPS.length} - ${stepLabel}`
-          : `Step ${displayStepOf(step, skipGym).n} of ${displayStepOf(step, skipGym).total} - ${stepLabel}`}
+          ? `Step ${COACHING_STEPS.indexOf(step) + 1} of ${COACHING_STEPS.length}${DOT_JOIN}${stepLabel}`
+          : `Step ${displayStepOf(step, skipGym).n} of ${displayStepOf(step, skipGym).total}${DOT_JOIN}${stepLabel}`}
       </Text>
       <Text style={[styles.stepTitle, live.stepTitle]}>{title}</Text>
       {sub ? <Text style={[styles.stepSub, live.stepSub]}>{sub}</Text> : null}
@@ -3349,7 +3350,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                     <InfoTooltip text={GLOSSARY.proteinTier} size={13} />
                   </View>
                   <Text style={[styles.fieldHint, live.fieldHint]}>
-                    {PROTEIN_APPROACHES[proteinApproach]?.label} - {PROTEIN_APPROACHES[proteinApproach]?.range}. Set for you, tap to change.
+                    {PROTEIN_APPROACHES[proteinApproach]?.label}{DOT_JOIN}{PROTEIN_APPROACHES[proteinApproach]?.range}. Set for you, tap to change.
                   </Text>
                 </View>
                 <Ionicons name={proteinOpen ? 'chevron-up' : 'chevron-down'} size={18} color={t.colors.textMuted} />

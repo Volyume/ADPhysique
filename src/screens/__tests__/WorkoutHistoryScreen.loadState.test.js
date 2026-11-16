@@ -452,22 +452,22 @@ describe('WorkoutHistoryScreen summary polish', () => {
     expect(formatHistoryExerciseSummary([
       { setType: 'straight', weight: 0, actualReps: 10 },
       { setType: 'straight', weight: 0, actualReps: 8 },
-    ])).toBe('2 × 0kg × 10, 8');
+    ])).toBe('2\u2009×\u20090\u00a0kg\u2009×\u200910, 8');
 
     expect(formatHistoryExerciseSummary([
       { setType: 'straight', weight: '', actualReps: 12 },
       { setType: 'straight', weight: null, actual_reps: 10 },
-    ])).toBe('2 × bodyweight × 12, 10');
+    ])).toBe('2\u2009×\u2009bodyweight\u2009×\u200912, 10');
   });
 
   test('exercise-type summaries do not read distance or reps-only sets as kg lifts', () => {
     expect(formatHistoryExerciseSummary([
       { setType: 'straight', weight: 400, actualReps: 90 },
-    ], 'distance')).toBe('1 working set - 400m · 1:30');
+    ], 'distance')).toBe('1 working set · 400m · 1:30');
 
     expect(formatHistoryExerciseSummary([
       { setType: 'straight', weight: 0, actualReps: 12 },
-    ], 'reps_only')).toBe('1 working set - 12 reps');
+    ], 'reps_only')).toBe('1 working set · 12 reps');
   });
 
   test('history cards expose expansion state and use one summary action label', () => {

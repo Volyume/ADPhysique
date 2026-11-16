@@ -47,7 +47,7 @@ import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import RecipeDetailSheet from '../components/food/RecipeDetailSheet';
 import { useToast } from '../components/Toast';
-import { toEnergy, energyUnitLabel } from '../lib/format';
+import { energyUnitLabel, DOT_JOIN, formatEnergy } from '../lib/format';
 import { perServingTotals } from '../lib/food/macros';
 import {
   listRecipesWithTotals, deleteRecipe, applyRecipeToDiary, getRecipeWithIngredients, deleteFoodEntry,
@@ -317,7 +317,7 @@ export default function MyRecipesScreen({ navigation, route }) {
             <Text style={[styles.name, live.name]} numberOfLines={1}>{item.name}</Text>
             <Text style={[styles.meta, live.meta]}>
               {item.total_servings} {item.total_servings === 1 ? 'serving' : 'servings'}
-              {item.notes ? ` - ${item.notes}` : ''}
+              {item.notes ? `${DOT_JOIN}${item.notes}` : ''}
             </Text>
             {/* L05-MR1 (2026-07-09 design audit): recipe rows showed no
                 calories/macros, unlike saved-meal rows. Shown per serving
@@ -327,7 +327,7 @@ export default function MyRecipesScreen({ navigation, route }) {
                 one it was. */}
             {item.totals ? (
               <Text style={[styles.meta, live.meta]}>
-                {toEnergy(perServingTotals(item.totals, item.total_servings).kcal, energyUnit)} {energyUnitLabel(energyUnit)} per serving - P {perServingTotals(item.totals, item.total_servings).protein}g
+                {formatEnergy(perServingTotals(item.totals, item.total_servings).kcal, energyUnit)} {energyUnitLabel(energyUnit)} per serving{DOT_JOIN}P {perServingTotals(item.totals, item.total_servings).protein}g
               </Text>
             ) : null}
           </View>

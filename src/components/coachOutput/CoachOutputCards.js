@@ -214,7 +214,7 @@ function buildLiveStyles(t) {
     cardTitle: { ...t.type.title, color: t.colors.textPrimary },
     rowDivider: { borderTopColor: t.colors.borderSubtle },
     rowLabel: { ...t.type.body, color: t.colors.textSecondary },
-    rowValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    rowValue: { ...t.type.numBody, color: t.colors.textPrimary },
     textRowTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     textRowSub: { ...t.type.bodySm, color: t.colors.textSecondary },
     linkRowLabel: { ...t.type.label, color: t.colors.textPrimary },

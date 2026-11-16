@@ -55,9 +55,9 @@ function flattenStyle(style) {
 }
 
 const RECORD = { type: 'heaviest_weight', weight: 72.5, reps: 8, value: 72.5, units: 'kg', label: 'New heaviest weight: 72.5kg × 8 reps', setId: 's2' };
-const RECORD_TEXT = 'New heaviest weight \u00B7 72.5 kg \u00D7 8';
+const RECORD_TEXT = 'New heaviest weight \u00B7 72.5\u00A0kg\u2009\u00D7\u20098';
 const FIRST = { type: 'first_lift', weight: 70, reps: 8, units: 'kg', setId: 's1' };
-const FIRST_TEXT = 'First lift logged \u00B7 70 kg \u00D7 8';
+const FIRST_TEXT = 'First lift logged \u00B7 70\u00A0kg\u2009\u00D7\u20098';
 
 beforeEach(() => {
   announce.mockClear();
@@ -106,7 +106,7 @@ describe('the record is a line of the card, not a floating surface', () => {
     const better = { type: '1rm_estimate', weight: 80, reps: 8, value: 95.04, units: 'kg', label: 'New estimated max: 95.0kg', setId: 's3' };
     celebrateRecord(better, { reduceMotion: false });
     await flush();
-    expect(announce).toHaveBeenLastCalledWith('Personal record. New estimated max \u00B7 95 kg.');
+    expect(announce).toHaveBeenLastCalledWith('Personal record. New estimated max \u00B7 95\u00A0kg.');
     expect(haptics.prAchieved).toHaveBeenCalledTimes(2);
   });
 

@@ -11,6 +11,8 @@
  * by WeeklyCheckInScreen — this file is the single source of truth.
  */
 
+import { DOT_JOIN } from './format';
+
 const DAY_MS = 86400000;
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -155,7 +157,7 @@ export function trialBannerLine({ variant, completedSessions = 0, weighIns7d = 0
   if (variant === 'S1') {
     return midpoint
       ? `Half-way. Your first coaching review is ready ${when}`
-      : `First coaching review is ready ${when} - ${plural(completedSessions, 'session')}, ${plural(weighIns7d, 'weigh-in')} in`;
+      : `First coaching review is ready ${when}${DOT_JOIN}${plural(completedSessions, 'session')}, ${plural(weighIns7d, 'weigh-in')} in`;
   }
   if (variant === 'S2') {
     return `${plural(weighInsNeeded(weighIns7d), 'more morning weigh-in')} for your first coaching review`;

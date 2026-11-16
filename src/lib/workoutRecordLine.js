@@ -26,13 +26,7 @@
  *     (Wave A A1's honest first-lift rule).
  */
 import { calculate1RM, detectPR } from './algorithms';
-
-// Trims a trailing .0 so 92.5kg keeps its half plate and 90kg stays "90".
-function formatWeight(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return '';
-  return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
-}
+import { kg, kgByReps } from './format';
 
 function repsOf(set) {
   return Number(set?.actualReps ?? set?.actual_reps) || 0;
@@ -111,8 +105,8 @@ export function buildRecordLine({
   if (!best) return null;
 
   const bestLabel = assisted
-    ? `Best ${formatWeight(best.weight)}${units} assistance × ${best.reps}`
-    : `Best ${formatWeight(best.weight)}${units} × ${best.reps}`;
+    ? `Best ${kgByReps(best.weight, best.reps, { units, assisted: true })}`
+    : `Best ${kgByReps(best.weight, best.reps, { units })}`;
 
   const w = Number(weight) || 0;
   const r = Number(reps) || 0;
@@ -143,16 +137,16 @@ export function buildRecordLine({
   for (const pr of prs) {
     if (pr.type === 'heaviest_weight') {
       reasons.push(pr.previousValue
-        ? `Heaviest weight yet · Previous best ${formatWeight(pr.previousValue)}${units}`
+        ? `Heaviest weight yet · Previous best ${kg(pr.previousValue, { units })}`
         : 'Heaviest weight yet on this exercise');
     } else if (pr.type === 'most_reps_at_weight') {
       reasons.push(assisted
-        ? `Most reps at ${formatWeight(w)}${units} assistance · Previous best ${pr.previousValue} reps`
-        : `Most reps at ${formatWeight(w)}${units} · Previous best ${pr.previousValue} reps`);
+        ? `Most reps at ${kg(w, { units })} assistance · Previous best ${pr.previousValue} reps`
+        : `Most reps at ${kg(w, { units })} · Previous best ${pr.previousValue} reps`);
     } else if (pr.type === '1rm_estimate') {
-      reasons.push(`Est. max ~${Math.round(pr.value)}${units} · Previous best ~${Math.round(pr.previousValue)}${units}`);
+      reasons.push(`Est. max ~${kg(Math.round(pr.value), { units })} · Previous best ~${kg(Math.round(pr.previousValue), { units })}`);
     } else if (pr.type === 'least_assistance') {
-      reasons.push(`Least assistance yet · Previous best ${formatWeight(pr.previousValue)}${units}`);
+      reasons.push(`Least assistance yet · Previous best ${kg(pr.previousValue, { units })}`);
     }
   }
 

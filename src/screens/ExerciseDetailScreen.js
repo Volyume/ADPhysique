@@ -8,7 +8,7 @@ import {
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { safeDate, safeFormatDate, finiteOr, safeToFixed } from '../lib/safeFormat';
+import { safeDate, safeFormatDate, finiteOr } from '../lib/safeFormat';
 import VolyumeChart from '../components/VolyumeChart';
 import WindowChips from '../components/WindowChips';
 import {
@@ -52,9 +52,20 @@ import InfoTooltip from '../components/InfoTooltip';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BottomSheet from '../components/BottomSheet';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { DOT_JOIN, kgByReps, kg } from '../lib/format';
+import SetLockup from '../components/SetLockup';
+
+// A records-list row keeps its trailing word ("30 kg × 10 reps"): the set is
+// written by the one formatter, the word "reps" is this list's own wording.
+function prSetWithReps(pr, opts) {
+  const set = kgByReps(pr.value, pr.reps, opts);
+  if (!set) return '-';
+  return pr.reps != null && pr.reps !== '' ? `${set} reps` : set;
+}
 
 // Loose date parser, accepts "Dec 2025", "December 2025", "2025-12", "12/2025" etc.
 // Returns unix timestamp (ms) for the 1st of the parsed month, or null.
+
 function parseLooseDate(str) {
   if (!str || !str.trim()) return null;
   const s = str.trim();
@@ -290,7 +301,12 @@ export default function ExerciseDetailScreen({ navigation, route }) {
   // Live-subscribing so a resize (e.g. Android split-screen/freeform) picks
   // up the correct chart width, matching RestTimer.js's useWindowDimensions
   // pattern rather than a frozen module-scope Dimensions.get().
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // Stacking rule (L13): at 1.3x text and above a records-list row stacks its
+  // icon, set and date, so the set has the full width instead of the narrow
+  // column left beside the date (the same threshold ShareCardScreen and
+  // ArchetypePicker use).
+  const prRowStacked = (Number(fontScale) || 1) >= 1.3;
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -645,11 +661,11 @@ export default function ExerciseDetailScreen({ navigation, route }) {
     const routineNames = routines.map(r => r.name).filter(Boolean);
     let usageLine = '';
     if (routineNames.length === 1) {
-      usageLine = ` It's still used in "${routineNames[0]}" - that keeps showing it as before, but you will not be able to add it to a routine again.`;
+      usageLine = ` It's still used in "${routineNames[0]}". That keeps showing it as before, but you will not be able to add it to a routine again.`;
     } else if (routineNames.length > 1) {
       const shown = routineNames.slice(0, 3).join('", "');
       const more = routineNames.length > 3 ? ` and ${routineNames.length - 3} more` : '';
-      usageLine = ` It's still used in "${shown}"${more} - those keep showing it as before, but you will not be able to add it to a routine again.`;
+      usageLine = ` It's still used in "${shown}"${more}. Those keep showing it as before, but you will not be able to add it to a routine again.`;
     }
     appAlert(
       `Delete ${exercise.name}?`,
@@ -897,7 +913,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               <Ionicons name="trophy-outline" size={16} color={t.colors.gold} />
               {/* D88: an estimate is never exact. One convention everywhere:
                   hedged and whole, matching the session rows below. */}
-              <Text style={[styles.est1RMText, live.est1RMText]}>Estimated max: ~{Math.round(best1RM)} {units}</Text>
+              <Text style={[styles.est1RMText, live.est1RMText]}>Estimated max: ~{kg(Math.round(best1RM), { units })}</Text>
               <InfoTooltip text="Your estimated max lift: the most weight you could lift for a single rep, calculated from the sets you have logged. It updates automatically as you get stronger." size={12} />
             </View>
           )}
@@ -950,7 +966,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               {/* The headline record is the screen's hero number. It used to
                   sit as one of up to three flex:1 cells in the row below,
                   where a ~104dp cell caps the type at `title` (17px) before
-                  "142.5kg x 8" wraps -- so the one figure this whole screen
+                  "142.5 kg × 8" wraps -- so the one figure this whole screen
                   exists to report rendered at list size. It now takes its own
                   full-width line at `display`, which DESIGN_SYSTEM.md reserves
                   for exactly this ("the one hero number on a screen", one per
@@ -960,7 +976,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               {displayPR && (
                 <View style={styles.prHeroStat}>
                   <Text style={[styles.prHeroValue, live.prHeroValue]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    {safeToFixed(displayPR.value, 1)}{units}
+                    {kg(displayPR.value, { units, maxDp: 1, fallback: '-' })}
                   </Text>
                   <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>
                     {displayPR.record_type === '1rm_estimate' ? 'Est. max'
@@ -972,7 +988,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 {prHeavy && displayPR !== prHeavy && (
                   <View style={[styles.prHighlightStat, live.prHighlightStatBordered]}>
                     <Text style={[styles.prHighlightStatValue, live.prHighlightStatValue]}>
-                      {finiteOr(prHeavy.value, '-')}{units} x {finiteOr(prHeavy.reps, '-')}
+                      {kgByReps(prHeavy.value, prHeavy.reps, { units }) ? <SetLockup weight={prHeavy.value} reps={prHeavy.reps} units={units} style={[styles.prHighlightStatValue, live.prHighlightStatValue]} /> : '-'}
                     </Text>
                     <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>Heaviest weight</Text>
                   </View>
@@ -980,10 +996,12 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 {prReps && (
                   <View style={[styles.prHighlightStat, prHeavy && displayPR !== prHeavy ? styles.prHighlightStatBordered : null, live.prHighlightStatBordered]}>
                     {/* Review of D218 (NIT 13): on an assistance machine the
-                        number is the help, so it says so; "50kg x 12" read as
+                        number is the help, so it says so; "50 kg × 12" read as
                         a load. */}
                     <Text style={[styles.prHighlightStatValue, live.prHighlightStatValue]}>
-                      {finiteOr(prReps.value, '-')}{units}{detailSemantics === 'assisted' ? ' assistance' : ''} x {finiteOr(prReps.reps, '-')}
+                      {kgByReps(prReps.value, prReps.reps, { units, assisted: detailSemantics === 'assisted' })
+                        ? <SetLockup weight={prReps.value} reps={prReps.reps} units={units} assisted={detailSemantics === 'assisted'} style={[styles.prHighlightStatValue, live.prHighlightStatValue]} />
+                        : '-'}
                     </Text>
                     <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>Most reps</Text>
                   </View>
@@ -1036,16 +1054,16 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
             <View style={styles.goalWeightRow}>
               <View style={styles.goalWeightItem}>
-                <Text style={[styles.goalWeightValue, live.goalWeightValue]}>{best1RM > 0 ? best1RM.toFixed(1) : '-'}{best1RM > 0 ? units : ''}</Text>
+                <Text style={[styles.goalWeightValue, live.goalWeightValue]}>{best1RM > 0 ? kg(best1RM, { units, maxDp: 1 }) : '-'}</Text>
                 <Text style={[styles.goalWeightLabel, live.goalWeightLabel]}>Current est. max</Text>
               </View>
               <Ionicons name="arrow-forward" size={14} color={t.colors.textMuted} />
               <View style={styles.goalWeightItem}>
                 <Text style={[styles.goalWeightValue, live.goalWeightValue, { color: t.colors.primary }]}>
-                  {finiteOr(goal.targetWeight, '-')}{units}
+                  {kg(goal.targetWeight, { units, fallback: '-' })}
                 </Text>
                 <Text style={[styles.goalWeightLabel, live.goalWeightLabel]}>
-                  Target{goal.targetDate && safeDate(goal.targetDate) ? ` - by ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : ''}
+                  Target{goal.targetDate && safeDate(goal.targetDate) ? `${DOT_JOIN}by ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : ''}
                 </Text>
               </View>
             </View>
@@ -1061,7 +1079,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             ]}>
               {goalProgress >= 1
                 ? 'Goal reached.'
-                : `${safeToFixed(goalKgToGo, 1)}${units} to go`}
+                : `${kg(goalKgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
             </Text>
           </Card>
         )}
@@ -1135,11 +1153,8 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                     // en-GB thousands separator, same as the
                     // LiftProgressScreen headline for the equivalent lens.
                     const raw = p[activeYKey];
-                    const title = activeMetricIsWeight
-                      ? `${Math.round(raw)} ${units}`
-                      : LOAD_TOTAL_METRICS.has(shownMetric)
-                        ? `${Math.round(raw).toLocaleString('en-GB')} ${units}`
-                        : `${Math.round(raw)}`;
+                    const showsLoad = activeMetricIsWeight || LOAD_TOTAL_METRICS.has(shownMetric);
+                    const title = showsLoad ? kg(Math.round(raw), { units }) : `${Math.round(raw)}`;
                     return {
                       title,
                       sub: p.date ? safeFormatDate(p.date, 'MMM d', '') : '',
@@ -1177,7 +1192,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   <View style={styles.historySets}>
                     {sessionSets.map((s, j) => (
                       <Text key={j} style={[styles.historySetText, live.historySetText]}>
-                        {s.weight}{units} x {s.actualReps}
+                        <SetLockup weight={s.weight} reps={s.actualReps} units={units} style={[styles.historySetText, live.historySetText]} />
                         {s.set_type === 'warmup' || s.setType === 'warmup' ? ', Warm-up' : ''}
                         {s.set_type === 'dropset' || s.setType === 'dropset' ? ', Drop set' : ''}
                         {/* EL-7: truthful label only, same mechanism as warm-up/drop-set above. */}
@@ -1188,7 +1203,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                     ))}
                   </View>
                   {sessionEst1RM > 0 && (
-                    <Text style={[styles.historyEst, live.historyEst]}>Est. max: ~{sessionEst1RM.toFixed(0)}{units}</Text>
+                    <Text style={[styles.historyEst, live.historyEst]}>Est. max: ~{kg(sessionEst1RM, { units, maxDp: 0 })}</Text>
                   )}
                 </Card>
               );
@@ -1220,24 +1235,24 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               <InfoTooltip text={GLOSSARY.pr} size={12} />
             </View>
             {prs.slice(0, 5).map((pr) => (
-              <Card radius="md" style={styles.prRow} key={pr.id}>
+              <Card radius="md" style={[styles.prRow, prRowStacked && styles.prRowStacked]} key={pr.id}>
                 <Ionicons
                   name={pr.record_type === '1rm_estimate' ? 'trophy-outline' :
                    pr.record_type === 'heaviest_weight' || pr.record_type === 'least_assistance' ? 'barbell-outline' : 'repeat-outline'}
                   size={22}
                   color={t.colors.gold}
                 />
-                <View style={styles.prInfo}>
+                <View style={[styles.prInfo, prRowStacked && styles.prInfoStacked]}>
                   <Text style={[styles.prLabel, live.prLabel]}>
                     {pr.record_type === '1rm_estimate' ? 'Est. max' :
                      pr.record_type === 'heaviest_weight' ? 'Heaviest weight' :
                      pr.record_type === 'least_assistance' ? 'Least assistance' : 'Most reps'}
                   </Text>
                   <Text style={[styles.prValue, live.prValue]}>
-                    {pr.record_type === '1rm_estimate' ? `${safeToFixed(pr.value, 1)}${units}` :
+                    {pr.record_type === '1rm_estimate' ? kg(pr.value, { units, maxDp: 1, fallback: '-' }) :
                      pr.record_type === 'most_reps' && detailSemantics === 'assisted'
-                       ? `${finiteOr(pr.value, '-')}${units} assistance x ${finiteOr(pr.reps, '-')} reps`
-                       : `${finiteOr(pr.value, '-')}${units} x ${finiteOr(pr.reps, '-')} reps`}
+                       ? prSetWithReps(pr, { units, assisted: true })
+                       : prSetWithReps(pr, { units })}
                   </Text>
                 </View>
                 <Text style={[styles.prDate, live.prDate]}>{safeFormatDate(pr.achieved_date, 'MMM d yyyy')}</Text>
@@ -1551,7 +1566,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  prRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
   prInfo: { flex: 1 },
+  // In the stacked row the column has no height to share out, so the info block sizes to its content and takes the full width.
+  prInfoStacked: { flex: 0, alignSelf: 'stretch' },
   prLabel: { fontSize: fontSize.sm, color: colors.textMuted },
   prValue: { ...type.num('bodyStrong'), color: colors.textPrimary },
   prDate: { ...type.num('caption'), color: colors.textMuted },

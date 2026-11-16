@@ -7,7 +7,7 @@ import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { draftsFromItems, draftTotals } from '../../lib/food/savedMealItems';
 
 /**
@@ -83,7 +83,7 @@ export default function SavedMealDetailSheet({
                 </Text>
               ) : (
                 <Text style={[styles.total, live.total]}>
-                  {`Total: ${toEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
+                  {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
                 </Text>
               )}
             </View>

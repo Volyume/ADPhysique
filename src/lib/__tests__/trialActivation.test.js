@@ -124,7 +124,7 @@ describe('trialActivation: copy', () => {
 
   test('banner: S1 shows counts, advances at the day-7 midpoint', () => {
     expect(trialBannerLine({ variant: 'S1', completedSessions: 3, weighIns7d: 4, unlockDayName: 'Sunday', trialDay: 3 }))
-      .toBe('First coaching review is ready Sunday - 3 sessions, 4 weigh-ins in');
+      .toBe('First coaching review is ready Sunday · 3 sessions, 4 weigh-ins in');
     expect(trialBannerLine({ variant: 'S1', completedSessions: 3, weighIns7d: 4, unlockDayName: 'Sunday', trialDay: 7 }))
       .toBe('Half-way. Your first coaching review is ready Sunday');
   });

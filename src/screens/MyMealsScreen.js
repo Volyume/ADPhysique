@@ -47,7 +47,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, fontSize, spacing, type, iconSize, hitSlop } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { toEnergy, energyUnitLabel } from '../lib/format';
+import { energyUnitLabel, formatEnergy, joinDot } from '../lib/format';
 import ModalHeader from '../components/ModalHeader';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
@@ -352,7 +352,7 @@ export default function MyMealsScreen({ navigation, route }) {
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, live.name]} numberOfLines={1}>{item.name}</Text>
           <Text style={[styles.meta, live.meta]}>
-            {item.itemCount} {item.itemCount === 1 ? 'food' : 'foods'} | {toEnergy(item.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)} | {item.totals.protein}g protein
+            {joinDot(`${item.itemCount} ${item.itemCount === 1 ? 'food' : 'foods'}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${item.totals.protein}g protein`)}
           </Text>
         </View>
         <View style={styles.rowActions}>

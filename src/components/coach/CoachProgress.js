@@ -57,6 +57,7 @@ import { logError } from '../../lib/errorLog';
 import {
   bodyPillarCopy, computeTrainingPillarSummary, buildVisualPillarCopy, trainingPillarCopy,
 } from '../../lib/progress/pillars';
+import { DOT_JOIN } from '../../lib/format';
 
 // Recaps unlock after this many logged sessions (COMP-005, ~a fortnight); the
 // one number the door row, its toast and the recap invitation all read.
@@ -115,8 +116,8 @@ export function recentMonthRecapParams(earliestWorkoutAt) {
 // the test suite happens to run.
 export function recapBannerText(monthLabel) {
   return monthLabel.endsWith(' so far')
-    ? `Your recap of ${monthLabel} is ready - 45 seconds`
-    : `Your ${monthLabel} recap is ready - 45 seconds`;
+    ? `Your recap of ${monthLabel} is ready${DOT_JOIN}45 seconds`
+    : `Your ${monthLabel} recap is ready${DOT_JOIN}45 seconds`;
 }
 
 // D214 addendum 4 (BM-15): a pillar row is spoken as one group, its label, its

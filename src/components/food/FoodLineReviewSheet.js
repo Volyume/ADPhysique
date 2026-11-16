@@ -7,7 +7,7 @@ import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { scaleMacros } from '../../lib/food/macros';
 import { describePortion } from '../../lib/food/foodLine';
 
@@ -56,7 +56,7 @@ export default function FoodLineReviewSheet({
           const p = Math.round(m.proteinG ?? 0);
           const c = Math.round(m.carbsG ?? 0);
           const f = Math.round(m.fatG ?? 0);
-          const energyText = `${toEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
+          const energyText = `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
           detail = `${describePortion(it.part, it.food, portion)} · ${energyText}`;
           macroLine = `${p} P · ${c} C · ${f} F`;
           spoken = `${name}, ${detail}, ${p} grams protein, ${c} carbs, ${f} fat. Double tap to change the amount.`;

@@ -162,11 +162,11 @@ describe('the top lift', () => {
       expect(run).toContain('TOP LIFT');
       // withUnit joins the number to its unit with a non-breaking space, so
       // the pair can never wrap mid-token; match either kind of space.
-      expect(run).toMatch(/180\skg × 10/);
+      expect(run).toMatch(/180\skg\u2009×\u200910/);
       expect(run).toContain('Chest-Supported T-Bar Row');
     }
     const { run } = record(SESSION({ topSet: { weight: 60, reps: 12, exerciseName: 'Seated Leg Curl' } }));
-    expect(run).toMatch(/60\skg × 12/);
+    expect(run).toMatch(/60\skg\u2009×\u200912/);
     expect(run).toContain('Seated Leg Curl');
   });
 
@@ -187,7 +187,7 @@ describe('the top lift', () => {
     for (const aspect of ['square', 'portrait', 'story']) {
       const { texts } = record(SESSION({ aspect, topSet: { weight: 40, reps: 10, exerciseName: name } }));
       const nameAt = texts.find((t) => t.str === name);
-      const setAt = texts.find((t) => /40\skg × 10/.test(t.str));
+      const setAt = texts.find((t) => /40\skg\u2009×\u200910/.test(t.str));
       expect(nameAt).toBeTruthy();
       expect(setAt).toBeTruthy();
       expect(setAt.y).toBe(nameAt.y);
@@ -197,7 +197,7 @@ describe('the top lift', () => {
   test('a name too long to sit beside the set even stepped down takes its own line, uncut', () => {
     const name = 'Single Arm Chest-Supported Incline Dumbbell Row with a Pause at the Top';
     const { texts, strings } = record(SESSION({ topSet: { weight: 40, reps: 10, exerciseName: name } }));
-    const setAt = texts.find((t) => /40\skg × 10/.test(t.str));
+    const setAt = texts.find((t) => /40\skg\u2009×\u200910/.test(t.str));
     expect(setAt).toBeTruthy();
     // Wrapped over two lines, every word still there.
     const nameLines = texts.filter((t) => name.includes(t.str) && t.str.length > 3);

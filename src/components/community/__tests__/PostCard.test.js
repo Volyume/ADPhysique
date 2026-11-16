@@ -157,8 +157,8 @@ describe('every story kind renders a body', () => {
     const tree = render(POSTS.pr);
     const text = texts(tree);
     expect(text).toContain('Bench press');
-    expect(text).toContain('85 kg x 5');
-    expect(text).toContain('Previous best 82.5 kg');
+    expect(text).toContain('85\u00a0kg\u2009×\u20095');
+    expect(text).toContain('Previous best 82.5\u00a0kg');
     act(() => { tree.unmount(); });
   });
 

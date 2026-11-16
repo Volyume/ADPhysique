@@ -66,6 +66,10 @@ import {
   getExerciseById, getCompletedSetHistoryForExercise, getExerciseGoal, getAllExercises,
 } from '../../lib/database';
 import { calculate1RM } from '../../lib/algorithms';
+import { kg } from '../../lib/format';
+
+// The app writes an estimate to at most one decimal and drops a trailing .0 (format.js kg()).
+const e1 = (v) => kg(v, { maxDp: 1 });
 
 const EXERCISE_DETAIL_SOURCE = require('fs').readFileSync(
   require('path').resolve(__dirname, '../ExerciseDetailScreen.js'),
@@ -365,7 +369,7 @@ describe('ExerciseDetailScreen -- Estimated max uses ALL sessions, not just the 
     expect(text).toContain(`Estimated max: ~${Math.round(trueBest)}`);
     // Personal records card (safeToFixed, 1 decimal) -- the SAME figure,
     // not the lower one the last-8-sessions cap used to produce.
-    expect(text).toContain(trueBest.toFixed(1));
+    expect(text).toContain(e1(trueBest));
     // The 9 recent-but-lighter sessions must NOT have produced the
     // headline instead.
     const lighterBest = calculate1RM(60, 5);
@@ -408,8 +412,8 @@ describe('ExerciseDetailScreen -- Estimated max uses ALL sessions, not just the 
     // "Current est. max" in the goal card renders best1RM.toFixed(1) --
     // the same all-sessions figure as the Overview/PR card, not the
     // last-8-sessions one.
-    expect(text).toContain(trueBest.toFixed(1));
-    const kgToGo = (target - trueBest).toFixed(1);
-    expect(text).toContain(`${kgToGo}kg to go`);
+    expect(text).toContain(e1(trueBest));
+    const kgToGo = e1(target - trueBest);
+    expect(text).toContain(`${kgToGo} to go`);
   });
 });

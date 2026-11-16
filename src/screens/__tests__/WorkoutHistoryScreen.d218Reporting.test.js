@@ -372,7 +372,7 @@ describe('F-2: the expanded card names every row, never "Unknown", and each row 
     await flush();
     const rows = progressRows(tree);
     expect(rows.map((r) => r.props.accessibilityLabel)).toEqual(['See progress for Machine Lateral Raise']);
-    expect(flattenText(tree.toJSON())).toContain('2 × 20kg/25kg × 15, 12');
+    expect(flattenText(tree.toJSON())).toContain('2\u2009×\u200920\u00a0kg/25\u00a0kg\u2009×\u200915, 12');
   });
 });
 

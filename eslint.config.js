@@ -16,6 +16,30 @@ const importPlugin = require('eslint-plugin-import');
 // run fine under flat config.
 const a11yPlugin = require('eslint-plugin-react-native-a11y');
 
+// P1-07 (one number format): a spaced hyphen (" - ") used as a separator in
+// user-facing text is a hand-rolled join, written differently in every file
+// ("A - B" beside "A · B" beside "A, B"). Facts in a line are joined with
+// joinDot() from src/lib/format.js (a middle dot), and a range uses an en
+// dash with no spaces or the word "to". The same selector shape as the em-dash
+// guard: string literals, template text and JSX text, so comments are out of
+// scope. This block is repeated into every file group that sets
+// no-restricted-syntax, because flat config replaces a repeated rule key per
+// file rather than merging it.
+const hyphenJoinRules = [
+  {
+    selector: "Literal[value=/ - /]",
+    message: 'No " - " separator in user-facing copy. Join facts with joinDot() from src/lib/format.js (middle dot); write a range with an en dash or "to" (P1-07).',
+  },
+  {
+    selector: "TemplateElement[value.cooked=/ - /]",
+    message: 'No " - " separator in a user-facing template. Join facts with joinDot() from src/lib/format.js (middle dot); write a range with an en dash or "to" (P1-07).',
+  },
+  {
+    selector: "JSXText[value=/ - /]",
+    message: 'No " - " separator in user-facing JSX text. Join facts with joinDot() from src/lib/format.js (middle dot); write a range with an en dash or "to" (P1-07).',
+  },
+];
+
 // React Native / Hermes runtime globals, so `no-undef` does not fire on them.
 const rnGlobals = {
   __DEV__: 'readonly',
@@ -252,6 +276,7 @@ module.exports = [
           selector: "JSXText[value=/\\u2014/]",
           message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
         },
+        ...hyphenJoinRules,
         {
           selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
           message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
@@ -332,6 +357,7 @@ module.exports = [
           selector: "JSXText[value=/\\u2014/]",
           message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
         },
+        ...hyphenJoinRules,
         {
           selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
           message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
@@ -363,6 +389,7 @@ module.exports = [
           selector: "JSXText[value=/\\u2014/]",
           message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
         },
+        ...hyphenJoinRules,
         {
           selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
           message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
@@ -385,6 +412,41 @@ module.exports = [
           message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
         },
       ],
+    },
+  },
+  {
+    // P1-07: the " - " join guard also covers the copy that lib modules build
+    // (trial and plan-fit labels, grocery lines, exports) and every other
+    // folder that can produce a string a person reads: hooks, navigation
+    // (screen titles), widgets, the store, the style tokens and App.js. No
+    // other no-restricted-syntax rule is set for these, so this block stands
+    // alone.
+    files: [
+      'src/lib/**/*.js',
+      'src/hooks/**/*.js',
+      'src/navigation/**/*.js',
+      'src/widgets/**/*.js',
+      'src/store/**/*.js',
+      'src/styles/**/*.js',
+      'App.js',
+    ],
+    ignores: [
+      '**/__tests__/**',
+      '**/*.test.js',
+      // Not user-facing copy: SQL text (a " - " is subtraction), the exercise
+      // corpus (source-database names kept as aliases), the division criteria
+      // quoted from the federation rulebook, the stored seed routine name
+      // (renaming it would orphan existing users' copies) and the internal
+      // evidence source strings (arithmetic).
+      'src/lib/database.js',
+      'src/lib/database/**',
+      'src/lib/exerciseCorpus/**',
+      'src/lib/division/**',
+      'src/lib/library/**',
+      'src/lib/plan/science.js',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...hyphenJoinRules],
     },
   },
 ];

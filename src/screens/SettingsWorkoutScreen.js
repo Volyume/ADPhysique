@@ -88,7 +88,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="hourglass-outline"
           label="Session length"
-          sub="How long your sessions usually run. If your energy varies or you keep sessions short, set the length that actually fits - plans and suggestions size to it."
+          sub="How long your sessions usually run. If your energy varies or you keep sessions short, set the length that actually fits. Plans and suggestions size to it."
           showArrow={false}
           rightElement={(
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', maxWidth: 180, justifyContent: 'flex-end' }}>

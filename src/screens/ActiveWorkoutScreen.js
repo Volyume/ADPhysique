@@ -152,6 +152,7 @@ import HintCaption from '../components/HintCaption';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
+import { joinDot, kg, kgByReps } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -3539,7 +3540,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             ? `, ${setData.weight} ${units === 'kg' ? 'metres' : 'yards'}, ${formatSeconds(effectiveReps)}`
             : kindNow === 'reps_only'
               ? `, ${effectiveReps} reps`
-              : `${setData.weight > 0 ? `, ${setData.weight} ${units}` : ''}, ${effectiveReps} reps`;
+              : `${setData.weight > 0 ? `, ${kg(setData.weight, { units })}` : ''}, ${effectiveReps} reps`;
         AccessibilityInfo.announceForAccessibility(
           isWarmupSet
             ? 'Warm-up set logged'
@@ -5450,7 +5451,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (kind === 'reps_only') return r ? `${orientationLabel} · ${r} reps` : orientationLabel;
     if (kind === 'duration') return r ? `${orientationLabel} · ${formatSeconds(r)}` : orientationLabel;
     if (kind === 'distance') return (w || r) ? `${orientationLabel} · ${w || 0} ${units === 'kg' ? 'm' : 'yd'} · ${formatSeconds(r || 0)}` : orientationLabel;
-    if (w && r) return `${orientationLabel} · ${w} ${units} × ${r}`;
+    if (w && r) return joinDot(orientationLabel, kgByReps(w, r, { units }));
     return orientationLabel;
   })();
 
@@ -5816,12 +5817,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Under scaled text the fact drops its spaces (D220 addendum 34, audit
     // C18): the Last column is a fixed 80 dp and nothing on the row
     // fit-scales, so "137.5×15" at 1.15x fits where "137.5 × 15" would not.
-    const times = t.textScaled ? '×' : ' × ';
     const dot = t.textScaled ? '·' : ' · ';
     if (setTableKind === 'reps_only') return `${reps}`;
     if (setTableKind === 'duration') return formatSeconds(reps);
     if (setTableKind === 'distance') return `${set.weight ?? 0}${dot}${formatSeconds(reps)}`;
-    return `${set.weight ?? 0}${times}${reps}`;
+    // The unit is the column heading's (KG); a bodyweight row reads 0 like the well.
+    return kgByReps(set.weight ?? 0, reps, { showUnit: false, compact: t.textScaled, noLoad: '0' });
   }
   function lastCellFor(workingIndex) {
     if (prevWorkingSets.length === 0) return null;
@@ -5965,7 +5966,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barWeight || DEFAULT_BAR_KG });
     hapticsVocab.selection();
     if (rows.length === 0) {
-      toast.show(`This is light enough to start at ${warmupEntryWeight} ${units}. You can begin with your working set today.`, { variant: 'info' });
+      toast.show(`This is light enough to start at ${kg(warmupEntryWeight, { units })}. You can begin with your working set today.`, { variant: 'info' });
       return;
     }
     bumpSessionCount('warmups_added', activeWorkout?.id, rows.length);
@@ -6754,7 +6755,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 Side one logged
               </Text>
               <Text style={[styles.clusterReps, live.clusterReps]}>
-                {`${perSide.reps} reps${perSide.weight ? ` @ ${perSide.weight}${units}` : ''}. Same on your other side`}
+                {`${kgByReps(perSide.weight, perSide.reps, { units }) || `${perSide.reps} reps`}. Same on your other side`}
               </Text>
               <Text style={[styles.sheetOptionDesc, live.sheetOptionDesc]}>
                 {exercise?.compoundIsolation === 'compound'
@@ -6780,8 +6781,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 {clusterLabel(cluster.setType)} cluster
               </Text>
               <Text style={[styles.clusterReps, live.clusterReps]}>
-                {cluster.reps.join(' + ')} = {cluster.reps.reduce((a, n) => a + n, 0)} reps
-                {cluster.weight ? ` @ ${cluster.weight}${units}` : ''}
+                {cluster.reps.join(' + ')} = {kgByReps(cluster.weight, cluster.reps.reduce((a, n) => a + n, 0), { units, noLoad: null }) || `${cluster.reps.reduce((a, n) => a + n, 0)} reps`}
               </Text>
               <View style={styles.clusterInputRow}>
                 <TextInput

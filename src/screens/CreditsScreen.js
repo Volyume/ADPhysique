@@ -75,7 +75,7 @@ export default function CreditsScreen() {
           </Text>
           <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid')} accessibilityRole="link" accessibilityLabel="CoFID dataset on gov.uk">
             <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-            <Text style={[styles.link, live.link]}>gov.uk - CoFID</Text>
+            <Text style={[styles.link, live.link]}>gov.uk · CoFID</Text>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>
         </Card>

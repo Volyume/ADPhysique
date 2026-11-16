@@ -130,3 +130,191 @@ export const NBSP = ' ';
 export function formatWithUnit(formattedValue, unit) {
   return `${formattedValue}${NBSP}${unit}`;
 }
+
+// ─── The one grammar for a figure, a set and a list of facts (P1-07) ───────
+// Display only. Stored values, unit conversion (kg / lb / stone) and every
+// engine output are untouched: these helpers take a number that is already in
+// the unit being shown and decide how it is WRITTEN, so a weight, a set and a
+// count read the same on the logger, the summary, the history, the Diary and
+// the share card ("72.5 kg × 8", "1,625 kcal", "3 sets · 41 min").
+//
+// Characters:
+//   NBSP  (U+00A0) between a number and its unit, so the pair never wraps.
+//   GAP   (U+2009, thin space) either side of the ×. It is a breaking space,
+//         so a set that does not fit its box stacks instead of overflowing:
+//         the reps drop to the next line after the × where "82.5 kg ×" fits
+//         and before it where it does not ("82.5 kg" then "× 6"), the same
+//         stacking the plain "x" gave. The weight and its unit never part
+//         (NBSP). Inter carries both glyphs and the × (checked in the bundled faces).
+//   MIDDLE_DOT with plain spaces between facts in a line.
+export const GAP = ' ';
+export const TIMES = `${GAP}×${GAP}`;
+export const MIDDLE_DOT = '·';
+export const DOT_JOIN = ` ${MIDDLE_DOT} `;
+export const MINUS = '−';
+
+function present(part) {
+  if (part == null || part === false) return false;
+  return String(part).trim() !== '';
+}
+
+/**
+ * Join facts into one line with a middle dot: joinDot('Push', '6 exercises',
+ * null, '55 min') is "Push · 6 exercises · 55 min". Empty, null and false
+ * parts are dropped, so a caller never prints a dangling separator. Accepts
+ * the parts as arguments or as one array. This replaces every hand-written
+ * " - " join (the lint guard forbids those in user-facing strings).
+ * @param {...(string|number|null|undefined|false|Array)} parts
+ * @returns {string}
+ */
+export function joinDot(...parts) {
+  const list = parts.length === 1 && Array.isArray(parts[0]) ? parts[0] : parts;
+  return list.filter(present).map((p) => String(p).trim()).join(DOT_JOIN);
+}
+
+/**
+ * A whole number with en-GB thousands grouping ("1,625"). Rounds. Non-finite
+ * input returns the fallback (default '0').
+ * @param {number} n
+ * @param {{ fallback?: string }} [opts]
+ */
+export function int(n, opts = {}) {
+  const fallback = opts.fallback ?? '0';
+  if (n == null || n === '' || !Number.isFinite(Number(n))) return fallback;
+  return formatDecimal(Math.round(Number(n)), 0, opts);
+}
+
+/**
+ * A percentage, whole number by default ("38%"). Takes the figure already in
+ * percent (38, not 0.38). Non-finite input returns the fallback.
+ * @param {number} n
+ * @param {{ dp?: number, fallback?: string }} [opts]
+ */
+export function pct(n, opts = {}) {
+  const fallback = opts.fallback ?? '';
+  if (n == null || n === '' || !Number.isFinite(Number(n))) return fallback;
+  const dp = opts.dp ?? 0;
+  return `${formatDecimal(Number(n), dp)}%`;
+}
+
+/**
+ * A duration in minutes ("55 min"). Rounds to whole minutes; 0 and non-finite
+ * input return the fallback so a missing duration prints nothing.
+ * @param {number} n
+ * @param {{ fallback?: string }} [opts]
+ */
+export function minutes(n, opts = {}) {
+  const fallback = opts.fallback ?? '';
+  if (n == null || n === '' || !Number.isFinite(Number(n))) return fallback;
+  const m = Math.round(Number(n));
+  if (m <= 0) return fallback;
+  return `${formatDecimal(m, 0)}${NBSP}min`;
+}
+
+// The weight figure alone: whole numbers stay whole, otherwise up to two
+// decimals with no trailing zero (92.5 keeps its half plate, 1.25 its
+// microplate, 90 is "90"), en-GB grouped above a thousand ("1,625").
+export function weightFigure(n, maxDp = 2) {
+  const v = Number(n);
+  if (n == null || n === '' || !Number.isFinite(v)) return '';
+  return v.toLocaleString(GB, { maximumFractionDigits: maxDp });
+}
+
+/**
+ * A weight with its unit ("72.5 kg"). `units` is whatever label the caller
+ * already shows ('kg', 'lbs'); no conversion happens here. Non-finite input
+ * returns the fallback (default '').
+ * `maxDp` caps the decimals (default 2, so a 1.25 kg plate keeps its second
+ * decimal; an estimated max passes 1).
+ * @param {number|string} value
+ * @param {{ units?: string, fallback?: string, maxDp?: number }} [opts]
+ */
+export function kg(value, opts = {}) {
+  const fig = weightFigure(value, opts.maxDp);
+  if (!fig) return opts.fallback ?? '';
+  return formatWithUnit(fig, opts.units || 'kg');
+}
+
+/**
+ * A change in weight with an explicit sign ("+2.5 kg", "−2.5 kg", "0 kg").
+ * The minus is the true minus sign (U+2212), not a hyphen, so it lines up with
+ * the plus in a column. Display only: it carries no colour or judgement.
+ * @param {number|string} delta
+ * @param {{ units?: string, fallback?: string }} [opts]
+ */
+export function signedKg(delta, opts = {}) {
+  const v = Number(delta);
+  if (delta == null || delta === '' || !Number.isFinite(v)) return opts.fallback ?? '';
+  const rounded = Math.round(v * 100) / 100;
+  if (rounded === 0) return kg(0, opts);
+  const sign = rounded > 0 ? '+' : MINUS;
+  return `${sign}${kg(Math.abs(rounded), opts)}`;
+}
+
+/**
+ * The one way to write a set: "72.5 kg × 8". Every logger, summary, history,
+ * share-card and community string for a weight-by-reps set comes through here,
+ * so they cannot disagree.
+ *
+ *   kgByReps(72.5, 8)                        -> "72.5 kg × 8"
+ *   kgByReps(70, 8, { units: 'lbs' })        -> "70 lbs × 8"
+ *   kgByReps(0, 12)                          -> "BW × 12"   (no load: "BW")
+ *   kgByReps(40, 8, { assisted: true })      -> "40 kg assistance × 8"
+ *   kgByReps(72.5, null)                     -> "72.5 kg"   (no reps logged)
+ *   kgByReps(null, null)                     -> ""
+ *
+ * Options:
+ *   units      the unit label to show ('kg' default, 'lbs').
+ *   showUnit   false drops the unit: a column whose heading already says KG
+ *              ("137.5 × 15"). The set is otherwise written the same.
+ *   compact    true drops the thin spaces around the ×: the one fixed-width
+ *              column (the logger's Last cell) at larger text sizes.
+ *   noLoad     the load text for a set with no weight and reps ('BW');
+ *              null prints nothing for such a set.
+ *   assisted   adds the word "assistance" after the load.
+ *
+ * @param {number|string} weight
+ * @param {number|string} reps
+ * @param {{ units?: string, showUnit?: boolean, compact?: boolean, noLoad?: string|null, assisted?: boolean }} [opts]
+ * @returns {string}
+ */
+export function kgByReps(weight, reps, opts = {}) {
+  return setParts(weight, reps, opts).text;
+}
+
+/**
+ * The same set as kgByReps(), in the pieces the lockup draws: the figure in
+ * the numeral role, the unit smaller beside it, then the × and the reps.
+ * `parts.text` is the one string; a call site that draws the lockup (the
+ * SetLockup component) and one that wants a string (a label, a share card, a
+ * test) can therefore never disagree. Options as kgByReps().
+ *
+ * @param {number|string} weight
+ * @param {number|string} reps
+ * @param {{ units?: string, showUnit?: boolean, compact?: boolean, noLoad?: string|null, assisted?: boolean }} [opts]
+ * @returns {{ figure: string, unit: string, times: string, reps: string, text: string }}
+ */
+export function setParts(weight, reps, opts = {}) {
+  const units = opts.units || 'kg';
+  const w = Number(weight);
+  const hasWeight = weight != null && weight !== '' && Number.isFinite(w) && w > 0;
+  // A count of zero (or less) is "no reps logged", the same as a missing one,
+  // so a set never prints "× 0"; a range such as "8-10" is kept as written.
+  const repsNum = Number(reps);
+  const noReps = reps == null || reps === '' || (Number.isFinite(repsNum) && repsNum <= 0);
+  const r = noReps ? '' : String(reps).trim();
+  let figure = '';
+  let unit = '';
+  if (hasWeight) {
+    figure = weightFigure(w);
+    const unitLabel = opts.showUnit === false ? '' : units;
+    unit = opts.assisted ? `${unitLabel} assistance`.trim() : unitLabel;
+  } else if (r && opts.noLoad !== null) {
+    figure = opts.noLoad ?? 'BW';
+  }
+  if (!figure) return { figure: '', unit: '', times: '', reps: '', text: '' };
+  const load = unit ? `${figure}${NBSP}${unit}` : figure;
+  if (!r) return { figure, unit, times: '', reps: '', text: load };
+  const times = opts.compact ? '\u00D7' : TIMES;
+  return { figure, unit, times, reps: r, text: `${load}${times}${r}` };
+}

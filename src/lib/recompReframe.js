@@ -32,6 +32,7 @@
 import { buildLiftProgressRows } from './liftProgress';
 import { computeEWMA } from './nutritionEngine';
 import { kgToLbs } from './units';
+import { kg, weightFigure } from './format';
 import {
   isSteadyMove, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS,
 } from './weightTrend';
@@ -225,8 +226,8 @@ export function recompLines(vm, units = 'kg') {
   const lines = [`Weight steady over the last ${vm.weeks === 1 ? 'week' : `${vm.weeks} weeks`}.`];
   if (vm.lift) {
     const amount = units === 'lbs'
-      ? `${vm.lift.deltaLb} lbs (${vm.lift.deltaKg} kg)`
-      : `${vm.lift.deltaKg} kg (${vm.lift.deltaLb} lbs)`;
+      ? `${kg(vm.lift.deltaLb, { units: 'lbs' })} (${kg(vm.lift.deltaKg)})`
+      : `${kg(vm.lift.deltaKg)} (${kg(vm.lift.deltaLb, { units: 'lbs' })})`;
     lines.push(`Estimated one-rep max on ${vm.lift.name} up ${amount} over the same weeks.`);
   }
   if (vm.bodyFat) {
@@ -272,7 +273,7 @@ export function buildRecompShareParams(vm, units = 'kg') {
     // D214 addendum 4 (BM-11): the gain is held in kilograms; a pounds user's
     // card prints the pounds figure under its "lbs" label, never kilograms
     // under it. The wording is unchanged.
-    heroValue: String(units === 'lbs' ? vm.lift.deltaLb : vm.lift.deltaKg),
+    heroValue: weightFigure(units === 'lbs' ? vm.lift.deltaLb : vm.lift.deltaKg),
     heroUnit: `${units} added to your estimated one-rep max`,
     caption: 'Your weight has held while your strength kept moving.',
     stats: [],

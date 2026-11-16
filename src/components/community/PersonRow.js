@@ -47,11 +47,12 @@
  *                 isYou, caption }
  *   metric        the right-aligned figure, already formatted by the
  *                 caller (e.g. `metricLabel('week', n)`)
- *   metricRole    'label' (default) or 'title': the type role `metric`
+ *   metricRole    'label' (default), 'title' or 'score': the type role `metric`
  *                 renders at. 'title' is for the one figure per screen
  *                 that reads as the screen's result (Q6 recommendation,
  *                 founder order 2026-09-22 item 8) -- the Hub's You row
- *                 only; every other caller leaves the default.
+ *                 only; every other caller leaves the default. 'score' is the
+ *                 numeral role numMd (P1-07), for a leaderboard's score column.
  *   title         optional text for the name line in place of the person's
  *                 name (D231: the Hub's "My profile" row). The avatar still
  *                 takes its initial from the person's own name.
@@ -79,7 +80,7 @@ import PressableCard from '../PressableCard';
 import ProfileAvatarMark from '../ProfileAvatarMark';
 import DayDots, { currentDayKey } from './DayDots';
 import {
-  spacing, type, colors, circle, withAlpha, alpha,
+  spacing, type, colors, circle, withAlpha, alpha, fontScaleCaps,
 } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { daysLabel } from '../../lib/community';
@@ -139,7 +140,7 @@ export default function PersonRow({
         <View style={styles.leading}>
           {ranked ? (
             <View style={styles.rankSlot}>
-              <Text style={[styles.rank, { color: t.colors.textMuted }]} numberOfLines={1}>
+              <Text style={[styles.rank, t.type.numSm, { color: t.colors.textMuted }]} numberOfLines={1}>
                 {rank}
               </Text>
             </View>
@@ -174,7 +175,7 @@ export default function PersonRow({
           ) : null}
         </View>
         {metric != null ? (
-          <Text style={[styles.metric, t.type.num(metricRole === 'title' ? 'title' : 'label'), { color: t.colors.textPrimary }]} numberOfLines={1}>
+          <Text style={[styles.metric, metricRole === 'score' ? t.type.numMd : t.type.num(metricRole === 'title' ? 'title' : 'label'), { color: t.colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={metricRole === 'score' ? fontScaleCaps.numeral : undefined}>
             {metric}
           </Text>
         ) : null}

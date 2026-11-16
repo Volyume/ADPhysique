@@ -204,7 +204,8 @@ describe('recompLines: the sentences, in the person\'s units (BM-11, BM-30)', ()
   test('the spec sentence, kilograms first for a kilogram gym', () => {
     expect(recompLines(vm(), 'kg')).toEqual([
       'Weight steady over the last 6 weeks.',
-      'Estimated one-rep max on Barbell Bench Press up 6 kg (13 lbs) over the same weeks.',
+      // P1-07: weights go through kg(): the unit after a no-break space.
+      'Estimated one-rep max on Barbell Bench Press up 6\u00a0kg (13\u00a0lbs) over the same weeks.',
       'Body fat down from 19% to 18% since 3 Aug.',
       'Waist down 2 cm since 3 Aug.',
     ]);
@@ -212,7 +213,7 @@ describe('recompLines: the sentences, in the person\'s units (BM-11, BM-30)', ()
 
   test('a pounds gym reads pounds first and kilograms in brackets, never kilograms under "lbs"', () => {
     const lines = recompLines(vm(), 'lbs');
-    expect(lines[1]).toBe('Estimated one-rep max on Barbell Bench Press up 13 lbs (6 kg) over the same weeks.');
+    expect(lines[1]).toBe('Estimated one-rep max on Barbell Bench Press up 13\u00a0lbs (6\u00a0kg) over the same weeks.');
   });
 
   test('the lift is an estimate and says so; body fat reads from one figure to the other, never as a percent change', () => {
@@ -284,6 +285,16 @@ describe('buildRecompShareParams, share-card privacy gate (S4, "Make a card")', 
     expect(params.heroUnit).toBe('lbs added to your estimated one-rep max');
     expect(params.heroValue).toBe(String(vm.lift.deltaLb));
     expect(params.heroValue).not.toBe(String(vm.lift.deltaKg));
+  });
+
+  // P1-07 round 4: the hero figure is a lifted weight, written by the one figure
+  // rule (en-GB grouping, at most two decimals), the unit staying in heroUnit.
+  test('the hero figure follows the one weight rule: grouped over a thousand, two decimals at most', () => {
+    const vm = derive(shapeMovedHistory, liftGainSets, EXERCISES);
+    const big = { ...vm, lift: { ...vm.lift, deltaKg: 1002.5, deltaLb: 2210.123 } };
+    expect(buildRecompShareParams(big, 'kg').heroValue).toBe('1,002.5');
+    expect(buildRecompShareParams(big, 'lbs').heroValue).toBe('2,210.12');
+    expect(buildRecompShareParams(big, 'kg').heroUnit).toBe('kg added to your estimated one-rep max');
   });
 
   test('the share params never carry a name, bodyweight, body fat or measurement field', () => {

@@ -92,6 +92,10 @@ import {
 } from '../../lib/database';
 import { rankSwaps } from '../../lib/swapEngine';
 import { calculate1RM } from '../../lib/algorithms';
+import { kg } from '../../lib/format';
+
+// The app writes an estimate to at most one decimal and drops a trailing .0 (format.js kg()).
+const e1 = (v) => kg(v, { maxDp: 1 });
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
 import { canonicalExerciseId } from '../../lib/exercise/canonicalId';
 
@@ -190,7 +194,7 @@ describe('F-5: an exercise with no library row but logged sets still opens', () 
     expect(text).toContain('Landmine Press');
     expect(text).toContain('This exercise is not in your library on this device. Its logged sets are shown here.');
     expect(text).toContain('History (last 2 sessions)');
-    expect(text).toContain('62.5kg x 8');
+    expect(text).toContain('62.5\u00a0kg\u2009×\u20098');
     expect(text).toContain('Personal records');
     expect(text).toContain(calculate1RM(62.5, 8).toFixed(1));
     // Not the not-found card.
@@ -248,13 +252,13 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     const cluster = row('w2', 50, 27, 2000, { setType: 'myo_reps' });
     const tree = await mount({ exercise: BENCH, sets: [cluster, lighter, genuine] });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(calculate1RM(60, 5).toFixed(1));
-    expect(text).not.toContain(calculate1RM(50, 27).toFixed(1));
-    expect(text).toContain('40kg x 12 reps');
+    expect(text).toContain(e1(calculate1RM(60, 5)));
+    expect(text).not.toContain(e1(calculate1RM(50, 27)));
+    expect(text).toContain('40\u00a0kg\u2009×\u200912 reps');
     // The records read "<weight> x <reps> reps"; the logged set itself still
-    // lists in the History card ("50kg x 27").
+    // lists in the History card ("50\u00a0kg\u2009×\u200927").
     expect(text).not.toContain('x 27 reps');
-    expect(text).toContain('50kg x 27');
+    expect(text).toContain('50\u00a0kg\u2009×\u200927');
   });
 
   test('a rest-pause row and an explosive row are refused too', async () => {
@@ -267,7 +271,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
       ],
     });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(calculate1RM(60, 5).toFixed(1));
+    expect(text).toContain(e1(calculate1RM(60, 5)));
     expect(text).not.toContain('x 30 reps');
     expect(text).not.toContain('x 40 reps');
     expect(text).not.toContain('Most reps');
@@ -299,19 +303,19 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Personal records');
     expect(text).toContain('Least assistance');
-    expect(text).toContain('30.0kg');
-    expect(text).toContain('30kg x 10 reps');
+    expect(text).toContain('30\u00a0kg');
+    expect(text).toContain('30\u00a0kg\u2009×\u200910 reps');
     expect(text).toContain('Most reps');
     // Review of D218 (NIT 13): the number is the help, and says so, in the
-    // card and in the list; "50kg x 12" alone read as a load.
-    expect(text).toContain('50kg assistance x 12Most reps');
-    expect(text).toContain('Most reps50kg assistance x 12 reps');
-    expect(text).not.toContain('50kg x 12Most reps');
-    expect(text).not.toContain('Most reps50kg x 12 reps');
+    // card and in the list; "50\u00a0kg\u2009×\u200912" alone read as a load.
+    expect(text).toContain('50\u00a0kg assistance\u2009×\u200912Most reps');
+    expect(text).toContain('Most reps50\u00a0kg assistance\u2009×\u200912 reps');
+    expect(text).not.toContain('50\u00a0kg\u2009×\u200912Most reps');
+    expect(text).not.toContain('Most reps50\u00a0kg\u2009×\u200912 reps');
     // The hero and the list: no Est. max, no Heaviest weight, no overview line
     // and no per-session line (the chart's lens chips keep their own labels).
-    expect(text).toContain('Personal records30.0kgLeast assistance');
-    expect(text).toContain('Personal recordsLeast assistance30kg x 10 reps');
+    expect(text).toContain('Personal records30\u00a0kgLeast assistance');
+    expect(text).toContain('Personal recordsLeast assistance30\u00a0kg\u2009×\u200910 reps');
     expect(text).not.toContain('Personal recordsEst. max');
     expect(text).not.toContain('Est. max:');
     expect(text).not.toContain('Estimated max');
@@ -326,8 +330,8 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Est. max');
     expect(text).toContain('Most reps');
-    expect(text).toContain('60kg x 12');
-    expect(text).toContain('80kg x 3');
+    expect(text).toContain('60\u00a0kg\u2009×\u200912');
+    expect(text).toContain('80\u00a0kg\u2009×\u20093');
   });
 
   test('a weighted-bodyweight exercise that is not assisted keeps its records', async () => {
@@ -337,7 +341,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     });
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Personal records');
-    expect(text).toContain(calculate1RM(20, 8).toFixed(1));
+    expect(text).toContain(e1(calculate1RM(20, 8)));
   });
 });
 
@@ -382,8 +386,8 @@ describe('the screen shows ONE best: the overview line, the goal card and each s
     expect(text).toContain(`Estimated max: ~${Math.round(calculate1RM(60, 5))}`);
     expect(text).not.toContain(`Estimated max: ~${Math.round(calculate1RM(50, 27))}`);
     // Goal card "Current est. max" (1 decimal) is the genuine best.
-    expect(text).toContain(`${calculate1RM(60, 5).toFixed(1)}kg`);
-    expect(text).not.toContain(`${calculate1RM(50, 27).toFixed(1)}kg`);
+    expect(text).toContain(`${e1(calculate1RM(60, 5))}`);
+    expect(text).not.toContain(`${e1(calculate1RM(50, 27))}`);
   });
 
   test('an assistance machine has no overview Est. max and no session Est. max line; a distance exercise neither', async () => {
@@ -401,8 +405,8 @@ describe('the screen shows ONE best: the overview line, the goal card and each s
       sets: [row('w1', 50, 27, 1002, { setType: 'myo_reps' }), row('w1', 60, 5, 1001)],
     });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(`Est. max: ~${calculate1RM(60, 5).toFixed(0)}kg`);
-    expect(text).not.toContain(`Est. max: ~${calculate1RM(50, 27).toFixed(0)}kg`);
+    expect(text).toContain(`Est. max: ~${kg(calculate1RM(60, 5), { maxDp: 0 })}`);
+    expect(text).not.toContain(`Est. max: ~${kg(calculate1RM(50, 27), { maxDp: 0 })}`);
   });
 });
 

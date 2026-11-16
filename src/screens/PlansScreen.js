@@ -80,6 +80,7 @@ import { track } from '../lib/telemetry';
 import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import { DOT_JOIN } from '../lib/format';
 
 // C6 F8 (D97): per-user, matching every sibling dismissal key - a second
 // account on the same device must not inherit the first account's snooze.
@@ -2384,7 +2385,7 @@ export default function PlansScreen({ navigation }) {
             <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>What stays</Text>
             {blockReview.receipt.stays.slice(0, 6).map((l, i) => (
               <Text key={`rv-stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
-                {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                 {l.prescriptionCopy ? ` ${l.prescriptionCopy}` : ''}
               </Text>
             ))}
@@ -2403,7 +2404,7 @@ export default function PlansScreen({ navigation }) {
             {blockReview.receipt.changes.map((l, i) => (
               <Text key={`rv-chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
                 {l.previousExerciseName ? `${l.previousExerciseName} to ` : ''}{l.exerciseName}
-                {l.why ? ` - ${l.why}` : ''}
+                {l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
             ))}
           </View>
@@ -2414,7 +2415,7 @@ export default function PlansScreen({ navigation }) {
             <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>New in your plan</Text>
             {blockReview.receipt.added.map((l, i) => (
               <Text key={`rv-new-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
-                {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
             ))}
           </View>
@@ -2430,7 +2431,7 @@ export default function PlansScreen({ navigation }) {
             <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>No longer in your plan</Text>
             {blockReview.receipt.noLongerIn.map((l, i) => (
               <Text key={`rv-gone-${l.previousExerciseId ?? i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
-                {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
             ))}
           </View>
