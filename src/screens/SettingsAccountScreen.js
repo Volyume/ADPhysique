@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import useAccountActions from '../hooks/useAccountActions';
+import { countDeviceOnlyMedia, signOutRowNote } from '../lib/deviceOnlyMedia';
 import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 
 // Account: identity, and the two destructive account actions (sign out,
@@ -12,7 +14,29 @@ export default function SettingsAccountScreen({ navigation }) {
   const { user } = useAppStore(
     useShallow(s => ({ user: s.user })),
   );
-  const { signingOut, deletingAccount, handleSignOut, handleDeleteAccount } = useAccountActions();
+  const {
+    signingOut, deletingAccount, backingUp, handleSignOut, handleDeleteAccount,
+  } = useAccountActions();
+  // P0-1 (A-10): the Sign out row's standing line says the data is safe,
+  // which is untrue while photos, scans or videos exist only on this phone.
+  // Read the shared count on mount and on every return to this page.
+  const [signOutNote, setSignOutNote] = useState(null);
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    let live = true;
+    const refresh = () => {
+      // A failed read is not "none": signOutRowNote(null) says what MAY be lost.
+      countDeviceOnlyMedia(userId)
+        .then((counts) => { if (live) setSignOutNote(signOutRowNote(counts)); })
+        .catch(() => { if (live) setSignOutNote(signOutRowNote(null)); });
+    };
+    refresh();
+    const unsubscribe = navigation?.addListener?.('focus', refresh);
+    return () => {
+      live = false;
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [userId, navigation]);
   // CP-10 stage 3: live theme override, see SettingsPrimitives.js.
   const live = useSettingsStyles();
 
@@ -43,17 +67,17 @@ export default function SettingsAccountScreen({ navigation }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="log-out-outline"
-          label={signingOut ? 'Signing out...' : 'Sign out'}
-          sub="Ends this session after your local data is safe."
+          label={backingUp ? 'Backing up...' : signingOut ? 'Signing out...' : 'Sign out'}
+          sub={signOutNote ?? 'Ends this session after your local data is safe.'}
           destructive
-          onPress={signingOut ? undefined : handleSignOut}
+          onPress={signingOut || backingUp ? undefined : handleSignOut}
         />
         <SettingRow
           icon="trash-outline"
           label={deletingAccount ? 'Deleting account...' : 'Delete account'}
           sub="Permanently removes your account, app data and Community profile."
           destructive
-          onPress={deletingAccount ? undefined : handleDeleteAccount}
+          onPress={deletingAccount || backingUp ? undefined : handleDeleteAccount}
         />
       </View>
     </SettingsPage>

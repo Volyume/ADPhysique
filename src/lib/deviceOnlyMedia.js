@@ -1,0 +1,197 @@
+/**
+ * deviceOnlyMedia.js - what this phone holds that the cloud never will, and
+ * the plain words for it (roadmap P0-1, audit finding A-10, founder decision
+ * F-5 option a).
+ *
+ * WHY THIS EXISTS. Progress photos, scans and workout videos are never synced:
+ * the photo files and `workout_clips` are device-only by design, and the scan
+ * rows are not in the sync registry (progressPhotoMetaNoSync.guard.test.js,
+ * clips.neverSynced.guard.test.js). Sign-out, account deletion, consent
+ * withdrawal and an account switch all run wipeAllUserData, which deletes them
+ * (steps clip_files, photo_files, snapshots). The sign-out confirmation still
+ * said "Your data is safe in the cloud", so a lifter who signed out lost the
+ * whole physique record after being told the opposite.
+ *
+ * The wipe is a deliberate privacy control and is not touched here. What this
+ * module produces is the TRUTH every destructive confirmation must tell: how
+ * many of each kind exist for this account on this phone, and the sentence
+ * that says so. Every sign-out, delete-account, consent-withdrawal and
+ * account-switch confirmation reads countDeviceOnlyMedia and the copy builders
+ * below; none of them counts on its own (deviceOnlyMedia.entryPoints.guard).
+ *
+ * What is counted is exactly what the wipe deletes and the lifter can see:
+ *   - photos: `<ms>.jpg` files in this account's photo folder
+ *     (progress_photos/users/<id>/), the folder wipeProgressPhotoDirectoryForUser
+ *     removes. Scan pose photos live there too and appear in the same gallery,
+ *     so they count as photos as the gallery shows them.
+ *   - scans: scan sessions the lifter can see, the visibleCompletedScans rule
+ *     (not a draft, all poses taken). Drafts are deleted too but were never
+ *     shown as a scan.
+ *   - videos: this account's `workout_clips` rows.
+ *
+ * FAIL CLOSED. A read that throws tells us nothing, so it is never reported as
+ * "none": the result carries `unknown: true` and the copy says what MAY be on
+ * the phone instead of claiming the cloud holds everything.
+ */
+import * as FileSystem from 'expo-file-system/legacy';
+import { db } from './database';
+import { photoDir, timestampFromName } from './progressPhotos';
+import { logError } from './errorLog';
+
+// "no such table" on an older schema means the table holds nothing.
+function isMissingTableError(e) {
+  return /no such table/i.test(e?.message ?? '');
+}
+
+/**
+ * This account's progress-photo files (`<ms>.jpg`), as `{ name, uri }`, oldest
+ * first. Shared by the count and by the "Back up first" copy so the two can
+ * never disagree about what a photo is. A read failure throws.
+ */
+export async function listDeviceOnlyPhotoFiles(userId) {
+  if (!userId) return [];
+  const dir = photoDir(userId);
+  // Read the folder raw: listProgressPhotos would create it as a side effect.
+  const info = await FileSystem.getInfoAsync(dir);
+  if (!info?.exists) return [];
+  const names = await FileSystem.readDirectoryAsync(dir);
+  return (Array.isArray(names) ? names : [])
+    .filter((name) => timestampFromName(name) != null)
+    .sort((a, b) => timestampFromName(a) - timestampFromName(b))
+    .map((name) => ({ name, uri: `${dir}${name}` }));
+}
+
+async function countPhotos(userId) {
+  return (await listDeviceOnlyPhotoFiles(userId)).length;
+}
+
+async function countRows(sql, params) {
+  try {
+    const d = await db();
+    const row = await d.getFirstAsync(sql, params);
+    return Number(row?.n) || 0;
+  } catch (e) {
+    if (isMissingTableError(e)) return 0;
+    throw e;
+  }
+}
+
+/**
+ * How many progress photos, scans and workout videos this account holds only
+ * on this phone.
+ *
+ * @param {string} userId
+ * @returns {Promise<{photos: number, scans: number, videos: number, unknown: boolean}>}
+ *   `unknown` is true when any count could not be read; the counts that could
+ *   not be read are 0 and must not be shown as figures.
+ */
+export async function countDeviceOnlyMedia(userId) {
+  const out = { photos: 0, scans: 0, videos: 0, unknown: false };
+  if (!userId) return out;
+  const reads = {
+    photos: () => countPhotos(userId),
+    scans: () => countRows(
+      `SELECT COUNT(*) AS n FROM progress_scan_sessions
+        WHERE user_id = ? AND status != 'draft' AND required_poses_complete = 1`,
+      [userId],
+    ),
+    videos: () => countRows('SELECT COUNT(*) AS n FROM workout_clips WHERE user_id = ?', [userId]),
+  };
+  for (const kind of Object.keys(reads)) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      out[kind] = await reads[kind]();
+    } catch (e) {
+      out.unknown = true;
+      logError('deviceOnlyMedia.count', e, { kind });
+    }
+  }
+  return out;
+}
+
+/** True when the confirmation must warn: media exist, or we could not tell. */
+export function hasDeviceOnlyMedia(counts) {
+  if (!counts || counts.unknown) return true;
+  return (counts.photos + counts.scans + counts.videos) > 0;
+}
+
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+// "A", "A and B", "A, B and C" (no serial comma, as the F-5 wording).
+function joinList(parts) {
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/** "14 progress photos, 3 scans and 2 workout videos"; a kind with none is left out. */
+export function deviceOnlyMediaList(counts) {
+  const parts = [];
+  if (counts?.photos > 0) parts.push(plural(counts.photos, 'progress photo', 'progress photos'));
+  if (counts?.scans > 0) parts.push(plural(counts.scans, 'scan', 'scans'));
+  if (counts?.videos > 0) parts.push(plural(counts.videos, 'workout video', 'workout videos'));
+  return joinList(parts);
+}
+
+const ACTION_VERB = {
+  signOut: 'Signing out',
+  deleteAccount: 'Deleting your account',
+  withdrawConsent: 'Withdrawing consent',
+};
+
+/**
+ * The warning for a confirmation on this lifter's own account (F-5 wording):
+ * "Your 14 progress photos, 3 scans and 2 workout videos are only on this
+ * phone. Signing out deletes them. Back them up first."
+ *
+ * @param {{photos:number, scans:number, videos:number, unknown:boolean}} counts
+ * @param {'signOut'|'deleteAccount'|'withdrawConsent'} action
+ * @returns {string|null} null when nothing device-only exists (and the read succeeded)
+ */
+export function deviceOnlyMediaWarning(counts, action) {
+  if (!hasDeviceOnlyMedia(counts)) return null;
+  const verb = ACTION_VERB[action] ?? ACTION_VERB.signOut;
+  if (!counts || counts.unknown) {
+    return `Any progress photos, scans and workout videos you have are only on this phone. ${verb} deletes them. Back them up first.`;
+  }
+  const total = counts.photos + counts.scans + counts.videos;
+  const one = total === 1;
+  return `Your ${deviceOnlyMediaList(counts)} ${one ? 'is' : 'are'} only on this phone. ${verb} deletes ${one ? 'it' : 'them'}. Back ${one ? 'it' : 'them'} up first.`;
+}
+
+/**
+ * The Account screen's Sign out row note. Its standing line ("Ends this
+ * session after your local data is safe.") is only true when nothing
+ * device-only exists; otherwise it says what sign-out deletes.
+ *
+ * @returns {string|null} null to keep the standing line
+ */
+export function signOutRowNote(counts) {
+  if (!hasDeviceOnlyMedia(counts)) return null;
+  if (!counts || counts.unknown) {
+    return 'Ends this session and deletes any progress photos, scans and workout videos kept only on this phone.';
+  }
+  return `Ends this session and deletes the ${deviceOnlyMediaList(counts)} kept only on this phone.`;
+}
+
+/**
+ * The account-switch sentence. The person at the phone is signing in to a
+ * DIFFERENT account, so the other account's figures are not shown and no
+ * backup is offered here: handing one person's body photos to whoever signs
+ * in next is a disclosure, not a backup. Only the kinds present are named.
+ *
+ * @returns {string|null}
+ */
+export function accountSwitchMediaWarning(counts) {
+  if (!hasDeviceOnlyMedia(counts)) return null;
+  const unknown = !counts || counts.unknown;
+  const kinds = [];
+  if (unknown || counts.photos > 0) kinds.push('progress photos');
+  if (unknown || counts.scans > 0) kinds.push('scans');
+  if (unknown || counts.videos > 0) kinds.push('workout videos');
+  const lead = unknown
+    ? `Any ${joinList(kinds)} the other account has are`
+    : `The other account's ${joinList(kinds)} are`;
+  return `${lead} only on this phone and were never in the cloud. Switching deletes them. To keep them, keep this device's data, sign in to that account and back them up first.`;
+}
