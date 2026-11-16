@@ -774,7 +774,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
         <Text style={[styles.heroAxisLabel, live.heroAxisLabel]}>this week</Text>
       </View>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         fullWidth={false}
         title="Create share image"

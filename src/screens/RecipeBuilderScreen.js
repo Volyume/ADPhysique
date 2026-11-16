@@ -410,6 +410,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           <Button
             title="Save"
             variant="tertiary"
+            accent
             size="sm"
             onPress={onSave}
             loading={saving}
@@ -460,7 +461,9 @@ export default function RecipeBuilderScreen({ navigation, route }) {
               containerStyle={styles.importField}
             />
             <Button
+              tick
               title="Import"
+              variant="secondary"
               onPress={onImportFromWeb}
               loading={importing}
               disabled={importing || importUrl.trim().length === 0}

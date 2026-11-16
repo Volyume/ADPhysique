@@ -43,8 +43,8 @@ export default function HomeCommunityIntroCard({ onOpen, onDismiss }) {
         </View>
       </View>
       <View style={styles.actions}>
-        <Button title="Have a look" icon="people-outline" size="sm" onPress={onOpen} fullWidth={false} accessibilityLabel="Have a look at Community" />
-        <Button title="Not now" variant="secondary" size="sm" onPress={onDismiss} fullWidth={false} accessibilityLabel="Not now. Hides this introduction for good." />
+        <Button tick title="Have a look" variant="secondary" icon="people-outline" size="sm" onPress={onOpen} fullWidth={false} accessibilityLabel="Have a look at Community" />
+        <Button title="Not now" variant="tertiary" size="sm" onPress={onDismiss} fullWidth={false} accessibilityLabel="Not now. Hides this introduction for good." />
       </View>
     </Card>
   );

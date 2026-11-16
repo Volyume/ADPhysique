@@ -184,7 +184,9 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
       </View>
       <View style={styles.actions}>
         <Button
+          tick
           title="Add a photo"
+          variant="secondary"
           onPress={handleAdd}
           accessibilityLabel="Add a photo"
           fullWidth={false}

@@ -158,7 +158,9 @@ The two idioms exist for different jobs; do not mix them up.
 ## COMPONENTS
 
 Use the shared primitives before writing a local one: `Button` (variants
-primary/secondary/tertiary/destructive), `Card` (tone/elevated/padding),
+primary/secondary/tertiary/destructive; `primary` is the solid amber action and
+a screen shows ONE at a time, everything else beside it is `secondary` or
+`tertiary`; never re-colour a primary through `style`/`textStyle`), `Card` (tone/elevated/padding),
 `Chip` (single-select pills — role `radio`), `EmptyState`, `BottomSheet`,
 `SettingsPrimitives`, `Toast`, `AnimatedEntrance`, `Skeleton`. If a shared
 primitive is missing a variant, extend it — do not fork a local copy; local

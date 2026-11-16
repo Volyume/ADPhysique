@@ -1419,13 +1419,18 @@ export default function PlansScreen({ navigation }) {
     : [];
   const reachableOptions = nextBlockOptions.filter((o) => !o.locked);
   const anyRecommended = nextBlockOptions.some((o) => o.recommended);
+  // One solid action on the Train root (P1-03). The block decision's solid
+  // button is the advisor's suggested option, or the only reachable one. While
+  // the card shows it, that decision is what the lifter came to do, so "Start
+  // next workout" steps down to secondary (as Today's block-complete hero
+  // does); with no suggestion and two equal options, the plan card keeps the
+  // solid button and both options stay secondary.
+  const blockDecisionPrimary = showBlockCard && blockAdvice?.action === 'post_recovery'
+    ? (reachableOptions.find((o) => o.recommended)
+      || (!anyRecommended && reachableOptions.length === 1 ? reachableOptions[0] : null))
+    : null;
   function optionVariant(opt) {
-    if (opt.recommended) return 'primary';
-    // With nothing recommended and only one option reachable, that option
-    // carries the card. Two reachable options stay visually equal unless the
-    // advisor has actually suggested one.
-    if (!anyRecommended && reachableOptions.length === 1) return 'primary';
-    return 'secondary';
+    return blockDecisionPrimary && opt === blockDecisionPrimary ? 'primary' : 'secondary';
   }
 
   // Group the non-active plans by folder. Plans whose folder_id is null (or
@@ -1561,7 +1566,8 @@ export default function PlansScreen({ navigation }) {
                 {/* R9 (D70): startNextBtn -> shared Button primary (fires its
                     own selection() tick on press). */}
                 <Button
-                  variant="primary"
+                  variant={blockDecisionPrimary ? 'secondary' : 'primary'}
+                  tick
                   icon={weekComplete ? 'list-outline' : 'play'}
                   title={weekComplete ? 'Do another session' : 'Start next workout'}
                   onPress={() => (weekComplete
@@ -1883,10 +1889,12 @@ export default function PlansScreen({ navigation }) {
                     the sessions; the old pair ("Got it, ease off this week" and
                     "Keep going") both only snoozed it, and the first told the
                     athlete to ease off beside a body saying it is not an
-                    instruction. R9 (D70): Button primary fires its own
-                    selection() tick, so handleSnoozeBlock gets no manual one. */}
+                    instruction. R9 (D70): the Button's own selection() tick
+                    fires (the `tick` prop keeps it now that this is a secondary
+                    button), so handleSnoozeBlock gets no manual one. */}
                 <Button
-                  variant="primary"
+                  tick
+                  variant="secondary"
                   title="Got it"
                   onPress={handleSnoozeBlock}
                   accessibilityLabel="Got it"
@@ -1942,7 +1950,7 @@ export default function PlansScreen({ navigation }) {
               <SectionLabel>Recent sessions</SectionLabel>
               {/* R9 (D70): seeAllButton -> shared Button outline sm. */}
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 icon="list-outline"
@@ -2460,7 +2468,7 @@ export default function PlansScreen({ navigation }) {
           ) : null}
 
         <Button
-          variant="emphatic"
+          variant="primary"
           title="Start next block"
           onPress={confirmNextBlockReview}
           accessibilityLabel="Start next block"

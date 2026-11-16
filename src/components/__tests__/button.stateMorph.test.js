@@ -152,21 +152,24 @@ describe('phase rendering and the disabled contract', () => {
     expect(pressable.props.disabled).toBe(false);
   });
 
-  test('the outline variant renders the quiet border treatment', () => {
+  // RE-POINTED (P1-03, LOC-398): `outline` is retired into `secondary`, and the
+  // secondary is the raised surface2 with the border edge (it was the base
+  // surface), so the pinned fill is surface2 #2A2A27, not surface #191917.
+  test('the secondary variant renders the quiet border treatment', () => {
     let tree;
-    act(() => { tree = create(<Button title="Apply" variant="outline" onPress={() => {}} />); });
+    act(() => { tree = create(<Button title="Apply" variant="secondary" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     // Quiet secondary chrome: neutral surface + border, not amber link styling.
     const flat = JSON.stringify(pressable.props.style ?? tree.toJSON());
-    expect(flat).toContain('#191917');
+    expect(flat).toContain('#2A2A27');
     expect(flat).toContain('#6E6E6E');
     expect(flat).not.toContain('transparent');
   });
 
-  test('outline stays silent on press (only filled primary ticks, M1)', () => {
+  test('secondary stays silent on press (only the solid primary ticks, M1)', () => {
     const onPress = jest.fn();
     let tree;
-    act(() => { tree = create(<Button title="Apply" variant="outline" onPress={onPress} />); });
+    act(() => { tree = create(<Button title="Apply" variant="secondary" onPress={onPress} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     act(() => pressable.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);

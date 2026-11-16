@@ -3015,7 +3015,7 @@ export default function ShareCardScreen({ navigation, route }) {
           disabled={sharingToStories || !cardReady || makingVideo || makingPreview}
           loading={(sharingToStories || waitingFor === 'share') && !makingVideo}
           accessibilityLabel={liveClip ? 'Share your video to Instagram or Facebook Story' : 'Share to Instagram or Facebook Story'}
-          variant="emphatic"
+          variant="primary"
           size="lg"
           style={styles.secondaryAction}
         />

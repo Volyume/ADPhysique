@@ -90,7 +90,7 @@ export default function SetNewPasswordScreen({ navigation }) {
           <Text style={{ ...t.type.caption, color: t.colors.error }} accessibilityLiveRegion="polite">{error}</Text>
         ) : null}
         <Button
-          variant="emphatic"
+          variant="primary"
           title="Save password"
           onPress={save}
           loading={saving}

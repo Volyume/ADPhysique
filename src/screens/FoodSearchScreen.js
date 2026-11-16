@@ -1456,7 +1456,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            style={[styles.plateLogBtn, live.plateLogBtn]}
+            style={[styles.plateLogBtn]}
             textStyle={[styles.plateLogText, live.plateLogText]}
             accessibilityLabel={`Log ${plate.length} foods to ${mealSlotLabel(mealSlot)}`}
           />
@@ -1495,7 +1495,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           <Button
             title="Clear"
             onPress={() => { setPlate([]); setShowPlate(false); }}
-            variant="outline"
+            variant="secondary"
             fullWidth={false}
             style={[styles.plateClearBtn, live.plateClearBtn]}
             textStyle={[styles.plateClearText, live.plateClearText]}
@@ -1506,7 +1506,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            style={[styles.plateLogBtnWide, live.plateLogBtnWide]}
+            style={[styles.plateLogBtnWide]}
             textStyle={[styles.plateLogText, live.plateLogText]}
             accessibilityLabel={`Log ${plate.length} to ${mealSlotLabel(mealSlot)}`}
           />
@@ -1687,11 +1687,10 @@ const styles = StyleSheet.create({
   plateCount: { ...type.bodyStrong, color: colors.textPrimary },
   plateKcalLine: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
   plateLogBtn: {
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
     paddingVertical: spacing.sm, paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
   },
-  plateLogText: { ...type.bodyStrong, color: colors.textPrimary },
+  plateLogText: { ...type.bodyStrong },
   plateModalSheet: {
     paddingTop: spacing.lg,
   },
@@ -1715,7 +1714,6 @@ const styles = StyleSheet.create({
   plateClearText: { color: colors.textSecondary, fontSize: fontSize.md, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
   plateLogBtnWide: {
     flex: 1, alignItems: 'center',
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
     paddingVertical: spacing.md, borderRadius: radius.md,
   },
 });
@@ -1750,14 +1748,12 @@ function buildLiveStyles(t) {
     plateBar: { borderTopColor: t.colors.border, backgroundColor: t.colors.surface },
     plateCount: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     plateKcalLine: { ...t.type.caption, color: t.colors.textMuted },
-    plateLogBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    plateLogText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    plateLogText: { ...t.type.bodyStrong },
     plateModalTitle: { ...t.type.title, color: t.colors.textPrimary },
     plateItem: { borderBottomColor: t.colors.borderSubtle },
     plateItemName: { color: t.colors.textPrimary, fontSize: t.fontSize.md },
     plateItemMeta: { ...t.type.caption, color: t.colors.textMuted },
     plateClearBtn: { borderColor: t.colors.border },
     plateClearText: { color: t.colors.textSecondary, fontSize: t.fontSize.md },
-    plateLogBtnWide: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
   };
 }

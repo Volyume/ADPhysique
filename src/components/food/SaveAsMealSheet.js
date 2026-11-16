@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   },
   btn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md },
   btnText: { ...type.body, color: colors.textPrimary },
-  btnTextPrimary: { ...type.label, color: colors.textPrimary },
+  btnTextPrimary: { ...type.label },
 });
 
 // The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
@@ -104,6 +104,6 @@ function buildLiveStyles(t) {
     hint: { ...t.type.bodySm, color: t.colors.textMuted },
     input: { fontSize: t.fontSize.md },
     btnText: { ...t.type.body, color: t.colors.textPrimary },
-    btnTextPrimary: { ...t.type.label, color: t.colors.textPrimary },
+    btnTextPrimary: { ...t.type.label },
   };
 }

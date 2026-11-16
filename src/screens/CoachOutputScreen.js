@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View, ScrollView, TouchableOpacity, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
@@ -236,6 +236,22 @@ function HoldEnter({ live, children }) {
 // waits for onApplySettled to avoid saying "Applied" twice at once).
 // Campaign 18 job B: "Keep it as it is" is a real answer, and giving it a
 // control is what lets Volyume tell a decision from an unopened screen.
+// One solid action per screen (P1-03): the screen's Done is the solid primary
+// UNLESS the hero decision is drawing its own solid Apply. The card that draws
+// that Apply reports it, so Done follows what is actually on screen (a floor
+// hold, a note, a change of zero, an applied row, manual autonomy or a held
+// calm/ED state all hide the Apply, and then Done is the one action).
+const HeroApplyContext = createContext(null);
+function useReportSolidApply(shown) {
+  const report = useContext(HeroApplyContext);
+  const id = useId();
+  useLayoutEffect(() => {
+    if (!report) return undefined;
+    report(id, shown);
+    return () => report(id, false);
+  }, [report, id, shown]);
+}
+
 function AdjustmentRow({
   onDecline, declined = false,
   iconName, label, note, detail, holdNote, holdArrived, applied,
@@ -248,6 +264,7 @@ function AdjustmentRow({
   const live = buildLiveStyles(t);
   const settling = applyState === 'success';
   const showApply = (!!onApply && !applied && !holdNote) || settling;
+  useReportSolidApply(!!emphasis && showApply);
   return (
     <View style={styles.adjustmentRow}>
       {/* D206 redesign: an actionable row wears the app's row idiom, the
@@ -287,7 +304,7 @@ function AdjustmentRow({
         <ApplyExit style={styles.applySlot}>
           <Button
             title="Apply"
-            variant={emphasis ? 'emphatic' : 'secondary'}
+            variant={emphasis ? 'primary' : 'secondary'}
             size="sm"
             fullWidth={false}
             state={applyState}
@@ -562,6 +579,7 @@ function TrainingNextWeekCard({
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, onApply, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
+  useReportSolidApply(!!hero && ((!applied && !!onApply && (!notice || allowApplyWithNotice)) || applyState === 'success'));
   // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
   // See buildLiveStyles' header comment (defined below the frozen `styles`
   // block) for why.
@@ -606,7 +624,7 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
         <ApplyExit style={styles.applySlotStart}>
           <Button
             title="Set maintenance calories"
-            variant={hero ? 'emphatic' : 'secondary'}
+            variant={hero ? 'primary' : 'secondary'}
             size="sm"
             fullWidth={false}
             state={applyState}
@@ -1062,6 +1080,14 @@ export default function CoachOutputScreen({ navigation, route }) {
   // the coach has enough data).
   const [holdReceipt, setHoldReceipt] = useState(null);
   const [calmMode, setCalmMode] = useState(false);
+  // P1-03: the hero card's solid Apply reports itself here (see HeroApplyContext).
+  const [solidApplyIds, setSolidApplyIds] = useState([]);
+  const reportSolidApply = useCallback((id, shown) => {
+    setSolidApplyIds((prev) => {
+      if (shown === prev.includes(id)) return prev;
+      return shown ? [...prev, id] : prev.filter((x) => x !== id);
+    });
+  }, []);
   // D15: the adherence-why line, shown only on the user's first real weekly
   // coach output (see ADHERENCE_WHY_SEEN_KEY above).
   const [showAdherenceWhy, setShowAdherenceWhy] = useState(false);
@@ -3076,9 +3102,16 @@ export default function CoachOutputScreen({ navigation, route }) {
     training: trainingCardEl,
     nutrition: nutritionCardEl,
   };
-  const heroCardEl = zones.heroKind === 'dietBreak'
+  // One solid button per screen (P1-03): while the hero decision shows its own
+  // solid Apply (the A1 amber), Done is the quiet way out; otherwise Done is the
+  // screen's one action. The hero card reports whether its Apply is on screen.
+  const heroSolidApplyShown = solidApplyIds.length > 0;
+  const heroCardBare = zones.heroKind === 'dietBreak'
     ? dietBreakCardEl
     : (zones.heroKind ? CARD_BY_KIND[zones.heroKind] : null);
+  const heroCardEl = heroCardBare
+    ? <HeroApplyContext.Provider value={reportSolidApply}>{heroCardBare}</HeroApplyContext.Provider>
+    : null;
   const secondaryEls = zones.secondaryKinds.map(k => CARD_BY_KIND[k]).filter(Boolean);
 
   const handlePlanNextWeek = async (repeat) => {
@@ -3392,7 +3425,8 @@ export default function CoachOutputScreen({ navigation, route }) {
 
         <Button
           title="Done"
-          variant="primary"
+          variant={heroSolidApplyShown ? 'secondary' : 'primary'}
+          tick
           fullWidth
           onPress={handleClose}
           accessibilityLabel="Done"

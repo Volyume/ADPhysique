@@ -64,6 +64,11 @@ export default function CoachingSetupCard({ variant = 'coach', onPress, surface 
       </View>
       <Button
         title={COACHING_SETUP_COPY.action}
+        // One solid action per screen (P1-03): the card is an offer beside the
+        // screen's own main action everywhere except the Coach root, where it
+        // is the one thing to do.
+        variant={surface === 'coach_home' ? 'primary' : 'secondary'}
+        tick
         onPress={() => {
           try { trackNow('coaching_setup_started', { entry: surface }); } catch (_) { /* telemetry only */ }
           if (onPress) onPress();
@@ -74,7 +79,7 @@ export default function CoachingSetupCard({ variant = 'coach', onPress, surface 
       {onNotNow ? (
         <Button
           title={COACHING_SETUP_COPY.notNow}
-          variant="secondary"
+          variant="tertiary"
           onPress={() => {
             try { trackNow('coaching_setup_card_snoozed', { surface }); } catch (_) { /* telemetry only */ }
             onNotNow();

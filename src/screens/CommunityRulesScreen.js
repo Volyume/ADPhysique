@@ -242,7 +242,7 @@ export default function CommunityRulesScreen({ navigation, route }) {
                 </Text>
                 <View style={styles.actions}>
                   <Button
-                    variant="emphatic"
+                    variant="primary"
                     size="sm"
                     fullWidth={false}
                     title={ACCEPT_UPDATED_RULES_LABEL}

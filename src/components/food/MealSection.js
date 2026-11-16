@@ -131,6 +131,11 @@ export default function MealSection({
   // currently possible (read-only, a future day); the button only ever
   // renders when this slot actually holds planned rows.
   onConfirmPlanned,
+  // P1-03 (LOC-398): the Diary's one solid action. The Diary draws one "Add
+  // food" per meal; the screen marks the NEXT meal to log (the first empty one)
+  // and only that button is the amber primary. Every other meal keeps the
+  // secondary pill. Default false, so a caller that says nothing stays quiet.
+  primaryAdd = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
@@ -363,7 +368,10 @@ export default function MealSection({
           <Button
             title="Add food"
             icon="search-outline"
-            variant="secondary"
+            variant={primaryAdd ? 'primary' : 'secondary'}
+            // The press already gives its own selection tick on the next line,
+            // so the Button's tick stays off (a primary would otherwise double it).
+            tick={false}
             onPress={() => { haptics.selection(); onAdd?.(); }}
             accessibilityLabel={`Add food to ${slot.label}`}
             style={styles.addFoodButton}

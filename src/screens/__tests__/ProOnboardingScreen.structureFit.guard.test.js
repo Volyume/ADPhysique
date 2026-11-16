@@ -27,7 +27,9 @@ test('the refusal text replaces the fit card body', () => {
 });
 
 test('a refused week has no keep button', () => {
-  expect(SRC).toMatch(/\{refusalText \? null : \(\s*<>\s*<Text style=\{\[styles\.continueHint, live\.continueHint\]\}>\{keep\.detail\}<\/Text>\s*<Button variant="emphatic"\s*title=\{`Build my plan: \$\{keep\.label\}`\}/);
+  // RE-POINTED (P1-03, LOC-398): the keep button was `emphatic` and is now the solid
+  // `primary`. Both tick, so it carries no tick override (AC-0.8: no haptic removed).
+  expect(SRC).toMatch(/\{refusalText \? null : \(\s*<>\s*<Text style=\{\[styles\.continueHint, live\.continueHint\]\}>\{keep\.detail\}<\/Text>\s*<Button variant="primary"\s*title=\{`Build my plan: \$\{keep\.label\}`\}/);
 });
 
 test('more or fewer sessions are offered, each in plain words', () => {

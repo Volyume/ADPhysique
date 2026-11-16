@@ -450,7 +450,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
               <Button title="Set up your training" icon="barbell-outline" size="lg" onPress={startSetup} />
               <Button
                 title="Skip for now"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 style={styles.secondaryLink}
@@ -604,7 +604,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
           {hasAccount ? (
             <Button
               title="Restore purchases"
-              variant="outline"
+              variant="secondary"
               size="sm"
               icon="refresh-outline"
               fullWidth={false}
@@ -624,7 +624,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
               cross-tab idiom: no copy, price, product ID or billing change. */}
           <Button
             title="What stays if you switch back to Free later"
-            variant="outline"
+            variant="secondary"
             size="sm"
             icon="information-circle-outline"
             fullWidth={false}

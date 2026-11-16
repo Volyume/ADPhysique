@@ -68,8 +68,9 @@ describe('CP-10 stage 1: migrated primitives flip live, no remount', () => {
     act(() => { tree = create(<Button title="Save" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const darkBg = flat(pressable).backgroundColor;
-    // D148: the default button is the standard primary, a raised surface.
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.surface2);
+    // P1-03 (LOC-398): the default button is the solid amber primary. The
+    // test still pins its live flip: the fill follows the theme, no remount.
+    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.primaryFill);
 
     setTheme('light');
     const lightBg = flat(pressable).backgroundColor;

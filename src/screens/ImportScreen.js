@@ -287,7 +287,7 @@ export default function ImportScreen({ navigation }) {
               )}
             </Card>
 
-            <Button variant="emphatic"
+            <Button variant="primary"
               title={`Import ${analysis.workoutCount} sessions`}
               icon="checkmark"
               onPress={handleConfirmImport}

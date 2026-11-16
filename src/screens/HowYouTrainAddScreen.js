@@ -887,7 +887,7 @@ function footerFor({ step, draft, plan, busy, showLines, t, onNext, onSave, onAg
     case ADD_STEP.CONSENT:
       return (
         <>
-          <Button variant="emphatic" title="Agree and save" onPress={onAgreeAndSave} loading={busy} />
+          <Button variant="primary" title="Agree and save" onPress={onAgreeAndSave} loading={busy} />
           <Button title="Leave it for now" variant="secondary" onPress={onLeave} />
           {hint('Leaving means your answers here are not kept. You can still avoid specific exercises from Injuries & limitations without this.')}
         </>

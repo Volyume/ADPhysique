@@ -672,7 +672,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         {isLibrary ? (
           <Button title="Add to my plans" icon="copy-outline" size="lg" onPress={handleAddToMyPlans} />
         ) : !isActive ? (
-          <Button variant="emphatic" title="Set active" icon="checkmark-circle" size="lg" onPress={handleSetActive} />
+          <Button variant="primary" title="Set active" icon="checkmark-circle" size="lg" onPress={handleSetActive} />
         ) : null}
 
         {/* Workouts list */}

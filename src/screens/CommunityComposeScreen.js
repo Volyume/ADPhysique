@@ -444,7 +444,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
           <Band>
             <BandBody style={styles.postBody}>
               <Button
-                variant="emphatic"
+                variant="primary"
                 title={noteMode ? 'Save' : 'Post'}
                 size="lg"
                 onPress={handlePost}

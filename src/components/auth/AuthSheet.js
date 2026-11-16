@@ -448,7 +448,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
                   </TouchableOpacity>
                 )}
               />
-              <Button variant="emphatic"
+              <Button variant="primary"
                 title={emailMode === 'signup' ? 'Create account' : 'Sign in'}
                 onPress={handleEmailAuth}
                 loading={emailSubmitting}
@@ -457,7 +457,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
               />
             </>
           ) : (
-            <Button variant="emphatic"
+            <Button variant="primary"
               title="Continue with email"
               onPress={() => setEmailFormOpen(true)}
               accessibilityLabel="Continue with email"

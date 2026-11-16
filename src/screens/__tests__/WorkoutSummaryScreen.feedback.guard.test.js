@@ -64,8 +64,11 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     expect(SOURCE).toContain('templateModalTitle: {');
     expect(SOURCE).toContain('...type.title, color: colors.textPrimary');
     expect(SOURCE).toContain('templateModalCancelText: { ...type.label, color: colors.textSecondary }');
-    // D148 (2026-09-04): routine primary is the standard primary, not an amber fill.
-    expect(SOURCE).toMatch(/templateModalSave: \{[\s\S]*backgroundColor: colors\.surface2/);
+    // RE-POINTED (P1-03, LOC-398): the modal's Save is the shared primary (the
+    // solid amber; D148's grey pill is gone), so its style keeps only layout
+    // and pins no fill; the amber arrives from the Button variant.
+    expect(SOURCE).toMatch(/templateModalSave: \{\s*flex: 1,\s*paddingHorizontal: spacing\.lg/);
+    expect(SOURCE).not.toMatch(/templateModalSave: \{[^}]*backgroundColor/);
     expect(SOURCE).not.toContain('templateModalSave: {\n    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,\n    borderRadius: radius.md, backgroundColor: colors.primary,');
   });
 

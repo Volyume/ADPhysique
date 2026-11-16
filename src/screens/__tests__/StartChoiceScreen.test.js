@@ -198,7 +198,11 @@ describe('matches the onboarding wizard (founder 2026-10-19: match what is used 
     expect(SRC).toMatch(/borderRadius: radius\.md, borderWidth: 1\.5, padding: spacing\.md, minHeight: 64/);
     expect(WIZ).toMatch(/borderWidth: 1\.5, borderColor: colors\.border, padding: spacing\.md,\s+minHeight: 64/);
     expect(SRC).toMatch(/title="Continue"\s+trailingIcon="arrow-forward"/);
-    expect(SRC).not.toMatch(/variant="emphatic"/);
+    // RE-POINTED (P1-03, LOC-398): `emphatic` is retired and the default
+    // Button is the solid amber primary, which is what Continue draws, as in
+    // the wizard it mirrors. The pin that matters is that no retired variant
+    // name is written here.
+    expect(SRC).not.toMatch(/variant="(?:emphatic|outline)"/);
   });
 
   it('says coaching is free in a full sentence, nothing redundant or clipped', async () => {

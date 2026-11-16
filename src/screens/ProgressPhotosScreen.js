@@ -1424,7 +1424,7 @@ export default function ProgressPhotosScreen({ navigation }) {
               <Button
                 title="Add photos"
                 icon="camera-outline"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onPress={onAdd}
                 fullWidth={false}
@@ -1435,7 +1435,7 @@ export default function ProgressPhotosScreen({ navigation }) {
                 <Button
                   title="Compare"
                   icon="git-compare-outline"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onPress={canCompareScans ? openScanCompare : openCompare}
                   fullWidth={false}
@@ -1447,7 +1447,7 @@ export default function ProgressPhotosScreen({ navigation }) {
                 <Button
                   title="Trend"
                   icon="trending-up-outline"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onPress={openTrend}
                   fullWidth={false}
@@ -1568,7 +1568,7 @@ export default function ProgressPhotosScreen({ navigation }) {
           <View style={[styles.actionRow, live.actionRow]}>
             <Button
               title={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
-              variant="outline"
+              variant="secondary"
               size="sm"
               fullWidth={false}
               icon="share-outline"

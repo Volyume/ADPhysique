@@ -740,7 +740,7 @@ export default function FoodInsightsScreen({ navigation }) {
         <Button
           title="Export as PDF report"
           icon="document-text-outline"
-          variant="outline"
+          variant="secondary"
           onPress={() => onExport('pdf')}
           disabled={exporting}
           accessibilityLabel={`Export the last ${windowDays} days as a PDF report to share with a coach or GP`}

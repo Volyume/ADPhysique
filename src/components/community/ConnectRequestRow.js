@@ -110,7 +110,8 @@ export default function ConnectRequestRow({
       ) : null}
       <View style={styles.actions}>
         <Button
-          variant="primary"
+          tick
+          variant="secondary"
           size="sm"
           fullWidth={false}
           title="Accept"
@@ -119,7 +120,7 @@ export default function ConnectRequestRow({
           accessibilityLabel={`Accept the connection request from @${card.handle}`}
         />
         <Button
-          variant="secondary"
+          variant="tertiary"
           size="sm"
           fullWidth={false}
           title="Decline"

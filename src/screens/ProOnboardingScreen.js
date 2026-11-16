@@ -3586,7 +3586,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             {refusalText ? null : (
               <>
                 <Text style={[styles.continueHint, live.continueHint]}>{keep.detail}</Text>
-                <Button variant="emphatic"
+                <Button variant="primary"
                   title={`Build my plan: ${keep.label}`}
                   trailingIcon="arrow-forward"
                   style={[styles.primaryBtn, fitBusy && styles.primaryBtnDisabled]}
@@ -3667,7 +3667,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                     {planLine3 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={1}>{planLine3}</Text> : null}
                   </View>
                   <Text style={[styles.seqSub, live.seqSub]}>Your targets and weekly check-in are ready too.</Text>
-                  <Button variant="emphatic"
+                  <Button variant="primary"
                     title="See my plan"
                     trailingIcon="arrow-forward"
                     onPress={seePlan}

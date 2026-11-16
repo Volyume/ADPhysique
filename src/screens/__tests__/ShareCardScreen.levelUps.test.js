@@ -21,7 +21,7 @@
  *      shows either;
  *   4. on iOS the share goes through React Native's Share with the image's
  *      file and "volyume.app" as the message; Android keeps expo-sharing;
- *   5. Share image is the one amber (emphatic) button, with Save to gallery
+ *   5. Share image is the one amber (primary) button, with Save to gallery
  *      and Post to Community beneath it as secondary buttons;
  *   6. the Background row reads Gallery, Photo, None, the chosen source shows
  *      as selected, and the look strip is headed "Look".
@@ -306,17 +306,17 @@ describe('the text link when sharing', () => {
 });
 
 describe('the one amber action', () => {
-  test('Share image is the one emphatic button, with Save to gallery then Post to Community beneath it as secondary', async () => {
+  test('Share image is the one solid (primary) button, with Save to gallery then Post to Community beneath it as secondary', async () => {
     const tree = await mount(SESSION);
     await waitFor(() => tree.root.findAll((n) => n.type === Button && n.props.title === 'Save to gallery').length > 0);
     const actions = tree.root.findAll((n) => n.type === Button && ['Share image', 'Save to gallery', 'Post to Community'].includes(n.props.title));
     expect(actions.map((b) => b.props.title)).toEqual(['Share image', 'Save to gallery', 'Post to Community']);
-    expect(actions.map((b) => b.props.variant)).toEqual(['emphatic', 'secondary', 'secondary']);
+    expect(actions.map((b) => b.props.variant)).toEqual(['primary', 'secondary', 'secondary']);
     // Its icons and spoken name are unchanged.
     expect(actions[0].props.icon).toBe('logo-instagram');
     expect(actions[0].props.trailingIcon).toBe('logo-facebook');
     expect(actions[0].props.accessibilityLabel).toBe('Share to Instagram or Facebook Story');
-    expect(tree.root.findAll((n) => n.type === Button && n.props.variant === 'emphatic')).toHaveLength(1);
+    expect(tree.root.findAll((n) => n.type === Button && n.props.variant === 'primary')).toHaveLength(1);
   });
 });
 

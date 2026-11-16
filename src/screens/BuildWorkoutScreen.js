@@ -566,7 +566,7 @@ export default function BuildWorkoutScreen({ navigation }) {
             accessibilityLabel="Cancel"
           />
           <Button
-            variant="emphatic"
+            variant="primary"
             title={exercises.length > 0 ? 'Replace with session' : 'Fill workout'}
             style={styles.travelAction}
             onPress={applyQuickSession}

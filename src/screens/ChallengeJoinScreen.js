@@ -351,7 +351,9 @@ export default function ChallengeJoinScreen({ navigation, route }) {
           <View style={styles.modeRow}>
             <Button
               title="My name"
-              variant={mode === 'name' ? 'primary' : 'secondary'}
+              variant="secondary"
+              tick={mode === 'name'}
+              icon={mode === 'name' ? 'checkmark' : undefined}
               onPress={() => setMode('name')}
               accessibilityLabel="Show my first name and initial"
               style={styles.modeBtn}
@@ -359,7 +361,9 @@ export default function ChallengeJoinScreen({ navigation, route }) {
             {profileExists && handle ? (
               <Button
                 title="My handle"
-                variant={mode === 'handle' ? 'primary' : 'secondary'}
+                variant="secondary"
+                tick={mode === 'handle'}
+                icon={mode === 'handle' ? 'checkmark' : undefined}
                 onPress={() => setMode('handle')}
                 accessibilityLabel="Show my Community handle"
                 style={styles.modeBtn}
@@ -399,7 +403,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
 
         <Button
           title="Join the challenge"
-          variant="emphatic"
+          variant="primary"
           onPress={join}
           disabled={!canJoin}
           loading={joining}

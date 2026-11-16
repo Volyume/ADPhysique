@@ -1812,8 +1812,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   accessibilityLabel="Not now"
                 />
                 <Button
+                  tick
                   title="Show them"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   fullWidth={false}
                   onPress={acceptShareOffer}
@@ -2012,8 +2013,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   accessibilityLabel="It was just today"
                 />
                 <Button
+                  tick
                   title="Add it"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   fullWidth={false}
                   onPress={() => {
@@ -2550,7 +2552,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           <Button
             title="Save"
             fullWidth={false}
-            style={[styles.templateModalSave, live.templateModalSave]}
+            style={[styles.templateModalSave]}
             onPress={confirmSaveTemplate}
             disabled={!templateName.trim()}
             accessibilityLabel="Save workout"
@@ -3029,9 +3031,9 @@ const styles = StyleSheet.create({
   templateModalSave: {
     flex: 1,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-    borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.md,
   },
-  templateModalSaveText: { ...type.label, color: colors.textPrimary },
+  templateModalSaveText: { ...type.label },
 });
 
 // CP-10 stage 3 (theming FINAL batch, 2026-07-10): buildLiveStyles is the
@@ -3122,7 +3124,6 @@ function buildLiveStyles(t) {
     templateModalInput: { ...t.type.body },
     templateModalCancel: { borderColor: t.colors.border },
     templateModalCancelText: { ...t.type.label, color: t.colors.textSecondary },
-    templateModalSave: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    templateModalSaveText: { ...t.type.label, color: t.colors.textPrimary },
+    templateModalSaveText: { ...t.type.label },
   };
 }

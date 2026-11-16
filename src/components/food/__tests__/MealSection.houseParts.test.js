@@ -94,6 +94,23 @@ describe('the card, the chips and the add button are house parts', () => {
     expect(onEditUsual).toHaveBeenCalledWith(oats);
   });
 
+  // P1-03 (LOC-398): one solid action per screen. The Diary marks the next meal
+  // to log with primaryAdd; only that meal's "Add food" is the amber primary, and
+  // the press still gives exactly its own one selection tick (no double tick).
+  test('"Add food" is secondary by default and the solid primary only when the screen marks it as the next meal', () => {
+    const haptics = require('../../../lib/haptics');
+    const quiet = render({ onAdd: jest.fn() }).root.findAllByType(Button)[0];
+    expect(quiet.props.variant).toBe('secondary');
+    const onAdd = jest.fn();
+    haptics.selection.mockClear();
+    const next = render({ onAdd, primaryAdd: true }).root.findAllByType(Button)[0];
+    expect(next.props.variant).toBe('primary');
+    expect(next.props.tick).toBe(false);
+    next.props.onPress();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(haptics.selection).toHaveBeenCalledTimes(1);
+  });
+
   test('"Add food" is the house Button, ink variant, search glyph, full width at 48 dp', () => {
     const onAdd = jest.fn();
     const tree = render({ onAdd });

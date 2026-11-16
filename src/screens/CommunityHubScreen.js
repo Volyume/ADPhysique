@@ -909,7 +909,8 @@ export default function CommunityHubScreen({ navigation, route }) {
             </Text>
             <View style={styles.noticeActions}>
               <Button
-                variant="primary"
+                tick
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 title="Change who sees this"

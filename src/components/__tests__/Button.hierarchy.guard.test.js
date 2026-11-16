@@ -1,12 +1,16 @@
 /**
- * D148 (founder, 2026-09-04): colour is hierarchy. The shared Button carries
- * five semantic treatments and the solid amber fill is reserved for the
- * `emphatic` variant, used for the one committing action in a region. The
- * default is the standard primary: a raised, bordered charcoal surface with
- * a white label and amber icons, so routine actions read as primary through
- * position, size, contrast and the glyph rather than fill. This pins the
- * variant table, the icon tint, the haptic gate and the curated emphatic
- * set, so a future "make it orange" cannot arrive silently.
+ * P1-03 (LOC-398, roadmap item P1-03, lead ruling L9): one solid main action
+ * per screen. RE-POINTED from D148 (founder, 2026-09-04: "colour is hierarchy,
+ * amber is an accent"), which kept `primary` a raised grey surface and let only
+ * `emphatic` be amber, so the main action on most screens was a grey pill
+ * beside an outlined grey pill. The hierarchy itself still stands (one primary,
+ * quieter siblings, amber is the accent); what changed is WHICH variant carries
+ * the amber: the default `primary` now draws it, `emphatic` and `outline` are
+ * gone, and the screens that used to show two main actions were resolved so a
+ * screen shows at most one solid control at a time.
+ *
+ * This pins the variant table, the haptic gate, the retired names, and the
+ * routine daily actions that are now the one solid button on their screens.
  */
 const fs = require('fs');
 const path = require('path');
@@ -15,80 +19,70 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'ut
 const BUTTON = read('components/Button.js');
 
 describe('the button variant table', () => {
-  test('emphatic is the only amber fill; primary is a raised bordered surface with amber icons', () => {
-    expect(BUTTON).toMatch(/emphatic: \{ bg: c\.primaryFill, fg: c\.onPrimary, border: 'transparent', iconFg: c\.onPrimary \}/);
-    expect(BUTTON).toMatch(/primary: \{ bg: c\.surface2, fg: c\.textPrimary, border: c\.border, iconFg: c\.primary \}/);
-    expect(BUTTON).toMatch(/secondary: \{ bg: c\.surface, fg: c\.textSecondary, border: c\.border, iconFg: c\.textSecondary \}/);
-    expect(BUTTON).toMatch(/outline: \{ bg: c\.surface, fg: c\.textSecondary, border: c\.border, iconFg: c\.textSecondary \}/);
+  test('primary is the only solid amber fill; secondary is the raised bordered surface; tertiary is text only', () => {
+    expect(BUTTON).toMatch(/primary: \{ bg: c\.primaryFill, fg: c\.onPrimary, border: 'transparent', iconFg: c\.onPrimary \}/);
+    expect(BUTTON).toMatch(/secondary: \{ bg: c\.surface2, fg: c\.textPrimary, border: c\.border, iconFg: c\.textPrimary \}/);
+    expect(BUTTON).toMatch(/tertiary: \{ bg: 'transparent', fg: c\.textPrimary, border: 'transparent', iconFg: c\.textPrimary \}/);
     expect((BUTTON.match(/bg: c\.primaryFill/g) || []).length).toBe(1);
   });
-  test('the default variant is the standard primary, and icons take the variant ink', () => {
+  test('emphatic and outline are removed from the table', () => {
+    const start = BUTTON.indexOf('function buildVariants(c) {');
+    const table = BUTTON.slice(start, BUTTON.indexOf('\n}\n', start));
+    expect(table).not.toMatch(/^\s{4}emphatic:/m);
+    expect(table).not.toMatch(/^\s{4}outline:/m);
+  });
+  test('the default variant is primary, an unknown name draws quiet, and icons take the variant ink', () => {
     expect(BUTTON).toMatch(/variant = 'primary',/);
+    expect(BUTTON).toMatch(/VARIANTS\[variant\] \|\| VARIANTS\.secondary/);
     expect(BUTTON).toMatch(/const iconFg = v\.iconFg \?\? v\.fg;/);
     expect(BUTTON).toMatch(/<Ionicons name=\{icon\} size=\{s\.icon\} color=\{iconFg\} \/>/);
   });
-  test('the haptic tick fires for primary and emphatic only', () => {
-    expect(BUTTON).toMatch(/onPress && \(v === VARIANTS\.primary \|\| v === VARIANTS\.emphatic\)/);
+  test('the haptic tick follows the primary by default and the `tick` prop overrides it', () => {
+    // RE-POINTED (P1-03, LOC-398, review round 1): the tick used to be pinned on
+    // the variant, so demoting a button silently removed its haptic (AC-0.8).
+    // The default is unchanged (primary ticks, every other variant is silent); a
+    // site whose tier changed passes `tick` to keep what it had
+    // (Button.tick.test.js pins each site and the behaviour).
+    expect(BUTTON).toMatch(/const ticks = tick === undefined \? v === VARIANTS\.primary : !!tick;/);
+    expect(BUTTON).toMatch(/onPress && ticks/);
   });
 });
 
-describe('the emphatic set is curated: committing actions only', () => {
-  const emphatic = [];
+describe('no screen or component names a retired variant', () => {
+  const offenders = [];
   const walk = (dir) => {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
       if (fs.statSync(p).isDirectory()) { if (f !== '__tests__') walk(p); continue; }
       if (!f.endsWith('.js')) continue;
       const src = fs.readFileSync(p, 'utf8');
-      const n = (src.match(/variant="emphatic"/g) || []).length;
-      if (n) emphatic.push([path.relative(path.join(__dirname, '..', '..'), p), n]);
+      if (/variant=(?:"|\{[^}]*')(?:emphatic|outline)\b/.test(src)) offenders.push(path.relative(path.join(__dirname, '..', '..'), p));
     }
   };
   walk(path.join(__dirname, '..', '..', 'screens'));
   walk(path.join(__dirname, '..', '..', 'components'));
 
-  test('every emphatic usage is on the reviewed list', () => {
-    const allowed = new Set([
-      'screens/WelcomeScreen.js', 'components/auth/AuthSheet.js', 'screens/ProOnboardingScreen.js',
-      'screens/ProSetupCompleteScreen.js',
-      'screens/HowYouTrainAddScreen.js', 'screens/ManualBuilderScreen.js', 'screens/PlansScreen.js',
-      'screens/ImportScreen.js', 'screens/GoalLockConsentScreen.js', 'screens/PlanDetailScreen.js',
-      'components/PlanPreviewSheet.js', 'screens/BuildWorkoutScreen.js',
-      // Community (social-discovery blueprint sections 6 and 13, 2026-09-06;
-      // visual rulings 2026-09-07, V1). Each of these is a committing step
-      // and the only emphatic action on its screen: create the profile
-      // (on Join, where the commitment happens), post the story. The Hub's
-      // own "Create my profile" moved to `primary` (V1) since Join carries
-      // the emphatic moment instead.
-      'screens/CommunityJoinScreen.js',
-      'screens/CommunityComposeScreen.js',
-      // Accept the rules: the one committing action on the rules screen.
-      'screens/CommunityRulesScreen.js',
-      // Video shares (D229, landing ruling 2026-10-15): "Share image" /
-      // "Share video" is the one committing action on the share screen;
-      // Save to gallery, Set as wallpaper and Post to Community are
-      // `secondary` beside it.
-      'screens/ShareCardScreen.js',
-      // Gym challenge (SPEC section 2, 2026-10-19): "Join" is the one
-      // committing action on the join screen, as Create profile is on
-      // CommunityJoinScreen.
-      'screens/ChallengeJoinScreen.js',
-      // Set a new password (item 2, 2026-10-20): "Save password" is the one
-      // committing action on the screen the reset link opens.
-      'screens/SetNewPasswordScreen.js',
-    ]);
-    for (const [file] of emphatic) expect(allowed.has(file)).toBe(true);
-    expect(emphatic.length).toBeGreaterThan(10);
+  test('variant="emphatic" and variant="outline" appear nowhere', () => {
+    expect(offenders).toEqual([]);
   });
+});
 
-  test('the routine daily actions are NOT emphatic', () => {
-    expect(read('screens/HomeScreen.js')).not.toMatch(/variant="emphatic"[\s\S]{0,200}Start workout/);
-    expect(read('screens/PlansScreen.js')).not.toMatch(/variant="emphatic"[\s\S]{0,120}title="Start next workout"/);
-    // RE-POINTED (D230 R1): EmptyDiary is retired. Its routine actions live
-    // on the meal card ("Add food", the house Button) and in the Diary's
-    // door list ("Copy yesterday", "Meal builder"); none of them is emphatic.
-    expect(read('components/food/MealSection.js')).not.toMatch(/variant="emphatic"/);
-    expect(read('screens/DiaryScreen.js')).not.toMatch(/variant="emphatic"/);
+describe('the routine daily actions are the one solid button on their screens', () => {
+  test('Today: Start workout is a default (primary) Button and Options is secondary', () => {
+    const home = read('screens/HomeScreen.js');
+    expect(home).toMatch(/title=\{isStartingWorkout \? 'Starting\.\.\.' : 'Start workout'\}\s+icon="play"/);
+    expect(home).not.toMatch(/title=\{isStartingWorkout \? 'Starting\.\.\.' : 'Start workout'\}[\s\S]{0,120}variant="(?:secondary|tertiary)"/);
+    expect(home).toMatch(/variant="secondary"\s+title="Options"/);
+    // The Options label no longer overrides the secondary ink (textSecondary).
+    expect(home).not.toMatch(/workoutOptionsText/);
+  });
+  test('Train: Start next workout is primary unless a block decision holds the solid button', () => {
+    const plans = read('screens/PlansScreen.js');
+    expect(plans).toMatch(/variant=\{blockDecisionPrimary \? 'secondary' : 'primary'\}/);
+  });
+  test('Nutrition: the meal card and the diary have no solid button of their own', () => {
+    expect(read('components/food/MealSection.js')).not.toMatch(/variant="primary"/);
+    expect(read('screens/DiaryScreen.js')).not.toMatch(/variant="primary"/);
   });
 });
 
@@ -98,18 +92,21 @@ describe('the hand-rolled fills on the reviewed screens follow the same rule', (
     expect(diary).toMatch(/scanFab: \{[\s\S]{0,300}backgroundColor: colors\.surface2, borderWidth: 1, borderColor: colors\.border,/);
     expect(diary).toMatch(/<Ionicons name="barcode-outline" size=\{26\} color=\{t\.colors\.primary\} \/>/);
   });
-  test('the workout logger primaries are raised surfaces with white labels', () => {
-    // D228 item 9 (monolith first cut): supPrimaryBtn and staleResume moved
-    // with the raw Modals to SessionSheets.js; completeBtn stays on the screen.
+  test('the logger footer button keeps its raised surface (the footer is a later item, P1-11)', () => {
     const awScreen = read('screens/ActiveWorkoutScreen.js');
-    const awSheets = read('components/workout/session/SessionSheets.js');
-    const aw = awScreen + '\n' + awSheets;
-    // keepTrainingBtn left with the hand-rolled discard modal (D220 addendum
-    // 26, 2026-10-09): the discard confirm is AppAlert's own dialog now.
-    for (const k of ['completeBtn', 'supPrimaryBtn', 'staleResume']) {
-      expect(aw).toMatch(new RegExp(`  ${k}: \\{[^\\n]*backgroundColor: colors\\.surface2, borderWidth: 1, borderColor: colors\\.border`));
+    expect(awScreen).toMatch(/  completeBtn: \{[^\n]*backgroundColor: colors\.surface2, borderWidth: 1, borderColor: colors\.border/);
+    expect(awScreen).not.toMatch(/completeBtnText: \{[^}]*onPrimary/);
+  });
+  test('the logger sheets\' primaries no longer pin a grey fill over the shared Button', () => {
+    // RE-POINTED (P1-03): supPrimaryBtn and staleResume used to set
+    // backgroundColor: surface2 on a `primary` Button, which would now hide the
+    // solid amber the shared variant draws. They keep only their layout.
+    const sheets = read('components/workout/session/SessionSheets.js');
+    for (const k of ['supPrimaryBtn', 'staleResume']) {
+      const line = sheets.split('\n').find((l) => new RegExp(`^  ${k}: \\{`).test(l));
+      expect(line).toBeDefined();
+      expect(line).not.toMatch(/backgroundColor|borderColor|borderWidth/);
     }
-    expect(aw).not.toMatch(/completeBtnText: \{[^}]*onPrimary/);
   });
   test('the in-app splash is gone: the boot hold is a bare background', () => {
     expect(read('navigation/RootNavigator.js')).toMatch(/function SplashScreen\(\) \{\s*return <View style=\{splashStyles\.container\} \/>;\s*\}/);

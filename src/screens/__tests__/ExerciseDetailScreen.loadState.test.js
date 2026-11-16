@@ -298,15 +298,19 @@ describe('ExerciseDetailScreen polish guards', () => {
   // old -> new (design-usability-audit-2026-07-09 Batch 2 wave B, Button adoption):
   // "Set a target weight" / "Remove goal" were hand-rolled TouchableOpacity pills
   // (goalSetLink/removeGoalLink, contained neutral, not underlined links). They
-  // now render through the shared Button primitive (variant="outline", which is
+  // now render through the shared Button primitive (variant="outline", now "secondary", which is
   // itself a contained neutral control: colors.surface fill, colors.border edge,
   // no underline) with the same icon/title/onPress. This guard is re-pointed at
   // the Button call sites to keep pinning "contained neutral, never underlined".
+  // RE-POINTED (P1-03, LOC-398): `outline` is retired into `secondary` (the same
+  // contained neutral: surface2 fill, border edge, textPrimary label), so the pin
+  // reads variant="secondary". The intent is unchanged: never an underlined link,
+  // and never the solid amber primary beside the screen's own main action.
   test('goal actions use the shared Button (contained neutral) instead of underlined links', () => {
     expect(EXERCISE_DETAIL_SOURCE).toContain('title="Set a target weight"');
     expect(EXERCISE_DETAIL_SOURCE).toContain('title="Remove goal"');
-    expect(EXERCISE_DETAIL_SOURCE).toMatch(/title="Set a target weight"[\s\S]*?icon="flag-outline"[\s\S]*?variant="outline"/);
-    expect(EXERCISE_DETAIL_SOURCE).toMatch(/title="Remove goal"[\s\S]*?icon="trash-outline"[\s\S]*?variant="outline"/);
+    expect(EXERCISE_DETAIL_SOURCE).toMatch(/title="Set a target weight"[\s\S]*?icon="flag-outline"[\s\S]*?variant="secondary"/);
+    expect(EXERCISE_DETAIL_SOURCE).toMatch(/title="Remove goal"[\s\S]*?icon="trash-outline"[\s\S]*?variant="secondary"/);
     expect(EXERCISE_DETAIL_SOURCE).not.toMatch(/goalSetLinkText|removeGoalLinkText/);
     expect(EXERCISE_DETAIL_SOURCE).not.toMatch(/textDecorationLine: 'underline'/);
   });

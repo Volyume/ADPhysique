@@ -940,7 +940,7 @@ function PortionRow({ number, portion, onChange, onRemove }) {
       <Button
         title="Remove this portion"
         accessibilityLabel={`Remove portion ${number}`}
-        variant="outline"
+        variant="secondary"
         onPress={onRemove}
         style={styles.removePortionBtn}
       />

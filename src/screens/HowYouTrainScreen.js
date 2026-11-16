@@ -1393,7 +1393,7 @@ export default function HowYouTrainScreen() {
                   Nothing ends until you say so. Volyume keeps working around it either way.
                 </Text>
                 <View style={styles.askButtons}>
-                  <Button title="Still going" onPress={() => stillGoing(ep, subject)} fullWidth={false} style={styles.askButton} />
+                  <Button tick title="Still going" variant="secondary" onPress={() => stillGoing(ep, subject)} fullWidth={false} style={styles.askButton} />
                   <Button title="Done with it" variant="secondary" onPress={() => confirmEndEpisode(ep)} fullWidth={false} style={styles.askButton} />
                 </View>
               </View>

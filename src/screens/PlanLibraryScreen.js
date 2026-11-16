@@ -881,8 +881,10 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   accessibilityLabel={`Preview ${planHeadingName(plan.name)}`}
                 />
                 <Button
+                  tick
                   testID="volyume-btn-copy-from-library"
                   title="Add to my plans"
+                  variant="secondary"
                   size="sm"
                   onPress={() => handleAddToMyPlans(plan)}
                   style={[styles.addBtn, live.addBtn]}
@@ -970,7 +972,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 <Button
                   title="Add this plan"
                   onPress={handleQuizStartPlan}
-                  style={[styles.quizStartBtn, live.quizStartBtn]}
+                  style={[styles.quizStartBtn]}
                   textStyle={[styles.quizStartText, live.quizStartText]}
                   accessibilityLabel={`Add ${quizResult.name}`}
                 />
@@ -994,7 +996,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 <Button
                   title="Browse all plans"
                   onPress={handleQuizBrowse}
-                  style={[styles.quizStartBtn, live.quizStartBtn]}
+                  style={[styles.quizStartBtn]}
                   textStyle={[styles.quizStartText, live.quizStartText]}
                 />
               </>
@@ -1181,10 +1183,10 @@ const styles = StyleSheet.create({
   quizResultDesc: { ...type.bodySm, color: colors.textSecondary },
   quizResultMeta: { ...type.caption, color: colors.textMuted },
   quizStartBtn: {
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg,
+    borderRadius: radius.lg,
     paddingVertical: spacing.md, alignItems: 'center',
   },
-  quizStartText: { ...type.bodyStrong, color: colors.textPrimary },
+  quizStartText: { ...type.bodyStrong },
   quizBrowseBtn: {
     backgroundColor: colors.surface2, borderRadius: radius.lg,
     paddingVertical: spacing.md, alignItems: 'center',
@@ -1239,8 +1241,7 @@ function buildLiveStyles(t) {
     quizResultName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     quizResultDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
     quizResultMeta: { ...t.type.caption, color: t.colors.textMuted },
-    quizStartBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    quizStartText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    quizStartText: { ...t.type.bodyStrong },
     quizBrowseBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
     quizBrowseText: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
   };

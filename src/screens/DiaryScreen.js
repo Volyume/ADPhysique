@@ -962,6 +962,9 @@ export default function DiaryScreen({ navigation, route }) {
     return keys[0] ?? null;
   }, [mealSlots, selectedDate]);
   const visibleSlots = mealSlots;
+  // P1-03 (LOC-398): the Diary's one solid "Add food" is the first meal with
+  // nothing logged yet (the next one to log); once every meal has food, none.
+  const nextMealToLogKey = visibleSlots.find((m) => !(entriesBySlot[m.key]?.length))?.key ?? null;
   // D230 R17: which meals are empty, as a stable string. The two per-meal
   // query effects below key on it, not on the ladder: a write that fills a
   // meal changes it once, a write that does not leaves it alone.
@@ -2061,6 +2064,7 @@ export default function DiaryScreen({ navigation, route }) {
                     mealSuggestion={(entriesBySlot[slot.key]?.length) ? null : (slotMealSuggestion[slot.key] ?? null)}
                     onLogMealSuggestion={(suggestion) => onLogMealSuggestion(suggestion, slot.key)}
                     onAdd={() => addFood(slot.key)}
+                    primaryAdd={slot.key === nextMealToLogKey}
                     onEdit={openEditSheet}
                     onDelete={requestDelete}
                     selectionMode={selectionMode}
@@ -2088,7 +2092,7 @@ export default function DiaryScreen({ navigation, route }) {
                 title="Add another meal"
                 icon="add"
                 onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
-                variant="outline"
+                variant="secondary"
                 style={styles.addMealRow}
                 accessibilityLabel="Add another meal"
               />

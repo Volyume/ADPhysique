@@ -119,8 +119,18 @@ describe('M4 morph wiring', () => {
   });
 
   test('A1 one-amber rule survives as the variant mapping', () => {
-    expect(SCREEN).toMatch(/variant=\{emphasis \? 'emphatic' : 'secondary'\}/);
-    expect(SCREEN).toMatch(/variant=\{hero \? 'emphatic' : 'secondary'\}/);
+    // RE-POINTED (P1-03, LOC-398): the amber variant is `primary` now
+    // (`emphatic` is retired); the mapping and the one-amber rule are the same.
+    expect(SCREEN).toMatch(/variant=\{emphasis \? 'primary' : 'secondary'\}/);
+    expect(SCREEN).toMatch(/variant=\{hero \? 'primary' : 'secondary'\}/);
+    // And Done steps down to secondary while the hero decision still waits for
+    // its Apply, so the screen keeps ONE solid control. RE-POINTED (P1-03,
+    // review round 1): "waits for its Apply" is now what the hero card reports
+    // it is DRAWING (HeroApplyContext), not a recomputed guess, so a floor hold,
+    // a note, an applied row or a held calm/ED state, none of which draw an
+    // Apply, leave Done as the one solid control
+    // (CoachOutputScreen.doneVariant.test.js drives each through the screen).
+    expect(SCREEN).toMatch(/variant=\{heroSolidApplyShown \? 'secondary' : 'primary'\}/);
   });
 
   test('the row keeps the button mounted through the success beat', () => {

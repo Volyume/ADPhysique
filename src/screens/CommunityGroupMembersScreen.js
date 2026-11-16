@@ -59,7 +59,8 @@ function MemberRow({ t, row, myRole, onOpenMenu, onApprove, busy }) {
   if (isRequest) {
     trailing = (
       <Button
-        variant="primary"
+        tick
+        variant="secondary"
         size="sm"
         fullWidth={false}
         title="Approve"

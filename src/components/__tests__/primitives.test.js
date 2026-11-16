@@ -62,61 +62,62 @@ describe('Button', () => {
     expect(pressable.props.accessibilityLabel).toBe('Add to my plans');
   });
 
-  test('emphatic ink uses the always-dark onPrimary token, not theme `background` (U-F-1 contrast guard)', () => {
-    // D148: the amber fill is the `emphatic` variant now. `onPrimary` stays
-    // #0D0D0D in both themes; `background` flips near-white in the light
-    // theme and would fail contrast on the amber fill.
+  test('primary ink uses the always-dark onPrimary token, not theme `background` (U-F-1 contrast guard)', () => {
+    // P1-03: the amber fill is the `primary` variant now (it was `emphatic`,
+    // D148). `onPrimary` stays #0D0D0D in both themes; `background` flips
+    // near-white in the light theme and would fail contrast on the amber fill.
     let tree;
-    act(() => { tree = create(<Button title="Save" variant="emphatic" onPress={() => {}} />); });
+    act(() => { tree = create(<Button title="Save" variant="primary" onPress={() => {}} />); });
     const label = tree.root.findByType(Text);
     expect(label.props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ color: colors.onPrimary })]),
     );
   });
 
-  test('the default (standard primary) is a raised bordered surface with a white label and an amber icon (D148)', () => {
+  test('the default is the solid amber primary: primaryFill, dark label, dark icon (P1-03; was a raised grey surface under D148)', () => {
     let tree;
     act(() => { tree = create(<Button title="Start workout" icon="play" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const flattenedStyle = Array.isArray(pressable.props.style)
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
-    expect(flattenedStyle.backgroundColor).toBe(colors.surface2);
-    expect(flattenedStyle.borderColor).toBe(colors.border);
-    expect(flattenedStyle.borderWidth).toBe(1);
+    expect(flattenedStyle.backgroundColor).toBe(colors.primaryFill);
+    expect(flattenedStyle.borderWidth).toBe(0);
     const label = tree.root.findByType(Text);
     expect(label.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colors.textPrimary })]),
+      expect.arrayContaining([expect.objectContaining({ color: colors.onPrimary })]),
     );
     const icon = tree.root.findByProps({ name: 'play' });
-    expect(icon.props.color).toBe(colors.primary);
+    expect(icon.props.color).toBe(colors.onPrimary);
   });
 
-  test('tertiary renders as a contained ghost button, not a bare orange text link', () => {
+  test('tertiary is text only: no fill, no edge, a textPrimary label (P1-03; was an amber label on a faint tint)', () => {
     let tree;
     act(() => { tree = create(<Button title="Not now" variant="tertiary" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const flattenedStyle = Array.isArray(pressable.props.style)
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
-    expect(flattenedStyle.backgroundColor).toBe(colors.primaryBg);
-    expect(flattenedStyle.borderWidth).toBe(1);
+    expect(flattenedStyle.backgroundColor).toBe('transparent');
+    expect(flattenedStyle.borderWidth).toBe(0);
+    const label = tree.root.findByType(Text);
+    expect(label.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ color: colors.textPrimary })]),
+    );
   });
 
-  test('outline is neutral chrome, not an amber text-link button', () => {
+  test('secondary is neutral chrome: a surface2 raise, a border edge and a textPrimary label', () => {
     let tree;
-    act(() => { tree = create(<Button title="Compare" variant="outline" onPress={() => {}} />); });
+    act(() => { tree = create(<Button title="Compare" variant="secondary" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const flattenedStyle = Array.isArray(pressable.props.style)
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
     const label = tree.root.findByType(Text);
-    expect(flattenedStyle.backgroundColor).toBe(colors.surface);
+    expect(flattenedStyle.backgroundColor).toBe(colors.surface2);
     expect(flattenedStyle.borderColor).toBe(colors.border);
-    // D148: outline is the secondary treatment, one step quieter than the
-    // standard primary, so its label is the secondary ink.
     expect(label.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colors.textSecondary })]),
+      expect.arrayContaining([expect.objectContaining({ color: colors.textPrimary })]),
     );
   });
 });

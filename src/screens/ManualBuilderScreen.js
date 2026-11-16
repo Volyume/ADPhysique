@@ -1185,7 +1185,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               </Text>
             </View>
 
-            <Button variant="emphatic"
+            <Button variant="primary"
               title="Create plan and add workouts"
               icon="add-circle"
               size="lg"
@@ -1557,7 +1557,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
         <Button
           title="Add day"
           icon="add-circle-outline"
-          variant="outline"
+          variant="secondary"
           onPress={handleAddDay}
           style={[styles.addDayBtn, live.addDayBtn]}
           textStyle={[styles.addDayText, live.addDayText]}
@@ -1944,7 +1944,6 @@ const styles = StyleSheet.create({
   },
   activateBtnText: {
     ...type.bodyStrong,
-    color: colors.textPrimary,
   },
   successSheet: {
     alignItems: 'center',
@@ -1988,7 +1987,6 @@ const styles = StyleSheet.create({
   },
   successPrimaryText: {
     ...type.bodyStrong,
-    color: colors.textPrimary,
   },
 });
 
@@ -2027,12 +2025,12 @@ function buildLiveStyles(t) {
     addDayBtn: { backgroundColor: t.colors.surface, borderColor: t.colors.borderLight },
     addDayText: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
     draftBtnText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    activateBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    activateBtnText: { ...t.type.bodyStrong },
     successTitle: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
     successName: { ...t.type.title, color: t.colors.primary },
     successSub: { ...t.type.bodySm, color: t.colors.textSecondary },
     successSecondaryText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    successPrimaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    successPrimaryText: { ...t.type.bodyStrong },
   };
 }
 

@@ -277,8 +277,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // letterSpacing: 0 literal removed (design campaign D3, 2026-07-09): raw
     // letterSpacing literals are swept to tokens/deleted app-wide; 0 was
     // value-identical to the RN default so the property is simply gone now.
-    // D148: the logger's primary is the standard primary (raised surface,
-    // white label), not an amber fill.
+    // D148: the logger FOOTER's complete button is a raised surface with a
+    // white label, not an amber fill (the footer is a later item, P1-11; the
+    // logger's SHEET primaries became the shared solid primary under P1-03).
     expect(ACTIVE_WORKOUT).toContain('completeBtnText: { ...type.bodyStrong, color: colors.textPrimary }');
     expect(SHEETS).toContain('sheetTitle: { ...type.title, color: colors.textPrimary, marginBottom: spacing.sm }');
     expect(SHEETS).toContain('swapTitle: { ...type.title, color: colors.textPrimary }');
@@ -328,8 +329,13 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).toContain('inlineActionPill');
     // Re-pinned for D43 S1 extraction: addFirstBtn/addFirstBtnText moved to
     // src/components/workout/EmptyExerciseView.js's own frozen styles.
-    expect(EMPTY_EXERCISE_VIEW).toMatch(/addFirstBtn: \{[\s\S]*minHeight: workoutLoggerSize\.addExerciseMinHeight,[\s\S]*backgroundColor: colors\.surface2,[\s\S]*paddingHorizontal: spacing\.lg,[\s\S]*paddingVertical: spacing\.sm/);
-    expect(EMPTY_EXERCISE_VIEW).toContain('addFirstBtnText: { ...type.label, color: colors.textPrimary }');
+    // RE-POINTED (P1-03, LOC-398): the empty view's one action is the shared
+    // primary, so its style keeps only the layout (the same minHeight and
+    // padding) and no longer pins a surface2 fill or a textPrimary label over
+    // the solid amber the Button draws.
+    expect(EMPTY_EXERCISE_VIEW).toMatch(/addFirstBtn: \{[\s\S]*minHeight: workoutLoggerSize\.addExerciseMinHeight,[\s\S]*paddingHorizontal: spacing\.lg,[\s\S]*paddingVertical: spacing\.sm/);
+    expect(EMPTY_EXERCISE_VIEW).not.toMatch(/addFirstBtn: \{[^\n]*(?:backgroundColor|borderColor)/);
+    expect(EMPTY_EXERCISE_VIEW).toContain('addFirstBtnText: { ...type.label }');
     expect(EMPTY_EXERCISE_VIEW).not.toContain('addFirstBtnText: { fontSize: fontSize.lg');
     // D1 sweep (design-consistency-audit-2026-08-06, DD62/DD63): this
     // assertion's greedy [\s\S]* previously matched past inlineActionPill's
@@ -459,12 +465,18 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   });
 
   test('modal actions use the same compact logger button system', () => {
-    expect(SHEETS).toMatch(/staleResume: \{[\s\S]*backgroundColor: colors\.surface2,[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
+    // RE-POINTED (P1-03, LOC-398): staleResume and supPrimaryBtn are primary
+    // Buttons and keep only their layout; the fill and the label colour come
+    // from the shared variant (solid amber, dark ink), not from a surface2
+    // override that would hide it.
+    expect(SHEETS).toMatch(/staleResume: \{[^\n]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
+    expect(SHEETS).not.toMatch(/staleResume: \{[^\n]*(?:backgroundColor|borderColor)/);
     // keepTrainingBtn left with the hand-rolled discard modal (D220 addendum 26).
-    expect(SHEETS).toContain('staleResumeText: { ...type.bodyStrong, color: colors.textPrimary }');
+    expect(SHEETS).toContain('staleResumeText: { ...type.bodyStrong }');
     expect(ACTIVE_WORKOUT).not.toContain('staleResumeText: { fontSize: fontSize.md');
     expect(SHEETS).not.toContain('staleResumeText: { fontSize: fontSize.md');
-    expect(SHEETS).toMatch(/supPrimaryBtn: \{[\s\S]*backgroundColor: colors\.surface2,[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
-    expect(SHEETS).toContain('supPrimaryBtnText: { ...type.bodyStrong, color: colors.textPrimary }');
+    expect(SHEETS).toMatch(/supPrimaryBtn: \{[^\n]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
+    expect(SHEETS).not.toMatch(/supPrimaryBtn: \{[^\n]*(?:backgroundColor|borderColor)/);
+    expect(SHEETS).toContain('supPrimaryBtnText: { ...type.bodyStrong }');
   });
 });

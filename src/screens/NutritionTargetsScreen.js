@@ -1165,7 +1165,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   Button outline variant app-wide. */}
               <Button
                 title="Fine-tune these numbers"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 icon="options-outline"
                 fullWidth={false}
@@ -1423,7 +1423,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 title="Adjust"
                 icon="settings-outline"
                 onPress={() => setFormCollapsed(false)}
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 style={[styles.reconfigureBtn, live.reconfigureBtn]}
@@ -1667,7 +1667,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         title="Use recommended"
                         icon="checkmark-circle-outline"
                         onPress={() => changeMealsPerDay(recommended)}
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         fullWidth={false}
                         style={[styles.mealCountRecButton, live.mealCountRecButton]}
@@ -2036,7 +2036,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 icon="refresh-outline"
                 onPress={handleCalculate}
                 disabled={!formComplete || calculating}
-                variant="outline"
+                variant="secondary"
                 style={[styles.recalcBtn, live.recalcBtn]}
                 textStyle={[styles.recalcBtnText, live.recalcBtnText]}
                 accessibilityLabel="Recalculate"

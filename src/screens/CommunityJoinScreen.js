@@ -878,7 +878,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
         <Band>
           <BandBody style={styles.createBody}>
             <Button
-              variant="emphatic"
+              variant="primary"
               title="Create profile"
               disabled={!canCreate}
               loading={busy}

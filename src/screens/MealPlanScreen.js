@@ -265,7 +265,9 @@ function MealPreferencesControls({
           <Text style={[styles.habitDetail, live.habitDetail]}>{mealCountAsk.detail}</Text>
           <View style={styles.habitActions}>
             <Button
+              tick
               title={`Use ${mealCountAsk.observedCount} meals`}
+              variant="secondary"
               size="sm"
               fullWidth={false}
               onPress={() => onAcceptMealCount(mealCountAsk.observedCount)}
@@ -1650,7 +1652,8 @@ export default function MealPlanScreen({ navigation, route }) {
                       icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
                       onPress={() => handleTogglePin(slot.mealId, slot.name)}
                       disabled={busy}
-                      variant={pinnedMealIds.includes(slot.mealId) ? 'primary' : 'secondary'}
+                      variant="secondary"
+                      tick={pinnedMealIds.includes(slot.mealId)}
                       size="sm"
                       fullWidth={false}
                       style={[styles.swapBtn, live.swapBtn]}

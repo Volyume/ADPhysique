@@ -357,7 +357,8 @@ export default function CommunityModerationScreen() {
                       accessibilityLabel={`Reject ${item.name}`}
                     />
                     <Button
-                      variant="primary"
+                      tick
+                      variant="secondary"
                       size="sm"
                       fullWidth={false}
                       title="Approve"
@@ -413,7 +414,8 @@ export default function CommunityModerationScreen() {
                       accessibilityLabel={`Dismiss report on ${item.venue_name}`}
                     />
                     <Button
-                      variant="primary"
+                      tick
+                      variant="secondary"
                       size="sm"
                       fullWidth={false}
                       title="Resolve"

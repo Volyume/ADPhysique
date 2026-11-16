@@ -152,7 +152,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
           </Text>
         </View>
 
-        <Button variant="emphatic"
+        <Button variant="primary"
           title={editMode ? 'Save' : 'Continue'}
           onPress={save}
           disabled={!choice}

@@ -209,7 +209,9 @@ export default function TodayStrip({
           </View>
         )}
         <Button
+          tick
           title="Log"
+          variant="secondary"
           size="sm"
           fullWidth={false}
           style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
   logPrompt: { ...type.label, color: colors.textPrimary },
   logWhy: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
   // R9/D70: fill/radius/label now come from the shared <Button
-  // variant="primary">; the compact strip keeps its own minHeight/vertical
+  // variant="secondary">; the compact strip keeps its own minHeight/vertical
   // padding so the pill stays this row's height, not Button's roomier default.
   metricAction: {
     minHeight: 30,

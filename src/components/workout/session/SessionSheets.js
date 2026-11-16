@@ -266,7 +266,7 @@ function SessionSheets({
 
                 <Button
                   variant="primary"
-                  style={[styles.supPrimaryBtn, live.supPrimaryBtn]}
+                  style={[styles.supPrimaryBtn]}
                   onPress={() => setSupersetHeadsUp(null)}
                   title="Got it, start"
                   textStyle={[styles.supPrimaryBtnText, live.supPrimaryBtnText]}
@@ -280,7 +280,7 @@ function SessionSheets({
                       here. A superset or giant set keeps the action. */}
                   {headsUpIsCircuit ? null : (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     style={[styles.supSecondaryBtn, live.supSecondaryBtn]}
                     onPress={() => {
                       handleTogglePair(); // unpair
@@ -293,7 +293,7 @@ function SessionSheets({
                   </Button>
                   )}
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     style={[styles.supSecondaryBtn, live.supSecondaryBtn]}
                     onPress={() => {
                       setSupersetHeadsUp(null);
@@ -399,7 +399,7 @@ function SessionSheets({
 
                 <Button
                   variant="primary"
-                  style={[styles.supPrimaryBtn, live.supPrimaryBtn]}
+                  style={[styles.supPrimaryBtn]}
                   onPress={() => answerAndClose(true)}
                   title="Yes, log per side"
                   textStyle={[styles.supPrimaryBtnText, live.supPrimaryBtnText]}
@@ -407,7 +407,7 @@ function SessionSheets({
 
                 <View style={styles.supSecondaryRow}>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     style={[styles.supSecondaryBtn, live.supSecondaryBtn]}
                     onPress={() => answerAndClose(false)}
                     accessibilityLabel="No, log as normal"
@@ -434,7 +434,7 @@ function SessionSheets({
               </Text>
               <Button
                 variant="primary"
-                style={[styles.staleResume, live.staleResume]}
+                style={[styles.staleResume]}
                 onPress={() => { updateLastActivity(); setShowStaleModal(false); }}
                 title="Resume"
                 textStyle={[styles.staleResumeText, live.staleResumeText]}
@@ -1527,8 +1527,8 @@ const styles = StyleSheet.create({
   supStepNum: { color: colors.primary, fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, minWidth: 14 },
   supStepText: { ...type.bodySm, color: colors.textPrimary, flex: 1 },
   supTip: { ...type.caption, color: colors.textMuted, fontStyle: 'italic', marginTop: spacing.xs },
-  supPrimaryBtn: { backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, minHeight: workoutLoggerSize.primaryActionMinHeight, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
-  supPrimaryBtnText: { ...type.bodyStrong, color: colors.textPrimary },
+  supPrimaryBtn: { borderRadius: radius.lg, minHeight: workoutLoggerSize.primaryActionMinHeight, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
+  supPrimaryBtnText: { ...type.bodyStrong },
   supSecondaryRow: { flexDirection: 'row', gap: spacing.sm },
   supSecondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: 'transparent' },
   supSecondaryBtnText: { ...type.label, color: colors.textSecondary },
@@ -1536,8 +1536,8 @@ const styles = StyleSheet.create({
   staleSheet: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, width: '100%', maxHeight: '88%', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   staleTitle: { ...type.h3, color: colors.textPrimary, textAlign: 'center' },
   staleBody: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.md },
-  staleResume: { width: '100%', backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, minHeight: workoutLoggerSize.primaryActionMinHeight, alignItems: 'center', justifyContent: 'center' },
-  staleResumeText: { ...type.bodyStrong, color: colors.textPrimary },
+  staleResume: { width: '100%', borderRadius: radius.md, minHeight: workoutLoggerSize.primaryActionMinHeight, alignItems: 'center', justifyContent: 'center' },
+  staleResumeText: { ...type.bodyStrong },
   staleFinish: { width: '100%', backgroundColor: colors.surface2, borderRadius: radius.md, minHeight: workoutLoggerSize.primaryActionMinHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.borderSubtle },
   staleFinishText: { ...type.label, color: colors.textPrimary },
   staleDiscard: { width: '100%', paddingVertical: spacing.md, alignItems: 'center' },
@@ -1605,16 +1605,14 @@ function buildLiveStyles(t) {
     supStepNum: { color: t.colors.primary, fontSize: t.fontSize.sm },
     supStepText: { ...t.type.bodySm, color: t.colors.textPrimary },
     supTip: { ...t.type.caption, color: t.colors.textMuted },
-    supPrimaryBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    supPrimaryBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    supPrimaryBtnText: { ...t.type.bodyStrong },
     supSecondaryBtn: { borderColor: t.colors.border },
     supSecondaryBtnText: { ...t.type.label, color: t.colors.textSecondary },
     staleOverlay: { backgroundColor: t.colors.scrim },
     staleSheet: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     staleTitle: { ...t.type.h3, color: t.colors.textPrimary },
     staleBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    staleResume: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    staleResumeText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    staleResumeText: { ...t.type.bodyStrong },
     staleFinish: { backgroundColor: t.colors.surface2, borderColor: t.colors.borderSubtle },
     staleFinishText: { ...t.type.label, color: t.colors.textPrimary },
     staleDiscardText: { ...t.type.label, color: t.colors.error },

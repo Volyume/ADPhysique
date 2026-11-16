@@ -370,8 +370,9 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 Your recovery week is done, so the next step is choosing your next block. Nothing starts on its own.
               </Text>
               <Button
+                tick={false}
                 title="Choose your next block"
-                variant="tertiary"
+                variant="primary"
                 icon="arrow-forward-circle-outline"
                 fullWidth={false}
                 // A7 (certification 2026-09-05): this was goBack() followed by

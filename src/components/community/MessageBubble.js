@@ -90,7 +90,9 @@ function SessionTile({ sessionRef, mine, onRespondSession, t }) {
       ) : !mine && onRespondSession ? (
         <View style={styles.sessionActions}>
           <Button
+            tick
             title="Accept"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={() => onRespondSession(true)}
@@ -98,7 +100,7 @@ function SessionTile({ sessionRef, mine, onRespondSession, t }) {
           />
           <Button
             title="Can't make it"
-            variant="secondary"
+            variant="tertiary"
             size="sm"
             fullWidth={false}
             onPress={() => onRespondSession(false)}

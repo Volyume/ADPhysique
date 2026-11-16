@@ -119,7 +119,8 @@ export default function CommunityGymAddScreen({ navigation, route }) {
               </Text>
               <View style={styles.cardActions}>
                 <Button
-                  variant="primary"
+                  tick
+                  variant="secondary"
                   size="sm"
                   fullWidth={false}
                   title="Use this gym"

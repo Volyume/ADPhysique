@@ -232,6 +232,28 @@ function treeSignals(json) {
   return { spinners, textLength: text.length, text: text.slice(0, 1500) };
 }
 
+// P1-03 (LOC-398): the solid amber controls on a rendered screen. A "control"
+// is any host node with accessibilityRole "button" whose flattened style paints
+// the theme's primaryFill, so it counts the shared Button's primary AND any
+// hand-rolled amber button, and ignores progress bars, chips and icons.
+// scripts/paper-render/solidCount.js reads these into the one-per-screen check.
+function countSolidControls(json, fill) {
+  const want = String(fill).toLowerCase();
+  const labels = [];
+  const flat = (style) => (Array.isArray(style) ? Object.assign({}, ...style.flat(Infinity).filter(Boolean)) : (style || {}));
+  const walk = (n) => {
+    if (n === null || n === undefined || typeof n === 'string' || typeof n === 'number') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.props && n.props.accessibilityRole === 'button') {
+      const bg = flat(n.props.style).backgroundColor;
+      if (typeof bg === 'string' && bg.toLowerCase() === want) labels.push(n.props.accessibilityLabel || '(no label)');
+    }
+    (Array.isArray(n.children) ? n.children : (n.children ? [n.children] : [])).forEach(walk);
+  };
+  walk(json);
+  return labels;
+}
+
 // ── mountScreen: screen-mount.test.js's own helper, verbatim behaviour,
 // paths adjusted, flush loop lengthened (real SQLite reads chain through
 // more promise turns than the mocked DB screen-mount was written against).
@@ -534,6 +556,8 @@ async function processScreen(config, seed, theme, variant = {}) {
 
     // eslint-disable-next-line global-require
     const themeMod = require('../../src/styles/theme');
+    const fillColour = theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.primaryFill : themeMod.colors.primaryFill;
+    entry.solidControls = countSolidControls(json, fillColour);
     const bg = theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background;
     const { html, stats } = treeToHtml(json, { theme, title: label, backgroundColor: bg, phone: variant.phone || null });
     mergeConverterStats(stats);
@@ -938,7 +962,11 @@ async function reloadModules(seed, themeName) {
 
 // ── Test 2: light theme ──────────────────────────────────────────────────
 const LIGHT_SCREENS = ['HomeScreen', 'YouScreen', 'DiaryScreen', 'RecoveryScreen', 'ConsistencyScreen', 'VolumeHeatmapScreen'];
-full('paper-render the light theme variant of Today, Coach, Nutrition and the progress screens', async () => {
+// PAPER_RENDER_LIGHT=1 with PAPER_RENDER_ONLY: the light pass for exactly the
+// named screens (P1-03 needs the light theme of every screen it touches, and
+// the fixed list above covers six).
+const lightPass = (QUICK && process.env.PAPER_RENDER_LIGHT) ? test : full;
+lightPass('paper-render the light theme variant of Today, Coach, Nutrition and the progress screens', async () => {
   const seed = global.__PAPER_RENDER_SEED__;
   expect(seed).toBeTruthy();
   fakeTimers();
@@ -947,13 +975,14 @@ full('paper-render the light theme variant of Today, Coach, Nutrition and the pr
   // is discarded -- a stale open connection must never outlive its module.
   await reloadModules(seed, 'light');
 
+  const lightNames = QUICK ? ONLY : LIGHT_SCREENS;
   const before = REPORT.screens.length;
-  for (const name of LIGHT_SCREENS) {
+  for (const name of lightNames) {
     // eslint-disable-next-line no-await-in-loop
     REPORT.screens.push(await processScreen(planByName(name), seed, 'light'));
   }
   jest.useRealTimers();
-  expect(REPORT.screens.length).toBe(before + LIGHT_SCREENS.length);
+  expect(REPORT.screens.length).toBe(before + lightNames.length);
 });
 
 // ── Test 3: this week's coaching decision (dark, after a reload) ─────────

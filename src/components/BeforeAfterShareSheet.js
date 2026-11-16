@@ -666,7 +666,7 @@ export default function BeforeAfterShareSheet({
             disabled={busy || !pairReady}
             loading={savingToGallery}
             accessibilityLabel="Save progress image to gallery"
-            variant="outline"
+            variant="secondary"
             size="lg"
             style={styles.galleryBtn}
           />

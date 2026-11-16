@@ -509,7 +509,7 @@ export default function PlanPreviewSheet({
       )}
 
       {refusalText ? null : (
-        <Button variant="emphatic"
+        <Button variant="primary"
           title={choosing && keepOption ? keepOption.label : confirmLabel}
           onPress={confirm}
           loading={busy}

@@ -1013,7 +1013,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
           <Button
             title="Set a target weight"
             icon="flag-outline"
-            variant="outline"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={openGoalSheet}
@@ -1440,7 +1440,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               <Button
                 title="Remove goal"
                 icon="trash-outline"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 onPress={handleRemoveGoal}
@@ -1763,7 +1763,6 @@ const styles = StyleSheet.create({
   },
   saveGoalBtnText: {
     ...type.bodyStrong,
-    color: colors.textPrimary,
   },
   removeGoalLink: {
     alignSelf: 'center',
@@ -1835,6 +1834,6 @@ function buildLiveStyles(t) {
     modalSubtitle: { ...t.type.bodySm, color: t.colors.textMuted },
     weightInput: { fontSize: t.fontSize.xxl },
     dateInput: { fontSize: t.fontSize.md },
-    saveGoalBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    saveGoalBtnText: { ...t.type.bodyStrong },
   };
 }

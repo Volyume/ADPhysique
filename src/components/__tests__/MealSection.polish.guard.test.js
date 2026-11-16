@@ -35,7 +35,12 @@ describe('Eat meal-card polish', () => {
     // frozen style objects underneath, still asserted below.
     // One Button, titled "Add food", with the search glyph, in the
     // secondary variant (Button.js: iconFg c.textSecondary, never amber).
-    expect(MEAL_SECTION).toMatch(/<Button\s+title="Add food"\s+icon="search-outline"\s+variant="secondary"/);
+    // RE-POINTED (P1-03, LOC-398): the variant is secondary unless the Diary marks
+    // this meal as the next one to log (primaryAdd), when it is the screen's one
+    // solid action; the default stays secondary (MealSection.houseParts.test.js
+    // pins both and DiaryScreen.nextMealPrimary.guard.test.js the screen side).
+    expect(MEAL_SECTION).toMatch(/<Button\s+title="Add food"\s+icon="search-outline"\s+variant=\{primaryAdd \? 'primary' : 'secondary'\}/);
+    expect(MEAL_SECTION).toMatch(/primaryAdd = false,/);
     expect((MEAL_SECTION.match(/title="Add food"/g) || []).length).toBe(1);
     expect(MEAL_SECTION).toContain('style={styles.addFoodButton}');
     expect(MEAL_SECTION).toContain('addFoodButton: { flex: 1, minHeight: touchTarget.minimum }');

@@ -6,29 +6,33 @@
  * looks and behaves the same. Replaces the 14+ hand-rolled `primaryBtn`
  * style blocks the component audit found.
  *
- * Variants (D148, founder 2026-09-04: colour is hierarchy; amber is an
- * accent, a selection and an identity, not "this is a button"):
- *   emphatic    solid amber fill, dark ink. The ONE action in a region that
- *               must be the strongest thing on screen: a final confirmation,
- *               a committing step (create the account, build the plan,
- *               agree). Normally at most one per screen.
- *   primary     the standard primary, and the default: a raised charcoal
- *               surface with a neutral border, a white semibold label and
- *               amber icons. Routine important actions (Start workout, Log
- *               set, Add food, Save, Continue) live here: obvious through
- *               position, size, contrast and the amber glyph, not fill.
- *   secondary   the quieter sibling: the base surface, the same border, a
- *               softer label. Supporting choices beside a primary.
- *   outline     alias of secondary (kept for existing callers).
- *   tertiary    quiet ghost button, amber label on a faint amber tint, for
- *               compact contextual actions.
+ * Variants (P1-03, LOC-398: one solid action per screen; supersedes D148,
+ * where `primary` was a raised grey surface and only `emphatic` was amber):
+ *   primary     solid amber fill, dark ink (onPrimary on primaryFill, 7.34:1).
+ *               The screen's ONE main action, and the default. A screen shows
+ *               at most one of these at a time; every other action beside it
+ *               is secondary or tertiary. Gives the selection tick.
+ *   secondary   the raised surface (surface2), the border edge and a
+ *               textPrimary label. Supporting choices beside the primary.
+ *   tertiary    text only, no fill or edge, label in textPrimary. Compact
+ *               contextual actions. Pass `accent` to colour the label amber
+ *               when it is the screen's one action.
  *   destructive solid error fill, light text
+ *
+ * `emphatic` and `outline` are gone: call sites say `primary` and `secondary`.
+ * An unknown variant name draws as secondary, never as a second solid button;
+ * buttonVariantExists.guard.test.js fails on any literal that is not listed.
  *
  * Sizes: sm | md (default) | lg. `loading` shows an inline spinner and
  * disables the button. `icon` is a leading Ionicons name.
  *
  * The primary variant gives a selection tick as its onPress fires (audit
- * 03b M1); every other variant stays silent.
+ * 03b M1); every other variant stays silent. The tick follows the ACTION, not
+ * the visual tier: pass `tick` to override the default (primary ticks), so a
+ * button that was a primary before P1-03 and is now a quieter choice keeps its
+ * tick, and one that was silent and is now solid stays silent (AC-0.8, L12).
+ * The old `emphatic` ticked as `primary` did, so a button that was emphatic keeps
+ * its tick by becoming primary and needs no `tick` prop.
  *
  * State morphing (audit 03b §3.3b, Wave 6 M4): pass `state` to drive the
  * committing-moment morph idle → loading → success. Content cross-fades
@@ -50,7 +54,7 @@ import PressableCard from './PressableCard';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
-import { spacing, radius, motion, withAlpha, alpha, lineHeight, fontScaleCaps } from '../styles/theme';
+import { spacing, radius, motion, lineHeight, fontScaleCaps } from '../styles/theme';
 import { fontFamily } from '../styles/fontFamily';
 import { touchTarget } from '../styles/layout';
 
@@ -63,13 +67,11 @@ function buildVariants(c) {
   return {
     // fg uses onPrimary (always-dark ink, theme.js:42), NOT `background`, which flips
     // near-white in the light theme and fails contrast on the amber fill (audit U-F-1).
-    emphatic: { bg: c.primaryFill, fg: c.onPrimary, border: 'transparent', iconFg: c.onPrimary },
-    // The standard primary: lifted one surface, bordered so it separates on
-    // any parent (the border token clears 3:1), white label, amber glyphs.
-    primary: { bg: c.surface2, fg: c.textPrimary, border: c.border, iconFg: c.primary },
-    secondary: { bg: c.surface, fg: c.textSecondary, border: c.border, iconFg: c.textSecondary },
-    tertiary: { bg: c.primaryBg, fg: c.primary, border: withAlpha(c.primary, alpha.edge), iconFg: c.primary },
-    outline: { bg: c.surface, fg: c.textSecondary, border: c.border, iconFg: c.textSecondary },
+    primary: { bg: c.primaryFill, fg: c.onPrimary, border: 'transparent', iconFg: c.onPrimary },
+    // The raised surface with a separating edge (the border token clears 3:1).
+    secondary: { bg: c.surface2, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary },
+    // Text only: no fill, no edge. Amber only through the `accent` prop.
+    tertiary: { bg: 'transparent', fg: c.textPrimary, border: 'transparent', iconFg: c.textPrimary },
     // fg uses onError (always-light ink, theme.js), NOT textPrimary, which flips
     // dark in the light theme and fails contrast on the dark-red fill (audit U-F-1).
     // bg uses errorFill, not error: the flat `error` ink is only 3.68:1 under
@@ -107,6 +109,11 @@ export default function Button({
   successLabel,
   icon,
   trailingIcon,
+  // Tertiary only: amber label for the one action on a screen that is text.
+  accent = false,
+  // Selection tick override. undefined follows the variant (primary ticks);
+  // true ticks on any variant, false is silent on any variant.
+  tick,
   fullWidth = true,
   style,
   textStyle,
@@ -129,7 +136,12 @@ export default function Button({
   const t = useTheme();
   const VARIANTS = buildVariants(t.colors);
   const SIZES = buildSizes(t.fontSize);
-  const v = VARIANTS[variant] || VARIANTS.primary;
+  const baseV = VARIANTS[variant] || VARIANTS.secondary;
+  // `accent`: a text-only action that IS the screen's one action reads amber
+  // (the `primary` ink token, the amber that is safe as text in both themes).
+  const v = accent && baseV === VARIANTS.tertiary
+    ? { ...baseV, fg: t.colors.primary, iconFg: t.colors.primary }
+    : baseV;
   const s = SIZES[size] || SIZES.md;
   // `state` is the morph API; the legacy `loading` bool keeps every existing
   // caller working unchanged.
@@ -194,11 +206,12 @@ export default function Button({
     return () => clearTimeout(timer);
   }, [phase]);
 
-  // M1 (audit 03b §3.3f): the primary and emphatic CTAs tick as their action
+  // M1 (audit 03b §3.3f): the primary CTA ticks as their action
   // fires, an outcome-adjacent beat rather than press-in. Secondary,
-  // tertiary, outline and destructive stay silent. The vocabulary itself no-ops under
+  // tertiary and destructive stay silent. The vocabulary itself no-ops under
   // reduce motion, so no extra gating is needed here.
-  const handlePress = onPress && (v === VARIANTS.primary || v === VARIANTS.emphatic)
+  const ticks = tick === undefined ? v === VARIANTS.primary : !!tick;
+  const handlePress = onPress && ticks
     ? (e) => { haptics.selection(); return onPress(e); }
     : onPress;
   const iconFg = v.iconFg ?? v.fg;

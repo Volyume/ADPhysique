@@ -233,7 +233,8 @@ export default function CommunityActivityScreen({ navigation }) {
                   trailing={(
                     <View style={styles.requestActions}>
                       <Button
-                        variant="primary"
+                        tick
+                        variant="secondary"
                         size="sm"
                         fullWidth={false}
                         title="Accept"
@@ -242,7 +243,7 @@ export default function CommunityActivityScreen({ navigation }) {
                         accessibilityLabel={`Accept the follow request from @${card.handle}`}
                       />
                       <Button
-                        variant="secondary"
+                        variant="tertiary"
                         size="sm"
                         fullWidth={false}
                         title="Decline"

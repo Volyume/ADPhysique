@@ -151,7 +151,9 @@ export default function ExerciseConflictSheet({
                   ) : (
                     <View style={styles.actions}>
                       <Button
+                        tick
                         title={blocked ? 'Choose an exercise' : 'Choose replacement'}
+                        variant="secondary"
                         size="sm"
                         style={styles.actionBtn}
                         onPress={() => setPickerFor(c)}

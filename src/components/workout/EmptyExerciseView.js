@@ -81,7 +81,7 @@ export default function EmptyExerciseView({ onAdd, onFinish, onCancel, startTime
         <Button
           variant="primary"
           fullWidth={false}
-          style={[styles.addFirstBtn, live.addFirstBtn]}
+          style={[styles.addFirstBtn]}
           onPress={onAdd}
           accessibilityLabel="Add exercise"
         >
@@ -145,8 +145,8 @@ const styles = StyleSheet.create({
   emptyContent: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: spacing.xxxl, gap: spacing.md, paddingHorizontal: spacing.xl },
   emptyTitle: { ...type.title, color: colors.textPrimary, textAlign: 'center' },
   emptySubtitle: { ...type.body, color: colors.textSecondary, textAlign: 'center' },
-  addFirstBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: workoutLoggerSize.addExerciseMinHeight, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, marginTop: spacing.sm },
-  addFirstBtnText: { ...type.label, color: colors.textPrimary },
+  addFirstBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: workoutLoggerSize.addExerciseMinHeight, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, marginTop: spacing.sm },
+  addFirstBtnText: { ...type.label },
 });
 
 // CP-10 stage 3 (theming FINAL batch, 2026-07-10): the same "frozen base +
@@ -174,7 +174,6 @@ function buildLiveStyles(t) {
     emptyView: { backgroundColor: t.colors.background },
     emptyTitle: { ...t.type.title, color: t.colors.textPrimary },
     emptySubtitle: { ...t.type.body, color: t.colors.textSecondary },
-    addFirstBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    addFirstBtnText: { ...t.type.label, color: t.colors.textPrimary },
+    addFirstBtnText: { ...t.type.label },
   };
 }

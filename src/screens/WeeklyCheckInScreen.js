@@ -1316,7 +1316,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
                   above. If you stuck to your plan, confirm so it counts.
                 </Text>
                 <Button
+                  tick
                   title={confirmingPlanned ? 'Confirming' : 'I ate as planned'}
+                  variant="secondary"
                   size="sm"
                   style={styles.plannedBackstopBtn}
                   textStyle={[styles.plannedBackstopBtnText, live.plannedBackstopBtnText]}
@@ -1745,7 +1747,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </View>
           <Button
             title="Change check-in day"
-            variant="outline"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={() => navigation.navigate('CoachingReminders')}
@@ -1829,7 +1831,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           />
           <Button
             title={`Wait for ${dayName}`}
-            variant="outline"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={() => navigation.goBack()}
@@ -1922,7 +1924,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           />
           <Button
             title="Check in anyway"
-            variant="outline"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={() => setGateState('open')}
