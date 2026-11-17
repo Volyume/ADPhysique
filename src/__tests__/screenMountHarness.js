@@ -342,7 +342,7 @@ if (typeof global.requestAnimationFrame === 'undefined') {
 const path = require('path');
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
-const { preloadModuleGraph, assertPreloaded, installActScopeGuard } = require('./mountGuards');
+const { preloadModuleGraph, assertPreloaded, installActScopeGuard, createCommitCounter, hangBackstopMs } = require('./mountGuards');
 
 // LOC-397: a test that outlives its budget keeps running inside act(); with
 // React 19 that can pin the act() depth above 0 for the rest of the file, and
@@ -427,7 +427,13 @@ function makeNav() {
 // cleanup; the cleanup only runs on unmount).
 const _trackedTrees = new Set();
 
-async function mountScreen(Screen, props = {}) {
+// LOC-397 and LOC-426 (the lead's rulings of 16 and 17 Nov 2026): the few
+// tests whose real work needs more than the 15 s budget carry a measured
+// processor-time budget of their own, and count the commits of the screen
+// under test so that a budget cannot hide a loop. Given a counter (createCommitCounter, src/__tests__/
+// mountGuards.js), mountScreen wraps the screen in a React.Profiler and the
+// tap helpers below tell the counter after every tap.
+async function mountScreen(Screen, props = {}, { commitCounter } = {}) {
   assertPreloaded(Screen, `Screen ${Screen?.displayName || Screen?.name || '(anonymous)'}`);
   const errors = [];
   const origErr = console.error;
@@ -443,12 +449,15 @@ async function mountScreen(Screen, props = {}) {
   let tree = null;
   try {
     await TestRenderer.act(async () => {
+      const element = React.createElement(Screen, {
+        navigation: makeNav(),
+        route: { params: {}, name: 'Test' },
+        ...props,
+      });
       tree = TestRenderer.create(
-        React.createElement(Screen, {
-          navigation: makeNav(),
-          route: { params: {}, name: 'Test' },
-          ...props,
-        }),
+        commitCounter
+          ? React.createElement(React.Profiler, { id: commitCounter.label, onRender: commitCounter.onRender }, element)
+          : element,
       );
     });
     if (tree) _trackedTrees.add(tree);
@@ -704,7 +713,7 @@ function seedRand(seed) {
   };
 }
 
-async function fuzzTapChain(tree, depth, rand) {
+async function fuzzTapChain(tree, depth, rand, commitCounter = null) {
   const failures = [];
   for (let i = 0; i < depth; i++) {
     const tappables = collectTappables(tree);
@@ -722,6 +731,7 @@ async function fuzzTapChain(tree, depth, rand) {
         error: e.message,
       });
     }
+    if (commitCounter) commitCounter.afterTap();
   }
   return failures;
 }
@@ -769,7 +779,7 @@ async function interleavedFormBash(tree, cycles = 3) {
 // This pass: tap every touchable, then re-collect the tree's tappables
 // (catches new buttons that appeared after the tap) and bash those too.
 
-async function bashTwoLevels(tree) {
+async function bashTwoLevels(tree, commitCounter = null) {
   const failures = [];
   const firstPass = collectTappables(tree);
   for (let i = 0; i < firstPass.length; i++) {
@@ -787,6 +797,7 @@ async function bashTwoLevels(tree) {
         error: e.message,
       });
     }
+    if (commitCounter) commitCounter.afterTap();
     // After the tap, re-collect and bash any newly-visible touchables.
     const secondPass = collectTappables(tree);
     for (let j = 0; j < secondPass.length; j++) {
@@ -802,6 +813,7 @@ async function bashTwoLevels(tree) {
           error: e.message,
         });
       }
+      if (commitCounter) commitCounter.afterTap();
     }
   }
   return { firstCount: firstPass.length, failures };
@@ -853,6 +865,8 @@ module.exports = {
   TestRenderer,
   useAppStore,
   preloadScreens,
+  createCommitCounter,
+  hangBackstopMs,
   makeNav,
   mountScreen,
   unmountTree,

@@ -121,7 +121,121 @@ function installActScopeGuard(React, TestRenderer) {
   });
 }
 
+/**
+ * 3. Count a screen's commits and its processor time, so a measured budget
+ *    cannot hide a loop or a slower screen.
+ *    Lead's rulings: on LOC-397 (16 Nov 2026) the few tests whose real work
+ *    needs more than the suite's budget carry a budget of their own and must
+ *    assert their cost by cause, not by the clock; on LOC-426 (17 Nov 2026,
+ *    card e5cc241b) that budget is processor time, and the Jest timer on
+ *    those tests only catches a hang.
+ *
+ *    Commits. Pass counter.onRender as a React.Profiler's onRender around the
+ *    screen and call counter.afterTap() after each tap. The bound is
+ *    mountAllowance + perTap x taps. It is checked after every tap, and also
+ *    inside every commit (against the bound for the tap in progress), because
+ *    a loop inside one tap never returns from act(): the throw in the commit
+ *    callback reaches React as a commit error, the root unmounts and the loop
+ *    ends, at the commit that crosses the bound, not when a time budget runs
+ *    out.
+ *
+ *    Processor time. process.cpuUsage() counts the time this test process
+ *    spent on a processor since the counter was made (before the mount): its
+ *    JavaScript thread and its own background threads (garbage collection
+ *    among them), and nothing another process spent. Measured on this repository's shared
+ *    server (LOC-426, 17 Nov 2026): the logger chunks used the same 23 to
+ *    36 s of processor time at load 11 and at load 27, while their wall time
+ *    went from 1.5 to 3.4 times that. A wall-clock budget there measures the
+ *    other agents' load; processor time measures the test. cpuBudgetMs is set
+ *    from a measured figure with at most 1.5 times headroom (the ruling), and
+ *    is checked at every commit and every tap, so a screen that got slower to
+ *    render fails with its cost named while the test is still running.
+ */
+function createCommitCounter({ label, perTap, mountAllowance, cpuBudgetMs }) {
+  const message = (commits, taps, bound) =>
+    `${label}: ${commits} commits after ${taps} taps, above the bound of ${mountAllowance} + ` +
+    `${perTap} per tap (${bound}). The screen re-renders far more than measured: a render or ` +
+    'effect loop, not a slow machine (src/__tests__/mountGuards.js).';
+  const cpuMessage = (ms) =>
+    `${label}: ${ms} ms of processor time after ${counter.taps} taps and ${counter.commits} commits, ` +
+    `above its budget of ${cpuBudgetMs} ms (at most 1.5 times the measured figure written beside it). ` +
+    'The test does more work than measured: the screen got slower to render or the test grew. ' +
+    'Processor time does not count other processes, so this is not a busy server ' +
+    '(src/__tests__/mountGuards.js).';
+  const cpuStart = process.cpuUsage();
+  const wallStart = Date.now();
+  const cpuMs = () => {
+    const used = process.cpuUsage(cpuStart);
+    return Math.round((used.user + used.system) / 1000);
+  };
+  const checkCpu = () => {
+    if (cpuBudgetMs == null) return;
+    const ms = cpuMs();
+    if (ms > cpuBudgetMs) throw new Error(cpuMessage(ms));
+  };
+  const counter = {
+    label,
+    perTap,
+    mountAllowance,
+    cpuBudgetMs,
+    commits: 0,
+    taps: 0,
+    cpuMs,
+    bound() { return mountAllowance + perTap * counter.taps; },
+    onRender() {
+      counter.commits += 1;
+      const inProgressBound = mountAllowance + perTap * (counter.taps + 1);
+      if (counter.commits > inProgressBound) {
+        throw new Error(message(counter.commits, counter.taps, inProgressBound));
+      }
+      checkCpu();
+    },
+    afterTap() {
+      counter.taps += 1;
+      if (counter.commits > counter.bound()) {
+        throw new Error(message(counter.commits, counter.taps, counter.bound()));
+      }
+      checkCpu();
+    },
+    // One line with the measured cost, printed only when
+    // SCREEN_MOUNT_COST_LOG is set: how the figures beside each budget are
+    // measured again.
+    logCost() {
+      if (!process.env.SCREEN_MOUNT_COST_LOG) return;
+      const cpu = cpuMs();
+      const wall = Date.now() - wallStart;
+      console.log(
+        `[mount cost] ${label}: processor ${cpu} ms, wall ${wall} ms ` +
+        `(x${(wall / Math.max(cpu, 1)).toFixed(2)}), commits ${counter.commits} over ${counter.taps} taps, ` +
+        `processor budget ${cpuBudgetMs} ms`,
+      );
+    },
+  };
+  return counter;
+}
+
+/**
+ * The Jest timer on a test with a processor-time budget is a hang backstop
+ * only (LOC-426 ruling, condition 2): a test that waits for ever uses no
+ * processor time, so only the clock can stop it. It is the processor budget
+ * times the worst ratio of wall time to processor time measured on the
+ * shared server, so that a test inside its processor budget is not stopped
+ * by the clock at that load. Worst ratio measured: 5.31, the sweep of every
+ * screen-mount test on 17 Nov 2026 at load 28 to 33 on 6 cores
+ * (NutritionTargetsScreen [pro+empty-profile] in the sweep group, 1.8 s of
+ * processor time and 9.6 s of wall time; LOC-426 candidate report), rounded
+ * up to the tenth.
+ */
+const WORST_WALL_TO_CPU_RATIO = 5.4;
+
+function hangBackstopMs(cpuBudgetMs) {
+  return Math.ceil((cpuBudgetMs * WORST_WALL_TO_CPU_RATIO) / 1000) * 1000;
+}
+
 module.exports = {
+  createCommitCounter,
+  hangBackstopMs,
+  WORST_WALL_TO_CPU_RATIO,
   preloadModuleGraph,
   assertPreloaded,
   actScopeOpen,

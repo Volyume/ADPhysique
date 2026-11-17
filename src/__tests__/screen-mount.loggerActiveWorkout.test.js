@@ -18,10 +18,46 @@ const {
   bashTappables,
   seedRand,
   fuzzTapChain,
+  createCommitCounter,
+  hangBackstopMs,
   preloadScreens,
 } = require('./screenMountHarness');
 
 preloadScreens(['ActiveWorkoutScreen']);
+
+// LOC-397 and LOC-426, the lead's rulings of 16 and 17 Nov 2026: the four
+// 100-tap chain tests below carry a processor-time budget of their own, set
+// from its measurement; every other test keeps the 15 s budget. Each chunk
+// runs 500 taps on one mounted logger. Cause: React development-build render
+// work on the logger since the D220 rebuild, 1.6 to 1.7 commits per tap at
+// about 30 to 45 ms of processor time each; no loop. On the baseline these
+// tests passed in 3 to 6 ms only because an earlier timeout had left every
+// mount empty.
+// Measured processor time (process.cpuUsage, Node 22) in each of five runs on
+// the shared server, 16 and 17 Nov 2026, at loads from 11 to 34 on 6 cores;
+// the highest, in brackets, sets the budget (wall time of that run beside it):
+//   seeds 1-5    35.8, 35.0, 40.1, 37.2, 38.2 s  [40.1 s, wall 81.3 s]
+//   seeds 6-10   28.4, 26.4, 36.6, 28.5, 37.1 s  [37.1 s, wall 108.7 s]
+//   seeds 11-15  25.9, 23.0, 29.4, 24.4, 29.4 s  [29.4 s, wall 51.5 s]
+//   seeds 16-20  27.5, 30.2, 35.5, 32.5, 34.6 s  [35.5 s, wall 42.8 s]
+// Processor budget: the highest measured figure times 1.5 at most, rounded
+// down to the half second. The Jest timer is only a hang backstop: the processor
+// budget times the worst wall-to-processor ratio measured on that server
+// (hangBackstopMs, src/__tests__/mountGuards.js).
+// Measured commits (React.Profiler around the logger): 795 to 875 per 500
+// taps (1.59 to 1.75 per tap), 4 to 6 on mount, at most 6 in one tap.
+// Commit bound: twice the measured average, rounded up to a whole number per
+// tap, plus 20 for the mount and the first taps' bursts. A loop multiplies
+// commits per tap; seed-to-seed variation in the measurements stays well
+// inside a factor of two.
+const LOGGER_CHAINS = [
+  { seedStart: 1, seedEnd: 5, cpuBudgetMs: 60_000 },
+  { seedStart: 6, seedEnd: 10, cpuBudgetMs: 55_500 },
+  { seedStart: 11, seedEnd: 15, cpuBudgetMs: 44_000 },
+  { seedStart: 16, seedEnd: 20, cpuBudgetMs: 53_000 },
+];
+const LOGGER_CHAIN_COMMITS_PER_TAP = 4;
+const LOGGER_CHAIN_MOUNT_COMMITS = 20;
 
 describe('ActiveWorkoutScreen with active workout state', () => {
   test('mounts mid-workout with logged sets without crashing', async () => {
@@ -152,7 +188,7 @@ describe('ActiveWorkoutScreen with active workout state', () => {
     }
   });
 
-  async function runHundredTapFuzzSeeds(seedStart, seedEnd) {
+  async function runHundredTapFuzzSeeds(seedStart, seedEnd, cpuBudgetMs) {
     const mkExercise = (i, sets) => ({
       exercise: { id: `ex${i}`, name: `Exercise ${i}`, equipment: i % 2 ? 'Barbell' : 'Dumbbell', primaryMuscle: 'chest' },
       routineExercise: { id: `re${i}`, recommendedSets: 3, recommendedRepsMin: 8, recommendedRepsMax: 12 },
@@ -179,13 +215,19 @@ describe('ActiveWorkoutScreen with active workout state', () => {
     });
     const Screen = require('../screens/ActiveWorkoutScreen').default;
     let tree = null;
+    const commitCounter = createCommitCounter({
+      label: `ActiveWorkoutScreen, 100-tap chains, seeds ${seedStart}-${seedEnd}`,
+      perTap: LOGGER_CHAIN_COMMITS_PER_TAP,
+      mountAllowance: LOGGER_CHAIN_MOUNT_COMMITS,
+      cpuBudgetMs,
+    });
     try {
-      const result = await mountScreen(Screen);
+      const result = await mountScreen(Screen, {}, { commitCounter });
       tree = result.tree;
       const allFailures = [];
       for (let seed = seedStart; seed <= seedEnd; seed++) {
         const rand = seedRand(seed * 7919);
-        const failures = await fuzzTapChain(tree, 100, rand);
+        const failures = await fuzzTapChain(tree, 100, rand, commitCounter);
         for (const f of failures) {
           if (!/getState|dispatch|navigation\.navigate|getParent/i.test(f.error)) {
             allFailures.push({ seed, ...f });
@@ -193,14 +235,17 @@ describe('ActiveWorkoutScreen with active workout state', () => {
         }
       }
       if (allFailures.length) console.log(`[100-tap fuzz ${seedStart}-${seedEnd}] failures:`, JSON.stringify(allFailures.slice(0, 10), null, 2));
+      commitCounter.logCost();
       expect(allFailures).toEqual([]);
+      expect(commitCounter.commits).toBeLessThanOrEqual(commitCounter.bound());
+      expect(commitCounter.cpuMs()).toBeLessThanOrEqual(commitCounter.cpuBudgetMs);
     } finally { unmountTree(tree); }
   }
 
-  for (const [seedStart, seedEnd] of [[1, 5], [6, 10], [11, 15], [16, 20]]) {
+  for (const { seedStart, seedEnd, cpuBudgetMs } of LOGGER_CHAINS) {
     test(`handles 100-tap chains, seeds ${seedStart}-${seedEnd}, in a 5-exercise workout`, async () => {
-      await runHundredTapFuzzSeeds(seedStart, seedEnd);
-    });
+      await runHundredTapFuzzSeeds(seedStart, seedEnd, cpuBudgetMs);
+    }, hangBackstopMs(cpuBudgetMs));
   }
 
   test('handles a 50-tap random chain mid-workout', async () => {
