@@ -44,7 +44,14 @@
 // require() of each screen's import graph counted inside the test, not the
 // mount: screens now load at module scope (preloadScreens below,
 // src/__tests__/mountGuards.js).
-jest.setTimeout(15_000);
+//
+// LOC-426 (the lead's ruling on card 26b8f79d): the 15 s budget is now
+// processor time, checked when each test ends (installProcessorBudget
+// below); on the shared server wall time ran up to 5.3 times processor
+// time, so a 15 s wall limit failed tests that used 2 to 6 s. The Jest
+// timer is only a hang backstop: 15 s times the worst measured ratio.
+const { hangBackstopMs, SCREEN_MOUNT_CPU_BUDGET_MS } = require('./mountGuards');
+jest.setTimeout(hangBackstopMs(SCREEN_MOUNT_CPU_BUDGET_MS));
 
 // NO { virtual: true } on any mock of an installed module in this file.
 // A virtual mock on a RESOLVABLE module poisons Jest's worker-level
@@ -342,13 +349,24 @@ if (typeof global.requestAnimationFrame === 'undefined') {
 const path = require('path');
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
-const { preloadModuleGraph, assertPreloaded, installActScopeGuard, createCommitCounter, hangBackstopMs } = require('./mountGuards');
+const {
+  preloadModuleGraph,
+  assertPreloaded,
+  installActScopeGuard,
+  installProcessorBudget,
+  createCommitCounter,
+} = require('./mountGuards');
 
 // LOC-397: a test that outlives its budget keeps running inside act(); with
 // React 19 that can pin the act() depth above 0 for the rest of the file, and
 // then every mount renders nothing. Fail each later test with that cause
 // named rather than let it read an empty tree (mountGuards.js).
 installActScopeGuard(React, TestRenderer);
+
+// LOC-426: every test in the screen-mount suites has a 15 s processor
+// budget, except the seven that carry a measured budget of their own
+// (mountGuards.js, sections 3 and 4).
+installProcessorBudget(SCREEN_MOUNT_CPU_BUDGET_MS);
 
 // Load each named screen (src/screens/<name>.js) and the modules it requires
 // lazily, at module scope, so the first test to mount it does not pay for the

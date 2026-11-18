@@ -162,6 +162,10 @@ function createCommitCounter({ label, perTap, mountAllowance, cpuBudgetMs }) {
     'The test does more work than measured: the screen got slower to render or the test grew. ' +
     'Processor time does not count other processes, so this is not a busy server ' +
     '(src/__tests__/mountGuards.js).';
+  // A test whose counter carries its own processor budget is exempt from
+  // the suite-wide one (section 4); the guard in mountGuards.test.js pins
+  // which tests may do this.
+  if (cpuBudgetMs != null) ownBudgetInThisTest = true;
   const cpuStart = process.cpuUsage();
   const wallStart = Date.now();
   const cpuMs = () => {
@@ -232,10 +236,76 @@ function hangBackstopMs(cpuBudgetMs) {
   return Math.ceil((cpuBudgetMs * WORST_WALL_TO_CPU_RATIO) / 1000) * 1000;
 }
 
+/**
+ * 4. Every screen-mount test is bounded by processor time, not by the clock.
+ *    Lead's ruling on LOC-426 (card 26b8f79d, 18 Nov 2026): at load 27 to 34
+ *    on the shared server, tests outside the seven above failed the 15 s
+ *    wall-clock limit, a different set in each run (fuzz NutritionTargets,
+ *    CoachingReminders and WellbeingCheck; lifecycle "2. Mid-workout";
+ *    restore/replay "(iii)"), while they used 2 to 6 s of processor time.
+ *    The limit measured the host. So every screen-mount test now has a 15 s
+ *    processor budget (the same 15 s the suite had, which on an idle machine
+ *    is the same limit), checked when the test ends; the Jest timer is only
+ *    a hang backstop, hangBackstopMs(15 s) = 81 s. A test that does more
+ *    work than 15 s of processor time still fails, with its cost named. The
+ *    seven tests with a measured budget of their own (section 3) are exempt
+ *    from this one and checked against theirs.
+ */
+const SCREEN_MOUNT_CPU_BUDGET_MS = 15_000;
+
+// Set by createCommitCounter when a test brings its own processor budget;
+// read and cleared by installProcessorBudget's afterEach.
+let ownBudgetInThisTest = false;
+
+function createProcessorBudget(budgetMs) {
+  const cpuStart = process.cpuUsage();
+  const cpuMs = () => {
+    const used = process.cpuUsage(cpuStart);
+    return Math.round((used.user + used.system) / 1000);
+  };
+  return {
+    budgetMs,
+    cpuMs,
+    check(testName = 'This test') {
+      const ms = cpuMs();
+      if (ms <= budgetMs) return;
+      throw new Error(
+        `${testName}: ${ms} ms of processor time, above the ${budgetMs} ms processor budget of every ` +
+        'screen-mount test. Processor time does not count other processes, so this is not a busy server: ' +
+        'the test does more work than the budget allows. Make it cheaper, or bring it to the lead for a ' +
+        'measured budget of its own (src/__tests__/mountGuards.js, section 4).',
+      );
+    },
+  };
+}
+
+function installProcessorBudget(budgetMs) {
+  let budget = null;
+  beforeEach(() => {
+    ownBudgetInThisTest = false;
+    budget = createProcessorBudget(budgetMs);
+  });
+  afterEach(() => {
+    const own = ownBudgetInThisTest;
+    ownBudgetInThisTest = false;
+    if (own || !budget) return;
+    const name = expect.getState().currentTestName;
+    // With SCREEN_MOUNT_COST_LOG set, name every test above 2 s of
+    // processor time: how its distance from the budget is measured again.
+    if (process.env.SCREEN_MOUNT_COST_LOG && budget.cpuMs() > 2000) {
+      console.log(`[mount cost] ${name}: processor ${budget.cpuMs()} ms, processor budget ${budgetMs} ms`);
+    }
+    budget.check(name);
+  });
+}
+
 module.exports = {
   createCommitCounter,
   hangBackstopMs,
   WORST_WALL_TO_CPU_RATIO,
+  SCREEN_MOUNT_CPU_BUDGET_MS,
+  createProcessorBudget,
+  installProcessorBudget,
   preloadModuleGraph,
   assertPreloaded,
   actScopeOpen,

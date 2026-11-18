@@ -22,7 +22,12 @@
  *    commit counter is pinned below against a component that loops for ever,
  *    the processor budget against a test that burns more than its budget,
  *    and a guard parses every screen-mount suite so no other test can carry
- *    a budget above 15 s.
+ *    a budget of its own.
+ *
+ * 4. The lead's ruling on LOC-426 (card 26b8f79d): every other screen-mount
+ *    test has a 15 s processor budget, checked when it ends, and an 81 s
+ *    Jest timer that only catches a hang. A child Jest run below shows a
+ *    deliberately slow test still fails that budget.
  *
  * The structural pins at the bottom fail against 942a44e0d (the single
  * screen-mount.test.js loads its screens inside its tests and has no guard).
@@ -38,6 +43,8 @@ const {
   createCommitCounter,
   hangBackstopMs,
   WORST_WALL_TO_CPU_RATIO,
+  SCREEN_MOUNT_CPU_BUDGET_MS,
+  createProcessorBudget,
 } = require('./mountGuards');
 
 describe('preloadModuleGraph loads a screen and what it requires lazily, outside any test', () => {
@@ -143,7 +150,9 @@ describe('the logger\'s mount suites load their screens before their tests and g
     const src = read(path.join(testsDir, 'screenMountHarness.js'));
     expect(src).toMatch(/^installActScopeGuard\(React, TestRenderer\);$/m);
     expect(src).toMatch(/async function mountScreen\(Screen, props = \{\}, \{ commitCounter \} = \{\}\) \{\n {2}assertPreloaded\(Screen,/);
-    expect(src).toMatch(/^jest\.setTimeout\(15_000\);$/m); // the budget is unchanged
+    // LOC-426 (card 26b8f79d): the 15 s budget is processor time now; the Jest
+    // timer is its hang backstop (pinned in the budget describe below).
+    expect(src).toMatch(/^jest\.setTimeout\(hangBackstopMs\(SCREEN_MOUNT_CPU_BUDGET_MS\)\);$/m);
   });
 
   test('PlansScreen.d231Train loads PlansScreen at module scope and guards the act() scope', () => {
@@ -227,7 +236,42 @@ describe('a measured budget cannot hide a loop: the commit counter stops it at t
   });
 });
 
-describe('no test in the screen-mount suites carries a budget above 15 s except the seven the lead named', () => {
+describe('every other screen-mount test is bounded by 15 s of processor time, and the clock only catches a hang', () => {
+  test('the suite-wide budget is 15 s of processor time, with an 81 s hang backstop', () => {
+    expect(SCREEN_MOUNT_CPU_BUDGET_MS).toBe(15_000);
+    expect(hangBackstopMs(SCREEN_MOUNT_CPU_BUDGET_MS)).toBe(81_000);
+  });
+
+  test('a test over its processor budget is named with its cost; one under it passes', () => {
+    const over = createProcessorBudget(100);
+    while (over.cpuMs() <= 100) { /* spin on processor time */ }
+    expect(() => over.check('Slow test')).toThrow(/^Slow test: \d+ ms of processor time, above the 100 ms processor budget of every screen-mount test\. .*not a busy server/);
+    const under = createProcessorBudget(60_000);
+    expect(() => under.check('Quick test')).not.toThrow();
+  });
+
+  // The only clock on this test: it waits for a child Jest process, whose
+  // start-up is wall time on a shared server. Its result is read, not timed.
+  test('in a real Jest run, a deliberately slow test fails the installed budget, a quick one passes, and one with its own budget is exempt', () => {
+    const { spawnSync } = require('child_process');
+    const repoRoot = path.resolve(__dirname, '..', '..');
+    const fixture = path.join(__dirname, 'fixtures', 'mountGuards', 'processorBudget.fixture.js');
+    const child = spawnSync(process.execPath, [
+      require.resolve('jest/bin/jest'), '--ci', '--json', '--watchman=false',
+      '--testMatch', fixture, '--rootDir', repoRoot,
+    ], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const report = JSON.parse(child.stdout);
+    const results = Object.fromEntries(report.testResults[0].assertionResults.map((r) => [r.title, r]));
+    expect(results['burns more processor time than the budget'].status).toBe('failed');
+    expect(results['burns more processor time than the budget'].failureMessages.join('\n'))
+      .toMatch(/burns more processor time than the budget: \d+ ms of processor time, above the 200 ms processor budget of every screen-mount test/);
+    expect(results['stays under the budget'].status).toBe('passed');
+    expect(results['brings its own budget'].status).toBe('passed');
+    expect(child.status).not.toBe(0);
+  }, 120_000);
+});
+
+describe('no test in the screen-mount suites carries a budget of its own except the seven the lead named', () => {
   const babel = require('@babel/core');
   const files = fs.readdirSync(__dirname)
     .filter((f) => /^screen-mount\..*\.test\.js$/.test(f) || f === 'screenMountHarness.js')
@@ -293,13 +337,13 @@ describe('no test in the screen-mount suites carries a budget above 15 s except 
     return value;
   };
 
-  test('the only budget sites are the harness 15 s default and the three named exceptions, each a hang backstop from a processor budget', () => {
+  test('the only budget sites are the harness hang backstop and the three named exceptions, each a hang backstop from a processor budget', () => {
     const found = [];
     for (const file of files) {
       for (const site of budgetSites(parse(file))) found.push({ file: path.basename(file), kind: site.kind, arg: site.arg });
     }
     expect(found).toEqual(expect.arrayContaining([
-      { file: 'screenMountHarness.js', kind: 'jest.setTimeout', arg: '15_000' },
+      { file: 'screenMountHarness.js', kind: 'jest.setTimeout', arg: 'hangBackstopMs(SCREEN_MOUNT_CPU_BUDGET_MS)' },
       { file: 'screen-mount.loggerActiveWorkout.test.js', kind: 'test', arg: 'hangBackstopMs(cpuBudgetMs)' },
       { file: 'screen-mount.twoLevelTap.test.js', kind: 'test', arg: 'TWO_LEVEL_HEAVY[screenName] ? hangBackstopMs(TWO_LEVEL_HEAVY[screenName].cpuBudgetMs) : undefined' },
       { file: 'screen-mount.fuzz.test.js', kind: 'test', arg: 'FUZZ_HEAVY[screenName] ? hangBackstopMs(FUZZ_HEAVY[screenName].cpuBudgetMs) : undefined' },
@@ -332,5 +376,22 @@ describe('no test in the screen-mount suites carries a budget above 15 s except 
     }
     expect(src('screen-mount.twoLevelTap.test.js')).toMatch(/bashTwoLevels\(tree, commitCounter\)/);
     expect(src('screen-mount.fuzz.test.js')).toMatch(/fuzzTapChain\(tree, 20, rand, commitCounter\)/);
+  });
+
+  test('the harness installs the 15 s processor budget for every test, and only the seven bring a budget of their own', () => {
+    const harness = fs.readFileSync(path.join(__dirname, 'screenMountHarness.js'), 'utf8');
+    expect(harness).toMatch(/^installProcessorBudget\(SCREEN_MOUNT_CPU_BUDGET_MS\);$/m);
+    expect(harness).toMatch(/^jest\.setTimeout\(hangBackstopMs\(SCREEN_MOUNT_CPU_BUDGET_MS\)\);$/m);
+    // A counter with cpuBudgetMs exempts its test from the suite-wide
+    // budget, so only the three files of the seven may pass one.
+    const withOwnBudget = files
+      .filter((file) => /cpuBudgetMs/.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.basename(file))
+      .sort();
+    expect(withOwnBudget).toEqual([
+      'screen-mount.fuzz.test.js',
+      'screen-mount.loggerActiveWorkout.test.js',
+      'screen-mount.twoLevelTap.test.js',
+    ]);
   });
 });
