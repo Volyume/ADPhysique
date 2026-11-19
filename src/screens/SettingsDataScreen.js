@@ -15,6 +15,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import { clearWorkoutHistory, buildWorkoutCSV } from '../lib/database';
 import { exportCoachReportPdf } from '../lib/coachReport';
 import { exportBackup, importBackup } from '../lib/dataBackup';
+import { countDeviceOnlyVideos, clearHistoryVideoNote } from '../lib/deviceOnlyMedia';
 import { getStatus as getSyncStatus, syncAll, deleteUserPref, setUserPref } from '../lib/sync';
 import { getQueueStats, retryFailedOps } from '../lib/syncQueue';
 import { formatLastSynced } from '../lib/syncStatusLabel';
@@ -393,9 +394,15 @@ export default function SettingsDataScreen({ navigation }) {
   }
 
   async function handleClearHistory() {
+    // Clearing the history also deletes every workout video on this phone, and
+    // videos are never in the cloud, so the count is read first and the
+    // confirmation says so (P0-1, the same helper as sign-out).
+    const videoNote = clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id));
     appAlert(
       'Clear workout history?',
-      'This permanently deletes all your logged sessions and sets. Your personal records will also be cleared as they are calculated from your history. This cannot be undone.',
+      'This permanently deletes all your logged sessions and sets. Your personal records will also be cleared as they are calculated from your history.'
+        + (videoNote ? ` ${videoNote}` : '')
+        + ' This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

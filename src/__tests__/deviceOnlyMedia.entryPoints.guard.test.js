@@ -18,7 +18,11 @@
  *      only when the helper found nothing device-only.
  *   4. The account switch (RootNavigator) reads the helper before its prompt.
  *   5. The Account screen's Sign out row reads the helper.
- *   6. No other file words device-only media on its own ("only on this
+ *   6. Every caller of deleteAllClipsForUser (which deletes the videos kept
+ *      only on this phone) is either inside the wipe, the explicit "Delete
+ *      all videos" button whose own confirmation says so, or the Clear
+ *      workout history confirmation, which reads the helper first.
+ *   7. No other file words device-only media on its own ("only on this
  *      phone"), so the counts and plurals cannot drift between surfaces.
  */
 const fs = require('fs');
@@ -139,6 +143,40 @@ test('the Account screen Sign out row reads the helper', () => {
   const SCREEN = read('screens/SettingsAccountScreen.js');
   expect(SCREEN).toMatch(/import \{ countDeviceOnlyMedia, signOutRowNote \} from '\.\.\/lib\/deviceOnlyMedia';/);
   expect(SCREEN).toMatch(/sub=\{signOutNote \?\? 'Ends this session after your local data is safe\.'\}/);
+});
+
+const KNOWN_CLIP_DELETERS = {
+  // (lib/clips/store.js only DEFINES it; a definition is not a call.)
+  // wipeAllUserData step clip_files and clearWorkoutHistory (below).
+  'lib/database.js': 'wipe + clear history',
+  // "Delete all videos": its confirmation says "Every workout video on this
+  // phone will be deleted" (CLIP_STRINGS.deleteAllConfirmBody).
+  'screens/SettingsDataScreen.js': 'explicit delete-all-videos button',
+};
+
+describe('every caller of deleteAllClipsForUser tells the truth about videos', () => {
+  test('only the known files call it', () => {
+    const callers = FILES.filter(({ text }) => calls(text, 'deleteAllClipsForUser')).map(({ rel }) => rel).sort();
+    expect(callers).toEqual(Object.keys(KNOWN_CLIP_DELETERS).sort());
+  });
+
+  test('"Delete all videos" confirms with words that say every video is deleted', () => {
+    const RULES = read('lib/clips/rules.js');
+    expect(RULES).toMatch(/deleteAllConfirmBody: 'Every workout video on this phone will be deleted\./);
+    expect(read('screens/SettingsDataScreen.js')).toMatch(/appAlert\(CLIP_STRINGS\.deleteAllConfirmTitle, CLIP_STRINGS\.deleteAllConfirmBody/);
+  });
+
+  test('Clear workout history reads the helper before its confirmation', () => {
+    const SCREEN = read('screens/SettingsDataScreen.js');
+    expect(SCREEN).toMatch(/import \{ countDeviceOnlyVideos, clearHistoryVideoNote \} from '\.\.\/lib\/deviceOnlyMedia';/);
+    const start = SCREEN.indexOf('async function handleClearHistory()');
+    expect(start).toBeGreaterThan(-1);
+    const block = SCREEN.slice(start, SCREEN.indexOf('async function', start + 10));
+    const countAt = block.indexOf('clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id))');
+    const confirmAt = block.indexOf("'Clear workout history?'");
+    expect(countAt).toBeGreaterThan(-1);
+    expect(confirmAt).toBeGreaterThan(countAt);
+  });
 });
 
 test('no other file words device-only media on its own', () => {

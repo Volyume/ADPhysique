@@ -29,6 +29,7 @@ const { db } = require('../database');
 const {
   countDeviceOnlyMedia, hasDeviceOnlyMedia, deviceOnlyMediaList, deviceOnlyMediaWarning,
   accountSwitchMediaWarning, signOutRowNote, listDeviceOnlyPhotoFiles,
+  countDeviceOnlyVideos, clearHistoryVideoNote,
 } = require('../deviceOnlyMedia');
 
 const c = (photos, scans, videos, unknown = false) => ({ photos, scans, videos, unknown });
@@ -169,5 +170,34 @@ describe('countDeviceOnlyMedia', () => {
       { name: '1700000000001.jpg', uri: `${PHOTO_DIR}1700000000001.jpg` },
       { name: '1700000000009.jpg', uri: `${PHOTO_DIR}1700000000009.jpg` },
     ]);
+  });
+});
+
+describe('Clear workout history video sentence', () => {
+  test('names the count with the right plural and verb', () => {
+    expect(clearHistoryVideoNote({ videos: 3, unknown: false }))
+      .toBe('The 3 workout videos kept only on this phone are deleted too.');
+    expect(clearHistoryVideoNote({ videos: 1, unknown: false }))
+      .toBe('The 1 workout video kept only on this phone is deleted too.');
+  });
+  test('none with a clean read gives null; a failed read is never none', () => {
+    expect(clearHistoryVideoNote({ videos: 0, unknown: false })).toBeNull();
+    expect(clearHistoryVideoNote({ videos: 0, unknown: true }))
+      .toBe('Any workout videos kept only on this phone are deleted too.');
+    expect(clearHistoryVideoNote(undefined)).toMatch(/^Any workout videos/);
+  });
+  test('countDeviceOnlyVideos reads this account only, and a failure is unknown', async () => {
+    const getFirstAsync = jest.fn(async () => ({ n: 4 }));
+    db.mockResolvedValue({ getFirstAsync });
+    await expect(countDeviceOnlyVideos('u-1')).resolves.toEqual({ videos: 4, unknown: false });
+    expect(getFirstAsync).toHaveBeenCalledWith(expect.stringContaining('workout_clips'), ['u-1']);
+    db.mockResolvedValue({ getFirstAsync: jest.fn(async () => { throw new Error('locked'); }) });
+    await expect(countDeviceOnlyVideos('u-1')).resolves.toEqual({ videos: 0, unknown: true });
+    db.mockResolvedValue({ getFirstAsync: jest.fn(async () => { throw new Error('no such table: workout_clips'); }) });
+    await expect(countDeviceOnlyVideos('u-1')).resolves.toEqual({ videos: 0, unknown: false });
+    await expect(countDeviceOnlyVideos(null)).resolves.toEqual({ videos: 0, unknown: false });
+  });
+  test('no em dash', () => {
+    expect(clearHistoryVideoNote({ videos: 2, unknown: false })).not.toMatch(/\u2014/);
   });
 });

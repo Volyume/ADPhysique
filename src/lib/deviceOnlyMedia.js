@@ -76,6 +76,26 @@ async function countRows(sql, params) {
   }
 }
 
+const VIDEO_COUNT_SQL = 'SELECT COUNT(*) AS n FROM workout_clips WHERE user_id = ?';
+
+/**
+ * How many workout videos this account holds only on this phone. For the one
+ * confirmation that deletes videos and nothing else (Clear workout history,
+ * which runs deleteAllClipsForUser): it must not fail closed on a photo read
+ * it does not depend on.
+ *
+ * @returns {Promise<{videos: number, unknown: boolean}>}
+ */
+export async function countDeviceOnlyVideos(userId) {
+  if (!userId) return { videos: 0, unknown: false };
+  try {
+    return { videos: await countRows(VIDEO_COUNT_SQL, [userId]), unknown: false };
+  } catch (e) {
+    logError('deviceOnlyMedia.countVideos', e);
+    return { videos: 0, unknown: true };
+  }
+}
+
 /**
  * How many progress photos, scans and workout videos this account holds only
  * on this phone.
@@ -95,7 +115,7 @@ export async function countDeviceOnlyMedia(userId) {
         WHERE user_id = ? AND status != 'draft' AND required_poses_complete = 1`,
       [userId],
     ),
-    videos: () => countRows('SELECT COUNT(*) AS n FROM workout_clips WHERE user_id = ?', [userId]),
+    videos: () => countRows(VIDEO_COUNT_SQL, [userId]),
   };
   for (const kind of Object.keys(reads)) {
     try {
@@ -173,6 +193,24 @@ export function signOutRowNote(counts) {
     return 'Ends this session and deletes any progress photos, scans and workout videos kept only on this phone.';
   }
   return `Ends this session and deletes the ${deviceOnlyMediaList(counts)} kept only on this phone.`;
+}
+
+/**
+ * The sentence Clear workout history adds to its confirmation. Clearing the
+ * history also deletes every workout video on the phone (clearWorkoutHistory
+ * runs deleteAllClipsForUser); photos and scans are not touched, so only
+ * videos are named.
+ *
+ * @param {{videos:number, unknown:boolean}} counts from countDeviceOnlyVideos
+ * @returns {string|null} null when there are none and the read succeeded
+ */
+export function clearHistoryVideoNote(counts) {
+  if (!counts || counts.unknown) {
+    return 'Any workout videos kept only on this phone are deleted too.';
+  }
+  if (!(counts.videos > 0)) return null;
+  const n = counts.videos;
+  return `The ${plural(n, 'workout video', 'workout videos')} kept only on this phone ${n === 1 ? 'is' : 'are'} deleted too.`;
 }
 
 /**
