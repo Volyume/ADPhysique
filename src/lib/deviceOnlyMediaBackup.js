@@ -8,6 +8,8 @@
  *   - Progress photos/  every `<ms>.jpg` the photo gallery holds for this
  *                       account (scan pose photos included);
  *   - Workout videos/   every clip file of this account;
+ *   - Profile picture/  this account's profile picture (device-only: the
+ *                       cloud holds only the preset key);
  *   - Volyume app data.json  the same backup "Back up app data (JSON)" makes
  *                       (dataBackup.buildBackupJson), which carries the scan
  *                       records and photo details the cloud never holds.
@@ -30,11 +32,12 @@
  * video that has vanished since the count is reported as missing: there is
  * nothing left of it for the wipe to delete.
  */
-import { listDeviceOnlyPhotoFiles } from './deviceOnlyMedia';
+import { listDeviceOnlyPhotoFiles, listDeviceOnlyAvatarFiles } from './deviceOnlyMedia';
 import { logError, logInfo } from './errorLog';
 
 const PHOTOS_FOLDER = 'Progress photos';
 const VIDEOS_FOLDER = 'Workout videos';
+const AVATARS_FOLDER = 'Profile picture';
 const APP_DATA_FILE = 'Volyume app data.json';
 
 function pad(n) {
@@ -92,10 +95,11 @@ async function copyInto(fsApi, dir, srcUri, name, mime) {
  *
  * @param {string} userId
  * @param {{ nowMs?: number, fsApi?: object, buildAppData?: (uid: string) => Promise<string>,
- *           listVideos?: (uid: string) => Promise<string[]> }} [opts] seams for tests
+ *           listVideos?: (uid: string) => Promise<string[]>,
+ *           listAvatars?: (uid: string) => Promise<{name: string, uri: string}[]> }} [opts] seams for tests
  * @returns {Promise<
- *   {ok: true, photos: number, videos: number, missing: number}
- *   | {ok: false, reason: 'cancelled'|'unavailable'|'failed', photos?: number, videos?: number}
+ *   {ok: true, photos: number, videos: number, avatars: number, missing: number}
+ *   | {ok: false, reason: 'cancelled'|'unavailable'|'failed', photos?: number, videos?: number, avatars?: number}
  * >}
  */
 export async function backUpDeviceOnlyMedia(userId, opts = {}) {
@@ -124,6 +128,7 @@ export async function backUpDeviceOnlyMedia(userId, opts = {}) {
 
   let photos = 0;
   let videos = 0;
+  let avatars = 0;
   let missing = 0;
   try {
     const listVideos = opts.listVideos
@@ -134,6 +139,7 @@ export async function backUpDeviceOnlyMedia(userId, opts = {}) {
       ?? ((uid) => require('./dataBackup').buildBackupJson(uid));
 
     const photoFiles = await listDeviceOnlyPhotoFiles(userId);
+    const avatarFiles = await (opts.listAvatars ?? listDeviceOnlyAvatarFiles)(userId);
     const videoUris = await listVideos(userId);
     const root = picked.createDirectory(backupFolderName(opts.nowMs));
 
@@ -155,6 +161,15 @@ export async function backUpDeviceOnlyMedia(userId, opts = {}) {
       }
     }
 
+    if (avatarFiles.length > 0) {
+      const dir = root.createDirectory(AVATARS_FOLDER);
+      for (const a of avatarFiles) {
+        // eslint-disable-next-line no-await-in-loop
+        const r = await copyInto(fsApi, dir, a.uri, a.name, 'image/jpeg');
+        if (r === 'saved') avatars += 1; else missing += 1;
+      }
+    }
+
     const json = await buildAppData(userId);
     const appData = root.createFile(APP_DATA_FILE, 'application/json');
     appData.write(json);
@@ -162,9 +177,9 @@ export async function backUpDeviceOnlyMedia(userId, opts = {}) {
       throw new Error('app data backup could not be verified');
     }
   } catch (e) {
-    logError('deviceOnlyMediaBackup.copy', e, { photos, videos });
-    return { ok: false, reason: 'failed', photos, videos };
+    logError('deviceOnlyMediaBackup.copy', e, { photos, videos, avatars });
+    return { ok: false, reason: 'failed', photos, videos, avatars };
   }
-  logInfo('deviceOnlyMediaBackup.ok', `saved ${photos} photos, ${videos} videos (${missing} missing)`);
-  return { ok: true, photos, videos, missing };
+  logInfo('deviceOnlyMediaBackup.ok', `saved ${photos} photos, ${videos} videos, ${avatars} profile pictures (${missing} missing)`);
+  return { ok: true, photos, videos, avatars, missing };
 }

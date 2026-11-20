@@ -148,6 +148,7 @@ const useAccountActions = require('../useAccountActions').default;
 
 const U = mockState.user.id;
 const PHOTO_DIR = `/doc/progress_photos/users/${U}/`;
+const AVATAR_DIR = '/doc/profile_avatars/';
 const SAFE_CLOUD = 'Your data is safe in the cloud. Sign in again on any device to pick up where you left off.';
 let conn;
 
@@ -292,7 +293,7 @@ describe('a count that cannot be read is never "none"', () => {
     const a = lastAlert();
     expect(a.message).not.toMatch(/safe in the cloud/i);
     expect(a.message).toBe(
-      'Any progress photos, scans and workout videos you have are only on this phone. Signing out deletes them. Back them up first.',
+      'Any progress photos, scans, workout videos and profile pictures you have are only on this phone. Signing out deletes them. Back them up first.',
     );
     expect(a.labels).toEqual(['Back up first', 'Sign out and delete', 'Cancel']);
   });
@@ -344,6 +345,56 @@ describe('"Back up first"', () => {
     expect(a.message).toMatch(/nothing has been deleted/);
     await press('OK');
     expect(lastAlert().title).toBe('Sign out?');
+  });
+});
+
+describe('a profile picture is device-only too (QA return on 43d2a9d91)', () => {
+  // saveAvatarPhoto writes it under profile_avatars/ and nothing uploads it;
+  // wipeAllUserData deletes it (wipeProfileAvatarsForUser). So a lifter whose
+  // only device-only item is a profile picture must not be told the data is
+  // safe in the cloud.
+  test('with only a profile picture, sign-out names it and never says safe in the cloud', async () => {
+    mockFiles.set(`${AVATAR_DIR}${U}_1700000000001.jpg`, 1024);
+    await tap(() => api.handleSignOut());
+    const a = lastAlert();
+    expect(a.message).not.toMatch(/safe in the cloud/i);
+    expect(a.message).toBe(
+      'Your 1 profile picture is only on this phone. Signing out deletes it. Back it up first.',
+    );
+    expect(a.labels).toEqual(['Back up first', 'Sign out and delete', 'Cancel']);
+  });
+
+  test('another account\'s profile picture on this phone is not counted', async () => {
+    mockFiles.set(`${AVATAR_DIR}someone-else_1700000000001.jpg`, 1024);
+    await tap(() => api.handleSignOut());
+    expect(lastAlert().message).toBe(SAFE_CLOUD);
+  });
+
+  test('the picture is named beside photos, scans and videos', async () => {
+    await seedMedia();
+    mockFiles.set(`${AVATAR_DIR}${U}_1700000000001.jpg`, 1024);
+    await tap(() => api.handleSignOut());
+    expect(lastAlert().message).toBe(
+      'Your 2 progress photos, 1 scan, 1 workout video and 1 profile picture are only on this phone. Signing out deletes them. Back them up first.',
+    );
+  });
+
+  test('"Back up first" saves the picture too, so "back it up" is true', async () => {
+    mockFiles.set(`${AVATAR_DIR}${U}_1700000000001.jpg`, 1024);
+    await tap(() => api.handleSignOut());
+    await press('Back up first');
+    const saved = Array.from(mockPicked.keys());
+    expect(saved.filter((k) => /\/Profile picture\/[^/]+_1700000000001\.jpg$/.test(k))).toHaveLength(1);
+    expect(mockPicked.get(saved.find((k) => k.includes('/Profile picture/')))).toBe(1024);
+    expect(mockState.clearAuthStateForSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('delete account names a picture-only account\'s picture and offers "Back up first"', async () => {
+    mockFiles.set(`${AVATAR_DIR}${U}_1700000000001.jpg`, 1024);
+    await tap(() => api.handleDeleteAccount());
+    const a = lastAlert();
+    expect(a.message).toMatch(/Your 1 profile picture is only on this phone\. Deleting your account deletes it\./);
+    expect(a.labels).toEqual(['Back up first', 'Continue', 'Cancel']);
   });
 });
 

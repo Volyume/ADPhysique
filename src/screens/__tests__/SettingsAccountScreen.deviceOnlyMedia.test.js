@@ -128,3 +128,28 @@ test('the count is read again when the page comes back into focus', async () => 
   await act(async () => { listeners.focus(); await new Promise((r) => setTimeout(r, 0)); });
   expect(texts(tree)).toContain('Ends this session and deletes the 1 progress photo kept only on this phone.');
 });
+
+test('with only a profile picture, the row names it and never says the data is safe', async () => {
+  mockFiles.add(`/doc/profile_avatars/${U}_1700000000001.jpg`);
+  const { tree } = await render();
+  const all = texts(tree);
+  expect(all).not.toContain(STANDING);
+  expect(all).toContain('Ends this session and deletes the 1 profile picture kept only on this phone.');
+});
+
+test('another account\'s profile picture does not change the standing line', async () => {
+  mockFiles.add('/doc/profile_avatars/someone-else_1700000000001.jpg');
+  const { tree } = await render();
+  expect(texts(tree)).toContain(STANDING);
+});
+
+test('before the count has been read the row makes no claim that the data is safe', async () => {
+  mockFiles.add(`/doc/profile_avatars/${U}_1700000000001.jpg`);
+  const navigation = { navigate: jest.fn(), addListener: jest.fn(() => () => {}) };
+  let tree;
+  act(() => { tree = create(<SettingsAccountScreen navigation={navigation} />); });
+  // Synchronous act: the count's promises have not settled yet.
+  expect(texts(tree)).not.toContain(STANDING);
+  expect(texts(tree)).toContain('Ends this session.');
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+});

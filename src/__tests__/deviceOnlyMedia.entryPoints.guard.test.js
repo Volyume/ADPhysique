@@ -22,7 +22,10 @@
  *      only on this phone) is either inside the wipe, the explicit "Delete
  *      all videos" button whose own confirmation says so, or the Clear
  *      workout history confirmation, which reads the helper first.
- *   7. No other file words device-only media on its own ("only on this
+ *   7. The profile picture (device-only, wiped at sign-out) is counted by the
+ *      helper with the same owner test the wipe uses, and wipeProfileAvatarsForUser
+ *      has no caller outside the account wipe.
+ *   8. No other file words device-only media on its own ("only on this
  *      phone"), so the counts and plurals cannot drift between surfaces.
  */
 const fs = require('fs');
@@ -142,7 +145,15 @@ test('the account switch reads the helper before its prompt', () => {
 test('the Account screen Sign out row reads the helper', () => {
   const SCREEN = read('screens/SettingsAccountScreen.js');
   expect(SCREEN).toMatch(/import \{ countDeviceOnlyMedia, signOutRowNote \} from '\.\.\/lib\/deviceOnlyMedia';/);
-  expect(SCREEN).toMatch(/sub=\{signOutNote \?\? 'Ends this session after your local data is safe\.'\}/);
+  // Re-pointed (QA return on 43d2a9d91): the standing line is still reached
+  // only when the read came back with nothing device-only (null). Before the
+  // count has been read (undefined) the row says only "Ends this session.", so
+  // no claim that the data is safe is ever shown while the answer is unknown.
+  expect(SCREEN).toMatch(/useState\(undefined\)/);
+  expect(SCREEN).toMatch(
+    /sub=\{signOutNote === undefined \? 'Ends this session\.' : \(signOutNote \?\? 'Ends this session after your local data is safe\.'\)\}/,
+  );
+  expect(SCREEN.match(/local data is safe/g)).toHaveLength(1); // the one string
 });
 
 const KNOWN_CLIP_DELETERS = {
@@ -176,6 +187,29 @@ describe('every caller of deleteAllClipsForUser tells the truth about videos', (
     const confirmAt = block.indexOf("'Clear workout history?'");
     expect(countAt).toBeGreaterThan(-1);
     expect(confirmAt).toBeGreaterThan(countAt);
+  });
+});
+
+describe('the profile picture is device-only and counted', () => {
+  test('only the account wipe calls wipeProfileAvatarsForUser', () => {
+    const callers = FILES.filter(({ text }) => calls(text, 'wipeProfileAvatarsForUser')).map(({ rel }) => rel).sort();
+    expect(callers).toEqual(['lib/database.js']);
+  });
+
+  test('the helper lists avatar files with the same owner test the wipe uses', () => {
+    const HELPER = read('lib/deviceOnlyMedia.js');
+    const AVATAR = read('lib/profileAvatar.js');
+    expect(HELPER).toMatch(/isProfileAvatarUriForUser\(userId, `\$\{dir\}\$\{name\}`\)/);
+    expect(AVATAR).toMatch(/const owned = names\.filter\(\(name\) => isProfileAvatarUriForUser\(userId, `\$\{BASE_DIR\}\$\{name\}`\)\)/);
+    expect(HELPER).toMatch(/avatars: async \(\) => \(await listDeviceOnlyAvatarFiles\(userId\)\)\.length/);
+  });
+
+  test('nothing uploads a profile picture file (it is never in the cloud)', () => {
+    const uploaders = FILES
+      .filter(({ rel }) => rel.startsWith('lib/sync') || rel === 'lib/supabase.js')
+      .filter(({ text }) => /profile_avatars|profileAvatarDir|saveAvatarPhoto/.test(text))
+      .map(({ rel }) => rel);
+    expect(uploaders).toEqual([]);
   });
 });
 

@@ -28,6 +28,10 @@
  *     (not a draft, all poses taken). Drafts are deleted too but were never
  *     shown as a scan.
  *   - videos: this account's `workout_clips` rows.
+ *   - avatars: this account's profile picture files (`<id>_<ms>.jpg` in
+ *     profile_avatars/), which wipeProfileAvatarsForUser removes. Community
+ *     only ever receives the preset key, so the picture itself exists only
+ *     on this phone.
  *
  * FAIL CLOSED. A read that throws tells us nothing, so it is never reported as
  * "none": the result carries `unknown: true` and the copy says what MAY be on
@@ -36,6 +40,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { db } from './database';
 import { photoDir, timestampFromName } from './progressPhotos';
+import { profileAvatarDir, isProfileAvatarUriForUser } from './profileAvatar';
 import { logError } from './errorLog';
 
 // "no such table" on an older schema means the table holds nothing.
@@ -58,6 +63,22 @@ export async function listDeviceOnlyPhotoFiles(userId) {
   return (Array.isArray(names) ? names : [])
     .filter((name) => timestampFromName(name) != null)
     .sort((a, b) => timestampFromName(a) - timestampFromName(b))
+    .map((name) => ({ name, uri: `${dir}${name}` }));
+}
+
+/**
+ * This account's profile-picture files as `{ name, uri }`, the same files
+ * wipeProfileAvatarsForUser deletes (owner match by isProfileAvatarUriForUser).
+ * Shared by the count and by "Back up first". A read failure throws.
+ */
+export async function listDeviceOnlyAvatarFiles(userId) {
+  if (!userId) return [];
+  const dir = profileAvatarDir();
+  const info = await FileSystem.getInfoAsync(dir);
+  if (!info?.exists) return [];
+  const names = await FileSystem.readDirectoryAsync(dir);
+  return (Array.isArray(names) ? names : [])
+    .filter((name) => isProfileAvatarUriForUser(userId, `${dir}${name}`))
     .map((name) => ({ name, uri: `${dir}${name}` }));
 }
 
@@ -97,16 +118,16 @@ export async function countDeviceOnlyVideos(userId) {
 }
 
 /**
- * How many progress photos, scans and workout videos this account holds only
- * on this phone.
+ * How many progress photos, scans, workout videos and profile pictures this
+ * account holds only on this phone.
  *
  * @param {string} userId
- * @returns {Promise<{photos: number, scans: number, videos: number, unknown: boolean}>}
+ * @returns {Promise<{photos: number, scans: number, videos: number, avatars: number, unknown: boolean}>}
  *   `unknown` is true when any count could not be read; the counts that could
  *   not be read are 0 and must not be shown as figures.
  */
 export async function countDeviceOnlyMedia(userId) {
-  const out = { photos: 0, scans: 0, videos: 0, unknown: false };
+  const out = { photos: 0, scans: 0, videos: 0, avatars: 0, unknown: false };
   if (!userId) return out;
   const reads = {
     photos: () => countPhotos(userId),
@@ -116,6 +137,7 @@ export async function countDeviceOnlyMedia(userId) {
       [userId],
     ),
     videos: () => countRows(VIDEO_COUNT_SQL, [userId]),
+    avatars: async () => (await listDeviceOnlyAvatarFiles(userId)).length,
   };
   for (const kind of Object.keys(reads)) {
     try {
@@ -132,7 +154,7 @@ export async function countDeviceOnlyMedia(userId) {
 /** True when the confirmation must warn: media exist, or we could not tell. */
 export function hasDeviceOnlyMedia(counts) {
   if (!counts || counts.unknown) return true;
-  return (counts.photos + counts.scans + counts.videos) > 0;
+  return (counts.photos + counts.scans + counts.videos + (counts.avatars || 0)) > 0;
 }
 
 function plural(n, one, many) {
@@ -145,12 +167,13 @@ function joinList(parts) {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-/** "14 progress photos, 3 scans and 2 workout videos"; a kind with none is left out. */
+/** "14 progress photos, 3 scans, 2 workout videos and 1 profile picture"; a kind with none is left out. */
 export function deviceOnlyMediaList(counts) {
   const parts = [];
   if (counts?.photos > 0) parts.push(plural(counts.photos, 'progress photo', 'progress photos'));
   if (counts?.scans > 0) parts.push(plural(counts.scans, 'scan', 'scans'));
   if (counts?.videos > 0) parts.push(plural(counts.videos, 'workout video', 'workout videos'));
+  if (counts?.avatars > 0) parts.push(plural(counts.avatars, 'profile picture', 'profile pictures'));
   return joinList(parts);
 }
 
@@ -173,9 +196,9 @@ export function deviceOnlyMediaWarning(counts, action) {
   if (!hasDeviceOnlyMedia(counts)) return null;
   const verb = ACTION_VERB[action] ?? ACTION_VERB.signOut;
   if (!counts || counts.unknown) {
-    return `Any progress photos, scans and workout videos you have are only on this phone. ${verb} deletes them. Back them up first.`;
+    return `Any progress photos, scans, workout videos and profile pictures you have are only on this phone. ${verb} deletes them. Back them up first.`;
   }
-  const total = counts.photos + counts.scans + counts.videos;
+  const total = counts.photos + counts.scans + counts.videos + (counts.avatars || 0);
   const one = total === 1;
   return `Your ${deviceOnlyMediaList(counts)} ${one ? 'is' : 'are'} only on this phone. ${verb} deletes ${one ? 'it' : 'them'}. Back ${one ? 'it' : 'them'} up first.`;
 }
@@ -190,7 +213,7 @@ export function deviceOnlyMediaWarning(counts, action) {
 export function signOutRowNote(counts) {
   if (!hasDeviceOnlyMedia(counts)) return null;
   if (!counts || counts.unknown) {
-    return 'Ends this session and deletes any progress photos, scans and workout videos kept only on this phone.';
+    return 'Ends this session and deletes any progress photos, scans, workout videos and profile pictures kept only on this phone.';
   }
   return `Ends this session and deletes the ${deviceOnlyMediaList(counts)} kept only on this phone.`;
 }
@@ -228,6 +251,7 @@ export function accountSwitchMediaWarning(counts) {
   if (unknown || counts.photos > 0) kinds.push('progress photos');
   if (unknown || counts.scans > 0) kinds.push('scans');
   if (unknown || counts.videos > 0) kinds.push('workout videos');
+  if (unknown || counts.avatars > 0) kinds.push('profile pictures');
   const lead = unknown
     ? `Any ${joinList(kinds)} the other account has are`
     : `The other account's ${joinList(kinds)} are`;

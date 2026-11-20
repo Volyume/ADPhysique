@@ -20,7 +20,9 @@ export default function SettingsAccountScreen({ navigation }) {
   // P0-1 (A-10): the Sign out row's standing line says the data is safe,
   // which is untrue while photos, scans or videos exist only on this phone.
   // Read the shared count on mount and on every return to this page.
-  const [signOutNote, setSignOutNote] = useState(null);
+  // undefined = not read yet: until the count has come back the row makes no
+  // claim about the data being safe (null = read, nothing device-only).
+  const [signOutNote, setSignOutNote] = useState(undefined);
   const userId = user?.id ?? null;
   useEffect(() => {
     let live = true;
@@ -68,7 +70,7 @@ export default function SettingsAccountScreen({ navigation }) {
         <SettingRow
           icon="log-out-outline"
           label={backingUp ? 'Backing up...' : signingOut ? 'Signing out...' : 'Sign out'}
-          sub={signOutNote ?? 'Ends this session after your local data is safe.'}
+          sub={signOutNote === undefined ? 'Ends this session.' : (signOutNote ?? 'Ends this session after your local data is safe.')}
           destructive
           onPress={signingOut || backingUp ? undefined : handleSignOut}
         />

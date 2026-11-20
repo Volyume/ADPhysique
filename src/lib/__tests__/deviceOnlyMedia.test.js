@@ -29,10 +29,10 @@ const { db } = require('../database');
 const {
   countDeviceOnlyMedia, hasDeviceOnlyMedia, deviceOnlyMediaList, deviceOnlyMediaWarning,
   accountSwitchMediaWarning, signOutRowNote, listDeviceOnlyPhotoFiles,
-  countDeviceOnlyVideos, clearHistoryVideoNote,
+  countDeviceOnlyVideos, clearHistoryVideoNote, listDeviceOnlyAvatarFiles,
 } = require('../deviceOnlyMedia');
 
-const c = (photos, scans, videos, unknown = false) => ({ photos, scans, videos, unknown });
+const c = (photos, scans, videos, unknown = false, avatars = 0) => ({ photos, scans, videos, avatars, unknown });
 
 describe('the list', () => {
   test.each([
@@ -42,6 +42,9 @@ describe('the list', () => {
     [c(0, 1, 0), '1 scan'],
     [c(0, 0, 3), '3 workout videos'],
     [c(0, 0, 0), ''],
+    [c(0, 0, 0, false, 1), '1 profile picture'],
+    [c(14, 3, 2, false, 1), '14 progress photos, 3 scans, 2 workout videos and 1 profile picture'],
+    [c(0, 1, 0, false, 2), '1 scan and 2 profile pictures'],
   ])('%j -> "%s"', (counts, expected) => {
     expect(deviceOnlyMediaList(counts)).toBe(expected);
   });
@@ -70,10 +73,24 @@ describe('the warning (F-5 wording)', () => {
     expect(deviceOnlyMediaWarning(c(0, 0, 0), 'signOut')).toBeNull();
     expect(hasDeviceOnlyMedia(c(0, 0, 0))).toBe(false);
   });
+  test('a profile picture alone is device-only: the warning is taken, not null', () => {
+    expect(hasDeviceOnlyMedia(c(0, 0, 0, false, 1))).toBe(true);
+    expect(deviceOnlyMediaWarning(c(0, 0, 0, false, 1), 'signOut')).toBe(
+      'Your 1 profile picture is only on this phone. Signing out deletes it. Back it up first.',
+    );
+    expect(deviceOnlyMediaWarning(c(2, 0, 0, false, 1), 'deleteAccount')).toBe(
+      'Your 2 progress photos and 1 profile picture are only on this phone. Deleting your account deletes them. Back them up first.',
+    );
+  });
+  test('a counts object from before the profile picture was counted still reads as before', () => {
+    expect(hasDeviceOnlyMedia({ photos: 0, scans: 0, videos: 0, unknown: false })).toBe(false);
+    expect(deviceOnlyMediaWarning({ photos: 1, scans: 0, videos: 0, unknown: false }, 'signOut'))
+      .toBe('Your 1 progress photo is only on this phone. Signing out deletes it. Back it up first.');
+  });
   test('an unknown count is never "none" and never claims the cloud holds it', () => {
     const text = deviceOnlyMediaWarning(c(0, 0, 0, true), 'signOut');
     expect(text).toBe(
-      'Any progress photos, scans and workout videos you have are only on this phone. Signing out deletes them. Back them up first.',
+      'Any progress photos, scans, workout videos and profile pictures you have are only on this phone. Signing out deletes them. Back them up first.',
     );
     expect(deviceOnlyMediaWarning(null, 'signOut')).toBe(text);
     expect(text).not.toMatch(/cloud/i);
@@ -94,7 +111,10 @@ describe('the Account screen row note', () => {
       'Ends this session and deletes the 2 progress photos and 1 scan kept only on this phone.',
     );
     expect(signOutRowNote(c(0, 0, 0, true))).toBe(
-      'Ends this session and deletes any progress photos, scans and workout videos kept only on this phone.',
+      'Ends this session and deletes any progress photos, scans, workout videos and profile pictures kept only on this phone.',
+    );
+    expect(signOutRowNote(c(0, 0, 0, false, 1))).toBe(
+      'Ends this session and deletes the 1 profile picture kept only on this phone.',
     );
     expect(signOutRowNote(c(0, 0, 0))).toBeNull();
   });
@@ -109,7 +129,8 @@ describe('the account-switch sentence', () => {
     expect(text).not.toMatch(/\d/);
   });
   test('unknown names every kind as a possibility; none gives null', () => {
-    expect(accountSwitchMediaWarning(c(0, 0, 0, true))).toMatch(/^Any progress photos, scans and workout videos the other account has are only on this phone/);
+    expect(accountSwitchMediaWarning(c(0, 0, 0, true))).toMatch(/^Any progress photos, scans, workout videos and profile pictures the other account has are only on this phone/);
+    expect(accountSwitchMediaWarning(c(0, 0, 0, false, 1))).toMatch(/^The other account's profile pictures are only on this phone/);
     expect(accountSwitchMediaWarning(c(0, 0, 0))).toBeNull();
   });
 });
@@ -154,6 +175,28 @@ describe('countDeviceOnlyMedia', () => {
   test('a photo folder that cannot be read is unknown', async () => {
     FileSystem.getInfoAsync.mockResolvedValue({ exists: true });
     FileSystem.readDirectoryAsync.mockRejectedValue(new Error('EIO'));
+    fakeDb(() => ({ n: 0 }));
+    expect((await countDeviceOnlyMedia('u-1')).unknown).toBe(true);
+  });
+
+  test('counts this account\'s profile picture files and no one else\'s', async () => {
+    FileSystem.getInfoAsync.mockImplementation(async (p) => ({ exists: p === '/doc/profile_avatars/' }));
+    FileSystem.readDirectoryAsync.mockImplementation(async (p) => (
+      p === '/doc/profile_avatars/' ? ['u-1_1700000000001.jpg', 'u-2_1700000000002.jpg', 'u-1.txt'] : []
+    ));
+    fakeDb(() => ({ n: 0 }));
+    expect(await countDeviceOnlyMedia('u-1')).toEqual(c(0, 0, 0, false, 1));
+    expect(await listDeviceOnlyAvatarFiles('u-1')).toEqual([
+      { name: 'u-1_1700000000001.jpg', uri: '/doc/profile_avatars/u-1_1700000000001.jpg' },
+    ]);
+  });
+
+  test('a profile picture folder that cannot be read is unknown, never none', async () => {
+    FileSystem.getInfoAsync.mockImplementation(async (p) => ({ exists: p === '/doc/profile_avatars/' }));
+    FileSystem.readDirectoryAsync.mockImplementation(async (p) => {
+      if (p === '/doc/profile_avatars/') throw new Error('EIO');
+      return [];
+    });
     fakeDb(() => ({ n: 0 }));
     expect((await countDeviceOnlyMedia('u-1')).unknown).toBe(true);
   });

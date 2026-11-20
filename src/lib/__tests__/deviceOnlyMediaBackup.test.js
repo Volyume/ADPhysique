@@ -18,9 +18,9 @@
  * Directory API already in package.json; no package is added.
  */
 jest.mock('../errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
-jest.mock('../deviceOnlyMedia', () => ({ listDeviceOnlyPhotoFiles: jest.fn() }));
+jest.mock('../deviceOnlyMedia', () => ({ listDeviceOnlyPhotoFiles: jest.fn(), listDeviceOnlyAvatarFiles: jest.fn() }));
 
-const { listDeviceOnlyPhotoFiles } = require('../deviceOnlyMedia');
+const { listDeviceOnlyPhotoFiles, listDeviceOnlyAvatarFiles } = require('../deviceOnlyMedia');
 const { backUpDeviceOnlyMedia, backupFolderName } = require('../deviceOnlyMediaBackup');
 
 function makeFs({ pickedUri = 'content://tree/picked/', sources = {}, pick = 'ok' } = {}) {
@@ -78,6 +78,7 @@ const opts = (fs, extra = {}) => ({
 
 beforeEach(() => {
   listDeviceOnlyPhotoFiles.mockReset().mockResolvedValue(photos);
+  listDeviceOnlyAvatarFiles.mockReset().mockResolvedValue([]);
 });
 
 test('the folder name is dated in local time with no characters a file system refuses', () => {
@@ -88,7 +89,7 @@ test('the folder name is dated in local time with no characters a file system re
 test('Android-style folder: every file is written whole and verified', async () => {
   const fs = makeFs({ sources });
   const r = await backUpDeviceOnlyMedia('u-1', opts(fs));
-  expect(r).toEqual({ ok: true, photos: 2, videos: 2, missing: 0 });
+  expect(r).toEqual({ ok: true, photos: 2, videos: 2, avatars: 0, missing: 0 });
   const root = 'content://tree/picked/Volyume backup 2026-11-16 14-05-09/';
   expect(fs.written.get(`${root}Progress photos/1700000000001.jpg`)).toBe(2000);
   expect(fs.written.get(`${root}Progress photos/1700000000002.jpg`)).toBe(3000);
@@ -115,7 +116,7 @@ test('a file that does not land whole is a failure, never a success', async () =
     write.call(this, this.uri.endsWith('c2.mov') ? new Uint8Array(10) : content);
   };
   const r = await backUpDeviceOnlyMedia('u-1', opts(fs));
-  expect(r).toEqual({ ok: false, reason: 'failed', photos: 2, videos: 1 });
+  expect(r).toEqual({ ok: false, reason: 'failed', photos: 2, videos: 1, avatars: 0 });
 });
 
 test('an app data file that cannot be written is a failure', async () => {
@@ -146,7 +147,7 @@ test('a file gone since the count is reported missing, not saved', async () => {
   delete trimmed[videos[1]];
   const fs = makeFs({ sources: trimmed });
   const r = await backUpDeviceOnlyMedia('u-1', opts(fs));
-  expect(r).toEqual({ ok: true, photos: 2, videos: 1, missing: 1 });
+  expect(r).toEqual({ ok: true, photos: 2, videos: 1, avatars: 0, missing: 1 });
 });
 
 test('nothing is written to the app cache', async () => {
@@ -159,4 +160,37 @@ test('no signed-in user backs up nothing', async () => {
   const fs = makeFs({ sources });
   expect((await backUpDeviceOnlyMedia(null, opts(fs))).ok).toBe(false);
   expect(fs.fsApi.Directory.pickDirectoryAsync).not.toHaveBeenCalled();
+});
+
+test('the profile picture is saved into "Profile picture/" and verified', async () => {
+  const avatar = { name: 'u-1_1700000000003.jpg', uri: '/doc/profile_avatars/u-1_1700000000003.jpg' };
+  listDeviceOnlyAvatarFiles.mockResolvedValue([avatar]);
+  const fs = makeFs({ sources: { ...sources, [avatar.uri]: 1500 } });
+  const r = await backUpDeviceOnlyMedia('u-1', opts(fs));
+  expect(r).toEqual({ ok: true, photos: 2, videos: 2, avatars: 1, missing: 0 });
+  const root = 'content://tree/picked/Volyume backup 2026-11-16 14-05-09/';
+  expect(fs.written.get(`${root}Profile picture/u-1_1700000000003.jpg`)).toBe(1500);
+});
+
+test('a profile picture that does not land whole is a failure', async () => {
+  const avatar = { name: 'u-1_1700000000003.jpg', uri: '/doc/profile_avatars/u-1_1700000000003.jpg' };
+  listDeviceOnlyAvatarFiles.mockResolvedValue([avatar]);
+  const fs = makeFs({ sources: { ...sources, [avatar.uri]: 1500 } });
+  const { File } = fs.fsApi;
+  const write = File.prototype.write;
+  File.prototype.write = function short(content) {
+    write.call(this, this.uri.endsWith('u-1_1700000000003.jpg') ? new Uint8Array(3) : content);
+  };
+  const r = await backUpDeviceOnlyMedia('u-1', opts(fs));
+  expect(r.ok).toBe(false);
+  expect(r.reason).toBe('failed');
+});
+
+test('a picture-only account backs up its picture and the app data', async () => {
+  listDeviceOnlyPhotoFiles.mockResolvedValue([]);
+  const avatar = { name: 'u-1_1700000000003.jpg', uri: '/doc/profile_avatars/u-1_1700000000003.jpg' };
+  listDeviceOnlyAvatarFiles.mockResolvedValue([avatar]);
+  const fs = makeFs({ sources: { [avatar.uri]: 1500 } });
+  const r = await backUpDeviceOnlyMedia('u-1', opts(fs, { listVideos: async () => [] }));
+  expect(r).toEqual({ ok: true, photos: 0, videos: 0, avatars: 1, missing: 0 });
 });
