@@ -154,7 +154,16 @@ function applyBoxSpacing(css, style, base) {
 }
 
 function mapContainerCss(style) {
-  const css = { ...VIEW_BASE_CSS };
+  return { ...VIEW_BASE_CSS, ...mapBoxCss(style) };
+}
+
+// The box a style sets on its own (size, position, flex item, margin,
+// padding, border, background), without the Yoga container defaults: a
+// View's is mapContainerCss() above, a Text's is its text CSS plus this
+// (React Native lays a Text out as a box like any other; the kit trial's
+// alert text is indented by its own padding).
+function mapBoxCss(style) {
+  const css = {};
   if (style.flex !== undefined) css.flex = `${style.flex} 1 0%`;
   for (const [rn, cssProp] of Object.entries(DIRECT_PX_PROPS)) {
     if (style[rn] !== undefined) { const v = px(style[rn]); if (v) css[cssProp] = v; }
@@ -181,14 +190,48 @@ return css;
 
 // ── Text style mapping ───────────────────────────────────────────────────
 
-function mapTextCss(style, fontFamilyMap) {
+// The phone's font scale (opts.fontScale, 1 by default), applied the way
+// React Native's text renderer applies it: a Text's fontSize, lineHeight and
+// letterSpacing are multiplied by the scale unless the Text sets
+// allowFontScaling={false}, and the multiplier is capped at the Text's
+// maxFontSizeMultiplier when that is 1 or more (0, or unset, is no cap). Both
+// props are inherited by nested Text, as in React Native. A Text with no
+// fontSize is React Native's default 14 scaled. At scale 1 nothing changes.
+function textScaleAttrs(node, ctx) {
+  const props = (node && node.props) || {};
+  const allow = props.allowFontScaling !== undefined && props.allowFontScaling !== null
+    ? props.allowFontScaling !== false : ctx.textAllowFontScaling !== false;
+  const max = props.maxFontSizeMultiplier !== undefined && props.maxFontSizeMultiplier !== null
+    ? Number(props.maxFontSizeMultiplier) : (ctx.textMaxFontSizeMultiplier || 0);
+  return { allow, max };
+}
+function textScaleMultiplier(attrs, fontScale) {
+  if (!Number.isFinite(fontScale) || fontScale === 1 || !attrs.allow) return 1;
+  return attrs.max >= 1 ? Math.min(fontScale, attrs.max) : fontScale;
+}
+function scaleTextStyle(style, mult, isRoot) {
+  if (mult === 1) return style;
+  const out = { ...style };
+  if (style.fontSize !== undefined) out.fontSize = Number(style.fontSize) * mult;
+  else if (isRoot) out.fontSize = 14 * mult;
+  if (style.lineHeight !== undefined) out.lineHeight = Number(style.lineHeight) * mult;
+  if (style.letterSpacing !== undefined) out.letterSpacing = Number(style.letterSpacing) * mult;
+  return out;
+}
+
+// `inline`: a nested Text, which in React Native inherits its parent's colour,
+// font and line height when it sets none of its own; CSS inheritance does the
+// same once those defaults are left off the span.
+function mapTextCss(style, fontFamilyMap, inline = false) {
   const css = {};
   if (style.fontSize !== undefined) css['font-size'] = px(style.fontSize);
-  css['line-height'] = style.lineHeight !== undefined ? px(style.lineHeight) : 'normal';
+  if (style.lineHeight !== undefined) css['line-height'] = px(style.lineHeight);
+  else if (!inline) css['line-height'] = 'normal';
   if (style.letterSpacing !== undefined) css['letter-spacing'] = px(style.letterSpacing);
-  // A Text with NO colour renders BLACK on a real device (RN's own
+  // A Text of its own with NO colour renders BLACK on a real device (RN's own
   // default) -- surfaced honestly, not hidden with a fallback. See README.
-  css.color = style.color !== undefined ? String(style.color) : '#000000';
+  if (style.color !== undefined) css.color = String(style.color);
+  else if (!inline) css.color = '#000000';
   if (style.textAlign !== undefined) css['text-align'] = style.textAlign;
   if (style.textTransform !== undefined) css['text-transform'] = style.textTransform;
   if (style.textDecorationLine !== undefined) css['text-decoration-line'] = style.textDecorationLine;
@@ -212,7 +255,7 @@ function mapTextCss(style, fontFamilyMap) {
     css['font-family'] = `'${family}'`;
   } else if (family) {
     css['font-family'] = `'${family}', sans-serif`;
-  } else {
+  } else if (!inline) {
     css['font-family'] = "'Inter-Regular'";
   }
   css['font-synthesis'] = 'none';
@@ -272,7 +315,7 @@ const CONTAINER_TYPES = new Set([
   'BottomSheetView', 'BottomSheetScrollView', 'BottomSheetBackdrop', 'BottomSheetHandle',
 ]);
 const SCROLL_TYPES = new Set(['ScrollView', 'RCTScrollView', 'Animated.ScrollView']);
-const SVG_TAGS = new Set(['Svg', 'Path', 'Rect', 'Circle', 'Ellipse', 'Line', 'G', 'Polyline', 'Defs', 'LinearGradient', 'Stop', 'ClipPath']);
+const SVG_TAGS = new Set(['Svg', 'Path', 'Rect', 'Circle', 'Ellipse', 'Line', 'G', 'Polyline', 'Polygon', 'Defs', 'LinearGradient', 'Stop', 'ClipPath']);
 // react-native-svg's own Text (inside an Svg tree) vs RN's host Text -- both
 // arrive here typed 'Text'; disambiguated by an svgDepth counter in ctx.
 
@@ -451,7 +494,8 @@ function renderSwitch(node, ctx) {
 
 function renderTextInput(node, ctx) {
   const style = flattenStyle(node.props.style);
-  const textCss = mapTextCss(style, ctx.fontFamilyMap);
+  const mult = textScaleMultiplier(textScaleAttrs(node, ctx), ctx.fontScale);
+  const textCss = mapTextCss(scaleTextStyle(style, mult, true), ctx.fontFamilyMap);
   const containerCss = mapContainerCss(style);
   const value = node.props.value;
   const hasValue = value !== undefined && value !== null && value !== '';
@@ -495,6 +539,11 @@ function renderSvgNode(node, ctx) {
     const w = node.props.width ?? 24;
     const h = node.props.height ?? 24;
     attrs.push(`xmlns="http://www.w3.org/2000/svg"`);
+    // react-native-svg resolves `currentColor` (the kit trial's lucide icons
+    // stroke with it) from the Svg's `color` prop or style colour; a browser
+    // resolves it from CSS `color`, so that colour is carried across.
+    const svgColour = node.props.color ?? flattenStyle(node.props.style).color;
+    if (svgColour !== undefined && svgColour !== null) attrs.push(`style="color:${escapeHtml(svgColour)}"`);
     if (node.props.width !== undefined) attrs.push(`width="${w}"`);
     if (node.props.height !== undefined) attrs.push(`height="${h}"`);
     return `<svg ${attrs.join(' ')}>${inner}</svg>`;
@@ -636,8 +685,18 @@ function renderNode(node, ctx, forceInlineText) {
 
   if (type === 'Text') {
     const style = flattenStyle(node.props.style);
-    const css = mapTextCss(style, ctx.fontFamilyMap);
+    const scaleAttrs = textScaleAttrs(node, ctx);
+    const mult = textScaleMultiplier(scaleAttrs, ctx.fontScale);
+    const textCss = mapTextCss(scaleTextStyle(style, mult, !forceInlineText), ctx.fontFamilyMap, !!forceInlineText);
+    // A nested Text is a span of its parent's paragraph (React Native ignores
+    // its box); a Text of its own also has a box: margin, padding, size,
+    // position, border and background. Before LOC-649 the box was dropped.
+    const box = forceInlineText ? {} : mapBoxCss(style);
+    const css = { ...box, ...textCss };
     const tag = forceInlineText ? 'span' : 'div';
+    const textCtx = mult === 1 && ctx.fontScale === 1 ? ctx : {
+      ...ctx, textAllowFontScaling: scaleAttrs.allow, textMaxFontSizeMultiplier: scaleAttrs.max,
+    };
     if (!forceInlineText) {
       css.display = 'block';
       // numberOfLines line-clamp.
@@ -647,9 +706,16 @@ function renderNode(node, ctx, forceInlineText) {
         css.display = '-webkit-box';
         css['-webkit-line-clamp'] = String(n);
         css['-webkit-box-orient'] = 'vertical';
+        // A clamped Text with padding: Chromium paints the clipped lines
+        // into the padding, React Native leaves it empty. The clamp goes on
+        // an inner box inside the padded one.
+        if (Object.keys(box).some((k) => k.startsWith('padding'))) {
+          const inner = { ...textCss, overflow: 'hidden', display: '-webkit-box', '-webkit-line-clamp': String(n), '-webkit-box-orient': 'vertical' };
+          return `<div style="${cssToString({ ...box, display: 'block' })}"><div style="${cssToString(inner)}">${renderTextChildren(node.children, textCtx)}</div></div>`;
+        }
       }
     }
-    return `<${tag} style="${cssToString(css)}">${renderTextChildren(node.children, ctx)}</${tag}>`;
+    return `<${tag} style="${cssToString(css)}">${renderTextChildren(node.children, textCtx)}</${tag}>`;
   }
 
   if (CONTAINER_TYPES.has(type)) {
@@ -773,6 +839,8 @@ function estimateNode(node, availWidth) {
  *   (default foldY, one phone tall): the screen's own flex: 1 root fills it
  *   and the tab bar sits at its foot, as on a device; a longer screen is
  *   simply taller.
+ * @param {number} [opts.fontScale] - the phone's font scale (default 1),
+ *   applied to each Text as React Native does (see textScaleAttrs).
  * @param {{height:number}} [opts.phone] - lay the page out as one phone
  *   screen of this CSS height instead of the full scroll: the screen fills
  *   the height (its own flex does the rest, so a pinned footer sits at the
@@ -793,12 +861,14 @@ function treeToHtml(json, opts) {
   try { glyphmap = require(path.join(repoRoot, IONICONS_GLYPHMAP_REL)); } catch (_) { /* best-effort */ }
 
   const stats = { unknownTypes: {}, converterFallbacks: {} };
-  const ctx = { fontFamilyMap, ionicons: glyphmap, stats, svgDepth: 0, repoRoot, overlays: [] };
+  const fontScale = Number.isFinite(opts.fontScale) ? opts.fontScale : 1;
+  const ctx = { fontFamilyMap, ionicons: glyphmap, stats, svgDepth: 0, repoRoot, overlays: [], fontScale };
 
+  const pageWidth = Number.isFinite(opts.width) ? opts.width : 412;
   const roots = Array.isArray(json) ? json : [json];
   const bodyHtml = roots.map((r) => renderNode(r, ctx)).join('') + ctx.overlays.join('');
   const estimatedHeightPx = 24 /* status-bar padding */
-    + roots.reduce((sum, r) => sum + estimateNode(r, 412), 0);
+    + roots.reduce((sum, r) => sum + estimateNode(r, pageWidth), 0);
 
   const fontFaceCss = FONT_FACES.map((f) => `
     @font-face {
@@ -826,13 +896,13 @@ ${ioniconsFaceCss}
 html, body { margin: 0; padding: 0; }
 body {
   background: ${opts.backgroundColor || (opts.theme === 'light' ? '#FAFAF7' : '#111110')};
-  width: 412px;
+  width: ${pageWidth}px;
   position: relative;
   font-family: "Inter-Regular";
 }
-#pr-page { padding-top: 24px; position: relative; box-sizing: border-box; width: 412px; }
+#pr-page { padding-top: 24px; position: relative; box-sizing: border-box; width: ${pageWidth}px; }
 #pr-fold {
-  position: absolute; left: 0; top: ${foldY}px; width: 412px; height: 0;
+  position: absolute; left: 0; top: ${foldY}px; width: ${pageWidth}px; height: 0;
   border-top: 1px dashed #ff2d55; z-index: 100000; pointer-events: none;
 }
 ${process.env.PAPER_RENDER_NO_FOLD === '1' ? '#pr-fold { display: none; }\n' : ''}${opts.phone ? '' : `/* A screen is at least one phone tall: its root (flex: 1) fills the viewport and the tab bar sits at the foot of it, as on a device. Longer content simply makes the page taller. */

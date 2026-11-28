@@ -50,6 +50,30 @@
  *       (the coaching-decision line) and Coach (This week's decision) are
  *       rendered. Last, because it changes the persona's data.
  *
+ * PALETTE AND FONT SCALE (LOC-649). a11yParams.js reads PAPER_RENDER_THEME,
+ * PAPER_RENDER_HIGHER_CONTRAST, PAPER_RENDER_COLOR_BLIND_SAFE and
+ * PAPER_RENDER_FONT_SCALE; unset, every render is exactly as before (dark,
+ * neither modifier, scale 1). Set, the palette goes through theme.js's own
+ * applyAccessibility() before any screen module loads (just below) and into
+ * the store's `accessibility` (personaStoreState), and the scale into the
+ * window (mockPreamble.js) and each Text (treeToHtml.js); every file name
+ * then carries the variant's suffix (-light, -hc, -cvd, -fs2). A variant
+ * render is a focused one: it needs PAPER_RENDER_ONLY or PAPER_RENDER_SET,
+ * because the later passes each fix their own theme.
+ *
+ * PAPER_RENDER_SET=kit-trial renders the kit trial's three surfaces and
+ * nothing else (see KIT_TRIAL_SURFACES below), so the same state can be
+ * rendered from two commits and compared.
+ *
+ * THE KIT TRIAL'S STYLES. On a commit that carries the React Native
+ * Reusables kit (scripts/compile-kit-styles.cjs exists), kit parts are drawn
+ * through NativeWind class names. loadKitStyles() compiles them with the
+ * trial's own compiler (NativeWind's Tailwind CLI and css-interop compiler,
+ * as its Metro plugin does for a device bundle) and injects the result into
+ * the real css-interop runtime, so each className resolves to the style a
+ * device would draw; without it every kit part renders unstyled. On a commit
+ * without the kit it does nothing.
+ *
  * Per-screen failures are caught and recorded into report-data.json (which
  * shoot.js turns into report.md, and phoneSet.js into manifest.json) rather
  * than failing the whole file -- "if a screen will not mount, record why and
@@ -58,6 +82,13 @@
 'use strict';
 
 require('./mockPreamble');
+
+// The palette and font scale this run renders in (a11yParams.js). Applied to
+// theme.js's legacy singleton here, before anything that might require a
+// screen or component module (their StyleSheet.create calls read it at module
+// load), exactly as App.js does at boot. Left alone in the default run.
+const A11Y = require('./a11yParams').readA11yParams();
+if (!A11Y.isDefault) require('../../src/styles/theme').applyAccessibility(A11Y.prefs);
 
 // ChallengeScreen: the challenge RPC layer is the one network edge the
 // screen has (src/lib/challenges/api.js -> Community transport -> Supabase),
@@ -132,8 +163,14 @@ const registry = require('./registry');
 // PAPER_RENDER_ONLY="HomeScreen,CoachOutputScreen": a quick look at a few
 // screens. Only the every-screen pass runs, and only for these.
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
-const QUICK = ONLY.length > 0;
+// PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
+const SET = process.env.PAPER_RENDER_SET || '';
+if (SET && !['kit-trial', 'preview-kit'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial or preview-kit, got ${JSON.stringify(SET)}`);
+const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
+if (!A11Y.isDefault && !QUICK) {
+  throw new Error('paper-render: a palette or font scale variant renders with PAPER_RENDER_ONLY or PAPER_RENDER_SET only (the later passes fix their own theme)');
+}
 
 // ── Mutable "current module set", reloaded for the light-theme pass and the
 // decision pass.
@@ -179,7 +216,7 @@ const SAFE_PROPS = new Set([
   'd', 'fill', 'stroke', 'strokeWidth', 'strokeLinecap', 'strokeLinejoin', 'strokeDasharray',
   'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'viewBox',
   'points', 'offset', 'stopColor', 'stopOpacity', 'id', 'opacity', 'transform', 'fillOpacity',
-  'fillRule', 'clipRule', 'textAnchor',
+  'fillRule', 'clipRule', 'textAnchor', 'allowFontScaling', 'maxFontSizeMultiplier',
 ]);
 function manualWalk(instance) {
   if (instance === null || instance === undefined) return null;
@@ -352,9 +389,11 @@ function personaStoreState(seed, overrides = {}) {
       // narratively fits "started the block/phase, now in week 2 of 6".
       phaseStartedAt: NOW_MS - 16 * DAY_MS,
     },
+    // The default run: dark, neither modifier (a11yParams.js); a variant
+    // run: the palette it names, the same preferences Settings writes.
     accessibility: {
-      reduceMotion: true, higherContrast: false, largerText: false, colorBlindSafe: false,
-      theme: 'dark', energyUnit: 'kcal',
+      reduceMotion: true, higherContrast: A11Y.prefs.higherContrast, largerText: false,
+      colorBlindSafe: A11Y.prefs.colorBlindSafe, theme: A11Y.prefs.theme, energyUnit: 'kcal',
     },
     accessibilityLoaded: true,
     activeWorkout: null,
@@ -492,8 +531,8 @@ async function clearDayMealPlan(seed) {
 // (suffix '-day0', a swapped-in fresh userId + userProfile, still the dark
 // theme) and by the extra states.
 async function processScreen(config, seed, theme, variant = {}) {
-  const suffix = variant.suffix !== undefined ? variant.suffix : (theme === 'light' ? '-light' : '');
-  const label = `${config.n}-${config.name}${suffix}`;
+  const suffix = (variant.suffix !== undefined ? variant.suffix : (theme === 'light' && A11Y.isDefault ? '-light' : '')) + A11Y.suffix;
+  const label = config.label || `${config.n}-${config.name}${suffix}`;
   const entry = {
     n: config.n, name: config.name, theme, group: config.group || null,
     variant: suffix ? suffix.replace(/^-/, '') : (theme === 'light' ? 'light' : ''),
@@ -515,7 +554,7 @@ async function processScreen(config, seed, theme, variant = {}) {
     const prepare = variant.prepare || config.prepare;
     if (prepare) await prepare(seed);
     // eslint-disable-next-line global-require
-    const Screen = require(`../../src/screens/${config.name}`).default;
+    const Screen = config.mount ? config.mount() : require(`../../src/screens/${config.name}`).default;
     const tabBar = variant.tabBar !== undefined ? variant.tabBar : config.tabBar;
     const tabBarEl = tabBar ? buildTabBarElement(tabBar.index, tabBar.nested) : null;
 
@@ -534,8 +573,15 @@ async function processScreen(config, seed, theme, variant = {}) {
 
     // eslint-disable-next-line global-require
     const themeMod = require('../../src/styles/theme');
-    const bg = theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background;
-    const { html, stats } = treeToHtml(json, { theme, title: label, backgroundColor: bg, phone: variant.phone || null });
+    // The default run's colours exactly as before; a variant's from the same
+    // resolveTheme() the app resolves through.
+    const bg = A11Y.isDefault
+      ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background)
+      : themeMod.resolveTheme({ ...A11Y.prefs, theme }).colors.background;
+    const { html, stats } = treeToHtml(json, {
+      theme, title: label, backgroundColor: bg, phone: variant.phone || null, fontScale: A11Y.fontScale, width: A11Y.width,
+      ...(Number.isFinite(config.minHeight) ? { minHeight: config.minHeight } : {}),
+    });
     mergeConverterStats(stats);
     entry.pageHeightPx = stats.estimatedHeightPx;
 
@@ -556,10 +602,107 @@ async function processScreen(config, seed, theme, variant = {}) {
   return entry;
 }
 
+// ── The kit trial's styles (see this file's header) ────────────────────────
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const KIT_COMPILER = path.join(REPO_ROOT, 'scripts', 'compile-kit-styles.cjs');
+const KIT_STYLES_JSON = path.join(WORK_DIR, 'kit-styles.json');
+function loadKitStyles() {
+  if (!fs.existsSync(KIT_COMPILER)) return { kit: false };
+  // Compiled once per run, in plain Node (the trial's own kitTestEnv.js does
+  // the same: inside Jest's module sandbox the compile takes over a minute).
+  if (!fs.existsSync(KIT_STYLES_JSON)) {
+    // eslint-disable-next-line global-require
+    require('node:child_process').execFileSync(process.execPath, [KIT_COMPILER, KIT_STYLES_JSON, 'android'], {
+      cwd: REPO_ROOT, stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  }
+  const compiled = JSON.parse(fs.readFileSync(KIT_STYLES_JSON, 'utf8'));
+  require('react-native-css-interop/dist/runtime/native/styles').injectData(compiled.data);
+  // css-interop skips registering React Native's own components when
+  // NODE_ENV is 'test' (runtime/wrap-jsx.js); register them as on a device.
+  require('react-native-css-interop/dist/runtime/components');
+  // The colour scheme the kit's `dark:` classes read, aligned with the
+  // palette as App.js aligns Appearance at boot.
+  const { systemColorScheme } = require('react-native-css-interop/dist/runtime/native/appearance-observables');
+  systemColorScheme.set(A11Y.prefs.theme === 'light' ? 'light' : 'dark');
+  return { kit: true, platform: compiled.platform, compiler: path.relative(REPO_ROOT, KIT_COMPILER) };
+}
+
 const fakeTimers = () => jest.useFakeTimers({
   now: NOW_MS,
   doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'hrtime', 'performance'],
 });
+
+// ── The kit trial's three surfaces (PAPER_RENDER_SET=kit-trial, LOC-649) ──
+// The same state on any commit, so a render of the untouched app and one of
+// the trial compare like for like. Each is built from the plan entry and the
+// persona the every-screen pass uses; nothing is drawn by hand.
+//   today          Today with the persona's plan: the session card and, on
+//                  the Today line, the weekly check-in notice. The persona's
+//                  plan also has an update choice waiting, which outranks the
+//                  check-in on that one line (todayLineArbiter ranks 2.5 and
+//                  4), so it is set aside first the way its own "Not now"
+//                  does (planRebuild.dismissPlanRebuildChoice).
+//   logger         the workout logger mid-session (activeWorkoutOverride):
+//                  finished sets, the next set open for entry, four exercises
+//                  still to do.
+//   checkin-notice the check-in notice on its own: the Today line component
+//                  (TodayLine) with the item the app's own resolveTodayLine()
+//                  returns for a due check-in, on the screen background with
+//                  Today's own side padding.
+async function setAsidePlanChoice(seed) {
+  const { getActivePlan } = require('../../src/lib/database');
+  const { ensureActivePlanRebuilt, dismissPlanRebuildChoice } = require('../../src/lib/planRebuild');
+  // The first call Today's own load makes: it is what records the waiting
+  // choice (a no-op on every later open), so there is a choice to set aside.
+  await ensureActivePlanRebuilt(seed.userId);
+  const plan = await getActivePlan(seed.userId);
+  if (plan && plan.id) await dismissPlanRebuildChoice(seed.userId, plan.id);
+}
+function CheckInNoticeSurface() {
+  const { View } = require('react-native');
+  const TodayLine = require('../../src/components/home/TodayLine').default;
+  const { resolveTodayLine } = require('../../src/lib/home/todayLineArbiter');
+  const { useTheme } = require('../../src/hooks/useTheme');
+  const t = useTheme();
+  const item = resolveTodayLine({ checkIn: { eligible: true, onPress: () => {}, onDismiss: () => {} } });
+  return ENV.React.createElement(View, {
+    style: { backgroundColor: t.colors.background, paddingHorizontal: t.screenPadding, paddingVertical: 24 },
+  }, ENV.React.createElement(TodayLine, { item, testID: 'today-line' }));
+}
+const KIT_TRIAL_SURFACES = [
+  {
+    file: 'today',
+    note: 'Today with the plan: the session card, and the weekly check-in on the Today line (the plan update choice set aside with its own "Not now")',
+    config: () => ({ ...planByName('HomeScreen'), label: `today${A11Y.suffix || ''}`, prepare: setAsidePlanChoice }),
+  },
+  {
+    file: 'logger',
+    note: 'the workout logger mid-session: finished sets, the next set open for entry, exercises still to do',
+    config: () => ({ ...planByName('ActiveWorkoutScreen'), label: `logger${A11Y.suffix || ''}` }),
+  },
+  {
+    file: 'checkin-notice',
+    note: 'the weekly check-in notice on its own (TodayLine with resolveTodayLine\'s check-in item)',
+    config: () => ({
+      n: 'kit', name: 'CheckInNotice', label: `checkin-notice${A11Y.suffix || ''}`, group: null, route: null, stacks: [],
+      tabBar: null, params: {}, mount: () => CheckInNoticeSurface, minHeight: 0,
+    }),
+  },
+];
+
+// ── The preview kit sheet (PAPER_RENDER_SET=preview-kit, LOC-764) ──
+// src/preview/KitGallery.js: every shared building block of the Stage 2
+// design on one page, at PAPER_RENDER_WIDTH and PAPER_RENDER_FONT_SCALE. The
+// kit is light-only and fixes its own colours, so the page is white.
+const PREVIEW_KIT_SURFACE = {
+  file: 'preview-kit',
+  note: 'the Stage 2 kit: every shared building block on one page (src/preview/KitGallery.js)',
+  config: () => ({
+    n: 'kit', name: 'PreviewKit', label: `preview-kit${A11Y.suffix || ''}`, group: null, route: null, stacks: [],
+    tabBar: null, params: {}, mount: () => require('../../src/preview/KitGallery').default, minHeight: 0,
+  }),
+};
 
 // ── Test 0: the fixture and the navigator agree ──────────────────────────
 test('the tab-bar fixture matches RootNavigator.js and no billing screen is registered', () => {
@@ -581,6 +724,8 @@ const planByName = (name) => PLAN.plan.find((p) => p.name === name);
 // ── Test 1: seed + the every-screen dark pass ────────────────────────────
 test('seed the persona and paper-render every registered screen in dark theme', async () => {
   fakeTimers();
+  REPORT.a11y = { ...A11Y, set: SET || null };
+  REPORT.kitStyles = loadKitStyles();
 
   const seed = await seedPersona();
   REPORT.dataLayerNote = seed.dataLayer;
@@ -665,17 +810,28 @@ test('seed the persona and paper-render every registered screen in dark theme', 
   expect(PLAN.plan.length).toBe(REPORT.registered.count);
 
   const selected = QUICK ? PLAN.plan.filter((p) => ONLY.includes(p.name)) : PLAN.plan;
-  expect(selected.length).toBeGreaterThan(0);
+  expect(selected.length + (SET ? 1 : 0)).toBeGreaterThan(0);
+
+  if (SET === 'kit-trial') {
+    for (const surface of KIT_TRIAL_SURFACES) {
+      // eslint-disable-next-line no-await-in-loop
+      REPORT.screens.push(await processScreen(surface.config(seed), seed, A11Y.prefs.theme, { note: surface.note }));
+    }
+  }
+
+  if (SET === 'preview-kit') {
+    REPORT.screens.push(await processScreen(PREVIEW_KIT_SURFACE.config(), seed, 'light', { note: PREVIEW_KIT_SURFACE.note, suffix: '' }));
+  }
 
   for (const config of selected) {
     // eslint-disable-next-line no-await-in-loop
-    REPORT.screens.push(await processScreen(config, seed, 'dark'));
+    REPORT.screens.push(await processScreen(config, seed, A11Y.prefs.theme));
     for (const v of config.variants) {
       const prepare = VARIANT_PREPARE[v.prepareKey] || config.prepare;
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(
         { ...config, route: v.route || config.route, cleanup: v.prepareKey === 'cameraPermission' ? clearCameraPermission : config.cleanup },
-        seed, 'dark',
+        seed, A11Y.prefs.theme,
         { suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note },
       ));
     }
