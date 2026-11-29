@@ -163,12 +163,18 @@ describe('item 62: a card column is never narrower than its widest word', () => 
   test('sweep: the coach review figure cells, found by the same sweep, are never narrower than their label or figure', () => {
     const labels = REVIEW.stats.map(([, l]) => l);
     const values = REVIEW.stats.map(([v]) => v);
-    for (const scale of [1, 2]) {
-      const r = withWindow(360, scale, () => draw('coach-review'));
-      const cells = hosts(r).filter((n) => n.props.accessibilityLabel && labels.some((l) => n.props.accessibilityLabel.endsWith(` ${l}`)));
-      expect(cells).toHaveLength(REVIEW.stats.length);
-      const need = Math.max(titleCardWidth(labels, 'detail', scale, 0), titleCardWidth(values, 'big', scale, 0));
-      for (const c of cells) expect(flat(c).minWidth).toBeGreaterThanOrEqual(need);
+    // LOC-802 (item 64, CEO ruling A on LOC-801): each cell is sized from its OWN label and figure, no longer from the widest of the
+    // set. It replaces the item 62 pin and is no weaker: every stat cell, at 1x and 2.0x, on 360 and on 412.
+    for (const width of [360, 412]) {
+      for (const scale of [1, 2]) {
+        const r = withWindow(width, scale, () => draw('coach-review'));
+        const cells = hosts(r).filter((n) => n.props.accessibilityLabel && labels.some((l) => n.props.accessibilityLabel.endsWith(` ${l}`)));
+        expect(cells).toHaveLength(REVIEW.stats.length);
+        cells.forEach((c, i) => {
+          const need = Math.max(titleCardWidth([labels[i]], 'detail', scale, 0), titleCardWidth([values[i]], 'big', scale, 0));
+          expect(flat(c).minWidth).toBeGreaterThanOrEqual(need);
+        });
+      }
     }
   });
   test('sweep guard: no card column in the preview is a fixed basis with minWidth 0 (the producer of item 62)', () => {
