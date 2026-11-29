@@ -165,7 +165,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit', 'preview-2a'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit or preview-2a, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a or preview-2b, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -841,6 +841,23 @@ test('seed the persona and paper-render every registered screen in dark theme', 
         n: frame.id, name: frame.id, label: `2a-${frame.id}${A11Y.suffix || ''}`, group: frame.row, route: null, stacks: [],
         tabBar: null, params: {}, mount: () => Frame, minHeight: 0,
       }, seed, 'light', { note: frame.title, suffix: '', backgroundColor: '#ffffff', phone: PHONE_FRAMES.has(frame.id) ? { height: 915 } : null }));
+    }
+  }
+
+  // LOC-767: every frame of piece 2b (src/preview/b), one render each at the run's
+  // width and text size. PAPER_RENDER_FRAMES=id,id limits it to those frames.
+  if (SET === 'preview-2b') {
+    const { frames, mountFor } = (() => { const b = require('../../src/preview/b'); return { frames: b.frames, mountFor: require('../../src/preview/b/frameKit').mountFor }; })();
+    const wanted = (process.env.PAPER_RENDER_FRAMES || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const chosen = wanted.length ? frames.filter((f) => wanted.includes(f.id)) : frames;
+    fs.writeFileSync(path.join(WORK_DIR, 'journeys.json'), JSON.stringify(require('../../src/preview/b').journeys.map((j) => ({ id: j.id, title: j.title, steps: j.steps.map((st) => ({ frame: st.frame, caption: st.caption })) }))));
+    REPORT.frames = chosen.map((f) => ({ id: f.id, title: f.title, lane: f.lane, covers: f.covers, states: f.states, flags: f.flags || [], source: f.source || null, tab: f.tab || null }));
+    for (const f of chosen) {
+      // eslint-disable-next-line no-await-in-loop
+      REPORT.screens.push(await processScreen({
+        n: 'b', name: f.id, label: `2b-${f.id}${A11Y.suffix || ''}`, group: f.lane, route: null, stacks: [],
+        tabBar: null, params: {}, mount: () => mountFor(f), minHeight: 0,
+      }, seed, 'light', { note: f.title, suffix: '' }));
     }
   }
 

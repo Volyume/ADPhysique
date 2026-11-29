@@ -331,13 +331,6 @@ const SCREENS = {
     dialog: { title: 'Restore this snapshot?', text: 'Your data on this phone is replaced by the snapshot from yesterday, 06:01. Anything logged since is lost.', actions: [{ label: 'Keep my data' }, { label: 'Restore snapshot', primary: true }] },
     blocks: [{ t: 'rows', rows: [row('Today, 06:02', '312 workouts, 41 weigh-ins'), row('Yesterday, 06:01', '311 workouts, 41 weigh-ins')], top: 8 }],
   }),
-  WeeklyStory: () => ({
-    title: 'Your week', back: 'Progress', tab: 'Progress',
-    blocks: [
-      { t: 'eyebrow', text: 'Week 3 of 8' },
-      { t: 'rows', rows: [row('Train', '1 of 4 workouts, 20 sets'), row('Eat', '3,802 kcal remaining today'), row('Weigh', '5 of 7 weigh-ins'), row('Coaching', 'Training block on track')], top: 4 },
-    ],
-  }),
 };
 
 // ── Before the main app (G, S): today's order and gates, layout only ──────

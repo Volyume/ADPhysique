@@ -11,6 +11,8 @@ import TrainHome from './TrainHome';
 import Logger from './Logger';
 import GenericScreen from './GenericScreen';
 import { ProgressHome, BodyMetrics, ProgressPhotos } from './ProgressScreens';
+import { FrameShell as FrameShellB } from '../b/frameKit';
+import { frames as coachFrames } from '../b/coach';
 
 /** Render-only wrapper: a frame is at least one phone tall (915 less the page's own 24 px), so its tab bar sits at the foot as on a device. */
 export function FrameShell({ children }) {
@@ -115,7 +117,8 @@ export const FRAMES = [
   { id: 'year-of-lifts', row: 'C06', title: 'Year of lifts', current: 'YearOfLiftsScreen', make: g('YearOfLifts') },
   { id: 'snapshots', row: 'C06', title: 'Snapshots', current: 'SnapshotsScreen', make: g('Snapshots') },
   { id: 'snapshots-confirm', row: 'C06', title: 'Snapshots: restore confirm (two taps)', current: 'SnapshotsScreen', make: g('SnapshotsConfirm') },
-  { id: 'weekly-story', row: 'C06', title: 'Weekly story', current: 'WeeklyStoryScreen', make: g('WeeklyStory') },
+  // The weekly story is one screen: the 2b Coach lane draws it from the app's own copy, and this frame shows that same picture under the Progress row.
+  { id: 'weekly-story', row: 'C06', title: 'Weekly story', current: 'WeeklyStoryScreen', make: () => <FrameShellB frame={coachFrames.find((f) => f.id === 'coach-weekly-story')} /> },
   // ── Before the main app (G) ─────────────────────────────────────────────
   { id: 'welcome', row: 'G01', title: 'Welcome', current: 'WelcomeScreen', make: g('Welcome', false) },
   { id: 'login', row: 'G01', title: 'Login: Apple, Google, email, no guest', current: 'LoginScreen', make: g('Login', false) },

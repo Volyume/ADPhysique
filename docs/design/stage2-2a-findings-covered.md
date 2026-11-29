@@ -62,7 +62,7 @@ Result: **62 shown by a 2a frame**, 119 not shown (2a drew the area but the samp
 | F-407 | exercise-progress | specs.js range written "4 weeks · 12 weeks · 6 months · All" |
 | F-408 | consistency | specs.js one bar, two stats, one list; no repeated lifted weight |
 | F-418 | routine-detail,routine-editor | specs.js,54 one text action per row, name shown, Start workout |
-| F-426 | weekly-story | specs.js "3,802 kcal remaining today" with separator; sentence-case rows, no pasted quote |
+| F-426 | weekly-story | frames.js shows the 2b Coach lane's one Weekly story (b/coach/Review.js): the app's own sentences, sentence-case chapter titles, no pasted quote |
 | F-427 | build-workout | specs.js sub line, option rows, Start workout button matches title |
 | F-428 | clip-camera | specs.js no tab bar, one sentence, Record button |
 | F-430 | plan-update | specs.js sentence-case fields, Preview changes then Update plan |
