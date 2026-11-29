@@ -11,7 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import {
   T, pv, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, SecondaryButton, TextAction, Ring,
   SegmentBar, TabBar, SheetSurface, SheetChoice, Toast, OfflineNotice, AttentionLine, CalmNote, ClampedName,
-  SkeletonPage, EmptyBlock, Icon, Divider, SegmentedSwitch, SEP,
+  SkeletonPage, EmptyBlock, Icon, Divider, SegmentedSwitch, SEP, barCellWidth,
 } from '../kit';
 import * as W from '../sampleWorld';
 
@@ -205,6 +205,21 @@ export function VolumeGroups({ groups }) {
   ));
 }
 
+/**
+ * One bullet: the dot in a column as wide as the dot is drawn (LOC-768 round 3d, LOC-800: a fixed 10 px column left the
+ * glyph 7 px past its box at 2.0x), then the text, which takes the rest of the row.
+ * @param {{ text: string }} props
+ */
+function Bullet({ text }) {
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View style={styles.bullet}>
+      <T role="body" style={{ width: barCellWidth(['•'], 'body', fontScale) }}>{'•'}</T>
+      <T role="body" style={styles.bulletText}>{text}</T>
+    </View>
+  );
+}
+
 /** Figures side by side; stacked one per row at large text (the kit's 1.3 rule) so labels never collide. */
 export function Stats({ items, top }) {
   const { fontScale } = useWindowDimensions();
@@ -262,10 +277,7 @@ export function Blocks({ blocks, go }) {
       case 'bullets': return (
         <View key={key} style={{ marginTop: b.top ?? 8, gap: 6 }}>
           {b.items.map((it) => (
-            <View key={it} style={styles.bullet}>
-              <T role="body" style={styles.bulletDot}>{'•'}</T>
-              <T role="body" style={styles.bulletText}>{it}</T>
-            </View>
+            <Bullet key={it} text={it} />
           ))}
         </View>
       );
@@ -373,7 +385,6 @@ const styles = StyleSheet.create({
   statRule: { borderLeftWidth: 1, borderLeftColor: pv.color.line, paddingLeft: 14 },
   statCopy: { flexShrink: 1 },
   bullet: { flexDirection: 'row', gap: 8 },
-  bulletDot: { width: 10 },
   bulletText: { flex: 1 },
   field: { paddingVertical: 10 },
   fieldRule: { borderTopWidth: 1, borderTopColor: pv.color.line },

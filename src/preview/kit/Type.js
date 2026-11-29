@@ -25,11 +25,20 @@ const COLOURS = { ink: pv.color.ink, muted: pv.color.muted, onInk: pv.color.onIn
  */
 const FIGURE_UNIT = /(\d) (kg|lbs?|kcal|g|cm|mins?|reps?|sets?|%)(?![A-Za-z0-9])/g;
 export const joinFigureUnit = (text) => (typeof text === 'string' ? text.replace(FIGURE_UNIT, '$1\u00A0$2') : text);
+/**
+ * A web address has no space to break at, so a long one (".org" at 2.0x) is wider than its line and runs past it
+ * (LOC-768 round 3d, LOC-800). The same primitive that joins a figure and its unit gives an address its break points:
+ * a zero-width space after each dot, so the line breaks beside a dot and never in the middle of a word. Only an address
+ * is touched: a letter-led dotted name that ends in a web suffix, with an optional path.
+ */
+const WEB_ADDRESS = /\b[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)*\.(?:com|org|app|uk|net|io|gov|dev|eu)\b(?:\/\S*)?/g;
+export const breakAtDots = (text) => (typeof text === 'string' ? text.replace(WEB_ADDRESS, (a) => a.replace(/\./g, '.\u200B')) : text);
+const shape = (text) => breakAtDots(joinFigureUnit(text));
 // JSX such as `{n} kg` arrives as ['92.4', ' kg']: plain pieces are read as the one string they draw before the pair is looked for.
 const isPlain = (c) => typeof c === 'string' || typeof c === 'number';
 const joinChildren = (children) => {
-  if (!Array.isArray(children)) return joinFigureUnit(children);
-  return children.every(isPlain) ? joinFigureUnit(children.join('')) : children.map(joinFigureUnit);
+  if (!Array.isArray(children)) return shape(children);
+  return children.every(isPlain) ? shape(children.join('')) : children.map(shape);
 };
 const plainString = (children) => {
   if (isPlain(children)) return String(children);

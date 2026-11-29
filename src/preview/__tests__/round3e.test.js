@@ -17,7 +17,9 @@ import { create, act } from 'react-test-renderer';
 import { FRAMES } from '../screens2a/frames';
 import { frames as FRAMES_2B } from '../b';
 import { FrameShell } from '../b/frameKit';
-import T, { DISPLAY_ROLES, splitDisplayFigure } from '../kit/Type';
+import T, { DISPLAY_ROLES, splitDisplayFigure, breakAtDots } from '../kit/Type';
+import { textWidth } from '../kit/textWidth';
+import { MacroBar } from '../kit';
 import { titleCardWidth, barCellWidth } from '../kit';
 import pv from '../kit/tokens';
 import { SETUP, REVIEW } from '../b/coach/data';
@@ -174,6 +176,68 @@ describe('item 62: a card column is never narrower than its widest word', () => 
     sources((p, src) => {
       src.split('\n').forEach((line, i) => {
         if (/flexBasis: *[0-9]+/.test(line) && /minWidth: *0\b/.test(line)) offenders.push(`${path.relative(path.resolve(__dirname, '..'), p)}:${i + 1}`);
+      });
+    });
+    expect(offenders).toEqual([]);
+  });
+});
+
+// The four classes the clip check found at 360 with 2.0x text besides 61 and 62; the ruling on LOC-800 was to fix them here.
+describe('the other classes the clip check found: a chart label, a macro line, a web address and a bullet', () => {
+  test('a word led by a wide capital gets the room it is drawn at: "Wed" at 2.0x needs 58 px, the old guess gave 50', () => {
+    // Inter SemiBold at 1 em, measured in Chromium: W 1.02, e 0.59, d 0.62; "detail" is 13 px, drawn at 26 px at 2.0x.
+    expect(barCellWidth(['Wed'], 'detail', 2)).toBeGreaterThanOrEqual(Math.ceil(2.23 * 26));
+    expect(barCellWidth(['Mon'], 'detail', 2)).toBeGreaterThanOrEqual(Math.ceil((0.92 + 0.61 + 0.61) * 26));
+    expect(textWidth('W', 100)).toBeGreaterThan(textWidth('i', 100) * 3);
+    expect(textWidth('Wed', 100)).toBeGreaterThan(3 * 62); // above "0.62 em per glyph"
+    expect(textWidth('\u2603', 100)).toBeGreaterThanOrEqual(textWidth('W', 100)); // an unknown glyph asks for the most room
+  });
+  test('MacroBar: the figures share the row with the label while they fit and wrap below it when they do not', () => {
+    const r = render(<MacroBar label="Protein" figures="228g · 2.47 g/kg · ~24% of kcal" value={24} max={100} />);
+    const row = hosts(r).find((n) => n.type === 'View' && flat(n).flexDirection === 'row');
+    expect(flat(row).flexWrap).toBe('wrap');
+    const figures = hosts(r).filter((n) => n.type === 'Text').find((n) => /228g/.test(textOf(n)));
+    expect(flat(figures).flexShrink).toBeGreaterThan(0);
+    expect(flat(figures).textAlign).toBe('right');
+  });
+  test('T gives a web address a break point after each dot, and touches nothing else', () => {
+    expect(breakAtDots('world.openfoodfacts.org')).toBe('world.\u200Bopenfoodfacts.\u200Borg');
+    expect(breakAtDots('support@volyume.app')).toBe('support@volyume.\u200Bapp');
+    expect(breakAtDots('gov.uk · CoFID')).toBe('gov.\u200Buk · CoFID');
+    for (const s of ['2.47 g/kg', 'Version 3.2.0', 'e.g. a note', 'Mon 23 Nov', '1,992 kcal/day', 'about 0.8% a week']) expect(breakAtDots(s)).toBe(s);
+    expect(textOf(hosts(render(<T role="detail">world.openfoodfacts.org</T>)).find((n) => n.type === 'Text'))).toBe('world.\u200Bopenfoodfacts.\u200Borg');
+  });
+  test('sweep: in no frame is a web address drawn without break points, at 360 and at 2.0x', () => {
+    const ADDRESS = /\b[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)*\.(?:com|org|app|uk|net|io|gov|dev|eu)\b/g;
+    const hits = [];
+    let seen = 0;
+    for (const id of ALL) {
+      const r = withWindow(360, 2, () => draw(id));
+      for (const t of hosts(r).filter((n) => n.type === 'Text')) {
+        const raw = textOf(t);
+        for (const m of raw.replace(/\u200B/g, '').matchAll(ADDRESS)) {
+          seen += 1;
+          if (!raw.includes(breakAtDots(m[0]))) hits.push(`${id}: ${m[0]}`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
+    expect(seen).toBeGreaterThanOrEqual(3);
+  });
+  test('a bullet sits in a column as wide as the dot is drawn, at every text size, and the text takes the rest', () => {
+    for (const scale of [1, 2]) {
+      const r = withWindow(360, scale, () => draw('article9'));
+      const dots = hosts(r).filter((n) => n.type === 'Text' && textOf(n) === '\u2022');
+      expect(dots.length).toBeGreaterThanOrEqual(3);
+      const drawn = pv.text.body.fontSize * Math.min(scale, pv.text.body.cap);
+      for (const d of dots) expect(flat(d).width).toBeGreaterThanOrEqual(textWidth('\u2022', drawn));
+    }
+  });
+  test('sweep guard: no fixed-width column in the preview holds a text glyph or word without being sized from its text', () => {
+    const offenders = [];
+    sources((p, src) => {
+      src.split('\n').forEach((line, i) => {
+        if (/bulletDot: *\{ *width: *[0-9]+/.test(line)) offenders.push(`${path.relative(path.resolve(__dirname, '..'), p)}:${i + 1}`);
       });
     });
     expect(offenders).toEqual([]);

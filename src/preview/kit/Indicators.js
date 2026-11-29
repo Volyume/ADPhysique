@@ -10,6 +10,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import pv from './tokens';
 import T from './Type';
 import Icon from './Icon';
+import { textWidth } from './textWidth';
 
 const R = 17;
 const CIRC = 2 * Math.PI * R;
@@ -54,7 +55,10 @@ export function SegmentBar({ total, done, current = true }) {
 /**
  * One macro: a label, its figures as text, and a thin bar. The label is
  * required (S4: unlabelled bars cannot be read). `figures` is the text the
- * caller formats ("166 g left" or "0 / 228 g").
+ * caller formats ("166 g left" or "0 / 228 g"). The label and the figures share a
+ * row while they fit; when they do not (large text), the figures drop whole below the
+ * label and wrap in their own line, so they are never held on one line past the page
+ * (LOC-768 round 3d, LOC-800).
  */
 export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
   const frac = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
@@ -107,13 +111,10 @@ export function CountBadge({ count }) {
   );
 }
 
-/** Average glyph width as a share of the font size, with a margin for wide capitals ("W", "M"): the harness's line estimate is 0.56. */
-const BAR_CHAR_EM = 0.62;
-
 /**
  * The room a label or a figure needs beside a bar track at the phone's text size (LOC-768 round 3b, item 58): the
  * size the text is really drawn at (the role's size times the text scale, capped at the role's own cap) times the
- * glyph estimate. A label's cell is given THIS width and no less, so the text can never run on into the track.
+ * measured advance widths of the face (`textWidth`, LOC-800: the earlier 0.62 em per glyph guess left "Wed" 5 px short at 2.0x). A label's cell is given THIS width and no less, so the text can never run on into the track.
  * @param {string[]} texts
  * @param {keyof typeof pv.text} role
  * @param {number} fontScale
@@ -121,8 +122,7 @@ const BAR_CHAR_EM = 0.62;
 export function barCellWidth(texts, role, fontScale) {
   const { fontSize, cap } = pv.text[role];
   const drawn = fontSize * Math.min(Math.max(fontScale, 0.5), cap);
-  const longest = Math.max(0, ...texts.map((t) => String(t).length));
-  return Math.ceil(longest * drawn * BAR_CHAR_EM) + 2;
+  return Math.ceil(Math.max(0, ...texts.map((t) => textWidth(t, drawn)))) + 2;
 }
 
 /**
@@ -177,9 +177,9 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden' },
   barValue: { textAlign: 'right', fontVariant: ['tabular-nums'] },
   macro: { marginTop: 11 },
-  macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  macroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 6 },
   macroLabel: { flexShrink: 1 },
-  tabular: { fontVariant: ['tabular-nums'], flexShrink: 0 },
+  tabular: { fontVariant: ['tabular-nums'], flexShrink: 1, flexGrow: 1, textAlign: 'right' },
   track: { height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden', marginTop: 5 },
   fill: { height: '100%', backgroundColor: pv.color.amber },
   badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
