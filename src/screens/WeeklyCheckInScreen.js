@@ -34,6 +34,7 @@ import usePhotoSuppression from '../hooks/usePhotoSuppression';
 // weight is dropped too, on the wizard step and on the Fast Check-In row.
 import useSafetyState from '../hooks/useSafetyState';
 import { withholdsWeightFigures } from '../lib/safetyState';
+import { mayPromptWeightReminders } from '../lib/safetyState';
 import { getProgressScanCoachSummary } from '../lib/progressScanStore';
 import { resolveProgressScanCoachNote } from '../lib/progressScanCoachResolver';
 import { composeScanEvidencePacket } from '../lib/progressScanCheckInEvidence';
@@ -221,8 +222,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const live = buildLiveStyles(t);
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, bodyWeightUnits, energyUnit } = useAppStore(useShallow(s => ({
+  const { user, bodyWeightUnits, energyUnit, scoffScore } = useAppStore(useShallow(s => ({
     user: s.user,
+    // LOC-787: the screening score the weight-reminder prompt is gated on.
+    scoffScore: s.userProfile?.scoffScore,
     bodyWeightUnits: s.bodyWeightUnits,
     // NU-6: kJ display preference, same read as the food-domain screens.
     energyUnit: s.accessibility?.energyUnit ?? 'kcal',
@@ -1083,7 +1086,15 @@ export default function WeeklyCheckInScreen({ navigation }) {
       // a screen the user already left.
       const goCoach = () => navigation.navigate('CoachOutput', { weekStart: weekStart.getTime() });
       const permStatus = await getNotificationPermissionStatus();
-      submitContinuationRef.current = permStatus === 'undetermined'
+      // LOC-787 (founder 2026-11-29, LOC-784): the daily weight reminder ask
+      // is not made in calm mode, under an open eating-concern flag, on a
+      // positive screening score, or when any of those reads fails. One
+      // fresh read through the shared composition (src/lib/safetyState.js);
+      // the check-in itself may have just raised a flag, so a render-time
+      // hook value is not trusted here. Withheld means straight to Coach.
+      const mayAskWeightReminders = permStatus === 'undetermined'
+        && await mayPromptWeightReminders(user?.id, { scoffScore });
+      submitContinuationRef.current = mayAskWeightReminders
         ? () => {
           appAlert(
             'Daily weight reminders',
@@ -1121,7 +1132,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }, [
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
     calsAdherence, stepsAdherence, trainingPerformance, jointPain, notes, weekStart, navigation,
-    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview,
+    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, scoffScore,
   ]);
 
   // Growth telemetry: leaving the open form without submitting is an abandon.

@@ -101,3 +101,40 @@ export function withholdsWeightFigures(state) {
   if (!state) return true;
   return !!state.edFlagOpen || !!state.readFailed || !state.known;
 }
+
+/**
+ * May the app ask the person to switch on daily weight reminders?
+ * (Founder 2026-11-29, LOC-784 question be108931: hide the prompt in calm
+ * mode, under an open eating-concern flag and on a positive screening score.)
+ *
+ * Pure, over a deriveSafetyState() result. Same verdict the Today and You
+ * surfaces already use for their weigh-in prompts (`suppressed ||
+ * scoffPositive`), so the OR is not copied: it is read from the one shape.
+ * Fail closed: no state, the unknown state, a failed read, calm, an open
+ * flag and a positive SCOFF score all say no.
+ *
+ * @param {object|null|undefined} state a deriveSafetyState() result
+ * @returns {boolean}
+ */
+export function weightReminderPromptAllowed(state) {
+  if (!state || !state.known) return false;
+  return !state.suppressed && !state.scoffPositive;
+}
+
+/**
+ * Async form for a decision taken at the moment the prompt would show (the
+ * weekly check-in's post-submit step), from a fresh read rather than a
+ * screen-level hook value that may be a render behind. Any throw (a read
+ * that fails outright) is a no: the prompt is withheld, never shown.
+ *
+ * @param {string|null|undefined} userId
+ * @param {{ scoffScore?: number }} [opts]
+ * @returns {Promise<boolean>}
+ */
+export async function mayPromptWeightReminders(userId, opts = {}) {
+  try {
+    return weightReminderPromptAllowed(await readSafetyState(userId, opts));
+  } catch (_) {
+    return false;
+  }
+}

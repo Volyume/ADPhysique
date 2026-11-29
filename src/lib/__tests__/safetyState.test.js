@@ -11,7 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true
 const mockGetFlag = jest.fn();
 jest.mock('../database', () => ({ getOpenEdPatternFlag: (...a) => mockGetFlag(...a) }));
 
-const { deriveSafetyState, readSafetyState, withholdsWeightFigures, SAFETY_STATE_UNKNOWN } = require('../safetyState');
+const { deriveSafetyState, readSafetyState, withholdsWeightFigures, weightReminderPromptAllowed, mayPromptWeightReminders, SAFETY_STATE_UNKNOWN } = require('../safetyState');
 const { readEdOrCalmSuppressed, derivePhotoSuppression } = require('../../hooks/usePhotoSuppression');
 
 describe('deriveSafetyState', () => {
@@ -116,5 +116,62 @@ describe('withholdsWeightFigures (tier c, the figures arm)', () => {
         if (withholdsWeightFigures(s)) expect(s.suppressed).toBe(true);
       }
     }
+  });
+});
+
+// LOC-787 (founder 2026-11-29): may the app ask for daily weight reminders?
+// Calm, an open flag, SCOFF >= 2, a failed read and the unknown state all say no.
+describe('weightReminderPromptAllowed / mayPromptWeightReminders', () => {
+  beforeEach(() => { mockGetItem.mockReset(); mockGetFlag.mockReset(); });
+
+  test.each([
+    ['clear, unspecified', { mode: 'unspecified', edFlag: null }, true],
+    ['clear, normal', { mode: 'normal', edFlag: null }, true],
+    ['SCOFF 1', { mode: 'normal', edFlag: null, scoffScore: 1 }, true],
+    ['calm', { mode: 'calm', edFlag: null }, false],
+    ['an open flag', { mode: 'normal', edFlag: { id: 'f' } }, false],
+    ['SCOFF 2', { mode: 'normal', edFlag: null, scoffScore: 2 }, false],
+    ['SCOFF 4', { mode: 'normal', edFlag: null, scoffScore: 4 }, false],
+    ['a failed flag read', { mode: 'normal', edFlag: 'read_failed' }, false],
+    ['a failed wellbeing read', { mode: 'read_failed', edFlag: null }, false],
+  ])('%s', (_n, input, expected) => {
+    expect(weightReminderPromptAllowed(deriveSafetyState(input))).toBe(expected);
+  });
+
+  test('no state, the unknown state and a malformed state all say no (fail closed)', () => {
+    expect(weightReminderPromptAllowed(undefined)).toBe(false);
+    expect(weightReminderPromptAllowed(null)).toBe(false);
+    expect(weightReminderPromptAllowed(SAFETY_STATE_UNKNOWN)).toBe(false);
+    expect(weightReminderPromptAllowed({})).toBe(false);
+  });
+
+  test('it agrees with the Today and You composition: allowed exactly when not (suppressed || scoffPositive)', () => {
+    for (const mode of ['unspecified', 'normal', 'calm', 'read_failed']) {
+      for (const edFlag of [null, { id: 'f' }, 'read_failed']) {
+        for (const scoffScore of [undefined, 0, 1, 2, 5]) {
+          const s = deriveSafetyState({ mode, edFlag, scoffScore });
+          expect(weightReminderPromptAllowed(s)).toBe(!(s.suppressed || s.scoffPositive));
+        }
+      }
+    }
+  });
+
+  test('the async form reads fresh and answers yes only for a clear state', async () => {
+    mockGetItem.mockResolvedValue('normal');
+    mockGetFlag.mockResolvedValue(null);
+    await expect(mayPromptWeightReminders('u1', { scoffScore: 0 })).resolves.toBe(true);
+    await expect(mayPromptWeightReminders('u1', { scoffScore: 2 })).resolves.toBe(false);
+    mockGetFlag.mockResolvedValue({ id: 'f' });
+    await expect(mayPromptWeightReminders('u1')).resolves.toBe(false);
+  });
+
+  test('the async form says no with no user, on a failed read, and when a read throws outright', async () => {
+    await expect(mayPromptWeightReminders(null)).resolves.toBe(false);
+    mockGetItem.mockRejectedValue(new Error('storage'));
+    mockGetFlag.mockResolvedValue(null);
+    await expect(mayPromptWeightReminders('u1')).resolves.toBe(false);
+    mockGetItem.mockResolvedValue('normal');
+    mockGetFlag.mockImplementation(() => { throw new Error('sync throw'); });
+    await expect(mayPromptWeightReminders('u1')).resolves.toBe(false);
   });
 });
