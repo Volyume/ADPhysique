@@ -230,10 +230,22 @@ describe('item 11: a long name stays reachable at large text', () => {
     expect(title.props.numberOfLines).toBeGreaterThan(1);
     expect(title.props.accessibilityLabel).toBe(W.EXERCISES[0].name);
   });
-  test('Train\'s programme title uses the same clamp', () => {
+  // Item 43 (LOC-785): the link shows under a name the clamp cuts, never under one that fits. The programme
+  // name is three lines at 2.0x on 360 and the clamp allows four, so it is not cut there; the long
+  // look-alike name is.
+  test('Train\'s programme title uses the same clamp, and shows the link when the name is cut at 2.0x on 360', () => {
+    const r = withWindow(360, 2, () => render(<TrainHome state="long" />));
+    const title = hosts(r).find((n) => n.props.accessibilityRole === 'header' && n.props.accessibilityLabel === W.PROGRAMME_LONG_A);
+    expect(title.props.numberOfLines).toBeGreaterThan(2);
+    expect(byTestId(r, 'full-name-control')).toHaveLength(1);
+    expect(joined(r)).toContain('Show full name');
+  });
+  test('Train\'s programme name that fits at 2.0x on 360 shows no link, and the name is still tappable and clamped', () => {
     const r = withWindow(360, 2, () => render(<TrainHome />));
     const title = hosts(r).find((n) => n.props.accessibilityRole === 'header' && n.props.accessibilityLabel === W.PROGRAMME);
     expect(title.props.numberOfLines).toBeGreaterThan(2);
+    expect(byTestId(r, 'full-name-control')).toHaveLength(0);
+    expect(joined(r)).not.toContain('Show full name');
   });
 });
 
