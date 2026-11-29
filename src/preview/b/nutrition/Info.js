@@ -5,7 +5,7 @@
  * frames are sample free. Dietary choices toggle locally in the preview.
  */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { T, Page, Panel, SectionHead, joinSep, pv } from '../../kit';
 import { BackHeader, Chip } from './common';
 
@@ -26,7 +26,7 @@ const SECTIONS = [
     ['Lean gain', 'gain 0.25 to 0.5% per week', 'small surplus, slow tissue gain, minimal fat'],
     ['Bulk', 'gain 0.5 to 1% per week', 'larger surplus, faster growth, some fat comes with it']],
     after: ["You don't have to do the maths. Log your morning weight and weekly check-in. Your coach watches the trend and nudges these numbers up or down for you when there's a clear enough change to act on."] },
-  { h: '4. How to actually track', p: ["You don't need to weigh every gram. Pick what fits your life:"], rows: [
+  { h: '4. How to actually track', p: ["You don't need to weigh every gram. Pick what fits your life:"], tips: [
     ['A', 'Log it in the app.', 'Open your food diary, scan a barcode, snap a label, or pick a saved meal. The first week is the slowest; after that most meals are repeats.'],
     ['B', 'Weigh the protein source dry/raw,', 'eyeball the rest. A palm of chicken is roughly 25 to 30 g protein. A cupped hand of rice ≈ 40 g carbs. A thumb of oil/butter ≈ 10 g fat.'],
     ['C', 'Or repeat meals.', "The simplest plan is 3 to 5 meals you already know the totals for, eaten in the same proportions every day. No tracking needed once you've measured them once."]] },
@@ -39,6 +39,36 @@ const SECTIONS = [
     'Your job: log your morning weight most days and fill in the weekly check-in. Your coach does the rest.',
     "Volyume's starting numbers are estimates. The 2 to 4 week trend is what counts. That's exactly what your coach watches for you."] },
 ];
+
+/**
+ * The tip letter of section 4, the live BulletRow's number chip (NutritionEducationScreen.js BulletRow): a filled circle with
+ * the letter in it, ink with white text like the kit's count badge. The circle is as tall as one line of its text at the
+ * phone's text size, so the letter never leaves it at 2.0x.
+ */
+function TipMark({ letter }) {
+  const { fontScale } = useWindowDimensions();
+  const { lineHeight, cap } = pv.text.detailSmall;
+  const size = Math.max(22, Math.ceil(lineHeight * Math.min(Math.max(fontScale, 0.5), cap)) + 4);
+  return (
+    <View style={[styles.tipMark, { width: size, height: size, borderRadius: size / 2 }]} accessibilityElementsHidden importantForAccessibility="no">
+      <T role="detailSmall" tone="onInk">{letter}</T>
+    </View>
+  );
+}
+
+/**
+ * One tip of section 4: the letter, then ONE paragraph in the body role. Its lead-in is bold and runs straight on into the rest
+ * of the sentence, as the live screen draws it (`<Body><Strong>lead</Strong> rest</Body>`, NutritionEducationScreen.js:122-136):
+ * a nested strong run inside the paragraph, the same run-in the meal plan's "Season to taste" lines use. Never a caption over a body.
+ */
+function Tip({ letter, lead, rest }) {
+  return (
+    <View style={styles.tip}>
+      <TipMark letter={letter} />
+      <T role="body" style={styles.tipBody}><T role="labelStrong">{lead}</T>{` ${rest}`}</T>
+    </View>
+  );
+}
 
 export function NutritionEducation({ navigation }) {
   return (
@@ -54,6 +84,7 @@ export function NutritionEducation({ navigation }) {
               <T role="body" style={styles.rowBody}>{c}</T>
             </View>
           ))}
+          {(s.tips || []).map(([letter, lead, rest]) => <Tip key={letter} letter={letter} lead={lead} rest={rest} />)}
           {(s.after || []).map((x) => <T key={x} role="body" style={styles.para}>{x}</T>)}
         </View>
       ))}
@@ -117,6 +148,9 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
   rowTag: { flexShrink: 1 },
   rowBody: { marginTop: 4 },
+  tip: { flexDirection: 'row', alignItems: 'flex-start', columnGap: pv.space.sm, marginTop: pv.space.md },
+  tipMark: { backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  tipBody: { flex: 1, flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   credit: { paddingVertical: 12 },
 });
