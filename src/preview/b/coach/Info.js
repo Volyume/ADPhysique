@@ -53,7 +53,7 @@ export function WellbeingCheck({ navigation, route }) {
   };
   return (
     <View style={styles.fill}>
-      <Page header={<BackHeader title={W.title} navigation={navigation} sample={false} />}>
+      <Page header={<BackHeader title={W.title} navigation={navigation} />}>
         <T role="sub" tone="muted">{W.intro}</T>
         {W.questions.map((q, i) => (
           <YesNo key={q} question={q} value={answers[i]} onChange={(v) => setAnswers((a) => a.map((x, j) => (j === i ? v : x)))} />
@@ -70,7 +70,7 @@ export function WellbeingCheck({ navigation, route }) {
 export function Methodology({ navigation }) {
   const [open, setOpen] = useState({ inputs: true });
   return (
-    <Page header={<BackHeader title={M.title} navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title={M.title} navigation={navigation} />}>
       <T role="body">{M.intro}</T>
       {M.sections.map(([key, title, body]) => {
         const on = !!open[key];

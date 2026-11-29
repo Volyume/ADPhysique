@@ -58,8 +58,10 @@ const line = (size, ratio) => Math.round(size * ratio);
  * prototype's ratios turned into absolute numbers (React Native needs them).
  * `cap` is the largest system text scale the role honours: reading text up to
  * 2.0 (S2), screen titles up to 1.3, and fixed-column chrome (tab labels,
- * switch segments) and big numerals up to 1.15. The caps are the app theme's
- * `fontScaleCaps` values.
+ * switch segments) up to 1.15. The figure roles (big, bigCompact, stat, value,
+ * valueSmall) honour 2.0 like the labels beside them: a figure capped lower
+ * than its own label ends up smaller than the label at 2.0x (LOC-768 item 3).
+ * The caps are the app theme's `fontScaleCaps` values.
  */
 const text = Object.freeze({
   screenTitle: { fontFamily: face.semibold, fontSize: 25, lineHeight: line(25, 1.2), letterSpacing: -0.9, cap: cap.chrome },
@@ -67,11 +69,11 @@ const text = Object.freeze({
   subject: { fontFamily: face.semibold, fontSize: 26, lineHeight: line(26, 1.18), letterSpacing: -1.03, cap: cap.reading },
   section: { fontFamily: face.semibold, fontSize: 18, lineHeight: line(18, 1.25), letterSpacing: -0.4, cap: cap.reading },
   sheetTitle: { fontFamily: face.semibold, fontSize: 22, lineHeight: line(22, 1.25), letterSpacing: -0.5, cap: cap.reading },
-  big: { fontFamily: face.semibold, fontSize: 28, lineHeight: line(28, 1.15), letterSpacing: -0.85, cap: cap.numeral, tabular: true },
-  bigCompact: { fontFamily: face.semibold, fontSize: 22, lineHeight: line(22, 1.2), letterSpacing: -0.6, cap: cap.numeral, tabular: true },
-  stat: { fontFamily: face.semibold, fontSize: 30, lineHeight: line(30, 1.15), letterSpacing: -0.9, cap: cap.numeral, tabular: true },
-  value: { fontFamily: face.semibold, fontSize: 17, lineHeight: line(17, 1.25), letterSpacing: -0.35, cap: cap.numeral, tabular: true },
-  valueSmall: { fontFamily: face.semibold, fontSize: 15, lineHeight: line(15, 1.35), letterSpacing: -0.2, cap: cap.numeral, tabular: true },
+  big: { fontFamily: face.semibold, fontSize: 28, lineHeight: line(28, 1.15), letterSpacing: -0.85, cap: cap.reading, tabular: true },
+  bigCompact: { fontFamily: face.semibold, fontSize: 22, lineHeight: line(22, 1.2), letterSpacing: -0.6, cap: cap.reading, tabular: true },
+  stat: { fontFamily: face.semibold, fontSize: 30, lineHeight: line(30, 1.15), letterSpacing: -0.9, cap: cap.reading, tabular: true },
+  value: { fontFamily: face.semibold, fontSize: 17, lineHeight: line(17, 1.25), letterSpacing: -0.35, cap: cap.reading, tabular: true },
+  valueSmall: { fontFamily: face.semibold, fontSize: 15, lineHeight: line(15, 1.35), letterSpacing: -0.2, cap: cap.reading, tabular: true },
   label: { fontFamily: face.medium, fontSize: 15, lineHeight: line(15, 1.35), cap: cap.reading },
   labelStrong: { fontFamily: face.semibold, fontSize: 15, lineHeight: line(15, 1.35), cap: cap.reading },
   body: { fontFamily: face.regular, fontSize: 15, lineHeight: line(15, 1.45), cap: cap.reading },

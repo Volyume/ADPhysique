@@ -4,6 +4,8 @@
  * `docs/design/stage2-2a-coverage.md`; `current` names the live screen the
  * picture is set beside; `journey` places a frame in a step sequence.
  * `make` returns the element; frames draw their own tab bar (`tab`).
+ * `sampleFree` marks a frame that shows only the app's fixed copy and no sample figures: the harness
+ * draws the one "Sample data" strip (outside the screen) under every other frame.
  */
 import { View } from 'react-native';
 import TodayScreen from './TodayScreens';
@@ -120,10 +122,10 @@ export const FRAMES = [
   // The weekly story is one screen: the 2b Coach lane draws it from the app's own copy, and this frame shows that same picture under the Progress row.
   { id: 'weekly-story', row: 'C06', title: 'Weekly story', current: 'WeeklyStoryScreen', make: () => <FrameShellB frame={coachFrames.find((f) => f.id === 'coach-weekly-story')} /> },
   // ── Before the main app (G) ─────────────────────────────────────────────
-  { id: 'welcome', row: 'G01', title: 'Welcome', current: 'WelcomeScreen', make: g('Welcome', false) },
-  { id: 'login', row: 'G01', title: 'Login: Apple, Google, email, no guest', current: 'LoginScreen', make: g('Login', false) },
-  { id: 'article9', row: 'G02', title: 'Article 9 consent (blocks until ticked)', current: 'Article9ConsentScreen', make: g('Article9Consent', false) },
-  { id: 'start-choice', row: 'G03', title: 'Start choice', current: 'StartChoiceScreen', make: g('StartChoice', false) },
+  { id: 'welcome', row: 'G01', title: 'Welcome', current: 'WelcomeScreen', sampleFree: true, make: g('Welcome', false) },
+  { id: 'login', row: 'G01', title: 'Login: Apple, Google, email, no guest', current: 'LoginScreen', sampleFree: true, make: g('Login', false) },
+  { id: 'article9', row: 'G02', title: 'Article 9 consent (blocks until ticked)', current: 'Article9ConsentScreen', sampleFree: true, make: g('Article9Consent', false) },
+  { id: 'start-choice', row: 'G03', title: 'Start choice', current: 'StartChoiceScreen', sampleFree: true, make: g('StartChoice', false) },
   ...Array.from({ length: 8 }, (_, i) => ({ id: `onboarding-${i + 1}`, row: 'G03', title: `Onboarding step ${i + 1} of 8${i === 1 ? ' (sex gate: Continue blocked)' : ''}`, current: 'ProOnboardingScreen', make: g(`Onboarding${i + 1}`, false) })),
   { id: 'setup-complete', row: 'G03', title: 'Setup complete', current: 'ProSetupCompleteScreen', make: g('ProSetupComplete', false) },
   { id: 'challenge-join', row: 'G03', title: 'Challenge join in setup', current: 'ChallengeJoinScreen', make: g('ChallengeJoin', false) },

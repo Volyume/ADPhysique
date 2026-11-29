@@ -579,7 +579,7 @@ async function processScreen(config, seed, theme, variant = {}) {
       ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background)
       : themeMod.resolveTheme({ ...A11Y.prefs, theme }).colors.background;
     const { html, stats } = treeToHtml(json, {
-      theme, title: label, backgroundColor: bg, phone: variant.phone || null, fontScale: A11Y.fontScale, width: A11Y.width,
+      theme, title: label, backgroundColor: bg, phone: variant.phone || null, fontScale: A11Y.fontScale, width: A11Y.width, sampleMarker: !!variant.sampleMarker,
       ...(Number.isFinite(config.minHeight) ? { minHeight: config.minHeight } : {}),
     });
     mergeConverterStats(stats);
@@ -840,7 +840,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       REPORT.screens.push(await processScreen({
         n: frame.id, name: frame.id, label: `2a-${frame.id}${A11Y.suffix || ''}`, group: frame.row, route: null, stacks: [],
         tabBar: null, params: {}, mount: () => Frame, minHeight: 0,
-      }, seed, 'light', { note: frame.title, suffix: '', backgroundColor: '#ffffff', phone: PHONE_FRAMES.has(frame.id) ? { height: 915 } : null }));
+      }, seed, 'light', { note: frame.title, suffix: '', backgroundColor: '#ffffff', phone: PHONE_FRAMES.has(frame.id) ? { height: 915 } : null, sampleMarker: !frame.sampleFree }));
     }
   }
 
@@ -857,7 +857,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       REPORT.screens.push(await processScreen({
         n: 'b', name: f.id, label: `2b-${f.id}${A11Y.suffix || ''}`, group: f.lane, route: null, stacks: [],
         tabBar: null, params: {}, mount: () => mountFor(f), minHeight: 0,
-      }, seed, 'light', { note: f.title, suffix: '' }));
+      }, seed, 'light', { note: f.title, suffix: '', sampleMarker: !f.sampleFree }));
     }
   }
 

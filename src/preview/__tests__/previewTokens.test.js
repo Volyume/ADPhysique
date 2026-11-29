@@ -51,13 +51,14 @@ describe('type', () => {
     const families = new Set(Object.values(pv.text).map((r) => r.fontFamily));
     expect([...families].sort()).toEqual(['Inter-Medium', 'Inter-Regular', 'Inter-SemiBold']);
   });
-  test('reading roles honour text size up to 2x, titles up to 1.3x, fixed-column chrome and numerals up to 1.15x', () => {
+  test('reading roles and figures honour text size up to 2x, titles up to 1.3x, fixed-column chrome up to 1.15x', () => {
     expect(new Set(Object.values(pv.text).map((r) => r.cap))).toEqual(new Set([pv.cap.chrome, pv.cap.reading, pv.cap.numeral]));
     expect(pv.cap).toEqual({ reading: 2, chrome: 1.3, numeral: 1.15 });
     expect(pv.text.tab.cap).toBe(1.15);
     expect(pv.text.switchLabel.cap).toBe(1.15);
     expect(pv.text.body.cap).toBe(2);
-    expect(pv.text.big.cap).toBe(1.15);
+    // LOC-768 item 3: a figure scales as far as the labels beside it, so it is never smaller than its label.
+    for (const role of ['big', 'bigCompact', 'stat', 'value', 'valueSmall']) expect(pv.text[role].cap).toBe(pv.cap.reading);
   });
   test('numeric roles use tabular figures', () => {
     for (const r of ['big', 'bigCompact', 'stat', 'value', 'valueSmall']) expect(pv.text[r].tabular).toBe(true);

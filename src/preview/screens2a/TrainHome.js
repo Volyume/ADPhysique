@@ -6,9 +6,10 @@
  */
 import { useState } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
-import { T, pv, Icon, Eyebrow, Panel, RowLink } from '../kit';
+import { T, pv, Icon, Eyebrow, Panel, RowLink, joinSep } from '../kit';
 import { Screen, Blocks, SheetRows } from './parts';
 import * as D from './data';
+import * as W from '../sampleWorld';
 
 const row = (label, detail, to, extra) => ({ label, detail, to, ...extra });
 
@@ -45,11 +46,11 @@ export default function TrainHome({ state = 'default', mini, tab, navigation, sh
         { t: 'subject', text: name, siblings: long ? D.PROGRAMMES : undefined },
         { t: 'custom', node: (
           <View style={styles.weekRow}>
-            <T role="labelStrong">{`Week ${D.WEEK.n} of ${D.WEEK.of}`}</T>
+            <T role="labelStrong">{W.WEEK_LABEL}</T>
             <T role="sub" tone="muted">{`${D.WEEK.perWeek} workouts per week`}</T>
           </View>
         ) },
-        { t: 'segbar', total: 8, done: 2 },
+        { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1 },
         { t: 'section', title: 'Workouts', link: 'View full plan', to: 'PlanDetail' },
         { t: 'custom', node: (
           <Panel>
@@ -60,12 +61,12 @@ export default function TrainHome({ state = 'default', mini, tab, navigation, sh
         ) },
         { t: 'primary', label: 'Start workout', icon: 'play', to: 'ActiveWorkout' },
         { t: 'section', title: 'This week' },
-        { t: 'stats', items: [{ value: '1 of 4', label: 'Workouts done', ring: [1, 4] }, { value: '20', label: 'Sets across 5 muscles' }] },
+        { t: 'stats', items: [{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts done', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, { value: String(W.THIS_WEEK_TRAINING.sets), label: `Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles` }] },
         { t: 'rows', rows: [row('Volume', 'Weekly sets per muscle', 'VolumeHeatmap')] },
         { t: 'section', title: 'Training block' },
-        { t: 'panel', rows: [{ label: 'Block 3 of this programme', detail: 'Week 3 of 8 · on track', to: 'MesocycleBuilder' }], top: 6 },
+        { t: 'panel', rows: [{ label: `Block ${W.CURRENT_BLOCK} of this programme`, detail: joinSep(W.WEEK_LABEL, 'on track'), to: 'MesocycleBuilder' }], top: 6 },
         { t: 'section', title: 'Recent sessions', link: 'All sessions', to: 'WorkoutHistory' },
-        { t: 'rows', rows: [row(D.WORKOUT_LAST, 'Yesterday · 50 min · 20 sets', 'WorkoutSummary', { action: 'Repeat', actionIcon: null }), row('Legs A', 'Sat 21 Nov · 55 min · 18 sets'), row('Upper Chest & Arms', 'Thu 19 Nov · 52 min · 21 sets')], top: 4 },
+        { t: 'rows', rows: W.WORKOUTS.slice(0, 3).map((w, i) => (i === 0 ? row(w.name, W.workoutDetail(w, { yesterday: true }), 'WorkoutSummary', { action: 'Repeat', actionIcon: null }) : row(w.name, W.workoutDetail(w)))), top: 4 },
         { t: 'section', title: 'Manage programme' },
         { t: 'rows', rows: [row('Adjust training plan', 'Schedule, equipment and focus', 'PlanUpdate'), row('Training blocks', 'Previous blocks and long-term progress', 'MesocycleBuilder'), row('Injuries & limitations', undefined, 'HowYouTrain'), row('Plan library', undefined, 'PlanLibrary')], top: 4 },
         { t: 'section', title: 'Plans' },

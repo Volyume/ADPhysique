@@ -22,8 +22,8 @@ export function BackArrow({ size = 22, color = pv.color.ink }) {
   );
 }
 
-/** Back control row (with "Sample data" unless the frame is fixed copy) and the page title. */
-export function BackHeader({ title, navigation, sample = true }) {
+/** Back control row and the page title. */
+export function BackHeader({ title, navigation }) {
   const side = useSide();
   return (
     <View style={[styles.head, { paddingHorizontal: side }]}>
@@ -31,7 +31,6 @@ export function BackHeader({ title, navigation, sample = true }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.back} hitSlop={pv.hit.slop(pv.hit.min)}>
           <BackArrow />
         </Pressable>
-        {sample ? <T role="link" tone="muted">Sample data</T> : null}
       </View>
       <T role="pageTitle" accessibilityRole="header" style={styles.headTitle}>{title}</T>
     </View>

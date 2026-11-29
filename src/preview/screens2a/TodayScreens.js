@@ -11,9 +11,10 @@
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { T, pv, Icon, CommunityEntry, Eyebrow, PrimaryButton, Panel, RowLink, TextAction, SectionHead } from '../kit';
+import { T, pv, Icon, CommunityEntry, Eyebrow, PrimaryButton, Panel, RowLink, TextAction, SectionHead, formatCount, joinSep } from '../kit';
 import { Screen, Blocks, SheetRows, Stats } from './parts';
 import * as D from './data';
+import * as W from '../sampleWorld';
 
 const MORE_LABEL = 'Workout options';
 
@@ -26,10 +27,10 @@ function MoreButton({ onPress }) {
 }
 
 const NEXT = {
-  next: { eyebrow: 'Next workout', name: D.WORKOUT_NEXT, sub: '7 exercises', button: 'Start workout' },
-  weekComplete: { eyebrow: 'This week', name: 'Week complete', sub: '4 of 4 workouts done. Your next workout starts on Monday.', button: 'Start a blank workout' },
-  blockComplete: { eyebrow: 'Training block', name: 'Block complete', sub: 'Eight weeks done. Choose what comes next.', button: 'Choose next block' },
-  reEntry: { eyebrow: 'Next workout', name: D.WORKOUT_NEXT, sub: '7 exercises · last session 12 days ago', button: 'Start workout' },
+  next: { eyebrow: 'Next workout', name: D.WORKOUT_NEXT, sub: `${W.EXERCISE_COUNT} exercises`, button: 'Start workout' },
+  weekComplete: { eyebrow: 'This week', name: 'Week complete', sub: `${W.WEEK.perWeek} of ${W.WEEK.perWeek} workouts done. Your next workout starts on Monday.`, button: 'Start a blank workout' },
+  blockComplete: { eyebrow: 'Training block', name: 'Block complete', sub: `${W.WEEK.of} weeks done. Choose what comes next.`, button: 'Choose next block' },
+  reEntry: { eyebrow: 'Next workout', name: D.WORKOUT_NEXT, sub: joinSep(`${W.EXERCISE_COUNT} exercises`, 'last session 12 days ago'), button: 'Start workout' },
   inProgress: { eyebrow: 'Workout in progress', name: 'Workout in progress', sub: 'Tap to return to your workout', button: 'Return to workout' },
 };
 
@@ -37,7 +38,7 @@ const NEXT = {
 export const LINES = {
   block_complete: { text: D.CODE.blockFinished, action: 'Choose' },
   plan_update: { text: D.CODE.planUpdate, action: 'Update' },
-  coach_decision: { text: D.CODE.coachDecisionKcal(3802), action: 'See why' },
+  coach_decision: { text: D.CODE.coachDecisionKcal(W.TARGETS.kcal), action: 'See why' },
   check_in: { text: D.CODE.checkIn, action: 'Check in' },
   limitation: { text: D.CODE.limitationNamed('your left shoulder'), action: 'Open' },
   limitation_generic: { text: D.CODE.limitationGeneric, action: 'Open' },
@@ -49,8 +50,8 @@ export const LINES = {
 };
 
 const EXTRAS = {
-  plateau: { t: 'note', title: 'Incline dumbbell press', text: 'Your best set has stayed at 34 kg x 8 for four sessions.' },
-  friends: { t: 'rows', rows: [{ icon: 'community', label: '3 people you follow trained today', to: 'Community' }] },
+  plateau: { t: 'note', title: 'Incline dumbbell press', text: `Your best set has stayed at ${W.RECENT_BEST.bestText} for four sessions.` },
+  friends: { t: 'rows', rows: [{ icon: 'community', label: `${W.SOCIAL.trainedToday} people you follow trained today`, to: 'Community' }] },
   offerCoaching: { t: 'empty', title: 'Set up coaching', sub: 'Answer a few questions and your weekly coaching starts.', action: 'Set up coaching' },
   offerInjuries: { t: 'note', title: 'Any injuries or limitations?', text: 'Tell us once and your plan and swaps will work around them.' },
   offerWho: { t: 'rows', rows: [{ icon: 'community', label: 'See who is training', detail: 'People at your gym and people you follow', to: 'Community' }] },
@@ -61,7 +62,7 @@ const EXTRAS = {
  *   extra?: keyof typeof EXTRAS, safety?: 'normal'|'calm'|'flag'|'scoff', sheet?: 'options'|'weighin'|'rebuild'|'whatsnew'|null,
  *   toast?: string, mini?: object, tab?: string, navigation?: any }} props
  */
-export default function TodayScreen({ state = 'default', next = 'next', line, extra, safety = 'normal', sheet = null, toast, mini, tab, navigation, unread = 3 }) {
+export default function TodayScreen({ state = 'default', next = 'next', line, extra, safety = 'normal', sheet = null, toast, mini, tab, navigation, unread = W.SOCIAL.unread }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
   const [open, setOpen] = useState(sheet);
   const neutral = safety !== 'normal'; // calm, open flag, failed read and positive screening all read the neutral pane
@@ -74,7 +75,7 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
   if (open === 'options') {
     sheetNode = {
       title: MORE_LABEL,
-      children: <SheetRows go={go} rows={[...D.CODE.sheet.map((r) => ({ ...r, to: r.label === 'View workout' ? 'RoutinePreview' : undefined })), { label: 'Pick a different session', detail: 'Up next: Legs A, Shoulders & Arms B' }]} />,
+      children: <SheetRows go={go} rows={[...D.CODE.sheet.map((r) => ({ ...r, to: r.label === 'View workout' ? 'RoutinePreview' : undefined })), { label: 'Pick a different session', detail: `Up next: ${D.PLAN_DAYS.filter((d) => !d.done && !d.next).map((d) => d.name).join(', ')}` }]} />,
     };
   } else if (open === 'weighin') {
     sheetNode = {
@@ -96,7 +97,7 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
       children: (
         <View>
           <T role="body" tone="muted" style={styles.sheetLine}>Sample lines: the note's own lines are written when the plan is rebuilt.</T>
-          <T role="body" style={styles.sheetLine}>Training days stay at 4 a week.</T>
+          <T role="body" style={styles.sheetLine}>{`Training days stay at ${W.WEEK.perWeek} a week.`}</T>
           <T role="body" style={styles.sheetLine}>Two exercises were swapped for what you have at your gym.</T>
           <View style={{ marginTop: 14 }}><PrimaryButton label="Got it" /></View>
         </View>
@@ -152,7 +153,7 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
           detail={neutral ? undefined : 'Not logged today'}
           trailing={<TextAction label="Log weight" onPress={() => setOpen('weighin')} />}
         />
-        <RowLink inPanel leadingIcon="nutrition" label="Nutrition" detail="3,802 kcal remaining" trailing={<TextAction label="Log food" />} />
+        <RowLink inPanel leadingIcon="nutrition" label="Nutrition" detail={W.REMAINING_TEXT} trailing={<TextAction label="Log food" />} />
       </Panel>
     </View>
   );
@@ -160,14 +161,14 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
   const week = state === 'empty' ? null : (
     <>
       <View style={{ marginTop: 22 }}><SectionHead title="Your week" linkLabel="View progress" onLinkPress={go ? () => go('Progress') : undefined} /></View>
-      <Stats top={8} items={[{ value: '1 of 4', label: 'Workouts done', ring: [1, 4] }, ...(neutral ? [] : [{ value: '1 of 3', label: 'Weigh-ins logged', ring: [1, 3] }])]} />
+      <Stats top={8} items={[{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts done', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, ...(neutral ? [] : [{ value: `${W.WEIGH_INS_THIS_WEEK.logged} of ${W.WEIGH_INS_THIS_WEEK.of}`, label: 'Weigh-ins logged', ring: [W.WEIGH_INS_THIS_WEEK.logged, W.WEIGH_INS_THIS_WEEK.of] }])]} />
       <View style={styles.rule} />
       <SectionHead title="Coaching" linkLabel={neutral ? undefined : 'Training block on track'} />
-      <RowLink first label="Latest review" detail="16 Nov" onPress={go ? () => go('Coach') : undefined} />
-      <RowLink label="Next check-in" detail="In 5 days" />
+      <RowLink first label="Latest review" detail={W.LAST_REVIEW_TEXT} onPress={go ? () => go('Coach') : undefined} />
+      <RowLink label="Next check-in" detail={W.CHECKIN.inDays} />
       <View style={styles.rule} />
-      <Eyebrow>Last workout {'·'} Yesterday</Eyebrow>
-      <RowLink first label={D.WORKOUT_LAST} detail="50 min · 20 sets · 17,192 kg lifted" onPress={go ? () => go('WorkoutSummary') : undefined} />
+      <Eyebrow>{joinSep('Last workout', 'Yesterday')}</Eyebrow>
+      <RowLink first label={D.WORKOUT_LAST} detail={joinSep(`${W.LAST_WORKOUT.min} min`, `${W.LAST_WORKOUT.sets} sets`, `${formatCount(W.LAST_WORKOUT.loadKg)} kg lifted`)} onPress={go ? () => go('WorkoutSummary') : undefined} />
     </>
   );
 

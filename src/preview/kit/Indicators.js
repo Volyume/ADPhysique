@@ -68,11 +68,17 @@ export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
   );
 }
 
-/** Ink count badge (S14): shown only when there is something new; never amber, 99+ cap. */
+/**
+ * Ink count badge (S14): shown only when there is something new; never amber, 99+ cap.
+ * Fixed chrome: its digit keeps the 1.15 numeral cap because it sits in an 18 px circle on the
+ * Community icon and has no visible label to be smaller than (its name is the accessibility label,
+ * "Community, 3 new"). It is the one tabular text that does not honour the reading cap, and
+ * sampleWorld.test.js names it as the single exemption (testID "count-badge").
+ */
 export function CountBadge({ count }) {
   if (!count || count < 1) return null;
   return (
-    <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={styles.badge} testID="count-badge" accessibilityElementsHidden importantForAccessibility="no">
       <T role="detailSmall" tone="onInk" maxFontSizeMultiplier={pv.cap.numeral} style={styles.badgeText}>{count > 99 ? '99+' : String(count)}</T>
     </View>
   );

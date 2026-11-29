@@ -1,7 +1,8 @@
 /**
  * Pins piece 2b (LOC-767): every 2b row of the stage 2 coverage checklist is
  * drawn by a frame (and every state the row asks for), every frame mounts,
- * every frame says its figures are sample data, the voice rules hold on the
+ * no frame draws the words "Sample data" itself (the render harness draws the one
+ * strip outside the phone screen, LOC-768 item 4), the voice rules hold on the
  * drawn text (no em dash, no price or upgrade wording: the product is fully
  * free), and the four journeys are real step sequences whose taps lead to the
  * next step. Navigators are not mounted (see previewShell.test.js); a stub
@@ -47,11 +48,12 @@ describe('frames', () => {
     expect(gaps).toEqual([]);
   });
 
-  test.each(frames.map((f) => [f.id, f]))('%s mounts, labels its figures as sample data and keeps the voice rules', (id, f) => {
+  test.each(frames.map((f) => [f.id, f]))('%s mounts, draws no "Sample data" label inside the screen and keeps the voice rules', (id, f) => {
     const r = render(<FrameShell frame={f} />);
     const t = textOf(r);
     expect(t.length).toBeGreaterThan(20);
-    if (!f.sampleFree) expect(t).toContain('Sample data');
+    expect(t).not.toMatch(/Sample data/i);
+    expect(typeof !!f.sampleFree).toBe('boolean');
     expect(t).not.toMatch(/—/);
     expect(t).not.toMatch(/\b(upgrade|subscribe|subscription|free trial|per month|per year|paywall)\b|£\s?\d|\$\s?\d/i);
     if (f.tab) expect(r.root.findAll((n) => n.props && n.props.testID === 'tab-bar').length).toBeGreaterThan(0);

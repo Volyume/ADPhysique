@@ -22,7 +22,7 @@ const SOURCES = [
 
 export function Import({ navigation }) {
   return (
-    <Page header={<BackHeader title="Import history" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Import history" navigation={navigation} />}>
       <T role="body" tone="muted">Import a workout-history CSV from Hevy or Strong. Sessions, sets, weights and reps all come across; unmatched exercises are created in your library so nothing is lost.</T>
       {SOURCES.map(([name, text]) => (
         <Panel key={name} style={styles.source}>
@@ -42,7 +42,7 @@ export function DebugLog({ navigation }) {
   const [filter, setFilter] = useState('all');
   const empty = filter === 'all' ? 'No entries.' : `No ${filter} entries.`;
   return (
-    <Page header={<BackHeader title="Debug logs" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Debug logs" navigation={navigation} />}>
       <ChoiceChips groupLabel="Level" value={filter} onChange={setFilter} options={['all', 'error', 'warn', 'info'].map((l) => [l, `${l} · 0`, `${l}, 0`])} />
       <View style={styles.actions}>
         <View style={styles.action}><SecondaryButton label="Share" accessibilityHint="Share logs" /></View>
@@ -59,7 +59,7 @@ export function DebugLog({ navigation }) {
 
 export function PrivacyPolicy({ navigation }) {
   return (
-    <Page header={<BackHeader title="Privacy policy" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Privacy policy" navigation={navigation} />}>
       <T role="detail" tone="muted">{`Last updated ${LAST_UPDATED}`}</T>
       {POLICY.map(([title, paras]) => (
         <View key={title} style={styles.section}>

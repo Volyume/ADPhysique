@@ -23,7 +23,7 @@ export default function Privacy({ navigation, route }) {
   const [dialog, setDialog] = useState(route?.params?.dialog || null);
   return (
     <View style={styles.fill}>
-      <Page header={<BackHeader title="Privacy" navigation={navigation} sample={false} />}>
+      <Page header={<BackHeader title="Privacy" navigation={navigation} />}>
         <Panel>
           <SwitchRow first label="Share scanned labels with Open Food Facts" sub="Only if switched on: sends the label photo and nutrition details you confirm, so future scans can match it." value={labels} onChange={setLabels} />
           <SwitchRow label="Share usage data" sub="Helps us see which features get used and where the app is slow. Never your training, food, or body data. Turn it off any time." value={usage} onChange={setUsage} />

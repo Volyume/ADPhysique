@@ -5,8 +5,11 @@
  * the paper-render harness's own Community mocks (scripts/paper-render:
  * screenPlan.js params, paper-render.test.js challenge mock) are the only
  * people, places and groups. Privacy and safety copy is drawn exactly as
- * today's screens state it; no default is changed.
+ * today's screens state it; no default is changed. Since LOC-768 round 2 (item 1) the persona,
+ * its session and the challenge dates are read from the one sample world (`../../sampleWorld.js`).
  */
+import * as W from '../../sampleWorld';
+import { joinSep } from '../../kit/format';
 
 // ---------------------------------------------------------------------------
 // People, places, groups. Handles: the harness's challenge board mock
@@ -15,7 +18,7 @@
 // The persona: seedPersona.js seedClientState (handle alexlifts, display_name
 // Alex, following_count 2, follower_count 1).
 // ---------------------------------------------------------------------------
-export const ME = { handle: 'alexlifts', name: 'Alex' };
+export const ME = { handle: W.PERSON.handle, name: W.PERSON.name };
 export const OTHER = { handle: 'iron_mara' };
 export const GYM = 'Ironworks Gym, Leeds';
 export const GROUP = 'Leeds lifters';
@@ -29,7 +32,7 @@ export const HUB = {
   challengeHeader: 'Challenge',
   // Render text: "Summer Strength Challenge / Your score: 64 of 100 · 40 days left".
   challengeTitle: 'Summer Strength Challenge',
-  challengeLine: 'Your score: 64 of 100 · 40 days left',
+  challengeLine: joinSep('Your score: 64 of 100', `${W.CHALLENGE.daysLeft} days left`),
   scope: 'Following',
   scopeEveryone: 'Everyone',
   sort: 'Newest first',
@@ -74,7 +77,7 @@ export const GLYPHS = {
 
 // Today's "people you follow trained today" row (homeFriendsRow.js
 // friendsTrainedTodayLine). N = 2: the persona follows two people.
-export const PRESENCE = { line: '2 people you follow trained today' };
+export const PRESENCE = { line: `${W.SOCIAL.trainedToday} people you follow trained today` };
 
 // ---------------------------------------------------------------------------
 // Privacy receipt (components/community/PrivacyReceipt.js)
@@ -304,10 +307,10 @@ export const CHAT = {
 export const COMPOSE = {
   title: 'Post to Community',
   previewHeader: 'Preview',
-  // PostRow preview of the persona's Lower A session (013 render).
-  session: 'Lower A',
+  // PostRow preview of the persona's last session (013 render shape: name, tag, minutes, sets, load, PRs).
+  session: W.LAST_WORKOUT.name,
   sessionTag: 'PR',
-  sessionLine: { minutes: 57, sets: 12, loadKg: 3965, prs: 3 },
+  sessionLine: { minutes: W.LAST_WORKOUT.min, sets: W.LAST_WORKOUT.sets, loadKg: W.LAST_WORKOUT.loadKg, prs: W.LAST_WORKOUT.prs },
   when: 'Today',
   captionHeader: 'Caption',
   captionPlaceholder: 'Say something about the training, if you want to.',
@@ -468,7 +471,7 @@ export const RULES = {
 // ---------------------------------------------------------------------------
 export const CHALLENGE = {
   title: 'Summer Strength Challenge',
-  where: 'Ironworks Gym, Leeds · 5 Oct to 29 Nov',
+  where: joinSep('Ironworks Gym, Leeds', W.CHALLENGE.range),
   scoreHeader: 'How you score',
   core: [['Train to your plan', 40], ['Hit your week', 15], ['Get stronger', 15], ['Be part of it', 10]],
   coaching: [['Weekly check-in (with coaching)', 10], ['Food logging (with coaching)', 6], ['Weekly weigh-in (with coaching)', 4]],
@@ -478,7 +481,7 @@ export const CHALLENGE = {
   terms: 'Read the full terms',
   appearHeader: 'How you appear on the board',
   modes: ['My name', 'My handle'],
-  nameValue: 'Alex',
+  nameValue: W.PERSON.name,
   adult: 'I am 18 or over',
   consent: 'To score you, the challenge reads your training, your check-ins and Community posts, whether you logged food, whether you weighed in, and whether calm mode is on, so it never asks you to log food or weigh in at those times. It never reads what you ate or what you weigh. If you are in the top 10, your name and score are shown to other entrants. If you win, your name and county are published, and you can object. You can leave the challenge at any time.',
   freeForLife: 'Completing a challenge with a final score of 50 or more earns free for life.',
@@ -486,7 +489,7 @@ export const CHALLENGE = {
   notNow: 'Not now',
   // ChallengeScreen
   screenTitle: 'Challenge',
-  daysLeft: '40 days left',
+  daysLeft: `${W.CHALLENGE.daysLeft} days left`,
   total: '64',
   outOf: 'out of 100',
   draw: ['You are in the second draw.', '16 more points for the main draw.'],
@@ -505,7 +508,7 @@ export const CHALLENGE = {
     ['Weekly weigh-in', '2 of 8 weeks weighed in', '1 of 4'],
   ],
   boardHeader: 'Top 8',
-  board: [['iron_mara', 91], ['liftwithsam', 86], ['dev_squats', 79], ['alexlifts', 64], ['hannah_h', 61], ['bigtom88', 57], ['pushpull_pri', 52], ['gymrat_jo', 48]],
+  board: [['iron_mara', 91], ['liftwithsam', 86], ['dev_squats', 79], [W.PERSON.handle, 64], ['hannah_h', 61], ['bigtom88', 57], ['pushpull_pri', 52], ['gymrat_jo', 48]],
   counts: '3 members have reached 80 points, and 9 have reached 50.',
   termsRow: 'Terms and prizes',
   leave: 'Leave the challenge',

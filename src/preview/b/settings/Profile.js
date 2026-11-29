@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Page, Panel, T, pv } from '../../kit';
 import { BackHeader, ChoiceBlock, ChoiceChips, ValueBox, Note } from './common';
+import { PERSON, AGE } from '../../sampleWorld';
 
 const SAVED_ACCOUNT = 'Saved to your Volyume account so it comes back if you change phone. No other Volyume user can see it.';
 
@@ -19,26 +20,26 @@ export default function Profile({ navigation }) {
     <Page header={<BackHeader title="Profile" navigation={navigation} />}>
       <Panel>
         <View style={styles.pic} accessible accessibilityLabel="Profile picture, Add a photo or a Volyume avatar">
-          <View style={styles.avatar}><T role="section">A</T></View>
+          <View style={styles.avatar}><T role="section">{PERSON.name.slice(0, 1)}</T></View>
           <View style={styles.picCopy}>
             <T role="label">Profile picture</T>
             <T role="detail" tone="muted">Add a photo or a Volyume avatar</T>
           </View>
         </View>
-        <View style={styles.name}><ValueBox value="Alex" label="Name" /></View>
+        <View style={styles.name}><ValueBox value={PERSON.name} label="Name" /></View>
         <ChoiceBlock title="Biological sex" sub="Used for calorie floors and nutrition targets. Changes apply on your next weekly check-in.">
           <ChoiceChips groupLabel="Biological sex" value={sex} onChange={setSex} options={[['male', 'Male'], ['female', 'Female']]} />
           <Note style={styles.tight}>{SAVED_ACCOUNT}</Note>
         </ChoiceBlock>
         <ChoiceBlock title="Height" sub="Used for calorie floors and nutrition targets.">
           <View style={styles.pair}>
-            <ValueBox value="5" suffix="ft" flex />
-            <ValueBox value="11" suffix="in" flex />
+            <ValueBox value={String(PERSON.heightFt)} suffix="ft" flex />
+            <ValueBox value={String(PERSON.heightIn)} suffix="in" flex />
           </View>
           <Note style={styles.tight}>{SAVED_ACCOUNT}</Note>
         </ChoiceBlock>
         <ChoiceBlock title="Age" sub="Enter your age. Used for calorie floors and nutrition targets.">
-          <ValueBox value="31" />
+          <ValueBox value={String(AGE)} />
           <Note style={styles.tight}>Saved to your account as a date of birth worked out from your age, so it comes back if you change phone. No other Volyume user can see it.</Note>
         </ChoiceBlock>
         <ChoiceBlock title="Diet preference" sub="Filters the meals Volyume suggests.">

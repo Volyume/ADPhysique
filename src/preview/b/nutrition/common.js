@@ -20,8 +20,8 @@ export function LeftChevron({ size = 22, color = pv.color.ink }) {
 
 const useSide = () => pv.space.pageSide(useWindowDimensions().width);
 
-/** Back control row plus the page title. "Sample data" sits on the control row so the title keeps the full width. */
-export function BackHeader({ title, navigation, sample = true, backLabel = 'Back' }) {
+/** Back control row plus the page title. */
+export function BackHeader({ title, navigation, backLabel = 'Back' }) {
   const side = useSide();
   return (
     <View style={[styles.head, { paddingHorizontal: side }]}>
@@ -29,7 +29,6 @@ export function BackHeader({ title, navigation, sample = true, backLabel = 'Back
         <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={() => navigation.goBack()} style={styles.back} hitSlop={pv.hit.slop(pv.hit.min)}>
           <LeftChevron size={22} />
         </Pressable>
-        {sample ? <T role="link" tone="muted">Sample data</T> : null}
       </View>
       <T role="pageTitle" accessibilityRole="header" style={styles.headTitle}>{title}</T>
     </View>
@@ -37,7 +36,7 @@ export function BackHeader({ title, navigation, sample = true, backLabel = 'Back
 }
 
 /** Modal-style header: title left, Close right (the food search, scan and list screens open as modals today). */
-export function ModalBar({ title, navigation, sample = true, closeLabel = 'Close' }) {
+export function ModalBar({ title, navigation, closeLabel = 'Close' }) {
   const side = useSide();
   return (
     <View style={[styles.head, { paddingHorizontal: side }]}>
@@ -47,7 +46,6 @@ export function ModalBar({ title, navigation, sample = true, closeLabel = 'Close
           <Icon name="close" size={22} />
         </Pressable>
       </View>
-      {sample ? <T role="link" tone="muted">Sample data</T> : null}
     </View>
   );
 }

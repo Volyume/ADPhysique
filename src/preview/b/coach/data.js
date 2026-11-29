@@ -2,9 +2,14 @@
  * Sample copy and figures for the Coach lane (LOC-767). Nothing here is
  * computed: each block is the current app's own text for the seeded persona
  * "Alex" (paper-render 412 wide), copied word for word, with its source named.
+ * Since LOC-768 round 2 (item 1) every figure and date is read from the one sample
+ * world (`../../sampleWorld.js`); only the app's own words are typed here.
  * Safety, engine and privacy copy (floors, gates, Beat UK, consent) is drawn
  * exactly as today's code states it; no number below is new.
  */
+
+import { formatCount, formatSigned, joinSep } from '../../kit/format';
+import * as W from '../../sampleWorld';
 
 // YouScreen.js (Coach home). The status block is the approved design's own copy
 // (Approved-Coach.png, volyume_tabs_reviewed.html): the current Coach tab has no
@@ -12,10 +17,10 @@
 export const STATUS = {
   eyebrow: 'Current training status',
   title: 'Training on track',
-  sub: 'Latest weekly review · 16 Nov',
+  sub: joinSep('Latest weekly review', W.LAST_REVIEW_TEXT),
   action: 'View coaching review',
 };
-export const CHECKIN_DEFAULT_DETAIL = 'Due in 5 days';
+export const CHECKIN_DEFAULT_DETAIL = W.CHECKIN.dueIn;
 
 // YouScreen.js: card titles of buildPendingCoachCopy and the constants above it.
 export const CHECKIN_OPEN_TITLE = 'Check-in is open';
@@ -31,14 +36,14 @@ export const YOUR_WEEK_SUB = "Your training, eating, weigh-ins and your coach's 
 
 // CoachProgress.js rows, persona text from the YouScreen render.
 export const PILLARS = [
-  { key: 'training', label: 'Training', state: 'Strength up on 8 of 8 exercises done more than once in the last 30 days', evidence: 'Conventional Deadlift 140 kg for 5 reps, a new personal best.', route: 'LiftProgress' },
-  { key: 'body', label: 'Body', state: 'Holding steady over the last 2 weeks', evidence: 'Trend 82.4 kg, +0.09 kg a week over the last 2 weeks', route: 'BodyMetrics' },
-  { key: 'photos', label: 'Progress photos', state: 'No photos yet', evidence: 'Your photo comparison starts with your first set of progress photos.', route: 'ProgressPhotos' },
-  { key: 'recovery', label: 'Recovery', state: '3 muscles still recovering and 1 nearly recovered', evidence: 'Quads will be the last to recover, estimated ready by tomorrow.', route: 'Recovery' },
+  { key: 'training', label: 'Training', state: `Strength up on ${W.STRENGTH_TEXT} exercises done more than once in the last 30 days`, evidence: `${W.RECENT_BEST.name} ${W.RECENT_BEST.bestText}, a new personal best.`, route: 'LiftProgress' },
+  { key: 'body', label: 'Body', state: 'Holding steady over the last 2 weeks', evidence: `Trend ${W.TREND_TEXT}, ${W.signedKg(W.TREND_PER_WEEK)} a week over the last 2 weeks`, route: 'BodyMetrics' },
+  { key: 'photos', label: 'Progress photos', state: 'Visible change', evidence: `Looks fuller across your last ${W.PHOTO_SETS.length} sets of photos (high confidence).`, route: 'ProgressPhotos' },
+  { key: 'recovery', label: 'Recovery', state: `${W.RECOVERING} muscles still recovering${W.NEARLY_RECOVERED ? ` and ${W.NEARLY_RECOVERED} nearly recovered` : ''}`, evidence: `${W.LAST_TO_RECOVER} will be the last to recover, estimated ready by tomorrow.`, route: 'Recovery' },
 ];
 
 // YouScreen.js: setup rows and safety rows.
-export const GOAL_SUB = 'Build muscle (lean gain) · 4 days a week';
+export const GOAL_SUB = joinSep(W.GOAL, `${W.WEEK.perWeek} days a week`);
 export const TARGETS_SUB = 'Your daily calories, protein, carbs and fat, and why they are set where they are.';
 export const GOAL_LOCK_SUB = 'Set the conservative limit for cutting goals.';
 export const WELLBEING_SUB = 'Update the questions behind your safety checks.';
@@ -56,22 +61,22 @@ export const SETUP_COPY = {
 
 // WeeklyCheckInScreen.js and its render (the quick check-in).
 export const CHECKIN = {
-  week: 'Mon 14 Sep – Sun 20 Sep',
+  week: W.LAST_WEEK_TEXT,
   scanTitle: 'Add a progress scan first?',
   scanBody: 'A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing.',
   heading: 'Quick check-in',
   sub: 'Volyume has filled in your week from what you have logged. Confirm energy and recovery, then submit.',
   summary: [
     ['Training', 'a lighter week than planned or last week'],
-    ['Weight', '7 days logged - trend 82.3 kg'],
+    ['Weight', joinSep(`${W.CHECKIN_FORM.weighDays} days logged`, `trend ${W.TREND_TEXT}`)],
   ],
-  provenance: 'From your logged sessions: 2 of 4, from your diary: 1 of 7 days logged',
+  provenance: `From your logged sessions: ${W.CHECKIN_FORM.sessions} of ${W.CHECKIN_FORM.planned}, from your diary: ${W.CHECKIN_FORM.diaryDays} of 7 days logged`,
   energyLabel: 'Energy and motivation this week',
   energy: [[1, 'Low'], [2, 'Below normal'], [3, 'Normal'], [4, 'Good'], [5, 'High']],
   sorenessLabel: 'Overall muscle soreness this week',
   soreness: [[1, 'None'], [2, 'Mild'], [3, 'Moderate'], [4, 'High'], [5, 'Very high']],
   eatLabel: 'Did you mostly eat to your target this week?',
-  eatHint: 'Your diary has 1 of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.',
+  eatHint: `Your diary has ${W.CHECKIN_FORM.diaryDays} of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.`,
   eat: [['yes', 'Yes'], ['no', 'No'], ['untracked', "Didn't track"]],
   cta: "See this week's coaching",
   hintScales: 'Rate your energy and soreness to continue.',
@@ -86,29 +91,29 @@ export const CHECKIN = {
 // CoachOutputScreen.js render (CoachOutputScreen).
 export const DECISION = {
   tip: 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.',
-  week: 'Week 1 · Maintenance · 7 Sep to 13 Sep 2026',
+  week: joinSep('Week 1', 'Maintenance', W.LAST_WEEK_TO_YEAR),
   trainingTitle: 'Training next week',
   change: 'Add 1 set to each muscle group',
   changeWhy: 'Your recovery is solid, so there is room for a small step up in volume.',
   planned: "These are next week's planned sets. Each session can still adjust them on the day.",
   summary: 'Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.',
-  applyNote: 'A change starts from the moment you tap Apply. Your coach looks at this again at your Thursday check-in.',
-  confidence: 'Confidence: high. Based on 7 morning weigh-ins and your check-in.',
+  applyNote: `A change starts from the moment you tap Apply. Your coach looks at this again at your ${W.CHECKIN.weekday} check-in.`,
+  confidence: `Confidence: high. Based on ${W.WEIGH_INS_LAST_WEEK} morning weigh-ins and your check-in.`,
   why: 'How this decision was made',
   nutritionTitle: 'Nutrition',
   nutritionChange: 'Calorie target stays the same',
   nutritionWhy: 'Nothing in your week calls for a change to your calories.',
   weekRows: [
-    ['Sessions', '3 of 4'],
+    ['Sessions', `${W.LAST_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`],
     ['Main lifts', 'Moving up'],
-    ['PRs', '9'],
-    ['Coaching trend', '+0.07 kg a week'],
-    ['Food logged', '1 of 7 days'],
+    ['PRs', String(W.PBS_LAST_WEEK)],
+    ['Coaching trend', `${W.signedKg(W.TREND_PER_WEEK)} a week`],
+    ['Food logged', `${W.DAYS_LOGGED_OF_7} of 7 days`],
     ['Energy', 'Good'],
     ['Soreness', 'Mild'],
     ['Sleep', '7.5 h a night'],
   ],
-  nextTitle: 'See you Thursday.',
+  nextTitle: `See you ${W.CHECKIN.weekday}.`,
   nextBody: 'Get your sessions in, and the check-in will show how they went.',
   ahead: [
     ["Plan next week's meals", "Built to next week's targets, with a shopping list.", 'MealPlan'],
@@ -122,19 +127,15 @@ export const DECISION = {
 // CoachReviewScreen.js render (Weekly volume review).
 export const REVIEW = {
   title: 'Weekly volume review',
-  date: '14 Sep - 20 Sep 2026',
-  stats: [['2', 'sessions'], ['30', 'total sets'], ['Back', 'most trained']],
+  date: `${W.weekText(W.LAST_WEEK, 'short')} ${W.YEAR}`,
+  stats: [[String(W.LAST_WEEK_TRAINING.sessions), 'sessions'], [String(W.LAST_WEEK_TRAINING.sets), 'total sets'], [W.MOST_TRAINED_LAST_WEEK, 'most trained']],
   statsTitle: 'Sessions this week',
   volumeTitle: 'Volume this week',
   volumeSub: 'How much training each muscle group received, and whether it falls within a helpful range for growth.',
-  muscles: [
-    ['Back', 9, 'Holds size, some growth'], ['Glutes', 6, 'Holds your size'], ['Quads', 6, 'Holds your size'],
-    ['Triceps', 6, 'Holds your size'], ['Front delts', 6, 'Holds your size'], ['Hamstrings', 5, 'Holds your size'],
-    ['Rear delts', 5, 'Holds your size'], ['Chest', 5, 'Holds your size'], ['Biceps', 5, 'Holds your size'],
-    ['Calves', 3, 'Holds your size'], ['Traps', 2, 'Holds your size'], ['Side delts', 2, 'Holds your size'],
-  ],
+  // Sets per muscle last week, most first (sums over the sessions in the sample world). The verdict words are the app's two used here.
+  muscles: W.LAST_WEEK_MUSCLES.map(([name, sets], i) => [name, sets, i === 0 ? 'Holds size, some growth' : 'Holds your size']),
   wellTitle: 'What went well',
-  wins: ['45-Degree Hip Extension - heavier weight this week', 'Conventional Deadlift - heavier weight this week', 'Barbell Back Squat - heavier weight this week'],
+  wins: W.EXERCISES.filter((e) => ['Machine chest press', 'Lateral raise', 'Triceps pushdown'].includes(e.name)).map((e) => joinSep(e.name, 'heavier weight this week')),
   winSub: 'Consistent small improvements are the foundation of long-term progress.',
   stoodTitle: 'What stood out',
   stood: 'Nothing to flag this week, your training is looking nicely balanced.',
@@ -143,11 +144,11 @@ export const REVIEW = {
 // WeeklyStoryScreen.js render.
 export const STORY = {
   title: 'Your week',
-  intro: 'The week of 14 Sep to 20 Sep 2026, in one place.',
+  intro: `The week of ${W.LAST_WEEK_TO_YEAR}, in one place.`,
   chapters: [
-    ['Training', 'You trained 2 of 4 planned sessions this week. You set 8 new PRs.'],
-    ['Eating', 'You logged food on 1 of the last 7 days, averaging 1625 kcal a day. That is not enough days to compare against your target yet.'],
-    ['Weighing in', '+0.06kg this week, on target for your goal.'],
+    ['Training', `You trained ${W.LAST_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek} planned sessions this week. You set ${W.PBS_LAST_WEEK} new PRs.`],
+    ['Eating', `You logged food on ${W.DAYS_LOGGED_OF_7} of the last 7 days, averaging ${W.LOGGED_AVERAGE} kcal a day. That is not enough days to compare against your target yet.`],
+    ['Weighing in', `${formatSigned(W.TREND_WEEK_CHANGE, 2)}kg this week, on target for your goal.`],
     ["This week's decision", 'From your last coaching decision: Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.'],
   ],
 };
@@ -156,7 +157,7 @@ export const STORY = {
 export const HELD = {
   title: 'Coaching history',
   intro: 'Every weekly coaching decision, what changed, what stayed the same, and why.',
-  week: 'Week of 7 Sep 2026',
+  week: W.LAST_WEEK_OF,
   label: 'More work added this week',
   detail: 'Your recovery is solid, so there is room for a small step up in volume.',
   footer: '1 decision across 1 week',
@@ -170,7 +171,7 @@ export const GOAL = {
   focusSub: 'Drives your calorie and protein targets.',
   focus: 'Build muscle (lean gain)',
   setupLabel: 'Training setup',
-  setupSub: '4 days a week, 60 minutes a session. Your category, training style, experience, days, equipment and recovery are set on the Train tab.',
+  setupSub: `${W.WEEK.perWeek} days a week, ${W.SESSION_MINUTES} minutes a session. Your category, training style, experience, days, equipment and recovery are set on the Train tab.`,
   adjust: 'Adjust training plan',
   proteinLabel: 'Protein target',
   proteinSub: 'How much protein your daily targets include. Optimised works for most people.',
@@ -180,10 +181,14 @@ export const GOAL = {
     ['advanced', 'Advanced', '2.5–3.2 g/kg', 'Upper end for competitive athletes and harder cuts.'],
   ],
   suggested: 'Suggested',
-  weightNote: 'Targets use your last logged weight, 82.4 kg. Log a new weigh-in on Today.',
-  changeNote: 'Changing your goals updates your plan targets immediately. Your coach adjusts at your next check-in on Thursday.',
+  weightNote: `Targets use your last logged weight, ${W.load(W.LAST_WEIGH_IN.kg)}. Log a new weigh-in on Today.`,
+  changeNote: `Changing your goals updates your plan targets immediately. Your coach adjusts at your next check-in on ${W.CHECKIN.weekday}.`,
   save: 'Review and save',
 };
+
+// The targets after a change to Maintain: carbs down 28 g and fat down 5 g (the render's own changes), kcal from 4P + 4C + 9F.
+const NEXT = { c: W.TARGETS.c - 28, f: W.TARGETS.f - 5 };
+const NEXT_KCAL = W.TARGETS.p * 4 + NEXT.c * 4 + NEXT.f * 9;
 
 // GoalChangeSummaryScreen.js render. The render prints the raw value
 // "maintenance" for the new phase; the picture uses the app's own label for it (coachingGoals.js).
@@ -198,11 +203,15 @@ export const CHANGE = {
   phaseReason: 'Your nutrition targets adjust to match the new phase.',
   nutritionLabel: 'Nutrition',
   kcalTitle: 'Daily calories',
-  kcalPrev: '2,650 kcal',
-  kcalNext: '2,500 kcal',
-  kcalReason: 'Calories shift down by 150 kcal/day to match your new phase.',
+  kcalPrev: `${formatCount(W.TARGETS.kcal)} kcal`,
+  kcalNext: `${formatCount(NEXT_KCAL)} kcal`,
+  kcalReason: `Calories shift down by ${W.TARGETS.kcal - NEXT_KCAL} kcal/day to match your new phase.`,
   macrosTitle: 'Daily macros',
-  macros: [['Protein', '170g', null, null], ['Carbs', '313g', '285g', '(-28g)'], ['Fat', '80g', '75g', '(-5g)']],
+  macros: [
+    ['Protein', `${W.TARGETS.p}g`, null, null],
+    ['Carbs', `${W.TARGETS.c}g`, `${NEXT.c}g`, `(${formatSigned(NEXT.c - W.TARGETS.c, 0)}g)`],
+    ['Fat', `${W.TARGETS.f}g`, `${NEXT.f}g`, `(${formatSigned(NEXT.f - W.TARGETS.f, 0)}g)`],
+  ],
   nextLabel: 'What happens next',
   next: [
     'Your training plan stays as it is. Your goal and phase do not change it. To change your training, use Adjust training plan on the Train tab.',
@@ -262,7 +271,7 @@ export const METHOD = {
 
 // ProOnboardingScreen.js, coaching mode, render ProOnboardingScreen-coaching (the Training focus step).
 export const SETUP = {
-  step: 'Step 4 of 5 - Training focus',
+  step: joinSep('Step 4 of 5', 'Training focus'),
   title: 'Set your training focus',
   sub: 'Your goal sets the calorie direction, training bias and nutrition target.',
   sets: 'This step sets',
@@ -288,6 +297,6 @@ export const SETUP = {
   bringSub: 'Pick one to three muscles you want to bring up. Not sure? Leave it blank for a balanced plan.',
   muscles: ['Chest', 'Upper Chest', 'Lats / Back Width', 'Back Thickness', 'Side Delts', 'Rear Delts', 'Front Delts', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Adductors', 'Calves', 'Core / Abs', 'Traps'],
   protein: 'Protein target',
-  proteinLine: 'Optimised - 2.2–3.0 g/kg. Set for you, tap to change.',
+  proteinLine: `${joinSep('Optimised', '2.2–3.0 g/kg')}. Set for you, tap to change.`,
   cont: 'Continue',
 };

@@ -55,7 +55,7 @@ const METHODS = [
 
 export function SignInMethods({ navigation }) {
   return (
-    <Page header={<BackHeader title="Sign-in methods" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Sign-in methods" navigation={navigation} />}>
       <GroupHead>Ways to sign in</GroupHead>
       <Panel>
         {METHODS.map(([key, label, sub], i) => (
@@ -68,7 +68,7 @@ export function SignInMethods({ navigation }) {
 
 export function SetNewPassword({ navigation }) {
   return (
-    <Page header={<BackHeader title="Set a new password" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Set a new password" navigation={navigation} />}>
       <T role="body" tone="muted">Choose a password for your email sign-in. If you usually sign in with Apple or Google, this adds email as another way in.</T>
       <Gap n={8} />
       <ValueBox label="New password" placeholder="" value="" />

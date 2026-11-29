@@ -8,7 +8,8 @@
  * behaviour only.
  */
 import * as D from './data';
-import { formatCount } from '../kit';
+import { formatCount, formatSet, joinSep } from '../kit';
+import * as W from '../sampleWorld';
 import { LineChart } from './ProgressScreens';
 
 const L = D.load;
@@ -21,8 +22,8 @@ const SCREENS = {
     blocks: [
       { t: 'eyebrow', text: 'Active programme' },
       { t: 'subject', text: D.PROGRAMME_LONG_A, siblings: D.PROGRAMMES, lines: 8 },
-      { t: 'sub', text: `Week ${D.WEEK.n} of ${D.WEEK.of} · ${D.WEEK.perWeek} workouts per week` },
-      { t: 'segbar', total: 8, done: 2, top: 10 },
+      { t: 'sub', text: joinSep(W.WEEK_LABEL, `${D.WEEK.perWeek} workouts per week`) },
+      { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1, top: 10 },
       { t: 'section', title: 'Workouts' },
       { t: 'rows', rows: D.PLAN_DAYS.map((d) => row(d.name, d.detail, 'RoutineDetail')) },
       { t: 'primary', label: 'Start workout', icon: 'play', to: 'ActiveWorkout' },
@@ -33,7 +34,7 @@ const SCREENS = {
   RoutineDetail: () => ({
     title: D.WORKOUT_NEXT, back: 'Plan', tab: 'Train',
     blocks: [
-      { t: 'sub', text: '7 exercises · about 50 min' },
+      { t: 'sub', text: joinSep(`${W.EXERCISE_COUNT} exercises`, 'about 50 min') },
       { t: 'rows', rows: D.EXERCISES.map((e) => row(e.name, `${e.sets} sets · ${e.target} reps`, undefined, { action: 'Swap', actionIcon: null })) },
       { t: 'primary', label: 'Start workout', icon: 'play', to: 'ActiveWorkout' },
       { t: 'secondary', label: 'Edit workout', to: 'RoutineEditor' },
@@ -43,7 +44,7 @@ const SCREENS = {
     title: D.WORKOUT_NEXT, back: 'Plan', tab: 'Train',
     sheet: { title: 'Swap Machine chest press', rows: [row('Just this session', 'Your plan stays as it is.'), row('From now on', 'Writes the change into your plan.')] },
     blocks: [
-      { t: 'sub', text: '7 exercises · about 50 min' },
+      { t: 'sub', text: joinSep(`${W.EXERCISE_COUNT} exercises`, 'about 50 min') },
       { t: 'rows', rows: D.EXERCISES.map((e) => row(e.name, `${e.sets} sets · ${e.target} reps`, undefined, { action: 'Swap', actionIcon: null })) },
     ],
   }),
@@ -60,18 +61,18 @@ const SCREENS = {
     title: 'Incline dumbbell press', back: 'Back', tab: 'Train',
     blocks: [
       { t: 'eyebrow', text: 'Best set' },
-      { t: 'title', text: L(34) + ' x 8', role: 'big' },
-      { t: 'sub', text: 'Estimated one-rep max 43 kg' },
-      { t: 'stats', items: [{ value: '34 kg x 8', label: 'Best set' }, { value: '12', label: 'Times logged' }] },
+      { t: 'title', text: W.INCLINE.bestText, role: 'big' },
+      { t: 'sub', text: `Estimated one-rep max ${L(W.INCLINE.oneRepMax)}` },
+      { t: 'stats', items: [{ value: W.INCLINE.bestText, label: 'Best set' }, { value: String(W.INCLINE.timesLogged), label: 'Times logged' }] },
       { t: 'section', title: 'History', link: 'Progress', to: 'ExerciseProgress' },
-      { t: 'rows', rows: [row('17 Nov', '32 kg x 9, 32 kg x 8, 32 kg x 8'), row('10 Nov', '32 kg x 8, 30 kg x 10, 30 kg x 9'), row('3 Nov', '30 kg x 10, 30 kg x 9, 30 kg x 8')] },
+      { t: 'rows', rows: W.INCLINE_HISTORY.map((h) => row(h.label, h.detail)) },
       { t: 'primary', label: 'Add to a workout' },
     ],
   }),
   ManualBuilder: () => ({
     title: 'Create your own', back: 'Train', tab: 'Train',
     blocks: [
-      { t: 'fields', rows: [{ label: 'Plan name', value: 'Upper Lower, my own' }, { label: 'Workouts per week', value: '4' }] },
+      { t: 'fields', rows: [{ label: 'Plan name', value: 'Upper Lower, my own' }, { label: 'Workouts per week', value: String(W.WEEK.perWeek) }] },
       { t: 'section', title: 'Workouts' },
       { t: 'rows', rows: [row('Upper A', '6 exercises'), row('Lower A', '5 exercises'), row('Upper B', '6 exercises'), row('Lower B', '5 exercises')] },
       { t: 'action', label: 'Add workout' },
@@ -92,7 +93,7 @@ const SCREENS = {
     title: 'Adjust training plan', back: 'Train', tab: 'Train',
     blocks: [
       { t: 'sub', text: 'Rebuild your plan from your goal, days, equipment and focus.' },
-      { t: 'fields', rows: [{ label: 'Goal', value: 'Lean gain' }, { label: 'Days per week', value: '4' }, { label: 'Equipment', value: 'Full gym' }, { label: 'Focus muscles', value: 'Chest, shoulders' }] },
+      { t: 'fields', rows: [{ label: 'Goal', value: 'Lean gain' }, { label: 'Days per week', value: String(W.WEEK.perWeek) }, { label: 'Equipment', value: 'Full gym' }, { label: 'Focus muscles', value: 'Chest, shoulders' }] },
       { t: 'secondary', label: 'Preview changes' },
       { t: 'primary', label: 'Update plan' },
     ],
@@ -102,7 +103,7 @@ const SCREENS = {
     blocks: [
       { t: 'eyebrow', text: 'Preview, nothing changed yet' },
       { t: 'title', text: 'What would change', top: 2 },
-      { t: 'rows', rows: [row('Days per week', 'Stays at 4'), row('Upper Chest & Arms', '7 exercises, 1 swapped'), row('Legs A', 'No change')] },
+      { t: 'rows', rows: [row('Days per week', `Stays at ${W.WEEK.perWeek}`), row(W.WORKOUT_NEXT, `${W.EXERCISE_COUNT} exercises, 1 swapped`), row('Legs A', 'No change')] },
       { t: 'note', title: 'Shortfall', text: 'Sample note: one session cannot reach the target sets with your equipment, so it runs with fewer.' },
       { t: 'primary', label: 'Apply this plan' },
       { t: 'secondary', label: 'Not now' },
@@ -113,18 +114,18 @@ const SCREENS = {
     blocks: [
       { t: 'eyebrow', text: 'Current block' },
       { t: 'subject', text: D.PROGRAMME_LONG_A, siblings: D.PROGRAMMES, lines: 3, role: 'section' },
-      { t: 'sub', text: 'Week 3 of 8' },
-      { t: 'segbar', total: 8, done: 2, top: 10 },
+      { t: 'sub', text: W.WEEK_LABEL },
+      { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1, top: 10 },
       { t: 'section', title: 'Past blocks' },
-      { t: 'rows', rows: [row('Block 2, Hypertrophy', '8 weeks · ended 20 Oct', 'BlockReflection'), row('Block 1, Foundation', '6 weeks · ended 8 Sep', 'BlockReflection')], top: 4 },
+      { t: 'rows', rows: W.BLOCKS.map((b) => row(b.title, b.detail, 'BlockReflection')), top: 4 },
       { t: 'primary', label: 'Start next block', top: 18 },
     ],
   }),
   BlockReflection: () => ({
     title: 'Block review', back: 'Training blocks', tab: 'Train',
     blocks: [
-      { t: 'eyebrow', text: 'Block 2, Hypertrophy' },
-      { t: 'stats', items: [{ value: '29 of 32', label: 'Workouts done' }, { value: '+12%', label: 'Total weight lifted' }] },
+      { t: 'eyebrow', text: W.BLOCKS[0].title },
+      { t: 'stats', items: [{ value: `${W.BLOCKS[0].workouts[0]} of ${W.BLOCKS[0].workouts[1]}`, label: 'Workouts done' }, { value: '+12%', label: 'Total weight lifted' }] },
       { t: 'section', title: 'What got stronger' },
       { t: 'rows', rows: D.LIFTS.slice(0, 3).map((l) => row(l.name, l.trend)), top: 4 },
       { t: 'primary', label: 'Choose next block' },
@@ -141,15 +142,15 @@ const SCREENS = {
   WorkoutHistory: () => ({
     title: 'All sessions', back: 'Train', tab: 'Train',
     blocks: [
-      { t: 'eyebrow', text: 'November' },
-      { t: 'rows', rows: [row(D.WORKOUT_LAST, 'Mon 23 Nov · 50 min · 20 sets', 'WorkoutSummary'), row('Legs A', 'Sat 21 Nov · 55 min · 18 sets'), row('Upper Chest & Arms', 'Thu 19 Nov · 52 min · 21 sets'), row('Shoulders & Arms B', 'Tue 17 Nov · 48 min · 19 sets')], top: 4 },
+      { t: 'eyebrow', text: W.THIS_MONTH },
+      { t: 'rows', rows: W.WORKOUTS.map((w, i) => row(w.name, W.workoutDetail(w), i === 0 ? 'WorkoutSummary' : undefined)), top: 4 },
     ],
   }),
   WorkoutHistoryClip: () => ({
     title: 'Back Width A', back: 'All sessions', tab: 'Train',
     dialog: { title: 'Delete this clip?', text: 'The video is removed from this phone. The set stays in your log.', actions: [{ label: 'Keep clip' }, { label: 'Delete clip', primary: true }] },
     blocks: [
-      { t: 'rows', rows: [row('Lat pulldown', '75 kg x 10', undefined, { action: 'Clip', actionIcon: 'camera' }), row('Seated row', '70 kg x 10')] },
+      { t: 'rows', rows: [row(W.LIFTS[2].name, W.LIFTS[2].bestText, undefined, { action: 'Clip', actionIcon: 'camera' }), row(W.LIFTS[3].name, W.LIFTS[3].bestText)] },
     ],
   }),
   BuildWorkout: () => ({
@@ -164,7 +165,7 @@ const SCREENS = {
   ShareCard: () => ({
     title: 'Share', back: 'Workout summary', tab: 'Train',
     blocks: [
-      { t: 'panel', rows: [{ label: D.WORKOUT_LAST, detail: '50 min · 20 sets · 17,192 kg lifted', icon: 'train' }] },
+      { t: 'panel', rows: [{ label: D.WORKOUT_LAST, detail: joinSep(`${W.LAST_WORKOUT.min} min`, `${W.LAST_WORKOUT.sets} sets`, `${formatCount(W.LAST_WORKOUT.loadKg)} kg lifted`), icon: 'train' }] },
       { t: 'detail', text: 'The card shows the workout only. It never shows your name, bodyweight, measurements or private notes.', top: 10 },
       { t: 'primary', label: 'Share card' },
       { t: 'secondary', label: 'Add a clip', icon: 'camera' },
@@ -188,7 +189,7 @@ const SCREENS = {
   HowYouTrain: () => ({
     title: 'Injuries & limitations', back: 'Train', tab: 'Train',
     blocks: [
-      { t: 'rows', rows: [row('Left shoulder', 'Temporary · until 20 Dec', 'HowYouTrainAdd'), row('Lower back', 'Part of my normal setup')], top: 4 },
+      { t: 'rows', rows: [row(W.LIMITATION.area, joinSep('Temporary', `until ${W.LIMITATION_UNTIL}`), 'HowYouTrainAdd'), row('Lower back', 'Part of my normal setup')], top: 4 },
       { t: 'note', title: 'Your plan', text: 'Your current plan matches your limitations.' },
       { t: 'action', label: 'Add something', to: 'HowYouTrainAdd' },
       { t: 'rows', rows: [row('Training considerations', undefined, 'TrainingConsiderations'), row('Avoided movements', '2 avoided', 'AvoidedMovements')] },
@@ -232,7 +233,7 @@ const SCREENS = {
   SettingsWorkout: () => ({
     title: 'Workout', back: 'Train', tab: 'Train',
     blocks: [
-      { t: 'fields', rows: [{ label: 'Session length', value: '60 min' }, { label: 'Default rest timer', value: '2 min' }] },
+      { t: 'fields', rows: [{ label: 'Session length', value: `${W.SESSION_MINUTES} min` }, { label: 'Default rest timer', value: '2 min' }] },
       { t: 'switches', rows: [{ label: 'Auto-start rest timer', on: true }, { label: 'Open the rest view after a set', on: false }, { label: 'Rest finished alert', on: true }, { label: 'Rest timer sounds', on: true }] },
     ],
   }),
@@ -242,10 +243,10 @@ const SCREENS = {
     blocks: [
       { t: 'eyebrow', text: D.WORKOUT_NEXT },
       { t: 'title', text: 'Nice work', role: 'subject' },
-      { t: 'stats', items: [{ value: '52 min', label: 'Time' }, { value: '21', label: 'Sets' }], top: 14 },
-      { t: 'stats', items: [{ value: `${formatCount(14120)} kg`, label: 'Total weight lifted' }, { value: '7', label: 'Exercises' }], top: 14 },
+      { t: 'stats', items: [{ value: `${W.SUMMARY_WORKOUT.min} min`, label: 'Time' }, { value: String(W.SUMMARY_WORKOUT.sets), label: 'Sets' }], top: 14 },
+      { t: 'stats', items: [{ value: `${formatCount(W.SUMMARY_WORKOUT.loadKg)} kg`, label: 'Total weight lifted' }, { value: String(W.EXERCISE_COUNT), label: 'Exercises' }], top: 14 },
       { t: 'section', title: 'Personal bests' },
-      { t: 'rows', rows: [row('Incline dumbbell press', 'New best: 34 kg x 8', 'ExerciseProgress')], top: 4 },
+      { t: 'rows', rows: [row(W.INCLINE.name, `New best: ${W.INCLINE.bestText}`, 'ExerciseProgress')], top: 4 },
       { t: 'primary', label: 'Share workout', top: 18, to: 'ShareCard' },
       { t: 'secondary', label: 'Post to Community' },
       { t: 'action', label: 'Done', icon: null },
@@ -256,7 +257,7 @@ const SCREENS = {
     title: 'Lifts', back: 'Progress', tab: 'Progress',
     blocks: [
       { t: 'eyebrow', text: 'Exercises where your best set improved in the last 30 days' },
-      { t: 'title', text: '9 of 18', role: 'big', top: 4 },
+      { t: 'title', text: W.STRENGTH_TEXT, role: 'big', top: 4 },
       { t: 'section', title: 'Getting stronger' },
       { t: 'rows', rows: D.LIFTS.map((l) => row(l.name, `${l.best} · ${l.trend}`, 'ExerciseProgress')), top: 4 },
     ],
@@ -266,45 +267,45 @@ const SCREENS = {
     blocks: [
       { t: 'eyebrow', text: 'Strength level' },
       { t: 'title', text: 'Intermediate', role: 'section' },
-      { t: 'stats', items: [{ value: '34 kg x 8', label: 'Best set' }, { value: '43 kg', label: 'Estimated one-rep max' }] },
+      { t: 'stats', items: [{ value: W.INCLINE.bestText, label: 'Best set' }, { value: L(W.INCLINE.oneRepMax), label: 'Estimated one-rep max' }] },
       { t: 'section', title: 'Estimated one-rep max' },
       { t: 'custom', node: <LineChart /> },
       { t: 'segbar', total: 4, done: 3, current: false, top: 12 },
-      { t: 'detail', text: '4 weeks · 12 weeks · 6 months · All', top: 6 },
+      { t: 'detail', text: joinSep('4 weeks', '12 weeks', '6 months', 'All'), top: 6 },
       { t: 'section', title: 'Recent sets' },
-      { t: 'rows', rows: [row('17 Nov', '32 kg x 9'), row('10 Nov', '32 kg x 8'), row('3 Nov', '30 kg x 10')], top: 4 },
+      { t: 'rows', rows: W.INCLINE_HISTORY.map((h) => row(h.label, formatSet(h.sets[0][0], h.sets[0][1]))), top: 4 },
     ],
   }),
   Recovery: () => ({
     title: 'Recovery', back: 'Progress', tab: 'Progress',
     blocks: [
       { t: 'eyebrow', text: 'A description of the last few days, not advice' },
-      { t: 'title', text: '4 muscles still recovering', role: 'section', top: 4 },
+      { t: 'title', text: `${W.STILL_RECOVERING} muscles still recovering`, role: 'section', top: 4 },
       { t: 'rows', rows: D.MUSCLES.map((m) => row(m.name, m.state)), top: 8 },
     ],
   }),
   Consistency: () => ({
     title: 'Consistency', back: 'Progress', tab: 'Progress',
     blocks: [
-      { t: 'eyebrow', text: 'Week 3 of 8' },
-      { t: 'segbar', total: 8, done: 2, top: 6 },
-      { t: 'stats', items: [{ value: '1 of 4', label: 'Workouts this week', ring: [1, 4] }, { value: '3 of 4', label: 'Weeks on plan', ring: [3, 4] }], top: 16 },
+      { t: 'eyebrow', text: W.WEEK_LABEL },
+      { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1, top: 6 },
+      { t: 'stats', items: [{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts this week', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, { value: `${W.CONSISTENCY.weeksOnPlan[0]} of ${W.CONSISTENCY.weeksOnPlan[1]}`, label: 'Weeks on plan', ring: W.CONSISTENCY.weeksOnPlan }], top: 16 },
       { t: 'section', title: 'Training days' },
-      { t: 'rows', rows: [row('Last 4 weeks', '14 of 16 workouts'), row('Last 12 weeks', '41 of 48 workouts')], top: 4 },
+      { t: 'rows', rows: [row('Last 4 weeks', `${W.CONSISTENCY.fourWeeks[0]} of ${W.CONSISTENCY.fourWeeks[1]} workouts`), row('Last 12 weeks', `${W.CONSISTENCY.twelveWeeks[0]} of ${W.CONSISTENCY.twelveWeeks[1]} workouts`)], top: 4 },
     ],
   }),
   Recaps: () => ({
     title: 'Recaps', back: 'Progress', tab: 'Progress',
     blocks: [
       { t: 'eyebrow', text: 'Monthly' },
-      { t: 'rows', rows: [row('October recap', '16 workouts · 2 personal bests', 'RecapStory'), row('September recap', '14 workouts · 3 personal bests')], top: 4 },
+      { t: 'rows', rows: W.RECAPS.map((r, i) => row(`${r.month} recap`, joinSep(`${r.workouts} workouts`, `${r.pbs} personal bests`), i === 0 ? 'RecapStory' : undefined)), top: 4 },
     ],
   }),
   RecapStory: () => ({
-    title: 'October', back: 'Recaps', tab: 'Progress',
+    title: W.RECAPS[0].month, back: 'Recaps', tab: 'Progress',
     blocks: [
       { t: 'steps', total: 5, done: 2 },
-      { t: 'title', text: '16 workouts', role: 'big', top: 18 },
+      { t: 'title', text: `${W.RECAPS[0].workouts} workouts`, role: 'big', top: 18 },
       { t: 'sub', text: 'Your most consistent month of the year.' },
       { t: 'primary', label: 'Next' },
     ],
@@ -312,8 +313,8 @@ const SCREENS = {
   YearOfLifts: () => ({
     title: 'Year of lifts', back: 'Progress', tab: 'Progress',
     blocks: [
-      { t: 'eyebrow', text: 'After 365 days of training' },
-      { t: 'stats', items: [{ value: '187', label: 'Workouts' }, { value: '212 t', label: 'Total weight lifted' }], top: 8 },
+      { t: 'eyebrow', text: `After ${W.CONSISTENCY.daysTraining} days of training` },
+      { t: 'stats', items: [{ value: String(W.YEAR_OF_LIFTS.workouts), label: 'Workouts' }, { value: `${W.YEAR_OF_LIFTS.tonnes} t`, label: 'Total weight lifted' }], top: 8 },
       { t: 'section', title: 'Top lifts' },
       { t: 'rows', rows: D.LIFTS.slice(0, 3).map((l) => row(l.name, l.best)), top: 4 },
       { t: 'primary', label: 'Share', top: 18 },
@@ -323,26 +324,26 @@ const SCREENS = {
     title: 'Snapshots', back: 'Your data', tab: 'Progress',
     blocks: [
       { t: 'sub', text: 'Automatic safety copies of your data on this phone.' },
-      { t: 'rows', rows: [row('Today, 06:02', '312 workouts, 41 weigh-ins'), row('Yesterday, 06:01', '311 workouts, 41 weigh-ins')], top: 8 },
+      { t: 'rows', rows: [row('Today, 06:02', `${W.SNAPSHOTS.workouts} workouts, ${W.SNAPSHOTS.weighIns} weigh-ins`), row('Yesterday, 06:01', `${W.SNAPSHOTS.workouts - 1} workouts, ${W.SNAPSHOTS.weighIns} weigh-ins`)], top: 8 },
     ],
   }),
   SnapshotsConfirm: () => ({
     title: 'Snapshots', back: 'Your data', tab: 'Progress',
     dialog: { title: 'Restore this snapshot?', text: 'Your data on this phone is replaced by the snapshot from yesterday, 06:01. Anything logged since is lost.', actions: [{ label: 'Keep my data' }, { label: 'Restore snapshot', primary: true }] },
-    blocks: [{ t: 'rows', rows: [row('Today, 06:02', '312 workouts, 41 weigh-ins'), row('Yesterday, 06:01', '311 workouts, 41 weigh-ins')], top: 8 }],
+    blocks: [{ t: 'rows', rows: [row('Today, 06:02', `${W.SNAPSHOTS.workouts} workouts, ${W.SNAPSHOTS.weighIns} weigh-ins`), row('Yesterday, 06:01', `${W.SNAPSHOTS.workouts - 1} workouts, ${W.SNAPSHOTS.weighIns} weigh-ins`)], top: 8 }],
   }),
 };
 
 // ── Before the main app (G, S): today's order and gates, layout only ──────
 const ONBOARDING = [
-  ['Account', [{ label: 'First name', value: 'Sam' }, { label: 'Date of birth', value: '14 March 1991' }]],
-  ['Baseline', [{ label: 'Biological sex', value: 'Choose', hint: 'Required. There is no default.' }, { label: 'Height', value: '180 cm' }, { label: 'Weight', value: '92.5 kg' }]],
+  ['Account', [{ label: 'First name', value: W.PERSON.name }, { label: 'Date of birth', value: W.BORN_TEXT }]],
+  ['Baseline', [{ label: 'Biological sex', value: 'Choose', hint: 'Required. There is no default.' }, { label: 'Height', value: `${W.PERSON.heightCm} cm` }, { label: 'Weight', value: L(W.TREND_KG) }]],
   ['Body composition', [{ label: 'Body fat', value: 'Optional' }, { label: 'Lean mass', value: 'Optional' }]],
-  ['Training week', [{ label: 'Days per week', value: '4' }, { label: 'Session length', value: '60 min' }]],
+  ['Training week', [{ label: 'Days per week', value: String(W.WEEK.perWeek) }, { label: 'Session length', value: `${W.SESSION_MINUTES} min` }]],
   ['Your gym', [{ label: 'Gym', value: 'Full gym' }, { label: 'Equipment', value: 'Barbells, dumbbells, cables, machines' }]],
   ['Injuries & limitations', [{ label: 'Anything limiting your training?', value: 'No' }]],
   ['Training focus', [{ label: 'Goal', value: 'Lean gain' }, { label: 'Focus muscles', value: 'Chest, shoulders' }]],
-  ['Check-in rhythm', [{ label: 'Weekly check-in day', value: 'Sunday' }, { label: 'Reminders', value: 'On' }]],
+  ['Check-in rhythm', [{ label: 'Weekly check-in day', value: W.CHECKIN.weekday }, { label: 'Reminders', value: 'On' }]],
 ];
 
 ONBOARDING.forEach(([name, fields], i) => {
@@ -374,7 +375,7 @@ Object.assign(SCREENS, {
       { t: 'primary', label: 'Continue with Apple' },
       { t: 'secondary', label: 'Continue with Google' },
       { t: 'detail', text: 'or with email', top: 14 },
-      { t: 'fields', rows: [{ label: 'Email', value: 'sam@example.com' }, { label: 'Password', value: '••••••••' }] },
+      { t: 'fields', rows: [{ label: 'Email', value: `${W.PERSON.name.toLowerCase()}@example.com` }, { label: 'Password', value: '••••••••' }] },
       { t: 'secondary', label: 'Sign in with email' },
       { t: 'detail', text: 'There is no guest mode. Everything you log belongs to your account.', top: 14 },
     ],

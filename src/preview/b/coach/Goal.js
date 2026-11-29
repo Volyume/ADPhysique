@@ -118,7 +118,7 @@ export function GoalChangeSummary({ navigation }) {
 export function GoalLockConsent({ navigation }) {
   const [choice, setChoice] = useState('standard');
   return (
-    <Page header={<BackHeader title={L.title} navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title={L.title} navigation={navigation} />}>
       <T role="section" accessibilityRole="header">{L.heading}</T>
       <T role="body" tone="muted" style={styles.para}>{L.body1}</T>
       <T role="body" tone="muted" style={styles.para}>{L.body2}</T>

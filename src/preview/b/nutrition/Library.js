@@ -3,17 +3,18 @@
  * no recipes and no saved meals, so the list screens draw the app's own empty
  * states (MyRecipesScreen.js, MyMealsScreen.js); the builder is its blank form
  * (RecipeBuilderScreen.js). The meal plan is the render's "Review day meals"
- * (MealPlanScreen.js): foods, grams, kcal, P/C/F and the seasoning lines are the
- * render's own. Nothing is recalculated here.
+ * (MealPlanScreen.js): the seasoning lines are the render's own; the foods, grams, kcal
+ * and P/C/F are the plan scaled to the persona's targets in sampleWorld.js.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { T, Page, Panel, SectionHead, EmptyBlock, PrimaryButton, SecondaryButton, TextAction, Divider, pv } from '../../kit';
+import { T, Page, Panel, SectionHead, EmptyBlock, PrimaryButton, SecondaryButton, TextAction, Divider, formatCount, pv } from '../../kit';
 import { ModalBar, BackHeader, Field, Chip } from './common';
+import { MEAL_PLAN, MEAL_PLAN_TOTAL, MEAL_PLAN_TOTAL_TEXT, TARGETS } from '../../sampleWorld';
 
 export function MyRecipes({ navigation }) {
   return (
-    <Page header={<ModalBar title="Recipes" navigation={navigation} sample={false} />}>
+    <Page header={<ModalBar title="Recipes" navigation={navigation} />}>
       <EmptyBlock title="Create your first recipe" sub="Save the ingredients once, then log the recipe in one tap whenever you eat it." actionLabel="Create a recipe" onAction={() => navigation.navigate('RecipeBuilder')} />
     </Page>
   );
@@ -21,7 +22,7 @@ export function MyRecipes({ navigation }) {
 
 export function MyMeals({ navigation }) {
   return (
-    <Page header={<ModalBar title="Saved meals" navigation={navigation} sample={false} />}>
+    <Page header={<ModalBar title="Saved meals" navigation={navigation} />}>
       <EmptyBlock title="Save your go-to meals" sub={'Tap an entry in your diary and choose Select entries, or press and hold one, then tap "Save as meal".'} actionLabel="Back to diary" onAction={() => navigation.navigate('Nutrition')} />
     </Page>
   );
@@ -54,17 +55,8 @@ export function RecipeBuilder({ navigation }) {
   );
 }
 
-// MealPlanScreen render, "Review day meals". weighed: 'raw' | 'cooked' | null (null = no choice drawn), 'listed' = "Weigh as listed".
-const PLAN = [
-  { title: 'Meal 1', kcal: '535 kcal', name: 'Overnight oats', foods: [['60 g Porridge oats'], ['50 g Total 0% Greek yoghurt'], ['30 g Whey protein'], ['55 g Skimmed milk'], ['25 g Peanut butter']], macros: 'P 45 g · C 52 g · F 19 g',
-    season: [['Cinnamon.', 'Natural sweetness, no sugar.'], ['Vanilla extract.', 'Rounds out the flavour.'], ['Cocoa powder.', 'A chocolate version.'], ['Lemon zest.', 'A fresh, bright twist.']] },
-  { title: 'Meal 2', kcal: '798 kcal', name: 'Baked salmon, rice & broccoli', foods: [['120 g Salmon fillet (cooked)', 'cooked'], ['390 g White rice (cooked)', 'cooked'], ['120 g Broccoli']], macros: 'P 43 g · C 118 g · F 17 g',
-    season: [['Dill & lemon.', 'The pairing salmon was born for.'], ['Garlic & black pepper.', 'Savoury depth on the fish.'], ['Chilli flakes.', 'A little heat against the rich salmon.'], ['A splash of soy sauce.', 'Glazes the rice and broccoli.']] },
-  { title: 'Meal 3', kcal: '653 kcal', name: 'Turkey mince stir-fry', foods: [['105 g Turkey breast mince (cooked)', 'listed'], ['220 g White rice (cooked)', 'cooked'], ['120 g Stir-fry veg'], ['20 g Olive oil']], macros: 'P 32 g · C 71 g · F 27 g',
-    season: [['A splash of soy sauce.', 'The savoury base of any stir-fry.'], ['Fresh ginger & garlic.', 'The aromatic heart of the wok.'], ['Chilli flakes.', 'Heat to taste.'], ['Spring onion.', 'Fresh, sharp finish off the heat.'], ['Lime.', 'A squeeze brightens everything.']] },
-  { title: 'Meal 4', kcal: '655 kcal', name: 'Chicken & tomato pasta', foods: [['115 g Chicken breast fillet (cooked)', 'cooked'], ['80 g Pasta (dry)', 'raw'], ['125 g Tomato sauce'], ['100 g Broccoli'], ['10 g Olive oil']], macros: 'P 51 g · C 75 g · F 18 g',
-    season: [['Garlic & basil.', 'The heart of a tomato pasta.'], ['Dried oregano.', 'A quiet Italian aroma.'], ['Chilli flakes.', 'For an arrabbiata-style kick.'], ['Black pepper.', 'Sharpens the sauce.']] },
-];
+// MealPlanScreen "Review day meals": the day's four meals, built to the persona's targets (sampleWorld.js MEAL_PLAN).
+const PLAN = MEAL_PLAN;
 
 function Weighed({ initial }) {
   const [v, setV] = useState(initial);
@@ -82,7 +74,7 @@ function PlanMeal({ m }) {
     <Panel style={styles.planMeal}>
       <View style={styles.planHead}>
         <T role="eyebrow" tone="muted" accessibilityRole="header">{m.title}</T>
-        <T role="value">{m.kcal}</T>
+        <T role="value">{m.kcalText}</T>
       </View>
       <T role="section" style={styles.planName}>{m.name}</T>
       {m.foods.map(([f, w], i) => (
@@ -109,7 +101,7 @@ export function MealPlan({ navigation }) {
     <Page header={<BackHeader title="Review day meals" navigation={navigation} />}>
       <View style={styles.dayRow}>
         <T role="label">Today</T>
-        <T role="value" accessibilityLabel="2,641 kcal of 2,650">{'2,641 kcal '}<T role="detail" tone="muted">of 2,650</T></T>
+        <T role="value" accessibilityLabel={`${formatCount(MEAL_PLAN_TOTAL.kcal)} kcal of ${formatCount(TARGETS.kcal)}`}>{`${formatCount(MEAL_PLAN_TOTAL.kcal)} kcal `}<T role="detail" tone="muted">{`of ${formatCount(TARGETS.kcal)}`}</T></T>
       </View>
       <T role="sub" tone="muted" style={styles.gap}>There is not enough history yet, so these are simple options that fit your preferences and your target.</T>
       <View style={styles.chipRow}>
@@ -133,7 +125,7 @@ export function MealPlan({ navigation }) {
       {PLAN.map((m) => <PlanMeal key={m.title} m={m} />)}
       <View style={styles.dayRow}>
         <T role="label">Day total</T>
-        <T role="detail" tone="muted" style={styles.total}>2,641 kcal · P 170 g · C 315 g · F 80 g</T>
+        <T role="detail" tone="muted" style={styles.total}>{MEAL_PLAN_TOTAL_TEXT}</T>
       </View>
       <View style={styles.gap}>
         <Panel>

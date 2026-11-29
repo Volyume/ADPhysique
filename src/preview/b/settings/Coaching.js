@@ -35,7 +35,7 @@ export default function Coaching({ navigation }) {
   const [autonomy, setAutonomy] = useState('collaborative');
   const [science, setScience] = useState(false);
   return (
-    <Page header={<BackHeader title="Coaching" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Coaching" navigation={navigation} />}>
       <Panel>
         <SwitchRow first label="Calmer coaching" sub={CALM_SUB} value={calm} onChange={setCalm} />
         <SwitchRow label="Session readiness check" sub={readiness ? READINESS_ON : READINESS_OFF} value={readiness} onChange={setReadiness} />

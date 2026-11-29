@@ -16,9 +16,9 @@ import { BackHeader, Gap, Arrow, Dialog } from '../coach/common';
 export { BackHeader, Gap, Arrow, Dialog };
 
 /** A Community screen: back header, scrolling page, optional footer (a composer). */
-export function Screen({ title, navigation, children, footer, sample = true, testID, onBack }) {
+export function Screen({ title, navigation, children, footer, testID, onBack }) {
   return (
-    <Page header={<BackHeader title={title} navigation={navigation} sample={sample} onBack={onBack} />} footer={footer} testID={testID}>
+    <Page header={<BackHeader title={title} navigation={navigation} onBack={onBack} />} footer={footer} testID={testID}>
       {children}
     </Page>
   );

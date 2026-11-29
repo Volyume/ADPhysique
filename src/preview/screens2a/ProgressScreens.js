@@ -9,14 +9,15 @@
  */
 import { View } from 'react-native';
 import Svg, { Polyline, Circle } from 'react-native-svg';
-import { T, pv, Ring } from '../kit';
+import { T, pv, Ring, joinSep } from '../kit';
 import { Screen, Blocks } from './parts';
 import * as D from './data';
+import * as W from '../sampleWorld';
 
 const row = (label, detail, to, extra) => ({ label, detail, to, ...extra });
 
 /** Line chart drawn from tokens: ink line, amber marker on the latest point. Points are plain sample values. */
-export function LineChart({ points = [38, 39, 39.5, 40.5, 41, 42, 43], height = 120 }) {
+export function LineChart({ points = W.INCLINE.e1rmSeries, height = 120 }) {
   const w = 300;
   const min = Math.min(...points) - 1;
   const max = Math.max(...points) + 1;
@@ -47,11 +48,11 @@ export function ProgressHome({ safety = 'normal', state = 'default', navigation,
         { t: 'custom', node: (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 6 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T role="big">9 of 18</T>
+              <T role="big">{W.STRENGTH_TEXT}</T>
               <T role="label" style={{ marginTop: 4 }}>Exercises getting stronger</T>
               <T role="detail" tone="muted" style={{ marginTop: 3 }}>Exercises where your best set improved in the last 30 days</T>
             </View>
-            <Ring value={9} max={18} size={64} />
+            <Ring value={W.STRENGTH.improved} max={W.STRENGTH.tracked} size={64} />
           </View>
         ) },
         { t: 'panel', rows: [{ label: 'Leg press', detail: `${D.LIFTS[0].best}`, to: 'ExerciseProgress' }] },
@@ -69,10 +70,10 @@ export function ProgressHome({ safety = 'normal', state = 'default', navigation,
         { t: 'action', label: 'Log weight', top: 4 },
         { t: 'rule' },
         { t: 'section', title: 'Training this week', link: 'View volume', top: 0 },
-        { t: 'stats', items: [{ value: '1 of 4', label: 'Workouts done', ring: [1, 4] }, { value: '20', label: 'Sets across 5 muscles' }] },
+        { t: 'stats', items: [{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts done', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, { value: String(W.THIS_WEEK_TRAINING.sets), label: `Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles` }] },
         { t: 'rule' },
         withheld ? null : { t: 'rows', rows: [row('Progress photos', 'Add your first set of photos', 'ProgressPhotos', { icon: 'camera' })] },
-        { t: 'rows', rows: [row('Recovery', '4 muscles still recovering', 'Recovery', { icon: 'coach' })], top: withheld ? 0 : 0 },
+        { t: 'rows', rows: [row('Recovery', `${W.STILL_RECOVERING} muscles still recovering`, 'Recovery', { icon: 'coach' })], top: withheld ? 0 : 0 },
       ]} />
     </Screen>
   );
@@ -92,15 +93,15 @@ export function BodyMetrics({ safety = 'normal', navigation, tab }) {
           ? { t: 'note', text: line }
           : { t: 'body', text: 'Moving at the planned rate. Your calorie target stays the same.', tone: 'muted' },
         withheld ? null : { t: 'detail', text: `Weighed ${D.BODY.weighIns} mornings in the last 2 weeks` },
-        { t: 'custom', node: <LineChart points={[93.4, 93.2, 93.1, 92.9, 92.8, 92.6, 92.5]} /> },
+        { t: 'custom', node: <LineChart points={W.TREND_SERIES} /> },
         { t: 'action', label: 'Log weight', top: 10 },
         withheld ? null : { t: 'section', title: 'This week' },
-        withheld ? null : { t: 'stats', items: [{ value: '-0.2 kg', label: 'Change this week' }, { value: '-0.4 kg', label: 'Change in 2 weeks' }] },
+        withheld ? null : { t: 'stats', items: [{ value: W.signedKg(W.TREND_WEEK_CHANGE), label: 'Change this week' }, { value: W.signedKg(W.TREND_FORTNIGHT_CHANGE), label: 'Change in 2 weeks' }] },
         { t: 'section', title: 'Measurements' },
-        { t: 'rows', rows: [row('Waist', '84 cm · 17 Nov'), row('Chest', '108 cm · 17 Nov'), row('Upper arm', '39 cm · 17 Nov')], top: 4 },
+        { t: 'rows', rows: W.MEASUREMENTS.map((m) => row(m.name, m.detail)), top: 4 },
         { t: 'action', label: 'Add measurements' },
         { t: 'section', title: 'History' },
-        { t: 'rows', rows: [row('Tue 24 Nov', 'Not logged'), row('Mon 23 Nov', D.load(92.4)), row('Sun 22 Nov', D.load(92.6)), row('Sat 21 Nov', D.load(92.5))], top: 4 },
+        { t: 'rows', rows: [row(W.dayTextAt(0), 'Not logged'), ...W.WEIGH_INS.slice(0, 3).map((w) => row(W.dayTextAt(w.at), D.load(w.kg)))], top: 4 },
       ]} />
     </Screen>
   );
@@ -113,7 +114,7 @@ export function ProgressPhotos({ hidden = false, navigation, tab }) {
   return (
     <Screen title="Progress photos" back="Progress" tab={tab} onBack={go ? () => go('ProgressRoot') : undefined}>
       <Blocks go={go} blocks={[
-        { t: 'eyebrow', text: 'Latest set · 17 Nov' },
+        { t: 'eyebrow', text: joinSep('Latest set', W.PHOTO_SETS[0].label) },
         { t: 'custom', node: (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             {['Front', 'Side', 'Back'].map((a) => (
@@ -127,7 +128,7 @@ export function ProgressPhotos({ hidden = false, navigation, tab }) {
         hidden ? null : { t: 'buttons', primary: { label: 'Compare', icon: 'progress' }, secondary: { label: 'Share' } },
         { t: 'action', label: 'Add a new set', icon: 'camera' },
         { t: 'section', title: 'Earlier sets' },
-        { t: 'rows', rows: [row('3 Nov', '3 photos'), row('20 Oct', '3 photos')], top: 4 },
+        { t: 'rows', rows: W.PHOTO_SETS.slice(1).map((p) => row(p.label, p.detail)), top: 4 },
       ]} />
     </Screen>
   );

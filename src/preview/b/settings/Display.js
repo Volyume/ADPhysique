@@ -20,7 +20,7 @@ export function Display({ navigation }) {
   const [on, setOn] = useState({ fibre: true, sugars: true, salt: true, larger: false, contrast: false, blind: false, motion: false, haptics: true });
   const flip = (k) => (v) => setOn((s) => ({ ...s, [k]: v }));
   return (
-    <Page header={<BackHeader title="Display" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Display" navigation={navigation} />}>
       <Panel>
         <ChoiceBlock first title="Appearance" sub="Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.">
           <ChoiceChips groupLabel="Appearance" value={theme} onChange={setTheme} options={[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match phone']]} />
@@ -48,7 +48,7 @@ export function Units({ navigation }) {
   const [weight, setWeight] = useState('st');
   const [energy, setEnergy] = useState('kcal');
   return (
-    <Page header={<BackHeader title="Units" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Units" navigation={navigation} />}>
       <Panel>
         <ChoiceBlock first title="Body weight" sub="How your own body weight is shown. Gym weights stay in kg.">
           <ChoiceChips groupLabel="Body weight" value={weight} onChange={setWeight} options={[['st', 'Stone'], ['kg', 'Kg'], ['lbs', 'Lbs']]} />

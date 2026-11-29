@@ -841,6 +841,9 @@ function estimateNode(node, availWidth) {
  *   simply taller.
  * @param {number} [opts.fontScale] - the phone's font scale (default 1),
  *   applied to each Text as React Native does (see textScaleAttrs).
+ * @param {boolean} [opts.sampleMarker] - draw one "Sample data" strip under the
+ *   phone screen, outside it (preview frames that show sample figures; the
+ *   frame's own tree never draws the words).
  * @param {{height:number}} [opts.phone] - lay the page out as one phone
  *   screen of this CSS height instead of the full scroll: the screen fills
  *   the height (its own flex does the rest, so a pinned footer sits at the
@@ -901,6 +904,8 @@ body {
   font-family: "Inter-Regular";
 }
 #pr-page { padding-top: 24px; position: relative; box-sizing: border-box; width: ${pageWidth}px; }
+/* The "Sample data" marker (LOC-768 item 4): one strip under the phone screen, outside it, the same on every preview frame. */
+#pr-sample { box-sizing: border-box; width: ${pageWidth}px; padding: 10px 16px; background: #eceff1; border-top: 1px solid #b8bec4; color: #3d4349; font: 500 13px/1.3 "Inter-Medium", sans-serif; text-align: center; }
 #pr-fold {
   position: absolute; left: 0; top: ${foldY}px; width: ${pageWidth}px; height: 0;
   border-top: 1px dashed #ff2d55; z-index: 100000; pointer-events: none;
@@ -921,7 +926,7 @@ ${process.env.PAPER_RENDER_NO_FOLD === '1' ? '#pr-fold { display: none; }\n' : '
 </head>
 <body>
 <div id="pr-page">${bodyHtml}</div>
-<div id="pr-fold"></div>
+${opts.sampleMarker ? '<div id="pr-sample">Sample data</div>\n' : ''}<div id="pr-fold"></div>
 <script>
 /* The page's real height, for shoot.js (read with --dump-dom): the layout is
    measured once the fonts are in, never estimated. */

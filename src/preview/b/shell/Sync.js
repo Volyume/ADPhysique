@@ -73,7 +73,7 @@ export function FoodOffline({ navigation }) {
 export function FailedSave({ navigation }) {
   return (
     <View style={styles.fill}>
-      <Page header={<ScreenHeader title="Nutrition" date="Sample data" />} testID="shell-failed-save">
+      <Page header={<ScreenHeader title="Nutrition" />} testID="shell-failed-save">
         <View style={styles.gap}>
           {MEALS.map((m, i) => (
             <MealRow key={m.title} first={i === 0} title={m.title} detail={m.detail} actionLabel="Add food" items={m.items} onAction={() => navigation.navigate('FoodSearch')} />

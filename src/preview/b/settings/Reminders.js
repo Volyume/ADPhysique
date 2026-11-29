@@ -7,8 +7,9 @@
  * Dinner off (08:00, 12:30, 18:30 once on), Quiet hours on 22:00 to 07:00. The
  * "denied permission" banner is not drawn (the render's persona has permission).
  * Coaching reminders, as the render shows them: all four on, Morning weight at
- * 7 AM, Weekly check-in on Thu at 6 PM. The "Thursday 24 Sep" line is the
- * render's own date and is shown only while Thu 6 PM is chosen. Time pickers
+ * 7 AM, Weekly check-in at 6 PM on the persona's check-in day (Sunday, five days
+ * from the sample date: sampleWorld.js CHECKIN). The "next check-in" line gives
+ * that date and is shown only while that day and hour are chosen. Time pickers
  * and the system notification settings are not drawn; the time rows are
  * display only.
  */
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Page, Panel, RowLink, T } from '../../kit';
 import { BackHeader, SwitchRow, ChoiceChips, GroupHead, Note, Gap } from './common';
+import { CHECKIN } from '../../sampleWorld';
 
 const TIME = (v) => <T role="valueSmall">{v}</T>;
 
@@ -24,7 +26,7 @@ export function NotificationSettings({ navigation }) {
   const f = (k) => (v) => setS((x) => ({ ...x, [k]: v }));
   const meals = [['b', 'Breakfast', '08:00'], ['l', 'Lunch', '12:30'], ['d', 'Dinner', '18:30']];
   return (
-    <Page header={<BackHeader title="Notifications" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Notifications" navigation={navigation} />}>
       <T role="sub" tone="muted">Volyume uses local notifications only, never marketing.</T>
       <Gap n={14} />
       <Panel>
@@ -81,11 +83,11 @@ const opts = (list) => list.map((x) => [x, x]);
 export function CoachingReminders({ navigation }) {
   const [s, setS] = useState({ morning: true, checkin: true, missed: true, planned: true });
   const [mh, setMh] = useState('7 AM');
-  const [day, setDay] = useState('Thu');
-  const [ch, setCh] = useState('6 PM');
+  const [day, setDay] = useState(CHECKIN.weekdayShort);
+  const [ch, setCh] = useState(CHECKIN.time);
   const f = (k) => (v) => setS((x) => ({ ...x, [k]: v }));
   return (
-    <Page header={<BackHeader title="Coaching reminders" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Coaching reminders" navigation={navigation} />}>
       <T role="sub" tone="muted">These reminders help your coach make accurate decisions each week. Pick times that fit your normal routine.</T>
       <Gap n={14} />
       <Panel>
@@ -114,7 +116,7 @@ export function CoachingReminders({ navigation }) {
             <T role="detail" tone="muted" style={[styles.pickLabel, styles.gapTop]}>Hour</T>
             <ChoiceChips groupLabel="Check-in hour" value={ch} onChange={setCh} options={opts(CHECKIN_HOURS)} />
             <T role="label" style={styles.sched}>{`Reminder every ${day} at ${ch}`}</T>
-            {day === 'Thu' && ch === '6 PM' ? <T role="detail" tone="muted">Your next check-in will be Thursday 24 Sep at 6 PM, so your coach has a full week of fresh information to work from.</T> : null}
+            {day === CHECKIN.weekdayShort && ch === CHECKIN.time ? <T role="detail" tone="muted">{`Your next check-in will be ${CHECKIN.dayText} at ${CHECKIN.time}, so your coach has a full week of fresh information to work from.`}</T> : null}
           </View>
         ) : null}
         <Note style={styles.inPanelEnd}>You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.</Note>

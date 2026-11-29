@@ -12,7 +12,7 @@
 import { StyleSheet, View } from 'react-native';
 import { T, Panel, PrimaryButton, TextAction, RowLink, pv } from '../../kit';
 import { Screen, Section, Field, ChipChoice, ToggleRow, PersonRow, Copy, Gap, Block } from './common';
-import { CHALLENGE as C } from './data';
+import { CHALLENGE as C, ME } from './data';
 
 function ScoreRows({ rows }) {
   return (
@@ -82,7 +82,7 @@ export function Challenge({ navigation, route }) {
       {calm ? null : (
         <Section title={C.boardHeader}>
           {C.board.map(([handle, score], i) => (
-            <PersonRow key={handle} first={i === 0} name={handle} you={handle === 'alexlifts'} rank={i + 1} trailing={<T role="value">{String(score)}</T>} onPress={() => navigation.navigate('CommunityProfile')} accessibilityLabel={`${i + 1}, ${handle}, ${score}`} />
+            <PersonRow key={handle} first={i === 0} name={handle} you={handle === ME.handle} rank={i + 1} trailing={<T role="value">{String(score)}</T>} onPress={() => navigation.navigate('CommunityProfile')} accessibilityLabel={`${i + 1}, ${handle}, ${score}`} />
           ))}
           <Copy style={styles.after}>{C.counts}</Copy>
         </Section>

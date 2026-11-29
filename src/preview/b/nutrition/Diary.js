@@ -15,14 +15,15 @@ import {
 } from '../../kit';
 import { LeftChevron } from './common';
 import { DAY_EMPTY, DAY_FULL, MEALS, EMPTY_MEAL_TITLES, TOOLS, WATER_TARGET_L } from './data';
+import { DATE_DAY } from '../../sampleWorld';
 
 function DatePager() {
   return (
-    <View style={styles.pager} accessible accessibilityLabel="Today, Thu 17 Sept">
+    <View style={styles.pager} accessible accessibilityLabel={`Today, ${DATE_DAY}`}>
       <LeftChevron size={19} color={pv.color.muted} />
       <View style={styles.pagerMid}>
         <T role="label">Today</T>
-        <T role="detail" tone="muted">Thu 17 Sept</T>
+        <T role="detail" tone="muted">{DATE_DAY}</T>
       </View>
       <Icon name="chevron" size={19} color={pv.color.muted} />
     </View>
@@ -90,7 +91,7 @@ export default function Diary({ navigation, route }) {
   const stackButtons = fontScale >= 1.6;
 
   return (
-    <Page header={<ScreenHeader title="Nutrition" date="Sample data" />} testID="nutrition-diary">
+    <Page header={<ScreenHeader title="Nutrition" />} testID="nutrition-diary">
       <DatePager />
       {loading ? (
         <View style={styles.gap}><SkeletonPage /></View>

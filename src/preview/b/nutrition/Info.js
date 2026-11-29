@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { T, Page, Panel, SectionHead, pv } from '../../kit';
+import { T, Page, Panel, SectionHead, joinSep, pv } from '../../kit';
 import { BackHeader, Chip } from './common';
 
 const SECTIONS = [
@@ -42,7 +42,7 @@ const SECTIONS = [
 
 export function NutritionEducation({ navigation }) {
   return (
-    <Page header={<BackHeader title="Nutrition basics" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Nutrition basics" navigation={navigation} />}>
       <T role="sub" tone="muted">If you've never tracked calories or macros, this is the 5-minute version of why they matter and how to use them without it taking over your life.</T>
       {SECTIONS.map((s) => (
         <View key={s.h} style={styles.sect}>
@@ -69,7 +69,7 @@ export function SettingsDietary({ navigation }) {
   const [avoid, setAvoid] = useState([]);
   const toggle = (a) => setAvoid((v) => (v.includes(a) ? v.filter((x) => x !== a) : [...v, a]));
   return (
-    <Page header={<BackHeader title="Dietary needs" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Dietary needs" navigation={navigation} />}>
       <SectionHead title="Diet" />
       <T role="detail" tone="muted">Filters the meals Volyume suggests and the plans it builds.</T>
       <View style={styles.chips}>{DIETS.map((d) => <Chip key={d} label={d} selected={diet === d} onPress={() => setDiet(d)} />)}</View>
@@ -86,13 +86,13 @@ export function SettingsDietary({ navigation }) {
 
 const CREDITS = [
   ['Open Food Facts', 'Branded UK food data, both bundled (weekly snapshot) and live (barcode misses fall through to OFF\'s API).', 'Data licensed under the Open Database License (ODbL) 1.0. Derivative works are licensed under the same terms.', 'world.openfoodfacts.org'],
-  ["McCance and Widdowson's Composition of Foods (CoFID)", 'Generic UK foods (raw chicken breast, plain oats, etc.) bundled into Volyume from the 7th edition (2021) dataset published by Public Health England / OHID.', 'Contains public sector information licensed under the Open Government Licence v3.0.', 'gov.uk - CoFID'],
+  ["McCance and Widdowson's Composition of Foods (CoFID)", 'Generic UK foods (raw chicken breast, plain oats, etc.) bundled into Volyume from the 7th edition (2021) dataset published by Public Health England / OHID.', 'Contains public sector information licensed under the Open Government Licence v3.0.', joinSep('gov.uk', 'CoFID')],
   ['USDA FoodData Central', 'North-American food data, hit only when both the bundled snapshot and Open Food Facts miss. Used for imported items and occasional UK gaps.', 'Public domain data published by the U.S. Department of Agriculture, Agricultural Research Service.', 'fdc.nal.usda.gov'],
 ];
 
 export function Credits({ navigation }) {
   return (
-    <Page header={<BackHeader title="Credits" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Credits" navigation={navigation} />}>
       <T role="sub" tone="muted">The food data Volyume uses comes from open datasets and APIs published by the people and organisations below. Where their licence calls for it, the required attribution is shown verbatim.</T>
       {CREDITS.map(([name, what, licence, link]) => (
         <View key={name} style={styles.sect}>

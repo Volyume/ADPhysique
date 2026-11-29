@@ -12,9 +12,10 @@
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { T, pv, Icon, Eyebrow, PrimaryButton, SecondaryButton, TextAction, SegmentBar } from '../kit';
+import { T, pv, Icon, Eyebrow, PrimaryButton, SecondaryButton, TextAction, SegmentBar, formatSet, formatSigned, joinSep } from '../kit';
 import { Screen, SheetRows } from './parts';
 import * as D from './data';
+import * as W from '../sampleWorld';
 
 const COLS = { set: 44, check: 48 };
 
@@ -39,11 +40,13 @@ export default function Logger({ step: initial = 'mid', navigation }) {
   const [step, setStep] = useState(initial);
   const [done, setDone] = useState(initial === 'mid' || initial === 'keyboard' || initial === 'rest' || initial === 'pr' ? 1 : 0);
   const ex = D.EXERCISES[0];
-  const sets = [
-    { n: 1, last: '32 kg x 9', kg: '32', reps: '9' },
-    { n: 2, last: '32 kg x 8', kg: '32', reps: '8' },
-    { n: 3, last: '32 kg x 8', kg: step === 'pr' ? '34' : '32', reps: step === 'pr' ? '8' : '8' },
-  ];
+  // Each set starts from the last session's set; the record moment lifts the third to the best set.
+  const lastSets = W.INCLINE_HISTORY[0].sets;
+  const sets = lastSets.map(([lastKg, lastReps], i) => {
+    const record = step === 'pr' && i === lastSets.length - 1;
+    const [kg, reps] = record ? W.INCLINE.best : [lastKg, lastReps];
+    return { n: i + 1, last: formatSet(lastKg, lastReps), kg: String(kg), reps: String(reps) };
+  });
   const doneCount = step === 'pr' ? 3 : (step === 'history' || step === 'skip' || step === 'finish' || step === 'clip' ? 2 : done);
 
   const log = (i) => {
@@ -55,8 +58,8 @@ export default function Logger({ step: initial = 'mid', navigation }) {
     <View style={styles.top}>
       <Pressable accessibilityRole="button" accessibilityLabel="Skip or end early" hitSlop={pv.hit.slop(44)} onPress={() => setStep('skip')} style={styles.topBtn}><Icon name="close" size={22} /></Pressable>
       <View style={styles.topMid}>
-        <T role="detail" tone="muted">Exercise 1 of 7</T>
-        <SegmentBar total={7} done={0} />
+        <T role="detail" tone="muted">{`Exercise 1 of ${W.EXERCISE_COUNT}`}</T>
+        <SegmentBar total={W.EXERCISE_COUNT} done={0} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Finish workout" onPress={() => setStep('finish')} style={styles.finish}><T role="action">Finish</T></Pressable>
     </View>
@@ -65,11 +68,11 @@ export default function Logger({ step: initial = 'mid', navigation }) {
   let sheet = null;
   let dialog = null;
   if (step === 'skip') {
-    sheet = { title: 'Skip or end early', children: <SheetRows rows={[{ label: 'Skip this exercise', detail: 'Move on to Machine chest press.' }, { label: 'Finish workout now', detail: 'Save what you have logged.', onPress: () => setStep('finish') }]} /> };
+    sheet = { title: 'Skip or end early', children: <SheetRows rows={[{ label: 'Skip this exercise', detail: `Move on to ${W.EXERCISES[1].name}.` }, { label: 'Finish workout now', detail: 'Save what you have logged.', onPress: () => setStep('finish') }]} /> };
   } else if (step === 'history') {
-    sheet = { title: 'Incline dumbbell press', children: <SheetRows rows={[{ label: '17 Nov', detail: '32 kg x 9, 32 kg x 8, 32 kg x 8' }, { label: '10 Nov', detail: '32 kg x 8, 30 kg x 10, 30 kg x 9' }, { label: '3 Nov', detail: '30 kg x 10, 30 kg x 9, 30 kg x 8' }]} /> };
+    sheet = { title: ex.name, children: <SheetRows rows={W.INCLINE_HISTORY.map((h) => ({ label: h.label, detail: h.detail }))} /> };
   } else if (step === 'finish') {
-    dialog = { title: 'Finish workout?', text: 'You have logged 2 sets across 1 exercise.', actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Finish workout', primary: true, onPress: () => finishNow() }] };
+    dialog = { title: 'Finish workout?', text: `You have logged ${doneCount} sets across 1 exercise.`, actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Finish workout', primary: true, onPress: () => finishNow() }] };
   } else if (step === 'nothing') {
     dialog = { title: 'Nothing logged yet', text: 'This workout has no sets logged, so there is nothing to save. You can keep going, or discard it.', actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Discard workout', primary: true, onPress: () => setStep('mid') }] };
   }
@@ -82,7 +85,7 @@ export default function Logger({ step: initial = 'mid', navigation }) {
       scroll
       sheet={sheet}
       dialog={dialog}
-      toast={step === 'pr' ? 'New personal best: 34 kg x 8' : undefined}
+      toast={step === 'pr' ? `New personal best: ${W.INCLINE.bestText}` : undefined}
       testID="logger"
     >
       <View style={styles.headerSlot}>{header}</View>
@@ -95,7 +98,7 @@ export default function Logger({ step: initial = 'mid', navigation }) {
           </View>
         </View>
       ) : null}
-      <Eyebrow>{`${ex.sets} sets · ${ex.target} reps`}</Eyebrow>
+      <Eyebrow>{joinSep(`${ex.sets} sets`, `${ex.target} reps`)}</Eyebrow>
       <View style={styles.record}>
         <T role="detail" tone="muted">Best set</T>
         <T role="label">{ex.best}</T>
@@ -117,7 +120,7 @@ export default function Logger({ step: initial = 'mid', navigation }) {
       </View>
       {step === 'keyboard' ? (
         <View style={styles.keyBar} testID="keyboard-bar">
-          {['-2.5', '+2.5', 'Same as last', 'Next'].map((k) => <View key={k} style={styles.key}><T role="action">{k}</T></View>)}
+          {[formatSigned(-2.5), formatSigned(2.5), 'Same as last', 'Next'].map((k) => <View key={k} style={styles.key}><T role="action">{k}</T></View>)}
         </View>
       ) : null}
       {step === 'clip' ? <View style={{ marginTop: 10 }}><SecondaryButton label="Record a clip for set 1" icon="camera" style={{ alignSelf: 'stretch' }} /></View> : null}

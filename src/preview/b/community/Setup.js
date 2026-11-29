@@ -79,7 +79,7 @@ export function Join({ navigation }) {
 
 export function Rules({ navigation }) {
   return (
-    <Screen title={RULES.title} navigation={navigation} sample={false}>
+    <Screen title={RULES.title} navigation={navigation}>
       <Copy role="body">{RULES.intro}</Copy>
       {RULES.items.map(([head, body]) => (
         <Section key={head} title={head} top={16}><Copy>{body}</Copy></Section>

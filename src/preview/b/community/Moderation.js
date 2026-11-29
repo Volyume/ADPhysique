@@ -18,7 +18,7 @@ export default function Moderation({ navigation, route }) {
   const [tab, setTab] = useState('Open');
   if (!queue) {
     return (
-      <Screen title={M.title} navigation={navigation} sample={false}>
+      <Screen title={M.title} navigation={navigation}>
         <EmptyBlock title={M.refusedTitle} sub={M.refusedSub} />
       </Screen>
     );
@@ -29,7 +29,7 @@ export default function Moderation({ navigation, route }) {
     Gyms: [M.gymsHeader, M.gymsTitle, null],
   }[tab];
   return (
-    <Screen title={M.title} navigation={navigation} sample={false}>
+    <Screen title={M.title} navigation={navigation}>
       <View style={styles.chips}>
         {M.chips.map((c) => <Chip key={c} label={c} selected={tab === c} onPress={() => setTab(c)} />)}
       </View>

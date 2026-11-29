@@ -71,7 +71,7 @@ export default function Home({ navigation, route }) {
   }
 
   return (
-    <Page header={<ScreenHeader title="Coach" date="Sample data" />} testID="coach-home">
+    <Page header={<ScreenHeader title="Coach" />} testID="coach-home">
       {empty ? <SetupCard navigation={navigation} /> : null}
 
       {due ? (

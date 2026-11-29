@@ -35,7 +35,7 @@ export function About({ navigation }) {
 export function Faq({ navigation }) {
   const [open, setOpen] = useState({});
   return (
-    <Page header={<BackHeader title="Help & FAQ" navigation={navigation} sample={false} />}>
+    <Page header={<BackHeader title="Help & FAQ" navigation={navigation} />}>
       <T role="body">Answers to what people ask most. Nothing here needs a connection.</T>
       <Gap n={12} />
       <View style={styles.list}>

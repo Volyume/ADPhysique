@@ -1,14 +1,14 @@
 /**
  * Compose a post and the post thread (F5, G). The preview post is the
- * persona's Lower A session exactly as the current compose render prints it
- * (013-CommunityComposeScreen: "Alex", "Today", "Lower A", "PR", "57 min · 12
- * sets · 3,965 kg · 3 PRs"); the thread draws that same post with the screen's
+ * persona's last session in the shape the current compose render prints it
+ * (013-CommunityComposeScreen: name, "Today", session, "PR", minutes, sets, load, PRs;
+ * the figures are the sample world's); the thread draws that same post with the screen's
  * own empty comments copy. The current post render is the screen's error page
  * (the harness has no server), so the thread is drawn from the code's loaded
  * state. Audience defaults as today: Followers, and the line says who sees it.
  */
 import { StyleSheet, View } from 'react-native';
-import { T, PrimaryButton, TextAction } from '../../kit';
+import { T, PrimaryButton, TextAction, formatCount, joinSep } from '../../kit';
 import { Screen, Section, Block, Receipt, Field, ChipChoice, Avatar, Copy, Gap } from './common';
 import { ME, RECEIPT, COMPOSE, POST } from './data';
 
@@ -28,7 +28,7 @@ function PostCard({ onRespect }) {
         <T role="label">{COMPOSE.session}</T>
         <T role="valueSmall" tone="muted">{COMPOSE.sessionTag}</T>
       </View>
-      <T role="sub" tone="muted" style={styles.sessionLine}>{`${l.minutes} min · ${l.sets} sets · ${l.loadKg.toLocaleString('en-GB')} kg · ${l.prs} PRs`}</T>
+      <T role="sub" tone="muted" style={styles.sessionLine}>{joinSep(`${l.minutes} min`, `${l.sets} sets`, `${formatCount(l.loadKg)} kg`, `${l.prs} PR${l.prs === 1 ? '' : 's'}`)}</T>
       {onRespect ? <TextAction label="Respect" icon={null} accessibilityLabel="Give this post Respect" onPress={onRespect} /> : null}
     </Block>
   );

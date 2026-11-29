@@ -35,7 +35,7 @@ function Block({ name, children }) {
 
 export default function KitGallery({ onOpenSheet }) {
   return (
-    <Page header={<ScreenHeader title="Kit" date="Sample data" trailing={<CommunityEntry unread={3} onPress={() => {}} />} />}>
+    <Page header={<ScreenHeader title="Kit" trailing={<CommunityEntry unread={3} onPress={() => {}} />} />}>
       <Block name="Buttons: one primary per screen, outlined Scan beside it">
         <View style={styles.buttons}>
           <View style={styles.grow}><PrimaryButton label="Log food" icon="plus" /></View>

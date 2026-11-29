@@ -19,7 +19,7 @@ import {
   T, Page, SectionHead, Panel, RowLink, SegmentedSwitch, Sheet, SheetChoice, Icon, TextAction, PrimaryButton, CountBadge, pv,
 } from '../../kit';
 import { Arrow, GlyphButton, Gap, PersonRow, Receipt } from './common';
-import { HUB, GLYPHS, PRESENCE, GROUP, GROUP_PAGE, RECEIPT } from './data';
+import { HUB, GLYPHS, PRESENCE, GROUP, GROUP_PAGE, RECEIPT, ME } from './data';
 
 const SEGMENT_KEYS = { feed: 'Feed', people: 'People', groups: 'Groups', you: 'You' };
 const SCOPE_LABELS = { following: 'Following', gym: 'My gym', groups: 'My groups', everyone: 'Everyone' };
@@ -54,7 +54,6 @@ function Header({ navigation, newCount, joined }) {
         </View>
       </View>
       <T role="pageTitle" accessibilityRole="header" style={[styles.title, { paddingHorizontal: side }]}>{HUB.title}</T>
-      <T role="link" tone="muted" style={[styles.sampleLine, { paddingHorizontal: side }]}>Sample data</T>
     </View>
   );
 }
@@ -207,7 +206,7 @@ function You({ navigation }) {
         first
         size={48}
         name="My profile"
-        detail="@alexlifts"
+        detail={`@${ME.handle}`}
         accessibilityLabel="My profile"
         onPress={() => navigation.navigate('CommunityProfile', { me: true })}
         trailing={<Icon name="chevron" size={17} color={pv.color.muted} />}
@@ -247,7 +246,6 @@ const styles = StyleSheet.create({
   back: { width: pv.hit.min, height: pv.hit.min, justifyContent: 'center' },
   glyphs: { flexDirection: 'row', alignItems: 'center' },
   title: { marginTop: 2 },
-  sampleLine: { marginBottom: 14 },
   section: { marginTop: 14 },
   well: { marginTop: 12 },
   presence: { marginTop: 14, paddingVertical: 12 },
