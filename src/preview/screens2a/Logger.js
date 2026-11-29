@@ -23,7 +23,8 @@ import { Screen, SheetRows } from './parts';
 import * as D from './data';
 import * as W from '../sampleWorld';
 
-const COLS = { set: 44, check: 48 };
+/** The Last column is fixed, so "32 kg × 9" keeps one line on a 360 phone at normal text too (item 42); the two fields share what is left. */
+const COLS = { set: 44, last: 80, check: 48 };
 /** From this text scale up the set rows stack (the kit's 1.3 rule). */
 const LARGE_TEXT = 1.3;
 
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
   restBtn: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: pv.color.onInk, borderRadius: pv.round.button, paddingHorizontal: 12 },
   record: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 6, marginBottom: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
-  last: { flex: 1.2, minWidth: 0 },
+  last: { width: COLS.last, flexShrink: 0 },
   lastStacked: { flexShrink: 0 },
   field: { flex: 1, minWidth: 0 },
   fieldBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.secondary, paddingHorizontal: 10, backgroundColor: pv.color.paper },

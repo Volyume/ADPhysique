@@ -64,6 +64,21 @@ describe('item 42: the logger "Last" figure stays on one line at 2.0x text', () 
   });
 });
 
+describe('item 42, normal text: the figure keeps one line on a 360 phone too', () => {
+  test('the Last cell has a fixed width the header shares, not a flex share of what is left', () => {
+    const r = withWindow(360, 1, () => render(frame('logger-mid').make()));
+    const cells = byTestId(r, 'set-last');
+    expect(cells.length).toBeGreaterThan(0);
+    for (const c of cells) {
+      expect(flat(c).flex).toBeUndefined();
+      expect(flat(c).width).toBeGreaterThanOrEqual(76);
+      expect(flat(c).flexShrink).toBe(0);
+    }
+    const header = hosts(r).find((n) => n.type === 'Text' && [].concat(n.props.children).join('') === 'Last' && flat(n).width);
+    expect(flat(header).width).toBe(flat(cells[0]).width);
+  });
+});
+
 describe('item 43: "Show full name" shows only under a name that is cut', () => {
   const link = (r) => byTestId(r, 'full-name-control');
   test('a name that fits at 412 shows no link', () => {
