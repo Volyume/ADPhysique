@@ -14,7 +14,11 @@ import {
   T, Page, Panel, RowLink, PrimaryButton, SecondaryButton, SheetSurface, Toast, Icon, pv,
 } from '../../kit';
 import { ModalBar, SearchBox, Chip, FoodItem, Field } from './common';
-import { RECENTS, TAB_COPY, SAMPLE_QUERY, CHICKEN, FAILED_SAVE } from './data';
+import { RECENTS, TAB_COPY, SAMPLE_QUERY, CHICKEN, FAILED_SAVE, FIRST_FOOD } from './data';
+
+// FoodSearchScreen.js: the offline empty state (the one drawing of it; the Shell lane's offline frame mounts this screen).
+const OFFLINE_LINE = 'You are offline, so live search cannot check the food library. Saved foods still work, or add a custom food.';
+const DEFAULT_MEAL = FIRST_FOOD.meal;
 
 const TABS = [
   { key: 'recents', label: 'Recent' }, { key: 'suggested', label: 'Suggested' }, { key: 'favourites', label: 'Favourites' },
@@ -48,7 +52,7 @@ function Empty({ text, action, onAction, second, onSecond }) {
 
 function AmountSheet({ navigation, failed }) {
   const [g, setG] = useState(CHICKEN.grams);
-  const [slot, setSlot] = useState('Meal 2');
+  const [slot, setSlot] = useState(DEFAULT_MEAL);
   const k = g / 100;
   const line = [`${Math.round(CHICKEN.kcal * k)} kcal`, `${r1(CHICKEN.protein * k)} g protein`, `${r1(CHICKEN.carbs * k)} g carbs`, `${r1(CHICKEN.fat * k)} g fat`].join(' · ');
   return (
@@ -69,7 +73,7 @@ function AmountSheet({ navigation, failed }) {
         <Field label="Note" placeholder="Anything worth remembering" />
         <View style={styles.sheetBtns}>
           <SecondaryButton label="Cancel" onPress={() => navigation.goBack()} style={styles.cancel} />
-          <View style={styles.grow}><PrimaryButton label={`Add to ${slot}`} onPress={() => navigation.navigate('Nutrition', { state: 'full' })} /></View>
+          <View style={styles.grow}><PrimaryButton label={`Add to ${slot}`} onPress={() => navigation.navigate('Nutrition', { state: 'added', meal: slot })} /></View>
         </View>
       </SheetSurface>
     </View>
@@ -81,14 +85,16 @@ export default function FoodSearch({ navigation, route }) {
   const state = p.state || 'default';
   const [tab, setTab] = useState(p.tab || 'recents');
   const [chosen, setChosen] = useState(!!p.chosen);
+  const [cleared, setCleared] = useState(false);
   const { fontScale } = useWindowDimensions();
-  const searching = state === 'no-results' || state === 'offline';
+  const live = cleared ? 'default' : state;
+  const searching = live === 'no-results' || live === 'offline';
 
   let body;
-  if (state === 'offline') {
-    body = <Empty text="You are offline, so live search cannot check the food library. Saved foods still work, or add a custom food." action="Add custom food" onAction={() => navigation.navigate('AddCustomFood')} second="Clear search" onSecond={() => navigation.setParams({ state: 'default' })} />;
-  } else if (state === 'no-results') {
-    body = <Empty text={`No matches for "${SAMPLE_QUERY}".`} action="Add custom food" onAction={() => navigation.navigate('AddCustomFood')} second="Clear search" onSecond={() => navigation.setParams({ state: 'default' })} />;
+  if (live === 'offline') {
+    body = <Empty text={OFFLINE_LINE} action="Add custom food" onAction={() => navigation.navigate('AddCustomFood')} second="Clear search" onSecond={() => setCleared(true)} />;
+  } else if (live === 'no-results') {
+    body = <Empty text={`No matches for "${SAMPLE_QUERY}".`} action="Add custom food" onAction={() => navigation.navigate('AddCustomFood')} second="Clear search" onSecond={() => setCleared(true)} />;
   } else if (tab === 'recents') {
     body = <View>{RECENTS.map((f, i) => <FoodItem key={f.name} first={i === 0} name={f.name} meta={f.meta} macros={f.macros} onPress={() => setChosen(true)} />)}</View>;
   } else if (tab === 'custom') {
@@ -106,7 +112,7 @@ export default function FoodSearch({ navigation, route }) {
 
   return (
     <View style={[styles.fill, p.chosen && { minHeight: 900 * Math.max(1, fontScale) }]}>
-      <Page header={<ModalBar title="Add to Meal 2" navigation={navigation} />} testID="nutrition-search">
+      <Page header={<ModalBar title={`Add to ${DEFAULT_MEAL}`} navigation={navigation} />} testID="nutrition-search">
         <Tabs active={tab} onSelect={(k) => { setTab(k); }} />
         <View style={styles.gap}><SearchBox value={searching ? SAMPLE_QUERY : ''} placeholder="Search foods or brands" /></View>
         <View style={styles.gap}>{body}</View>

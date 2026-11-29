@@ -40,7 +40,7 @@ export const frames = [
   frame('shell-toast', 'Toast: "Everything is backed up and safe." above the tab bar after a manual sync', ['A5'], ['toast'], 'SettingsDataScreen', 'ShellToast', YourDataToast, { sync: 'saved', toast: true }, { tab: 'Coach' }),
   frame('shell-confirm-dialog', 'Confirm dialog: "Reset this phone\'s copy?" over the dimmed boot page (after two failed opens)', ['A5'], ['confirm'], null, 'ShellConfirmDialog', OpenFailedConfirm, { failures: 2, dialog: 'reset' }, { sampleFree: true }),
   frame('shell-error-page', 'Error page: "This screen hit a problem." in place of one screen, tab bar kept', ['A5'], ['error-page'], null, 'ShellErrorPage', ErrorPage, {}, { tab: 'Nutrition', sampleFree: true }),
-  frame('shell-sync-offline', 'Offline, Nutrition tab: food search says it is offline and what still works', ['A6'], ['offline'], 'FoodSearchScreen', 'ShellSyncOffline', FoodOffline, {}, { tab: 'Nutrition' }),
+  frame('shell-sync-offline', 'Offline, Nutrition tab: food search says it is offline and what still works', ['A6'], ['offline'], 'FoodSearchScreen', 'ShellSyncOffline', FoodOffline, {}, { tab: null }),
   frame('shell-sync-pending', 'Sync pending, Coach tab: Your data says one change is waiting to be saved online', ['A6'], ['pending'], 'SettingsDataScreen', 'ShellSyncPending', YourDataPending, { sync: 'pending' }, { tab: 'Coach' }),
   frame('shell-sync-failed-save', 'Failed save, Nutrition tab: toast "That food was not logged. Try again in a moment."', ['A6'], ['failed-save'], 'DiaryScreen', 'ShellSyncFailedSave', FailedSave, {}, { tab: 'Nutrition' }),
 ];

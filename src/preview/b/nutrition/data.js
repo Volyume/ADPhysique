@@ -10,12 +10,24 @@ import * as W from '../../sampleWorld';
 
 export const TARGET_KCAL = formatCount(W.TARGETS.kcal);
 export const DAY_FULL = W.DAY_FULL;
+// The day after the logging journey's one food (LOC-768 round 2, item 2): the target less that food.
+export const DAY_AFTER_ADD = W.DAY_AFTER_FIRST_FOOD;
+export const FIRST_FOOD = W.FIRST_FOOD;
+export const FIRST_MEAL = W.FIRST_MEAL;
 // Empty day: the targets with nothing logged. "Nothing logged yet" is the S5 text.
 export const DAY_EMPTY = W.DAY_EMPTY;
 
 // The foods of a full day: meals, their subtotals (sums of the foods) and foods.
 export const MEALS = W.LOGGED_MEALS.map((m) => ({ title: m.title, detail: m.detail, items: m.rows }));
 export const EMPTY_MEAL_TITLES = ['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4'];
+
+// The meal-reminder offer (item 23). lib/food/mealReminderOffer.js resolveMealReminderOfferEligible: the offer
+// shows when at least one of the last 7 days (today included) has food and at least MIN_MISSING_DAYS (2) have
+// none; DiaryScreen.js:849-850 withholds it under calm mode and an open ED flag. It sits last on the page
+// (DiaryScreen.js, D231: "ONE offer at a time, below the tools"). `todayLogged` adds today to the persona's days.
+export const OFFER_RULE = Object.freeze({ windowDays: 7, minMissingDays: 2 });
+export const daysLoggedWith = (todayLogged) => W.DAYS_LOGGED_OF_7 + (todayLogged ? 1 : 0);
+export const mealReminderOfferEligible = (daysLogged) => daysLogged >= 1 && OFFER_RULE.windowDays - daysLogged >= OFFER_RULE.minMissingDays;
 
 // DiaryScreen: Water row and tools.
 export const WATER_TARGET_L = W.WATER_TARGET_L;

@@ -98,9 +98,9 @@ describe('item 1: one persona and one date', () => {
   test('Progress bodyweight equals the Coach trend, and no frame shows another trend weight', () => {
     const progress = frameText('2a:progress-default');
     expect(progress).toContain(W.TREND_TEXT);
-    const coach = frameText('2b:coach-home-default');
-    // Unconditional: Coach home must show the trend today. Task C removes Coach's duplicated Progress block (item 26) and then updates this line with it.
-    const trend = /Trend (\d+(?:\.\d+)?) kg/.exec(coach);
+    // Coach links to Progress and repeats none of its figures (item 26), so the trend now reads on the check-in's Weight row.
+    expect(frameText('2b:coach-home-default')).not.toMatch(/[Tt]rend \d/);
+    const trend = /trend (\d+(?:\.\d+)?) kg/.exec(frameText('2b:coach-check-in-form'));
     expect(trend).not.toBeNull();
     expect(`${trend[1]} kg`).toBe(W.TREND_TEXT);
     for (const e of ALL) {
@@ -120,7 +120,7 @@ describe('item 1: one persona and one date', () => {
     }
     expect(frameText('2a:progress-default')).toContain(W.STRENGTH_TEXT);
     expect(frameText('2a:lifts')).toContain(W.STRENGTH_TEXT);
-    expect(frameText('2b:coach-home-default')).toContain(`Strength up on ${W.STRENGTH_TEXT}`);
+    expect(frameText('2b:coach-home-default')).not.toContain('Strength up on'); // Coach repeats none of Progress's figures (item 26)
     const sessions = `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`;
     // Train no longer repeats the week's figures (round 2, item 10: "This week" repeated Today and Progress).
     for (const id of ['2a:today-default', '2a:progress-default']) expect(frameText(id)).toContain(sessions);
@@ -141,7 +141,7 @@ describe('item 1: one persona and one date', () => {
       if (!/loading/.test(e.id)) expect([e.id, textOf(e).join(' | ').includes(W.DATE)]).toEqual([e.id, true]);
     }
     for (const id of ['nutrition-diary-empty', 'nutrition-diary-full', 'nutrition-diary-calm', 'nutrition-diary-flag']) {
-      expect([id, frameText(`2b:${id}`).includes(W.DATE_DAY)]).toEqual([id, true]);
+      expect([id, frameText(`2b:${id}`).includes(W.DATE_TODAY)]).toEqual([id, true]); // the approved date row, "Today, 24 Nov" (item 21)
     }
   });
 

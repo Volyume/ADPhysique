@@ -4,6 +4,12 @@
  * so no floor is in play), the week's facts and why. Safety floors and gates
  * are the engine's and are not computed here: this is the recorded output
  * the current render shows. Apply is local state in the preview.
+ *
+ * The coach note "Your coach learns most from consistency..." is said ONCE EVER, as a small
+ * note with a bulb icon above the decision (CoachOutputScreen.js:3183-3190, `showAdherenceWhy`,
+ * set from a seen-once flag and never re-shown). `route.params.seen` draws the decision after that
+ * first time, without the note; without it the note is drawn as that small line, never as a
+ * lead paragraph (LOC-768 round 2, item 29).
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,11 +26,17 @@ function FactRow({ label, value, first }) {
   );
 }
 
-export default function Decision({ navigation }) {
+export default function Decision({ navigation, route }) {
   const [applied, setApplied] = useState(false);
+  const seen = !!route?.params?.seen;
   return (
     <Page header={<BackHeader title="Coaching decision" navigation={navigation} />}>
-      <T role="sub" tone="muted">{D.tip}</T>
+      {seen ? null : (
+        <View style={styles.tip} testID="coach-note" accessible accessibilityLabel={D.tip}>
+          <Icon name="bulb" size={16} color={pv.color.muted} />
+          <T role="detail" tone="muted" style={styles.tipText}>{D.tip}</T>
+        </View>
+      )}
 
       <Panel style={styles.card}>
         <View style={styles.cardBody}>
@@ -88,6 +100,8 @@ export default function Decision({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 4 },
+  tipText: { flex: 1, minWidth: 0 },
   card: { marginTop: 16, paddingVertical: 0 },
   cardBody: { paddingVertical: 14 },
   cardTitle: { marginTop: 8 },

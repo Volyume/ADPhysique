@@ -27,20 +27,21 @@ export const CHECKIN_OPEN_TITLE = 'Check-in is open';
 export const FIRST_CHECKIN_NO_WEIGHT_TITLE = 'First check-in starts after your first morning weight';
 export const THIS_WEEK_DECISION_TITLE = "This week's decision · See why";
 export const ESTABLISHED_CHECKIN_TITLE = 'Answer a few questions so your coach knows how your week went.';
-// todayLineArbiter.js resolveCheckIn: the one-line "needs you" text. The action word is the approved prototype's.
-export const CHECKIN_DUE_LINE = "Your weekly check-in is ready. It shapes this week's coaching decision.";
-export const CHECKIN_DUE_ACTION = 'Start check-in';
+// The open check-in is said once, in the Weekly check-in row (CHECKIN_OPEN_TITLE); the amber banner that
+// repeated it above is not drawn (LOC-768 round 2, item 28).
 
 // YouScreen.js, "Your week" and "Past decisions" rows.
 export const YOUR_WEEK_SUB = "Your training, eating, weigh-ins and your coach's decision, in one place.";
 
-// CoachProgress.js rows, persona text from the YouScreen render.
-export const PILLARS = [
-  { key: 'training', label: 'Training', state: `Strength up on ${W.STRENGTH_TEXT} exercises done more than once in the last 30 days`, evidence: `${W.RECENT_BEST.name} ${W.RECENT_BEST.bestText}, a new personal best.`, route: 'LiftProgress' },
-  { key: 'body', label: 'Body', state: 'Holding steady over the last 2 weeks', evidence: `Trend ${W.TREND_TEXT}, ${W.signedKg(W.TREND_PER_WEEK)} a week over the last 2 weeks`, route: 'BodyMetrics' },
-  { key: 'photos', label: 'Progress photos', state: 'Visible change', evidence: `Looks fuller across your last ${W.PHOTO_SETS.length} sets of photos (high confidence).`, route: 'ProgressPhotos' },
-  { key: 'recovery', label: 'Recovery', state: `${W.RECOVERING} muscles still recovering${W.NEARLY_RECOVERED ? ` and ${W.NEARLY_RECOVERED} nearly recovered` : ''}`, evidence: `${W.LAST_TO_RECOVER} will be the last to recover, estimated ready by tomorrow.`, route: 'Recovery' },
-];
+// Progress is its own tab (LOC-768 round 2, item 26), so Coach links to it and repeats none of its figures.
+// The row's line names only what the Progress tab holds under each state: components/coach/CoachProgress.js
+// withholds the Body figure under calm mode AND an open ED flag (pillars.js, `pillarFigure`) and hides the
+// Progress photos row under both (`useVisualPillar`, fail closed), so those two words are left out there.
+export const PROGRESS_LINK = {
+  label: 'Progress',
+  open: 'Training, body, photos and recovery',
+  quiet: 'Training and recovery',
+};
 
 // YouScreen.js: setup rows and safety rows.
 export const GOAL_SUB = joinSep(W.GOAL, `${W.WEEK.perWeek} days a week`);
@@ -70,6 +71,9 @@ export const CHECKIN = {
     ['Training', 'a lighter week than planned or last week'],
     ['Weight', joinSep(`${W.CHECKIN_FORM.weighDays} days logged`, `trend ${W.TREND_TEXT}`)],
   ],
+  // WeeklyCheckInScreen.js:1580 (`withholdWeight`, safetyState.js withholdsWeightFigures): under an open ED flag, a
+  // failed read or the unknown state the trend weight is dropped; calm mode alone keeps it.
+  weightRowWithheld: ['Weight', `${W.CHECKIN_FORM.weighDays} days logged`],
   provenance: `From your logged sessions: ${W.CHECKIN_FORM.sessions} of ${W.CHECKIN_FORM.planned}, from your diary: ${W.CHECKIN_FORM.diaryDays} of 7 days logged`,
   energyLabel: 'Energy and motivation this week',
   energy: [[1, 'Low'], [2, 'Below normal'], [3, 'Normal'], [4, 'Good'], [5, 'High']],
@@ -91,7 +95,9 @@ export const CHECKIN = {
 // CoachOutputScreen.js render (CoachOutputScreen).
 export const DECISION = {
   tip: 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.',
-  week: joinSep('Week 1', 'Maintenance', W.LAST_WEEK_TO_YEAR),
+  // weeklyCoach.js:1176 `weekLabel`: "Week N · <phase label>", then the week's range (CoachOutputScreen.js:2960). The phase is the
+  // persona's goal, Build muscle (lean gain): coachingGoals.js:231 maps it to `mild_bulk`, whose label is "Lean bulk" (weeklyCoach.js:433).
+  week: joinSep(`Week ${W.WEEK.n}`, 'Lean bulk', W.LAST_WEEK_TEXT),
   trainingTitle: 'Training next week',
   change: 'Add 1 set to each muscle group',
   changeWhy: 'Your recovery is solid, so there is room for a small step up in volume.',
@@ -124,10 +130,11 @@ export const DECISION = {
   disclaimer: 'Volyume provides estimates and guidance, not medical advice. Consult a qualified professional before making significant changes to your diet or training.',
 };
 
-// CoachReviewScreen.js render (Weekly volume review).
+// CoachReviewScreen.js render (the weekly review).
 export const REVIEW = {
-  title: 'Weekly volume review',
-  date: `${W.weekText(W.LAST_WEEK, 'short')} ${W.YEAR}`,
+  // One name for the screen and the button that opens it (LOC-768 round 2, item 30): the approved Coach button is "View coaching review".
+  title: 'Coaching review',
+  date: W.LAST_WEEK_TEXT,
   stats: [[String(W.LAST_WEEK_TRAINING.sessions), 'sessions'], [String(W.LAST_WEEK_TRAINING.sets), 'total sets'], [W.MOST_TRAINED_LAST_WEEK, 'most trained']],
   statsTitle: 'Sessions this week',
   volumeTitle: 'Volume this week',
@@ -136,6 +143,7 @@ export const REVIEW = {
   muscles: W.LAST_WEEK_MUSCLES.map(([name, sets], i) => [name, sets, i === 0 ? 'Holds size, some growth' : 'Holds your size']),
   wellTitle: 'What went well',
   wins: W.EXERCISES.filter((e) => ['Machine chest press', 'Lateral raise', 'Triceps pushdown'].includes(e.name)).map((e) => joinSep(e.name, 'heavier weight this week')),
+  // CoachReviewScreen.js:488 writes this under every item; it is the same sentence each time, so it is shown once, under the heading (item 31).
   winSub: 'Consistent small improvements are the foundation of long-term progress.',
   stoodTitle: 'What stood out',
   stood: 'Nothing to flag this week, your training is looking nicely balanced.',
@@ -144,11 +152,11 @@ export const REVIEW = {
 // WeeklyStoryScreen.js render.
 export const STORY = {
   title: 'Your week',
-  intro: `The week of ${W.LAST_WEEK_TO_YEAR}, in one place.`,
+  intro: `The week of ${W.LAST_WEEK_TEXT}, in one place.`,
   chapters: [
     ['Training', `You trained ${W.LAST_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek} planned sessions this week. You set ${W.PBS_LAST_WEEK} new PRs.`],
     ['Eating', `You logged food on ${W.DAYS_LOGGED_OF_7} of the last 7 days, averaging ${W.LOGGED_AVERAGE} kcal a day. That is not enough days to compare against your target yet.`],
-    ['Weighing in', `${formatSigned(W.TREND_WEEK_CHANGE, 2)}kg this week, on target for your goal.`],
+    ['Weighing in', `${W.signedKg(W.TREND_WEEK_CHANGE)} this week, on target for your goal.`],
     ["This week's decision", 'From your last coaching decision: Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.'],
   ],
 };

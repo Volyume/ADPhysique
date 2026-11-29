@@ -1,8 +1,9 @@
 /**
  * Community hub (CommunityHubScreen) in the stage 2 kit. Community sits on the
- * root stack above the tabs, so there is no tab bar: a back control, the
- * header glyphs (search, activity, messages) and the Feed / People / Groups /
- * You switch. State comes from `route.params`:
+ * root stack above the tabs, so there is no tab bar: a back control and the
+ * Feed / People / Groups / You switch. Messages and Notifications are labelled rows under
+ * every segment, as on the approved Community screen, with the S14 count and dot beside
+ * them (LOC-768 round 2, item 32); there are no header icons. State comes from `route.params`:
  *   segment    'feed' | 'people' | 'groups' | 'you'
  *   scope      'following' (default) | 'gym' | 'groups' | 'everyone'
  *   challenge  false hides the gym challenge row (a member with no challenge)
@@ -16,9 +17,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
-  T, Page, SectionHead, Panel, RowLink, SegmentedSwitch, Sheet, SheetChoice, Icon, TextAction, PrimaryButton, CountBadge, pv,
+  T, Page, SectionHead, Panel, RowLink, SegmentedSwitch, Sheet, SheetChoice, Icon, TextAction, PrimaryButton, SecondaryButton, CountBadge, Dot, pv,
 } from '../../kit';
-import { Arrow, GlyphButton, Gap, PersonRow, Receipt } from './common';
+import { Arrow, Gap, PersonRow, Receipt } from './common';
 import { HUB, GLYPHS, PRESENCE, GROUP, GROUP_PAGE, RECEIPT, ME } from './data';
 
 const SEGMENT_KEYS = { feed: 'Feed', people: 'People', groups: 'Groups', you: 'You' };
@@ -31,7 +32,7 @@ const SCOPE_EMPTY = {
   everyone: { line: HUB.feedEmptyEveryone, action: HUB.feedEmptyEveryoneAction },
 };
 
-function Header({ navigation, newCount, joined }) {
+function Header({ navigation }) {
   const { width } = useWindowDimensions();
   const side = pv.space.pageSide(width);
   return (
@@ -40,20 +41,29 @@ function Header({ navigation, newCount, joined }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.back} hitSlop={pv.hit.slop(pv.hit.min)}>
           <Arrow dir="left" size={22} />
         </Pressable>
-        <View style={styles.glyphs}>
-          <GlyphButton name="search" label={GLYPHS.search} onPress={() => navigation.navigate('CommunitySearch')} />
-          {joined ? <GlyphButton name="bell" label={newCount ? GLYPHS.activityNew : GLYPHS.activity} dot={newCount} onPress={() => navigation.navigate('CommunityActivity')} /> : null}
-          {joined ? (
-            <GlyphButton
-              name="chat"
-              label={newCount ? GLYPHS.messagesNew(GLYPHS.unread) : GLYPHS.messages}
-              count={newCount ? GLYPHS.unread : 0}
-              onPress={() => navigation.navigate('CommunityConversations')}
-            />
-          ) : null}
-        </View>
       </View>
       <T role="pageTitle" accessibilityRole="header" style={[styles.title, { paddingHorizontal: side }]}>{HUB.title}</T>
+    </View>
+  );
+}
+
+/** Messages and Notifications: the approved screen's two labelled rows, with the S14 count and dot when something is new. */
+function InboxRows({ navigation, newCount }) {
+  return (
+    <View style={styles.section}>
+      <RowLink
+        first
+        label={HUB.messagesRow}
+        accessibilityLabel={newCount ? GLYPHS.messagesNew(GLYPHS.unread) : GLYPHS.messages}
+        trailing={newCount ? <CountBadge count={GLYPHS.unread} /> : null}
+        onPress={() => navigation.navigate('CommunityConversations')}
+      />
+      <RowLink
+        label={HUB.notificationsRow}
+        accessibilityLabel={newCount ? GLYPHS.activityNew : GLYPHS.activity}
+        trailing={newCount ? <Dot /> : null}
+        onPress={() => navigation.navigate('CommunityActivity')}
+      />
     </View>
   );
 }
@@ -144,7 +154,7 @@ function Feed({ navigation, params, scope, onScope, onSegment }) {
       </View>
       <View style={styles.empty}>
         <T role="sub" tone="muted">{empty.line}</T>
-        <TextAction label={empty.action} icon={null} onPress={emptyPress} />
+        <View style={styles.emptyAction}><SecondaryButton label={empty.action} onPress={emptyPress} /></View>
       </View>
       <Sheet visible={sheet} title="What you see" onClose={() => setSheet(false)}>
         {Object.entries(SCOPE_LABELS).map(([key, label], i) => (
@@ -175,25 +185,35 @@ function People({ navigation }) {
 }
 
 function Groups({ navigation, params }) {
+  const mine = !!params.groups;
   return (
     <View>
-      <SectionHead title={HUB.groupsHeader} />
-      {params.groups ? (
-        <PersonRow
-          first
-          name={GROUP}
-          detail={GROUP_PAGE.rowLine}
-          accessibilityLabel={params.newCount ? `${GROUP}, ${GROUP_PAGE.rowLine}, ${GLYPHS.unread} unread` : GROUP}
-          onPress={() => navigation.navigate('CommunityGroup')}
-          trailing={params.newCount ? <CountBadge count={GLYPHS.unread} /> : null}
-        />
+      {mine ? (
+        <>
+          <SectionHead title={HUB.groupsHeader} />
+          <PersonRow
+            first
+            name={GROUP}
+            detail={GROUP_PAGE.rowLine}
+            accessibilityLabel={params.newCount ? `${GROUP}, ${GROUP_PAGE.rowLine}, ${GLYPHS.unread} unread` : GROUP}
+            onPress={() => navigation.navigate('CommunityGroup')}
+            trailing={params.newCount ? <CountBadge count={GLYPHS.unread} /> : null}
+          />
+          <View style={styles.section}>
+            <RowLink first leadingIcon="plus" label={HUB.groupNew} detail={HUB.groupNewSub} onPress={() => navigation.navigate('CommunityGroupCreate')} />
+            <RowLink leadingIcon="search" label={HUB.groupBrowse} detail={HUB.groupBrowseSub} onPress={() => navigation.navigate('CommunitySearch', { mode: 'groups' })} />
+          </View>
+        </>
       ) : (
-        <T role="sub" tone="muted" style={styles.line}>{HUB.groupsPurpose}</T>
+        <>
+          <T role="section" accessibilityRole="header" style={styles.trainHead}>{HUB.groupsTrain}</T>
+          <T role="sub" tone="muted" style={styles.line}>{HUB.groupsPurpose}</T>
+          <View style={styles.newGroup}><PrimaryButton label={HUB.groupNew} icon="plus" onPress={() => navigation.navigate('CommunityGroupCreate')} /></View>
+          <View style={styles.section}>
+            <RowLink first leadingIcon="search" label={HUB.groupBrowse} detail={HUB.groupBrowseSub} onPress={() => navigation.navigate('CommunitySearch', { mode: 'groups' })} />
+          </View>
+        </>
       )}
-      <View style={styles.section}>
-        <RowLink first leadingIcon="plus" label={HUB.groupNew} detail={HUB.groupNewSub} onPress={() => navigation.navigate('CommunityGroupCreate')} />
-        <RowLink leadingIcon="search" label={HUB.groupBrowse} detail={HUB.groupBrowseSub} onPress={() => navigation.navigate('CommunitySearch', { mode: 'groups' })} />
-      </View>
     </View>
   );
 }
@@ -225,7 +245,7 @@ export default function Hub({ navigation, route }) {
   const [segment, setSegment] = useState(SEGMENT_KEYS[params.segment] || 'Feed');
   const [scope, setScope] = useState(params.scope || 'following');
   return (
-    <Page header={<Header navigation={navigation} newCount={!!params.newCount} joined={params.joined !== false} />} testID="community-hub">
+    <Page header={<Header navigation={navigation} />} testID="community-hub">
       <SegmentedSwitch
         options={HUB.segments}
         value={segment}
@@ -236,6 +256,7 @@ export default function Hub({ navigation, route }) {
       {segment === 'People' ? <People navigation={navigation} /> : null}
       {segment === 'Groups' ? <Groups navigation={navigation} params={params} /> : null}
       {segment === 'You' ? <You navigation={navigation} /> : null}
+      {params.joined !== false ? <InboxRows navigation={navigation} newCount={!!params.newCount} /> : null}
       <Gap n={8} />
     </Page>
   );
@@ -244,7 +265,6 @@ export default function Hub({ navigation, route }) {
 const styles = StyleSheet.create({
   top: { minHeight: pv.hit.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { width: pv.hit.min, height: pv.hit.min, justifyContent: 'center' },
-  glyphs: { flexDirection: 'row', alignItems: 'center' },
   title: { marginTop: 2 },
   section: { marginTop: 14 },
   well: { marginTop: 12 },
@@ -259,4 +279,7 @@ const styles = StyleSheet.create({
   heroActions: { marginTop: 14, gap: 4 },
   receipt: { marginTop: 14 },
   line: { marginTop: 4 },
+  trainHead: { marginTop: 18 },
+  newGroup: { marginTop: 16 },
+  emptyAction: { marginTop: 12, alignItems: 'flex-start' },
 });

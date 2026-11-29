@@ -13,13 +13,17 @@ import { NutritionEducation, SettingsDietary, Credits } from './nutrition/Info';
 import { SAMPLE_BARCODE } from './nutrition/data';
 
 const N = 'Nutrition';
+// RootNavigator.js registers these routes with `presentation: 'modal'` on the root stack: they open over
+// the tab bar, so their frames draw none (LOC-768 round 2, item 25: a close control and a tab bar together).
+export const MODAL_ROUTES = Object.freeze(['FoodSearch', 'AddCustomFood', 'ScanBarcode', 'ScanLabel', 'MyRecipes', 'MyMeals', 'RecipeBuilder']);
 const frame = (id, title, covers, states, source, route, Component, params, more = {}) => ({
-  id, title, covers, states, source, route, Component, params, tab: N, ...more,
+  id, title, covers, states, source, route, Component, params, tab: MODAL_ROUTES.includes(route) ? null : N, ...more,
 });
 
 export const frames = [
   frame('nutrition-diary-empty', 'Diary, empty day: full panel, ring start tick, Log food and Scan, empty meals, Water, tools, offer', ['D1'], ['empty', 'default'], 'DiaryScreen', 'Nutrition', Diary, { state: 'empty' }),
   frame('nutrition-diary-full', 'Diary, full day: compact summary with the remaining numbers, three meals of foods', ['D1'], ['full'], 'DiaryScreen', 'Nutrition', Diary, { state: 'full' }),
+  frame('nutrition-diary-added', 'Diary after one food is added to an empty day: only that meal holds it, and the remaining figures are the target less it', ['D1'], ['added'], 'DiaryScreen', 'Nutrition', Diary, { state: 'added' }),
   frame('nutrition-diary-calm', 'Diary under calm mode: no meal-reminder offer', ['D1'], ['calm'], 'DiaryScreen', 'Nutrition', Diary, { state: 'calm' }, { flags: ['S'] }),
   frame('nutrition-diary-flag', 'Diary under an open ED flag: no meal-reminder offer, no Higher-calorie day', ['D1'], ['flag'], 'DiaryScreen', 'Nutrition', Diary, { state: 'flag' }, { flags: ['S'] }),
   frame('nutrition-diary-loading', 'Diary while it loads: skeleton', ['D1'], ['loading'], 'DiaryScreen', 'Nutrition', Diary, { state: 'loading' }),
@@ -66,7 +70,7 @@ export const journeys = [
       { frame: 'nutrition-diary-empty', caption: 'An empty day. The summary shows the targets and "Nothing logged yet". Log food opens the search.', tap: { label: 'Log food' } },
       { frame: 'nutrition-search-default', caption: 'The search opens on Recent foods, each with its source. Tap a food.', tap: { label: 'Chicken breast fillet (cooked)', local: true } },
       { frame: 'nutrition-search-portion', caption: 'The amount and meal step. Change the amount and the figures follow. Add it to the meal.', tap: { label: 'Add to Meal 2' } },
-      { frame: 'nutrition-diary-full', caption: 'Back on the Diary. The summary is now one compact line that keeps the remaining calories, protein, carbs and fat as numbers.' },
+      { frame: 'nutrition-diary-added', caption: 'Back on the Diary. Only Meal 2 holds the chicken, and the summary is one compact line: the day\'s target less that food, with the remaining protein, carbs and fat as numbers.' },
     ],
   },
 ];

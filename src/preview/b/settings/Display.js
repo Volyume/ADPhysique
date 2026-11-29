@@ -4,7 +4,7 @@
  *   Display: Appearance (Dark, Light, Match phone), Nutrients shown (Fibre,
  *   Sugars, Show salt), Larger text, Higher contrast, Colour-blind safe
  *   palette, Reduce motion, Haptics, and the closing note.
- *   Units: Body weight (Stone, Kg, Lbs), Energy (kcal, kJ).
+ *   Units: Body weight (Stone, kg, Lbs), Energy (kcal, kJ).
  * Defaults are the code's: Dark selected, the three nutrients and Haptics on,
  * the rest off; Stone and kcal. The preview itself is drawn light only, which
  * is the approved look; the Appearance choices are listed as the app has them.
@@ -51,7 +51,7 @@ export function Units({ navigation }) {
     <Page header={<BackHeader title="Units" navigation={navigation} />}>
       <Panel>
         <ChoiceBlock first title="Body weight" sub="How your own body weight is shown. Gym weights stay in kg.">
-          <ChoiceChips groupLabel="Body weight" value={weight} onChange={setWeight} options={[['st', 'Stone'], ['kg', 'Kg'], ['lbs', 'Lbs']]} />
+          <ChoiceChips groupLabel="Body weight" value={weight} onChange={setWeight} options={[['st', 'Stone'], ['kg', 'kg'], ['lbs', 'Lbs']]} />
         </ChoiceBlock>
       </Panel>
       <Panel style={{ marginTop: 14 }}>

@@ -856,7 +856,8 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen({
         n: 'b', name: f.id, label: `2b-${f.id}${A11Y.suffix || ''}`, group: f.lane, route: null, stacks: [],
-        tabBar: null, params: {}, mount: () => mountFor(f), minHeight: 0,
+        // A frame with a pinned footer (a message or comment field) fills one phone height, so the footer sits at the bottom as on a device.
+        tabBar: null, params: {}, mount: () => mountFor(f), minHeight: f.pinned ? undefined : 0,
       }, seed, 'light', { note: f.title, suffix: '', sampleMarker: !f.sampleFree }));
     }
   }

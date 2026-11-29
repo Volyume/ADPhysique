@@ -22,7 +22,7 @@ export function Dimension({ navigation, route }) {
   }
   return (
     <Screen title={GYM} navigation={navigation}>
-      <T role="label" tone="muted">{DIMENSION.count}</T>
+      {DIMENSION.count ? <T role="label" tone="muted">{DIMENSION.count}</T> : null}
       <Section title={DIMENSION.peopleHeader}>
         <EmptyBlock title={DIMENSION.emptyTitle} sub={DIMENSION.emptySub} actionLabel={DIMENSION.action} onAction={() => navigation.navigate('CommunityFindPeople')} />
       </Section>

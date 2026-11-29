@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Page, Panel, RowLink, PrimaryButton, T } from '../../kit';
 import { BackHeader, GroupHead, Alert, ValueBox, Gap } from './common';
-import { ALERTS, alertButtons } from './alerts';
+import { ALERTS, alertButtons, signOutRowNote } from './alerts';
+import { DEVICE_ONLY_MEDIA } from '../../sampleWorld';
 
 const EMAIL = 'alex@example.com'; // 080-SettingsAccountScreen render: user.email of the persona
 
@@ -38,7 +39,7 @@ export function Account({ navigation, route }) {
         </Panel>
         <GroupHead>Account access</GroupHead>
         <Panel>
-          <RowLink first inPanel label="Sign out" detail="Ends this session after your local data is safe." onPress={() => setDialog('sign-out')} />
+          <RowLink first inPanel label="Sign out" detail={signOutRowNote(DEVICE_ONLY_MEDIA)} onPress={() => setDialog('sign-out')} />
           <RowLink inPanel label="Delete account" detail="Permanently removes your account, app data and Community profile." onPress={() => setDialog('delete')} />
         </Panel>
       </Page>

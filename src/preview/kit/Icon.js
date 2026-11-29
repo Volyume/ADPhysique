@@ -27,6 +27,9 @@ const SHAPES = {
   settings: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }], ['path', { d: 'M9 5v4m6 1v4m-5 1v4' }]],
   leaf: [['path', { d: 'M5 19c0-9 5-14 15-14 0 10-5 15-14 15M5 19c2-4 5-7 9-9' }]],
   calendar: [['rect', { x: 4, y: 5, width: 16, height: 16, rx: 2 }], ['path', { d: 'M8 3v4m8-4v4M4 10h16m-12 4h3v3H8z' }]],
+  // LOC-768 round 2 (items 22, 29): a rising line for "Higher-calorie day" (not the Progress tab's bars) and the note bulb.
+  trendUp: [['path', { d: 'm3 17 6-6 4 4 8-8' }], ['path', { d: 'M15 7h6v6' }]],
+  bulb: [['path', { d: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z' }]],
 };
 
 export const ICON_NAMES = Object.freeze(Object.keys(SHAPES));
