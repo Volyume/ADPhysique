@@ -1,6 +1,8 @@
 # Stage 2, piece 4: implementation and regression testing plan
 
-LOC-769. Status: **DRAFT 2, 2026-11-29** (draft 1 `b3f2693bd`, revised after review: counts, D231, consent guards, branch rows, step mapping). Written from saved documents only, on the owner's instruction (LOC-742 comment eb335754): no new research, no design decision reopened. Sections marked **DRAFT** depend on the final LOC-768 verdict and are finalised when it passes.
+LOC-769. Status: **FINAL, 2026-11-29** (draft 1 `b3f2693bd`, draft 2 `574a45e57` approved, this version finalised after LOC-768 passed). Written from saved documents only, on the owner's instruction (LOC-742 comment eb335754): no new research, no design decision reopened.
+
+**Approved sample baseline: `2191512818872a9f519495cdc09e945950402f77`** (LOC-804, round 3g). Review record: `082c1ab96aa20f72057bec50a69992bf947b9261`, `docs/design/stage2-piece3-design-review.md`, items 1 to 65, each with an outcome and all fixed. Where this plan says "the approved samples" it means that tree. A sample change after it needs a new line here.
 
 Inputs, all read in full:
 - `docs/design/` on the LOC-742 branch (`e99283eec`): feature inventory, stage 1 assessment, suggestions S1 to S15, fixes register.
@@ -8,9 +10,10 @@ Inputs, all read in full:
 - Piece 2a `stage2-2a-coverage.md`, `stage2-2a-findings-covered.md` (LOC-766, on the LOC-779 branch) and the piece 2b `stage2-findings-trace.md` (LOC-767, `1c8fe4509`: rows, improvements placed, defects seen in today's screens).
 - Piece 5 trace of the 447 carried findings, also called `stage2-findings-trace.md` (LOC-765, `d4c633488`).
 - **Path clash:** the two traces are different files at the same path, `docs/design/stage2-findings-trace.md`. This plan cites each by its commit. The LOC-742 combine must rename one (raised in the hand-off).
-- Piece 3 review round 1 (LOC-768, `99d2b6445`): **not passed, 41 defects**. Round 2 is in progress (LOC-779 to LOC-782), so the samples named here are not final.
+- Piece 3 review record (LOC-768, `082c1ab96`): **passed at round 3g**, 65 defects raised and fixed (round 1: items 1 to 41; round 2: 42 to 45; round 3: 46 to 65). Section 4 maps every item to a step.
+- Sample fix specs at the baseline: `stage2-round3d-fixes-spec.md`, `stage2-round3f-fix-spec.md`, `LOC-793-spec.md`.
 
-Not read, and so not claimed: the final sample renders, anything on a phone, the approved PNGs themselves (their content is taken from the documents above).
+Not read, and so not claimed: the final sample renders and the approved PNGs themselves (their content is taken from the documents above), anything on a phone. I did not re-render any frame for this plan.
 
 ## 1. Rules for the whole build
 
@@ -44,10 +47,16 @@ Order: foundations, then the shell, then the screens people use daily, then the 
 
 ### Step 2. Shared components, restyled in place
 Existing component to change, per the design system table: `Button.js` (one charcoal fill per screen, outlined Scan, text actions), `ScreenHeader.js`, `Card.js`, `NavRow.js`, `SectionLabel.js`, `VolyumeChart.js` and `Sparkline.js` (ring with start tick, week bar, labelled macro bar), `BottomSheet.js`, `Skeleton.js`, `Toast.js`, `EmptyState.js`, `SegmentedControl.js`; new small parts for `ClampedName` plus the look-alike rule and a shared number and date formatter.
-- DRAFT, from review items 3, 5, 11: figures follow text size (the kit's figure and stat parts grow with the setting); one formatter for "×", the minus sign, "Sep", "–" ranges and " · " separators; long names get more lines at large text, the full name is reachable and read by screen readers.
+- From review items 3, 5, 11, 43, 45, 49, 51, 57, 58, 60, 61, 63 and notes 1 and 4 (class items, fixed once here, then every user re-checked):
+  - **Figures follow text size** (3): the figure and stat parts grow with the setting.
+  - **One formatter** (5, 51, 63, 60): "×", the minus sign, "Sep", "–" ranges, " · " separators, thousands separators ("1,625"), spaced units ("228 g"), and a figure kept with its unit. Inline text joins them with a no-break space. Display figures are a wrapping row of whole pieces ("1,992" over "kcal/day"), never shrunk and never clipped (61).
+  - **Long names** (11, 43): more lines at large text, the full name reachable and read by screen readers. The "Show full name" control appears **only when the name is actually cut**. A name of 24 or more characters that fits must not offer "Show fewer lines". Production has no such control today (no match in `src`), so this is new behaviour.
+  - **Charts** (45, 57, 58): value labels sit in a gutter beside the plot, never where the line can cross them; day labels have their own column and never sit under a bar track at 2.0x. Dots follow the live rule (every logged day when six or fewer; `FoodInsightsScreen.js:501`); the seven-point Body metrics and exercise charts draw the line alone, as live.
+  - **Selector** (49): the time-range control (`SegmentedControl`) shows a visible selected state, and is not the block-progress bar.
+  - **No clipping** (61, 62): no text is wider than its box or its nearest clipping ancestor at any size. Card and chip rows reflow to fewer per row instead of cutting a word.
 - Guards: `Button.hierarchy`, `Card.test`, `NavRow.test`, `ScreenHeader.a11y`, `SectionLabel.heading`, `Sparkline.test`, `EmptyState.busy`, `Toast.safeAreaOffset.guard`, `BackHeader.a11y`, `AppAlert.a11y`, `AppAlert.overflow.guard`, `Chip.a11y.guard`, `Stepper.a11y.guard`.
-- New: port `previewKit.test.js` cases (look-alike rule, 48 dp hit area, tab and switch labels capped) and add a formatter table test (every pattern in review item 5). A source guard that fails on a hard-coded colour or font size in the changed components.
-- Pictures: the kit gallery sheet, once per width, to confirm the production parts match the kit parts.
+- New: port `previewKit.test.js` cases (look-alike rule, 48 dp hit area, tab and switch labels capped) and `src/preview/__tests__/round3g.test.js` style cases; a formatter table test (every pattern in review items 5, 51, 60, 63); a `ClampedName` test (cut name shows the control and the full name in its accessibility label; a fitting 24-character name shows no control); a chart test (labels clear of the line, day labels clear of bar tracks, dots rule). A source guard that fails on a hard-coded colour or font size in the changed components.
+- Pictures: the kit gallery sheet, once per width, to confirm the production parts match the kit parts. The paper-render **clip check** (`scripts/paper-render/clipCheck.js`, LOC-800, in the sample tree) is run over every screen the step changes at 360 with 2.0x text and must report zero.
 
 ### Step 3. Shell: five tabs, Community off the bar
 This step reverses two parts of **D231** (decisions register `docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md`, line 12724 and its landing note, line 12726): Progress folded into Coach, and Today's Community button removed. The owner's five-tab choice supersedes it, so the guards that pin D231 are rewritten on purpose, and only after the prerequisites below.
@@ -75,78 +84,98 @@ This step reverses two parts of **D231** (decisions register `docs/ux-world-clas
 
 ### Step 4. Today
 Home layout, next-workout states (the next-workout markers of review item 9 are on Train, so they are built in Step 5; Today reuses the same part), "Needs you" line kinds, Workout options sheet (S6), weigh-in prompt and sheet, Community icon with badge, loading, offline and failed-save states (S11), long names (S10).
-- DRAFT review items: one action per row, no chevron beside a "+" action (7); the same workout name on Today and Train (8); safety states drawn as code does (S15 table, Today rows 1 and 2). Review item 6's three undrawn safety surfaces are not on Today: they belong to Steps 6 and 8.
+- Review items: one action per row, no chevron beside a "+" action (7); the same workout name on Today and Train (8); safety states drawn as code does (S15 table, Today rows 1 and 2). Review item 6's three undrawn safety surfaces are not on Today: they belong to Steps 6 and 8.
+- Items 46 and 50 (round 3): the plan-rebuild banners (`PlanRebuildNote` and the rebuild choice) lose the amber fill and the underlined link and become the plain attention row with its action and a chevron, the same pattern as "Needs you" lines. The "Set up coaching" offer is secondary, so **Start workout is the only dark button on Today**. Item 47: one active programme prints one name on every surface. The test is in Step 5, where Train, Plan detail, the mesocycle view and the plan library are built; Today and the mini bar are covered there too.
 - Guards: all 22 `HomeScreen.*.test.js` (`HomeScreen.d231Today` is rewritten in Step 3), `HomeChangeWorkoutSheet*`, `HomeBlockShapeSheet`, `PlanRebuildNote`, `HomeCommunityTodayRow`, `HomeCommunityIntroCard`, `HomeScreen.stateMatrix`, `nextSession.surfacesAgree`, `lib/safetyState.test.js`.
-- New: loading, offline and failed-save render tests; a source guard that one primary button exists per screen; the S15 matrix for Today (rows 1 and 2 of the table, silent weigh-in line under calm, flag and screening).
-- Pictures: Today default, the safety frames, long names; changed screens only.
+- New: loading, offline and failed-save render tests; a source guard that one primary button exists per screen (covers 50); a test that no "needs you" or rebuild line has a filled background or an underlined action (46); the S15 matrix for Today (rows 1 and 2 of the table, silent weigh-in line under calm, flag and screening).
+- Pictures: Today default, the safety frames, long names, plan-rebuild and offer-coaching frames; changed screens only.
 
 ### Step 5. Train, workout logger, summary, share
 - Train home with the approved next and done markers (amber filled circle with a play symbol for next, filled charcoal tick for done: review item 9; the part is shared with Today) (week bar, plan card, management destinations given one entry and a distinct name each, none removed: review 10), plan, routine and exercise detail, builders, history, summary, share card, clip camera, injuries (S7 lives here).
-- Logger (the largest risk: live data entry). DRAFT review items 12 to 16: bar first then exercise name; kg and reps drawn as editable fields with a focused state; rest timer pinned so no target moves; personal best only on a strictly greater set (a tie is not a record); "Same as last" on one line.
+- Logger (the largest risk: live data entry). Review items 12 to 16: bar first then exercise name; kg and reps drawn as editable fields with a focused state; rest timer pinned so no target moves; personal best only on a strictly greater set (a tie is not a record); "Same as last" on one line. Item 42 (round 2): at 360 with 2.0x text the "Last" reference ("32 kg × 9") stays on one line in every set row, for example under the set number at large text. Long exercise names: the full name is reachable and read by screen readers (11), with the control only when cut (43). The live rest timer, the set tick and the keyboard row keep their behaviour; only layout changes.
+- Volume (`VolumeHeatmapScreen`, items 52, 54 and 49): the rows keep the live band headings with counts, the one legend and the band word in each row's spoken label (`VolumeHeatmapScreen.js:80`, `:520-524`, `:748`); the range bar stays hidden from screen readers (`RangeBar.js`). The samples were corrected to match this, so **production keeps these as they are**, and the existing `VolumeHeatmapScreen.*` tests stay green unedited. Its time-range control uses the Step 2 selector with a visible selected state.
 - Summary and share: Share secondary, Done primary (17); progress card withheld under calm or flag unchanged.
 - Guards: all 24 `ActiveWorkoutScreen.*` tests, `loggerAudit2026-10-09`, `loggerHeaderCohesion`, `loggerVisualArchitecture`, `PlansScreen.*` (11), `PlanDetailScreen.*`, `RoutineDetailScreen.*`, `WorkoutSummaryScreen.*`, `ShareCardScreen.*`, `ShareCard.recapOfferAndOptIn`, `ClipCameraScreen.*`, `ManualBuilderScreen.*`, `MesocycleBuilderScreen.*`, `PlanUpdateScreen.*`, `VolumeHeatmapScreen.*`, `WorkoutHistoryScreen.*`, `BlockReflectionScreen.*`, `swapScope.surfaces.guard`.
-- New: a PR test (tie is not a record, strictly greater is; the standalone PR frame shows the indicator); an editable-field accessibility test; a no-layout-shift test for the rest strip; a journey test (tick sets, finish dialog count equals ticked sets, summary equals what was logged).
-- Pictures: logger frames at all three widths, since this is where large text fails first.
+- New: a programme-name test (47): one stored active programme shows the same name on Today, Train, the mini bar, Plan detail, the mesocycle view and the plan library (the defect was the long look-alike name on the last three, not on Today or Train); a PR test (tie is not a record, strictly greater is; the standalone PR frame shows the indicator); an editable-field accessibility test; a no-layout-shift test for the rest strip; a journey test (tick sets, finish dialog count equals ticked sets, summary equals what was logged); a render test at width 360 and font scale 2.0 that the "Last" figure is one line (42); a Volume test that each row's accessibility label names its band.
+- Pictures: logger frames at all three widths, since this is where large text fails first. Volume frame once at 412 and once at 360 with 2.0x text.
 
 ### Step 6. Progress tab
 Compose the new tab from the existing `CoachProgress` sections: Strength with the S12 line, Bodyweight, Training this week, Personal best (label restored: review 18), Recovery, then Lifts, Exercise progress, Body metrics, Progress photos, Consistency, Recaps, Year of lifts, Snapshots, Weekly story. Coach then links to Progress and no longer repeats it (review 26).
-- Safety: withheld figures, photo row hidden, calm insight copy all unchanged. The calm-mode "A gentle pause" interstitial with the helpline is on `BodyMetricsScreen.js:925-950` and is drawn here (review item 6); its render test is in this step. DRAFT review items 19, 20: Body metrics History draws week groups of weigh-ins only, no "Not logged" row; trend chart with dates and a scale.
+- Safety: withheld figures, photo row hidden, calm insight copy all unchanged. The calm-mode "A gentle pause" interstitial with the helpline is on `BodyMetricsScreen.js:925-950` and is drawn here (review item 6); its render test is in this step. Review items 19, 20: Body metrics History draws week groups of weigh-ins only, no "Not logged" row; trend chart with dates and a scale.
+- Round 2 and 3 items on this tab:
+  - **45, 57:** chart labels in a gutter beside the plot, fewer at large text, never under the line (Step 2 part; checked here on Body metrics and Exercise progress at 2.0x).
+  - **60:** History rows keep a figure with its unit ("92.4 kg"); at 2.0x the row breaks at the "·".
+  - **Keep, not drawn in the samples** (note 3 of the review): the live Body metrics chart's faint weigh-in dots (`BodyMetricsScreen.js:1325`, `dots2`) and the gold personal-best marks on the exercise chart (`ExerciseDetailScreen.js:1128`). Production keeps both, and the existing chart tests stay green.
+  - **48, 55:** Lifts lists only lifts that improved under "Getting stronger", and the headline count ("4 of 5") comes from the same list the rows come from, on Lifts and on Progress. One producer, one window (F-238).
+  - **49:** the time ranges on Exercise progress use the Step 2 selector with a visible selected range.
+  - **53:** when photos are hidden (calm or open flag), one line says the figures are hidden instead of four "Hidden" rows. What is withheld does not change.
 - Guards: `CoachProgress.*` (7), `ProgressSections.*`, `BodyMetricsScreen.*` (6), `ProgressPhotosScreen.*` (9), `LiftProgressScreen.*`, `ExerciseDetailScreen.*`, `ConsistencyScreen.*`, `RecoveryScreen.*`, `YearOfLiftsScreen.*`, `SnapshotsScreen.*`, `weeklyStoryScreen.guard`, `progressAndBrief.founderRulings.guard`, `progressScan*.guard`, `lib/progressScanSafetyFloorIsolation.test.js`.
-- New: Progress state matrix (normal, calm, open flag, failed read, positive screening) asserting the same withholds as the table in `LOC-754-suggestions.md` S15; unit test that every weight on the tab uses `formatLoad` or `formatBodyWeight` (S13); a render test of the gentle-pause interstitial under calm mode (helpline present, text as the code has it).
-- Pictures: Progress default, calm, flag; Body metrics normal, calm, flag.
+- New: Progress state matrix (normal, calm, open flag, failed read, positive screening) asserting the same withholds as the table in `LOC-754-suggestions.md` S15; unit test that every weight on the tab uses `formatLoad` or `formatBodyWeight` (S13); a render test of the gentle-pause interstitial under calm mode (helpline present, text as the code has it); a test that the Lifts headline count equals the number of rows listed (55); a test that the hidden-photos state renders one line and the same withholds as before (53).
+- Pictures: Progress default, calm, flag; Body metrics normal, calm, flag (including 2.0x for the chart labels); Lifts; Exercise progress at 2.0x.
 
 ### Step 7. Nutrition
 Diary with the compact summary once anything is logged (kcal remaining plus protein, carbs and fat remaining as numbers, owner requirement 1), empty ring with start tick and "Nothing logged yet" (S5), Scan outline (S9), plain date row (21), search, scan, custom food, recipes, meals, meal plan, insights, targets.
-- DRAFT: one offline design and one meal naming (24); the "Want a nudge to log?" card only where `DiaryScreen.js` shows it, and last (23); distinct icon for "Higher-calorie day" (22); search is modal or pushed, not both (25).
+- Review items: one offline design and one meal naming (24); the "Want a nudge to log?" card only where `DiaryScreen.js` shows it, and last (23); distinct icon for "Higher-calorie day" (22); search is modal or pushed, not both (25).
+- Round 3 items: **56** one food log for Today, the diary, Trends and the weekly story (a journey test over one seeded day; production uses real data, so this is the test, not new data); **58** day labels in their own column at 2.0x (Step 2 chart part); **59** Trends dots follow the live rule; **63** gram figures are spaced ("228 g") on Nutrition targets and its calm variant, where live writes `{grams}g` (`NutritionTargetsScreen.js:256`). That is display text only: no target, floor or calculation changes, and the existing `NutritionTargetsScreen.*` tests are re-read for any that pin "228g". Under calm mode or an open flag the Trends screen keeps totals and charts and drops the judgement words, as live `FoodInsightsScreen.js:19-26` already does (unchanged). **65** the education tips (`NutritionEducationScreen.js:122-136`) are already one paragraph with a bold lead-in in the live screen, so there is **no production change**; the existing test stays green.
 - Guards: `DiaryScreen.*` (15), `FoodSearchScreen.*` (10), `AddCustomFoodScreen`, `Scan*`, `MyRecipesScreen.*`, `MyMealsScreen`, `RecipeBuilderScreen`, `MealPlanScreen`, `FoodInsightsScreen`, `NutritionTargetsScreen.*`, `MealSection.polish.guard`, `diaryTargetsChangedChip.guard`, `lib/nutritionEngine.test.js` (unchanged).
-- New: compact-summary test (numbers present for all four, label and bar each); nudge-card condition test; S15 matrix (no reminder offer under calm or flag, no banking under flag).
-- Pictures: empty, full diary, calm, flag.
+- New: compact-summary test (numbers present for all four, label and bar each); nudge-card condition test; S15 matrix (no reminder offer under calm or flag, no banking under flag); one-food-day journey test (56); a Trends chart test at 2.0x (day labels not under a bar track, 58); a spaced-grams test for Nutrition targets (63).
+- Pictures: empty, full diary, calm, flag; Food insights and Nutrition targets at 2.0x.
 
 ### Step 8. Coach
 Home (status, review button, check-in panel, Community row, profile line "Account, settings and privacy" (S8), setup rows, safety checks, injuries line only if recorded (S7)), weekly check-in, decision, review, goal and phase setup, goal lock, wellbeing check.
-- DRAFT: Coach holds no Progress statistics (26); one check-in prompt, not banner plus row (28); the once-ever adherence note drawn as the code shows it (29); "View coaching review" and the screen title agree (30); one "What went well" line (31); Community row grouped sensibly (27).
+- Review items: Coach holds no Progress statistics (26); one check-in prompt, not banner plus row (28); the once-ever adherence note drawn as the code shows it (29); "View coaching review" and the screen title agree (30); one "What went well" line (31); Community row grouped sensibly (27).
+- Round 2 and 3 items:
+  - **47, goal label.** The decision screen draws "Build muscle (lean gain)" where the live screen prints the engine's phase label "Lean bulk" (`weeklyCoach.js:433`). Production makes that change **in the screen only**, mapping the label at display. `weeklyCoach.js` and its output are not touched (hard bound: deterministic engine); the lib tests run, never edited, and a new screen test pins that the displayed label is the mapped one while the engine value is unchanged. Where Coach, Adjust training plan and onboarding step 7 each print a goal name, they print one label for one goal unless the code shows two different things; the build greps the labels and lists each hit.
+  - **62:** the Coaching setup training-style cards ("Powerbuilder", "Minimalist") keep whole titles inside their card at 360 and at 2.0x; the cards reflow to one per row instead of cutting a word. A test at width 360, scale 2.0.
+  - **64:** the three review stats ("3 sessions", "58 total sets", "Triceps most trained") size each cell by its own content: three across at 412, "Triceps most trained" drops whole to the next row at 2.0x.
+  - **46 (class of 28):** the check-in banner and every "needs you" style line is a plain row, no amber fill and no underlined link.
 - Defects found in the current code while drawing (2b trace): chips "Yes yes", "No no" (`WeeklyCheckInScreen.js:130`); raw "maintenance" phase label (`GoalChangeSummaryScreen.js:262`); stones on one Coach screen (`ProGoalSetupScreen.js`). Fixed here as text and formatting only; none touches a calculation.
 - Guards: `CoachOutputScreen.*` (20), `CoachReviewScreen.*`, `CoachHeldHistoryScreen.failClosed`, `WeeklyCheckInScreen.*`, `YouScreen.*`, `goalChangeSummary.*`, `goalLockConsent.lockedCopy.guard`, `WellbeingCheckScreen.scoffRadios.guard`, `wellbeingFailClosed.guard`, `methodology.pattern10.guard`, `coachingSetupGating.guard`, `lib/weeklyCoach*.test.js`, `coachApply*.test.js`, `edPattern*.test.js`, `wellbeing.test.js`. **The lib tests are run, never edited.**
-- New: the two safety surfaces review item 6 puts on Coach (Coach home under calm mode and an open flag, with the Trend figure withheld as Progress withholds it; the check-in's "Daily weight reminders" dialog under calm mode, an open flag and a positive screening score) get render tests asserting today's behaviour. The third ("A gentle pause") is in Step 6.
-- Pictures: the four journeys (check-in, decision, review, Community entry), calm and flag variants.
+- New: the two safety surfaces review item 6 puts on Coach get render tests: Coach home under calm mode and an open flag (the Trend figure withheld as Progress withholds it, asserting today's behaviour), and the check-in's "Daily weight reminders" dialog. **The dialog test asserts the behaviour on main now, not the sample frame**: the founder decided on LOC-784 (2026-11-29) to hide it in calm mode, under an open flag and after a positive screening score, and that landed on main as `185716d42` (LOC-787) with the wider reminder gates in `6c6de4635` (LOC-794). The sample frame `coach-check-in-confirm-flag` was drawn from the live app before that fix and still shows the dialog under a flag. It is stale on this one point; the build does not copy it (see section 5, item P2). The third surface ("A gentle pause") is in Step 6.
+- Pictures: the four journeys (check-in, decision, review, Community entry), calm and flag variants; Coaching setup and Review at 2.0x.
 
 ### Step 9. Community
 Hub segments (Feed, People, Groups, You) with Messages and Notifications as labelled rows and S14 counts (32), Groups empty state with "Train with others" and a dark "New group" (32), find-people empty state with a real control (33), no zero counts (34), message field at the bottom (35), handle shown once (36), names via `ClampedName`.
 - Guards: all `Community*.test.js` (32), `HomeScreen.communityRow.guard`, `HomeScreen.challengeCard.guard`, `ChallengeScreen`, `ChallengeJoinScreen`, `navigation/__tests__/navigateCommunity`.
 - New: count-at-zero test (nothing shown), composer-position test, empty-state control test.
-- Pictures: hub segments, empty states, conversation.
+- Pictures: hub segments, empty states, conversation. The Community rules page address wraps after "volyume." inside its box (LOC-800 sweep); the clip check covers it.
 
 ### Step 10. Before the app, and Settings
-Welcome and Login (no guest mode, one wordmark: 39), Article 9 consent (title readable in full at 412: 37; **layout only, order and gate unchanged**), start choice, onboarding (sex gate untouched), setup complete showing the real output format (38), Settings landing and the 12 pages, sign-out confirmation (D4), Units writes "kg" (41).
+Welcome and Login (no guest mode, one wordmark: 39), Article 9 consent (title readable in full at 412: 37; **layout only, order and gate unchanged**), start choice, onboarding (sex gate untouched), setup complete showing the real output format (38), Settings landing and the 12 pages, sign-out confirmation (D4), Units labels (41, 44, below).
 - Guards: `LoginScreen.test`, `StartChoiceScreen.test`, `Article9StorageHonesty.guard`, `consentCheckboxRows.guard`, `ConsentCheckboxRow.test`, `ProOnboardingScreen.*` including `proOnboarding.sexGate`, `ProSetupCompleteScreen.*`, `Settings*` (all), `privacyTruth.guard`, `publicNoBilling.guard`, `scripts/check-identity-invariant.sh`.
+- **Units labels (items 41 and 44; a separate production item).** `SettingsUnitsScreen.js:20-22` labels the options "Stone", "Kg" and "Lbs". They become "Stone", "kg" and "lb", lower case like the unit everywhere else in the app and the approved Progress screen ("204 lb"). Display labels only: the stored values (`'st'`, `'kg'`, `'lbs'`) and the conversion code do not change. Tests that pin the old labels are re-read and moved with the labels; a new test pins the three labels.
 - New: consent title not truncated at 360 and 2.0x; the consent-order guard from Step 3, prerequisite 2, still green (it was written before the tab change, so it is not first created here).
-- Pictures: consent, onboarding steps, settings landing.
+- Pictures: consent, onboarding steps, settings landing, Units, Setup complete at 2.0x (the "•" bullet column is as wide as the glyph, LOC-800).
 
 ### Step 11. Sweep and release readiness
-- Re-run every picture at 360 with 2.0x text for the changed screens only; fix collisions (S2) at their source part, not per screen.
+- Re-run every picture at 360 with 2.0x text for the changed screens only; fix collisions (S2) at their source part, not per screen. Run the clip check once over every changed screen; it must report zero.
 - Carried findings (section 5): close the rows each step covered, in the trace file's "fixed in production" column.
 - `npm run release:check` (CI is the final arbiter), then the device checklist (section 6).
 
-## 4. Changes caused by the review (DRAFT)
+## 4. Changes caused by the review
 
-Source: `stage2-piece3-design-review.md` round 1, 41 defects (10 S, 20 M, 11 L). The class items are fixed once at the shared part, then every user of it is re-checked.
+Source: `stage2-piece3-design-review.md` at `082c1ab96`: 65 defects raised over rounds 1 to 3g, all fixed, samples passed at `2191512818`. Round 1 found 41 (10 S, 20 M, 11 L). The class items are fixed once at the shared part, then every user of it is re-checked. "Preview only" means the fault was in the sample's own data or code, so production has nothing to do beyond the journey tests.
 
-| Defect | Where it lands in the build |
+| Item | Where it lands in the build |
 |---|---|
-| 1 one persona and date; 2 journeys follow their steps | Preview only (a single sample module). In production this is automatic (real data). Becomes Step 5, 7 and 8 journey tests |
-| 3 figures grow with text; 5 shared formatter | Step 2 |
+| 1 one persona and date; 2 journeys follow their steps; 56 one food day | Preview only (one sample data module). In production this is automatic (real data). Becomes the journey tests in Steps 5, 7 and 8 |
+| 3 figures grow with text; 5 shared formatter; 51 thousands separator; 60, 61 figure kept with its unit, never clipped; 63 spaced units | Step 2 (formatter and figure parts); 63 also Step 7 (`NutritionTargetsScreen.js:256` writes `{grams}g`) |
 | 4 one "Sample data" treatment | Preview only, no production work |
-| 6 missing safety frames | Coach under calm and flag, and the daily-weight reminders dialog: Step 8. "A gentle pause": Step 6 |
-| 7, 8 Today | Step 4 |
-| 9 to 11, 16, 17 Train (9 is the Train marker, shared with Today), logger share | Step 5 (11 also Step 2) |
-| 12 to 15 logger | Step 5 |
-| 18 to 20 Progress | Step 6 |
-| 21 to 25 Nutrition | Step 7 |
-| 26 to 31 Coach | Step 8 |
+| 6 missing safety frames | Coach under calm and flag: Step 8. The daily-weight reminders dialog: Step 8, asserting main after LOC-787 (section 5, P2). "A gentle pause": Step 6 |
+| 7, 8, 46, 50 | Step 4 |
+| 47 one programme name and one goal label | Step 5 (programme name on Today, Train, mini bar, Plan detail, mesocycle, plan library); Step 8 (goal label) |
+| 9 to 11, 16, 17 Train (9 is the Train marker, shared with Today), logger share; 43 name control only when cut | Step 5 (11 and 43 also Step 2) |
+| 12 to 15 logger; 42 "Last" figure on one line | Step 5 |
+| 49 time-range selector | Step 2 part; used in Steps 5 (Volume) and 6 (Exercise progress) |
+| 52, 54 Volume range bar, bands and legend | Step 5, **no production change**: the live screen already has them; its tests stay green |
+| 18 to 20, 48, 53, 55 Progress, Lifts, hidden photos; 45, 57 chart labels | Step 6 (45 and 57 are Step 2 chart parts) |
+| 21 to 25 Nutrition; 58 day labels; 59 Trends dots; 65 education tips | Step 7. 59 and 65: **no production change** (live already draws them so) |
+| 26 to 31 Coach; 62 setup cards; 64 review stats | Step 8 |
 | 32 to 36 Community | Step 9 |
-| 37 to 41 before the app, settings | Step 10 (40 needs D4) |
+| 37 to 40 before the app, settings | Step 10 (40 needs D4) |
+| 41 "Kg" and 44 "Lbs" unit labels | Step 10, a separate production item (below the Step 10 list) |
 
-Final counts and any round 2 or 3 changes replace this table when LOC-768 passes.
+Notes in the review record that bind production, all placed above: (1) the full-name control only when a name is cut (Step 2); (2) the goal label is mapped in the screen and the engine's "Lean bulk" output is never changed (Step 8); (3) keep the live weigh-in dots and gold personal-best marks (Step 6); (4) keep the formatting rules and the width-only clip check (Steps 2 and 11).
 
 ## 5. Findings from the 447 that need production work
 
@@ -170,17 +199,31 @@ How the plan treats them:
   - Not sorted: the PARTLY, NOT and PROCESS rows other than those above. They are sorted the same way when D5 is answered.
 - **Defects the 2b pass found in today's screens** (LOC-767 trace, section "Defects seen in the current screens"; for example `AppAlert.js:296` red destructive text, `Toast.js` variant icons, `CommunityFindPeopleScreen.js` "fix" doors all opening Edit profile): assigned to Steps 2, 8 and 9. The red destructive text needs an owner ruling because the approved design has no alarm colour.
 
+**Counts after the samples passed.** The 447 split above comes from the LOC-765 trace and does not move. No commit in the sample tree after the piece 2a and 2b merge edited `stage2-2a-findings-covered.md` (62 rows shown by a 2a frame; last edited by the merge `8fbc1a51c`, "Merge piece 2b samples into the 2a base", which rewrote only row F-426's evidence to point at the 2b Coach weekly story) or the 2b trace (`1c8fe4509`), so none of the 252 `y` rows or 184 `n` rows changed class, and the owner's list stays at **184**. Two limits: the 2a list was judged before items 42 to 65 changed frames, and its row F-218 says "logger and Coach not drawn", which was true then and is not now (Coach calm and flag frames exist since round 2). "Drawn" still does not mean fixed.
+
+**Production items from the review that are not carried findings** (they are not in the 447, so they are listed once here and in their step):
+
+| # | Item | Where | Bound |
+|---|---|---|---|
+| P1 | Unit labels "Stone / kg / lb" (review 41 and 44) | Step 10, `SettingsUnitsScreen.js` | Labels only; stored values and conversions unchanged |
+| P2 | Weekly check-in "Daily weight reminders" prompt hidden in calm mode, under an open flag and after a positive screening score (founder decision, LOC-784) | **Already on main**: `185716d42` (LOC-787) and the reminder gates `6c6de4635` (LOC-794). Not a build step. Step 8 tests assert it. Founder-gated safety change; nothing further is built under this plan | The sample frame `coach-check-in-confirm-flag` still shows the dialog under a flag and is stale on this point |
+| P3 | Goal label "Build muscle (lean gain)" shown where the engine prints "Lean bulk" (review note 2) | Step 8, in the screen | `weeklyCoach.js` untouched |
+| P4 | "Show full name" control only when a name is cut (review 43, note 1) | Step 2, `ClampedName` | New behaviour; no such control exists in `src` today |
+| P5 | Spaced gram figures on Nutrition targets (review 63) | Step 7 | Display text; no target or floor changes |
+
 Items that do not change in any step: engineering rows on the coaching engine, sync and billing. Recorded safety-code notes (`safetyState.js:88-90` comment against `HomeScreen.js:2444`) go to the code owner as a separate issue.
 
 ## 6. Verification for each step
 
 - Commands: `npm run lint`, the step's guard files by name (`npx jest <path>`), then `npm test` over the whole tree before the merge. `npx tsc --noEmit` runs with lint at Step 11. `npm run release:check` at Step 11 only.
+- Clip check: `scripts/paper-render/clipCheck.js` (LOC-800) over each changed screen at 360 wide with 2.0x text; zero hits is the bar, with a 1 px tolerance.
 - Large text: one render per changed screen at 360 wide, 2.0x (`PAPER_RENDER_WIDTH=360 PAPER_RENDER_FONT_SCALE=2`), compared with the approved sample frame. Pictures judged by the reviewer, not by the builder.
 - Device checklist per step (CLAUDE.md "Testing on device"): numbered steps with expected results on a physical Android phone from an EAS build; ED-safety cases (calm mode, open flag, positive screening, weigh-in, food, notification) wherever a step touches weight, food or reminders; one pass at the maximum accessibility text size. Not run by the builder, and no build is started without the founder's go.
 - Not verified by any of the above: tapping and animation on a device, TalkBack and VoiceOver reading order, dark or accessibility palettes (D1), and the iOS layout.
 
-## 7. Open points for the final version
+## 7. Open points
 
-1. LOC-768 verdict and the final defect list (sections 3 and 4).
-2. D1 to D5 answers (section 2), the D231 supersede entry and the NOTIFICATIONS_LOCKED.md wording (Step 3).
-3. Whether Steps 4 to 10 run in this order or in parallel pairs, and who builds each (the founder's usage rule, not set here).
+1. Owner answers to D1 to D5 (section 2), the D231 supersede entry and the `NOTIFICATIONS_LOCKED.md` wording (Step 3). None is assumed.
+2. Whether Steps 4 to 10 run in this order or in parallel pairs, and who builds each (the founder's usage rule, not set here).
+3. The `docs/design/stage2-findings-trace.md` path clash between the LOC-765 and LOC-767 traces (one is renamed at the LOC-742 combine).
+4. Stale sample frame: `coach-check-in-confirm-flag` (P2). Not a blocker: production follows main, and no sample is reopened.
