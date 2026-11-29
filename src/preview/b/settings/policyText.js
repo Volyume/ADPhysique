@@ -1,0 +1,103 @@
+/**
+ * Privacy policy text, copied word for word from src/screens/PrivacyPolicyScreen.js (last updated 17 October 2026).
+ * Section titles and paragraphs in the screen's order. Fixed app copy, no figures of the person's.
+ */
+export const LAST_UPDATED = '17 October 2026';
+export const POLICY = [
+  [
+    "What Volyume collects",
+    [
+      "Volyume collects information you provide directly: your name, email address, profile details, body measurements, workout logs, food diary entries, check-ins, training preferences, and the settings you choose. This data is used solely to run the app and give you personalised training and nutrition guidance.",
+      "If you use Progress Photos or Volyume Score analysis, the photo files stay on this device unless you choose to share or export them. The app may store local metadata and analysis outputs such as photo quality, result confidence, leanness band, Volyume Score and progress change. Volyume Score is a simple progress read, not a DEXA scan, diagnosis, medical assessment, or medical advice.",
+      "If you record a short video of a set or of a workout, the video stays on this device. It is never uploaded, is not included in backups, and is deleted when you delete that workout or your account. To save space, a video is removed from this device after 7 days unless you tap Keep on it in Your videos; you can choose a longer time, or to keep every video, in Settings under Your data. The finished share image or video leaves the device only when you choose to share or save it.",
+      "We do not sell your data. We do not share it with third parties for advertising purposes."
+    ]
+  ],
+  [
+    "How your data is stored",
+    [
+      "Your data is stored locally on your device and, if you create an account, synchronised to our secure cloud database in Supabase's EU region. All data in transit is encrypted via HTTPS. Auth tokens are stored in your device's secure encrypted storage.",
+      "Progress photo image files are device-local. Cloud-backed account data is protected with row-level security so only you, and the team supporting your account when needed, can see it."
+    ]
+  ],
+  [
+    "Nutrition and training information",
+    [
+      "Calorie targets, macro splits, and training guidance provided by Volyume are estimates based on established scientific principles. They are not medical advice. Always consult a qualified healthcare professional before making significant changes to your diet or exercise programme, particularly if you have a pre-existing medical condition."
+    ]
+  ],
+  [
+    "Body metrics and sensitive data",
+    [
+      "Body weight, measurements, food logs, check-ins, eating-habits screening, progress photos and progress photo analysis outputs are treated as sensitive health data. They are never sold, never shared for advertising, and never used for third-party model training.",
+      "When you use photo analysis, Volyume sends one set of anonymous measurement numbers (body-shape ratios, with height and weight grouped into 5-unit bands) to improve scoring accuracy for every body type. These numbers are stored without your name, account, photo or exact time, and cannot be traced back to you. This is separate from the usage-data setting and stops if you stop using photo analysis."
+    ]
+  ],
+  [
+    "Usage data",
+    [
+      "Volyume keeps first-party usage data to see which features get used, where people get stuck and where the app is slow. It records which screens open and for how long, when something fails or takes too long, and counts of what happens in the app, such as how many sets a finished workout had or whether you logged food that day. It never includes the content: no weights, foods, amounts, notes, names or messages, and nothing about injuries and limitations or Volyume's wellbeing checks. It is tied to a pseudonymous account id, not your name.",
+      "Before you agree to the health data terms, the only usage data recorded is whether the app was slow or failed. Usage data is kept for six months and then deleted, and it is used only to improve the app.",
+      "We do not use third-party analytics or tracking tools, and we do not build advertising profiles. The lawful basis is legitimate interest (keeping the app working and worth using). You can switch usage data off in Settings &gt; Privacy &amp; legal &gt; Share usage data, and once off, nothing further is collected or sent. Crash and performance reports are sent through Sentry with known health, nutrition and photo fields scrubbed."
+    ]
+  ],
+  [
+    "Community",
+    [
+      "Community is optional. Nothing you log is shown to other people unless you join it.",
+      "When you join, you choose a handle and can add a display name, a short bio, your training styles and goal, and your area and gym. Your profile is public unless you set it to followers only, and you can hide your area and gym at any time. It also shows how many sessions you usually do a week, the lifts you focus on and your experience level, and you can hide any of these. You can choose to show more: the days and times you usually train, your age band, and your training consistency, such as how many sessions you have done this week.",
+      "Your workouts are shared by default. Once you have joined, each workout you finish is posted to Community automatically. The post shows the workout's name and date, how long it took, how many sets you did, the total weight you lifted, the exercises, your best set and how many personal records you set, and up to three of those records are posted alongside it. It never includes your body weight, measurements, food diary, photos or check-ins. Everyone in Community can see these posts, except that if you are under 18 only your followers can. The switch is shown, already on, before you create your profile.",
+      "You can stop sharing at any time by turning off \"Share what I did\" in Community, under Training profile, and you can remove what you have already shared at the same time. Automatic sharing also pauses on its own while calm mode is on, or while Volyume's safety check has paused your calorie changes.",
+      "A post, profile or training plan shared with everyone can be opened from a link by people who do not use Volyume. Nothing from anyone under 18 is ever shown this way.",
+      "You can also write posts, comment, give Respect, share training plans, join groups and message people you are connected with. Messages are private to the people in the conversation. If someone reports a message, our moderators can see it.",
+      "If you tap \"Use my location\" in the gym finder, your phone's approximate location is used for that one search and then discarded. It is never stored. Community can send you notifications, for example when someone follows you, replies to you or messages you, and you can turn them off in Settings, under Notifications.",
+      "You can block, mute and report people, posts, comments, plans, messages and groups. The Volyume team reviews reports, and a post, comment or plan reported by three different people is hidden automatically.",
+      "You can leave Community at any time in Community, under Privacy. Leaving deletes your profile, posts and follows; your training, plans and food diary are not touched. Deleting your account deletes everything you shared in Community too. Reports you made are kept for moderation, with your account removed from them. We use this data to run the Community features you choose to use, which is part of our agreement with you, and to keep Community safe, which is our legitimate interest."
+    ]
+  ],
+  [
+    "News emails",
+    [
+      "Volyume emails members about new features, short surveys and a weekly summary. You get these emails unless you turn them off, and you can do that at any time in Settings, under Privacy and legal, or with the unsubscribe link in any email.",
+      "No news emails are sent while Volyume's safety check has paused your calorie changes. We measure whether each news email is opened and which of its links are clicked.",
+      "To choose who to email, the team can see the last day you opened the app, your app version and how many workouts you logged recently, never what was in them.",
+      "We send them through Resend, which sends from Ireland and keeps its email records in the United States under the standard contract clauses. We keep your email address, your choice and when you made it, a log of the emails sent to you and any survey answers you give. All of it is deleted with your account."
+    ]
+  ],
+  [
+    "Gym challenges",
+    [
+      "A gym challenge is optional and runs at one gym for up to a month. You only take part if you join it yourself, and only adults can join.",
+      "To score you, the challenge reads your training, your check-ins and Community posts, whether you logged food, whether you weighed in, and whether calm mode is on or Volyume's safety check has paused your calorie changes, so it never asks you to log food or weigh in at those times. It never reads what you ate or what you weigh.",
+      "If you are in the top 10, the name you choose and your score are shown to the other people in that challenge. Nobody else sees them. Winners are picked by a recorded computer draw. If you win, we use your email address to tell you, and your name and county are published unless you object.",
+      "You can leave a challenge at any time. After you leave, your records are not read for it again and you are taken off its board. We use this data with your explicit consent, which you give when you join. Completing a challenge with a final score of 50 or more earns free for life. Deleting your account deletes all of it, except the record of each prize draw, which is kept so the draw can be checked and no longer links to you once your account is gone."
+    ]
+  ],
+  [
+    "Your rights",
+    [
+      "You can export your workout sets as CSV from Settings &gt; Your data &gt; Export workout log. You can also create a JSON backup of app database records, including workout, nutrition, body metric, progress photo metadata and Volyume Score analysis metadata. The JSON backup does not bundle private photo image files.",
+      "You can permanently delete your account from Settings &gt; Account &gt; Delete account. Cloud removal starts immediately and local data is wiped on this device; if final sign-in removal cannot finish while offline, Volyume tells you and completes it when you reconnect. Backup copies are purged within 30 days. This includes your Community profile and everything you shared there.",
+      "If you are in the European Economic Area or United Kingdom, you have additional rights under GDPR, including the right to access, rectify, port, or erase your personal data. Contact us at support@volyume.app to exercise these rights."
+    ]
+  ],
+  [
+    "Children",
+    [
+      "Volyume is not directed at children under 13. We do not knowingly collect data from anyone under 13.",
+      "In Community, anyone under 18 shares with their followers only and never appears on pages shown outside the app."
+    ]
+  ],
+  [
+    "Changes to this policy",
+    [
+      "We may update this policy from time to time. We will notify you of significant changes within the app. If you carry on using Volyume after the changes take effect, that counts as accepting the updated policy."
+    ]
+  ],
+  [
+    "Contact",
+    [
+      "Questions or requests: support@volyume.app"
+    ]
+  ]
+];
