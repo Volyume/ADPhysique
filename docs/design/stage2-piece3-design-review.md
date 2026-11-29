@@ -117,3 +117,40 @@ I did not open these 2a frames one by one: B06, B07, B10 to B12, B14 to B16, C02
 - Round 2 will check them only where those fixes change them.
 
 The owner's usage rule limits each re-review to changed screens, so these frames are not re-opened otherwise.
+
+---
+
+# Round 2 (2026-11-29)
+
+**Verdict: not passed. All 10 blocking defects from round 1 are fixed; 4 new defects remain (1 M, 3 L), plus one live-app safety finding that is not a sample defect.** Round 2 of 3.
+
+Inspected: combined candidate `45abd8932160258d6e179ea7b9f22727a3e12494` (LOC-782; B `d7ed3b9be`, C `b71182617`, A `ffc476140`). I re-rendered only what had been wiped, from that tree at concurrency 1: B's 38 changed 2a frames at 412, 13 of them at 360 with 2.0x text, and the 2b check-in form and confirm frames. C's 59 2b renders were used as delivered.
+
+## Round 1 items: all fixed
+
+1 to 41 are fixed in the frames I checked. For each, the round-1 item number, then what I saw:
+- **1, 2:** one persona and one date, 24 Nov. The journeys now follow from their own steps: 3 sets and 850 kg through to the share card, 3,802 − 264 = 3,538 kcal, and a check-in and decision for 16 to 22 Nov that agree with Body metrics.
+- **3:** figures scale with their labels at 2.0x.
+- **4:** the sample marker sits outside the phone.
+- **5:** ×, the en-dash date ranges and "Sep" are consistent.
+- **6:** Coach under calm mode and the flag (the Progress row drops body and photos), the "A gentle pause" interstitial with the helpline, and the reminder dialog under the gates are all drawn.
+- **7 to 20, 21 to 41:** fixed as listed in the round-1 sections.
+
+## New defects
+
+42. **M. The logger at 2.0x text on 360.** The "Last" cell breaks "32 kg × 9" over three lines in every set row (`logger-mid`, `logger-pr`, `logger-keyboard`, `logger-rest`). The reference figure must stay on one line, as the kg and reps fields do. For example, move it under the set number at large text. The logger is the screen used fastest during training.
+43. **L.** "Show full name" appears under a programme name that is already shown in full: "Men's Physique Off Season – Alex" on `train-default` and `mini-bar`. Show the link only when the name is cut.
+44. **L.** Units reads "Stone / kg / Lbs". Write the unit "lb", lower case like "kg", as the approved Progress screen does ("204 lb").
+45. **L.** On Body metrics at 2.0x, the chart's weight labels take about half the chart width and squeeze the line. Fewer labels, or labels inside the plot, at large text.
+
+## Live-app safety finding (not a sample defect; needs a founder decision)
+
+The weekly check-in's "Daily weight reminders" prompt reads: "Logging your weight each morning makes your coaching more accurate… Enable a daily nudge?" In the live app it shows whenever notification permission is still undetermined, with no calm-mode, open-flag or screening gate (`WeeklyCheckInScreen.js:1084-1101`). The sample correctly draws it under an open ED flag (`coach-check-in-confirm-flag`). CLAUDE.md section 2 makes the ED-safety system founder-gated, so the samples must not change this. It goes to the founder as a question.
+
+## Round 3 scope
+
+Only the frames items 42 to 45 change:
+- logger frames at 360 with 2.0x text;
+- `train-default` and `mini-bar`;
+- `settings-units`;
+- `body-metrics` at 2.0x.
