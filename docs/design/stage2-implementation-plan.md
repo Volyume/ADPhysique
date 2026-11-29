@@ -1,12 +1,13 @@
 # Stage 2, piece 4: implementation and regression testing plan
 
-LOC-769. Status: **DRAFT 1, 2026-11-29**. Written from saved documents only, on the owner's instruction (LOC-742 comment eb335754): no new research, no design decision reopened. Sections marked **DRAFT** depend on the final LOC-768 verdict and are finalised when it passes.
+LOC-769. Status: **DRAFT 2, 2026-11-29** (draft 1 `b3f2693bd`, revised after review: counts, D231, consent guards, branch rows, step mapping). Written from saved documents only, on the owner's instruction (LOC-742 comment eb335754): no new research, no design decision reopened. Sections marked **DRAFT** depend on the final LOC-768 verdict and are finalised when it passes.
 
 Inputs, all read in full:
 - `docs/design/` on the LOC-742 branch (`e99283eec`): feature inventory, stage 1 assessment, suggestions S1 to S15, fixes register.
 - Piece 1 `stage2-design-system.md` and `stage2-coverage.md` (LOC-764, `95628057d`).
-- Piece 2a `stage2-2a-coverage.md`, `stage2-2a-findings-covered.md` (LOC-766) and 2b `stage2-findings-trace.md` (LOC-767, `1c8fe4509`).
-- Piece 5 trace of the 447 carried findings (LOC-765, `d4c633488`).
+- Piece 2a `stage2-2a-coverage.md`, `stage2-2a-findings-covered.md` (LOC-766, on the LOC-779 branch) and the piece 2b `stage2-findings-trace.md` (LOC-767, `1c8fe4509`: rows, improvements placed, defects seen in today's screens).
+- Piece 5 trace of the 447 carried findings, also called `stage2-findings-trace.md` (LOC-765, `d4c633488`).
+- **Path clash:** the two traces are different files at the same path, `docs/design/stage2-findings-trace.md`. This plan cites each by its commit. The LOC-742 combine must rename one (raised in the hand-off).
 - Piece 3 review round 1 (LOC-768, `99d2b6445`): **not passed, 41 defects**. Round 2 is in progress (LOC-779 to LOC-782), so the samples named here are not final.
 
 Not read, and so not claimed: the final sample renders, anything on a phone, the approved PNGs themselves (their content is taken from the documents above).
@@ -21,7 +22,7 @@ Not read, and so not claimed: the final sample renders, anything on a phone, the
 
 ## 2. Decisions needed before the build starts
 
-Not decided in any document I read. Each needs the owner (CLAUDE.md section 4, no silent corner-cutting). I give no recommendation.
+Not decided in any document I read (D5 and the D231 and `NOTIFICATIONS_LOCKED.md` points in Step 3 also need the owner). Each needs the owner (CLAUDE.md section 4, no silent corner-cutting). I give no recommendation.
 
 | # | Question | Options |
 |---|---|---|
@@ -29,6 +30,7 @@ Not decided in any document I read. Each needs the owner (CLAUDE.md section 4, n
 | D2 | **How the redesign reaches users while half-built.** Five tabs and a restyled Today beside an old Train would show two styles in a live app. | (a) One redesign flag, set off, all steps merge behind it, switched on when the whole set is done. (b) Ship step by step, each merged step live. |
 | D3 | **Community off the tab bar** will probably lower opens (stage 1 assessment, "the case against"). Owner chose it; confirm the S14 count and dot are enough, or add a review point after release. | confirm / add a measure (the growth telemetry already exists) |
 | D4 | **Sign-out wording** (review item 40): draw LOC-396's wording, which is not on main. Build waits for LOC-396 to land, or takes its text. | wait / take the text |
+| D5 | **The LOC-407 combine branch (51 carried rows) and when it merges.** Only sign-out and workout-test fixes were kept after LOC-303 was replaced (owner, 2026-11-26). Rows such as F-018, F-073, F-089, F-164, F-251, F-306, F-328, F-364 and F-425 are correct but were not named. Merging the branch changes how much the steps redo, but also brings its design rows into main. | (a) Merge only the sign-out and workout-test fixes, before Step 1. (b) Also merge the other correctness rows listed in section 5. (c) Merge nothing; each step redoes what it needs. |
 
 ## 3. Build order
 
@@ -48,22 +50,38 @@ Existing component to change, per the design system table: `Button.js` (one char
 - Pictures: the kit gallery sheet, once per width, to confirm the production parts match the kit parts.
 
 ### Step 3. Shell: five tabs, Community off the bar
+This step reverses two parts of **D231** (decisions register `docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md`, line 12724 and its landing note, line 12726): Progress folded into Coach, and Today's Community button removed. The owner's five-tab choice supersedes it, so the guards that pin D231 are rewritten on purpose, and only after the prerequisites below.
+
+**Prerequisites, in this order, before any guard is touched:**
+1. **A decisions-register entry** that supersedes D231 under the owner's LOC-742 choice (five tabs: Today, Train, Nutrition, Progress, Coach; Community from the Today icon and a Coach row). The founder made D231, so the owner confirms the entry text. Each rewritten guard's header then cites the new entry, not D231.
+2. **A consent-order guard captured from main.** No existing test pins the whole order. `src/__tests__/healthConsentRouting.guard.test.js` pins that a failed consent read resolves to unresolved, `onboardingConsentRouting.guard.test.js` pins the hold on the splash until the check resolves, and `appLockGateRouting.guard.test.js` pins the lock gate; none pins the gate sequence itself. So a new source guard, written against main's `RootNavigator.js` before it is edited, pins the sequence (consent check, then onboarding, then tabs). It passes unchanged after the edit. The three existing files are never edited.
+3. **`docs/NOTIFICATIONS_LOCKED.md` (locked).** D231 ruling (8) changed the year-of-lifts message to "swipe through it on the Coach tab" (lines 180 to 190). With Progress back on its own tab the wording becomes "Progress tab". This is a locked document, so the change goes to the owner as a named question and is not edited by a build step on its own authority. Its test is `notificationRoute.test.js` and `campaign14.routingTruth.test.js`.
+
+**Changes:**
 - `RootNavigator.js` tab list (HomeTab, PlansTab, DiaryTab, ProfileTab, CommunityTab at lines 805 to 809) becomes Today, Train, Nutrition, Progress, Coach. The Community stack stays registered under its existing screen names and opens from a people icon on Today and a row on Coach, so `navigateCommunity.js` and the many `Community*` routes keep working (verify at build; the preview does this with a root stack above the tabs).
 - `volyume://progress` moves from the Coach root to the Progress tab (`RootNavigator.js:1086 to 1090`; stage 1 assessment).
 - `VolyumeTabBar.js`: amber marker plus ink label, labels capped at large text, count or dot only when there is something new (S14, nothing at zero).
-- Guards: `linkingConfig.test.js`, `capabilityRoutesReachable.test.js`, `navigateCommunity.test.js`, `tabBarGeometry.guard.test.js`, `miniBarTabBar.test.js`, `tabHeaderGap.guard.test.js`, `safeGetStateFromPath.test.js`, all `rootNavigator*.guard.test.js` (account admission, auth latch, consent order, sheet isolation, splash width, db init). **None of the consent or auth guards may be edited.** Existing d231 tests (`HomeScreen.d231Today`, `PlansScreen.d231Train`, `YouScreen.d231Coach`, `SettingsScreen.d231`) change only where they pin the old tab names.
-- New: a tab-set test (exact five names and order), a deep-link test for `volyume://progress`, a test that every `Community*` route is still reachable from Today and from Coach, a test that the active-session mini bar still sits above the new bar.
+
+**D231 guards that are rewritten (each by name, with its new header):**
+- `src/navigation/__tests__/coachStackBatch4.test.js`: pins "no Progress tab, no Progress stack, no code names the ProgressTab route" (header lines 7 to 8, test at 90 to 93). It goes red by design and is rewritten to pin the new five tabs and that every screen once in the Progress stack is registered in the Progress tab's stack.
+- `src/navigation/__tests__/plansStackBatch2.test.js`: Train's duplicate registrations (WorkoutSummary, WorkoutHistory, VolumeHeatmap) are re-read; kept where Train still opens them.
+- `YouScreen.d231Coach.test.js`, `HomeScreen.d231Today.test.js`, `SettingsScreen.d231.test.js`, `PlansScreen.d231Train.test.js`: changed only where they pin Progress inside Coach or the missing Today Community button.
+- `linkingConfig.test.js` (the `progress` mapping), `HomeCommunityTodayRow.test.js` (Today's Community button).
+- Other suites that name a tab found by `grep -E "ProgressTab|CommunityTab|ProfileTab|Coach tab" src --include=*.test.js` (about 47 files): re-read one by one; rewritten only where they pin the old membership. The navigation, notification and Home ones to expect: `communityTab.guard`, `iaNavigation.guard`, `navigationTargets.guard`, `coachTabBadge.guard`, `community.ambient.guard`, `navigateCommunity`, `miniBarTabBar`, `campaign14.routingTruth`, `communityCategories`, `notificationRoute`, `HomeCommunityIntroCard`, `PostLapseSheet`, `lib/navigation.test.js`.
+
+**Guards that stay green unedited:** `capabilityRoutesReachable.test.js`, `tabBarGeometry.guard.test.js`, `tabHeaderGap.guard.test.js`, `safeGetStateFromPath.test.js`, and the `rootNavigator*.guard.test.js` files (account admission, auth latch, billing lifecycle, challenge join, db init recovery and timeout, db reset, food work after setup, session error, sheet isolation, splash width).
+- New: a tab-set test (exact five names and order), a deep-link test for `volyume://progress`, a test that every `Community*` route is still reachable from Today and from Coach, a test that the active-session mini bar still sits above the new bar, and the consent-order guard from prerequisite 2.
 - Pictures: shell frames from `stage2-coverage.md` row A, once each width.
 
 ### Step 4. Today
-Home layout, next-workout states with the approved markers (amber play circle for next, charcoal tick for done: review 9), "Needs you" line kinds, Workout options sheet (S6), weigh-in prompt and sheet, Community icon with badge, loading, offline and failed-save states (S11), long names (S10).
-- DRAFT review items: one action per row, no chevron beside a "+" action (7); the same workout name on Today and Train (8); safety states drawn as code does (6, S15 table).
-- Guards: all 22 `HomeScreen.*.test.js`, `HomeChangeWorkoutSheet*`, `HomeBlockShapeSheet`, `PlanRebuildNote`, `HomeCommunityTodayRow`, `HomeCommunityIntroCard`, `HomeScreen.stateMatrix`, `nextSession.surfacesAgree`, `lib/safetyState.test.js`.
+Home layout, next-workout states (the next-workout markers of review item 9 are on Train, so they are built in Step 5; Today reuses the same part), "Needs you" line kinds, Workout options sheet (S6), weigh-in prompt and sheet, Community icon with badge, loading, offline and failed-save states (S11), long names (S10).
+- DRAFT review items: one action per row, no chevron beside a "+" action (7); the same workout name on Today and Train (8); safety states drawn as code does (S15 table, Today rows 1 and 2). Review item 6's three undrawn safety surfaces are not on Today: they belong to Steps 6 and 8.
+- Guards: all 22 `HomeScreen.*.test.js` (`HomeScreen.d231Today` is rewritten in Step 3), `HomeChangeWorkoutSheet*`, `HomeBlockShapeSheet`, `PlanRebuildNote`, `HomeCommunityTodayRow`, `HomeCommunityIntroCard`, `HomeScreen.stateMatrix`, `nextSession.surfacesAgree`, `lib/safetyState.test.js`.
 - New: loading, offline and failed-save render tests; a source guard that one primary button exists per screen; the S15 matrix for Today (rows 1 and 2 of the table, silent weigh-in line under calm, flag and screening).
 - Pictures: Today default, the safety frames, long names; changed screens only.
 
 ### Step 5. Train, workout logger, summary, share
-- Train home (week bar, plan card, management destinations given one entry and a distinct name each, none removed: review 10), plan, routine and exercise detail, builders, history, summary, share card, clip camera, injuries (S7 lives here).
+- Train home with the approved next and done markers (amber filled circle with a play symbol for next, filled charcoal tick for done: review item 9; the part is shared with Today) (week bar, plan card, management destinations given one entry and a distinct name each, none removed: review 10), plan, routine and exercise detail, builders, history, summary, share card, clip camera, injuries (S7 lives here).
 - Logger (the largest risk: live data entry). DRAFT review items 12 to 16: bar first then exercise name; kg and reps drawn as editable fields with a focused state; rest timer pinned so no target moves; personal best only on a strictly greater set (a tie is not a record); "Same as last" on one line.
 - Summary and share: Share secondary, Done primary (17); progress card withheld under calm or flag unchanged.
 - Guards: all 24 `ActiveWorkoutScreen.*` tests, `loggerAudit2026-10-09`, `loggerHeaderCohesion`, `loggerVisualArchitecture`, `PlansScreen.*` (11), `PlanDetailScreen.*`, `RoutineDetailScreen.*`, `WorkoutSummaryScreen.*`, `ShareCardScreen.*`, `ShareCard.recapOfferAndOptIn`, `ClipCameraScreen.*`, `ManualBuilderScreen.*`, `MesocycleBuilderScreen.*`, `PlanUpdateScreen.*`, `VolumeHeatmapScreen.*`, `WorkoutHistoryScreen.*`, `BlockReflectionScreen.*`, `swapScope.surfaces.guard`.
@@ -72,9 +90,9 @@ Home layout, next-workout states with the approved markers (amber play circle fo
 
 ### Step 6. Progress tab
 Compose the new tab from the existing `CoachProgress` sections: Strength with the S12 line, Bodyweight, Training this week, Personal best (label restored: review 18), Recovery, then Lifts, Exercise progress, Body metrics, Progress photos, Consistency, Recaps, Year of lifts, Snapshots, Weekly story. Coach then links to Progress and no longer repeats it (review 26).
-- Safety: withheld figures, photo row hidden, calm insight copy all unchanged. DRAFT review items 19, 20: Body metrics History draws week groups of weigh-ins only, no "Not logged" row; trend chart with dates and a scale.
+- Safety: withheld figures, photo row hidden, calm insight copy all unchanged. The calm-mode "A gentle pause" interstitial with the helpline is on `BodyMetricsScreen.js:925-950` and is drawn here (review item 6); its render test is in this step. DRAFT review items 19, 20: Body metrics History draws week groups of weigh-ins only, no "Not logged" row; trend chart with dates and a scale.
 - Guards: `CoachProgress.*` (7), `ProgressSections.*`, `BodyMetricsScreen.*` (6), `ProgressPhotosScreen.*` (9), `LiftProgressScreen.*`, `ExerciseDetailScreen.*`, `ConsistencyScreen.*`, `RecoveryScreen.*`, `YearOfLiftsScreen.*`, `SnapshotsScreen.*`, `weeklyStoryScreen.guard`, `progressAndBrief.founderRulings.guard`, `progressScan*.guard`, `lib/progressScanSafetyFloorIsolation.test.js`.
-- New: Progress state matrix (normal, calm, open flag, failed read, positive screening) asserting the same withholds as the table in `LOC-754-suggestions.md` S15; unit test that every weight on the tab uses `formatLoad` or `formatBodyWeight` (S13).
+- New: Progress state matrix (normal, calm, open flag, failed read, positive screening) asserting the same withholds as the table in `LOC-754-suggestions.md` S15; unit test that every weight on the tab uses `formatLoad` or `formatBodyWeight` (S13); a render test of the gentle-pause interstitial under calm mode (helpline present, text as the code has it).
 - Pictures: Progress default, calm, flag; Body metrics normal, calm, flag.
 
 ### Step 7. Nutrition
@@ -89,7 +107,7 @@ Home (status, review button, check-in panel, Community row, profile line "Accoun
 - DRAFT: Coach holds no Progress statistics (26); one check-in prompt, not banner plus row (28); the once-ever adherence note drawn as the code shows it (29); "View coaching review" and the screen title agree (30); one "What went well" line (31); Community row grouped sensibly (27).
 - Defects found in the current code while drawing (2b trace): chips "Yes yes", "No no" (`WeeklyCheckInScreen.js:130`); raw "maintenance" phase label (`GoalChangeSummaryScreen.js:262`); stones on one Coach screen (`ProGoalSetupScreen.js`). Fixed here as text and formatting only; none touches a calculation.
 - Guards: `CoachOutputScreen.*` (20), `CoachReviewScreen.*`, `CoachHeldHistoryScreen.failClosed`, `WeeklyCheckInScreen.*`, `YouScreen.*`, `goalChangeSummary.*`, `goalLockConsent.lockedCopy.guard`, `WellbeingCheckScreen.scoffRadios.guard`, `wellbeingFailClosed.guard`, `methodology.pattern10.guard`, `coachingSetupGating.guard`, `lib/weeklyCoach*.test.js`, `coachApply*.test.js`, `edPattern*.test.js`, `wellbeing.test.js`. **The lib tests are run, never edited.**
-- New: the three safety surfaces review item 6 says are undrawn (Coach under calm and flag, the "gentle pause" interstitial, the daily-weight reminders dialog) get render tests asserting today's behaviour.
+- New: the two safety surfaces review item 6 puts on Coach (Coach home under calm mode and an open flag, with the Trend figure withheld as Progress withholds it; the check-in's "Daily weight reminders" dialog under calm mode, an open flag and a positive screening score) get render tests asserting today's behaviour. The third ("A gentle pause") is in Step 6.
 - Pictures: the four journeys (check-in, decision, review, Community entry), calm and flag variants.
 
 ### Step 9. Community
@@ -101,7 +119,7 @@ Hub segments (Feed, People, Groups, You) with Messages and Notifications as labe
 ### Step 10. Before the app, and Settings
 Welcome and Login (no guest mode, one wordmark: 39), Article 9 consent (title readable in full at 412: 37; **layout only, order and gate unchanged**), start choice, onboarding (sex gate untouched), setup complete showing the real output format (38), Settings landing and the 12 pages, sign-out confirmation (D4), Units writes "kg" (41).
 - Guards: `LoginScreen.test`, `StartChoiceScreen.test`, `Article9StorageHonesty.guard`, `consentCheckboxRows.guard`, `ConsentCheckboxRow.test`, `ProOnboardingScreen.*` including `proOnboarding.sexGate`, `ProSetupCompleteScreen.*`, `Settings*` (all), `privacyTruth.guard`, `publicNoBilling.guard`, `scripts/check-identity-invariant.sh`.
-- New: consent title not truncated at 360 and 2.0x; source guard that the consent gate order in `RootNavigator.js` is byte-identical to main.
+- New: consent title not truncated at 360 and 2.0x; the consent-order guard from Step 3, prerequisite 2, still green (it was written before the tab change, so it is not first created here).
 - Pictures: consent, onboarding steps, settings landing.
 
 ### Step 11. Sweep and release readiness
@@ -118,9 +136,9 @@ Source: `stage2-piece3-design-review.md` round 1, 41 defects (10 S, 20 M, 11 L).
 | 1 one persona and date; 2 journeys follow their steps | Preview only (a single sample module). In production this is automatic (real data). Becomes Step 5, 7 and 8 journey tests |
 | 3 figures grow with text; 5 shared formatter | Step 2 |
 | 4 one "Sample data" treatment | Preview only, no production work |
-| 6 missing safety frames | Step 8 render tests; Step 4 for weigh-in dialogs |
+| 6 missing safety frames | Coach under calm and flag, and the daily-weight reminders dialog: Step 8. "A gentle pause": Step 6 |
 | 7, 8 Today | Step 4 |
-| 9 to 11, 16, 17 Train, logger share | Step 5 (11 also Step 2) |
+| 9 to 11, 16, 17 Train (9 is the Train marker, shared with Today), logger share | Step 5 (11 also Step 2) |
 | 12 to 15 logger | Step 5 |
 | 18 to 20 Progress | Step 6 |
 | 21 to 25 Nutrition | Step 7 |
@@ -132,15 +150,27 @@ Final counts and any round 2 or 3 changes replace this table when LOC-768 passes
 
 ## 5. Findings from the 447 that need production work
 
-From `stage2-findings-trace.md` (LOC-765): 447 carried rows. **11 verified fixed on main**; **436 need a production build** (385 with no fix anywhere, 51 with a fix or part of one on the unmerged LOC-407 combine branch, head `b85940495`). 259 are screen matters a sample can show (`Sample = y`), 188 are engineering, data, safety, process or a decision (`n`).
+From the LOC-765 trace (`stage2-findings-trace.md` at `d4c633488`, not the LOC-767 file of the same name): 447 carried rows. The split below is counted from that table.
+
+| Group | Rows | Sample = y (a screen matter a sample can show) | Sample = n (engineering, data, safety, process, decision) |
+|---|---|---|---|
+| No fix anywhere (needs production build) | 385 | 232 | 153 |
+| Fix or part of one on the unmerged LOC-407 combine branch (head `b85940495`; needs production build) | 51 | 20 | 31 |
+| **Need production work** | **436** | **252** | **184** |
+| Verified already fixed on main | 11 | 7 | 4 |
+| Total | 447 | 259 | 188 |
 
 How the plan treats them:
-- **`y` rows (259):** done by the step that owns the screen. The 2a list (`stage2-2a-findings-covered.md`) shows 62 as drawn corrected in 2a frames; 2b frames add theirs. "Drawn" does not mean fixed: each stays open until its production step merges. Evidence per row is the file and line in the trace.
-- **`n` rows (188):** not covered by any step above. Examples the trace lists: logger rows needing a device (ActiveWorkoutScreen, 11 rows), `RootNavigator` (7), `WeeklyCheckInScreen` (7), onboarding, summary, diary, photos, settings, privacy policy. These go to the owner as a separate list, grouped by area, before Step 11; none is silently dropped or deferred (CLAUDE.md section 4).
-- **The 51 on the unmerged branch:** FIXED 13, PARTLY 18, NOT 10, PROCESS 10. Where the branch fix conflicts with the approved design (for example a solid amber main button against the approved ink button), the approved design wins and the step restyles it. The branch itself continues outside this plan; merging it before the steps start avoids redoing 13 fixes.
-- **Defects the 2b pass found in today's screens** (listed in Step 8 and, for `AppAlert.js:296` red destructive text, `Toast.js` variant icons and `CommunityFindPeopleScreen.js` "fix" doors all opening Edit profile): assigned to Step 2, 9 and 8. The red destructive text needs an owner ruling because the approved design has no alarm colour.
+- **252 `y` rows:** done by the step that owns the screen. The 2a list (`stage2-2a-findings-covered.md`) shows 62 as drawn corrected in 2a frames; the 2b frames add theirs. "Drawn" does not mean fixed: each stays open until its production step merges. Evidence per row is the file and line in the trace.
+- **184 `n` rows:** not covered by any step above. The trace's examples include logger rows that need a device (`ActiveWorkoutScreen`), `RootNavigator`, `WeeklyCheckInScreen`, onboarding, summary, diary, photos, settings and the privacy policy. They go to the owner as a separate list grouped by area, before Step 11; none is silently dropped or deferred (CLAUDE.md section 4).
+- **The 51 branch rows** (FIXED 13, PARTLY 18, NOT 10, PROCESS 10). The owner's instruction of 2026-11-26 on LOC-303 is that the LOC-303 design work is replaced by LOC-742 and only correctness fixes go on: sign-out (LOC-425) and the workout tests (LOC-426, LOC-690). Against that, the 13 FIXED rows sort as follows (this sorting is mine, from the trace's evidence column):
+  - *Correctness, named by the owner:* F-055 (sign-out dialog tells the truth about photos kept only on the phone). F-002 and F-003 (PARTLY) are the same sign-out work.
+  - *Design, replaced by the approved samples:* F-090 (continue-card contrast), F-250 and F-326 (the `SetLockup` numeral roles). The PARTLY design rows F-017, F-246, F-249, F-317, F-423 and F-449 (solid amber primary button, numeral roles) are replaced too: the approved main button is ink with an amber icon.
+  - *Correct but not named by the owner:* F-018 (motion tokens), F-073 (check-in chip text), F-089 (plan start reason), F-164 (placeholder colour), and the test, comment or lint rows F-251, F-306, F-328, F-364 and F-425. Whether these survive is **decision D5** below; the plan does not assume it.
+  - Not sorted: the PARTLY, NOT and PROCESS rows other than those above. They are sorted the same way when D5 is answered.
+- **Defects the 2b pass found in today's screens** (LOC-767 trace, section "Defects seen in the current screens"; for example `AppAlert.js:296` red destructive text, `Toast.js` variant icons, `CommunityFindPeopleScreen.js` "fix" doors all opening Edit profile): assigned to Steps 2, 8 and 9. The red destructive text needs an owner ruling because the approved design has no alarm colour.
 
-Items that do not change in any step: engineering rows on the coaching engine, sync and billing; recorded safety-code notes (`safetyState.js:88-90` comment against `HomeScreen.js:2444`) go to the code owner as a separate issue.
+Items that do not change in any step: engineering rows on the coaching engine, sync and billing. Recorded safety-code notes (`safetyState.js:88-90` comment against `HomeScreen.js:2444`) go to the code owner as a separate issue.
 
 ## 6. Verification for each step
 
@@ -152,5 +182,5 @@ Items that do not change in any step: engineering rows on the coaching engine, s
 ## 7. Open points for the final version
 
 1. LOC-768 verdict and the final defect list (sections 3 and 4).
-2. D1 to D4 answers (section 2).
+2. D1 to D5 answers (section 2), the D231 supersede entry and the NOTIFICATIONS_LOCKED.md wording (Step 3).
 3. Whether Steps 4 to 10 run in this order or in parallel pairs, and who builds each (the founder's usage rule, not set here).
