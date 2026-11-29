@@ -18,14 +18,17 @@ import { OTHER, ME, PROFILE, SEARCH, FIND, PEOPLE_LIST, FOLLOWERS, CONNECTIONS }
 export function Profile({ navigation, route }) {
   const me = !!route?.params?.me;
   const handle = me ? ME.handle : OTHER.handle;
-  const name = me ? ME.name : OTHER.handle;
+  // The handle is written once (item 36). A person with a name shows the name over the handle; one with only a
+  // handle (the harness's other person) shows it once, beside the avatar. The title is the screen's own "Profile"
+  // (CommunityProfileScreen.js:585 falls back to it), not a third copy of the handle.
+  const name = me ? ME.name : null;
   return (
-    <Screen title={`@${handle}`} navigation={navigation} onBack={me ? undefined : () => navigation.navigate('Community')}>
+    <Screen title="Profile" navigation={navigation} onBack={me ? undefined : () => navigation.navigate('Community')}>
       <View style={styles.hero}>
-        <Avatar label={name} size={56} />
+        <Avatar label={name || handle} size={56} />
         <View style={styles.heroBody}>
-          <T role="labelStrong">{name}</T>
-          <T role="sub" tone="muted">{`@${handle}`}</T>
+          {name ? <T role="labelStrong">{name}</T> : null}
+          <T role={name ? 'sub' : 'labelStrong'} tone={name ? 'muted' : 'ink'}>{`@${handle}`}</T>
         </View>
       </View>
       <View style={styles.actions}>

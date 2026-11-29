@@ -20,7 +20,7 @@ export function Page({ children, header, footer, testID }) {
   return (
     <View style={styles.page} testID={testID}>
       {header}
-      <ScrollView contentContainerStyle={[styles.pageContent, { paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
+      <ScrollView style={footer ? styles.pageScroll : undefined} contentContainerStyle={[styles.pageContent, { paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
       {footer}
@@ -114,6 +114,8 @@ export function Divider({ inPanel }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: pv.color.paper },
+  // With a pinned footer the scroll area takes the room left (React Native's own ScrollView default, written out), so the footer sits at the foot of the screen in the render too. Pages without a footer are unchanged.
+  pageScroll: { flexGrow: 1, flexShrink: 1 },
   pageContent: { paddingTop: 10, paddingBottom: pv.space.xl },
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   headerTitle: { flexShrink: 1 },

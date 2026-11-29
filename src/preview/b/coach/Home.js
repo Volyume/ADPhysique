@@ -1,41 +1,27 @@
 /**
- * Coach home (YouScreen) in the stage 2 kit. One component, five states chosen
+ * Coach home (YouScreen) in the stage 2 kit. One component, seven states chosen
  * by `route.params.state`: 'default', 'empty' (coaching not set up), 'check-in-due',
  * 'decision' (this week's decision waiting, with the injuries line S7) and
- * 'screening' (positive screening score: the neutral ledger line, S15).
+ * 'screening', 'calm' and 'flag' (the neutral ledger line, S15).
  * Strings: see ./data.js. Layout follows the approved Coach screen (status,
- * View coaching review, Weekly check-in panel) with the Progress rows drawn
- * inline below it, as the navigation recommendation chose.
+ * View coaching review, Weekly check-in panel). Progress is its own tab, so Coach holds
+ * one row that opens it and none of its figures (LOC-768 round 2, item 26).
+ *
+ * Safety (S15, read from code): YouScreen.js:287-288 `edSuppressed = safety.suppressed || safety.scoffPositive`
+ * draws the neutral check-in line (buildPendingCoachCopy, YouScreen.js:117-125 and :335) under calm mode, an open
+ * ED flag, a failed read and a positive screening score alike, with no weigh-in counts. No bodyweight figure
+ * or Progress photos row is drawn on Coach in any state; the Progress row's own line drops "body" and "photos"
+ * under calm mode and an open flag, as CoachProgress.js withholds them.
  */
 import { StyleSheet, View } from 'react-native';
 import {
-  T, Page, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, TextAction, AttentionLine, Icon, pv,
+  T, Page, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, TextAction,
 } from '../../kit';
-import Press from '../../kit/Press';
 import {
   STATUS, CHECKIN_DEFAULT_DETAIL, CHECKIN_OPEN_TITLE, FIRST_CHECKIN_NO_WEIGHT_TITLE, THIS_WEEK_DECISION_TITLE,
-  ESTABLISHED_CHECKIN_TITLE, CHECKIN_DUE_LINE, CHECKIN_DUE_ACTION, YOUR_WEEK_SUB, PILLARS, GOAL_SUB, TARGETS_SUB,
+  ESTABLISHED_CHECKIN_TITLE, YOUR_WEEK_SUB, PROGRESS_LINK, GOAL_SUB, TARGETS_SUB,
   GOAL_LOCK_SUB, WELLBEING_SUB, INJURIES_SUB, PROFILE_SUB, SETUP_COPY,
 } from './data';
-
-function PillarRow({ pillar, onPress, first }) {
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={`${pillar.label}, ${pillar.state}, ${pillar.evidence}`}
-      onPress={onPress}
-      style={[styles.pillar, !first && styles.rule]}
-      pressedStyle={styles.pressed}
-    >
-      <View style={styles.pillarCopy}>
-        <Eyebrow>{pillar.label}</Eyebrow>
-        <T role="label" style={styles.pillarState}>{pillar.state}</T>
-        <T role="detail" tone="muted" style={styles.pillarEvidence}>{pillar.evidence}</T>
-      </View>
-      <Icon name="chevron" size={17} color={pv.color.muted} />
-    </Press>
-  );
-}
 
 function SetupCard({ navigation }) {
   return (
@@ -53,7 +39,8 @@ export default function Home({ navigation, route }) {
   const empty = state === 'empty';
   const due = state === 'check-in-due';
   const decision = state === 'decision';
-  const screening = state === 'screening';
+  const neutral = state === 'screening' || state === 'calm' || state === 'flag';
+  const quiet = state === 'calm' || state === 'flag';
 
   // The card under the status: the check-in state, or this week's decision once it exists (YouScreen.js).
   let panelLabel = 'Weekly check-in';
@@ -61,7 +48,7 @@ export default function Home({ navigation, route }) {
   let panelPress = () => navigation.navigate('WeeklyCheckIn');
   let panelA11y;
   if (due) panelDetail = CHECKIN_OPEN_TITLE;
-  if (screening) panelDetail = ESTABLISHED_CHECKIN_TITLE;
+  if (neutral) panelDetail = ESTABLISHED_CHECKIN_TITLE;
   if (empty) panelDetail = FIRST_CHECKIN_NO_WEIGHT_TITLE;
   if (decision) {
     panelLabel = THIS_WEEK_DECISION_TITLE;
@@ -73,12 +60,6 @@ export default function Home({ navigation, route }) {
   return (
     <Page header={<ScreenHeader title="Coach" />} testID="coach-home">
       {empty ? <SetupCard navigation={navigation} /> : null}
-
-      {due ? (
-        <View style={styles.block}>
-          <AttentionLine actionLabel={CHECKIN_DUE_ACTION} onAction={() => navigation.navigate('WeeklyCheckIn')}>{CHECKIN_DUE_LINE}</AttentionLine>
-        </View>
-      ) : null}
 
       {!empty ? (
         <View style={styles.status}>
@@ -104,21 +85,8 @@ export default function Home({ navigation, route }) {
       <View style={styles.rows}>
         <RowLink first label="Your week" detail={YOUR_WEEK_SUB} onPress={() => navigation.navigate('WeeklyStory')} />
         {!empty ? <RowLink label="Past decisions" onPress={() => navigation.navigate('CoachOutput')} /> : null}
+        {!empty ? <RowLink label={PROGRESS_LINK.label} detail={quiet ? PROGRESS_LINK.quiet : PROGRESS_LINK.open} onPress={() => navigation.navigate('Progress')} /> : null}
       </View>
-
-      {!empty ? (
-        <>
-          <View style={styles.section}>
-            <SectionHead title="Your progress" />
-            {PILLARS.map((p, i) => <PillarRow key={p.key} pillar={p} first={i === 0} onPress={() => navigation.navigate(p.route)} />)}
-          </View>
-          <View style={styles.section}>
-            <SectionHead title="Looking back" />
-            <RowLink first label="Consistency" onPress={() => navigation.navigate('Consistency')} />
-            <RowLink label="Recaps" onPress={() => navigation.navigate('RecapStory')} />
-          </View>
-        </>
-      ) : null}
 
       {!empty ? (
         <View style={styles.section}>
@@ -136,7 +104,8 @@ export default function Home({ navigation, route }) {
       </View>
 
       <View style={styles.section}>
-        <RowLink first leadingIcon="community" label="Community" onPress={() => navigation.navigate('Community')} />
+        <SectionHead title="Community and profile" />
+        <RowLink first label="Community" onPress={() => navigation.navigate('Community')} />
         <RowLink label="Your profile" detail={PROFILE_SUB} onPress={() => navigation.navigate('Settings')} />
       </View>
     </Page>
@@ -144,7 +113,6 @@ export default function Home({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  block: { marginTop: 4, marginBottom: 12 },
   status: { paddingTop: 6 },
   statusTitle: { marginTop: 5, marginBottom: 7 },
   statusAction: { marginTop: 16, marginBottom: 20 },
@@ -154,10 +122,4 @@ const styles = StyleSheet.create({
   setup: { paddingVertical: 14, marginBottom: 14 },
   setupBody: { marginTop: 6 },
   setupAction: { marginTop: 14, marginBottom: 4 },
-  pillar: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
-  pillarCopy: { flex: 1, minWidth: 0 },
-  pillarState: { marginTop: 2 },
-  pillarEvidence: { marginTop: 2 },
-  pressed: { opacity: 0.7 },
 });

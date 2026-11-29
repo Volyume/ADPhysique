@@ -45,13 +45,13 @@ export function CoachReview({ navigation }) {
 
       <View style={styles.section}>
         <SectionHead title={R.wellTitle} />
+        <T role="sub" tone="muted">{R.winSub}</T>
         <Panel style={styles.list}>
           {R.wins.map((w, i) => (
             <View key={w} style={[styles.win, i > 0 && styles.rule]}>
               <Icon name="check" size={18} color={pv.color.muted} />
               <View style={styles.winCopy}>
                 <T role="label">{w}</T>
-                <T role="detail" tone="muted" style={styles.winSub}>{R.winSub}</T>
               </View>
             </View>
           ))}

@@ -54,6 +54,12 @@ export const HUB = {
   peopleSetGym: 'Set your gym',
   peopleSetGymSub: 'See who trains there',
   groupsHeader: 'My groups',
+  // The approved empty Groups state (Approved-Community.png): this heading over the purpose line, then the dark New group button.
+  groupsTrain: 'Train with others',
+  // The approved Community screen's two labelled rows (Messages and Notifications). Notifications opens the Activity screen,
+  // titled the same (ACTIVITY.title), so the row and the screen carry one name.
+  messagesRow: 'Messages',
+  notificationsRow: 'Notifications',
   // GROUP_PURPOSE_LINE
   groupsPurpose: "Make a group with friends to see each other's training weeks.",
   groupNew: 'New group',
@@ -64,15 +70,15 @@ export const HUB = {
   youRows: ['Followers and connections', 'Privacy and sharing', 'Training profile', 'Community rules'],
 };
 
-// Header glyph labels (HeaderGlyph in CommunityHubScreen.js). The count in the
-// new-count frame is the approved kit number (KitGallery CountBadge count 3).
+// Messages and Notifications are labelled rows, not header icons (LOC-768 round 2, item 32). S14: a count on Messages and a
+// dot on Notifications and on Groups when something is new, nothing at zero. The count in the new-count frame is the
+// approved kit number (KitGallery CountBadge count 3), the persona's `SOCIAL.unread`.
 export const GLYPHS = {
-  search: 'Search Community',
-  activity: 'Activity',
-  activityNew: 'Activity, new activity',
+  activity: 'Notifications',
+  activityNew: 'Notifications, new activity',
   messages: 'Messages',
   messagesNew: (n) => `Messages, ${n} unread`,
-  unread: 3,
+  unread: W.SOCIAL.unread,
 };
 
 // Today's "people you follow trained today" row (homeFriendsRow.js
@@ -278,7 +284,7 @@ export const CONNECTIONS = { title: 'Connections', emptyTitle: 'No connections y
 // Messages and activity (060, 072, 073, 074 renders; Conversation and GroupChat source)
 // ---------------------------------------------------------------------------
 export const ACTIVITY = {
-  title: 'Activity',
+  title: 'Notifications',
   emptyTitle: 'Quiet for now',
   emptySub: 'Follows, reactions and comments on your posts appear here.',
   action: 'Find people',
@@ -348,12 +354,18 @@ export const GROUP_CREATE = {
   inviteLine: 'People request to join and an admin approves them.',
   create: 'Create',
 };
+/** "2 trained today · 5 members", or "1 member" when no one has trained today (no zero counts are written). */
+export function groupRowLine(members, trainedToday) {
+  const m = `${members} ${members === 1 ? 'member' : 'members'}`;
+  return trainedToday > 0 ? joinSep(`${trainedToday} trained today`, m) : m;
+}
 export const GROUP_PAGE = {
   // groupLine: "N members · open". One member: the persona, the admin in the harness mock.
   line: '1 member · open',
   // GroupRow line (CommunityHubScreen trainedTodayLine): "N trained today · M members". One member:
   // the persona, admin of the harness group (screenPlan.js CommunityGroupMembersScreen myRole 'admin').
-  rowLine: '0 trained today · 1 member',
+  // A zero is not drawn (item 34): "0 trained today" advertises inactivity, so the line says only the members.
+  rowLine: groupRowLine(1, 0),
   chatHeader: 'Chat',
   chatEmpty: 'No messages yet. Say hello to the group.',
   openChat: 'Open chat',
@@ -373,8 +385,11 @@ export const GROUP_MEMBERS = { suffix: 'members', header: 'Members', role: 'Admi
 // ---------------------------------------------------------------------------
 // Dimension, board, add a gym (061, 062, 068 renders)
 // ---------------------------------------------------------------------------
+/** "12 lifters", "1 lifter", or null for none: no zero count is written anywhere on Community (item 34). */
+export const countLine = (n, one, many) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
 export const DIMENSION = {
-  count: '0 lifters',
+  // CommunityDimensionScreen's lifter count; the harness's gym has nobody on it yet, so the line is not drawn.
+  count: countLine(0, 'lifter', 'lifters'),
   boardRow: 'This month and consistency',
   peopleHeader: 'People',
   emptyTitle: 'Nobody here yet',

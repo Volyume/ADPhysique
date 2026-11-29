@@ -5,7 +5,7 @@
  * (imported, not edited).
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
   T, Page, Panel, Eyebrow, SectionHead, PrimaryButton, SecondaryButton, TextAction, EmptyBlock, ClampedName, CountBadge, Dot, Icon, pv,
@@ -22,6 +22,13 @@ export function Screen({ title, navigation, children, footer, testID, onBack }) 
       {children}
     </Page>
   );
+}
+
+/** A pinned bottom bar for a message or comment field: page side margins, a hairline above, clear of the home bar (LOC-768 round 2, item 35). */
+export function Footer({ children }) {
+  const { width } = useWindowDimensions();
+  const side = pv.space.pageSide(width);
+  return <View style={[styles.footer, { paddingHorizontal: side }]} testID="footer-field">{children}</View>;
 }
 
 /** Header glyphs the kit has no icon for (bell, chat), drawn the kit's way: 24 grid, 1.7 stroke. */
@@ -261,6 +268,7 @@ export function Copy({ children, tone = 'muted', role = 'sub', style }) {
 export { EmptyBlock, PrimaryButton, SecondaryButton, TextAction, Eyebrow };
 
 const styles = StyleSheet.create({
+  footer: { paddingTop: 8, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line, backgroundColor: pv.color.paper },
   glyph: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   glyphBadge: { position: 'absolute', top: 2, right: -2 },
   avatar: { backgroundColor: pv.color.surface, borderWidth: 1, borderColor: pv.color.outlineQuiet, alignItems: 'center', justifyContent: 'center' },

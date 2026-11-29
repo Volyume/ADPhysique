@@ -18,6 +18,7 @@
  *   Component the screen: ({ navigation, route }) => element; `route.params` is `params`
  *   params    sample route params for this state
  *   dots      optional: tab-bar dots, e.g. { Coach: true } (S14), passed to the TabBar
+ *   pinned    true when the screen pins a footer (a message or comment field): the harness then draws it one phone tall, so the footer sits at the bottom as on a device (LOC-768 round 2, item 35)
  *   sampleFree true when the frame draws only the app's fixed copy and no figures: the render harness then draws no "Sample data" strip under it (every other frame gets the one strip, outside the phone screen; no frame draws the words itself)
  */
 import { StyleSheet, View } from 'react-native';

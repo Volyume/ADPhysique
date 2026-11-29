@@ -6,8 +6,8 @@
  * between people who both said yes, as the Messages empty copy says.
  */
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { EmptyBlock, SecondaryButton, TextAction, pv } from '../../kit';
-import { Screen, Field, Copy, Gap } from './common';
+import { EmptyBlock, SecondaryButton, TextAction } from '../../kit';
+import { Screen, Field, Copy, Gap, Footer } from './common';
 import { OTHER, GROUP, ACTIVITY, CONVERSATIONS, CONVERSATION, CHAT } from './data';
 
 export function Activity({ navigation }) {
@@ -26,44 +26,39 @@ export function Conversations({ navigation }) {
   );
 }
 
-/** The message composer (MessageComposer.js): an empty field with its placeholder and Send, set under the thread (a pinned footer is cut off in the fixed-height pictures). Typing is not drawn. */
+/** The message composer (MessageComposer.js): an empty field with its placeholder and Send, pinned at the foot of the screen under the thread (item 35). Typing is not drawn. */
 function Composer({ placeholder, send, chip, onChip }) {
   const stacked = useWindowDimensions().fontScale >= 1.3; // S2: the field and Send stack once text is large
   return (
-    <View style={styles.composer}>
+    <Footer>
       {chip ? <TextAction label={chip} icon={null} accessibilityLabel="Suggest a training session" onPress={onChip} /> : null}
       <View style={stacked ? styles.composerStack : styles.composerRow}>
         <View style={styles.composerField}><Field placeholder={placeholder} /></View>
         <View style={styles.send}><SecondaryButton label={send} onPress={() => {}} /></View>
       </View>
-    </View>
+    </Footer>
   );
 }
 
 export function Conversation({ navigation }) {
   return (
-    <Screen title={`@${OTHER.handle}`} navigation={navigation}>
+    <Screen title={`@${OTHER.handle}`} navigation={navigation} footer={<Composer placeholder={CONVERSATION.placeholder} send={CONVERSATION.send} chip={CONVERSATION.suggest} onChip={() => {}} />}>
       <Gap n={10} />
       <Copy>{CONVERSATION.empty}</Copy>
-      <Gap n={24} />
-      <Composer placeholder={CONVERSATION.placeholder} send={CONVERSATION.send} chip={CONVERSATION.suggest} onChip={() => {}} />
     </Screen>
   );
 }
 
 export function GroupChat({ navigation }) {
   return (
-    <Screen title={GROUP} navigation={navigation}>
+    <Screen title={GROUP} navigation={navigation} footer={<Composer placeholder={CHAT.placeholder} send={CHAT.send} />}>
       <Gap n={10} />
       <Copy>{CHAT.empty}</Copy>
-      <Gap n={24} />
-      <Composer placeholder={CHAT.placeholder} send={CHAT.send} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  composer: { paddingBottom: 12, borderTopWidth: 1, borderTopColor: pv.color.line, backgroundColor: pv.color.paper },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   composerStack: { gap: 8 },
   composerField: { flex: 1, minWidth: 0 },

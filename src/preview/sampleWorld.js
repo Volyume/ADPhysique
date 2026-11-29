@@ -462,3 +462,42 @@ export const CHECKIN_FORM = Object.freeze({
   weighDays: WEIGH_INS_LAST_WEEK,
   diaryDays: DAYS_LOGGED_OF_7,
 });
+
+// ───────────── LOC-768 round 2, task C: derived exports for the 2b journeys ─────────────
+// Added for the food-logging journey and the sign-out confirmation. Both are sums or reads over
+// figures defined above; nothing here is typed afresh.
+
+/**
+ * The first food the logging journey adds on an empty day: the Meal 2 chicken (the first food of
+ * that meal in `LOGGED_MEALS`), with the protein, carbs and fat of its portion. The Nutrition
+ * summary after the add is `dayFigures(FIRST_FOOD)`, so the diary follows from what was added.
+ */
+const FIRST_FOOD_ITEM = LOGGED_MEALS[1].items[0];
+export const FIRST_FOOD = Object.freeze({
+  meal: LOGGED_MEALS[1].title,
+  name: FIRST_FOOD_ITEM[0],
+  grams: FIRST_FOOD_ITEM[1],
+  kcal: FIRST_FOOD_ITEM[2],
+  p: PORTION_MACROS[FIRST_FOOD_ITEM[0]][0],
+  c: PORTION_MACROS[FIRST_FOOD_ITEM[0]][1],
+  f: PORTION_MACROS[FIRST_FOOD_ITEM[0]][2],
+});
+/** The Meal 2 row after that add: its title, row detail and the one food in it. */
+export const FIRST_MEAL = Object.freeze({
+  title: FIRST_FOOD.meal,
+  includes: LOGGED_MEALS[1].includes,
+  kcal: FIRST_FOOD.kcal,
+  detail: joinSep(`Includes ${LOGGED_MEALS[1].includes}`, `${FIRST_FOOD.kcal} kcal`, `${FIRST_FOOD.p} g protein`),
+  rows: Object.freeze([{ name: FIRST_FOOD.name, detail: joinSep(`${FIRST_FOOD.grams} g`, `${FIRST_FOOD.kcal} kcal`) }]),
+});
+/** The Nutrition summary on that day: the target less the first food. */
+export const DAY_AFTER_FIRST_FOOD = Object.freeze(dayFigures(FIRST_FOOD));
+
+/**
+ * What the persona holds only on this phone, for the sign-out and delete confirmations: the
+ * progress photos in `PHOTO_SETS` (no scans, workout videos or profile pictures are in the world).
+ * The shape is the app's own (`countDeviceOnlyMedia`, b85940495).
+ */
+export const DEVICE_ONLY_MEDIA = Object.freeze({
+  photos: sum(PHOTO_SETS, (p) => p.count), scans: 0, videos: 0, avatars: 0, unknown: false,
+});

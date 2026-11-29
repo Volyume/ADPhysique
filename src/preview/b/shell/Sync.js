@@ -10,19 +10,19 @@
  *   'saved'    "Last saved online just now." with the toast the manual sync shows
  *              when nothing is waiting, "Everything is backed up and safe."
  *              (handleSyncNow, success variant; the kit toast is the one ink toast)
- * FoodOffline (Nutrition tab), FoodSearchScreen: the empty state it shows when
- *   a search finds nothing and the phone is offline, "You are offline, so live
- *   search cannot check the food library. ..." with Add custom food and Clear search.
+ * FoodOffline, FoodSearchScreen: the empty state it shows when a search finds nothing and the
+ *   phone is offline. It is the Nutrition lane's own food search in its 'offline' state (one
+ *   drawing, one title, one set of buttons; LOC-768 round 2, item 24), not a second copy. The
+ *   food search is a root-stack modal (RootNavigator.js), so it carries no tab bar.
  * FailedSave (Nutrition tab), DiaryScreen handleLog failure toast, "That food
  *   was not logged. Try again in a moment.", over the diary's meals as they were
  *   (the entry was not added). Meals and figures are the persona's (render 024).
  */
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Page, Panel, RowLink, MealRow, ScreenHeader, OfflineNotice, Toast, SecondaryButton, TextAction } from '../../kit';
+import { Page, Panel, RowLink, MealRow, ScreenHeader, Toast } from '../../kit';
 import { BackHeader } from '../settings/common';
-import { ModalBar, SearchBox } from '../nutrition/common';
-import { MEALS, SAMPLE_QUERY } from '../nutrition/data';
+import FoodSearch from '../nutrition/Search';
+import { MEALS } from '../nutrition/data';
 import { ToastDock } from './common';
 
 export const SYNC_LINE = {
@@ -30,7 +30,6 @@ export const SYNC_LINE = {
   saved: 'Last saved online just now.',
 };
 const SYNC_TOAST = 'Everything is backed up and safe.'; // SettingsDataScreen handleSyncNow
-const OFFLINE_LINE = 'You are offline, so live search cannot check the food library. Saved foods still work, or add a custom food.'; // FoodSearchScreen
 const NOT_LOGGED = 'That food was not logged. Try again in a moment.'; // DiaryScreen handleLog
 
 export function YourData({ navigation, route }) {
@@ -53,21 +52,7 @@ export function YourData({ navigation, route }) {
 }
 
 export function FoodOffline({ navigation }) {
-  const [cleared, setCleared] = useState(false);
-  return (
-    <Page header={<ModalBar title="Add to Lunch" navigation={navigation} />} testID="shell-food-offline">
-      <View style={styles.gap}><SearchBox value={cleared ? '' : SAMPLE_QUERY} placeholder="Search foods or brands" /></View>
-      {cleared ? null : (
-        <>
-          <OfflineNotice>{OFFLINE_LINE}</OfflineNotice>
-          <View style={styles.actions}>
-            <SecondaryButton label="Add custom food" onPress={() => navigation.navigate('AddCustomFood')} />
-            <TextAction label="Clear search" icon={null} onPress={() => setCleared(true)} />
-          </View>
-        </>
-      )}
-    </Page>
-  );
+  return <FoodSearch navigation={navigation} route={{ name: 'FoodSearch', params: { state: 'offline' } }} />;
 }
 
 export function FailedSave({ navigation }) {
@@ -88,5 +73,4 @@ export function FailedSave({ navigation }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   gap: { marginTop: 14 },
-  actions: { marginTop: 10, gap: 4, alignItems: 'flex-start' },
 });

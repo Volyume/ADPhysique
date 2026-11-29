@@ -3,6 +3,17 @@
  * two states from `route.params.state`: 'form' (nothing chosen yet, the
  * submit button waits) and 'confirm' (answers chosen, submitted, and the
  * permission prompt the app can show before it opens the coaching decision).
+ *
+ * Safety (LOC-768 round 2, item 6), read from WeeklyCheckInScreen.js. `route.params.safety`:
+ *  - 'flag'      open ED flag, failed read or unknown state: the trend weight is dropped from the Weight
+ *                row (:1580, `withholdWeight` = safetyState.js withholdsWeightFigures); calm alone keeps it.
+ *  - 'calm'      calm mode: judgement words and ticks drop (:1561, :1573, `quiet`); the persona's summary
+ *                has none to drop, so the page reads as normal.
+ *  - 'screening' a positive screening score: the screen reads no screening score at all (no `scoff` in
+ *                the file), so nothing differs.
+ * The "Daily weight reminders" prompt is drawn the same in all four, because the code gives it no safety
+ * gate: it opens when the phone's notification permission is 'undetermined' (:1086-1104) and asks only for
+ * that permission. The reminder itself is a separate, gated notification; the prompt is not.
  * The answers are local state, so the clickable preview works end to end.
  * Not drawn: the four-step wizard behind "Add more detail" and the cycle
  * question (neither is part of this picture).
@@ -30,6 +41,7 @@ function Section({ label, hint, children }) {
 export default function CheckIn({ navigation, route }) {
   const state = route?.params?.state || 'form';
   const chosen = state === 'confirm';
+  const summary = route?.params?.safety === 'flag' ? [C.summary[0], C.weightRowWithheld] : C.summary;
   const [energy, setEnergy] = useState(chosen ? CHOSEN.energy : null);
   const [soreness, setSoreness] = useState(chosen ? CHOSEN.soreness : null);
   const [eat, setEat] = useState(chosen ? CHOSEN.eat : null);
@@ -60,7 +72,7 @@ export default function CheckIn({ navigation, route }) {
         <T role="sub" tone="muted" style={styles.sub}>{C.sub}</T>
 
         <Panel style={styles.summary}>
-          {C.summary.map(([k, v]) => (
+          {summary.map(([k, v]) => (
             <View key={k} style={styles.summaryRow} accessible accessibilityLabel={`${k}, ${v}`}>
               <T role="label" style={styles.summaryKey}>{k}</T>
               <T role="detail" tone="muted" style={styles.summaryValue}>{v}</T>

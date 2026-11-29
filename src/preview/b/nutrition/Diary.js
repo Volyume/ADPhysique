@@ -1,7 +1,8 @@
 /**
  * Nutrition tab root, the Diary (LOC-767). One component for every state; the
  * state comes from route.params.state: 'empty' | 'full' | 'calm' | 'flag' |
- * 'loading'. Gates are today's (DiaryScreen.js): the meal-reminder offer is
+ * 'added' | 'loading'. 'added' is the day after the food logging journey's one food (route.params.meal
+ * names the meal it went to): the figures are the target less that food (sampleWorld `FIRST_FOOD`). Gates are today's (DiaryScreen.js): the meal-reminder offer is
  * withheld under calm mode and under an open ED flag (resolveMealReminderOfferEligible,
  * DiaryScreen.js:849-850); the "Higher-calorie day" row is withheld under an open
  * flag only (bankingAvailable, DiaryScreen.js:570); the kcal and macro figures have
@@ -14,18 +15,21 @@ import {
   T, Page, ScreenHeader, Panel, RowLink, PrimaryButton, SecondaryButton, TextAction, NutritionSummary, MealRow, SkeletonPage, Icon, pv,
 } from '../../kit';
 import { LeftChevron } from './common';
-import { DAY_EMPTY, DAY_FULL, MEALS, EMPTY_MEAL_TITLES, TOOLS, WATER_TARGET_L } from './data';
-import { DATE_DAY } from '../../sampleWorld';
+import {
+  DAY_EMPTY, DAY_FULL, DAY_AFTER_ADD, FIRST_MEAL, MEALS, EMPTY_MEAL_TITLES, TOOLS, WATER_TARGET_L, daysLoggedWith, mealReminderOfferEligible,
+} from './data';
+import { DATE_TODAY } from '../../sampleWorld';
 
+/** The approved date control (item 21): a plain row, chevron, calendar icon, "Today, 24 Nov", chevron; no box. */
 function DatePager() {
   return (
-    <View style={styles.pager} accessible accessibilityLabel={`Today, ${DATE_DAY}`}>
-      <LeftChevron size={19} color={pv.color.muted} />
-      <View style={styles.pagerMid}>
-        <T role="label">Today</T>
-        <T role="detail" tone="muted">{DATE_DAY}</T>
+    <View style={styles.pager}>
+      <View style={styles.pagerNav} accessible accessibilityRole="button" accessibilityLabel="Previous day"><LeftChevron size={21} color={pv.color.muted} /></View>
+      <View style={styles.pagerMid} accessible accessibilityRole="button" accessibilityLabel={`${DATE_TODAY}. Jump to a date`}>
+        <Icon name="calendar" size={17} color={pv.color.muted} />
+        <T role="label">{DATE_TODAY}</T>
       </View>
-      <Icon name="chevron" size={19} color={pv.color.muted} />
+      <View style={styles.pagerNav} accessible accessibilityRole="button" accessibilityLabel="Next day"><Icon name="chevron" size={21} color={pv.color.muted} /></View>
     </View>
   );
 }
@@ -84,10 +88,13 @@ export default function Diary({ navigation, route }) {
   const [extra, setExtra] = useState(0);
   const [offerOpen, setOfferOpen] = useState(true);
   const loading = state === 'loading';
-  const logged = state === 'full' || state === 'calm' || state === 'flag';
-  const showOffer = offerOpen && state !== 'calm' && state !== 'flag';
+  const added = state === 'added';
+  const logged = state === 'full' || state === 'calm' || state === 'flag' || added;
+  // Meal-reminder offer (item 23): the rule's own days, withheld under calm mode and an open flag (DiaryScreen.js:849-850).
+  const showOffer = offerOpen && state !== 'calm' && state !== 'flag' && state !== 'loading' && mealReminderOfferEligible(daysLoggedWith(logged));
   const showBank = state !== 'flag';
-  const day = logged ? DAY_FULL : DAY_EMPTY;
+  const day = added ? DAY_AFTER_ADD : logged ? DAY_FULL : DAY_EMPTY;
+  const addedMeal = route?.params?.meal || FIRST_MEAL.title;
   const stackButtons = fontScale >= 1.6;
 
   return (
@@ -105,8 +112,13 @@ export default function Diary({ navigation, route }) {
             <SecondaryButton label="Scan" icon="scan" accessibilityHint="Opens the camera to scan a barcode." onPress={() => navigation.navigate('ScanBarcode')} style={styles.scan} />
           </View>
           <View style={styles.gap}>
-            {logged ? MEALS.map((m, i) => <MealRow key={m.title} first={i === 0} title={m.title} detail={m.detail} actionLabel="Add food" items={m.items} onAction={() => navigation.navigate('FoodSearch')} />) : null}
-            {(logged ? EMPTY_MEAL_TITLES.slice(3) : EMPTY_MEAL_TITLES).map((t) => <EmptyMeal key={t} title={t} />)}
+            {EMPTY_MEAL_TITLES.map((title, i) => {
+              // A full day holds three meals; after one add only that meal holds a food; an empty day holds none.
+              const m = added ? (title === addedMeal ? { ...FIRST_MEAL, items: FIRST_MEAL.rows } : null) : logged ? MEALS.find((x) => x.title === title) : null;
+              return m
+                ? <MealRow key={title} first={i === 0} title={m.title} detail={m.detail} actionLabel="Add food" items={m.items} onAction={() => navigation.navigate('FoodSearch')} />
+                : <EmptyMeal key={title} title={title} />;
+            })}
             {Array.from({ length: extra }, (_, i) => <EmptyMeal key={`x${i}`} title={`Meal ${EMPTY_MEAL_TITLES.length + i + 1}`} />)}
             <TextAction label="Add another meal" accessibilityLabel="Add another meal" onPress={() => setExtra((n) => n + 1)} />
           </View>
@@ -114,14 +126,14 @@ export default function Diary({ navigation, route }) {
           <View style={styles.gap}>
             <Panel>
               <RowLink first inPanel leadingIcon="nutrition" label={TOOLS.builder.label} detail={TOOLS.builder.detail} accessibilityLabel="Open meal builder for this day or week" onPress={() => navigation.navigate('MealPlan')} />
-              {showBank ? <RowLink inPanel leadingIcon="progress" label={TOOLS.bank.label} detail={TOOLS.bank.detail} accessibilityLabel="Plan a higher-calorie day" /> : null}
+              {showBank ? <RowLink inPanel leadingIcon="trendUp" label={TOOLS.bank.label} detail={TOOLS.bank.detail} accessibilityLabel="Plan a higher-calorie day" /> : null}
             </Panel>
           </View>
-          {showOffer ? <View style={styles.gap}><Offer navigation={navigation} onDismiss={() => setOfferOpen(false)} /></View> : null}
           <View style={styles.gap}>
             <RowLink first label="Trends" accessibilityLabel="Open nutrition trends and export" onPress={() => navigation.navigate('FoodInsights')} />
             <RowLink label="Nutrition targets" onPress={() => navigation.navigate('NutritionTargets')} />
           </View>
+          {showOffer ? <View style={styles.gap}><Offer navigation={navigation} onDismiss={() => setOfferOpen(false)} /></View> : null}
         </>
       )}
     </Page>
@@ -130,8 +142,9 @@ export default function Diary({ navigation, route }) {
 
 const styles = StyleSheet.create({
   gap: { marginTop: 14 },
-  pager: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.button, paddingHorizontal: 12 },
-  pagerMid: { alignItems: 'center' },
+  pager: { minHeight: pv.hit.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pagerNav: { width: pv.hit.min, height: pv.hit.min, alignItems: 'center', justifyContent: 'center' },
+  pagerMid: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minHeight: pv.hit.min },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   actionsStack: { flexDirection: 'column' },
   grow: { flex: 1 },

@@ -9,7 +9,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import { T, PrimaryButton, TextAction, formatCount, joinSep } from '../../kit';
-import { Screen, Section, Block, Receipt, Field, ChipChoice, Avatar, Copy, Gap } from './common';
+import { Screen, Section, Block, Receipt, Field, ChipChoice, Avatar, Copy, Gap, Footer } from './common';
 import { ME, RECEIPT, COMPOSE, POST } from './data';
 
 /** PostRow (components/community/PostRow.js): author line, the session, its figures. */
@@ -58,14 +58,12 @@ export function Compose({ navigation }) {
 
 export function Post({ navigation }) {
   return (
-    <Screen title={POST.title} navigation={navigation}>
+    <Screen title={POST.title} navigation={navigation} footer={<Footer><Field placeholder={POST.composerPlaceholder} /></Footer>}>
       <PostCard onRespect={() => {}} />
       <Section title={POST.commentsHeader}>
         <Copy>{POST.noComments}</Copy>
         <TextAction label={POST.firstReply} icon={null} onPress={() => {}} />
       </Section>
-      <Field placeholder={POST.composerPlaceholder} />
-      <Gap n={8} />
     </Screen>
   );
 }
