@@ -25,10 +25,10 @@ const byLabel = (r, label) => r.root.findAll((n) => typeof n.type === 'string' &
 const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
 
 describe('registry', () => {
-  test('five tab names in the owner-chosen order; nothing registered yet for them', () => {
+  test('five tab names in the owner-chosen order; only those names are registered as tabs, and the kit gallery is on the stack', () => {
     expect(TAB_NAMES).toEqual(['Today', 'Train', 'Nutrition', 'Progress', 'Coach']);
-    expect(Object.keys(registry.tabs)).toEqual([]);
-    expect(Object.keys(registry.stack)).toEqual(['KitGallery']);
+    expect(Object.keys(registry.tabs).filter((k) => !TAB_NAMES.includes(k))).toEqual([]);
+    expect(Object.keys(registry.stack)).toContain('KitGallery');
   });
   test('pieces 2a and 2b register into their own files with the same three slots', () => {
     for (const s of [screensA, screensB]) expect(Object.keys(s).sort()).toEqual(['full', 'stack', 'tabs']);

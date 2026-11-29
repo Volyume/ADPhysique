@@ -1,0 +1,279 @@
+/**
+ * 2a building helpers (LOC-766). Compositions of the piece 1 kit and its
+ * tokens only: no colour, size or face is written here that `pv` does not
+ * already name. `Screen` is one frame (header, scrolling body, optional
+ * bottom sheet, toast, mini bar and tab bar); `Blocks` turns a list of plain
+ * block descriptions into kit components, so a screen is mostly data.
+ */
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import {
+  T, pv, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, SecondaryButton, TextAction, Ring,
+  SegmentBar, TabBar, SheetSurface, SheetChoice, Toast, OfflineNotice, AttentionLine, CalmNote, ClampedName,
+  SkeletonPage, EmptyBlock, Icon, Divider,
+} from '../kit';
+
+/** Left-pointing chevron, drawn as its own path so it does not depend on a style transform (the kit's chevron points right). */
+function BackChevron({ size = 20, color }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="m15 6-6 6 6 6" />
+    </Svg>
+  );
+}
+
+/** Back chevron + title row for pushed screens (the app's own back affordance, drawn once). */
+function BackBar({ onBack, label }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label || 'Back'} onPress={onBack} hitSlop={pv.hit.slop(44)} style={styles.back}>
+      <BackChevron color={pv.color.muted} />
+      <T role="link" tone="muted">{label || 'Back'}</T>
+    </Pressable>
+  );
+}
+
+/**
+ * One frame. `tab` shows the tab bar with that tab active (harness frames; in the
+ * preview app the navigator draws it). `sheet` = { title, children } draws a bottom
+ * sheet over a scrim. `mini` draws the active-session bar above the tab bar.
+ */
+export function Screen({ title, date, trailing, back, onBack, children, tab, mini, sheet, dialog, toast, offline, tabDots, testID, scroll = true }) {
+  const { width } = useWindowDimensions();
+  const side = pv.space.pageSide(width);
+  return (
+    <View style={styles.frame} testID={testID}>
+      {back ? <View style={{ paddingHorizontal: side }}><BackBar onBack={onBack} label={back === true ? 'Back' : back} /></View> : null}
+      <ScreenHeader title={title} date={date} trailing={trailing} />
+      {offline ? <View style={{ paddingHorizontal: side }}><OfflineNotice>Offline. Changes are saved on this phone.</OfflineNotice></View> : null}
+      {scroll ? (
+        <ScrollView style={styles.body} contentContainerStyle={{ paddingHorizontal: side, paddingTop: 10, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+      ) : <View style={[styles.body, { paddingHorizontal: side, paddingTop: 10 }]}>{children}</View>}
+      {toast ? <View style={[styles.toastWrap, { paddingHorizontal: side }]}><Toast message={toast} /></View> : null}
+      {mini ? <MiniBar {...mini} /> : null}
+      {tab ? <TabBar active={tab} onSelect={() => {}} dots={tabDots} /> : null}
+      {dialog ? (
+        <View style={[styles.scrim, styles.dialogScrim]} pointerEvents="box-none">
+          <View style={[styles.dialog, { marginHorizontal: side }]} accessibilityViewIsModal accessibilityRole="alert">
+            <T role="sheetTitle" accessibilityRole="header">{dialog.title}</T>
+            <T role="body" tone="muted" style={{ marginTop: 8 }}>{dialog.text}</T>
+            <View style={styles.dialogActions}>
+              {dialog.actions.map((a) => (
+                <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label} onPress={a.onPress} style={[styles.dialogBtn, a.primary && styles.dialogBtnPrimary]}>
+                  <T role="action" tone={a.primary ? 'onInk' : 'ink'}>{a.label}</T>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>
+      ) : null}
+      {sheet ? (
+        <View style={styles.scrim} pointerEvents="box-none">
+          <View style={styles.scrimFill} />
+          <SheetSurface title={sheet.title} onClose={sheet.onClose || (() => {})}>{sheet.children}</SheetSurface>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Active-session mini bar: exercise name or rest countdown, tap returns to the workout. */
+export function MiniBar({ name, detail, onPress }) {
+  const { width } = useWindowDimensions();
+  const side = pv.space.pageSide(width);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Workout in progress. ${name}. ${detail}. Return to your workout`} onPress={onPress} style={[styles.mini, { marginHorizontal: side }]}>
+      <Icon name="play" size={18} color={pv.color.amber} />
+      <View style={styles.miniCopy}>
+        <T role="label" tone="onInk" numberOfLines={1}>{name}</T>
+        <T role="detail" tone="onInk" numberOfLines={1}>{detail}</T>
+      </View>
+      <Icon name="chevron" size={17} color={pv.color.onInk} />
+    </Pressable>
+  );
+}
+
+const GAP = { sm: 8, md: 14, lg: 22 };
+
+function RowSet({ rows, inPanel, go }) {
+  return rows.map((r, i) => (
+    <RowLink
+      key={`${r.label}-${i}`}
+      first={i === 0}
+      inPanel={inPanel}
+      leadingIcon={r.icon}
+      label={r.label}
+      detail={r.detail}
+      trailing={r.action ? <TextAction label={r.action} icon={r.actionIcon === undefined ? 'plus' : r.actionIcon} /> : undefined}
+      onPress={r.to && go ? () => go(r.to) : undefined}
+      testID={r.testID}
+    />
+  ));
+}
+
+/** Figures side by side; stacked one per row at large text (the kit's 1.3 rule) so labels never collide. */
+export function Stats({ items, top }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3;
+  return (
+    <View style={[styles.stats, { marginTop: top }]}>
+      {items.map((s, j) => (
+        <View key={s.label} style={[styles.stat, stacked ? styles.statFull : null, j > 0 && !stacked && styles.statRule]}>
+          {s.ring ? <Ring value={s.ring[0]} max={s.ring[1]} startTick={s.ring[0] === 0} /> : null}
+          <View style={styles.statCopy}>
+            <T role="value">{s.value}</T>
+            <T role="detail" tone="muted">{s.label}</T>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Render block descriptions with the kit. Unknown block types throw, so a typo is loud. */
+export function Blocks({ blocks, go }) {
+  return blocks.filter(Boolean).map((b, i) => {
+    const key = `${b.t}-${i}`;
+    switch (b.t) {
+      case 'gap': return <View key={key} style={{ height: b.h || GAP.md }} />;
+      case 'rule': return <View key={key} style={{ marginVertical: b.h || GAP.md }}><Divider /></View>;
+      case 'eyebrow': return <Eyebrow key={key}>{b.text}</Eyebrow>;
+      case 'subject': return <View key={key} style={{ marginTop: 2 }}><ClampedName name={b.text} siblings={b.siblings} role={b.role || 'subject'} lines={b.lines || 2} /></View>;
+      case 'title': return <T key={key} role={b.role || 'pageTitle'} accessibilityRole="header" style={{ marginTop: b.top || 0 }}>{b.text}</T>;
+      case 'sub': return <T key={key} role="sub" tone="muted" style={{ marginTop: 3 }}>{b.text}</T>;
+      case 'body': return <T key={key} role="body" tone={b.tone || 'ink'} style={{ marginTop: b.top ?? 8 }}>{b.text}</T>;
+      case 'detail': return <T key={key} role="detail" tone="muted" style={{ marginTop: b.top ?? 6 }}>{b.text}</T>;
+      case 'primary': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><PrimaryButton label={b.label} icon={b.icon} disabled={b.disabled} onPress={b.to && go ? () => go(b.to) : undefined} /></View>;
+      case 'secondary': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><SecondaryButton label={b.label} icon={b.icon} onPress={b.to && go ? () => go(b.to) : undefined} style={{ alignSelf: 'stretch' }} /></View>;
+      case 'buttons': return (
+        <View key={key} style={[styles.buttons, { marginTop: b.top ?? GAP.md }]}>
+          <View style={styles.grow}><PrimaryButton label={b.primary.label} icon={b.primary.icon} onPress={b.primary.to && go ? () => go(b.primary.to) : undefined} /></View>
+          <SecondaryButton label={b.secondary.label} icon={b.secondary.icon} onPress={b.secondary.to && go ? () => go(b.secondary.to) : undefined} style={{ minWidth: 100, flexShrink: 0 }} />
+        </View>
+      );
+      case 'action': return <View key={key} style={{ marginTop: b.top ?? 6, alignSelf: 'flex-start' }}><TextAction label={b.label} icon={b.icon === undefined ? 'plus' : b.icon} onPress={b.to && go ? () => go(b.to) : undefined} /></View>;
+      case 'section': return <View key={key} style={{ marginTop: b.top ?? GAP.lg }}><SectionHead title={b.title} linkLabel={b.link} onLinkPress={b.to && go ? () => go(b.to) : undefined} /></View>;
+      case 'panel': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><Panel><RowSet rows={b.rows} inPanel go={go} /></Panel></View>;
+      case 'rows': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><RowSet rows={b.rows} go={go} /></View>;
+      case 'stats': return <Stats key={key} items={b.items} top={b.top ?? GAP.sm} />;
+      case 'segbar': return <View key={key} style={{ marginTop: b.top ?? 4 }}><SegmentBar total={b.total} done={b.done} current={b.current !== false} /></View>;
+      case 'note': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><CalmNote title={b.title}>{b.text}</CalmNote></View>;
+      case 'attention': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><AttentionLine actionLabel={b.action}>{b.text}</AttentionLine></View>;
+      case 'toast': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><Toast message={b.text} /></View>;
+      case 'skeleton': return <SkeletonPage key={key} />;
+      case 'empty': return <EmptyBlock key={key} title={b.title} sub={b.sub} actionLabel={b.action} onAction={b.to && go ? () => go(b.to) : undefined} />;
+      case 'bullets': return (
+        <View key={key} style={{ marginTop: b.top ?? 8, gap: 6 }}>
+          {b.items.map((it) => (
+            <View key={it} style={styles.bullet}>
+              <T role="body" style={styles.bulletDot}>{'•'}</T>
+              <T role="body" style={styles.bulletText}>{it}</T>
+            </View>
+          ))}
+        </View>
+      );
+      case 'fields': return (
+        <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>
+          {b.rows.map((r, j) => (
+            <View key={r.label} style={[styles.field, j > 0 && styles.fieldRule]}>
+              <T role="detail" tone="muted">{r.label}</T>
+              <T role="label" style={{ marginTop: 2 }}>{r.value}</T>
+              {r.hint ? <T role="detail" tone="muted" style={{ marginTop: 2 }}>{r.hint}</T> : null}
+            </View>
+          ))}
+        </View>
+      );
+      case 'switches': return (
+        <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>
+          {b.rows.map((r, j) => (
+            <View key={r.label} style={[styles.switchRow, j > 0 && styles.fieldRule]}>
+              <View style={styles.switchCopy}>
+                <T role="label">{r.label}</T>
+                {r.detail ? <T role="detail" tone="muted">{r.detail}</T> : null}
+              </View>
+              <Toggle on={r.on} />
+            </View>
+          ))}
+        </View>
+      );
+      case 'choices': return (
+        <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>
+          {b.options.map((o, j) => (
+            <View key={o.label} style={[styles.choice, j > 0 && styles.fieldRule]}>
+              <View style={[styles.radio, o.on && styles.radioOn]}>{o.on ? <View style={styles.radioDot} /> : null}</View>
+              <View style={styles.switchCopy}>
+                <T role="label">{o.label}</T>
+                {o.detail ? <T role="detail" tone="muted">{o.detail}</T> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      );
+      case 'steps': return (
+        <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>
+          <SegmentBar total={b.total} done={b.done} current={false} />
+          <T role="detail" tone="muted" style={{ marginTop: 6 }}>{`Step ${b.done} of ${b.total}`}</T>
+        </View>
+      );
+      case 'custom': return <View key={key}>{b.node}</View>;
+      default: throw new Error(`screens2a Blocks: unknown block type ${b.t}`);
+    }
+  });
+}
+
+/** Switch drawn from tokens (ink track when on, grey when off). Presentational. */
+export function Toggle({ on }) {
+  return (
+    <View accessibilityRole="switch" accessibilityState={{ checked: !!on }} style={[styles.toggle, on && styles.toggleOn]}>
+      <View style={[styles.knob, on && styles.knobOn]} />
+    </View>
+  );
+}
+
+/** A sheet body of named choices with an optional line under each. */
+export function SheetRows({ rows, go }) {
+  return rows.map((r, i) => (
+    <View key={r.label}>
+      <SheetChoice first={i === 0} label={r.label} onPress={r.onPress || (r.to && go ? () => go(r.to) : undefined)} />
+      {r.detail ? <T role="detail" tone="muted" style={styles.sheetDetail}>{r.detail}</T> : null}
+    </View>
+  ));
+}
+
+const styles = StyleSheet.create({
+  frame: { flex: 1, backgroundColor: pv.color.paper },
+  body: { flex: 1 },
+  back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
+  toastWrap: { paddingBottom: 10 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pv.color.ink, borderRadius: pv.round.button, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 8 },
+  miniCopy: { flex: 1, minWidth: 0 },
+  scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-end', backgroundColor: pv.color.scrim },
+  scrimFill: { flex: 1 },
+  dialogScrim: { justifyContent: 'center' },
+  dialog: { backgroundColor: pv.color.paper, borderRadius: pv.round.sheet, padding: 22 },
+  dialogActions: { marginTop: 18, gap: 8 },
+  dialogBtn: { minHeight: 48, borderRadius: pv.round.button, borderWidth: 1, borderColor: pv.color.outline, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  dialogBtnPrimary: { backgroundColor: pv.color.ink, borderColor: pv.color.ink },
+  buttons: { flexDirection: 'row', gap: 8 },
+  grow: { flex: 1 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
+  stat: { flex: 1, minWidth: 140, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 8 },
+  statFull: { flexBasis: '100%', minWidth: 0 },
+  statRule: { borderLeftWidth: 1, borderLeftColor: pv.color.line, paddingLeft: 14 },
+  statCopy: { flexShrink: 1 },
+  bullet: { flexDirection: 'row', gap: 8 },
+  bulletDot: { width: 10 },
+  bulletText: { flex: 1 },
+  field: { paddingVertical: 10 },
+  fieldRule: { borderTopWidth: 1, borderTopColor: pv.color.line },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8 },
+  switchCopy: { flex: 1, minWidth: 0 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: pv.color.outline, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: pv.color.ink },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: pv.color.ink },
+  toggle: { width: 46, height: 28, borderRadius: 14, backgroundColor: pv.color.track, justifyContent: 'center', paddingHorizontal: 3 },
+  toggleOn: { backgroundColor: pv.color.ink },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: pv.color.paper },
+  knobOn: { alignSelf: 'flex-end' },
+  sheetDetail: { marginTop: -4, marginBottom: 8 },
+});

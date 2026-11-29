@@ -6,6 +6,6 @@ const mk = (name) => (props) => React.createElement(name, props, props.children)
 
 module.exports = {
   __esModule: true,
-  Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'),
+  Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'), Polyline: mk('Polyline'),
   default: mk('Svg'),
 };

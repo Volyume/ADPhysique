@@ -165,7 +165,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial or preview-kit, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit or preview-2a, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -575,7 +575,7 @@ async function processScreen(config, seed, theme, variant = {}) {
     const themeMod = require('../../src/styles/theme');
     // The default run's colours exactly as before; a variant's from the same
     // resolveTheme() the app resolves through.
-    const bg = A11Y.isDefault
+    const bg = variant.backgroundColor ? variant.backgroundColor : A11Y.isDefault
       ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background)
       : themeMod.resolveTheme({ ...A11Y.prefs, theme }).colors.background;
     const { html, stats } = treeToHtml(json, {
@@ -821,6 +821,27 @@ test('seed the persona and paper-render every registered screen in dark theme', 
 
   if (SET === 'preview-kit') {
     REPORT.screens.push(await processScreen(PREVIEW_KIT_SURFACE.config(), seed, 'light', { note: PREVIEW_KIT_SURFACE.note, suffix: '' }));
+  }
+
+  // ── The 2a frames (PAPER_RENDER_SET=preview-2a, LOC-766) ──
+  // src/preview/screens2a/frames.js: one picture per entry, at PAPER_RENDER_WIDTH
+  // and PAPER_RENDER_FONT_SCALE. PAPER_RENDER_FRAMES="today-default,logger-rest"
+  // renders only those; an entry ending in * matches a checklist row prefix
+  // (PAPER_RENDER_FRAMES="B0*" renders every frame whose row starts with B0).
+  // The kit is light-only and sets its own colours.
+  if (SET === 'preview-2a') {
+    const frameOnly = (process.env.PAPER_RENDER_FRAMES || '').split(',').map((x) => x.trim()).filter(Boolean);
+    // eslint-disable-next-line global-require
+    const { FRAMES, PHONE_FRAMES, FrameShell } = require('../../src/preview/screens2a/frames');
+    for (const frame of FRAMES.filter((f) => !frameOnly.length || frameOnly.some((x) => (x.endsWith('*') ? f.row.startsWith(x.slice(0, -1)) : x === f.id)))) {
+      const Frame = () => FrameShell({ children: frame.make() });
+      Frame.displayName = `Frame(${frame.id})`;
+      // eslint-disable-next-line no-await-in-loop
+      REPORT.screens.push(await processScreen({
+        n: frame.id, name: frame.id, label: `2a-${frame.id}${A11Y.suffix || ''}`, group: frame.row, route: null, stacks: [],
+        tabBar: null, params: {}, mount: () => Frame, minHeight: 0,
+      }, seed, 'light', { note: frame.title, suffix: '', backgroundColor: '#ffffff', phone: PHONE_FRAMES.has(frame.id) ? { height: 915 } : null }));
+    }
   }
 
   for (const config of selected) {
