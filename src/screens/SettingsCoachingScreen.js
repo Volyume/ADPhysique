@@ -80,6 +80,13 @@ export default function SettingsCoachingScreen() {
     // D226: calm mode puts the engine's own calorie target back at once,
     // everywhere (best effort; the foreground check repeats it).
     if (value && user?.id) enforceEnergyChoice(user.id).catch(() => {});
+    // Founder 2026-11-29 (LOC-784): the daily weight reminders are held back
+    // in calm mode and come back when it ends, from the person's own saved
+    // setting. Laid one-shots fire in the background where no handler runs,
+    // so the change takes them down (on) or re-lays them (off) at once.
+    // Writes nothing; best effort, the next launch re-lays the same way.
+    // eslint-disable-next-line global-require
+    try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) {}
   }
 
   async function toggleCycleTracking(value) {

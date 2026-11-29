@@ -162,10 +162,12 @@ export async function scheduleMorningWeightNotification(hour = 7, minute = 0, { 
     // withheld lay counts: there is nothing to top up while a flag is
     // open, and the ED-clear path re-lays immediately when it closes.
     await AsyncStorage.setItem(WEIGH_IN_LAID_KEY, String(Date.now())).catch(() => {});
-    // ED-flag schedule gate (Q1): now that the morning nudge fires with sound,
-    // it is also withheld while an ED flag is open, matching the evening
-    // backstop. cancelMorningNotification above already cleared both prompts.
-    if (await weighInEdFlagOpen()) return;
+    // Safety schedule gate (Q1, widened 2026-11-29): the morning nudge fires
+    // with sound, so it is withheld while an ED flag is open, in calm mode or
+    // on a positive screening score, matching the evening backstop.
+    // cancelMorningNotification above already cleared both prompts. Not
+    // bypassed by userInitiated: that only lifts the volume stand-down below.
+    if (await weighInRemindersWithheld()) return;
     // C14 J6 (R-16): three-week inactivity stand-down. cancelMorningNotification
     // above has already cleared anything laid, so returning here leaves the
     // user with no routine weigh-in prompts until a completed session returns
@@ -253,26 +255,27 @@ function pickEveningCopy(dayOfWeek, name = '') {
   return copies[dayOfWeek % copies.length];
 }
 
-// Shared ED-flag schedule gate for BOTH weigh-in prompts. A loud/repeated
-// weight prompt at a flagged user is the harm pattern, so neither the morning
-// nudge nor the evening backstop is laid while a flag is open. Because the OS
-// delivers already-laid triggers in the background (where no handler runs),
-// CoachOutputScreen also cancels these prompts the instant it raises a flag —
-// this gate then stops restoreNotifications (which cancels-all, then re-lays)
-// from putting them back while the flag stays open.
-async function weighInEdFlagOpen() {
+// Shared schedule gate for BOTH weigh-in prompts. A loud/repeated weight
+// prompt at a flagged user is the harm pattern, so neither the morning nudge
+// nor the evening backstop is laid while a flag is open. Founder 2026-11-29
+// (LOC-784 card 2b4c96cd) adds calm mode and a positive screening score: the
+// verdict is the ONE shared composition in safetyState.js
+// (weightRemindersAllowedNow: calm, an open flag, SCOFF 2 or more, a failed
+// read or an unknown user all say no), not a copy of it here. Withholding
+// never touches the stored preference: the schedulers cancel what was laid
+// and return, and the next re-lay (launch, the weekly top-up, calm switched
+// off, a cleared flag, a new screening score) lays them again from the
+// person's own setting. Because the OS delivers already-laid triggers in the
+// background (where no handler runs), CoachOutputScreen cancels these prompts
+// the instant it raises a flag, and the calm switch and the wellbeing check
+// do the same through relayWeighInFromPrefs.
+async function weighInRemindersWithheld() {
   try {
     // eslint-disable-next-line global-require
-    const useAppStore = require('../../store/useAppStore').default;
-    const uid = useAppStore.getState()?.user?.id;
-    if (!uid) return false;
-    // eslint-disable-next-line global-require
-    const { getOpenEdPatternFlag } = require('../database');
-    return !!(await getOpenEdPatternFlag(uid));
+    const { weightRemindersAllowedNow } = require('../safetyState');
+    return !(await weightRemindersAllowedNow());
   } catch (_) {
-    // ED-safety, fail CLOSED: a transient flag read error must SUPPRESS the
-    // weigh-in schedule gate (treat it as flag-open), never lay a second daily
-    // weight prompt at a possibly-flagged user.
+    // Fail CLOSED: a verdict that cannot be read withholds the prompt.
     return true;
   }
 }
@@ -303,7 +306,7 @@ async function weighInEdFlagOpen() {
 //     reminder up in onboarding and has not trained yet is owned by the
 //     early-activation lever (activationNudge.js), not by this one.
 // Silently suppressing a reminder the user asked for is worse than one extra
-// prompt. That is the opposite direction of travel from weighInEdFlagOpen
+// prompt. That is the opposite direction of travel from weighInRemindersWithheld
 // above, which fails CLOSED, and deliberately so: the ED gate protects a
 // flagged user, this gate only restrains volume.
 //
@@ -374,10 +377,11 @@ export async function scheduleEveningWeightReminder(hour = 19, minute = 30, { us
   if (Platform.OS === 'web') return;
   try {
     await cancelEveningWeightReminder();
-    // ED-flag schedule gate: never lay a second daily weight prompt while a flag
-    // is open. Re-laid by restoreNotifications on the next launch/foreground
-    // after the flag clears (and by clearEdPatternFlag's caller at clear time).
-    if (await weighInEdFlagOpen()) return;
+    // Safety schedule gate: never lay a second daily weight prompt while a flag
+    // is open, in calm mode or on a positive screening score. Re-laid by
+    // restoreNotifications on the next launch/foreground after the state ends
+    // (and by the clear and calm-off paths at the moment it ends).
+    if (await weighInRemindersWithheld()) return;
     // C14 J6 (R-16): the same three-week inactivity stand-down as the morning
     // nudge. cancelEveningWeightReminder above has already cleared anything
     // laid; the user's stored preference is untouched.
@@ -459,9 +463,28 @@ function coachingRemindersAllowed(state) {
   return isCoachingSetUp(state?.userProfile);
 }
 
+/**
+ * Re-lays the person's EXISTING weigh-in schedule from their saved setting,
+ * or takes it down while the safety verdict says no. The single entry for
+ * every moment the verdict can change without a launch: a completed session
+ * (the inactivity return described above), calm mode switched on or off in Settings,
+ * Coaching, and a new screening score saved by the wellbeing check.
+ *
+ * Withheld (calm, an open flag, SCOFF 2 or more, an unreadable state): the
+ * laid one-shots are cancelled at once, since the OS delivers them in the
+ * background where no handler runs, and nothing is written, so the stored
+ * setting is kept. Clear: the same re-lay as the training return, which reads
+ * the setting through the one preference authority, so the reminders come
+ * back by themselves when calm goes off or the score drops. Best-effort and
+ * never throws.
+ */
 export async function relayWeighInAfterTrainingReturn() {
   if (Platform.OS === 'web') return;
   try {
+    if (await weighInRemindersWithheld()) {
+      await cancelMorningNotification(); // also clears the evening backstop
+      return;
+    }
     const raw = await AsyncStorage.getItem(NOTIF_PREFS_KEY);
     const prefs = raw ? JSON.parse(raw) : null;
     // Reads the preference through the ONE authority (C14 job 3), never
@@ -490,6 +513,9 @@ export async function relayWeighInAfterTrainingReturn() {
     await scheduleEveningWeightReminder(prefs?.eveningHour ?? 19, prefs?.eveningMinute ?? 30);
   } catch (_) { /* best-effort: the next launch re-lay covers this */ }
 }
+
+/** The same function under the name the calm switch and the wellbeing check call it by. */
+export const relayWeighInFromPrefs = relayWeighInAfterTrainingReturn;
 
 // ─── Meal-log reminders (gap #4) ───────────────────────────────────────────────
 // Opt-in, convenience-only daily nudges to log a meal. STRICTLY no guilt: no

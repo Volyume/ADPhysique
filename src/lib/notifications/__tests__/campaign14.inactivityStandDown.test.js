@@ -224,10 +224,10 @@ describe('(24) three full weeks with no completed session', () => {
       SCHEDULER_SRC.indexOf('export async function relayWeighInAfterTrainingReturn'),
     );
     for (const body of [morning, evening]) {
-      expect(body).toMatch(/if \(await weighInEdFlagOpen\(\)\) return;/);
+      expect(body).toMatch(/if \(await weighInRemindersWithheld\(\)\) return;/);
       expect(body).toMatch(/if \(!userInitiated && await weighInStandDown\(\)\) return;/);
       // The ED gate is never displaced by the new one.
-      expect(body.indexOf('weighInEdFlagOpen()'))
+      expect(body.indexOf('weighInRemindersWithheld()'))
         .toBeLessThan(body.indexOf('weighInStandDown()'));
     }
   });

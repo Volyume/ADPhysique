@@ -85,6 +85,12 @@ export default function WellbeingCheckScreen({ navigation }) {
         await getUserBodyProfile(user.id)
           .then((existing) => saveUserBodyProfile(user.id, { ...(existing || {}), scoffScore: score }))
           .catch(e => logError('WellbeingCheck.saveScoffScore', e, { uid: user?.id }));
+        // Founder 2026-11-29 (LOC-784): a score of 2 or more holds the daily
+        // weight reminders back and a lower one lets them resume, from the
+        // person's own saved setting. The store profile written above is what
+        // the shared verdict reads. Best effort; the next launch re-lays too.
+        // eslint-disable-next-line global-require
+        try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) {}
       }
       if (score >= 2) {
         appAlert(

@@ -72,14 +72,25 @@ describe('ED-safety: getOpenEdPatternFlag reads on safety surfaces fail CLOSED',
     expect(body).not.toMatch(/catch \(_\) \{\s*return false;\s*\}/);
   });
 
-  // 2. notifications/scheduler.js — the weighInEdFlagOpen schedule-gate helper
-  //    returns true (suppress) on a read error; and every ED-gated push read
-  //    uses the read_failed sentinel.
-  test('scheduler weighInEdFlagOpen returns true (suppress) on a read error', () => {
-    const body = fnBody(FILES.scheduler, 'async function weighInEdFlagOpen()');
-    expect(body).toMatch(/getOpenEdPatternFlag\(uid\)/);
+  // 2. notifications/scheduler.js — the weigh-in schedule gate returns true
+  //    (suppress) on a read error; and every ED-gated push read uses the
+  //    read_failed sentinel. LOC-794 (2026-11-29): the gate was
+  //    weighInEdFlagOpen, a flag-only read of its own. It is now
+  //    weighInRemindersWithheld, which asks the one shared verdict in
+  //    safetyState.js (calm, an open flag, SCOFF 2 or more); the open-flag
+  //    read moved there and keeps the same read_failed sentinel, pinned below.
+  test('scheduler weighInRemindersWithheld returns true (suppress) on a read error', () => {
+    const body = fnBody(FILES.scheduler, 'async function weighInRemindersWithheld()');
+    expect(body).toMatch(/weightRemindersAllowedNow\(\)/);
     expect(body).toMatch(/catch \(_\) \{[\s\S]*?return true;/);
     expect(body).not.toMatch(/catch \(_\) \{\s*return false;\s*\}/);
+  });
+
+  test('the shared verdict reads the open flag with the read_failed sentinel and fails closed (the weigh-in gate, handler and set-up offer all ride it)', () => {
+    const lib = read('../lib/safetyState.js');
+    expect(lib).toMatch(/getOpenEdPatternFlag\(userId\)\.catch\(\(\) => 'read_failed'\)/);
+    const body = fnBody(lib, 'export async function weightRemindersAllowedNow()');
+    expect(body).toMatch(/catch \(_\) \{\s*return false;/);
   });
 
   test('scheduler: all eight ED-gated push reads use the read_failed sentinel', () => {

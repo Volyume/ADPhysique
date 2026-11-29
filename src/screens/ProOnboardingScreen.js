@@ -8,6 +8,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, motion, shadow, fontFamily, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useSafetyState from '../hooks/useSafetyState';
+import { weightReminderPromptAllowed, mayPromptWeightReminders } from '../lib/safetyState';
 import { VolyumeIcon } from '../components/BrandMark';
 import SegmentedControl from '../components/SegmentedControl';
 import Chip from '../components/Chip';
@@ -513,6 +515,20 @@ export default function ProOnboardingScreen({ navigation, route }) {
     proOnboardingAccountCreated: s.proOnboardingAccountCreated,
     setProOnboardingAccountCreated: s.setProOnboardingAccountCreated,
   })));
+
+  // Founder 2026-11-29 (LOC-784 card 2b4c96cd): the morning weight reminder
+  // offer is hidden for a person in calm mode, with an open eating-concern
+  // flag or a screening score of 2 or more. The verdict is the ONE shared
+  // composition in safetyState.js (the same the schedulers and the delivery
+  // handler ask); it starts unknown, which is a no, so the offer never
+  // flashes up for someone it is withheld from. Set-up itself asks neither
+  // the calm question nor the screening, so these are the values the person
+  // already holds (a second run of set-up, or a restored account). Hiding
+  // the offer writes nothing: a saved reminder setting is kept.
+  const weightOfferAllowed = weightReminderPromptAllowed(useSafetyState());
+  // The fresh read taken when setup is finished (a render-behind screen value
+  // is never trusted for the write); askAndLayReminders reads it. Fail closed.
+  const weightOfferedRef = useRef(false);
 
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   // Memoised: this wizard renders several mapped option/chip lists per
@@ -1638,12 +1654,15 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const raw = await AsyncStorage.getItem(NOTIF_PREFS_KEY);
       if (raw) existingPrefs = JSON.parse(raw) ?? {};
     } catch (_) {}
+    // Read fresh, at the moment of writing, from the shared verdict. When the
+    // offer was withheld nothing about the morning reminder is written, so a
+    // setting the person already holds is kept untouched.
+    const offerWeight = await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore });
+    weightOfferedRef.current = offerWeight;
     const prefs = {
       ...existingPrefs,
-      morningEnabled: true,
+      ...(offerWeight ? { morningEnabled: true, morningHour, morningMinute: 0 } : {}),
       checkinEnabled: true,
-      morningHour,
-      morningMinute: 0,
       checkinDay,
       checkinHour: 18,
       checkinMinute: 0,
@@ -1668,7 +1687,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       if (user?.id) {
         const morningTime = `${String(morningHour).padStart(2, '0')}:00`;
         const dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkinDay] ?? 'sun';
-        await setPrefRow(user.id, 'morning_weight', { enabled: true, time_pref: morningTime });
+        if (offerWeight) await setPrefRow(user.id, 'morning_weight', { enabled: true, time_pref: morningTime });
         await setPrefRow(user.id, 'weekly_checkin_reminder', {
           enabled: true,
           time_pref: `${dow}_18:00`,
@@ -1703,8 +1722,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
       if (status === 'granted') {
         askWatch.done();
         layWatch = watchSetupStage('reminder_lay', 60000);
-        await scheduleMorningWeightNotification(morningHour, 0);
-        await scheduleEveningWeightReminder();
+        if (weightOfferedRef.current) {
+          await scheduleMorningWeightNotification(morningHour, 0);
+          await scheduleEveningWeightReminder();
+        }
         // Audit finding 2 (2026-07-13): the first check-in unlocks only
         // after FIRST_CHECKIN_MIN_DAYS of data, so the first reminder must
         // never fire before then -- a day-0 schedule could invite a brand
@@ -3719,8 +3740,13 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 for notification permission. One clause, so the OS dialog
                 arrives as the expected consequence of a choice already
                 explained above it. */}
-            <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. Your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
+            {weightOfferAllowed ? (
+              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. Your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
+            ) : (
+              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a weekly check-in day. Your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
+            )}
 
+            {weightOfferAllowed ? (
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>
                 <View style={[styles.notifIconWrap, live.notifIconWrap]}>
@@ -3778,6 +3804,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 </Text>
               ) : null}
             </View>
+            ) : null}
 
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>

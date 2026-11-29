@@ -28,11 +28,15 @@ export function configureNotificationHandler() {
         }
         // morning_weight now fires with sound (Q1), and the evening backstop is
         // a second daily weight prompt — so both stand down once the weight is
-        // logged AND under an open ED flag (a loud/repeated weigh-in prompt at a
-        // flagged user is the harm pattern; suppression here is protection, it
-        // never weakens a floor or threshold).
+        // logged AND while the shared safety verdict says no: an open ED flag,
+        // calm mode or a positive screening score (a loud/repeated weigh-in
+        // prompt at a flagged user is the harm pattern; suppression here is
+        // protection, it never weakens a floor or threshold). The verdict is
+        // safetyState.weightRemindersAllowedNow, the same composition the schedulers
+        // and the set-up offer ask, so a trigger laid before calm went on or a
+        // flag opened never shows while the app is open.
         if ((dataType === 'morning_weight' || dataType === 'evening_weight')
-            && (await _alreadyLoggedWeightToday() || await _edFlagOpen())) {
+            && (await _alreadyLoggedWeightToday() || await _weightRemindersWithheld())) {
           return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
         }
         if (dataType === 'weekly_checkin' && await _alreadyCheckedInThisWeek()) {
@@ -166,6 +170,18 @@ async function _edFlagOpen() {
     // ED-safety, fail CLOSED: a transient flag read error must SUPPRESS the
     // weight/checkin/nudge delivery, never fall through to showing it at a
     // possibly-flagged user. Treat a read failure as flag-open.
+    return true;
+  }
+}
+
+// The shared weigh-in verdict (safetyState.weightRemindersAllowedNow), inverted.
+// Fails CLOSED: any throw withholds the prompt.
+async function _weightRemindersWithheld() {
+  try {
+    // eslint-disable-next-line global-require
+    const { weightRemindersAllowedNow } = require('../safetyState');
+    return !(await weightRemindersAllowedNow());
+  } catch (_) {
     return true;
   }
 }

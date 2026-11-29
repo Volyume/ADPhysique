@@ -138,3 +138,35 @@ export async function mayPromptWeightReminders(userId, opts = {}) {
     return false;
   }
 }
+
+/**
+ * The same verdict for the surfaces that have no screen to hold a user or a
+ * score: both weigh-in schedulers and the foreground delivery handler
+ * (founder 2026-11-29, LOC-784 card 2b4c96cd: the daily weight reminders are
+ * held back in calm mode, under an open eating-concern flag and on a positive
+ * screening score; the person's own reminder setting is kept and they resume
+ * when the state ends). It reads the signed-in user and the profile's
+ * screening score from the store (what Today and the You tab read through
+ * useSafetyState; the profile is hydrated before the launch re-lay) and asks
+ * mayPromptWeightReminders, so the composition lives in this one file.
+ *
+ * FAIL CLOSED: a throw anywhere is a no. With NO signed-in user there is no
+ * person to hold anything back from and no flag or score to read; both gates
+ * this replaces already let that case through (campaign14 inactivity suite,
+ * handler "signed out"), so it is unchanged.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function weightRemindersAllowedNow() {
+  try {
+    // Lazy: the store imports the lib layer, and this module must stay
+    // importable without it.
+    // eslint-disable-next-line global-require
+    const st = require('../store/useAppStore').default.getState();
+    const uid = st?.user?.id;
+    if (!uid) return true;
+    return await mayPromptWeightReminders(uid, { scoffScore: st?.userProfile?.scoffScore });
+  } catch (_) {
+    return false;
+  }
+}
