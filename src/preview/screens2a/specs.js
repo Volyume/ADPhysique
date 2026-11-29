@@ -41,7 +41,7 @@ const SCREENS = {
     title: 'Plan', back: 'Train', tab: 'Train',
     blocks: [
       { t: 'eyebrow', text: 'Active programme' },
-      { t: 'subject', text: D.PROGRAMME_LONG_A, siblings: D.PROGRAMMES, lines: 8 },
+      { t: 'subject', text: D.PROGRAMME, lines: 8 },
       { t: 'sub', text: joinSep(W.WEEK_LABEL, `${D.WEEK.perWeek} workouts per week`) },
       { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1, top: 10 },
       { t: 'section', title: 'Workouts' },
@@ -105,7 +105,7 @@ const SCREENS = {
       { t: 'eyebrow', text: 'Collections' },
       { t: 'rows', rows: [row('Full body', '3 days a week'), row('Full Body A', 'Dumbbells only, 3 days'), row('Full Body: Bands', 'Home, 3 days'), row('Upper / Lower', '4 days a week'), row('Push / Pull / Legs', '6 days a week')], top: 4 },
       { t: 'section', title: 'Your plans' },
-      { t: 'rows', rows: [row(D.PROGRAMME_LONG_A, 'Active'), row(D.PROGRAMME_LONG_B, 'Previous')], top: 4 },
+      { t: 'rows', rows: [row(D.PROGRAMME, 'Active'), row(D.PROGRAMME_LONG_A, 'Previous'), row(D.PROGRAMME_LONG_B, 'Previous')], top: 4 },
     ],
     long: true,
   }),
@@ -113,7 +113,7 @@ const SCREENS = {
     title: 'Adjust training plan', back: 'Train', tab: 'Train',
     blocks: [
       { t: 'sub', text: 'Rebuild your plan from your goal, days, equipment and focus.' },
-      { t: 'fields', rows: [{ label: 'Goal', value: 'Lean gain' }, { label: 'Days per week', value: String(W.WEEK.perWeek) }, { label: 'Equipment', value: 'Full gym' }, { label: 'Focus muscles', value: 'Chest, shoulders' }] },
+      { t: 'fields', rows: [{ label: 'Goal', value: W.GOAL }, { label: 'Days per week', value: String(W.WEEK.perWeek) }, { label: 'Equipment', value: 'Full gym' }, { label: 'Focus muscles', value: 'Chest, shoulders' }] },
       { t: 'secondary', label: 'Preview changes' },
       { t: 'primary', label: 'Update plan' },
     ],
@@ -133,7 +133,7 @@ const SCREENS = {
     title: 'Training blocks', back: 'Train', tab: 'Train',
     blocks: [
       { t: 'eyebrow', text: 'Current block' },
-      { t: 'subject', text: D.PROGRAMME_LONG_A, siblings: D.PROGRAMMES, lines: 3, role: 'section' },
+      { t: 'subject', text: D.PROGRAMME, lines: 3, role: 'section' },
       { t: 'sub', text: W.WEEK_LABEL },
       { t: 'segbar', total: W.WEEK.of, done: W.WEEK.n - 1, top: 10 },
       { t: 'section', title: 'Past blocks' },
@@ -154,9 +154,10 @@ const SCREENS = {
   VolumeHeatmap: () => ({
     title: 'Volume', back: 'Train', tab: 'Train',
     blocks: [
-      { t: 'segbar', total: 4, done: 1, current: false, top: 2 },
-      { t: 'detail', text: 'Weekly sets per muscle against the target range. 1 week selected.', top: 6 },
-      { t: 'rows', rows: D.MUSCLES.map((m) => row(m.name, `${m.sets} sets this week`)) },
+      { t: 'range', options: ['This week', '2 weeks', '4 weeks'], value: 'This week', top: 2 },
+      // The window note the live screen prints for "This week" (VolumeHeatmapScreen.js:628-629).
+      { t: 'detail', text: 'Sets logged since Monday', top: 0 },
+      { t: 'volumeRows', rows: D.MUSCLES.map((m) => ({ name: m.name, sets: m.sets, bar: W.volumeBarFor(m.name, m.sets) })), top: 8 },
     ],
   }),
   WorkoutHistory: () => ({
@@ -282,7 +283,7 @@ const SCREENS = {
       { t: 'eyebrow', text: 'Exercises where your best set improved in the last 30 days' },
       { t: 'title', text: W.STRENGTH_TEXT, role: 'big', top: 4 },
       { t: 'section', title: 'Getting stronger' },
-      { t: 'rows', rows: D.LIFTS.map((l) => row(l.name, `${l.best} · ${l.trend}`, 'ExerciseProgress')), top: 4 },
+      { t: 'rows', rows: D.LIFTS_IMPROVED.map((l) => row(l.name, `${l.best} · ${l.trend}`, 'ExerciseProgress')), top: 4 },
     ],
   }),
   ExerciseProgress: () => ({
@@ -292,9 +293,8 @@ const SCREENS = {
       { t: 'title', text: 'Intermediate', role: 'section' },
       { t: 'stats', items: [{ value: W.INCLINE.bestText, label: 'Best set' }, { value: L(W.INCLINE.oneRepMax), label: 'Estimated one-rep max' }] },
       { t: 'section', title: 'Estimated one-rep max' },
+      { t: 'range', options: ['4 weeks', '12 weeks', '6 months', 'All'], value: '4 weeks', top: 10 },
       { t: 'custom', node: <LineChart xLabels={[`${W.INCLINE.e1rmSeries.length} sessions ago`, 'Latest']} /> },
-      { t: 'segbar', total: 4, done: 3, current: false, top: 12 },
-      { t: 'detail', text: joinSep('4 weeks', '12 weeks', '6 months', 'All'), top: 6 },
       { t: 'section', title: 'Recent sets' },
       { t: 'rows', rows: W.INCLINE_HISTORY.map((h) => row(h.label, formatSet(h.sets[0][0], h.sets[0][1]))), top: 4 },
     ],
@@ -365,7 +365,7 @@ const ONBOARDING = [
   ['Training week', [{ label: 'Days per week', value: String(W.WEEK.perWeek) }, { label: 'Session length', value: `${W.SESSION_MINUTES} min` }]],
   ['Your gym', [{ label: 'Gym', value: 'Full gym' }, { label: 'Equipment', value: 'Barbells, dumbbells, cables, machines' }]],
   ['Injuries & limitations', [{ label: 'Anything limiting your training?', value: 'No' }]],
-  ['Training focus', [{ label: 'Goal', value: 'Lean gain' }, { label: 'Focus muscles', value: 'Chest, shoulders' }]],
+  ['Training focus', [{ label: 'Goal', value: W.GOAL }, { label: 'Focus muscles', value: 'Chest, shoulders' }]],
   ['Check-in rhythm', [{ label: 'Weekly check-in day', value: W.CHECKIN.weekday }, { label: 'Reminders', value: 'On' }]],
 ];
 

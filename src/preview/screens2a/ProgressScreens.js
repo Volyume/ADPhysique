@@ -4,7 +4,7 @@
  *   calm mode alone  -> Bodyweight figure withheld (weightTrend.js CALM_INSIGHT), photos row hidden;
  *   open flag / failed read -> same, with the flag line (bodyMetricsPolicy.js);
  *   Body metrics keeps the person's own data under either withhold (OWN_DATA);
- *   Photos: score, band, change and confidence read "Hidden" (ProgressPhotosScreen.js).
+ *   Photos: score, band, change and confidence are one line, "hidden", where the live cells each read "Hidden" (ProgressPhotosScreen.js:1166-1179).
  * Preview only: the screens take the verdict as a prop; they never decide it.
  */
 import { useState } from 'react';
@@ -218,7 +218,10 @@ export function BodyMetrics({ safety = 'normal', pause = false, navigation, tab 
 /** Progress photos and scans: normal, or hidden (calm, open flag or a failed read: same gate, fails closed). */
 export function ProgressPhotos({ hidden = false, navigation, tab }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
-  const cells = (v) => [['Score', v ? 'Hidden' : '62'], ['Leanness band', v ? 'Hidden' : 'Lean'], ['Progress change', v ? 'Hidden' : '+2'], ['Confidence', v ? 'Hidden' : 'High']];
+  // Under the one gate (calm mode, an open flag or a failed read: `suppressed = photoSuppressed || calm`, ProgressPhotosScreen.js:184)
+  // the live screen withholds the four cells and writes the same word, "Hidden", for each (:1166-1179), naming no reason. The
+  // preview says it once, in the same word and again naming no reason (LOC-768 round 3, item 53).
+  const cells = [['Score', '62'], ['Leanness band', 'Lean'], ['Progress change', '+2'], ['Confidence', 'High']];
   return (
     <Screen title="Progress photos" back="Progress" tab={tab} onBack={go ? () => go('ProgressRoot') : undefined}>
       <Blocks go={go} blocks={[
@@ -232,7 +235,9 @@ export function ProgressPhotos({ hidden = false, navigation, tab }) {
             ))}
           </View>
         ) },
-        { t: 'fields', rows: cells(hidden).map(([label, value]) => ({ label, value })) },
+        hidden
+          ? { t: 'note', text: 'The score, leanness, change and confidence figures are hidden.', top: 14 }
+          : { t: 'fields', rows: cells.map(([label, value]) => ({ label, value })) },
         hidden ? null : { t: 'buttons', primary: { label: 'Compare', icon: 'progress' }, secondary: { label: 'Share' } },
         { t: 'action', label: 'Add a new set', icon: 'camera' },
         { t: 'section', title: 'Earlier sets' },

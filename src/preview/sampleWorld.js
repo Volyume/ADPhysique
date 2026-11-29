@@ -231,17 +231,41 @@ export const STILL_RECOVERING = RECOVERING + NEARLY_RECOVERED;
 /** The muscle that recovers last: the one still recovering with the most sets in its last session. */
 export const LAST_TO_RECOVER = [...MUSCLES].filter((m) => m.state === 'Recovering').sort((a, b) => b.lastSets - a.lastSets)[0].name;
 
+/**
+ * The Volume screen's range bar (item 52). Each muscle row draws the studied weekly range, the zone the plan aims at
+ * inside it, and the muscle's sets as a bullet. The numbers are the live ones: `WEEKLY_BANDS` (src/lib/plan/science.js:85-92)
+ * through `rangeBarFor` (src/lib/volumeJudgement.js:201-211), drawn by RangeBar.js and used at
+ * VolumeHeatmapScreen.js:860-868. The aim is the normal growth range, or the focus range for a muscle the plan focuses on
+ * (the persona's focus muscles are chest and shoulders).
+ */
+export const VOLUME_RANGE = Object.freeze({ from: 2, to: 42, normal: [10, 20], focus: [20, 30] });
+export const FOCUS_MUSCLES = Object.freeze(['Chest', 'Front delts', 'Side delts', 'Rear delts']);
+export const volumeBarFor = (muscle, sets) => {
+  const [bandStart, bandEnd] = FOCUS_MUSCLES.includes(muscle) ? VOLUME_RANGE.focus : VOLUME_RANGE.normal;
+  return { value: sets, max: Math.max(VOLUME_RANGE.to, sets), rangeStart: VOLUME_RANGE.from, rangeEnd: VOLUME_RANGE.to, bandStart, bandEnd };
+};
+
 /** Strength: exercises whose best set improved in the last 30 days, of those tracked. */
 export const STRENGTH = Object.freeze({ improved: 9, tracked: 18 });
 export const STRENGTH_TEXT = `${STRENGTH.improved} of ${STRENGTH.tracked}`;
 
+/**
+ * The persona's tracked lifts. `changeKg` is the change in the best set's weight over 30 days, and the trend line is
+ * written from it, so a lift that did not improve cannot read as one that did (LOC-768 round 3, item 48).
+ */
 export const LIFTS = Object.freeze([
-  { name: 'Leg press', best: [180, 20], trend: 'Up 10 kg in 30 days' },
-  { name: 'Incline dumbbell press', best: [34, 8], trend: 'Up 2 kg in 30 days' },
-  { name: 'Lat pulldown', best: [75, 10], trend: 'Up 5 kg in 30 days' },
-  { name: 'Seated row', best: [70, 10], trend: 'Up 5 kg in 30 days' },
-  { name: 'EZ-bar curl', best: [32.5, 8], trend: 'Same as 30 days ago' },
-].map((l) => ({ ...l, bestText: formatSet(l.best[0], l.best[1]) })));
+  { name: 'Leg press', best: [180, 20], changeKg: 10 },
+  { name: 'Incline dumbbell press', best: [34, 8], changeKg: 2 },
+  { name: 'Lat pulldown', best: [75, 10], changeKg: 5 },
+  { name: 'Seated row', best: [70, 10], changeKg: 5 },
+  { name: 'EZ-bar curl', best: [32.5, 8], changeKg: 0 },
+].map((l) => ({
+  ...l,
+  bestText: formatSet(l.best[0], l.best[1]),
+  trend: l.changeKg > 0 ? `Up ${l.changeKg} kg in 30 days` : 'Same as 30 days ago',
+})));
+/** The lifts whose best set improved in the last 30 days: the ones "Getting stronger" lists. */
+export const LIFTS_IMPROVED = Object.freeze(LIFTS.filter((l) => l.changeKg > 0));
 /** The most recent personal best, for Coach and Progress lines. */
 export const RECENT_BEST = LIFTS[1];
 /** Estimated one-rep max (Epley), rounded: 34 kg × 8 gives 43 kg. */
@@ -504,6 +528,7 @@ export const MEAL_PLAN_TOTAL_TEXT = joinSep(`${formatCount(MEAL_PLAN_TOTAL.kcal)
 
 // ───────────────────────────── Coaching ─────────────────────────────────────
 
+/** The one goal label: the live onboarding's own (coachingGoals.js:234, TRAINING_PHASES `lean_gain`, offered at ProOnboardingScreen.js:3268). */
 export const GOAL = 'Build muscle (lean gain)';
 export const SESSION_MINUTES = 60;
 /** The weekly check-in falls in five days' time (the approved "In 5 days"), which is a Sunday. */

@@ -5,10 +5,12 @@
  * voice is calm and plain. Maps to Skeleton.js, Toast.js, EmptyState.js.
  * Copy is passed in; screens take it from the app's own strings.
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import pv from './tokens';
 import T from './Type';
 import { PrimaryButton } from './Buttons';
+import Icon from './Icon';
+import Press from './Press';
 
 /** Static skeleton block shaped like what will arrive. `onPanel` uses the in-panel grey. */
 export function SkeletonBlock({ width = '100%', height = 14, onPanel, style }) {
@@ -61,17 +63,29 @@ export function EmptyBlock({ title, sub, actionLabel, onAction }) {
   );
 }
 
-/** Amber-tinted attention line ("Check-in due"): the amber is the tint, the words carry the meaning. */
+/**
+ * Attention line ("Check-in due", "Your plan can be updated"): a plain row, the same pattern Coach uses for an open
+ * check-in (LOC-768 round 2, item 28). No fill and no underlined link: the words carry the meaning, the action sits
+ * at the right with a chevron, and two hairlines mark the row off from the screen (LOC-768 round 3, item 46).
+ */
 export function AttentionLine({ children, actionLabel, onAction }) {
   return (
-    <View style={styles.attention} accessible accessibilityRole="summary">
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={actionLabel ? `${children}. ${actionLabel}` : String(children)}
+      onPress={onAction}
+      style={styles.attention}
+      pressedStyle={styles.attentionPressed}
+      testID="attention-line"
+    >
       <T role="sub" style={styles.attentionText}>{children}</T>
       {actionLabel ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} hitSlop={pv.hit.slop(44)} onPress={onAction} style={styles.attentionAction}>
-          <T role="action" style={styles.underline}>{actionLabel}</T>
-        </Pressable>
+        <View style={styles.attentionAction}>
+          <T role="action">{actionLabel}</T>
+          <Icon name="chevron" size={17} color={pv.color.muted} />
+        </View>
       ) : null}
-    </View>
+    </Press>
   );
 }
 
@@ -94,10 +108,10 @@ const styles = StyleSheet.create({
   empty: { paddingTop: 13 },
   emptySub: { marginTop: 8 },
   emptyAction: { marginTop: 18 },
-  attention: { backgroundColor: pv.color.amberTint, borderRadius: pv.round.secondary, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10 },
+  attention: { minHeight: 52, paddingVertical: 9, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10, borderTopWidth: StyleSheet.hairlineWidth * 2, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderColor: pv.color.line },
+  attentionPressed: { opacity: 0.7 },
   attentionText: { flexShrink: 1 },
-  attentionAction: { minHeight: 44, justifyContent: 'center' },
-  underline: { textDecorationLine: 'underline' },
+  attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   calm: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingVertical: 12, paddingHorizontal: 14 },
   calmBody: { marginTop: 3 },
 });

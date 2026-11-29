@@ -48,13 +48,13 @@ export function FoodInsights({ navigation, route }) {
       <Card title="Calorie trend"><T role="sub" tone="muted">Log at least two days to see your calorie trend.</T></Card>
       <Card title="Calories">
         {WEEK.map(([d, k]) => (
-          <View key={d} style={styles.bar} accessible accessibilityLabel={`${d}, ${k} kcal`}>
+          <View key={d} style={styles.bar} accessible accessibilityLabel={`${d}, ${formatCount(k)} kcal`}>
             <T role="detail" tone="muted" style={styles.barDay}>{d}</T>
             <View style={styles.track}><View style={[styles.fill, { width: `${Math.round((k / W.TARGETS.kcal) * 100)}%` }]} /></View>
-            <T role="detail" style={styles.barVal}>{String(k)}</T>
+            <T role="detail" style={styles.barVal}>{formatCount(k)}</T>
           </View>
         ))}
-        <T role="detail" tone="muted" style={styles.tight}>{`Target: ${W.TARGETS.kcal} kcal.`}</T>
+        <T role="detail" tone="muted" style={styles.tight}>{`Target: ${formatCount(W.TARGETS.kcal)} kcal.`}</T>
       </Card>
       <Card title="Protein">
         {quiet ? null : <T role="label">{`You hit your protein on ${W.LOGGED_DAY.p >= W.TARGETS.p ? W.DAYS_LOGGED_OF_7 : 0} of ${W.DAYS_LOGGED_OF_7} day you logged.`}</T>}

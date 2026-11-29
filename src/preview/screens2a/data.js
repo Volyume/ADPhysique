@@ -6,6 +6,7 @@
  * the world. Nothing here is a target, floor or coaching verdict: those come
  * from the app's own code when the screens are built for real.
  */
+import { formatCount } from '../kit/format';
 import * as W from '../sampleWorld';
 
 export const UNITS = W.UNITS;
@@ -32,13 +33,14 @@ export const PLAN_DAYS = W.PLAN_DAYS;
 export const MUSCLES = W.MUSCLES;
 export const BODY = W.BODY;
 export const LIFTS = W.LIFTS.map((l) => ({ name: l.name, best: l.bestText, trend: l.trend }));
+export const LIFTS_IMPROVED = W.LIFTS_IMPROVED.map((l) => ({ name: l.name, best: l.bestText, trend: l.trend }));
 
 /** Strings the code produces (copied, not paraphrased). Path in each comment. */
 export const CODE = {
   // src/lib/home/todayLineArbiter.js
   blockFinished: 'Block finished. Choose what comes next.',
   planUpdate: 'Your plan can be updated. It needs a choice from you.',
-  coachDecisionKcal: (kcal) => `Calories adjusted to ${kcal} kcal. See why.`,
+  coachDecisionKcal: (kcal) => `Calories adjusted to ${formatCount(kcal)} kcal. See why.`,
   coachDecision: "This week's coaching decision. See why.",
   checkIn: "Your weekly check-in is ready. It shapes this week's coaching decision.",
   limitationNamed: (subject) => `You thought you would be back to ${subject} by about now. Still need it?`,

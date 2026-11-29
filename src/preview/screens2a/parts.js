@@ -5,12 +5,13 @@
  * bottom sheet, toast, mini bar and tab bar); `Blocks` turns a list of plain
  * block descriptions into kit components, so a screen is mostly data.
  */
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
   T, pv, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, SecondaryButton, TextAction, Ring,
   SegmentBar, TabBar, SheetSurface, SheetChoice, Toast, OfflineNotice, AttentionLine, CalmNote, ClampedName,
-  SkeletonPage, EmptyBlock, Icon, Divider,
+  SkeletonPage, EmptyBlock, Icon, Divider, SegmentedSwitch,
 } from '../kit';
 
 /** Left-pointing chevron, drawn as its own path so it does not depend on a style transform (the kit's chevron points right). */
@@ -116,6 +117,40 @@ function RowSet({ rows, inPanel, go }) {
   ));
 }
 
+/**
+ * A time-range choice (exercise progress, Volume): the kit's own selector, so the chosen range reads as chosen (ink
+ * label, amber underline) and cannot be mistaken for the block-progress bar (LOC-768 round 3, item 49). It holds its
+ * choice locally, like the preview's other controls.
+ */
+export function RangeSelect({ options, value }) {
+  const [on, setOn] = useState(value);
+  return <View testID="range-select"><SegmentedSwitch options={options} value={on} onChange={setOn} /></View>;
+}
+
+/**
+ * One muscle's week on the Volume screen: name, the figure, and the range bar the live row draws (item 52,
+ * VolumeHeatmapScreen.js:860-868, RangeBar.js). Drawn from `pv` tokens only: track, studied range, the zone the plan
+ * aims at, the muscle's sets as a bullet, and a tick at the end.
+ */
+export function VolumeRow({ name, sets, bar, first }) {
+  const pct = (v) => `${Math.min(100, Math.max(0, (v / bar.max) * 100))}%`;
+  const layer = (from, to, extra) => ({ position: 'absolute', top: 0, bottom: 0, left: pct(from), width: pct(to - from), ...extra });
+  return (
+    <View style={[styles.volRow, !first && styles.volRule]} accessible accessibilityLabel={`${name}, ${sets === 1 ? '1 set' : `${sets} sets`} so far this week`} testID="volume-row">
+      <T role="label">{name}</T>
+      <T role="detail" tone="muted" style={styles.volFigure}>{`${sets === 1 ? '1 set' : `${sets} sets`} so far this week`}</T>
+      <View style={styles.volBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="range-bar">
+        <View style={styles.volTrack}>
+          <View style={layer(bar.rangeStart, bar.rangeEnd, { backgroundColor: pv.color.outlineQuiet })} />
+          <View style={layer(bar.bandStart, bar.bandEnd, { backgroundColor: pv.color.outline })} />
+          <View style={[styles.volFill, { width: pct(bar.value) }]} />
+        </View>
+        <View style={styles.volTick} />
+      </View>
+    </View>
+  );
+}
+
 /** Figures side by side; stacked one per row at large text (the kit's 1.3 rule) so labels never collide. */
 export function Stats({ items, top }) {
   const { fontScale } = useWindowDimensions();
@@ -163,6 +198,8 @@ export function Blocks({ blocks, go }) {
       case 'stats': return <Stats key={key} items={b.items} top={b.top ?? GAP.sm} />;
       case 'segbar': return <View key={key} style={{ marginTop: b.top ?? 4 }}><SegmentBar total={b.total} done={b.done} current={b.current !== false} /></View>;
       case 'note': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><CalmNote title={b.title}>{b.text}</CalmNote></View>;
+      case 'range': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><RangeSelect options={b.options} value={b.value} /></View>;
+      case 'volumeRows': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>{b.rows.map((r, j) => <VolumeRow key={r.name} first={j === 0} {...r} />)}</View>;
       case 'attention': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><AttentionLine actionLabel={b.action}>{b.text}</AttentionLine></View>;
       case 'toast': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><Toast message={b.text} /></View>;
       case 'skeleton': return <SkeletonPage key={key} />;
@@ -246,6 +283,13 @@ export function SheetRows({ rows, go }) {
 }
 
 const styles = StyleSheet.create({
+  volRow: { paddingVertical: 11 },
+  volRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
+  volFigure: { marginTop: 2 },
+  volBox: { height: 14, marginTop: 8, width: '100%' },
+  volTrack: { position: 'absolute', left: 0, right: 0, top: 3, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: pv.color.track },
+  volFill: { position: 'absolute', left: 0, top: 2, height: 4, borderRadius: 2, backgroundColor: pv.color.ink },
+  volTick: { position: 'absolute', right: 0, top: 0, width: 2, height: 14, borderRadius: 1, backgroundColor: pv.color.outline },
   frame: { flex: 1, backgroundColor: pv.color.paper },
   body: { flex: 1 },
   back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },

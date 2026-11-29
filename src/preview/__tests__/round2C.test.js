@@ -102,14 +102,16 @@ describe('item 2: journeys follow from their own steps', () => {
     expect(textOf('coach-check-in-form')).toContain(`trend ${W.TREND_TEXT}`);
     expect(textOf('coach-decision')).toContain(`${W.signedKg(W.TREND_PER_WEEK)} a week`);
     expect(textOf('coach-weekly-story')).toContain(`${W.signedKg(W.TREND_WEEK_CHANGE)} this week`);
-    // The goal is Build muscle (lean gain): the decision's phase is that goal's own label, never Maintenance.
+    // The goal is Build muscle (lean gain): the decision's phase is that goal's label, never Maintenance. The goal has one
+    // name in the sample world (CEO ruling on LOC-788, item 47), so the decision no longer writes weeklyCoach's "Lean bulk".
     expect(textOf('coach-home-default')).toContain(W.GOAL);
-    expect(textOf('coach-decision')).toContain('Lean bulk');
+    expect(textOf('coach-decision')).toContain(W.GOAL);
+    expect(textOf('coach-decision')).not.toContain('Lean bulk');
     expect(textOf('coach-decision')).not.toContain('Maintenance');
     expect(textOf('coach-decision')).toContain(`Week ${W.WEEK.n}`);
   });
 
-  test('the phase label is the one the code gives the persona\'s goal (lean_gain maps to mild_bulk, "Lean bulk")', () => {
+  test('the goal label is the onboarding\'s own (lean_gain, "Build muscle (lean gain)"); the code\'s own decision word for it is "Lean bulk"', () => {
     expect(flat(read('src/lib/coachingGoals.js'))).toMatch(/value: 'lean_gain', nutritionKey: 'lean_gain', coachingPhaseKey: 'mild_bulk', label: 'Build muscle \(lean gain\)'/);
     expect(read('src/lib/weeklyCoach.js')).toMatch(/mild_bulk:\s*\{ label: 'Lean bulk'/);
   });

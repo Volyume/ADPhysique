@@ -96,8 +96,9 @@ export const CHECKIN = {
 export const DECISION = {
   tip: 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.',
   // weeklyCoach.js:1176 `weekLabel`: "Week N · <phase label>", then the week's range (CoachOutputScreen.js:2960). The phase is the
-  // persona's goal, Build muscle (lean gain): coachingGoals.js:231 maps it to `mild_bulk`, whose label is "Lean bulk" (weeklyCoach.js:433).
-  week: joinSep(`Week ${W.WEEK.n}`, 'Lean bulk', W.LAST_WEEK_TEXT),
+  // persona's goal. The code draws weeklyCoach.js:433 `mild_bulk` as "Lean bulk"; the sample world gives the goal one name, the
+  // live onboarding's own label (coachingGoals.js:234 `Build muscle (lean gain)`), so the decision uses it (LOC-768 round 3, item 47).
+  week: joinSep(`Week ${W.WEEK.n}`, W.GOAL, W.LAST_WEEK_TEXT),
   trainingTitle: 'Training next week',
   change: 'Add 1 set to each muscle group',
   changeWhy: 'Your recovery is solid, so there is room for a small step up in volume.',
@@ -155,7 +156,7 @@ export const STORY = {
   intro: `The week of ${W.LAST_WEEK_TEXT}, in one place.`,
   chapters: [
     ['Training', `You trained ${W.LAST_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek} planned sessions this week. You set ${W.PBS_LAST_WEEK} new PRs.`],
-    ['Eating', `You logged food on ${W.DAYS_LOGGED_OF_7} of the last 7 days, averaging ${W.LOGGED_AVERAGE} kcal a day. That is not enough days to compare against your target yet.`],
+    ['Eating', `You logged food on ${W.DAYS_LOGGED_OF_7} of the last 7 days, averaging ${formatCount(W.LOGGED_AVERAGE)} kcal a day. That is not enough days to compare against your target yet.`],
     ['Weighing in', `${W.signedKg(W.TREND_WEEK_CHANGE)} this week, on target for your goal.`],
     ["This week's decision", 'From your last coaching decision: Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.'],
   ],
@@ -177,7 +178,7 @@ export const GOAL = {
   title: 'Update goal and phase',
   focusLabel: 'What are you focused on right now?',
   focusSub: 'Drives your calorie and protein targets.',
-  focus: 'Build muscle (lean gain)',
+  focus: W.GOAL,
   setupLabel: 'Training setup',
   setupSub: `${W.WEEK.perWeek} days a week, ${W.SESSION_MINUTES} minutes a session. Your category, training style, experience, days, equipment and recovery are set on the Train tab.`,
   adjust: 'Adjust training plan',
@@ -206,7 +207,7 @@ export const CHANGE = {
   heroBody: "Your nutrition targets have been updated to match. Here's a breakdown of what shifted and why.",
   trainingLabel: 'Training',
   phaseTitle: 'Training phase',
-  phasePrev: 'Build muscle (lean gain)',
+  phasePrev: W.GOAL,
   phaseNext: 'Maintain',
   phaseReason: 'Your nutrition targets adjust to match the new phase.',
   nutritionLabel: 'Nutrition',
@@ -286,7 +287,7 @@ export const SETUP = {
   pills: ['Goal phase', 'Muscle priorities', 'Nutrition target'],
   focusLabel: 'What are you focused on right now?',
   focusSub: 'This drives your calorie target and how your plan is built.',
-  focus: 'Build muscle (lean gain)',
+  focus: W.GOAL,
   categoryLabel: 'Competing in a category? (optional)',
   categorySub: 'Only if you are chasing a competitive physique. It biases the plan towards the muscles that category is judged on.',
   category: 'Not competing',

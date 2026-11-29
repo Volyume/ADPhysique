@@ -52,7 +52,8 @@ export const LINES = {
 const EXTRAS = {
   plateau: { t: 'note', title: 'Incline dumbbell press', text: `Your best set has stayed at ${W.RECENT_BEST.bestText} for four sessions.` },
   friends: { t: 'rows', rows: [{ icon: 'community', label: `${W.SOCIAL.trainedToday} people you follow trained today`, to: 'Community' }] },
-  offerCoaching: { t: 'empty', title: 'Set up coaching', sub: 'Answer a few questions and your weekly coaching starts.', action: 'Set up coaching' },
+  // A row, not a second dark button: "Start workout" stays the one primary action on Today (LOC-768 round 3, item 50).
+  offerCoaching: { t: 'rows', rows: [{ label: 'Set up coaching', detail: 'Answer a few questions and your weekly coaching starts.' }] },
   offerInjuries: { t: 'note', title: 'Any injuries or limitations?', text: 'Tell us once and your plan and swaps will work around them.' },
   offerWho: { t: 'rows', rows: [{ icon: 'community', label: 'See who is training', detail: 'People at your gym and people you follow', to: 'Community' }] },
 };
