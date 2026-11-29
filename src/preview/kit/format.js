@@ -13,6 +13,17 @@ export function formatLoad(kg, units = 'kg') {
   return `${parseFloat(kg.toFixed(1))} kg`;
 }
 
+/**
+ * A mass in grams, written the one way every sample writes a figure and its unit: a space between them, "228 g"
+ * (LOC-768 item 63, class of item 5). `T` joins the pair with a no-break space (items 60 and 61), so it never splits.
+ * Accepts a number or an already formatted figure such as formatSigned's "−28". No screen or sample types the pair together itself.
+ * @param {number|string} n
+ */
+export function formatGrams(n) {
+  if (n == null || (typeof n === 'number' && Number.isNaN(n))) return '';
+  return `${n} g`;
+}
+
 /** Whole number with thousands separators, "17,192". */
 export function formatCount(n) {
   if (n == null || Number.isNaN(n)) return '';

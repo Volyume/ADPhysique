@@ -28,7 +28,7 @@ const SECTIONS = [
     after: ["You don't have to do the maths. Log your morning weight and weekly check-in. Your coach watches the trend and nudges these numbers up or down for you when there's a clear enough change to act on."] },
   { h: '4. How to actually track', p: ["You don't need to weigh every gram. Pick what fits your life:"], rows: [
     ['A', 'Log it in the app.', 'Open your food diary, scan a barcode, snap a label, or pick a saved meal. The first week is the slowest; after that most meals are repeats.'],
-    ['B', 'Weigh the protein source dry/raw,', 'eyeball the rest. A palm of chicken is roughly 25 to 30g protein. A cupped hand of rice ≈ 40g carbs. A thumb of oil/butter ≈ 10g fat.'],
+    ['B', 'Weigh the protein source dry/raw,', 'eyeball the rest. A palm of chicken is roughly 25 to 30 g protein. A cupped hand of rice ≈ 40 g carbs. A thumb of oil/butter ≈ 10 g fat.'],
     ['C', 'Or repeat meals.', "The simplest plan is 3 to 5 meals you already know the totals for, eaten in the same proportions every day. No tracking needed once you've measured them once."]] },
   { h: '5. Adherence beats perfection', p: [
     "Hitting your protein every day matters more than hitting your calories to the gram. If you can stay within ±100 kcal of your target on most days, you're doing it right.",

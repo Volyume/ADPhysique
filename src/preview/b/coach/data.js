@@ -8,7 +8,7 @@
  * exactly as today's code states it; no number below is new.
  */
 
-import { formatCount, formatSigned, joinSep } from '../../kit/format';
+import { formatCount, formatGrams, formatSigned, joinSep } from '../../kit/format';
 import * as W from '../../sampleWorld';
 
 // YouScreen.js (Coach home). The status block is the approved design's own copy
@@ -217,9 +217,9 @@ export const CHANGE = {
   kcalReason: `Calories shift down by ${W.TARGETS.kcal - NEXT_KCAL} kcal/day to match your new phase.`,
   macrosTitle: 'Daily macros',
   macros: [
-    ['Protein', `${W.TARGETS.p}g`, null, null],
-    ['Carbs', `${W.TARGETS.c}g`, `${NEXT.c}g`, `(${formatSigned(NEXT.c - W.TARGETS.c, 0)}g)`],
-    ['Fat', `${W.TARGETS.f}g`, `${NEXT.f}g`, `(${formatSigned(NEXT.f - W.TARGETS.f, 0)}g)`],
+    ['Protein', formatGrams(W.TARGETS.p), null, null],
+    ['Carbs', formatGrams(W.TARGETS.c), formatGrams(NEXT.c), `(${formatGrams(formatSigned(NEXT.c - W.TARGETS.c, 0))})`],
+    ['Fat', formatGrams(W.TARGETS.f), formatGrams(NEXT.f), `(${formatGrams(formatSigned(NEXT.f - W.TARGETS.f, 0))})`],
   ],
   nextLabel: 'What happens next',
   next: [

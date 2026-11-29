@@ -10,4 +10,4 @@ export { Sheet, SheetSurface, SheetChoice } from './Sheet';
 export { SkeletonBlock, SkeletonPage, OfflineNotice, Toast, EmptyBlock, AttentionLine, CalmNote } from './States';
 export { default as ClampedName, distinguisher, nameIsCut, estimateNameLines } from './Names';
 export { default as SegmentedSwitch } from './Switch';
-export { formatLoad, formatCount, formatSet, joinSep, formatRange, formatDateRange, formatSigned, formatNegative, formatDate, SEP, DASH, MINUS } from './format';
+export { formatLoad, formatCount, formatGrams, formatSet, joinSep, formatRange, formatDateRange, formatSigned, formatNegative, formatDate, SEP, DASH, MINUS } from './format';

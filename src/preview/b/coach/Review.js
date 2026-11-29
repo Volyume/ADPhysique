@@ -10,16 +10,18 @@ import { T, Page, Panel, SectionHead, RowLink, Icon, pv, titleCardWidth } from '
 import { BackHeader } from './common';
 import { REVIEW as R, STORY as S, HELD as H, THIS_WEEK_DECISION_TITLE } from './data';
 
-const STAT_BASIS = 80;
+/**
+ * One figure cell's own minimum width: the widest word of ITS OWN label and ITS OWN figure at the size they are drawn
+ * (LOC-768 item 62, then item 64). Cells are unequal content, so each takes the room it needs and no more, and keeps
+ * flexGrow: a row that fits fills evenly, and a cell that cannot fit moves whole to the next row, never clipped.
+ */
+export const statCellWidth = ([value, label], fontScale) => Math.max(
+  titleCardWidth([label], 'detail', fontScale, 0),
+  titleCardWidth([value], 'big', fontScale, 0),
+);
 
 export function CoachReview({ navigation }) {
   const { fontScale } = useWindowDimensions();
-  // LOC-768 item 62, swept: a figure cell is never narrower than its widest word (a label, or the figure), at any text size; cells that no longer fit side by side wrap to fewer per row.
-  const statW = Math.max(
-    STAT_BASIS,
-    titleCardWidth(R.stats.map(([, l]) => l), 'detail', fontScale, 0),
-    titleCardWidth(R.stats.map(([v]) => v), 'big', fontScale, 0),
-  );
   return (
     <Page header={<BackHeader title={R.title} navigation={navigation} />}>
       <T role="sub" tone="muted">{R.date}</T>
@@ -27,12 +29,15 @@ export function CoachReview({ navigation }) {
       <Panel style={styles.card}>
         <T role="eyebrow" tone="muted" style={styles.cardTitle}>{R.statsTitle}</T>
         <View style={styles.stats}>
-          {R.stats.map(([v, l]) => (
-            <View key={l} style={[styles.stat, { flexBasis: statW, minWidth: statW }]} accessible accessibilityLabel={`${v} ${l}`}>
-              <T role="big" numberOfLines={1}>{v}</T>
-              <T role="detail" tone="muted">{l}</T>
-            </View>
-          ))}
+          {R.stats.map(([v, l]) => {
+            const w = statCellWidth([v, l], fontScale);
+            return (
+              <View key={l} style={[styles.stat, { flexBasis: w, minWidth: w }]} accessible accessibilityLabel={`${v} ${l}`}>
+                <T role="big" numberOfLines={1}>{v}</T>
+                <T role="detail" tone="muted">{l}</T>
+              </View>
+            );
+          })}
         </View>
       </Panel>
 

@@ -12,7 +12,7 @@
  * target; the persona's is not raised, so no frame shows them (see the report).
  */
 import { StyleSheet, View } from 'react-native';
-import { T, Page, Panel, RowLink, SectionHead, SecondaryButton, TextAction, MacroBar, BarRows, formatCount, joinSep, pv } from '../../kit';
+import { T, Page, Panel, RowLink, SectionHead, SecondaryButton, TextAction, MacroBar, BarRows, formatCount, formatGrams, joinSep, pv } from '../../kit';
 import { BackHeader, Chip } from './common';
 import { LineChart } from '../../screens2a/ProgressScreens';
 import * as W from '../../sampleWorld';
@@ -146,14 +146,14 @@ export function NutritionTargets({ navigation, route }) {
       </View>
       <View style={styles.gap}>
         <Panel>
-          <MacroBar label="Protein" figures={joinSep(`${W.TARGETS.p}g`, `${W.PROTEIN_PER_KG} g/kg`, `~${W.MACRO_SHARE.p}% of kcal`)} value={W.MACRO_SHARE.p} max={100} />
-          <MacroBar label="Carbs" figures={joinSep(`${W.TARGETS.c}g`, `~${W.MACRO_SHARE.c}% of kcal`)} value={W.MACRO_SHARE.c} max={100} />
-          <MacroBar label="Fat" figures={joinSep(`${W.TARGETS.f}g`, `~${W.MACRO_SHARE.f}% of kcal`)} value={W.MACRO_SHARE.f} max={100} />
+          <MacroBar label="Protein" figures={joinSep(formatGrams(W.TARGETS.p), `${W.PROTEIN_PER_KG} g/kg`, `~${W.MACRO_SHARE.p}% of kcal`)} value={W.MACRO_SHARE.p} max={100} />
+          <MacroBar label="Carbs" figures={joinSep(formatGrams(W.TARGETS.c), `~${W.MACRO_SHARE.c}% of kcal`)} value={W.MACRO_SHARE.c} max={100} />
+          <MacroBar label="Fat" figures={joinSep(formatGrams(W.TARGETS.f), `~${W.MACRO_SHARE.f}% of kcal`)} value={W.MACRO_SHARE.f} max={100} />
           <View style={styles.pad} />
         </Panel>
       </View>
       <Card title="Per meal">
-        <T role="stat">{`${W.PROTEIN_PER_MEAL}g`}</T>
+        <T role="stat">{formatGrams(W.PROTEIN_PER_MEAL)}</T>
         <T role="detail" tone="muted">protein per meal</T>
         <T role="label" style={styles.gapSm}>Diary meals per day</T>
         <T role="detail" tone="muted" style={styles.tight}>Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.</T>
