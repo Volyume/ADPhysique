@@ -193,6 +193,13 @@ describe('S2 rows at large text', () => {
     expect(withScale(1, () => place(row()))).toBe(false);
     expect(withScale(2, () => place(row()))).toBe(true);
   });
+  test('a meal row keeps the whole food name at 1.3x and over: no two-line cut, the figures drop under it', () => {
+    const { MealRow } = require('../kit');
+    const row = () => render(<MealRow title="Meal 2" detail="551 kcal" actionLabel="Add food" items={[{ name: 'Chicken breast fillet (cooked)', detail: '160 g · 264 kcal' }]} />);
+    const nameProps = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && [].concat(n.props.children).join('') === 'Chicken breast fillet (cooked)')[0].props;
+    expect(withScale(1, () => nameProps(row()).numberOfLines)).toBe(2);
+    expect(withScale(2, () => nameProps(row()).numberOfLines)).toBeUndefined();
+  });
 });
 
 describe('S13 weights follow the unit setting', () => {

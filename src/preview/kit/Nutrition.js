@@ -94,6 +94,9 @@ export function NutritionSummary({ loggedAnything, ringValue, ringMax, hero, her
  * @param {{ title: string, detail: string, actionLabel: string, onAction?: () => void, items?: { name: string, detail: string }[], first?: boolean }} props
  */
 export function MealRow({ title, detail, actionLabel, onAction, items = [], first }) {
+  const { fontScale } = useWindowDimensions();
+  // S2, S10: at large text the figures drop under the food name, so the full name keeps the row width.
+  const stacked = fontScale >= 1.3;
   return (
     <View style={[styles.meal, !first && styles.mealRule]}>
       <View style={styles.mealHead}>
@@ -104,9 +107,9 @@ export function MealRow({ title, detail, actionLabel, onAction, items = [], firs
         <TextAction label={actionLabel} onPress={onAction} accessibilityLabel={`${actionLabel}, ${title}`} />
       </View>
       {items.map((it, i) => (
-        <View key={`${it.name}-${i}`} style={styles.item}>
-          <T role="body" numberOfLines={2} style={styles.itemName}>{it.name}</T>
-          <T role="detail" tone="muted" style={styles.itemDetail}>{it.detail}</T>
+        <View key={`${it.name}-${i}`} style={[styles.item, stacked && styles.itemStacked]}>
+          <T role="body" numberOfLines={stacked ? undefined : 2} style={styles.itemName}>{it.name}</T>
+          <T role="detail" tone="muted" style={[styles.itemDetail, stacked && styles.itemDetailStacked]}>{it.detail}</T>
         </View>
       ))}
     </View>
@@ -134,6 +137,8 @@ const styles = StyleSheet.create({
   mealHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, minHeight: 54 },
   mealCopy: { flexShrink: 1, paddingVertical: 6 },
   item: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingBottom: 8 },
+  itemStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   itemName: { flex: 1, minWidth: 0 },
   itemDetail: { flexShrink: 0, fontVariant: ['tabular-nums'] },
+  itemDetailStacked: { flexShrink: 1 },
 });
