@@ -7,28 +7,114 @@
  *   Photos: score, band, change and confidence read "Hidden" (ProgressPhotosScreen.js).
  * Preview only: the screens take the verdict as a prop; they never decide it.
  */
-import { View } from 'react-native';
-import Svg, { Polyline, Circle } from 'react-native-svg';
-import { T, pv, Ring, joinSep } from '../kit';
+import { useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
+import Svg, { Polyline, Circle, Line } from 'react-native-svg';
+import { T, pv, Ring, Icon, Panel, RowLink, PrimaryButton, joinSep } from '../kit';
 import { Screen, Blocks } from './parts';
 import * as D from './data';
 import * as W from '../sampleWorld';
 
 const row = (label, detail, to, extra) => ({ label, detail, to, ...extra });
 
-/** Line chart drawn from tokens: ink line, amber marker on the latest point. Points are plain sample values. */
-export function LineChart({ points = W.INCLINE.e1rmSeries, height = 120 }) {
+/**
+ * The y-axis ticks: the smallest round step that gives two to five values inside [min, max]. The same rule as
+ * `niceAxisTicks` in src/lib/bodyMetricsDisplay.js:306, which the live chart uses (a test holds the two equal).
+ */
+export function axisTicks(min, max) {
+  if (!(Number(max) > Number(min))) return [];
+  for (const step of [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50]) {
+    const first = Math.ceil(min / step - 1e-9) * step;
+    const out = [];
+    for (let v = first; v <= max + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
+    if (out.length >= 2 && out.length <= 5) return out;
+  }
+  return [];
+}
+
+/**
+ * Line chart drawn from tokens: ink line, amber marker on the latest point, a y scale in `unit` and dates (or
+ * session names) under the first and last point, as the live trend chart has (BodyMetricsScreen.js:1286-1350).
+ * Without the labels the line reads as decoration (LOC-768 item 20). Points are plain sample values.
+ * @param {{ points?: number[], height?: number, unit?: string, xLabels?: [string, string] }} props
+ */
+export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 120, unit = 'kg', xLabels }) {
+  const { fontScale } = useWindowDimensions();
+  // The scale's labels grow with the text, so the chart grows too and five of them never overlap.
+  const height = Math.round(baseHeight * Math.min(Math.max(fontScale, 1), 1.6));
   const w = 300;
-  const min = Math.min(...points) - 1;
-  const max = Math.max(...points) + 1;
-  const xy = points.map((p, i) => [8 + (i * (w - 16)) / (points.length - 1), height - 8 - ((p - min) / (max - min)) * (height - 16)]);
+  const lo = Math.min(...points);
+  const hi = Math.max(...points);
+  const pad = Math.max(0.1, (hi - lo) * 0.15);
+  const min = lo - pad;
+  const max = hi + pad;
+  const yAt = (v) => height - 8 - ((v - min) / (max - min)) * (height - 16);
+  const xy = points.map((p, i) => [8 + (i * (w - 16)) / (points.length - 1), yAt(p)]);
   const last = xy[xy.length - 1];
+  const ticks = axisTicks(min, max);
+  const gutter = Math.round(60 * Math.min(Math.max(fontScale, 1), 2));
+  const summary = xLabels ? `Trend chart, ${points.length} points from ${xLabels[0]} to ${xLabels[1]}, latest ${points[points.length - 1]} ${unit}` : `Trend chart, latest ${points[points.length - 1]} ${unit}`;
   return (
-    <View accessibilityLabel="Trend chart" accessible style={{ marginTop: 8, backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 8 }}>
-      <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none">
-        <Polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke={pv.color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <Circle cx={last[0]} cy={last[1]} r={4.5} fill={pv.color.amber} stroke={pv.color.ink} strokeWidth={1.5} />
-      </Svg>
+    <View accessibilityLabel={summary} accessible testID="trend-chart" style={{ marginTop: 8, backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 8 }}>
+      <View style={{ flexDirection: 'row' }}>
+        <View style={{ width: gutter, height }} testID="chart-y-scale">
+          {ticks.map((t) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', right: 6, top: yAt(t) - 9 }}>{`${t} ${unit}`}</T>)}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none">
+            {ticks.map((t) => <Line key={t} x1={0} x2={w} y1={yAt(t)} y2={yAt(t)} stroke={pv.color.line} strokeWidth={1} />)}
+            <Polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke={pv.color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            <Circle cx={last[0]} cy={last[1]} r={4.5} fill={pv.color.amber} stroke={pv.color.ink} strokeWidth={1.5} />
+          </Svg>
+        </View>
+      </View>
+      {xLabels ? (
+        <View testID="chart-x-dates" style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: gutter, marginTop: 4 }}>
+          <T role="detailSmall" tone="muted">{xLabels[0]}</T>
+          <T role="detailSmall" tone="muted">{xLabels[1]}</T>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** One week of weigh-ins as the live History draws it (BodyMetricsScreen.js:1477-1530): a header, then a row per weigh-in. */
+function WeekGroup({ g, withhold }) {
+  return (
+    <View style={{ marginTop: 8 }} testID="history-week">
+      <Panel>
+        <T role="detail" tone="muted" style={{ paddingVertical: 10 }}>{W.weekGroupHeader(g, { withhold })}</T>
+        {g.entries.map((e) => <RowLink key={e.at} inPanel label={W.weighInRowTitle(e)} />)}
+      </Panel>
+    </View>
+  );
+}
+
+/**
+ * Calm mode asks for a gentle re-confirmation once per app session before Body metrics opens
+ * (BodyMetricsScreen.js:925-950): a leaf, "A gentle pause", the line below, Continue and the helpline.
+ * An open flag alone has no pause.
+ */
+function GentlePause({ onContinue }) {
+  return (
+    <View testID="gentle-pause" style={{ alignItems: 'center', backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 22, marginTop: 14 }}>
+      <Icon name="leaf" size={32} color={pv.color.muted} />
+      <T role="section" accessibilityRole="header" style={{ marginTop: 10, textAlign: 'center' }}>A gentle pause</T>
+      <T role="body" tone="muted" style={{ marginTop: 8, textAlign: 'center' }}>{D.CODE.gentlePause}</T>
+      <View style={{ alignSelf: 'stretch', marginTop: 16 }}><PrimaryButton label="Continue" onPress={onContinue} /></View>
+      <T role="detail" tone="muted" style={{ marginTop: 14, textAlign: 'center' }}>{D.CODE.helpline}</T>
+    </View>
+  );
+}
+
+/** The approved "Personal best" card: the label, the lift, its best set and "reps" (Approved-Progress.png). */
+function PersonalBest({ lift, go }) {
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Panel>
+        <T role="detail" tone="muted" style={{ paddingTop: 10 }}>Personal best</T>
+        <RowLink first inPanel label={lift.name} detail={`${lift.best} reps`} onPress={go ? () => go('ExerciseProgress') : undefined} />
+      </Panel>
     </View>
   );
 }
@@ -55,7 +141,7 @@ export function ProgressHome({ safety = 'normal', state = 'default', navigation,
             <Ring value={W.STRENGTH.improved} max={W.STRENGTH.tracked} size={64} />
           </View>
         ) },
-        { t: 'panel', rows: [{ label: 'Leg press', detail: `${D.LIFTS[0].best}`, to: 'ExerciseProgress' }] },
+        { t: 'custom', node: <PersonalBest lift={D.LIFTS[0]} go={go} /> },
         { t: 'rule' },
         { t: 'section', title: 'Bodyweight', link: 'View trend', to: 'BodyMetrics', top: 0 },
         withheld
@@ -72,7 +158,7 @@ export function ProgressHome({ safety = 'normal', state = 'default', navigation,
         { t: 'section', title: 'Training this week', link: 'View volume', top: 0 },
         { t: 'stats', items: [{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts done', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, { value: String(W.THIS_WEEK_TRAINING.sets), label: `Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles` }] },
         { t: 'rule' },
-        withheld ? null : { t: 'rows', rows: [row('Progress photos', 'Add your first set of photos', 'ProgressPhotos', { icon: 'camera' })] },
+        withheld ? null : { t: 'rows', rows: [row('Progress photos', joinSep(`${W.PHOTO_SETS.length} sets`, `latest ${W.PHOTO_SETS[0].label}`), 'ProgressPhotos', { icon: 'camera' })] },
         { t: 'rows', rows: [row('Recovery', `${W.STILL_RECOVERING} muscles still recovering`, 'Recovery', { icon: 'coach' })], top: withheld ? 0 : 0 },
       ]} />
     </Screen>
@@ -80,10 +166,19 @@ export function ProgressHome({ safety = 'normal', state = 'default', navigation,
 }
 
 /** Body metrics: trend, chart, verdict line (withheld under calm or flag), measurements, history. */
-export function BodyMetrics({ safety = 'normal', navigation, tab }) {
+export function BodyMetrics({ safety = 'normal', pause = false, navigation, tab }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
   const withheld = safety !== 'normal';
   const line = safety === 'calm' ? D.CODE.calmLine : D.CODE.flagLine;
+  // Calm mode only, once per session, before anything below the header (an open flag alone has no pause).
+  const [confirmed, setConfirmed] = useState(!pause);
+  if (safety === 'calm' && !confirmed) {
+    return (
+      <Screen title="Body metrics" back="Progress" tab={tab} onBack={go ? () => go('ProgressRoot') : undefined}>
+        <GentlePause onContinue={() => setConfirmed(true)} />
+      </Screen>
+    );
+  }
   return (
     <Screen title="Body metrics" back="Progress" tab={tab} onBack={go ? () => go('ProgressRoot') : undefined}>
       <Blocks go={go} blocks={[
@@ -93,7 +188,7 @@ export function BodyMetrics({ safety = 'normal', navigation, tab }) {
           ? { t: 'note', text: line }
           : { t: 'body', text: 'Moving at the planned rate. Your calorie target stays the same.', tone: 'muted' },
         withheld ? null : { t: 'detail', text: `Weighed ${D.BODY.weighIns} mornings in the last 2 weeks` },
-        { t: 'custom', node: <LineChart points={W.TREND_SERIES} /> },
+        { t: 'custom', node: <LineChart points={W.TREND_SERIES} xLabels={[W.shortAt(1 - W.TREND_SERIES.length), W.shortAt(0)]} /> },
         { t: 'action', label: 'Log weight', top: 10 },
         withheld ? null : { t: 'section', title: 'This week' },
         withheld ? null : { t: 'stats', items: [{ value: W.signedKg(W.TREND_WEEK_CHANGE), label: 'Change this week' }, { value: W.signedKg(W.TREND_FORTNIGHT_CHANGE), label: 'Change in 2 weeks' }] },
@@ -101,7 +196,7 @@ export function BodyMetrics({ safety = 'normal', navigation, tab }) {
         { t: 'rows', rows: W.MEASUREMENTS.map((m) => row(m.name, m.detail)), top: 4 },
         { t: 'action', label: 'Add measurements' },
         { t: 'section', title: 'History' },
-        { t: 'rows', rows: [row(W.dayTextAt(0), 'Not logged'), ...W.WEIGH_INS.slice(0, 3).map((w) => row(W.dayTextAt(w.at), D.load(w.kg)))], top: 4 },
+        ...W.WEIGH_IN_WEEKS.map((g) => ({ t: 'custom', node: <WeekGroup g={g} withhold={withheld} /> })),
       ]} />
     </Screen>
   );

@@ -53,6 +53,9 @@ export const CODE = {
   calmInsightNone: 'Your weigh-ins will be kept in Body metrics, ready when you want them.',
   flagLine: 'Your weigh-ins are kept here.',
   calmLine: 'Your weigh-ins are kept here, ready when you want them.',
+  // src/screens/BodyMetricsScreen.js:925-950 (calm mode, once per session) and src/lib/wellbeing.js:19
+  gentlePause: 'You asked for a calmer experience. Body measurements can be a sensitive space. Open it only if it feels right for you today.',
+  helpline: "If you're struggling, Beat Eating Disorders UK: 0808 801 0677 (free, confidential).",
   // src/components/HomeChangeWorkoutSheet.js
   sheet: [
     { label: 'View workout', detail: 'Review the exercises before you start.' },

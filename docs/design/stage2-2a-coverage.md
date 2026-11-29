@@ -34,7 +34,7 @@ LOC-766 (stage 2, piece 2a). Checklist: [stage2-coverage.md](stage2-coverage.md)
 | B16 | Workout settings | settings-workout |
 | C01 | Progress home: default, loading, calm, open flag | progress-default, progress-loading, progress-calm, progress-flag |
 | C02 | Lifts, exercise progress | lifts, exercise-progress |
-| C03 | Body metrics: normal, calm, open flag | body-metrics, body-metrics-calm, body-metrics-flag |
+| C03 | Body metrics: normal, calm (with "A gentle pause" before it opens), open flag | body-metrics, body-metrics-calm, body-metrics-calm-pause, body-metrics-flag |
 | C04 | Progress photos: normal, hidden | photos, photos-hidden |
 | C05 | Recovery | recovery |
 | C06 | Consistency, recaps, year of lifts, snapshots, weekly story | consistency, recaps, recap-story, year-of-lifts, snapshots, snapshots-confirm, weekly-story |

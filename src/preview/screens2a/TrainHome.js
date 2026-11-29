@@ -1,17 +1,37 @@
 /**
- * Train home (LOC-766): plan card, week bar, this week, volume strip, block
- * card, Recent sessions, Your setup, Plans, Saved workouts. States: default,
- * empty (no programme), long (look-alike programme names, S10), with the
+ * Train home (LOC-766): plan card, week bar, workouts, Volume, Recent sessions,
+ * Saved workouts and one Manage programme list. States: default, empty (no
+ * programme), long (look-alike programme and workout names, S10), with the
  * active-session mini bar optional.
+ *
+ * Programme management sits last and is one list: each destination has ONE entry
+ * and a name of its own (LOC-768 item 10). The week's figures and the block card
+ * that repeated the header, Today and Progress are not drawn here.
  */
 import { useState } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
-import { T, pv, Icon, Eyebrow, Panel, RowLink, joinSep } from '../kit';
+import { T, pv, Icon, Eyebrow, Panel, RowLink, StatusMark } from '../kit';
 import { Screen, Blocks, SheetRows } from './parts';
 import * as D from './data';
 import * as W from '../sampleWorld';
 
 const row = (label, detail, to, extra) => ({ label, detail, to, ...extra });
+
+/**
+ * Programme management: one entry per destination, a name of its own for each. "Past blocks" and the
+ * block card were the same door as "Training blocks" (the training blocks screen), so there is one;
+ * "Previous plans" and "Archived plans" are the two plan lists of src/screens/PlansScreen.js, told
+ * apart by their detail line.
+ */
+export const MANAGE = [
+  row('Adjust training plan', 'Schedule, equipment and focus', 'PlanUpdate'),
+  row('Training blocks', 'This block and past blocks', 'MesocycleBuilder'),
+  row('Plan library', 'Ready-made plans to start', 'PlanLibrary'),
+  row('Create your own', 'Build a plan from scratch', 'ManualBuilder'),
+  row('Previous plans', 'Plans you have used before'),
+  row('Archived plans', 'Plans you have put away'),
+  row('Injuries & limitations', undefined, 'HowYouTrain'),
+];
 
 export default function TrainHome({ state = 'default', mini, tab, navigation, sheet }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
@@ -55,24 +75,21 @@ export default function TrainHome({ state = 'default', mini, tab, navigation, sh
         { t: 'custom', node: (
           <Panel>
             {D.PLAN_DAYS.slice(0, 2).map((d, i) => (
-              <RowLink key={d.name} first={i === 0} inPanel label={d.name} detail={d.detail} onPress={go ? () => go('RoutineDetail') : undefined} leadingIcon={d.done ? 'check' : 'play'} />
+              <RowLink key={d.name} first={i === 0} inPanel label={long ? W.longWorkoutName(d.name) : d.name} detail={d.detail} onPress={go ? () => go('RoutineDetail') : undefined} leading={<StatusMark state={d.done ? 'done' : d.next ? 'next' : 'todo'} />} />
             ))}
           </Panel>
         ) },
         { t: 'primary', label: 'Start workout', icon: 'play', to: 'ActiveWorkout' },
-        { t: 'section', title: 'This week' },
-        { t: 'stats', items: [{ value: `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`, label: 'Workouts done', ring: [W.THIS_WEEK_TRAINING.sessions, W.WEEK.perWeek] }, { value: String(W.THIS_WEEK_TRAINING.sets), label: `Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles` }] },
-        { t: 'rows', rows: [row('Volume', 'Weekly sets per muscle', 'VolumeHeatmap')] },
-        { t: 'section', title: 'Training block' },
-        { t: 'panel', rows: [{ label: `Block ${W.CURRENT_BLOCK} of this programme`, detail: joinSep(W.WEEK_LABEL, 'on track'), to: 'MesocycleBuilder' }], top: 6 },
+        { t: 'rows', rows: [row('Volume', 'Weekly sets per muscle', 'VolumeHeatmap')], top: 14 },
         { t: 'section', title: 'Recent sessions', link: 'All sessions', to: 'WorkoutHistory' },
-        { t: 'rows', rows: W.WORKOUTS.slice(0, 3).map((w, i) => (i === 0 ? row(w.name, W.workoutDetail(w, { yesterday: true }), 'WorkoutSummary', { action: 'Repeat', actionIcon: null }) : row(w.name, W.workoutDetail(w)))), top: 4 },
-        { t: 'section', title: 'Manage programme' },
-        { t: 'rows', rows: [row('Adjust training plan', 'Schedule, equipment and focus', 'PlanUpdate'), row('Training blocks', 'Previous blocks and long-term progress', 'MesocycleBuilder'), row('Injuries & limitations', undefined, 'HowYouTrain'), row('Plan library', undefined, 'PlanLibrary')], top: 4 },
-        { t: 'section', title: 'Plans' },
-        { t: 'rows', rows: [row('Create your own', undefined, 'ManualBuilder'), row('Past blocks', undefined, 'MesocycleBuilder'), row('Previous plans'), row('Archived plans')], top: 4 },
+        { t: 'rows', rows: W.WORKOUTS.slice(0, 3).map((w, i) => {
+          const wName = long ? W.longWorkoutName(w.name) : w.name;
+          return i === 0 ? row(wName, W.workoutDetail(w, { yesterday: true }), 'WorkoutSummary', { action: 'Repeat', actionIcon: null }) : row(wName, W.workoutDetail(w));
+        }), top: 4 },
         { t: 'section', title: 'Saved workouts' },
         { t: 'rows', rows: [row('Push', '5 exercises', 'BuildWorkout'), row('Hotel gym', '6 exercises')], top: 4 },
+        { t: 'section', title: 'Manage programme' },
+        { t: 'rows', rows: MANAGE, top: 4 },
       ]} />
     </Screen>
   );

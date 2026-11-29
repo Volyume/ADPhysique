@@ -109,6 +109,7 @@ export const FRAMES = [
   { id: 'exercise-progress', row: 'C02', title: 'Exercise progress detail', current: 'ExerciseDetailScreen', journey: ['progress', 3], make: g('ExerciseProgress') },
   { id: 'body-metrics', row: 'C03', title: 'Body metrics: normal', current: 'BodyMetricsScreen', journey: ['progress', 4], make: () => <BodyMetrics tab="Progress" /> },
   { id: 'body-metrics-calm', row: 'C03', title: 'Body metrics: calm mode', current: 'BodyMetricsScreen', make: () => <BodyMetrics tab="Progress" safety="calm" /> },
+  { id: 'body-metrics-calm-pause', row: 'C03', title: 'Body metrics: calm mode, "A gentle pause" before it opens (once per session)', current: 'BodyMetricsScreen', make: () => <BodyMetrics tab="Progress" safety="calm" pause /> },
   { id: 'body-metrics-flag', row: 'C03', title: 'Body metrics: open ED flag', current: 'BodyMetricsScreen', make: () => <BodyMetrics tab="Progress" safety="flag" /> },
   { id: 'photos', row: 'C04', title: 'Progress photos: normal', current: 'ProgressPhotosScreen', journey: ['progress', 5], make: () => <ProgressPhotos tab="Progress" /> },
   { id: 'photos-hidden', row: 'C04', title: 'Progress photos: hidden (calm, flag or failed read)', current: 'ProgressPhotosScreen', make: () => <ProgressPhotos tab="Progress" hidden /> },

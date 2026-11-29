@@ -9,49 +9,100 @@
  * history), clip (a clip on a set), skip (skip or end early), finish (the
  * finish dialog, wording copied from ActiveWorkoutScreen.js), nothing (the
  * "Nothing logged yet" dialog, same file). Sample data only.
+ *
+ * The journey is one state machine over `W.JOURNEY` (LOC-768 round 2): the sets ticked here are
+ * the sets the finish dialog counts, the summary shows and the share card is for. The top bar
+ * (close, "Exercise 1 of 7", Finish) comes first and the exercise name sits under it. The rest
+ * timer is pinned under the scrolling sets, so nothing above it moves when rest starts. A set
+ * is a personal best only when it beats the best set; a tie is not one.
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { T, pv, Icon, Eyebrow, PrimaryButton, SecondaryButton, TextAction, SegmentBar, formatSet, formatSigned, joinSep } from '../kit';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { T, pv, Icon, Eyebrow, PrimaryButton, SecondaryButton, TextAction, SegmentBar, ClampedName, formatSet, formatSigned, joinSep } from '../kit';
 import { Screen, SheetRows } from './parts';
 import * as D from './data';
 import * as W from '../sampleWorld';
 
 const COLS = { set: 44, check: 48 };
 
-function SetRow({ n, last, kg, reps, done, active, onCheck, clip }) {
+/**
+ * An editable cell: an outlined field (the approved controls are clearly identifiable), a heavier ink
+ * outline and a caret while it has focus (the keyboard is up for it).
+ */
+function Field({ value, label, focused }) {
   return (
-    <View style={[styles.setRow, active && styles.setActive]}>
-      <T role="valueSmall" style={{ width: COLS.set }}>{n}</T>
-      <T role="detail" tone="muted" style={styles.last}>{last}</T>
-      <View style={styles.field}><T role="valueSmall">{kg}</T></View>
-      <View style={styles.field}><T role="valueSmall">{reps}</T></View>
-      {clip ? <View style={styles.clipDot}><Icon name="camera" size={16} color={pv.color.muted} /></View> : null}
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!done }} accessibilityLabel={`Log set ${n}`} onPress={onCheck} hitSlop={pv.hit.slop(40)} style={[styles.check, done && styles.checkDone]}>
-        {done ? <Icon name="check" size={20} color={pv.color.onInk} /> : null}
-      </Pressable>
+    <View
+      testID={focused ? 'field-focused' : 'field'}
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityHint="Double tap to edit"
+      style={[styles.field, styles.fieldBox, focused && styles.fieldFocused]}
+    >
+      <T role="valueSmall">{value}</T>
+      {focused ? <View style={styles.caret} /> : null}
     </View>
   );
 }
 
+function SetRow({ n, last, kg, reps, done, active, focusKg, onCheck, clip, pb }) {
+  return (
+    <View>
+      <View style={[styles.setRow, active && styles.setActive]}>
+        <T role="valueSmall" style={{ width: COLS.set }}>{n}</T>
+        <T role="detail" tone="muted" style={styles.last}>{last}</T>
+        <Field value={kg} label={`Set ${n} kilograms`} focused={focusKg} />
+        <Field value={reps} label={`Set ${n} reps`} />
+        {clip ? <View style={styles.clipDot}><Icon name="camera" size={16} color={pv.color.muted} /></View> : null}
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!done }} accessibilityLabel={`Log set ${n}`} onPress={onCheck} hitSlop={pv.hit.slop(40)} style={[styles.check, done && styles.checkDone]}>
+          {done ? <Icon name="check" size={20} color={pv.color.onInk} /> : null}
+        </Pressable>
+      </View>
+      {pb ? (
+        <View style={styles.pbRow} testID="pr-indicator" accessible accessibilityLabel={`Set ${n} is a personal best`}>
+          <View style={styles.pbDot} />
+          <T role="detail">Personal best</T>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A stand-in for the phone's number keypad, drawn for the keyboard frame only (the real one is the system's). */
+function KeypadSketch() {
+  const rows = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'Delete']];
+  return (
+    <View style={styles.keypad} testID="keyboard-sketch" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {rows.map((r) => (
+        <View key={r.join('')} style={styles.keypadRow}>
+          {r.map((k) => <View key={k} style={styles.keypadKey}>{k === 'Delete' ? <Icon name="close" size={20} /> : <T role="value">{k}</T>}</View>)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Sets ticked when a render starts at each step: the journey leaves 1 set after set 1, 3 after set 3 (and at Finish). */
+const SETS_DONE_AT = { mid: 1, keyboard: 1, rest: 1, history: 1, skip: 1, clip: 1, pr: 3, finish: 3, nothing: 0 };
+
 /** @param {{ step?: string, navigation?: any }} props */
 export default function Logger({ step: initial = 'mid', navigation }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
+  const { width } = useWindowDimensions();
+  const side = pv.space.pageSide(width);
   const [step, setStep] = useState(initial);
-  const [done, setDone] = useState(initial === 'mid' || initial === 'keyboard' || initial === 'rest' || initial === 'pr' ? 1 : 0);
+  const [done, setDone] = useState(SETS_DONE_AT[initial] ?? 0);
   const ex = D.EXERCISES[0];
-  // Each set starts from the last session's set; the record moment lifts the third to the best set.
+  // A set that is ticked shows what was logged; one still to do starts from the last session's set.
   const lastSets = W.INCLINE_HISTORY[0].sets;
   const sets = lastSets.map(([lastKg, lastReps], i) => {
-    const record = step === 'pr' && i === lastSets.length - 1;
-    const [kg, reps] = record ? W.INCLINE.best : [lastKg, lastReps];
-    return { n: i + 1, last: formatSet(lastKg, lastReps), kg: String(kg), reps: String(reps) };
+    const logged = i < done ? W.JOURNEY.sets[i] : null;
+    return { n: i + 1, last: formatSet(lastKg, lastReps), kg: String(logged ? logged.kg : lastKg), reps: String(logged ? logged.reps : lastReps), pb: !!logged && logged.personalBest };
   });
-  const doneCount = step === 'pr' ? 3 : (step === 'history' || step === 'skip' || step === 'finish' || step === 'clip' ? 2 : done);
+  const prLogged = sets.some((x) => x.pb);
 
   const log = (i) => {
     if (i + 1 > done) setDone(i + 1);
-    setStep(i === 2 ? 'pr' : 'rest');
+    setStep(W.JOURNEY.sets[i].personalBest ? 'pr' : 'rest');
   };
 
   const header = (
@@ -72,57 +123,69 @@ export default function Logger({ step: initial = 'mid', navigation }) {
   } else if (step === 'history') {
     sheet = { title: ex.name, children: <SheetRows rows={W.INCLINE_HISTORY.map((h) => ({ label: h.label, detail: h.detail }))} /> };
   } else if (step === 'finish') {
-    dialog = { title: 'Finish workout?', text: `You have logged ${doneCount} sets across 1 exercise.`, actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Finish workout', primary: true, onPress: () => finishNow() }] };
+    // ActiveWorkoutScreen.js:5291, "You have logged N sets across M exercises."
+    const exercises = done > 0 ? 1 : 0;
+    dialog = { title: 'Finish workout?', text: `You have logged ${done} ${done === 1 ? 'set' : 'sets'} across ${exercises} ${exercises === 1 ? 'exercise' : 'exercises'}.`, actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Finish workout', primary: true, onPress: () => finishNow() }] };
   } else if (step === 'nothing') {
     dialog = { title: 'Nothing logged yet', text: 'This workout has no sets logged, so there is nothing to save. You can keep going, or discard it.', actions: [{ label: 'Keep going', onPress: () => setStep('mid') }, { label: 'Discard workout', primary: true, onPress: () => setStep('mid') }] };
   }
   if (sheet) sheet.onClose = () => setStep('mid');
   const finishNow = () => { if (go) go('WorkoutSummary'); else setStep('mid'); };
 
+  // Pinned under the sets: the rest timer, or the number bar and keypad while a field is being edited.
+  let footer = null;
+  if (step === 'rest') {
+    footer = (
+      <View style={[styles.rest, { marginHorizontal: side }]} testID="rest-strip">
+        <View><T role="detail" tone="onInk">Rest</T><T role="big" tone="onInk">1:32</T></View>
+        <View style={styles.restActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Add 15 seconds" style={styles.restBtn}><T role="action" tone="onInk">+15 s</T></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={() => setStep('mid')} style={styles.restBtn}><T role="action" tone="onInk">Skip</T></Pressable>
+        </View>
+      </View>
+    );
+  } else if (step === 'keyboard') {
+    footer = (
+      <View>
+        <View style={[styles.keyBar, { paddingHorizontal: side }]} testID="keyboard-bar">
+          {[formatSigned(-2.5), formatSigned(2.5), 'Same as last', 'Next'].map((k) => <View key={k} style={styles.key}><T role="action" style={styles.keyText}>{k}</T></View>)}
+        </View>
+        <KeypadSketch />
+      </View>
+    );
+  }
+
   return (
     <Screen
-      title={ex.name}
       scroll
       sheet={sheet}
       dialog={dialog}
-      toast={step === 'pr' ? `New personal best: ${W.INCLINE.bestText}` : undefined}
+      footer={footer}
+      toast={step === 'pr' ? `New personal best: ${W.JOURNEY.best.text}` : undefined}
       testID="logger"
     >
       <View style={styles.headerSlot}>{header}</View>
-      {step === 'rest' ? (
-        <View style={styles.rest} testID="rest-strip">
-          <View><T role="detail" tone="onInk">Rest</T><T role="big" tone="onInk">1:32</T></View>
-          <View style={styles.restActions}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Add 15 seconds" style={styles.restBtn}><T role="action" tone="onInk">+15 s</T></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Skip rest" onPress={() => setStep('mid')} style={styles.restBtn}><T role="action" tone="onInk">Skip</T></Pressable>
-          </View>
-        </View>
-      ) : null}
-      <Eyebrow>{joinSep(`${ex.sets} sets`, `${ex.target} reps`)}</Eyebrow>
+      <View testID="exercise-name"><ClampedName name={ex.name} role="pageTitle" lines={2} /></View>
+      <View style={{ marginTop: 6 }}><Eyebrow>{joinSep(`${ex.sets} sets`, `${ex.target} reps`)}</Eyebrow></View>
       <View style={styles.record}>
         <T role="detail" tone="muted">Best set</T>
-        <T role="label">{ex.best}</T>
+        <T role="label">{prLogged ? W.JOURNEY.best.text : ex.best}</T>
         <TextAction label="History" icon={null} onPress={() => setStep('history')} />
       </View>
       <View style={styles.head}>
         <T role="detailSmall" tone="muted" style={{ width: COLS.set }}>Set</T>
         <T role="detailSmall" tone="muted" style={styles.last}>Last</T>
-        <T role="detailSmall" tone="muted" style={styles.field}>kg</T>
-        <T role="detailSmall" tone="muted" style={styles.field}>Reps</T>
+        <T role="detailSmall" tone="muted" style={[styles.field, styles.fieldHead]}>kg</T>
+        <T role="detailSmall" tone="muted" style={[styles.field, styles.fieldHead]}>Reps</T>
         <View style={{ width: COLS.check }} />
       </View>
-      {sets.map((s, i) => (
-        <SetRow key={s.n} {...s} done={i < doneCount} active={i === doneCount} onCheck={() => log(i)} clip={step === 'clip' && i === 0} />
+      {sets.map((x, i) => (
+        <SetRow key={x.n} {...x} done={i < done} active={i === done} focusKg={step === 'keyboard' && i === done} onCheck={() => log(i)} clip={step === 'clip' && i === 0} />
       ))}
       <View style={styles.notesRow}>
         <T role="detail" tone="muted">Note</T>
         <T role="sub">Elbows slightly tucked. Slow on the way down.</T>
       </View>
-      {step === 'keyboard' ? (
-        <View style={styles.keyBar} testID="keyboard-bar">
-          {[formatSigned(-2.5), formatSigned(2.5), 'Same as last', 'Next'].map((k) => <View key={k} style={styles.key}><T role="action">{k}</T></View>)}
-        </View>
-      ) : null}
       {step === 'clip' ? <View style={{ marginTop: 10 }}><SecondaryButton label="Record a clip for set 1" icon="camera" style={{ alignSelf: 'stretch' }} /></View> : null}
       <View style={{ marginTop: 16 }}>
         <PrimaryButton label="Next exercise" />
@@ -137,19 +200,30 @@ const styles = StyleSheet.create({
   topBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   topMid: { flex: 1 },
   finish: { minHeight: 44, minWidth: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  rest: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, backgroundColor: pv.color.ink, borderRadius: pv.round.button, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 12 },
+  rest: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, backgroundColor: pv.color.ink, borderRadius: pv.round.button, paddingVertical: 12, paddingHorizontal: 16, marginTop: 8, marginBottom: 12 },
   restActions: { flexDirection: 'row', gap: 8 },
   restBtn: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: pv.color.onInk, borderRadius: pv.round.button, paddingHorizontal: 12 },
   record: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 6, marginBottom: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
   last: { flex: 1.2, minWidth: 0 },
   field: { flex: 1, minWidth: 0 },
+  fieldBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.secondary, paddingHorizontal: 10, backgroundColor: pv.color.paper },
+  fieldHead: { paddingHorizontal: 11 },
+  fieldFocused: { borderWidth: 2, borderColor: pv.color.ink },
+  caret: { width: 2, height: 20, backgroundColor: pv.color.ink },
+  pbRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: COLS.set + 12, paddingBottom: 6 },
+  pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 4, borderTopWidth: 1, borderTopColor: pv.color.line },
   setActive: { backgroundColor: pv.color.surface, borderRadius: pv.round.secondary },
   check: { width: COLS.check, height: 40, borderRadius: pv.round.button, borderWidth: 1.5, borderColor: pv.color.outline, alignItems: 'center', justifyContent: 'center' },
   checkDone: { backgroundColor: pv.color.ink, borderColor: pv.color.ink },
   clipDot: { position: 'absolute', right: COLS.check + 12, top: 4 },
   notesRow: { marginTop: 14, backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 12 },
-  keyBar: { flexDirection: 'row', gap: 6, marginTop: 12 },
-  key: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.secondary, paddingHorizontal: 4 },
+  // The number bar's keys size to their words and wrap to a second row only when the row is full, so a label such as "Same as last" never breaks inside its button (item 16).
+  keyBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: 8, backgroundColor: pv.color.paper },
+  key: { flexGrow: 1, flexShrink: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.secondary, paddingHorizontal: 12 },
+  keyText: { flexShrink: 0 },
+  keypad: { backgroundColor: pv.color.surface, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 14, gap: 6 },
+  keypadRow: { flexDirection: 'row', gap: 6 },
+  keypadKey: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: pv.color.paper, borderRadius: pv.round.secondary },
 });

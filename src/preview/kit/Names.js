@@ -10,12 +10,17 @@
  *    line under the clamped title only for real look-alikes (rule below), with
  *    no dependence on measuring the text, so it also shows in pictures;
  *  - the full name is the accessibility label (read out in full by screen
- *    readers), and `expandable` lets a tap show every line in place. List
- *    rows reach the full name on their detail screen, which takes the same
- *    name unclamped.
+ *    readers), and a tap on the name, or on the visible "Show full name"
+ *    control under it, shows every line in place. Any name long enough to be
+ *    cut has the control (`expandable` overrides); list rows reach the full
+ *    name on their detail screen, which takes the same name unclamped.
+ * At large text (1.3x and over, where two lines hold only a few words) the
+ * clamp allows two more lines, so the part of the name that tells it apart is
+ * not the part that is cut (LOC-768 item 11).
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import pv from './tokens';
 import T from './Type';
 
 // A name is only treated as a look-alike when two lines could hide what tells
@@ -26,6 +31,10 @@ import T from './Type';
 const LOOK_ALIKE_MIN_NAME = 30;
 const LOOK_ALIKE_MIN_HEAD_WORDS = 3;
 const LOOK_ALIKE_MIN_HEAD_CHARS = 15;
+/** A name this long, or longer, can be cut by the clamp at some text size: it carries the full-name control. */
+export const FULL_NAME_MIN_CHARS = 24;
+/** From this text scale up the clamp allows two more lines. */
+const LARGE_TEXT = 1.3;
 
 /**
  * The words of `name` that differ from the sibling it is most alike, or null
@@ -65,23 +74,32 @@ export function distinguisher(name, siblings) {
  * @param {{ name: string, siblings?: string[], role?: string, lines?: number, expandable?: boolean, testID?: string }} props
  */
 export default function ClampedName({ name, siblings, role = 'subject', lines = 2, expandable, testID }) {
+  const { fontScale } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const tail = distinguisher(name, siblings);
+  const canExpand = expandable ?? String(name).length >= FULL_NAME_MIN_CHARS;
+  const allowed = fontScale >= LARGE_TEXT ? lines + 2 : lines;
   const title = (
-    <T role={role} accessibilityRole="header" accessibilityLabel={name} numberOfLines={open ? undefined : lines} ellipsizeMode="tail" testID={testID}>
+    <T role={role} accessibilityRole="header" accessibilityLabel={name} numberOfLines={open ? undefined : allowed} ellipsizeMode="tail" testID={testID}>
       {name}
     </T>
   );
   return (
     <View>
-      {expandable ? (
+      {canExpand ? (
         <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityHint={open ? 'Shows fewer lines' : 'Shows the full name'} accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)}>
           {title}
         </Pressable>
       ) : title}
       {tail ? <T role="detail" tone="muted" style={styles.tail} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{`Variant: ${tail}`}</T> : null}
+      {canExpand ? (
+        // The same toggle as the name itself, drawn so a sighted person can see the name is reachable in full.
+        <Pressable testID="full-name-control" accessibilityRole="button" accessibilityElementsHidden importantForAccessibility="no" hitSlop={pv.hit.slop(44)} onPress={() => setOpen((v) => !v)} style={styles.control}>
+          <T role="link" tone="muted">{open ? 'Show fewer lines' : 'Show full name'}</T>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ tail: { marginTop: 2 } });
+const styles = StyleSheet.create({ tail: { marginTop: 2 }, control: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' } });

@@ -122,8 +122,10 @@ describe('item 1: one persona and one date', () => {
     expect(frameText('2a:lifts')).toContain(W.STRENGTH_TEXT);
     expect(frameText('2b:coach-home-default')).toContain(`Strength up on ${W.STRENGTH_TEXT}`);
     const sessions = `${W.THIS_WEEK_TRAINING.sessions} of ${W.WEEK.perWeek}`;
-    for (const id of ['2a:today-default', '2a:train-default', '2a:progress-default']) expect(frameText(id)).toContain(sessions);
-    expect(frameText('2a:train-default')).toContain(`Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles`);
+    // Train no longer repeats the week's figures (round 2, item 10: "This week" repeated Today and Progress).
+    for (const id of ['2a:today-default', '2a:progress-default']) expect(frameText(id)).toContain(sessions);
+    expect(frameText('2a:progress-default')).toContain(`Sets across ${W.MUSCLES_TRAINED_THIS_WEEK} muscles`);
+    expect(frameText('2a:train-default')).not.toContain(sessions);
   });
 
   test('the date is the same in every frame that shows one', () => {

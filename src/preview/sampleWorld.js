@@ -111,6 +111,11 @@ export const WORKOUT_LAST = 'Back Width A';
 export const WORKOUT_LONG_A = 'Upper Body Strength A, long variant with extra volume for week three';
 export const WORKOUT_LONG_B = 'Upper Body Strength B, long variant with extra volume for week three';
 export const WORKOUTS_LONG = [WORKOUT_LONG_A, WORKOUT_LONG_B];
+/**
+ * The long look-alike frames (Today, Train) name the same two workouts wherever either appears: the
+ * next workout is "...A" and the one done yesterday is "...B". Any other name is left as it is.
+ */
+export const longWorkoutName = (name) => (name === WORKOUT_NEXT ? WORKOUT_LONG_A : name === WORKOUT_LAST ? WORKOUT_LONG_B : name);
 
 /** Programme week 3 of 8, four workouts a week. */
 export const WEEK = Object.freeze({ n: 3, of: 8, perWeek: 4 });
@@ -248,7 +253,39 @@ export const INCLINE = Object.freeze({
   /** The estimated one-rep max over the last seven sessions; the last point is today's estimate. */
   e1rmSeries: Object.freeze([38, 39, 39.5, 40.5, 41, 42, oneRepMax(...LIFTS[1].best)]),
 });
-/** The workout the summary and share card draw (the latest session of the next workout's name). */
+/**
+ * A set is a new personal best only when its estimated one-rep max (Epley, unrounded) is higher than
+ * the best set's. A tie (34 kg × 8 against a best of 34 kg × 8) is not a new best.
+ */
+const epley = (kg, reps) => kg * (1 + reps / 30);
+export const isPersonalBest = (kg, reps, best = INCLINE.best) => epley(kg, reps) > epley(best[0], best[1]);
+
+/**
+ * The workout the journey follows from Today to the share card (LOC-768 item 2): the next workout,
+ * Upper Chest & Arms, started this morning, with three sets of its first exercise logged before
+ * Finish. The logger ticks these sets, the finish dialog counts them, the summary and the share
+ * card read the same counts and load. Set 3 beats the best set (34 kg × 8) by a rep; sets 1 and 2
+ * do not. Eight minutes: three sets and two rests of about two minutes.
+ */
+const JOURNEY_SETS = [[32, 9], [32, 8], [34, 9]];
+const JOURNEY_MIN = 8;
+export const JOURNEY = Object.freeze((() => {
+  const sets = JOURNEY_SETS.map(([kg, reps]) => ({ kg, reps, text: formatSet(kg, reps), personalBest: isPersonalBest(kg, reps) }));
+  const best = sets.filter((s) => s.personalBest).sort((a, b) => epley(b.kg, b.reps) - epley(a.kg, a.reps))[0] || null;
+  return {
+    name: WORKOUT_NEXT,
+    exercise: EXERCISES[0].name,
+    exerciseCount: 1,
+    sets,
+    setCount: sets.length,
+    min: JOURNEY_MIN,
+    loadKg: sum(sets, (s) => s.kg * s.reps),
+    best,
+    /** Row detail for the share card: "8 min · 3 sets · 850 kg lifted". */
+    detail: joinSep(`${JOURNEY_MIN} min`, `${sets.length} sets`, `${formatCount(sum(sets, (s) => s.kg * s.reps))} kg lifted`),
+  };
+})());
+/** The most recent finished session of the next workout's name, for lists. */
 export const SUMMARY_WORKOUT = WORKOUTS.find((w) => w.name === WORKOUT_NEXT);
 /** Longer-range sample figures the Progress screens read. */
 export const YEAR_OF_LIFTS = Object.freeze({ workouts: 187, tonnes: 212 });
@@ -296,6 +333,34 @@ export const signedKg = (n) => `${formatSigned(n, 1)} kg`;
 export const WEIGH_INS_THIS_WEEK = Object.freeze({ logged: WEIGH_INS.filter((w) => w.at >= THIS_WEEK.from && w.at <= 0).length, of: 0 - THIS_WEEK.from + 1 });
 /** Weigh-in days logged last week, of 7. */
 export const WEIGH_INS_LAST_WEEK = WEIGH_INS.filter((w) => w.at >= LAST_WEEK.from && w.at <= LAST_WEEK.to).length;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/**
+ * Weigh-ins grouped by week, newest week first, as the live History does (BodyMetricsScreen.js:1477-1530,
+ * `weekGroupHeader` in lib/bodyMetricsDisplay.js:473): only days with a weigh-in are listed, so a day
+ * without one has no row. `open` is the week still running.
+ */
+export const WEIGH_IN_WEEKS = Object.freeze((() => {
+  const byWeek = new Map();
+  WEIGH_INS.forEach((w) => {
+    const start = daysFrom(mondayOf(dayAt(w.at)));
+    byWeek.set(start, [...(byWeek.get(start) || []), w]);
+  });
+  return [...byWeek.entries()].sort((a, b) => b[0] - a[0]).map(([start, entries]) => ({
+    start,
+    open: start === THIS_WEEK.from,
+    count: entries.length,
+    averageKg: r1(sum(entries, (e) => e.kg) / entries.length),
+    entries,
+  }));
+})());
+/** "Week of 16 Nov · average 92.4 kg · 4 weigh-ins"; under calm mode or an open flag the average is withheld and the count stays. */
+export const weekGroupHeader = (g, { withhold = false } = {}) => {
+  const head = `Week of ${shortAt(g.start)}`;
+  if (withhold) return joinSep(head, plural(g.count, 'weigh-in', 'weigh-ins'));
+  return joinSep(head, `average${g.open ? ' so far' : ''} ${load(g.averageKg)}`, plural(g.count, 'weigh-in', 'weigh-ins'));
+};
+/** A History row: "Mon 23 Nov · 92.4 kg" (the live `historyRowTitle`). */
+export const weighInRowTitle = (w) => joinSep(dayTextAt(w.at), load(w.kg));
 export const MEASUREMENTS = Object.freeze([
   { name: 'Waist', cm: 84 }, { name: 'Chest', cm: 108 }, { name: 'Upper arm', cm: 39 },
 ].map((m) => ({ ...m, at: -7, detail: joinSep(`${m.cm} cm`, shortAt(-7)) })));

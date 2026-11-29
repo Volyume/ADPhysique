@@ -68,7 +68,9 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
   const neutral = safety !== 'normal'; // calm, open flag, failed read and positive screening all read the neutral pane
   const n = NEXT[next];
   const longNames = state === 'long';
-  const name = longNames && next === 'next' ? D.WORKOUT_LONG_A : n.name;
+  // The long frames name the same two workouts as Train's long frame: the next one "...A", yesterday's "...B" (item 8).
+  const name = longNames && next === 'next' ? W.longWorkoutName(D.WORKOUT_NEXT) : n.name;
+  const lastName = longNames ? W.longWorkoutName(D.WORKOUT_LAST) : D.WORKOUT_LAST;
   const lineItem = line ? LINES[line] : null;
 
   let sheetNode = null;
@@ -96,7 +98,6 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
       title: 'Your plan was updated',
       children: (
         <View>
-          <T role="body" tone="muted" style={styles.sheetLine}>Sample lines: the note's own lines are written when the plan is rebuilt.</T>
           <T role="body" style={styles.sheetLine}>{`Training days stay at ${W.WEEK.perWeek} a week.`}</T>
           <T role="body" style={styles.sheetLine}>Two exercises were swapped for what you have at your gym.</T>
           <View style={{ marginTop: 14 }}><PrimaryButton label="Got it" /></View>
@@ -108,7 +109,6 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
       title: "What's new",
       children: (
         <View>
-          <T role="body" tone="muted" style={styles.sheetLine}>Sample: the sheet lists only new things you can see and use, in plain words.</T>
           <T role="label" style={styles.sheetLine}>A new look for Volyume</T>
           <T role="detail" tone="muted">Five tabs: Today, Train, Nutrition, Progress and Coach.</T>
           <View style={{ marginTop: 14 }}><PrimaryButton label="Got it" /></View>
@@ -149,11 +149,11 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
     <View style={{ marginTop: 14 }}>
       <Panel>
         <RowLink
-          first inPanel leadingIcon="weight" label="Morning weight"
+          first inPanel chevron={false} leadingIcon="weight" label="Morning weight"
           detail={neutral ? undefined : 'Not logged today'}
           trailing={<TextAction label="Log weight" onPress={() => setOpen('weighin')} />}
         />
-        <RowLink inPanel leadingIcon="nutrition" label="Nutrition" detail={W.REMAINING_TEXT} trailing={<TextAction label="Log food" />} />
+        <RowLink inPanel chevron={false} leadingIcon="nutrition" label="Nutrition" detail={W.REMAINING_TEXT} trailing={<TextAction label="Log food" />} />
       </Panel>
     </View>
   );
@@ -168,7 +168,7 @@ export default function TodayScreen({ state = 'default', next = 'next', line, ex
       <RowLink label="Next check-in" detail={W.CHECKIN.inDays} />
       <View style={styles.rule} />
       <Eyebrow>{joinSep('Last workout', 'Yesterday')}</Eyebrow>
-      <RowLink first label={D.WORKOUT_LAST} detail={joinSep(`${W.LAST_WORKOUT.min} min`, `${W.LAST_WORKOUT.sets} sets`, `${formatCount(W.LAST_WORKOUT.loadKg)} kg lifted`)} onPress={go ? () => go('WorkoutSummary') : undefined} />
+      <RowLink first label={lastName} detail={joinSep(`${W.LAST_WORKOUT.min} min`, `${W.LAST_WORKOUT.sets} sets`, `${formatCount(W.LAST_WORKOUT.loadKg)} kg lifted`)} onPress={go ? () => go('WorkoutSummary') : undefined} />
     </>
   );
 

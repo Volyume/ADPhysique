@@ -25,6 +25,7 @@ const SHAPES = {
   camera: [['rect', { x: 3, y: 6, width: 18, height: 15, rx: 2 }], ['path', { d: 'm8 6 2-3h4l2 3' }], ['circle', { cx: 12, cy: 13, r: 3 }]],
   search: [['circle', { cx: 10.5, cy: 10.5, r: 6.5 }], ['path', { d: 'm16 16 5 5' }]],
   settings: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }], ['path', { d: 'M9 5v4m6 1v4m-5 1v4' }]],
+  leaf: [['path', { d: 'M5 19c0-9 5-14 15-14 0 10-5 15-14 15M5 19c2-4 5-7 9-9' }]],
   calendar: [['rect', { x: 4, y: 5, width: 16, height: 16, rx: 2 }], ['path', { d: 'M8 3v4m8-4v4M4 10h16m-12 4h3v3H8z' }]],
 };
 

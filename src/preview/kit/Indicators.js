@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import pv from './tokens';
 import T from './Type';
+import Icon from './Icon';
 
 const R = 17;
 const CIRC = 2 * Math.PI * R;
@@ -69,6 +70,28 @@ export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
 }
 
 /**
+ * Workout status mark (the approved Train screen): the NEXT workout is an amber filled circle with
+ * a play glyph so it stands out, a DONE workout a filled charcoal circle with a tick, and one still
+ * to come an empty outlined circle. Amber is a marker here and never the only carrier: the row's
+ * own words ("Next workout", "Completed yesterday") say the same thing.
+ * @param {{ state: 'next'|'done'|'todo', size?: number }} props
+ */
+export function StatusMark({ state, size = 28 }) {
+  const fill = state === 'next' ? pv.color.amber : state === 'done' ? pv.color.ink : 'transparent';
+  const glyph = state === 'next' ? <Icon name="play" size={size * 0.55} color={pv.color.ink} /> : state === 'done' ? <Icon name="check" size={size * 0.62} color={pv.color.onInk} /> : null;
+  return (
+    <View
+      testID={`status-mark-${state}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.mark, { width: size, height: size, borderRadius: size / 2, backgroundColor: fill }, state === 'todo' && styles.markTodo]}
+    >
+      {glyph}
+    </View>
+  );
+}
+
+/**
  * Ink count badge (S14): shown only when there is something new; never amber, 99+ cap.
  * Fixed chrome: its digit keeps the 1.15 numeral cap because it sits in an 18 px circle on the
  * Community icon and has no visible label to be smaller than (its name is the accessibility label,
@@ -101,4 +124,6 @@ const styles = StyleSheet.create({
   badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   badgeText: { fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.ink },
+  mark: { alignItems: 'center', justifyContent: 'center' },
+  markTodo: { borderWidth: 1.5, borderColor: pv.color.outline },
 });

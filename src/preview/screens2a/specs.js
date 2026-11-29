@@ -8,12 +8,32 @@
  * behaviour only.
  */
 import * as D from './data';
-import { formatCount, formatSet, joinSep } from '../kit';
+import { T, RowLink, formatCount, formatSet, joinSep } from '../kit';
 import * as W from '../sampleWorld';
 import { LineChart } from './ProgressScreens';
 
 const L = D.load;
+
+/** The challenge's scoring table (lib/challenges/copy.js CORE_SCORING and COACHING_SCORING, joinScoring's note). */
+const SCORING = {
+  core: [{ label: 'Train to your plan', points: 40 }, { label: 'Hit your week', points: 15 }, { label: 'Get stronger', points: 15 }, { label: 'Be part of it', points: 10 }],
+  coaching: [{ label: 'Weekly check-in', points: 10 }, { label: 'Food logging', points: 6 }, { label: 'Weekly weigh-in', points: 4 }],
+  note: 'Coaching adds up to 20 more points. Without it you can still reach 80.',
+};
+function ScoringRows({ rows }) {
+  return rows.map((r, i) => <RowLink key={r.label} first={i === 0} chevron={false} label={r.label} trailing={<T role="value">{r.points}</T>} accessibilityLabel={`${r.label}, ${r.points} points`} />);
+}
 const row = (label, detail, to, extra) => ({ label, detail, to, ...extra });
+
+/**
+ * "Why this plan, for you" lines in the shape of the real output (ProSetupCompleteScreen.js:424-437): a short
+ * bullet each, in the order the screen reads them (schedule, goal, focus). Every figure is the persona's own.
+ */
+const WHY_THIS_PLAN = [
+  `${W.WEEK.perWeek} training days a week, to match the days you chose.`,
+  'A lean gain goal, so training volume builds through the block.',
+  'Extra sets for chest and shoulders, the muscles you chose to focus on.',
+];
 
 const SCREENS = {
   // ── Train ────────────────────────────────────────────────────────────────
@@ -104,7 +124,7 @@ const SCREENS = {
       { t: 'eyebrow', text: 'Preview, nothing changed yet' },
       { t: 'title', text: 'What would change', top: 2 },
       { t: 'rows', rows: [row('Days per week', `Stays at ${W.WEEK.perWeek}`), row(W.WORKOUT_NEXT, `${W.EXERCISE_COUNT} exercises, 1 swapped`), row('Legs A', 'No change')] },
-      { t: 'note', title: 'Shortfall', text: 'Sample note: one session cannot reach the target sets with your equipment, so it runs with fewer.' },
+      { t: 'note', title: 'Shortfall', text: 'One session cannot reach the target sets with your equipment, so it runs with fewer.' },
       { t: 'primary', label: 'Apply this plan' },
       { t: 'secondary', label: 'Not now' },
     ],
@@ -163,9 +183,9 @@ const SCREENS = {
   }),
   // ── Share card and clip camera (G, S) ────────────────────────────────────
   ShareCard: () => ({
-    title: 'Share', back: 'Workout summary', tab: 'Train',
+    title: 'Share', back: 'Workout summary', tab: 'Today',
     blocks: [
-      { t: 'panel', rows: [{ label: D.WORKOUT_LAST, detail: joinSep(`${W.LAST_WORKOUT.min} min`, `${W.LAST_WORKOUT.sets} sets`, `${formatCount(W.LAST_WORKOUT.loadKg)} kg lifted`), icon: 'train' }] },
+      { t: 'panel', rows: [{ label: W.JOURNEY.name, detail: W.JOURNEY.detail, icon: 'train' }] },
       { t: 'detail', text: 'The card shows the workout only. It never shows your name, bodyweight, measurements or private notes.', top: 10 },
       { t: 'primary', label: 'Share card' },
       { t: 'secondary', label: 'Add a clip', icon: 'camera' },
@@ -238,18 +258,21 @@ const SCREENS = {
     ],
   }),
   // ── Workout summary (completion) ─────────────────────────────────────────
+  // The journey's last two steps read the workout the logger just ticked (W.JOURNEY): its time, its
+  // sets, its one exercise and its load. The workout began on Today, so Today stays the tab and the
+  // way back. "Done" is the one filled button; sharing and posting are quieter.
   WorkoutSummary: () => ({
-    title: 'Workout complete', back: 'Today', tab: 'Train',
+    title: 'Workout complete', back: 'Today', tab: 'Today',
     blocks: [
-      { t: 'eyebrow', text: D.WORKOUT_NEXT },
+      { t: 'eyebrow', text: W.JOURNEY.name },
       { t: 'title', text: 'Nice work', role: 'subject' },
-      { t: 'stats', items: [{ value: `${W.SUMMARY_WORKOUT.min} min`, label: 'Time' }, { value: String(W.SUMMARY_WORKOUT.sets), label: 'Sets' }], top: 14 },
-      { t: 'stats', items: [{ value: `${formatCount(W.SUMMARY_WORKOUT.loadKg)} kg`, label: 'Total weight lifted' }, { value: String(W.EXERCISE_COUNT), label: 'Exercises' }], top: 14 },
+      { t: 'stats', items: [{ value: `${W.JOURNEY.min} min`, label: 'Time' }, { value: String(W.JOURNEY.setCount), label: 'Sets' }], top: 14 },
+      { t: 'stats', items: [{ value: `${formatCount(W.JOURNEY.loadKg)} kg`, label: 'Total weight lifted' }, { value: String(W.JOURNEY.exerciseCount), label: 'Exercises' }], top: 14 },
       { t: 'section', title: 'Personal bests' },
-      { t: 'rows', rows: [row(W.INCLINE.name, `New best: ${W.INCLINE.bestText}`, 'ExerciseProgress')], top: 4 },
-      { t: 'primary', label: 'Share workout', top: 18, to: 'ShareCard' },
-      { t: 'secondary', label: 'Post to Community' },
-      { t: 'action', label: 'Done', icon: null },
+      { t: 'rows', rows: [row(W.JOURNEY.exercise, `New best: ${W.JOURNEY.best.text}`, 'ExerciseProgress')], top: 4 },
+      { t: 'primary', label: 'Done', top: 18, to: 'Today' },
+      { t: 'secondary', label: 'Share workout', to: 'ShareCard' },
+      { t: 'action', label: 'Post to Community', icon: null },
     ],
   }),
   // ── Progress ─────────────────────────────────────────────────────────────
@@ -269,7 +292,7 @@ const SCREENS = {
       { t: 'title', text: 'Intermediate', role: 'section' },
       { t: 'stats', items: [{ value: W.INCLINE.bestText, label: 'Best set' }, { value: L(W.INCLINE.oneRepMax), label: 'Estimated one-rep max' }] },
       { t: 'section', title: 'Estimated one-rep max' },
-      { t: 'custom', node: <LineChart /> },
+      { t: 'custom', node: <LineChart xLabels={[`${W.INCLINE.e1rmSeries.length} sessions ago`, 'Latest']} /> },
       { t: 'segbar', total: 4, done: 3, current: false, top: 12 },
       { t: 'detail', text: joinSep('4 weeks', '12 weeks', '6 months', 'All'), top: 6 },
       { t: 'section', title: 'Recent sets' },
@@ -362,7 +385,10 @@ Object.assign(SCREENS, {
   Welcome: () => ({
     title: 'Volyume',
     blocks: [
-      { t: 'title', text: 'Volyume', role: 'subject', top: 40 },
+      // WelcomeScreen.js:104-109: the headline and its support line; the name is the wordmark in the header, once.
+      { t: 'title', text: 'Everything you need to build your physique.', role: 'subject', top: 40 },
+      { t: 'body', text: 'Training, nutrition, progress and coaching, connected in one app.', tone: 'muted' },
+      { t: 'gap', h: 18 },
       { t: 'body', text: 'Completely free · No ads', tone: 'muted' },
       { t: 'body', text: 'Your progress photos and workout videos stay on this phone.', tone: 'muted' },
       { t: 'body', text: "Your coach isn't an AI chatbot. It follows fixed rules.", tone: 'muted' },
@@ -411,7 +437,7 @@ Object.assign(SCREENS, {
     blocks: [
       { t: 'eyebrow', text: 'Targets saved' },
       { t: 'section', title: 'Why this plan, for you', top: 10 },
-      { t: 'body', text: 'Sample rationale: four days a week to match the days you chose, with chest and shoulders given extra sets.', tone: 'muted' },
+      { t: 'bullets', items: WHY_THIS_PLAN, top: 6 },
       { t: 'action', label: 'How Precision Coaching works', icon: null },
       { t: 'primary', label: 'Start training', icon: 'play', top: 22 },
     ],
@@ -420,7 +446,9 @@ Object.assign(SCREENS, {
     title: 'Gym challenge', back: 'Not now',
     blocks: [
       { t: 'section', title: 'How you score', top: 0 },
-      { t: 'body', text: 'Sample: the terms are read from the challenge itself.', tone: 'muted' },
+      // ChallengeJoinScreen.js:330-343 over lib/challenges/copy.js: the core rows, the coaching rows, then the note.
+      { t: 'custom', node: <ScoringRows rows={[...SCORING.core, ...SCORING.coaching.map((r) => ({ ...r, label: `${r.label} (with coaching)` }))]} /> },
+      { t: 'detail', text: SCORING.note },
       { t: 'action', label: 'Read the full terms', icon: null },
       { t: 'section', title: 'How you appear on the board' },
       { t: 'choices', options: [{ label: 'My handle', on: true }, { label: 'My name' }] },

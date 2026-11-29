@@ -31,13 +31,15 @@ export function Page({ children, header, footer, testID }) {
 /**
  * Header: screen title left, optional date and trailing controls right.
  * `trailing` carries the Community entry on Today (see CommunityEntry).
+ * The title stops at one line by default (a short title beside the date); a screen whose title
+ * can be long passes `titleLines` so the whole title is read (LOC-768 item 37).
  */
-export function ScreenHeader({ title, date, trailing }) {
+export function ScreenHeader({ title, date, trailing, titleLines = 1 }) {
   const { width } = useWindowDimensions();
   const side = pv.space.pageSide(width);
   return (
     <View style={[styles.header, { paddingHorizontal: side }]}>
-      <T role="screenTitle" accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{title}</T>
+      <T role="screenTitle" accessibilityRole="header" numberOfLines={titleLines} style={styles.headerTitle}>{title}</T>
       <View style={styles.headerExtras}>
         {date ? <T role="link" tone="muted" style={styles.date}>{date}</T> : null}
         {trailing}
@@ -81,8 +83,13 @@ export function Panel({ children, style, testID }) {
   return <View style={[styles.panel, style]} testID={testID}>{children}</View>;
 }
 
-/** Hairline-separated navigation row: title, muted detail, chevron. `first` drops the top hairline. */
-export function RowLink({ label, detail, leadingIcon, trailing, onPress, first, inPanel, accessibilityLabel, accessibilityHint, testID }) {
+/**
+ * Hairline-separated navigation row: title, muted detail, chevron. `first` drops the top hairline.
+ * `leading` is a node drawn in place of the leading icon (a status mark). `chevron={false}` drops the
+ * chevron for a row whose one tap target is its trailing action ("+ Log weight"): a row never carries
+ * both an action and a chevron (LOC-768 item 7).
+ */
+export function RowLink({ label, detail, leadingIcon, leading, trailing, chevron = true, onPress, first, inPanel, accessibilityLabel, accessibilityHint, testID }) {
   const { fontScale } = useWindowDimensions();
   // S2: at large text the trailing action drops under the label instead of squeezing it.
   const stacked = Boolean(trailing) && fontScale >= 1.3;
@@ -96,14 +103,14 @@ export function RowLink({ label, detail, leadingIcon, trailing, onPress, first, 
       style={[styles.row, !first && styles.rowRule, !first && inPanel && styles.rowRuleInPanel]}
       pressedStyle={styles.rowPressed}
     >
-      {leadingIcon ? <Icon name={leadingIcon} size={22} color={pv.color.muted} /> : null}
+      {leading || (leadingIcon ? <Icon name={leadingIcon} size={22} color={pv.color.muted} /> : null)}
       <View style={styles.rowCopy}>
         <T role="label">{label}</T>
         {detail ? <T role="detail" tone="muted" style={styles.rowDetail}>{detail}</T> : null}
         {stacked ? <View style={styles.rowTrailingStack}>{trailing}</View> : null}
       </View>
       {stacked ? null : trailing}
-      <Icon name="chevron" size={17} color={pv.color.muted} />
+      {chevron ? <Icon name="chevron" size={17} color={pv.color.muted} /> : null}
     </Press>
   );
 }

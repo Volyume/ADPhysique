@@ -36,18 +36,22 @@ function BackBar({ onBack, label }) {
  * One frame. `tab` shows the tab bar with that tab active (harness frames; in the
  * preview app the navigator draws it). `sheet` = { title, children } draws a bottom
  * sheet over a scrim. `mini` draws the active-session bar above the tab bar.
+ * `titleLines` lets a long screen title wrap so the whole title is read (item 37); no `title`
+ * draws no header (the logger draws its own bar first). `footer` is pinned under the scrolling
+ * body, so something that appears mid-task (the rest timer, a keyboard) moves nothing above it.
  */
-export function Screen({ title, date, trailing, back, onBack, children, tab, mini, sheet, dialog, toast, offline, tabDots, testID, scroll = true }) {
+export function Screen({ title, titleLines = 3, date, trailing, back, onBack, children, tab, mini, footer, sheet, dialog, toast, offline, tabDots, testID, scroll = true }) {
   const { width } = useWindowDimensions();
   const side = pv.space.pageSide(width);
   return (
     <View style={styles.frame} testID={testID}>
       {back ? <View style={{ paddingHorizontal: side }}><BackBar onBack={onBack} label={back === true ? 'Back' : back} /></View> : null}
-      <ScreenHeader title={title} date={date} trailing={trailing} />
+      {title == null ? null : <ScreenHeader title={title} titleLines={titleLines} date={date} trailing={trailing} />}
       {offline ? <View style={{ paddingHorizontal: side }}><OfflineNotice>Offline. Changes are saved on this phone.</OfflineNotice></View> : null}
       {scroll ? (
         <ScrollView style={styles.body} contentContainerStyle={{ paddingHorizontal: side, paddingTop: 10, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>{children}</ScrollView>
       ) : <View style={[styles.body, { paddingHorizontal: side, paddingTop: 10 }]}>{children}</View>}
+      {footer ? <View testID="screen-footer">{footer}</View> : null}
       {toast ? <View style={[styles.toastWrap, { paddingHorizontal: side }]}><Toast message={toast} /></View> : null}
       {mini ? <MiniBar {...mini} /> : null}
       {tab ? <TabBar active={tab} onSelect={() => {}} dots={tabDots} /> : null}
@@ -101,9 +105,11 @@ function RowSet({ rows, inPanel, go }) {
       first={i === 0}
       inPanel={inPanel}
       leadingIcon={r.icon}
+      leading={r.leading}
       label={r.label}
       detail={r.detail}
       trailing={r.action ? <TextAction label={r.action} icon={r.actionIcon === undefined ? 'plus' : r.actionIcon} /> : undefined}
+      chevron={!r.action}
       onPress={r.to && go ? () => go(r.to) : undefined}
       testID={r.testID}
     />
