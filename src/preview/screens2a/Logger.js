@@ -24,6 +24,8 @@ import * as D from './data';
 import * as W from '../sampleWorld';
 
 const COLS = { set: 44, check: 48 };
+/** From this text scale up the set rows stack (the kit's 1.3 rule). */
+const LARGE_TEXT = 1.3;
 
 /**
  * An editable cell: an outlined field (the approved controls are clearly identifiable), a heavier ink
@@ -45,17 +47,25 @@ function Field({ value, label, focused }) {
 }
 
 function SetRow({ n, last, kg, reps, done, active, focusKg, onCheck, clip, pb }) {
+  const { fontScale } = useWindowDimensions();
+  // At large text the reference figure ("32 kg × 9") cannot share the row with two fields and the tick: it
+  // would break over three lines. It moves to its own line under the set number and keeps one line (item 42).
+  const stacked = fontScale >= LARGE_TEXT;
+  const lastCell = <T role="detail" tone="muted" testID="set-last" style={stacked ? styles.lastStacked : styles.last}>{last}</T>;
   return (
     <View>
-      <View style={[styles.setRow, active && styles.setActive]}>
-        <T role="valueSmall" style={{ width: COLS.set }}>{n}</T>
-        <T role="detail" tone="muted" style={styles.last}>{last}</T>
-        <Field value={kg} label={`Set ${n} kilograms`} focused={focusKg} />
-        <Field value={reps} label={`Set ${n} reps`} />
-        {clip ? <View style={styles.clipDot}><Icon name="camera" size={16} color={pv.color.muted} /></View> : null}
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!done }} accessibilityLabel={`Log set ${n}`} onPress={onCheck} hitSlop={pv.hit.slop(40)} style={[styles.check, done && styles.checkDone]}>
-          {done ? <Icon name="check" size={20} color={pv.color.onInk} /> : null}
-        </Pressable>
+      <View style={[styles.setRow, stacked && styles.setRowStacked, active && styles.setActive]}>
+        <View style={styles.setLine}>
+          <T role="valueSmall" style={{ width: COLS.set }}>{n}</T>
+          {stacked ? null : lastCell}
+          <Field value={kg} label={`Set ${n} kilograms`} focused={focusKg} />
+          <Field value={reps} label={`Set ${n} reps`} />
+          {clip ? <View style={styles.clipDot}><Icon name="camera" size={16} color={pv.color.muted} /></View> : null}
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!done }} accessibilityLabel={`Log set ${n}`} onPress={onCheck} hitSlop={pv.hit.slop(40)} style={[styles.check, done && styles.checkDone]}>
+            {done ? <Icon name="check" size={20} color={pv.color.onInk} /> : null}
+          </Pressable>
+        </View>
+        {stacked ? <View style={styles.lastLine}><T role="detail" tone="muted">Last</T>{lastCell}</View> : null}
       </View>
       {pb ? (
         <View style={styles.pbRow} testID="pr-indicator" accessible accessibilityLabel={`Set ${n} is a personal best`}>
@@ -87,7 +97,8 @@ const SETS_DONE_AT = { mid: 1, keyboard: 1, rest: 1, history: 1, skip: 1, clip: 
 /** @param {{ step?: string, navigation?: any }} props */
 export default function Logger({ step: initial = 'mid', navigation }) {
   const go = navigation ? (to) => navigation.navigate(to) : undefined;
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const stackedRows = fontScale >= LARGE_TEXT;
   const side = pv.space.pageSide(width);
   const [step, setStep] = useState(initial);
   const [done, setDone] = useState(SETS_DONE_AT[initial] ?? 0);
@@ -174,7 +185,7 @@ export default function Logger({ step: initial = 'mid', navigation }) {
       </View>
       <View style={styles.head}>
         <T role="detailSmall" tone="muted" style={{ width: COLS.set }}>Set</T>
-        <T role="detailSmall" tone="muted" style={styles.last}>Last</T>
+        {stackedRows ? null : <T role="detailSmall" tone="muted" style={styles.last}>Last</T>}
         <T role="detailSmall" tone="muted" style={[styles.field, styles.fieldHead]}>kg</T>
         <T role="detailSmall" tone="muted" style={[styles.field, styles.fieldHead]}>Reps</T>
         <View style={{ width: COLS.check }} />
@@ -206,6 +217,7 @@ const styles = StyleSheet.create({
   record: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 6, marginBottom: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
   last: { flex: 1.2, minWidth: 0 },
+  lastStacked: { flexShrink: 0 },
   field: { flex: 1, minWidth: 0 },
   fieldBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.secondary, paddingHorizontal: 10, backgroundColor: pv.color.paper },
   fieldHead: { paddingHorizontal: 11 },
@@ -213,7 +225,10 @@ const styles = StyleSheet.create({
   caret: { width: 2, height: 20, backgroundColor: pv.color.ink },
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: COLS.set + 12, paddingBottom: 6 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 4, borderTopWidth: 1, borderTopColor: pv.color.line },
+  setRow: { minHeight: 56, paddingHorizontal: 4, borderTopWidth: 1, borderTopColor: pv.color.line },
+  setRowStacked: { paddingBottom: 8 },
+  setLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
+  lastLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingLeft: 0, flexWrap: 'wrap' },
   setActive: { backgroundColor: pv.color.surface, borderRadius: pv.round.secondary },
   check: { width: COLS.check, height: 40, borderRadius: pv.round.button, borderWidth: 1.5, borderColor: pv.color.outline, alignItems: 'center', justifyContent: 'center' },
   checkDone: { backgroundColor: pv.color.ink, borderColor: pv.color.ink },

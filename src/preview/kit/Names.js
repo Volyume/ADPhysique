@@ -35,6 +35,39 @@ const LOOK_ALIKE_MIN_HEAD_CHARS = 15;
 export const FULL_NAME_MIN_CHARS = 24;
 /** From this text scale up the clamp allows two more lines. */
 const LARGE_TEXT = 1.3;
+/** Average glyph width as a share of the font size: the harness's line estimate uses the same figure (treeToHtml.js estimateTextLines). */
+const AVG_CHAR_EM = 0.56;
+
+/**
+ * How many lines `name` takes at `fontSize` in a box `width` wide: words fill a
+ * line until the next one would not fit. Pure; the same method as the render
+ * harness's height estimate, so a picture and a test agree on it.
+ * @param {string} name
+ * @param {number} fontSize the size actually drawn (role size times the text scale, capped)
+ * @param {number} width
+ */
+export function estimateNameLines(name, fontSize, width) {
+  const glyph = fontSize * AVG_CHAR_EM;
+  const room = Math.max(20, width);
+  let lines = 1;
+  let used = 0;
+  for (const word of String(name).split(/\s+/).filter(Boolean)) {
+    const w = word.length * glyph;
+    if (used === 0) used = w;
+    else if (used + glyph + w > room) { lines += 1; used = w; } else used += glyph + w;
+  }
+  return lines;
+}
+
+/**
+ * True when the name needs more than `allowed` lines in a box `width` wide, so
+ * the clamp really cuts it. Pure; exported for tests.
+ * @param {string} name
+ * @param {{ fontSize: number, width: number, allowed: number }} at
+ */
+export function nameIsCut(name, { fontSize, width, allowed }) {
+  return estimateNameLines(name, fontSize, width) > allowed;
+}
 
 /**
  * The words of `name` that differ from the sibling it is most alike, or null
@@ -74,25 +107,31 @@ export function distinguisher(name, siblings) {
  * @param {{ name: string, siblings?: string[], role?: string, lines?: number, expandable?: boolean, testID?: string }} props
  */
 export default function ClampedName({ name, siblings, role = 'subject', lines = 2, expandable, testID }) {
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   const [open, setOpen] = useState(false);
+  // The box's own width once the phone has laid it out; until then the window less the page's side margins.
+  const [boxWidth, setBoxWidth] = useState(null);
   const tail = distinguisher(name, siblings);
   const canExpand = expandable ?? String(name).length >= FULL_NAME_MIN_CHARS;
   const allowed = fontScale >= LARGE_TEXT ? lines + 2 : lines;
+  const face = pv.text[role];
+  const drawnSize = face.fontSize * Math.min(fontScale, face.cap ?? fontScale);
+  const cut = nameIsCut(String(name), { fontSize: drawnSize, width: boxWidth ?? windowWidth - 2 * pv.space.pageSide(windowWidth), allowed });
+  const showControl = canExpand && (expandable === true || open || cut);
   const title = (
     <T role={role} accessibilityRole="header" accessibilityLabel={name} numberOfLines={open ? undefined : allowed} ellipsizeMode="tail" testID={testID}>
       {name}
     </T>
   );
   return (
-    <View>
+    <View onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}>
       {canExpand ? (
         <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityHint={open ? 'Shows fewer lines' : 'Shows the full name'} accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)}>
           {title}
         </Pressable>
       ) : title}
       {tail ? <T role="detail" tone="muted" style={styles.tail} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{`Variant: ${tail}`}</T> : null}
-      {canExpand ? (
+      {showControl ? (
         // The same toggle as the name itself, drawn so a sighted person can see the name is reachable in full.
         <Pressable testID="full-name-control" accessibilityRole="button" accessibilityElementsHidden importantForAccessibility="no" hitSlop={pv.hit.slop(44)} onPress={() => setOpen((v) => !v)} style={styles.control}>
           <T role="link" tone="muted">{open ? 'Show fewer lines' : 'Show full name'}</T>

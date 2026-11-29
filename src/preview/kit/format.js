@@ -1,15 +1,15 @@
 /**
  * Display helpers for the kit. S13: every weight on a screen follows the
  * person's unit setting. Storage is kg (units.js); only display converts.
- * `units` is the app's gym-weight setting, 'kg' or 'lbs'. Body weight has its
+ * `units` is the app's gym-weight setting, 'kg' or 'lbs' (the stored value; the unit is written "lb", as "kg" is). Body weight has its
  * own setting ('st', 'kg', 'lbs'): screens call units.formatBodyWeight for it.
  */
 import { kgToLbs } from '../../lib/units';
 
-/** "180 kg" or "397 lbs": a load in the person's unit. */
+/** "180 kg" or "397 lb": a load in the person's unit. */
 export function formatLoad(kg, units = 'kg') {
   if (kg == null || Number.isNaN(kg)) return '';
-  if (units === 'lbs') return `${Math.round(kgToLbs(kg))} lbs`;
+  if (units === 'lbs') return `${Math.round(kgToLbs(kg))} lb`;
   return `${parseFloat(kg.toFixed(1))} kg`;
 }
 

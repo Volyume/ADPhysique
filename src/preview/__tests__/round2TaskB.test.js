@@ -39,6 +39,11 @@ const withScale = (fontScale, fn) => {
   Dimensions.get = (k) => ({ ...orig(k), fontScale });
   try { return fn(); } finally { Dimensions.get = orig; }
 };
+const withWindow = (width, fontScale, fn) => {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
+  try { return fn(); } finally { Dimensions.get = orig; }
+};
 // The jest react-native mock's StyleSheet.flatten does not recurse, so flatten nested style arrays here.
 const deepFlat = (st) => (Array.isArray(st) ? st.reduce((a, x) => ({ ...a, ...deepFlat(x) }), {}) : st && typeof st === 'object' ? st : {});
 const flat = (n) => deepFlat(n.props.style);
@@ -209,10 +214,11 @@ describe('item 11: a long name stays reachable at large text', () => {
     expect(lines(1)).toBe(2);
     expect(lines(2)).toBeGreaterThan(2);
   });
-  test('a visible control shows the full name, and the title carries it for the screen reader', () => {
-    const r = withScale(2, () => render(<ClampedName name={W.PROGRAMME} />));
+  test('a visible control shows the full name of a cut name, and the title carries it for the screen reader', () => {
+    // Item 43 (LOC-785): the control shows only under a name the clamp cuts, so this uses the long programme name at 360.
+    const r = withWindow(360, 2, () => render(<ClampedName name={NAME} siblings={W.PROGRAMMES} />));
     expect(joined(r)).toContain('Show full name');
-    expect(hosts(r).find((n) => n.props.accessibilityRole === 'header').props.accessibilityLabel).toBe(W.PROGRAMME);
+    expect(hosts(r).find((n) => n.props.accessibilityRole === 'header').props.accessibilityLabel).toBe(NAME);
     act(() => byTestId(r, 'full-name-control')[0].props.onPress());
     expect(hosts(r).find((n) => n.props.accessibilityRole === 'header').props.numberOfLines).toBeUndefined();
     expect(joined(r)).toContain('Show fewer lines');
@@ -225,8 +231,9 @@ describe('item 11: a long name stays reachable at large text', () => {
     expect(title.props.accessibilityLabel).toBe(W.EXERCISES[0].name);
   });
   test('Train\'s programme title uses the same clamp', () => {
-    const r = withScale(2, () => render(<TrainHome />));
-    expect(joined(r)).toContain('Show full name');
+    const r = withWindow(360, 2, () => render(<TrainHome />));
+    const title = hosts(r).find((n) => n.props.accessibilityRole === 'header' && n.props.accessibilityLabel === W.PROGRAMME);
+    expect(title.props.numberOfLines).toBeGreaterThan(2);
   });
 });
 

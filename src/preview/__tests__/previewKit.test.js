@@ -203,9 +203,9 @@ describe('S2 rows at large text', () => {
 });
 
 describe('S13 weights follow the unit setting', () => {
-  test('a load shows in kg or lbs, never mixed', () => {
+  test('a load shows in kg or lb, never mixed', () => {
     expect(formatLoad(82.5, 'kg')).toBe('82.5 kg');
-    expect(formatLoad(82.5, 'lbs')).toBe('182 lbs');
+    expect(formatLoad(82.5, 'lbs')).toBe('182 lb');
     expect(formatLoad(null)).toBe('');
     expect(formatCount(17192)).toBe('17,192');
   });

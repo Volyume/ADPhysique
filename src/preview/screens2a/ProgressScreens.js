@@ -51,21 +51,34 @@ export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 
   const yAt = (v) => height - 8 - ((v - min) / (max - min)) * (height - 16);
   const xy = points.map((p, i) => [8 + (i * (w - 16)) / (points.length - 1), yAt(p)]);
   const last = xy[xy.length - 1];
-  const ticks = axisTicks(min, max);
-  const gutter = Math.round(60 * Math.min(Math.max(fontScale, 1), 2));
+  const allTicks = axisTicks(min, max);
+  // At large text the scale's labels would take half the chart's width and squeeze the line (item 45): the
+  // plot keeps the full width, two labels (the lowest and highest tick) sit inside it, and the gridlines stay.
+  const large = fontScale >= 1.3;
+  const labelled = large && allTicks.length > 2 ? [allTicks[0], allTicks[allTicks.length - 1]] : allTicks;
+  const ticks = allTicks;
+  const gutter = large ? 0 : Math.round(60 * Math.min(Math.max(fontScale, 1), 2));
+  const labelHeight = Math.round(12 * 1.45 * Math.min(Math.max(fontScale, 1), 2));
   const summary = xLabels ? `Trend chart, ${points.length} points from ${xLabels[0]} to ${xLabels[1]}, latest ${points[points.length - 1]} ${unit}` : `Trend chart, latest ${points[points.length - 1]} ${unit}`;
   return (
     <View accessibilityLabel={summary} accessible testID="trend-chart" style={{ marginTop: 8, backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 8 }}>
       <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: gutter, height }} testID="chart-y-scale">
-          {ticks.map((t) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', right: 6, top: yAt(t) - 9 }}>{`${t} ${unit}`}</T>)}
-        </View>
+        {large ? null : (
+          <View style={{ width: gutter, height }} testID="chart-y-scale">
+            {labelled.map((t) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', right: 6, top: yAt(t) - 9 }}>{`${t} ${unit}`}</T>)}
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none">
             {ticks.map((t) => <Line key={t} x1={0} x2={w} y1={yAt(t)} y2={yAt(t)} stroke={pv.color.line} strokeWidth={1} />)}
             <Polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke={pv.color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             <Circle cx={last[0]} cy={last[1]} r={4.5} fill={pv.color.amber} stroke={pv.color.ink} strokeWidth={1.5} />
           </Svg>
+          {large ? (
+            <View testID="chart-y-scale" pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+              {labelled.map((t, i) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', left: 6, top: i === 0 ? yAt(t) - labelHeight - 2 : yAt(t) + 2 }}>{`${t} ${unit}`}</T>)}
+            </View>
+          ) : null}
         </View>
       </View>
       {xLabels ? (
