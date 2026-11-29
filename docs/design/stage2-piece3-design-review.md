@@ -154,3 +154,224 @@ Only the frames items 42 to 45 change:
 - `train-default` and `mini-bar`;
 - `settings-units`;
 - `body-metrics` at 2.0x.
+
+---
+
+# Round 3 (2026-11-29): not passed; escalated to the CEO
+
+**Verdict: not passed.** Items 42 to 45 are fixed. My first round-3 record called this a pass, but I recorded that pass without having opened the 2a frames round 1 left out. They are reviewed below, and they hold 8 defects (46 to 53, 5 M and 3 L). The brief allows three rounds, so these go to the CEO rather than to a fourth round.
+
+Inspected: `4ab754a9486879974e442ff7166dd8cd194e16a1` (LOC-785, 3 commits on the round-2 candidate `45abd8932`).
+
+## Which frames the candidate changed (measured)
+
+I generated the HTML of every frame from base `45abd8932` and from the candidate: 111 2a frames and 126 2b frames, each at 412, at 360, and at 360 with 2.0x text. I then compared base against candidate, ignoring paths. Changed frames:
+- **2a at 412 and at 360 (13 each):** the nine logger frames (`logger-mid`, `-pr`, `-keyboard`, `-rest`, `-history`, `-clip`, `-skip`, `-finish`, `-nothing`), plus `train-default`, `mini-bar`, `plan-detail` and `mesocycle`.
+- **2a at 360 with 2.0x text (16):** the same nine logger frames, plus `train-default`, `mini-bar`, `plan-detail`, `body-metrics`, `body-metrics-calm`, `body-metrics-flag` and `exercise-progress`.
+- **2b (1 in every variant):** `settings-units`.
+- **Unchanged:** every other frame, including every Community frame. `ClampedName` (`parts.js:146` subject blocks, `community/common.js:82` person labels) changed only `train-default`, `mini-bar`, `plan-detail`, `mesocycle` and the logger title. No Community name is long enough for the new control to change.
+
+`plan-detail` and `mesocycle` show the long programme name whole, without a link, at 412. That is correct, since the name is not cut there.
+
+## Renders behind the item 42 to 45 checks
+
+- I re-rendered `logger-mid` and `logger-pr` at 360 (normal and 2.0x), and `train-default`, `mini-bar` and `body-metrics` at 360 with 2.0x text, from `4ab754a94`. All are byte-identical to the builder's renders.
+- The builder's last commit (`3955dcba1` to `4ab754a94`) changed only `Logger.js` and a test file, so the builder's other renders, made after `3955dcba1`, stand.
+- I rendered `settings-units` at 360 with 2.0x text and viewed it: "Stone / kg / lb".
+
+Items 42 to 45 are fixed, with no new defect in those frames.
+
+## Round 1 frames not opened until now
+
+Rendered at 412 from `4ab754a94` and viewed:
+- B06, B07, B10 to B12, B14 to B16;
+- C02, C04 to C06;
+- onboarding steps 2 to 4 and 6 to 8;
+- `challenge-join`, `start-choice`, `options-sheet`, `login`, `whats-new`;
+- the logger frames round 2 left out (`logger-history`, `-clip`, `-skip`, `-nothing`).
+
+These frames pass, apart from the defects below.
+
+46. **M (class of item 28).** Today's plan-rebuild banners (`plan-rebuild-choice`: an amber fill with an underlined "Update"; `plan-rebuild-note`: an underlined "See") use the banner and link style that round 2 removed from Coach. Its producer was not swept. Use the row or attention-line pattern the kit uses elsewhere.
+47. **M (class of item 1).** The same things carry different names on different screens:
+    - The active programme is "Men's Physique Off Season – Alex" on Today, Train and the mini bar. It is the long look-alike name ("…Upper Lower Hypertrophy, High Volume Variant A") as the active plan on `plan-detail`, `mesocycle` and `plan-library`.
+    - The goal is "Build muscle (lean gain)" on Coach, "Lean gain" on Adjust training plan and onboarding step 7, and "Lean bulk" on the coaching decision.
+
+    One sample world means one name for each, unless the code shows two different things.
+48. **M.** Lifts lists "EZ-bar curl · Same as 30 days ago" under "Getting stronger". That is an untrue claim for that group. List only the lifts that improved.
+49. **M.** The time-range control on `exercise-progress` ("4 weeks · 12 weeks · 6 months · All") and on `volume-heatmap` uses the same segmented bar as block progress ("Week 3 of 8"). It reads as progress, not a choice, and the selected range is not identifiable. Draw it as a selector with a visible selected state.
+50. **M.** `offer-coaching` puts a second full-width dark button ("Set up coaching") straight under "Start workout", so Today has two equal primary actions. Make the offer secondary.
+51. **L (class of item 5).** `weekly-story`: "averaging 1625 kcal a day" lacks the thousands separator the shared formatter adds.
+52. **L.** The Volume screen says the sets are shown "against the target range", but no row shows a range.
+53. **L.** `photos-hidden` lists four rows that each read "Hidden". One line saying the figures are hidden would do.
+
+## Escalation
+
+Under the brief ("Max 3 rounds, then escalate to the CEO; never lower the bar"), items 46 to 53 go to the CEO. The CEO decides how they are fixed and checked. The samples are not passed while they stand.
+
+Two notes for the implementation plan (LOC-769):
+- A name of 24 or more characters that fits can still be tapped open, and then shows "Show fewer lines" under a name that was never cut (QA, LOC-785). Production must show the control only when the name is cut.
+- The live weight-reminder question is with the founder on LOC-784.
+
+---
+
+# Round 3b check after the CEO's decision (2026-11-29): failed
+
+**Verdict: the check fails. Items 46 to 53 are fixed, but the changed frames hold 5 defects (54 to 58).** Under the CEO's ruling on LOC-788, any defect fails this check.
+
+Inspected: `50468f1d51898961fa50e7466f384eda5085ed7a` (LOC-789, 1 commit on `4ab754a94`, qa-haiku-1 approved at that SHA).
+
+**Changed frames, measured by me.** I ran the harness's Jest stage myself from base `4ab754a94` (the LOC-785 worktree) and from the candidate (the LOC-789 worktree): 111 2a frames and 126 2b frames, at 412, at 360 and at 360 with 2.0x text. Comparing HTML with paths removed gives 26 2a frames and 5 2b frames, the same in every variant. That matches the builder's list exactly.
+
+**Viewed:** all 31 at 412 and at 360 with 2.0x text, from the builder's PNGs under `/tmp/loc768-round3b/png/`. The 360 normal-text renders were not viewed one by one; at 412 and at 360 with 2.0x text these layouts showed no width problem.
+
+**Items 46 to 53: fixed.**
+- **46:** every "needs you" line is a plain row with its action and a chevron, with no fill and no underline.
+- **47:** one programme name and one goal label.
+- **48:** "Getting stronger" lists only lifts that improved.
+- **49:** both time ranges use the kit's selector, with a visible selected range.
+- **50:** Start workout is the only dark button on Today.
+- **51:** "1,625".
+- **52:** each Volume row draws the live range bar.
+- **53:** one line in place of the four "Hidden" rows.
+
+## Defects
+
+54. **M (`volume-heatmap`, new in item 52).** The rows draw the live three-tone range bar, but none of the words the live screen uses to explain it. Live `VolumeHeatmapScreen.js` groups the rows under band headings with counts and carries one legend (`:80`, `:748`). It also says each row's band in its spoken label (`:520-524`), because the bar is hidden from screen readers (`RangeBar.js`). As drawn, the bar is an unexplained graphic. Draw the band grouping and the legend the screen has.
+55. **M (`lifts`).** The headline reads "9 of 18" exercises getting stronger (`W.STRENGTH`), but the list under "Getting stronger" has 4 lifts (`LIFTS_IMPROVED`). One page, two counts. Derive the figure from the same list, or have the list hold all nine.
+56. **M (class of item 1; `nutrition-food-insights`, `-calm`, `weekly-story`, `coach-weekly-story`).** The one logged food day sits on three different days:
+    - the Nutrition diary shows it on "Today, 24 Nov" (2,177 kcal remaining, so 1,625 eaten);
+    - Trends puts the 1,625 on Monday 23 Nov and draws 0 for today, Tuesday (`KCAL_WEEK`: "Yesterday's three meals were logged; today's food is not logged yet");
+    - the weekly story for Mon 16 to Sun 22 Nov says food was logged on 1 of those 7 days, averaging 1,625 kcal.
+
+    One sample world means one day.
+57. **L (`exercise-progress` at 2.0x).** The "38 kg" label inside the plot sits where the line starts, so the line runs through it. This comes from the round-3 label change (item 45), which I checked only on Body metrics. Keep the labels clear of the line.
+58. **M (`nutrition-food-insights`, `-calm`, at 2.0x).** In Calories, the day labels ("Wed", "Thu"…) are struck through by the bar tracks, because the labels overflow into the bars. The day names must stay readable at the largest text size.
+
+## Notes for the implementation plan (LOC-769)
+- The decision screen now draws the goal label "Build muscle (lean gain)" where the live screen prints the engine's phase label "Lean bulk" (`weeklyCoach.js:433`). Production must make that change in the screen, without changing the coaching engine's output, which is a hard bound.
+- From round 3: show the full-name control only when the name is cut.
+
+---
+
+# Round 3c check (2026-11-29): failed on two small defects
+
+**Verdict: the check fails. Items 54 to 58 are fixed, but the changed frames hold 2 defects (59 and 60, both L).** Under the CEO's ruling, any defect fails this check.
+
+Inspected: `61e5548117680c3290d6e744e302d6ba63e5be97` (LOC-793, 1 commit on `50468f1d5`, qa-haiku-1 approved; item 56 per the CEO's ruling on LOC-796).
+
+**Changed frames, measured by me.** I ran the harness's Jest stage from base `50468f1d5` (the LOC-789 worktree) and the candidate (the LOC-793 worktree), for all 237 frames at 412, at 360 and at 360 with 2.0x text. That gives 46 2a frames and 3 2b frames in every variant, matching the builder's list exactly. For the 36 Today-family frames, the only text change at every size is "3,802 kcal remaining" becoming "2,177 kcal remaining", which I verified by diffing the extracted text.
+
+**Viewed:** at 412 and at 360 with 2.0x text: `volume-heatmap`, `lifts`, `progress-default`, `exercise-progress`, `body-metrics`, `weekly-story`, `coach-weekly-story`, `nutrition-food-insights` and `-calm`. At 412 only: `today-default`, `today-flag`, `weighin-normal`, `community-entry` and `options-sheet`. The other Today-family frames were checked through the text diff above.
+
+**Items 54 to 58: fixed.**
+- **54:** Volume has the legend, band headings with counts, each row's band in its spoken label, and the footer line, all in the live wording.
+- **55:** "4 of 5" on both Lifts and Progress, with 4 lifts listed.
+- **56:** one food log. Today and the diary show 2,177 kcal remaining. Trends shows Fri 2,358 and Tue 1,625, averaging 1,992. The story for 16 to 22 Nov counts the Friday. The calm frame keeps totals and charts and drops the judgement words, as live `FoodInsightsScreen.js:19-26` does.
+- **57:** chart labels sit in a gutter beside the plot.
+- **58:** day names have their own column at 2.0x.
+
+## Defects
+
+59. **L (`nutrition-food-insights`, `-calm`; producer `LineChart` in `screens2a/ProgressScreens.js:82`).** The new calorie and protein trend charts mark only the latest day. The live charts mark every logged day when there are six or fewer (`FoodInsightsScreen.js:501` and the protein chart's `showDots`). The caption also says "Each point is a logged day", so with only the end marked, the Friday point isn't visible as a point. Draw a dot on each point under the same rule.
+60. **L (`body-metrics` and `-calm`/`-flag` at 2.0x).** History rows split the weight from its unit across lines ("Mon 23 Nov · 92.4 / kg"). Keep each figure and its unit together. This wrap has been there since round 2, and I missed it in rounds 2 and 3. The frames are on this check's list because of their chart.
+
+---
+
+# Round 3d check (2026-11-29): failed
+
+**Verdict: the check fails. Items 59 and 60 are fixed, but the changed frames hold 2 defects (61 and 62, both M).** One of them was caused by the item 60 fix.
+
+Inspected: `a13a16dd7dedaa906815628f24769f0a1a7ec215` (LOC-798, 1 commit on `61e554811`, approved by qa-haiku-1).
+
+**Changed frames, measured by me.** I ran the Jest stage from base `61e554811` (the LOC-793 worktree) and the candidate (the LOC-798 worktree), for all 237 frames at three sizes. Results:
+- 102 frames differ in their HTML (71 2a, 31 2b), in every variant.
+- With the no-break space read as a space, only the 6 chart frames still differ: `body-metrics`, `-calm`, `-flag`, `exercise-progress`, `nutrition-food-insights` and `-calm`.
+
+Both counts match the builder's. The builder's pixel list (53 frames whose picture changes) was not re-measured by me.
+
+**Viewed:**
+- At 412: `nutrition-food-insights`, `-calm`, `body-metrics` and `exercise-progress`, with the base beside them.
+- At 360 with 2.0x text: every 2b frame on the pixel list, and 2a `today-default`, `body-metrics`, `logger-history`, `exercise-detail`, `logger-finish`, `mini-bar`, `routine-detail`, `routine-swap`, `share-card`, `train-default` and `workout-history`. `today-default`, `body-metrics` and `logger-history` were viewed beside the base.
+
+**Items 59 and 60: fixed.**
+- **59:** each Trends chart dots both logged days. The seven-point Body metrics and exercise charts show the line alone, as the live charts do; the live charts have no "latest" mark.
+- **60:** at 2.0x the History rows break at the "·" ("Mon 23 Nov · / 92.4 kg"). Today's last-workout line and the logger history sheet now break between items, not inside them.
+
+## Defects
+
+61. **M (`nutrition-food-insights`, `-calm`, at 2.0x; caused by the item 60 fix in `T`/`joinFigureUnit`, `kit/Type.js`).** The "This week" figure is clipped at the card edge: "1,992 kcal/d". The base wrapped it to "1,992 / kcal/day". Joining "1,992 kcal/day" made a run wider than its line, and a run that cannot break is cut off. The join must never make text clip, at any size. For example, let a figure that cannot fit wrap or step down a size, rather than hold it on one line. Sweep every large figure for the same effect.
+62. **M (`coach-setup` at 360 and at 2.0x).** In the training-style cards, the titles do not fit: "Powerbuil" is cut off, and "Minimalist" runs past the card's border. The base is the same, so this predates LOC-798. The frame is in this check because its "3 to 6 reps" wrap changed. Card titles must stay whole and inside their card at the largest text size.
+
+## Note for the implementation plan (LOC-769)
+The live Body metrics chart also draws each weigh-in as a faint dot (`BodyMetricsScreen.js:1325`, `dots2`), and the live exercise chart marks personal bests in gold (`ExerciseDetailScreen.js:1128`). The preview draws neither. Production keeps them.
+
+---
+
+# Round 3e check (2026-11-29): failed on two small defects
+
+**Verdict: the check fails. Items 61 and 62 are fixed, and the four classes the new clip check found are fixed, but 2 small defects remain (63 and 64, both L).**
+
+Inspected: `506985f964a694da6a7a9b93e73c83fa69e6d3fe` (LOC-800, 2 commits on `a13a16dd7`, approved by qa-haiku-1, which also reran the clip check: 0 hits).
+
+**Changed frames, measured by me.** I ran the Jest stage from base `a13a16dd7` (the LOC-798 worktree) and the candidate (the LOC-800 worktree), for all 237 frames at three sizes. Comparing HTML gives 32 frames (11 2a, 21 2b): 28 at 412 and at 360, and 32 at 360 with 2.0x text. That matches the builder's list.
+
+**Viewed**, from the builder's PNGs under `/tmp/loc768-round3e/`:
+- Every frame whose picture changed, at 360 with 2.0x text: `article9`, `setup-complete`, `exercise-detail`, `progress-default`, `body-metrics`, `exercise-progress`, `coach-review`, `coach-setup`, `community-rules`, `nutrition-credits`, `nutrition-targets` and `-calm`, `recipe-builder`, and `food-insights` and `-calm`.
+- At 412: `weighin-normal`, `progress-default`, `exercise-detail`, `article9`, `coach-review` and `recipe-builder`.
+- Beside the base: `food-insights` and `coach-setup` (at 2.0x), `community-rules` (contact box) and `coach-review` (at 412 and at 360).
+
+The frames whose HTML changed only by a break character render byte-identical (builder's comparison).
+
+**Items 61 and 62: fixed.**
+- **61:** at 2.0x, "1,992" sits over "kcal/day", both whole and inside the card, with no overlap below. At 412, "92.4 kg" stays on one line.
+- **62:** at 2.0x on 360, the training-style cards go one per row, with every title whole.
+- **The four other classes:** day names, macro figures, the web address and the bullets all now stay inside their boxes. The Community rules address now wraps after "volyume." where the base ran into the box's padding.
+
+## Defects
+
+63. **L (`nutrition-targets`, `-calm`; class of item 5).** Gram figures are written without a space: "228g", "547g", "78g", "57g". The rest of the samples write "228 g" (the Trends protein line "your 228 g target", the recipe "0 g P"). The live screen writes `{grams}g` (`NutritionTargetsScreen.js:256`), but item 5 holds the samples to one formatter. Write them the same way everywhere.
+64. **L (`coach-review` at 412; introduced by LOC-800's sweep of the `Review.js` stat cells).** The three stats ("3 sessions", "58 total sets", "Triceps most trained") fitted on one row at 412 in the base. Now every cell takes the width of the widest content, so the row breaks into an uneven two-plus-one with "Triceps" alone underneath. Size each cell by its own content, or keep three across where they fit. At 360 the wrap is right, since the base clipped "Triceps" there.
+
+---
+
+# Round 3f check (2026-11-29): failed on one defect
+
+**Verdict: the check fails. Items 63 and 64 are fixed, but one defect remains in a changed frame (65, M).**
+
+Inspected: `c9cb44b58b8d105d8c0abef6027d16ffa62460f5` (LOC-802, 2 commits on `506985f96`, approved by qa-haiku-1).
+
+**Changed frames, measured by me.** I ran the Jest stage from base `506985f96` (the LOC-800 worktree) and the candidate (the LOC-802 worktree), for all 237 frames at three sizes. 5 frames differ, all 2b and in every variant: `coach-review`, `nutrition-targets`, `-calm`, `coach-goal-change-summary` and `nutrition-education`. No 2a frame differs. This matches the builder's list.
+
+**Viewed:** all 5 at 412 and at 360 with 2.0x text, from the builder's PNGs under `/tmp/loc768-round3f/`.
+
+**Items 63 and 64: fixed.**
+- **63:** gram figures read "228 g", "57 g", and "519 g (−28 g)" on the goal summary. The summary's arithmetic holds: −28 g carbs and −5 g fat make −157 kcal.
+- **64:** at 412 the three review stats sit in one row. At 2.0x "Triceps most trained" drops whole to the next row.
+
+## Defect
+
+65. **M (`nutrition-education`, at every size; older than LOC-802, in scope because its gram copy changed).** In "4. How to actually track", each tip's lead-in is drawn as a small muted caption above the rest of its sentence: "A Log it in the app.", then "B Weigh the protein source dry/raw," over "eyeball the rest.", then "C Or repeat meals.". In the live screen each tip is one paragraph that opens in bold (`NutritionEducationScreen.js:122-136`, `<Strong>Weigh the protein source dry/raw,</Strong> eyeball the rest.`). So the sample inverts the emphasis: the bold lead-in becomes the faintest text. It also breaks tip B mid-sentence, which at 2.0x reads "B", then "Weigh the protein source dry/raw,", then "eyeball the rest." Draw each tip as one paragraph with a bold lead-in.
+
+---
+
+# Round 3g check (2026-11-29): passed. The review is complete
+
+**Verdict: passed.** Item 65 is fixed and no defect remains. Every defect raised since round 1 (1 to 65) is fixed.
+
+Inspected: `2191512818872a9f519495cdc09e945950402f77` (LOC-804, 1 commit on `c9cb44b58`, approved by qa-haiku-1).
+
+**Changed frames.** The diff touches one preview source file, `b/nutrition/Info.js`, plus a test and a spec. Within it, only `NutritionEducation` changes: the section-4 data and two new row parts, `Tip` and `TipMark`. The file's other screens, Dietary and Credits, are untouched. So `nutrition-education` is the only frame that can change, which agrees with the builder's measured list of 1 frame in every variant.
+
+**Viewed:** `nutrition-education` section 4 at 412 beside the base, and at 360 with 2.0x text.
+
+- **65:** each tip is one paragraph with a bold lead-in that runs into the sentence ("**Weigh the protein source dry/raw,** eyeball the rest. ..."), beside a filled letter circle. Tip B is whole. At 2.0x the circle stays round and the paragraph wraps beside it.
+
+## The samples that passed
+The approved samples are the tree at `2191512818872a9f519495cdc09e945950402f77`: the 2a and 2b frames, preview code only, with no production file changed.
+
+## Notes for the implementation plan (LOC-769)
+1. Show the full-name control only when a name is actually cut. A fitting name of 24 or more characters must not offer "Show fewer lines" (from round 3).
+2. The decision screen shows the goal label "Build muscle (lean gain)". Production makes that change in the screen and never changes the coaching engine's "Lean bulk" output (`weeklyCoach.js:433`).
+3. Keep the live Body metrics weigh-in dots (`dots2`) and the gold personal-best marks on the exercise chart. The preview draws neither.
+4. Keep the samples' formatting rules: one figure-and-unit formatter (no-break space for inline text; display figures as a wrapping row of whole pieces), spaced units ("228 g"), and the width-only clip check run over every screen.
