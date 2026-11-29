@@ -5,12 +5,21 @@
  * renders (./data.js). Design note: the review ends with a row to this week's
  * decision, using the line the Coach home card already carries.
  */
-import { StyleSheet, View } from 'react-native';
-import { T, Page, Panel, SectionHead, RowLink, Icon, pv } from '../../kit';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { T, Page, Panel, SectionHead, RowLink, Icon, pv, titleCardWidth } from '../../kit';
 import { BackHeader } from './common';
 import { REVIEW as R, STORY as S, HELD as H, THIS_WEEK_DECISION_TITLE } from './data';
 
+const STAT_BASIS = 80;
+
 export function CoachReview({ navigation }) {
+  const { fontScale } = useWindowDimensions();
+  // LOC-768 item 62, swept: a figure cell is never narrower than its widest word (a label, or the figure), at any text size; cells that no longer fit side by side wrap to fewer per row.
+  const statW = Math.max(
+    STAT_BASIS,
+    titleCardWidth(R.stats.map(([, l]) => l), 'detail', fontScale, 0),
+    titleCardWidth(R.stats.map(([v]) => v), 'big', fontScale, 0),
+  );
   return (
     <Page header={<BackHeader title={R.title} navigation={navigation} />}>
       <T role="sub" tone="muted">{R.date}</T>
@@ -19,7 +28,7 @@ export function CoachReview({ navigation }) {
         <T role="eyebrow" tone="muted" style={styles.cardTitle}>{R.statsTitle}</T>
         <View style={styles.stats}>
           {R.stats.map(([v, l]) => (
-            <View key={l} style={styles.stat} accessible accessibilityLabel={`${v} ${l}`}>
+            <View key={l} style={[styles.stat, { flexBasis: statW, minWidth: statW }]} accessible accessibilityLabel={`${v} ${l}`}>
               <T role="big" numberOfLines={1}>{v}</T>
               <T role="detail" tone="muted">{l}</T>
             </View>
@@ -107,7 +116,7 @@ const styles = StyleSheet.create({
   card: { marginTop: 14, paddingVertical: 14 },
   cardTitle: { marginBottom: 8 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  stat: { flexGrow: 1, flexBasis: 80, minWidth: 0 },
+  stat: { flexGrow: 1 },
   section: { marginTop: 22 },
   list: { marginTop: 10 },
   muscle: { paddingVertical: 10 },

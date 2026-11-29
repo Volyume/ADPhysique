@@ -126,6 +126,21 @@ export function barCellWidth(texts, role, fontScale) {
 }
 
 /**
+ * The narrowest column that holds every title whole (LOC-768 round 3d, item 62): the widest single word of any title, at the
+ * size it is really drawn (as `barCellWidth`), plus the card's own padding and border. A card grid gives each card this as
+ * its basis AND its minimum width, so the layout wraps to fewer cards per row (one if need be) before a title is ever cut
+ * off or pushed past its border: a title is never shortened, and the type is never shrunk.
+ * @param {string[]} titles
+ * @param {keyof typeof pv.text} role
+ * @param {number} fontScale
+ * @param {number} chrome the card's horizontal padding and border, both sides
+ */
+export function titleCardWidth(titles, role, fontScale, chrome) {
+  const words = titles.flatMap((t) => String(t).split(/\s+/)).filter(Boolean);
+  return barCellWidth(words, role, fontScale) + chrome;
+}
+
+/**
  * A bar chart read row by row: a label (a day), its track and its figure. This is the ONE producer of that shape.
  * The label and the figure sit in cells of their own whose width follows the text size; the track takes what is left,
  * so at the largest text the track gives way and the words never overlap it. The track fills to `value` of `max`.

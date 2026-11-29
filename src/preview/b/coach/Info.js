@@ -7,8 +7,8 @@
  * without the muscle-map figures (the kit has no body illustration).
  */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { T, Page, Panel, PrimaryButton, pv } from '../../kit';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { T, Page, Panel, PrimaryButton, pv, titleCardWidth } from '../../kit';
 import Press from '../../kit/Press';
 import { BackHeader, ValueBox, Dialog, Arrow } from './common';
 import { WELLBEING as W, METHOD as M, SETUP as S } from './data';
@@ -96,9 +96,16 @@ export function Methodology({ navigation }) {
   );
 }
 
+const STYLE_CARD_BASIS = 140;
+const STYLE_CARD_PAD = 12;
+const STYLE_CARD_BORDER = 1;
+
 export function CoachingSetup({ navigation }) {
   const [style, setStyle] = useState(null);
   const [bring, setBring] = useState([]);
+  const { fontScale } = useWindowDimensions();
+  // LOC-768 item 62: a style card is never narrower than its title, whatever the text size; cards that no longer fit two to a row go one to a row.
+  const cardW = Math.max(STYLE_CARD_BASIS, titleCardWidth(S.styles.map(([n]) => n), 'labelStrong', fontScale, 2 * (STYLE_CARD_PAD + STYLE_CARD_BORDER)));
   const toggle = (m) => setBring((b) => (b.includes(m) ? b.filter((x) => x !== m) : (b.length < 3 ? [...b, m] : b)));
   return (
     <Page header={<BackHeader title={S.title} navigation={navigation} />}>
@@ -130,7 +137,7 @@ export function CoachingSetup({ navigation }) {
                 accessibilityLabel={`${name}. ${detail}`}
                 accessibilityState={{ selected: on }}
                 onPress={() => setStyle(name)}
-                style={[styles.styleCard, on ? styles.styleOn : null]}
+                style={[styles.styleCard, { flexBasis: cardW, minWidth: cardW }, on ? styles.styleOn : null]}
                 pressedStyle={styles.pressed}
               >
                 <T role="labelStrong">{name}</T>
@@ -194,7 +201,7 @@ const styles = StyleSheet.create({
   field: { marginTop: 10 },
   gap: { marginTop: 22 },
   styles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
-  styleCard: { flexGrow: 1, flexBasis: 140, minWidth: 0, borderWidth: 1, borderColor: pv.color.outline, borderRadius: pv.round.panel, padding: 12, backgroundColor: pv.color.paper },
+  styleCard: { flexGrow: 1, borderWidth: STYLE_CARD_BORDER, borderColor: pv.color.outline, borderRadius: pv.round.panel, padding: STYLE_CARD_PAD, backgroundColor: pv.color.paper },
   styleOn: { borderColor: pv.color.ink, backgroundColor: pv.color.surface },
   styleDetail: { marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },

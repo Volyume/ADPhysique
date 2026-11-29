@@ -99,6 +99,19 @@ outside the repo (`git archive <sha> | tar -x -C <dir>`), link a
 `node_modules` installed for it, and copy this folder over its
 `scripts/paper-render`.
 
+## The clip check
+
+`node scripts/paper-render/clipCheck.js` (LOC-768 round 3d, the recurrence guard for design items 61 and 62). Run it
+after the Jest stage; it lays out every frame's HTML in Chromium and reports each text run that is wider than the block
+it sits in (`own-box`), runs past an ancestor that clips (`ancestor`, overflow hidden, clip, auto or scroll) or past the
+page edge (`page`), all with a 1 px tolerance. Width only. Text the design cuts on purpose (a one-line ellipsis or a
+line clamp, `numberOfLines`) is listed as "cut by design", not as a hit. It prints one `HIT` line per run, a summary
+line, writes `<scratch>/paper-render-work/clip-report.json` and exits 1 when anything is a hit. The page width and
+text size are the Jest stage's (`PAPER_RENDER_WIDTH`, `PAPER_RENDER_FONT_SCALE`), so run the stage and then the check
+once per variant (412, 360, and 360 with `PAPER_RENDER_FONT_SCALE=2`). `PAPER_RENDER_CLIP_ONLY=body-metrics,logger`
+limits it to frames whose label contains one of those. `PAPER_RENDER_CONCURRENCY` (default 2 here) sets the Chromium
+processes. `__tests__/clipCheck.test.js` pins it on small pages with a known answer.
+
 ## Running Chromium without root (no system browser)
 
 When `/opt/pw-browsers` is absent and packages cannot be installed:

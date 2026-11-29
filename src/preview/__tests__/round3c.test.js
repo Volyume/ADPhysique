@@ -168,7 +168,8 @@ describe('item 56: the persona\'s food log is one dated list and every food figu
       for (const m of t.matchAll(/Food logged \| (\d+) of 7 days/g)) { note('decision'); expect([id, +m[1]]).toEqual([id, review.days]); }
       for (const m of t.matchAll(/You have logged (\d+) of the last 7 days/g)) { note('trends'); expect([id, +m[1]]).toEqual([id, trailing.days]); }
       for (const m of t.matchAll(/Average over (\d+) days? logged/g)) { note('average'); expect([id, +m[1]]).toEqual([id, trailing.days]); }
-      for (const m of t.matchAll(/([\d,]+) kcal\/day \| Average over/g)) { note('trendavg'); expect([id, m[1]]).toEqual([id, trailing.avgKcal.toLocaleString('en-GB')]); }
+      // LOC-800 (item 61): the display figure is two pieces, "1,992" then "kcal/day", so the joined texts read "1,992 | kcal/day | Average over".
+      for (const m of t.matchAll(/([\d,]+) \| kcal\/day \| Average over/g)) { note('trendavg'); expect([id, m[1]]).toEqual([id, trailing.avgKcal.toLocaleString('en-GB')]); }
       for (const m of t.matchAll(/Out of (\d+) days? logged/g)) { note('adherence'); expect([id, +m[1]]).toEqual([id, trailing.days]); }
     }
     for (const k of ['story', 'form', 'hint', 'decision', 'trends', 'average', 'trendavg', 'adherence']) expect([k, seen[k] > 0]).toEqual([k, true]);
