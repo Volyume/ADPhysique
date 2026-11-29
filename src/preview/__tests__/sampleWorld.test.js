@@ -85,13 +85,14 @@ describe('item 1: one persona and one date', () => {
     expect(W.TREND_WEEK_CHANGE).toBe(0.2);
   });
 
-  test('Today kcal remaining equals Nutrition kcal remaining, and both are the world\'s', () => {
+  test('Today kcal remaining equals Nutrition kcal remaining, and both are read from the persona\'s one food log', () => {
     const today = frameText('2a:today-default');
-    const nutrition = frameText('2b:nutrition-diary-empty');
+    const nutrition = frameText('2b:nutrition-diary-full');
     const remaining = (t) => /([\d,]+)\s*(?:kcal remaining)/.exec(t.replace(/\s*\|\s*/g, ' '));
-    expect(remaining(today)[1]).toBe(W.DAY_EMPTY.hero);
-    expect(remaining(nutrition)[1]).toBe(W.DAY_EMPTY.hero);
+    expect(remaining(today)[1]).toBe(W.DAY_FULL.hero);
+    expect(remaining(nutrition)[1]).toBe(W.DAY_FULL.hero);
     expect(remaining(today)[1]).toBe(remaining(nutrition)[1]);
+    expect(W.DAY_FULL.hero).toBe('2,177');
     expect(W.DAY_EMPTY.hero).toBe('3,802');
   });
 

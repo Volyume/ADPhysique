@@ -13,8 +13,9 @@
  *            week runs Monday 23 Nov to Sunday 29 Nov (UK weeks start Monday).
  *   Figures  The approved screens' own numbers are kept: 3,802 kcal with
  *            228 / 547 / 78 g (Approved-Nutrition.png), 92.5 kg (204 lb),
- *            "9 of 18", Back Width A 17,192 kg, week 3 of 8, leg press
- *            180 kg × 20. Every other figure is plain arithmetic on those or
+ *            Back Width A 17,192 kg, week 3 of 8, leg press
+ *            180 kg × 20. (The approved "9 of 18" strength count is no longer
+ *            kept: since round 3b it is counted from the persona's lifts.) Every other figure is plain arithmetic on those or
  *            a round test value, and is DERIVED here (rows, sums, remaining
  *            amounts, week counts, ranges), never typed into a frame.
  *
@@ -245,9 +246,49 @@ export const volumeBarFor = (muscle, sets) => {
   return { value: sets, max: Math.max(VOLUME_RANGE.to, sets), rangeStart: VOLUME_RANGE.from, rangeEnd: VOLUME_RANGE.to, bandStart, bandEnd };
 };
 
-/** Strength: exercises whose best set improved in the last 30 days, of those tracked. */
-export const STRENGTH = Object.freeze({ improved: 9, tracked: 18 });
-export const STRENGTH_TEXT = `${STRENGTH.improved} of ${STRENGTH.tracked}`;
+/**
+ * The words the live Volume screen uses to explain the range bar (LOC-768 round 3b, item 54). The band words are
+ * `VOLUME_BAND_LABELS` (src/lib/volumeBandLabels.js:29-38) and the four tone words `VOLUME_TONE_LABELS` (:43-48); a test
+ * holds both to those tables. The group of a muscle follows the live rule, `volumeBand` (src/lib/plan/bands.js:55-64)
+ * through `groupFor` (src/lib/volumeJudgement.js:79-82): the same number is "Higher range for a focus" on a muscle the
+ * plan picked and "Above the usual range" on one it did not. Every persona muscle is one the plan programmes, so a
+ * muscle with no sets is judged "Too few to hold size" (src/lib/volumeLogged.js:223-226, `bandGroupFor`), not "No sets".
+ */
+export const VOLUME_BAND_WORDS = Object.freeze({
+  below_maintenance: 'Too few to hold size',
+  maintenance: 'Holds your size',
+  between: 'Holds size, some growth',
+  normal_growth: 'Usual range for growth',
+  focus_range: 'Higher range for a focus',
+  above_normal: 'Above the usual range',
+  top_of_studied: 'Close to the upper limit',
+  beyond_studied: 'More than needed',
+});
+export const VOLUME_TONE_WORDS = Object.freeze({ below: 'Low', building: 'Steady', growth: 'Growing', beyond: 'Very high' });
+/** The groups from the lowest band up, the order the live screen reads them (VolumeHeatmapScreen.js:131-134). */
+export const VOLUME_GROUP_ORDER = Object.freeze(Object.keys(VOLUME_BAND_WORDS));
+/** The tone each group paints (src/lib/volumeJudgement.js:96-104). */
+export const volumeToneForGroup = (group) => {
+  if (group === 'below_maintenance') return 'below';
+  if (group === 'maintenance' || group === 'between') return 'building';
+  if (group === 'beyond_studied') return 'beyond';
+  return 'growth';
+};
+const MAINTENANCE_TOP = 6; // WEEKLY_BANDS.maintenanceTop, src/lib/plan/science.js:87
+export const volumeGroupFor = (muscle, sets) => {
+  const { from, normal, focus } = VOLUME_RANGE;
+  if (sets < from) return 'below_maintenance';
+  if (sets <= MAINTENANCE_TOP) return 'maintenance';
+  if (sets < normal[0]) return 'between';
+  if (sets <= normal[1]) return 'normal_growth';
+  if (sets <= focus[1]) return FOCUS_MUSCLES.includes(muscle) ? 'focus_range' : 'above_normal';
+  if (sets <= VOLUME_RANGE.to) return 'top_of_studied';
+  return 'beyond_studied';
+};
+/** The persona's muscles grouped by band with counts, in the live order; a group with no muscle is left out. */
+export const VOLUME_GROUPS = Object.freeze(VOLUME_GROUP_ORDER
+  .map((group) => ({ group, tone: volumeToneForGroup(group), label: VOLUME_BAND_WORDS[group], muscles: MUSCLES.filter((m) => volumeGroupFor(m.name, m.sets) === group) }))
+  .filter((g) => g.muscles.length > 0));
 
 /**
  * The persona's tracked lifts. `changeKg` is the change in the best set's weight over 30 days, and the trend line is
@@ -266,6 +307,13 @@ export const LIFTS = Object.freeze([
 })));
 /** The lifts whose best set improved in the last 30 days: the ones "Getting stronger" lists. */
 export const LIFTS_IMPROVED = Object.freeze(LIFTS.filter((l) => l.changeKg > 0));
+/**
+ * Strength: exercises whose best set improved in the last 30 days, of those tracked (LOC-768 round 3b, item 55). Both
+ * figures are counted from the persona's lifts above, so the headline on Progress and Lifts is the length of the list
+ * under "Getting stronger" and can never disagree with it.
+ */
+export const STRENGTH = Object.freeze({ improved: LIFTS_IMPROVED.length, tracked: LIFTS.length });
+export const STRENGTH_TEXT = `${STRENGTH.improved} of ${STRENGTH.tracked}`;
 /** The most recent personal best, for Coach and Progress lines. */
 export const RECENT_BEST = LIFTS[1];
 /** Estimated one-rep max (Epley), rounded: 34 kg × 8 gives 43 kg. */
@@ -462,19 +510,74 @@ export function dayFigures(eaten = { kcal: 0, p: 0, c: 0, f: 0 }) {
     macros,
   };
 }
-/** The day as it starts (nothing logged) and as it stands after the three meals above. */
+/**
+ * Today's log before its first entry (LOC-796 ruling): nothing eaten yet, so the whole of today's target remains. The same day with
+ * all three meals in is `DAY_FULL`, read from the food log below; 1,625 eaten + 2,177 remaining = this 3,802.
+ */
 export const DAY_EMPTY = Object.freeze(dayFigures());
-export const DAY_FULL = Object.freeze(dayFigures(LOGGED_DAY));
-/** The approved Today and Nutrition line at the start of the day: "3,802 kcal remaining". */
-export const REMAINING_TEXT = `${DAY_EMPTY.hero} kcal remaining`;
 
-/** The last seven days' kcal, oldest first, ending today. Yesterday's three meals were logged; today's food is not logged yet. */
+/**
+ * THE persona's food log (LOC-768 round 3b, item 56): one dated list, and every food figure in every frame is read
+ * from it: the diary (today's entry), Trends (the seven days ending today), the weekly story and the check-in (the
+ * review week, 16 to 22 Nov) and the meal-reminder offer. A day is on the list only if food was logged on it. Today is
+ * Tue 24 Nov, the day the diary shows with its three meals (1,625 kcal); one earlier day, Fri 20 Nov, was logged
+ * too, so a day in the review week and a day in the trailing week are both there. The earlier day's kcal is its
+ * macros' (4 kcal a gram of protein and carbs, 9 of fat), so it is never typed.
+ */
+const macroKcal = (d) => d.p * KCAL_PER_G.p + d.c * KCAL_PER_G.c + d.f * KCAL_PER_G.f;
+export const FOOD_LOG = Object.freeze([
+  { at: -4, p: 160, c: 290, f: 62 },
+  { at: 0, ...LOGGED_DAY },
+].map((d) => Object.freeze({ ...d, kcal: d.kcal ?? macroKcal(d) })));
+/** The seven days ending today, the window Trends and the meal-reminder offer read (today included). */
+export const TRAILING_WEEK = Object.freeze({ from: -6, to: 0 });
+export const foodDaysIn = (win) => FOOD_LOG.filter((d) => d.at >= win.from && d.at <= win.to);
+/**
+ * The same figures the live Trends and Weekly story read over a window: days logged, the mean of each, and the days a
+ * target was hit. A hit is within the live tolerance of the target (src/lib/food/adherence.js:12-17, `ADHERENCE_TOLERANCE`:
+ * kcal and protein 10%, carbs and fat 15%).
+ */
+const TOLERANCE = Object.freeze({ kcal: 0.10, p: 0.10, c: 0.15, f: 0.15 });
+export const foodSummary = (win) => {
+  const days = foodDaysIn(win);
+  const mean = (key) => (days.length ? Math.round(sum(days, (d) => d[key]) / days.length) : 0);
+  const hits = (key) => days.filter((d) => Math.abs(d[key] - TARGETS[key]) <= TARGETS[key] * TOLERANCE[key]).length;
+  return {
+    days: days.length,
+    avgKcal: mean('kcal'),
+    avgP: mean('p'),
+    avgC: mean('c'),
+    avgF: mean('f'),
+    kcalDays: hits('kcal'),
+    proteinDays: hits('p'),
+    carbDays: hits('c'),
+    fatDays: hits('f'),
+  };
+};
+/** The day shown in the diary is the log's entry for today. */
+export const TODAY_FOOD = FOOD_LOG.find((d) => d.at === 0);
+export const DAY_FULL = Object.freeze(dayFigures(TODAY_FOOD));
+/**
+ * Today's Nutrition line: the target less what the log has for today, "2,177 kcal remaining" (LOC-793 review: Today and the
+ * Nutrition tab read the one log, like Trends and the diary). The first-food journey's two frames, `nutrition-diary-empty` and
+ * `nutrition-diary-added`, are today's log at two earlier points in the day, not another day (CEO ruling, LOC-796): before its
+ * first entry (`DAY_EMPTY`, 0 eaten), and after it (`DAY_AFTER_FIRST_FOOD`, the Meal 2 chicken, which is one of the three
+ * logged meals' foods). Both are prefixes of the day `DAY_FULL` completes.
+ */
+export const REMAINING_TEXT = `${DAY_FULL.hero} kcal remaining`;
+/** Trends: the seven days ending today, oldest first, with 0 on a day that was not logged. */
 export const KCAL_WEEK = Object.freeze(Array.from({ length: 7 }, (_, i) => {
-  const at = i - 6;
-  return { at, day: formatDate(dayAt(at), 'day').slice(0, 3), kcal: at === -1 ? LOGGED_DAY.kcal : 0 };
+  const at = TRAILING_WEEK.from + i;
+  const logged = FOOD_LOG.find((d) => d.at === at);
+  return { at, day: formatDate(dayAt(at), 'day').slice(0, 3), kcal: logged ? logged.kcal : 0, logged: !!logged };
 }));
-export const DAYS_LOGGED_OF_7 = KCAL_WEEK.filter((d) => d.kcal > 0).length;
-export const LOGGED_AVERAGE = Math.round(sum(KCAL_WEEK, (d) => d.kcal) / Math.max(1, DAYS_LOGGED_OF_7));
+export const TRAILING_FOOD = Object.freeze(foodSummary(TRAILING_WEEK));
+/** Days logged before today inside the trailing week: what the meal-reminder offer counts for an empty day. */
+export const FOOD_DAYS_BEFORE_TODAY = foodDaysIn({ from: TRAILING_WEEK.from, to: -1 }).length;
+/** The review week, Mon 16 to Sun 22 Nov: what the weekly story and the check-in read. */
+export const REVIEW_FOOD = Object.freeze(foodSummary(LAST_WEEK));
+export const DAYS_LOGGED_OF_7 = REVIEW_FOOD.days;
+export const LOGGED_AVERAGE = REVIEW_FOOD.avgKcal;
 
 /**
  * The day's meal plan: the original four-meal plan scaled to the persona's targets. Foods

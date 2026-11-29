@@ -11,8 +11,9 @@ import Svg, { Path } from 'react-native-svg';
 import {
   T, pv, ScreenHeader, Eyebrow, SectionHead, Panel, RowLink, PrimaryButton, SecondaryButton, TextAction, Ring,
   SegmentBar, TabBar, SheetSurface, SheetChoice, Toast, OfflineNotice, AttentionLine, CalmNote, ClampedName,
-  SkeletonPage, EmptyBlock, Icon, Divider, SegmentedSwitch,
+  SkeletonPage, EmptyBlock, Icon, Divider, SegmentedSwitch, SEP,
 } from '../kit';
+import * as W from '../sampleWorld';
 
 /** Left-pointing chevron, drawn as its own path so it does not depend on a style transform (the kit's chevron points right). */
 function BackChevron({ size = 20, color }) {
@@ -128,27 +129,80 @@ export function RangeSelect({ options, value }) {
 }
 
 /**
+ * The colour each tone paints, as one ordered run of the kit's greys: low is the lightest, very high the darkest. The
+ * live screen paints four hues (src/lib/volumeJudgement.js:111-118); the preview's palette has none, so the order carries
+ * the colour and the words beside it carry the meaning, which is why the legend and every group heading print them.
+ */
+const TONE_FILL = { below: pv.color.outlineQuiet, building: pv.color.outline, growth: pv.color.muted, beyond: pv.color.ink };
+const setsWords = (n) => (n === 1 ? '1 set' : `${n} sets`);
+
+/**
+ * The Volume figure's ONE legend: the four tones in the live words, then "No sets" (BodyDiagramHeatmap.js:300-309,
+ * drawn through LegendRow.js:84-118, spoken as one "Key: ..." group). The swatches wrap, so it holds at large text.
+ */
+export function VolumeLegend() {
+  const items = [
+    ...Object.keys(W.VOLUME_TONE_WORDS).map((tone) => ({ key: tone, label: W.VOLUME_TONE_WORDS[tone], fill: TONE_FILL[tone] })),
+    { key: 'none', label: 'No sets', fill: null },
+  ];
+  return (
+    <View style={styles.legend} accessible accessibilityRole="text" accessibilityLabel={`Key: ${items.map((i) => i.label).join(', ')}`} testID="volume-legend">
+      {items.map((i) => (
+        <View key={i.key} style={styles.legendItem}>
+          <View style={[styles.legendSwatch, i.fill ? { backgroundColor: i.fill } : styles.legendSwatchNone]} />
+          <T role="detail" tone="muted">{i.label}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A band heading with its count: "Usual range for growth · 1", spoken as "Usual range for growth, 1 muscle"
+ * (VolumeHeatmapScreen.js:775-788).
+ */
+export function VolumeGroupHead({ label, tone, count }) {
+  return (
+    <View style={styles.volHead} accessible accessibilityRole="header" accessibilityLabel={`${label}, ${count === 1 ? '1 muscle' : `${count} muscles`}`} testID="volume-group-head">
+      <View style={[styles.volDot, { backgroundColor: TONE_FILL[tone] }]} />
+      <T role="eyebrow" tone="muted">{`${label}${SEP}${count}`}</T>
+    </View>
+  );
+}
+
+/**
  * One muscle's week on the Volume screen: name, the figure, and the range bar the live row draws (item 52,
  * VolumeHeatmapScreen.js:860-868, RangeBar.js). Drawn from `pv` tokens only: track, studied range, the zone the plan
- * aims at, the muscle's sets as a bullet, and a tick at the end.
+ * aims at, the muscle's sets as a bullet in its tone, and a tick at the end. The row is one control that speaks the figure
+ * and its band word, because the bar is hidden from screen readers (VolumeHeatmapScreen.js:493-498, 834).
  */
-export function VolumeRow({ name, sets, bar, first }) {
+export function VolumeRow({ name, sets, bar, band, tone, first }) {
   const pct = (v) => `${Math.min(100, Math.max(0, (v / bar.max) * 100))}%`;
   const layer = (from, to, extra) => ({ position: 'absolute', top: 0, bottom: 0, left: pct(from), width: pct(to - from), ...extra });
   return (
-    <View style={[styles.volRow, !first && styles.volRule]} accessible accessibilityLabel={`${name}, ${sets === 1 ? '1 set' : `${sets} sets`} so far this week`} testID="volume-row">
+    <View style={[styles.volRow, !first && styles.volRule]} accessible accessibilityLabel={`${name}: ${setsWords(sets)} so far this week, ${band}`} testID="volume-row">
       <T role="label">{name}</T>
-      <T role="detail" tone="muted" style={styles.volFigure}>{`${sets === 1 ? '1 set' : `${sets} sets`} so far this week`}</T>
+      <T role="detail" tone="muted" style={styles.volFigure}>{`${setsWords(sets)} so far this week`}</T>
       <View style={styles.volBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="range-bar">
         <View style={styles.volTrack}>
           <View style={layer(bar.rangeStart, bar.rangeEnd, { backgroundColor: pv.color.outlineQuiet })} />
           <View style={layer(bar.bandStart, bar.bandEnd, { backgroundColor: pv.color.outline })} />
-          <View style={[styles.volFill, { width: pct(bar.value) }]} />
+          <View style={[styles.volFill, { width: pct(bar.value), backgroundColor: TONE_FILL[tone] }]} />
         </View>
         <View style={styles.volTick} />
       </View>
     </View>
   );
+}
+
+/** The Volume rows grouped under their band headings with counts (VolumeHeatmapScreen.js:766-801). */
+export function VolumeGroups({ groups }) {
+  return groups.map((g) => (
+    <View key={g.group} style={styles.volGroup} testID="volume-group">
+      <VolumeGroupHead label={g.label} tone={g.tone} count={g.muscles.length} />
+      {g.muscles.map((m, j) => <VolumeRow key={m.name} first={j === 0} name={m.name} sets={m.sets} bar={W.volumeBarFor(m.name, m.sets)} band={g.label} tone={g.tone} />)}
+    </View>
+  ));
 }
 
 /** Figures side by side; stacked one per row at large text (the kit's 1.3 rule) so labels never collide. */
@@ -199,7 +253,8 @@ export function Blocks({ blocks, go }) {
       case 'segbar': return <View key={key} style={{ marginTop: b.top ?? 4 }}><SegmentBar total={b.total} done={b.done} current={b.current !== false} /></View>;
       case 'note': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><CalmNote title={b.title}>{b.text}</CalmNote></View>;
       case 'range': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><RangeSelect options={b.options} value={b.value} /></View>;
-      case 'volumeRows': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}>{b.rows.map((r, j) => <VolumeRow key={r.name} first={j === 0} {...r} />)}</View>;
+      case 'volumeLegend': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><VolumeLegend /></View>;
+      case 'volumeGroups': return <View key={key} style={{ marginTop: b.top ?? GAP.sm }}><VolumeGroups groups={b.groups} /></View>;
       case 'attention': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><AttentionLine actionLabel={b.action}>{b.text}</AttentionLine></View>;
       case 'toast': return <View key={key} style={{ marginTop: b.top ?? GAP.md }}><Toast message={b.text} /></View>;
       case 'skeleton': return <SkeletonPage key={key} />;
@@ -283,6 +338,13 @@ export function SheetRows({ rows, go }) {
 }
 
 const styles = StyleSheet.create({
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendSwatch: { width: 12, height: 12, borderRadius: 3 },
+  legendSwatchNone: { borderWidth: 1, borderColor: pv.color.outline },
+  volGroup: { marginBottom: 14 },
+  volHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  volDot: { width: 8, height: 8, borderRadius: 4 },
   volRow: { paddingVertical: 11 },
   volRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
   volFigure: { marginTop: 2 },

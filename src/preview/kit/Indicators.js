@@ -5,7 +5,7 @@
  * so no state depends on amber alone (design assessment (c), rule 3).
  * Maps to VolyumeChart.js (rings) and Sparkline.js for the bar family.
  */
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import pv from './tokens';
 import T from './Type';
@@ -107,6 +107,49 @@ export function CountBadge({ count }) {
   );
 }
 
+/** Average glyph width as a share of the font size, with a margin for wide capitals ("W", "M"): the harness's line estimate is 0.56. */
+const BAR_CHAR_EM = 0.62;
+
+/**
+ * The room a label or a figure needs beside a bar track at the phone's text size (LOC-768 round 3b, item 58): the
+ * size the text is really drawn at (the role's size times the text scale, capped at the role's own cap) times the
+ * glyph estimate. A label's cell is given THIS width and no less, so the text can never run on into the track.
+ * @param {string[]} texts
+ * @param {keyof typeof pv.text} role
+ * @param {number} fontScale
+ */
+export function barCellWidth(texts, role, fontScale) {
+  const { fontSize, cap } = pv.text[role];
+  const drawn = fontSize * Math.min(Math.max(fontScale, 0.5), cap);
+  const longest = Math.max(0, ...texts.map((t) => String(t).length));
+  return Math.ceil(longest * drawn * BAR_CHAR_EM) + 2;
+}
+
+/**
+ * A bar chart read row by row: a label (a day), its track and its figure. This is the ONE producer of that shape.
+ * The label and the figure sit in cells of their own whose width follows the text size; the track takes what is left,
+ * so at the largest text the track gives way and the words never overlap it. The track fills to `value` of `max`.
+ * @param {{ rows: { key: string, label: string, value: number, valueText: string, accessibilityLabel?: string }[], max: number }} props
+ */
+export function BarRows({ rows, max }) {
+  const { fontScale } = useWindowDimensions();
+  const labelW = barCellWidth(rows.map((r) => r.label), 'detail', fontScale);
+  const valueW = barCellWidth(rows.map((r) => r.valueText), 'detail', fontScale);
+  return (
+    <View testID="bar-rows">
+      {rows.map((r) => (
+        <View key={r.key} style={styles.barRow} accessible accessibilityLabel={r.accessibilityLabel || `${r.label}, ${r.valueText}`}>
+          <View style={{ width: labelW }} testID="bar-label-cell"><T role="detail" tone="muted">{r.label}</T></View>
+          <View style={styles.barTrack} testID="bar-track">
+            <View style={[styles.fill, { width: `${max > 0 ? Math.min(100, Math.max(0, Math.round((r.value / max) * 100))) : 0}%` }]} />
+          </View>
+          <View style={{ width: valueW }} testID="bar-value-cell"><T role="detail" style={styles.barValue}>{r.valueText}</T></View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Ink dot for a tab or segment with something new and no count to show. */
 export function Dot() {
   return <View style={styles.dot} accessibilityElementsHidden importantForAccessibility="no" />;
@@ -115,6 +158,9 @@ export function Dot() {
 const styles = StyleSheet.create({
   segments: { flexDirection: 'row', gap: 5, marginTop: 8 },
   segment: { flex: 1, height: 6, borderRadius: 3 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
+  barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden' },
+  barValue: { textAlign: 'right', fontVariant: ['tabular-nums'] },
   macro: { marginTop: 11 },
   macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   macroLabel: { flexShrink: 1 },

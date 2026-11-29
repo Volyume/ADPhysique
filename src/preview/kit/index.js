@@ -3,7 +3,7 @@ export { default as Icon, ICON_NAMES } from './Icon';
 export { default as T } from './Type';
 export { PrimaryButton, SecondaryButton, TextAction, TextLink } from './Buttons';
 export { Page, ScreenHeader, CommunityEntry, Eyebrow, SectionHead, Panel, RowLink, Divider } from './Layout';
-export { Ring, SegmentBar, MacroBar, CountBadge, Dot, StatusMark } from './Indicators';
+export { Ring, SegmentBar, MacroBar, BarRows, barCellWidth, CountBadge, Dot, StatusMark } from './Indicators';
 export { NutritionSummary, MealRow } from './Nutrition';
 export { TabBar, TABS } from './TabBar';
 export { Sheet, SheetSurface, SheetChoice } from './Sheet';

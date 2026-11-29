@@ -157,7 +157,11 @@ const SCREENS = {
       { t: 'range', options: ['This week', '2 weeks', '4 weeks'], value: 'This week', top: 2 },
       // The window note the live screen prints for "This week" (VolumeHeatmapScreen.js:628-629).
       { t: 'detail', text: 'Sets logged since Monday', top: 0 },
-      { t: 'volumeRows', rows: D.MUSCLES.map((m) => ({ name: m.name, sets: m.sets, bar: W.volumeBarFor(m.name, m.sets) })), top: 8 },
+      // The one legend for the figure, then the rows under their band headings with counts (item 54).
+      { t: 'volumeLegend', top: 12 },
+      { t: 'volumeGroups', groups: W.VOLUME_GROUPS, top: 14 },
+      // The note under the list (VolumeHeatmapScreen.js:803-805).
+      { t: 'detail', text: 'A muscle you picked as a focus in your plan is read against the higher range.', top: 4 },
     ],
   }),
   WorkoutHistory: () => ({

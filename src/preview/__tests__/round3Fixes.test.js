@@ -5,7 +5,7 @@
  *   42  the logger's "Last" figure keeps one line at 2.0x text (the one set-row producer, not per frame)
  *   43  "Show full name" shows only under a name that is actually cut (the one ClampedName producer)
  *   44  the unit is written "lb", lower case like "kg", everywhere the preview writes it
- *   45  the Body metrics chart keeps its width at 2.0x: no label gutter, the labels sit inside the plot
+ *   45  the Body metrics chart keeps its width at 2.0x (replaced by round 3b item 57: the labels sit in a gutter, never inside the plot)
  */
 jest.mock('react-native-svg', () => require('./svgMock'));
 
@@ -129,27 +129,26 @@ describe('item 44: the unit is "lb", lower case like "kg"', () => {
   });
 });
 
-describe('item 45: Body metrics keeps the chart width at 2.0x text', () => {
+// Item 45 (round 3) put the labels INSIDE the plot at 2.0x so the line kept its width. Round 3b item 57 (LOC-793, the CEO's
+// ruling on LOC-792) replaced that: a label never sits where the line can cross it, so the scale is a gutter of its own at
+// every size, as the live chart's is (BodyMetricsScreen.js:1316-1319). Item 45's own aim, a plot that keeps its width, is
+// held below: the gutter is only as wide as the longest label needs, so the plot keeps most of the chart at 2.0x.
+describe('item 45 (as replaced by item 57): Body metrics keeps the chart width at 2.0x text, with the labels in a gutter', () => {
   const chart = (scale) => withWindow(360, scale, () => render(<LineChart points={W.TREND_SERIES} xLabels={['a', 'b']} unit="kg" />));
-  test('at 2.0x there is no label gutter beside the plot, and the labels sit inside it', () => {
+  test('at 2.0x the scale is a column of its own beside the plot, not an overlay on it', () => {
     const r = chart(2);
     const scales = byTestId(r, 'chart-y-scale');
     expect(scales).toHaveLength(1);
-    const outer = hostParent(scales[0]);
-    // The scale is a child of the plot's own box (the one the line is drawn in), not a column of its own.
-    expect(hostChildren(outer).some((c) => c.props.testID !== 'chart-y-scale')).toBe(true);
-    expect(flat(scales[0]).position).toBe('absolute');
-    expect(flat(scales[0]).width).toBeUndefined();
-    // The overlay spans the plot, so a label is never squeezed to an ellipsis ("92...").
-    expect([flat(scales[0]).left, flat(scales[0]).right]).toEqual([0, 0]);
+    expect(flat(scales[0]).position).not.toBe('absolute');
+    expect(flat(scales[0]).width).toBeGreaterThan(0);
+    expect(byTestId(r, 'chart-plot')).toHaveLength(1);
+    expect(hostParent(scales[0])).toBe(hostParent(byTestId(r, 'chart-plot')[0]));
   });
-  test('at 2.0x fewer labels are drawn than at 1.0x, and every one is a tick of the same scale', () => {
+  test('at 2.0x the plot keeps more than half the chart width, and every tick of 1.0x is still labelled', () => {
     const label = (r) => byTestId(r, 'chart-y-scale')[0].findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
-    const at1 = label(chart(1));
-    const at2 = label(chart(2));
-    expect(at2.length).toBeLessThan(at1.length);
-    expect(at2.length).toBeGreaterThan(0);
-    for (const t of at2) expect(at1).toContain(t);
+    expect(label(chart(2))).toEqual(label(chart(1)));
+    const chartWidth = 360 - 2 * 16 - 16; // page sides at 360, the chart's own padding
+    expect(flat(byTestId(chart(2), 'chart-y-scale')[0]).width).toBeLessThan(chartWidth / 2);
   });
   test('at 1.0x the scale keeps its own column (unchanged)', () => {
     const scale = byTestId(chart(1), 'chart-y-scale')[0];

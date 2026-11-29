@@ -67,7 +67,7 @@ export const journeys = [
     id: 'food-logging',
     title: 'Food logging',
     steps: [
-      { frame: 'nutrition-diary-empty', caption: 'An empty day. The summary shows the targets and "Nothing logged yet". Log food opens the search.', tap: { label: 'Log food' } },
+      { frame: 'nutrition-diary-empty', caption: 'Today, before anything is logged. The summary shows the targets and "Nothing logged yet". Log food opens the search.', tap: { label: 'Log food' } },
       { frame: 'nutrition-search-default', caption: 'The search opens on Recent foods, each with its source. Tap a food.', tap: { label: 'Chicken breast fillet (cooked)', local: true } },
       { frame: 'nutrition-search-portion', caption: 'The amount and meal step. Change the amount and the figures follow. Add it to the meal.', tap: { label: 'Add to Meal 2' } },
       { frame: 'nutrition-diary-added', caption: 'Back on the Diary. Only Meal 2 holds the chicken, and the summary is one compact line: the day\'s target less that food, with the remaining protein, carbs and fat as numbers.' },

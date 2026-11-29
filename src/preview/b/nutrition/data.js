@@ -26,7 +26,7 @@ export const EMPTY_MEAL_TITLES = ['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4'];
 // none; DiaryScreen.js:849-850 withholds it under calm mode and an open ED flag. It sits last on the page
 // (DiaryScreen.js, D231: "ONE offer at a time, below the tools"). `todayLogged` adds today to the persona's days.
 export const OFFER_RULE = Object.freeze({ windowDays: 7, minMissingDays: 2 });
-export const daysLoggedWith = (todayLogged) => W.DAYS_LOGGED_OF_7 + (todayLogged ? 1 : 0);
+export const daysLoggedWith = (todayLogged) => W.FOOD_DAYS_BEFORE_TODAY + (todayLogged ? 1 : 0);
 export const mealReminderOfferEligible = (daysLogged) => daysLogged >= 1 && OFFER_RULE.windowDays - daysLogged >= OFFER_RULE.minMissingDays;
 
 // DiaryScreen: Water row and tools.

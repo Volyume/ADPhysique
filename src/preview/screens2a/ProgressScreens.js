@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Svg, { Polyline, Circle, Line } from 'react-native-svg';
-import { T, pv, Ring, Icon, Panel, RowLink, PrimaryButton, joinSep } from '../kit';
+import { T, pv, Ring, Icon, Panel, RowLink, PrimaryButton, joinSep, barCellWidth } from '../kit';
 import { Screen, Blocks } from './parts';
 import * as D from './data';
 import * as W from '../sampleWorld';
@@ -36,9 +36,18 @@ export function axisTicks(min, max) {
  * Line chart drawn from tokens: ink line, amber marker on the latest point, a y scale in `unit` and dates (or
  * session names) under the first and last point, as the live trend chart has (BodyMetricsScreen.js:1286-1350).
  * Without the labels the line reads as decoration (LOC-768 item 20). Points are plain sample values.
- * @param {{ points?: number[], height?: number, unit?: string, xLabels?: [string, string] }} props
+ *
+ * The y labels sit in a gutter to the left of the plot, at every text size, as the live chart's do
+ * (VolyumeChart `yAxisWidth={chart.gutter}`, BodyMetricsScreen.js:1316-1319, the gutter sized to its longest label by
+ * `axisGutterWidth`, src/lib/bodyMetricsDisplay.js:317-321). A label is never drawn over the plot, so the line cannot
+ * run through one (LOC-768 round 3b, item 57; round 3's labels-inside-the-plot at large text was the cause). The gutter
+ * is as wide as the longest label needs at the text size (`barCellWidth`) and the plot takes the rest.
+ *
+ * `domain` fixes the axis (a chart that starts at zero), `ticks` names the labelled values and `target` draws a faint
+ * flat rule, as the live calorie and protein charts do (FoodInsightsScreen.js:487-512, 612-640).
+ * @param {{ points?: number[], height?: number, unit?: string, xLabels?: [string, string], domain?: { min: number, max: number }, ticks?: number[], target?: number, summaryLabel?: string, formatTick?: (n: number) => string }} props
  */
-export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 120, unit = 'kg', xLabels }) {
+export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 120, unit = 'kg', xLabels, domain, ticks: fixedTicks, target, summaryLabel, formatTick }) {
   const { fontScale } = useWindowDimensions();
   // The scale's labels grow with the text, so the chart grows too and five of them never overlap.
   const height = Math.round(baseHeight * Math.min(Math.max(fontScale, 1), 1.6));
@@ -46,39 +55,32 @@ export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 
   const lo = Math.min(...points);
   const hi = Math.max(...points);
   const pad = Math.max(0.1, (hi - lo) * 0.15);
-  const min = lo - pad;
-  const max = hi + pad;
-  const yAt = (v) => height - 8 - ((v - min) / (max - min)) * (height - 16);
+  const min = domain ? domain.min : lo - pad;
+  const max = domain ? domain.max : hi + pad;
+  // The plot's top and bottom margins hold half a label, so the highest and lowest labels sit level with their rules.
+  const labelHeight = Math.round(pv.text.detailSmall.lineHeight * Math.min(Math.max(fontScale, 1), pv.text.detailSmall.cap));
+  const m = Math.max(8, Math.ceil(labelHeight / 2));
+  const yAt = (v) => height - m - ((v - min) / (max - min)) * (height - 2 * m);
   const xy = points.map((p, i) => [8 + (i * (w - 16)) / (points.length - 1), yAt(p)]);
   const last = xy[xy.length - 1];
-  const allTicks = axisTicks(min, max);
-  // At large text the scale's labels would take half the chart's width and squeeze the line (item 45): the
-  // plot keeps the full width, two labels (the lowest and highest tick) sit inside it, and the gridlines stay.
-  const large = fontScale >= 1.3;
-  const labelled = large && allTicks.length > 2 ? [allTicks[0], allTicks[allTicks.length - 1]] : allTicks;
-  const ticks = allTicks;
-  const gutter = large ? 0 : Math.round(60 * Math.min(Math.max(fontScale, 1), 2));
-  const labelHeight = Math.round(12 * 1.45 * Math.min(Math.max(fontScale, 1), 2));
-  const summary = xLabels ? `Trend chart, ${points.length} points from ${xLabels[0]} to ${xLabels[1]}, latest ${points[points.length - 1]} ${unit}` : `Trend chart, latest ${points[points.length - 1]} ${unit}`;
+  const ticks = fixedTicks || axisTicks(min, max);
+  const tickText = (t) => `${formatTick ? formatTick(t) : t}${unit ? ` ${unit}` : ''}`;
+  const gutter = barCellWidth(ticks.map(tickText), 'detailSmall', fontScale) + 8;
+  const labelTop = (t) => Math.min(Math.max(yAt(t) - labelHeight / 2, 0), height - labelHeight);
+  const summary = summaryLabel || (xLabels ? `Trend chart, ${points.length} points from ${xLabels[0]} to ${xLabels[1]}, latest ${points[points.length - 1]} ${unit}` : `Trend chart, latest ${points[points.length - 1]} ${unit}`);
   return (
     <View accessibilityLabel={summary} accessible testID="trend-chart" style={{ marginTop: 8, backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: 8 }}>
       <View style={{ flexDirection: 'row' }}>
-        {large ? null : (
-          <View style={{ width: gutter, height }} testID="chart-y-scale">
-            {labelled.map((t) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', right: 6, top: yAt(t) - 9 }}>{`${t} ${unit}`}</T>)}
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
+        <View style={{ width: gutter, height }} testID="chart-y-scale">
+          {ticks.map((t) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', right: 6, top: labelTop(t) }}>{tickText(t)}</T>)}
+        </View>
+        <View style={{ flex: 1 }} testID="chart-plot">
           <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none">
             {ticks.map((t) => <Line key={t} x1={0} x2={w} y1={yAt(t)} y2={yAt(t)} stroke={pv.color.line} strokeWidth={1} />)}
+            {target != null ? <Line x1={0} x2={w} y1={yAt(target)} y2={yAt(target)} stroke={pv.color.outlineQuiet} strokeWidth={1.5} /> : null}
             <Polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke={pv.color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             <Circle cx={last[0]} cy={last[1]} r={4.5} fill={pv.color.amber} stroke={pv.color.ink} strokeWidth={1.5} />
           </Svg>
-          {large ? (
-            <View testID="chart-y-scale" pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-              {labelled.map((t, i) => <T key={t} role="detailSmall" tone="muted" numberOfLines={1} style={{ position: 'absolute', left: 6, top: i === 0 ? yAt(t) - labelHeight - 2 : yAt(t) + 2 }}>{`${t} ${unit}`}</T>)}
-            </View>
-          ) : null}
         </View>
       </View>
       {xLabels ? (
