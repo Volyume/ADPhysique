@@ -31,6 +31,7 @@ import { groupRowLine, countLine } from '../b/community/data';
 import { mealReminderOfferEligible, OFFER_RULE } from '../b/nutrition/data';
 import { STATUS, REVIEW, DECISION, CHECKIN } from '../b/coach/data';
 import { ALERTS, deviceOnlyMediaWarning } from '../b/settings/alerts';
+import { plain } from './plainText';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -49,7 +50,7 @@ const treeOf = (id) => {
   return CACHE.get(id);
 };
 const textOf = (id) => treeOf(id).root.findAll((n) => typeof n.type === 'string' && n.type === 'Text')
-  .map((n) => [].concat(n.props.children).join('')).join(' | ');
+  .map((n) => plain([].concat(n.props.children).join(''))).join(' | ');
 const labels = (id) => treeOf(id).root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.type === 'string').map((n) => n.props.accessibilityLabel);
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 

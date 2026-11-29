@@ -14,9 +14,10 @@ import { create, act } from 'react-test-renderer';
 import { frames, journeys, routes } from '../b';
 import { ROWS_2B, JOURNEYS_2B } from '../b/coverage';
 import { FrameShell, stubNavigation } from '../b/frameKit';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
-const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
+const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => plain([].concat(n.props.children).join(''))).join(' | ');
 const byLabel = (r, label) => r.root.findAll((n) => n.props && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function');
 const rowIds = ROWS_2B.map((r) => r.id);
 

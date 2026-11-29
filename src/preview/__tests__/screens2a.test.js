@@ -16,9 +16,10 @@ import { ProgressHome, BodyMetrics } from '../screens2a/ProgressScreens';
 import TodayScreen from '../screens2a/TodayScreens';
 import SCREENS from '../screens2a/specs';
 import { screens2a } from '../screens2a';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
-const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
+const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => plain([].concat(n.props.children).join(''))).join(' | ');
 const byLabel = (r, label) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label);
 
 describe('frames', () => {

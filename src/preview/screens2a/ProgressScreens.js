@@ -9,7 +9,7 @@
  */
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import Svg, { Polyline, Circle, Line } from 'react-native-svg';
+import Svg, { Polyline, Line } from 'react-native-svg';
 import { T, pv, Ring, Icon, Panel, RowLink, PrimaryButton, joinSep, barCellWidth } from '../kit';
 import { Screen, Blocks } from './parts';
 import * as D from './data';
@@ -47,6 +47,14 @@ export function axisTicks(min, max) {
  * flat rule, as the live calorie and protein charts do (FoodInsightsScreen.js:487-512, 612-640).
  * @param {{ points?: number[], height?: number, unit?: string, xLabels?: [string, string], domain?: { min: number, max: number }, ticks?: number[], target?: number, summaryLabel?: string, formatTick?: (n: number) => string }} props
  */
+/**
+ * The live charts draw a dot on every point when a series has six or fewer (FoodInsightsScreen.js:501 and :622,
+ * `showDots={...Line.length <= 6}`, dotRadius 3, filled in the line's colour) and none otherwise; they mark no "latest"
+ * point (components/VolyumeChart.js:452 draws the dots, and only the scrubbed point is ever emphasised).
+ */
+export const CHART_DOT_MAX_POINTS = 6;
+export const CHART_DOT_RADIUS = 3;
+
 export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 120, unit = 'kg', xLabels, domain, ticks: fixedTicks, target, summaryLabel, formatTick }) {
   const { fontScale } = useWindowDimensions();
   // The scale's labels grow with the text, so the chart grows too and five of them never overlap.
@@ -62,7 +70,7 @@ export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 
   const m = Math.max(8, Math.ceil(labelHeight / 2));
   const yAt = (v) => height - m - ((v - min) / (max - min)) * (height - 2 * m);
   const xy = points.map((p, i) => [8 + (i * (w - 16)) / (points.length - 1), yAt(p)]);
-  const last = xy[xy.length - 1];
+  const showDots = points.length <= CHART_DOT_MAX_POINTS;
   const ticks = fixedTicks || axisTicks(min, max);
   const tickText = (t) => `${formatTick ? formatTick(t) : t}${unit ? ` ${unit}` : ''}`;
   const gutter = barCellWidth(ticks.map(tickText), 'detailSmall', fontScale) + 8;
@@ -79,8 +87,15 @@ export function LineChart({ points = W.INCLINE.e1rmSeries, height: baseHeight = 
             {ticks.map((t) => <Line key={t} x1={0} x2={w} y1={yAt(t)} y2={yAt(t)} stroke={pv.color.line} strokeWidth={1} />)}
             {target != null ? <Line x1={0} x2={w} y1={yAt(target)} y2={yAt(target)} stroke={pv.color.outlineQuiet} strokeWidth={1.5} /> : null}
             <Polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke={pv.color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-            <Circle cx={last[0]} cy={last[1]} r={4.5} fill={pv.color.amber} stroke={pv.color.ink} strokeWidth={1.5} />
           </Svg>
+          {/* Dots are drawn over the plot, not in it: the plot is stretched to its width, which would squash a circle into an ellipse. */}
+          {showDots ? xy.map(([x, y], i) => (
+            <View
+              key={i}
+              testID="chart-dot"
+              style={{ position: 'absolute', left: `${(x / w) * 100}%`, top: y - CHART_DOT_RADIUS, width: CHART_DOT_RADIUS * 2, height: CHART_DOT_RADIUS * 2, marginLeft: -CHART_DOT_RADIUS, borderRadius: CHART_DOT_RADIUS, backgroundColor: pv.color.ink }}
+            />
+          )) : null}
         </View>
       </View>
       {xLabels ? (

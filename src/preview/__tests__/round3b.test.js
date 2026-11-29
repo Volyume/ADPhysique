@@ -22,6 +22,7 @@ import { frames as FRAMES_2B } from '../b';
 import { FrameShell } from '../b/frameKit';
 import * as W from '../sampleWorld';
 import { pv } from '../kit';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
 const withWindow = (width, fontScale, fn) => {
@@ -32,7 +33,7 @@ const withWindow = (width, fontScale, fn) => {
 const deepFlat = (st) => (Array.isArray(st) ? st.reduce((a, x) => ({ ...a, ...deepFlat(x) }), {}) : st && typeof st === 'object' ? st : {});
 const flat = (n) => deepFlat(n.props.style);
 const hosts = (r) => r.root.findAll((n) => typeof n.type === 'string');
-const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => [].concat(n.props.children).flat(3).join(''));
+const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => plain([].concat(n.props.children).flat(3).join('')));
 const joined = (r) => texts(r).join(' | ');
 const byTestId = (r, id) => hosts(r).filter((n) => n.props.testID === id);
 const frame = (id) => FRAMES.find((f) => f.id === id);

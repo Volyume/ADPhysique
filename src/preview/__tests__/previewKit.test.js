@@ -10,6 +10,7 @@
 jest.mock('react-native-svg', () => require('./svgMock'));
 
 import { create, act } from 'react-test-renderer';
+import { plain } from './plainText';
 import { PrimaryButton, SecondaryButton, TabBar, CommunityEntry, NutritionSummary, MealRow, ClampedName, distinguisher, MacroBar, CountBadge, SegmentedSwitch, ScreenHeader, SkeletonPage, OfflineNotice, formatLoad, formatCount, Ring } from '../kit';
 
 function render(el) {
@@ -17,7 +18,7 @@ function render(el) {
   act(() => { r = create(el); });
   return r;
 }
-const texts = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
+const texts = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => plain([].concat(n.props.children).join('')));
 const allText = (r) => texts(r).join(' | ');
 const byRole = (r, role) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === role);
 

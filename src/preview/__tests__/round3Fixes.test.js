@@ -18,6 +18,7 @@ import { Units } from '../b/settings/Display';
 import { LineChart } from '../screens2a/ProgressScreens';
 import { ClampedName, formatLoad, formatSet, nameIsCut, estimateNameLines } from '../kit';
 import * as W from '../sampleWorld';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
 /** Run `fn` with the phone's window at `width` and the system text size at `fontScale`. */
@@ -29,7 +30,7 @@ const withWindow = (width, fontScale, fn) => {
 const deepFlat = (st) => (Array.isArray(st) ? st.reduce((a, x) => ({ ...a, ...deepFlat(x) }), {}) : st && typeof st === 'object' ? st : {});
 const flat = (n) => deepFlat(n.props.style);
 const hosts = (r) => r.root.findAll((n) => typeof n.type === 'string');
-const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => [].concat(n.props.children).flat(3).join(''));
+const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => plain([].concat(n.props.children).flat(3).join('')));
 const joined = (r) => texts(r).join(' | ');
 const byTestId = (r, id) => hosts(r).filter((n) => n.props.testID === id);
 const frame = (id) => FRAMES.find((f) => f.id === id);
@@ -47,7 +48,7 @@ describe('item 42: the logger "Last" figure stays on one line at 2.0x text', () 
       const line = hostParent(last);
       // The figure's own line holds no editable field: it cannot be squeezed to a third of a row.
       expect(hostChildren(line).filter((c) => c.props.testID === 'field' || c.props.testID === 'field-focused')).toHaveLength(0);
-      expect([].concat(last.props.children).join('')).toMatch(/^\d+(\.\d+)? kg × \d+$/);
+      expect([].concat(last.props.children).join('')).toMatch(/^\d+(\.\d+)? kg × \d+$/);
       expect(flat(last).flex).toBeUndefined();
     }
     expect(texts(r)).toContain(LAST);

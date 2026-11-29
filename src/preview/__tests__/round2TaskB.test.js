@@ -32,6 +32,7 @@ import { ProgressHome, BodyMetrics, axisTicks } from '../screens2a/ProgressScree
 import { ClampedName, RowLink, TextAction } from '../kit';
 import * as D from '../screens2a/data';
 import * as W from '../sampleWorld';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
 const withScale = (fontScale, fn) => {
@@ -49,7 +50,7 @@ const deepFlat = (st) => (Array.isArray(st) ? st.reduce((a, x) => ({ ...a, ...de
 const flat = (n) => deepFlat(n.props.style);
 const hosts = (r) => r.root.findAll((n) => typeof n.type === 'string');
 /** Visible text, one entry per Text, in document order. */
-const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => [].concat(n.props.children).flat(3).join(''));
+const texts = (r) => hosts(r).filter((n) => n.type === 'Text').map((n) => plain([].concat(n.props.children).flat(3).join('')));
 const joined = (r) => texts(r).join(' | ');
 const byLabel = (r, label) => hosts(r).filter((n) => n.props.accessibilityLabel === label);
 const byTestId = (r, id) => hosts(r).filter((n) => n.props.testID === id);
@@ -399,7 +400,7 @@ describe('item 20: the trend chart has dates and a scale', () => {
     const scale = byTestId(r, 'chart-y-scale')[0];
     const labels = scale.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
     expect(labels.length).toBeGreaterThanOrEqual(2);
-    labels.forEach((l) => expect(l).toMatch(/^\d+(\.\d+)? kg$/));
+    labels.forEach((l) => expect(l).toMatch(/^\d+(\.\d+)? kg$/));
     const dates = byTestId(r, 'chart-x-dates')[0].findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
     expect(dates).toEqual([W.shortAt(1 - W.TREND_SERIES.length), W.shortAt(0)]);
   });

@@ -27,6 +27,7 @@ import { frames as frames2b } from '../b';
 import { FrameShell as FrameShellB } from '../b/frameKit';
 import pv from '../kit/tokens';
 import * as W from '../sampleWorld';
+import { plain } from './plainText';
 import {
   formatSet, formatSigned, formatDate, formatDateRange, formatRange, joinSep, formatNegative, SEP, DASH, MINUS,
 } from '../kit/format';
@@ -42,7 +43,7 @@ function collect(node, out = []) {
   if (typeof props.accessibilityHint === 'string') out.push(props.accessibilityHint);
   if (node.type === 'Text') {
     const flat = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(flat).join('') : (n.children || []).map(flat).join(''));
-    out.push(flat(node.children));
+    out.push(plain(flat(node.children)));
     return out;
   }
   collect(node.children, out);

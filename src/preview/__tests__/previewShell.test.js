@@ -19,10 +19,11 @@ import PlaceholderScreen from '../PlaceholderScreen';
 import KitGallery from '../KitGallery';
 import { screensA } from '../screensA';
 import { screensB } from '../screensB';
+import { plain } from './plainText';
 
 const render = (el) => { let r; act(() => { r = create(el); }); return r; };
 const byLabel = (r, label) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label);
-const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
+const textOf = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => plain([].concat(n.props.children).join(''))).join(' | ');
 
 describe('registry', () => {
   test('five tab names in the owner-chosen order; only those names are registered as tab roots, and the kit gallery is on the stack', () => {
