@@ -1,7 +1,8 @@
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, radius, spacing, type } from '../styles/theme';
+import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
 
 // Equal-width segmented control: a bordered track with pill segments, the
 // selected one filled amber. Shared by the onboarding wizard and the coached
@@ -22,6 +23,37 @@ export default function SegmentedControl({ options, value, onChange, accessibili
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  if (t.redesign) {
+    // LOC-742 Step 2 (review item 49; kit SegmentedSwitch): the selected
+    // segment is ink at weight 600 with a 3 px amber underline, the others
+    // muted at weight 500, so the selected state is visible without colour
+    // and the control is plainly not the block-progress bar. Segments share
+    // the row (equal width, or content-sized when `equalWidth` is false), keep
+    // a 48/44 dp hit area, and their labels stop growing at the 1.15x chrome
+    // cap so four never collide at 2.0x. A label wider than its segment wraps.
+    return (
+      <View style={[styles.designRow, error ? { borderBottomColor: t.colors.error } : { borderBottomColor: t.colors.borderSubtle }]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+        {options.map((opt) => {
+          const active = opt.value === value;
+          const r = designRole(active ? 'switchLabelActive' : 'switchLabel', active ? t.colors.textPrimary : t.colors.textMuted);
+          return (
+            <TouchableOpacity
+              key={String(opt.value)}
+              style={equalWidth ? styles.designSegment : styles.designSegmentFit}
+              onPress={() => onChange(opt.value)}
+              activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={opt.label}
+            >
+              <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, styles.designText]}>{opt.label}</Text>
+              {active ? <View testID="segment-underline" style={[styles.designUnderline, { backgroundColor: t.colors.marker }]} /> : null}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View style={[styles.row, live.row, error ? { borderColor: t.colors.error } : null]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((opt) => {
@@ -64,6 +96,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md,
     alignItems: 'center', borderRadius: radius.sm - 2,
   },
+  designRow: { flexDirection: 'row', borderBottomWidth: 1, gap: 3 },
+  designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  designText: { textAlign: 'center' },
+  designUnderline: { position: 'absolute', bottom: 0, height: 3, width: '60%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   segmentActive: { backgroundColor: colors.primaryFill },
   segmentText: { ...type.label, color: colors.textMuted },
   segmentTextActive: { color: colors.onPrimary },

@@ -1,0 +1,114 @@
+/**
+ * The shared number and date formatter (LOC-742 Step 2; review items 5, 51, 60,
+ * 61 and 63 of the design review at tag loc742-review). One table of every
+ * pattern those items name, so a screen that formats through
+ * src/lib/displayFormat.js cannot drift to "x", "Sept", " - ", "1625" or
+ * "228g". Display only: stored values are untouched.
+ */
+import {
+  SEP, DASH, MINUS, formatLoad, formatGrams, formatCount, formatSet, joinSep, formatRange,
+  formatDateRange, formatSigned, formatNegative, formatDate, joinFigureUnit, breakAtDots,
+  shapeInline, splitDisplayFigure,
+} from '../displayFormat';
+import { NBSP } from '../format';
+
+describe('displayFormat: the one writing style (items 5, 51, 63)', () => {
+  test.each([
+    ['a set uses the multiplication sign', formatSet(34, 8), '34 kg × 8'],
+    ['a set in pounds', formatSet(34, 8, 'lbs'), '75 lb × 8'],
+    ['a load', formatLoad(180), '180 kg'],
+    ['a load drops a trailing zero', formatLoad(82.5), '82.5 kg'],
+    ['a rep range uses the en dash', formatRange(8, 10), '8–10'],
+    ['a decimal range', formatRange('2.2', '3.0'), '2.2–3.0'],
+    ['a date range uses the en dash with spaces', formatDateRange('Mon 16 Nov', 'Sun 22 Nov'), 'Mon 16 Nov – Sun 22 Nov'],
+    ['a line joins its parts with the middle dot', joinSep('Week 3 of 8', 'Upper body', null, false, ''), 'Week 3 of 8 · Upper body'],
+    ['a positive change', formatSigned(0.2), '+0.2'],
+    ['a negative change uses the true minus', formatSigned(-0.4), '−0.4'],
+    ['zero has no sign', formatSigned(0), '0.0'],
+    ['a negative that rounds to zero has no sign', formatSigned(-0.04), '0.0'],
+    ['a negative whole number', formatNegative(-28), '−28'],
+    ['thousands separators', formatCount(1625), '1,625'],
+    ['thousands separators on a larger figure', formatCount(17192), '17,192'],
+    ['a figure under a thousand', formatCount(228), '228'],
+    ['a count rounds', formatCount(1991.6), '1,992'],
+    ['grams are spaced', formatGrams(228), '228 g'],
+    ['grams accept a signed figure', formatGrams(formatSigned(-28, 0)), '−28 g'],
+  ])('%s', (_name, actual, expected) => {
+    expect(actual).toBe(expected);
+  });
+
+  test('the separators are the named constants', () => {
+    expect(SEP).toBe(' · ');
+    expect(DASH).toBe('–');
+    expect(MINUS).toBe('−');
+  });
+
+  test('missing values are empty text, never "NaN" or "undefined"', () => {
+    expect(formatLoad(null)).toBe('');
+    expect(formatGrams(undefined)).toBe('');
+    expect(formatGrams(Number.NaN)).toBe('');
+    expect(formatCount(null)).toBe('');
+    expect(formatSigned(Number.NaN)).toBe('');
+  });
+});
+
+describe('displayFormat: dates (item 5)', () => {
+  // A phone's own day: a local date, as the app's local-day rule reads it.
+  const d = new Date(2026, 8, 24, 12); // Thu 24 Sep 2026
+  test.each([
+    ['day', 'Thu 24 Sep'],
+    ['header', 'Thu, 24 Sep'],
+    ['short', '24 Sep'],
+    ['weekday', 'Thursday'],
+    ['long', '24 September 2026'],
+    ['longDay', 'Thursday 24 Sep'],
+    ['month', 'September'],
+    ['short-year', '24 Sep 2026'],
+  ])('style %s', (style, expected) => {
+    expect(formatDate(d, style)).toBe(expected);
+  });
+  test('September is "Sep", never "Sept", in every short style', () => {
+    for (const style of ['day', 'header', 'short', 'longDay', 'short-year']) {
+      expect(formatDate(d, style)).not.toMatch(/Sept\b/);
+    }
+  });
+  test('the default style is the day style', () => {
+    expect(formatDate(d)).toBe('Thu 24 Sep');
+  });
+});
+
+describe('displayFormat: a figure kept with its unit (items 60 and 61)', () => {
+  test('inline text joins the pair with a no-break space', () => {
+    expect(joinFigureUnit('92.4 kg')).toBe(`92.4${NBSP}kg`);
+    expect(joinFigureUnit('1,992 kcal/day')).toBe(`1,992${NBSP}kcal/day`);
+    expect(joinFigureUnit('Protein 62 / 228 g')).toBe(`Protein 62 / 228${NBSP}g`);
+    expect(joinFigureUnit('8 reps · 3 sets')).toBe(`8${NBSP}reps · 3${NBSP}sets`);
+    expect(joinFigureUnit('70 %')).toBe(`70${NBSP}%`);
+  });
+  test('a word that only starts like a unit is left alone', () => {
+    expect(joinFigureUnit('30 grams')).toBe('30 grams');
+    expect(joinFigureUnit('5 gentle days')).toBe('5 gentle days');
+    expect(joinFigureUnit('3 gold stars')).toBe('3 gold stars');
+  });
+  test('non-text passes through', () => {
+    expect(joinFigureUnit(42)).toBe(42);
+    expect(joinFigureUnit(null)).toBe(null);
+  });
+  test('a web address gets break points beside its dots, nothing else is touched', () => {
+    expect(breakAtDots('beatingeatingdisorders.org.uk')).toBe('beatingeatingdisorders.​org.​uk');
+    expect(breakAtDots('Call on 1.5 times a week')).toBe('Call on 1.5 times a week');
+  });
+  test('shapeInline applies both rules', () => {
+    expect(shapeInline('92.4 kg at volyume.app')).toBe(`92.4${NBSP}kg at volyume.​app`);
+  });
+  test('a display figure splits into figure, unit and what follows', () => {
+    expect(splitDisplayFigure('1,992 kcal/day')).toEqual({ figure: '1,992', unit: 'kcal/day', rest: null });
+    expect(splitDisplayFigure('34 kg × 8')).toEqual({ figure: '34', unit: 'kg', rest: '× 8' });
+    expect(splitDisplayFigure('−28 g')).toEqual({ figure: '−28', unit: 'g', rest: null });
+  });
+  test('text that is not a figure with a unit does not split', () => {
+    expect(splitDisplayFigure('Week 3 of 8')).toBeNull();
+    expect(splitDisplayFigure('30 grams')).toBeNull();
+    expect(splitDisplayFigure(null)).toBeNull();
+  });
+});
