@@ -228,24 +228,35 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   await act(async () => { tree.unmount(); });
 }
 
+// Every screen mounted below is loaded here, once, at file scope, after the
+// hoisted jest.mock calls, not by the test that mounts it: a screen's first
+// require transforms and evaluates its whole import graph, which on a cold Jest
+// cache (17.8 s for PlanUpdateScreen) is charged to that test's limit and then
+// cascades into the tests after it (LOC-837).
+const WelcomeScreen = require('../WelcomeScreen').default;
+const PlanUpdateScreen = require('../PlanUpdateScreen').default;
+const ImportScreen = require('../ImportScreen').default;
+const GoalChangeSummaryScreen = require('../GoalChangeSummaryScreen').default;
+const MesocycleBuilderScreen = require('../MesocycleBuilderScreen').default;
+
 describe('CP-10 batch G lane 2: screen chrome flips live, no remount', () => {
   test('WelcomeScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../WelcomeScreen').default;
+    const Screen = WelcomeScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('PlanUpdateScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../PlanUpdateScreen').default;
+    const Screen = PlanUpdateScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('ImportScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../ImportScreen').default;
+    const Screen = ImportScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('GoalChangeSummaryScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../GoalChangeSummaryScreen').default;
+    const Screen = GoalChangeSummaryScreen;
     await expectSafeAreaFlips(Screen, {
       route: {
         params: {
@@ -258,7 +269,7 @@ describe('CP-10 batch G lane 2: screen chrome flips live, no remount', () => {
   });
 
   test('MesocycleBuilderScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../MesocycleBuilderScreen').default;
+    const Screen = MesocycleBuilderScreen;
     await expectSafeAreaFlips(Screen);
   });
 });

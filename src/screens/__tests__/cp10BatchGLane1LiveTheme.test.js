@@ -250,31 +250,42 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   await act(async () => { tree.unmount(); });
 }
 
+// Every screen mounted below is loaded here, once, at file scope, after the
+// hoisted jest.mock calls, not by the test that mounts it: a screen's first
+// require transforms and evaluates its whole import graph, which on a cold Jest
+// cache (8.3 s for CascadeGateScreen) is charged to that test's limit and then
+// cascades into the tests after it (LOC-837).
+const CascadeGateScreen = require('../CascadeGateScreen').default;
+const SubscriptionScreen = require('../SubscriptionScreen').default;
+const NutritionEducationScreen = require('../NutritionEducationScreen').default;
+const CoachHeldHistoryScreen = require('../CoachHeldHistoryScreen').default;
+const CoachingRemindersScreen = require('../CoachingRemindersScreen').default;
+
 describe('CP-10 batch G lane 1: screen chrome flips live, no remount', () => {
   test('CascadeGateScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     await expectSafeAreaFlips(Screen, {
       route: { params: { variant: 'day14' }, name: 'CascadeGate' },
     });
   });
 
   test('SubscriptionScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../SubscriptionScreen').default;
+    const Screen = SubscriptionScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('NutritionEducationScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../NutritionEducationScreen').default;
+    const Screen = NutritionEducationScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('CoachHeldHistoryScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../CoachHeldHistoryScreen').default;
+    const Screen = CoachHeldHistoryScreen;
     await expectSafeAreaFlips(Screen);
   });
 
   test('CoachingRemindersScreen: safe-area background flips dark -> light on the same instance', async () => {
-    const Screen = require('../CoachingRemindersScreen').default;
+    const Screen = CoachingRemindersScreen;
     await expectSafeAreaFlips(Screen);
   });
 });

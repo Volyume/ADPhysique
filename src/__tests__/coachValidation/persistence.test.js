@@ -223,16 +223,21 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
     jest.dontMock('@shopify/react-native-skia');
     jest.dontMock('../../lib/weeklyCoach');
     jest.dontMock('../../lib/database');
+    jest.dontMock('../../lib/coachApplySafety');
   }
 
   // Collection time, not a test: a throw here is a broken screen import, which
   // the test below would have reported just the same.
+  // __DEV__ is put back afterwards, and removeScreenMocks lifts every mock, so
+  // nothing from this preload is still in force when the next describe collects.
+  const devBeforePreload = global.__DEV__;
   jest.isolateModules(() => {
     global.__DEV__ = false;
     installScreenMocks();
     require('../../screens/CoachOutputScreen');
     removeScreenMocks();
   });
+  global.__DEV__ = devBeforePreload;
 
   test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
     jest.resetModules();

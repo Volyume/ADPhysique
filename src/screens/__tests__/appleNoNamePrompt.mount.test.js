@@ -319,6 +319,10 @@ const TestRenderer = require('react-test-renderer');
 
 const useAppStore = require('../../store/useAppStore').default;
 const { noteAppleCredential, clearAppleCredential } = require('../../lib/appleIdentity');
+// Loaded once here, after the hoisted jest.mock calls, not inside the test: the
+// first require of the screen took 33.8 s on a cold Jest cache and timed the
+// first test out (LOC-837).
+const ProOnboardingScreen = require('../ProOnboardingScreen').default;
 
 const RELAY = 'ab12cd34ef@privaterelay.appleid.com';
 
@@ -417,7 +421,7 @@ afterEach(() => {
 
 // ── The Pro route ───────────────────────────────────────────────────────────
 describe('ProOnboardingScreen (Pro onboarding)', () => {
-  const Screen = () => require('../ProOnboardingScreen').default;
+  const Screen = () => ProOnboardingScreen;
 
   test('CONTROL: a Google user still gets the name field', async () => {
     const tree = await mount(Screen(), { user: googleUser(), proOnboardingAccountCreated: true });

@@ -102,6 +102,14 @@ async function mount(Component, props = {}) {
   return renderer;
 }
 
+// Every screen mounted below is loaded here, once, at file scope, after the
+// hoisted jest.mock calls, not by the test that mounts it: a screen's first
+// require transforms and evaluates its whole import graph, which on a cold Jest
+// cache (7.8 s for CascadeGateScreen) is charged to that test's limit and then
+// cascades into the tests after it (LOC-837).
+const CascadeGateScreen = require('../screens/CascadeGateScreen').default;
+const SubscriptionScreen = require('../screens/SubscriptionScreen').default;
+
 describe('TierComparisonStrip', () => {
   test('renders with default props', async () => {
     const Strip = require('../components/TierComparisonStrip').default;
@@ -118,7 +126,7 @@ describe('TierComparisonStrip', () => {
 
 describe('CascadeGateScreen mount', () => {
   test('day21 variant (2-tier gate) renders without throwing', async () => {
-    const Screen = require('../screens/CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     const r = await mount(Screen, {
       navigation: noopNav,
       route: { params: { variant: 'day21', pricingWindow: 'open_beta' } },
@@ -127,7 +135,7 @@ describe('CascadeGateScreen mount', () => {
   });
 
   test('legacy day14 variant still renders (mapped to day21 surface)', async () => {
-    const Screen = require('../screens/CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     const r = await mount(Screen, {
       navigation: noopNav,
       route: { params: { variant: 'day14', pricingWindow: 'founders' } },
@@ -136,7 +144,7 @@ describe('CascadeGateScreen mount', () => {
   });
 
   test('upgrade variant (go-Pro from free) renders go-Pro copy, not winddown', async () => {
-    const Screen = require('../screens/CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     const r = await mount(Screen, {
       navigation: noopNav,
       route: { params: { variant: 'upgrade' } },
@@ -147,7 +155,7 @@ describe('CascadeGateScreen mount', () => {
   });
 
   test('payment_failure variant renders without throwing', async () => {
-    const Screen = require('../screens/CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     const r = await mount(Screen, {
       navigation: noopNav,
       route: { params: { variant: 'payment_failure' } },
@@ -156,7 +164,7 @@ describe('CascadeGateScreen mount', () => {
   });
 
   test('unknown variant renders the error fallback without throwing', async () => {
-    const Screen = require('../screens/CascadeGateScreen').default;
+    const Screen = CascadeGateScreen;
     const r = await mount(Screen, {
       navigation: noopNav,
       route: { params: { variant: 'made_up' } },
@@ -167,7 +175,7 @@ describe('CascadeGateScreen mount', () => {
 
 describe('SubscriptionScreen mount', () => {
   test('renders for a complete_trial_active user', async () => {
-    const Screen = require('../screens/SubscriptionScreen').default;
+    const Screen = SubscriptionScreen;
     const r = await mount(Screen, { navigation: noopNav });
     expect(r.toJSON()).toBeTruthy();
   });

@@ -38,8 +38,12 @@ describe('SettingsFaq wiring (CP-9/D16)', () => {
 });
 
 describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
-  test('renders above "Send feedback" and navigates to SettingsFaq', () => {
-    jest.resetModules();
+  // The mocks this mount needs. Installed twice: at collection time, inside an
+  // isolated registry, so the screen's import graph is transformed outside any
+  // test's limit (LOC-837: a cold Jest cache charges that load to the first test
+  // that requires it), and again in the test after jest.resetModules(), where
+  // the screen must be a fresh instance bound to these mocks.
+  function installAboutMocks() {
     jest.doMock('../../components/FeedbackSheet', () => ({
       useFeedback: () => ({ open: jest.fn() }),
     }));
@@ -73,6 +77,23 @@ describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
         useSettingsStyles: () => ({}),
       };
     });
+  }
+
+  function removeAboutMocks() {
+    jest.dontMock('../../components/FeedbackSheet');
+    jest.dontMock('../../hooks/useTheme');
+    jest.dontMock('../../components/SettingsPrimitives');
+  }
+
+  jest.isolateModules(() => {
+    installAboutMocks();
+    require('../SettingsAboutScreen');
+    removeAboutMocks();
+  });
+
+  test('renders above "Send feedback" and navigates to SettingsFaq', () => {
+    jest.resetModules();
+    installAboutMocks();
     // eslint-disable-next-line global-require
     const SettingsAboutScreen = require('../SettingsAboutScreen').default;
     const navigation = { navigate: jest.fn() };
