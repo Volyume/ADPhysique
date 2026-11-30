@@ -33,6 +33,20 @@
  * review is actually opened (CoachOutputScreen writes the marker). Amber,
  * not red: the theme defines no alarm-dot treatment, and amber matches the
  * calm coach-update treatment rather than reading as an alarm.
+ *
+ * D232 (LOC-742 Step 3), redesign flag on: the bar draws only the tabs
+ * navigation/shellTabs.js marks `inBar` (Today, Train, Nutrition, Progress,
+ * Coach), so the Community route stays registered but has no cell. The active
+ * tab is an amber marker over its icon and an ink label (amber is a marker,
+ * never text), with no sliding cushion; labels cap at the tab-and-numeral
+ * text size (fontScaleCaps.numeral, 1.15) so five labels fit at the largest
+ * system text; and the one dot (Coach: a new coaching update) shows only when
+ * there is something new, never at zero (suggestion S14). The active label is
+ * ink at weight 600 (the design's `tabActive` role, `tab` at 500 otherwise), so
+ * colour is never the only cue. While Community is
+ * the focused route nothing is highlighted. The Coach dot is the only dot on
+ * the bar; Community's new-activity dot moved to Today's people icon. The
+ * flag-off bar is unchanged.
  */
 import { useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
@@ -44,8 +58,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
 import ActiveSessionMiniBar from './ActiveSessionMiniBar';
-import { colors, radius, spacing, motion, type, fontScaleCaps } from '../styles/theme';
+import { colors, radius, spacing, motion, type, fontScaleCaps, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { REDESIGN_ENABLED } from '../lib/redesign';
+import { getShellTabs } from '../navigation/shellTabs';
 
 // Sits behind the ACTIVE ICON AND ITS LABEL as one soft cushion (founder
 // review 2026-07-03: a pill behind only the icon left the label hanging
@@ -64,6 +80,20 @@ const NARROW_CELL = 66;
 const PILL_H_INSET_NARROW = spacing.xxs;
 const PILL_HEIGHT = 46;
 const PILL_TOP = 2;
+// D232 marker: a short amber bar over the active tab's icon.
+const MARKER_WIDTH = 24;
+const MARKER_HEIGHT = 3;
+// Route names the redesign shell registers but does not draw.
+const HIDDEN_ROUTES = new Set(
+  getShellTabs(true).filter((tab) => !tab.inBar).map((tab) => tab.name),
+);
+
+// D232: the design's tab label roles, 500 at rest and 600 on the active tab
+// (redesignTokens.text.tab / tabActive, Inter 11, capped at 1.15x text).
+function designLabelStyle(active) {
+  const { fontFamily, fontSize, lineHeight } = active ? redesignTokens.text.tabActive : redesignTokens.text.tab;
+  return { fontFamily, fontSize, lineHeight };
+}
 
 // Per-icon micro-response: one settle-scale beat when the tab gains focus.
 function TabIcon({ focused, reduceMotion, children }) {
@@ -91,6 +121,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
     pill: { backgroundColor: t.colors.primaryBg },
     badgeDot: { backgroundColor: t.colors.primaryFill, borderColor: t.colors.surfaceElevated },
     label: { ...t.type.caption, fontFamily: t.type.label.fontFamily },
+    marker: { backgroundColor: t.colors.marker },
   };
   const insets = useSafeAreaInsets();
   const reduceMotion = useAppStore((s) => !!s.accessibility?.reduceMotion);
@@ -101,8 +132,16 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // `community.unseen` is true. A dot only, never a count.
   const hasUnseenCommunity = useAppStore((s) => !!s.community?.unseen);
 
+  // D232: the routes the bar draws, and where the focused one sits among them
+  // (-1 while a route the bar does not draw, Community, is focused).
+  const barRoutes = REDESIGN_ENABLED
+    ? state.routes.filter((r) => !HIDDEN_ROUTES.has(r.name))
+    : state.routes;
+  const focusedKey = state.routes[state.index]?.key;
+  const barIndex = barRoutes.findIndex((r) => r.key === focusedKey);
+
   const [barWidth, setBarWidth] = useState(0);
-  const tabWidth = state.routes.length > 0 ? barWidth / state.routes.length : 0;
+  const tabWidth = barRoutes.length > 0 ? barWidth / barRoutes.length : 0;
   // The cushion is the tab cell minus a small inset each side, so it wraps the
   // icon and the label together rather than just the icon.
   const pillInset = tabWidth > 0 && tabWidth < NARROW_CELL ? PILL_H_INSET_NARROW : PILL_H_INSET;
@@ -111,9 +150,9 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   const pillX = useSharedValue(0);
   useEffect(() => {
     if (!tabWidth) return;
-    const target = state.index * tabWidth + pillInset;
+    const target = Math.max(barIndex, 0) * tabWidth + pillInset;
     pillX.value = reduceMotion ? target : withSpring(target, motion.springs.settle);
-  }, [state.index, tabWidth, pillInset, reduceMotion, pillX]);
+  }, [barIndex, tabWidth, pillInset, reduceMotion, pillX]);
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.value }] }));
 
   // Session screen owns the full height: no tab bar, no mini-bar (you are
@@ -142,12 +181,12 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
         style={[styles.bar, live.bar, { minHeight: 49 + insets.bottom, paddingBottom: insets.bottom }]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
-        {barWidth > 0 ? (
+        {barWidth > 0 && !REDESIGN_ENABLED ? (
           <Animated.View pointerEvents="none" style={[styles.pill, live.pill, { width: pillWidth }, pillStyle]} />
         ) : null}
-        {state.routes.map((route, index) => {
+        {barRoutes.map((route) => {
           const { options } = descriptors[route.key];
-          const isFocused = state.index === index;
+          const isFocused = route.key === focusedKey;
           const color = isFocused ? t.colors.primary : t.colors.textMuted;
           const label = options.title ?? route.name;
           // T2: CoachOutput lives in ProfileStack only (RootNavigator), so
@@ -185,6 +224,9 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
                 ? `${accessibilityLabel}, new coaching update`
                 : showCommunityBadge ? `${accessibilityLabel}, something new` : accessibilityLabel}
             >
+              {REDESIGN_ENABLED && isFocused ? (
+                <View pointerEvents="none" style={[styles.marker, live.marker]} />
+              ) : null}
               <View style={styles.iconWrap}>
                 <TabIcon focused={isFocused} reduceMotion={reduceMotion}>
                   {options.tabBarIcon
@@ -193,7 +235,13 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
                 </TabIcon>
                 {showCoachBadge || showCommunityBadge ? <View style={[styles.badgeDot, live.badgeDot]} pointerEvents="none" /> : null}
               </View>
-              <Text style={[styles.label, live.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{label}</Text>
+              <Text
+                style={[styles.label, live.label, REDESIGN_ENABLED ? designLabelStyle(isFocused) : null, { color }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={REDESIGN_ENABLED ? (isFocused ? redesignTokens.text.tabActive.cap : redesignTokens.text.tab.cap) : fontScaleCaps.chrome}
+              >
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -221,6 +269,15 @@ const styles = StyleSheet.create({
   // which is what pooled the dead band below the labels on iOS).
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   iconWrap: { position: 'relative' },
+  // D232: the active tab's amber marker, centred over the icon.
+  marker: {
+    position: 'absolute',
+    top: 0,
+    alignSelf: 'center',
+    width: MARKER_WIDTH,
+    height: MARKER_HEIGHT,
+    borderRadius: radius.full,
+  },
   // T2: a calm amber dot, not an alarm-red one (the theme defines no such
   // treatment). It matches the coach-update colour; the hairline border cuts
   // it out from the icon glyph underneath it.

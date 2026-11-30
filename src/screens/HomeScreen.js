@@ -105,6 +105,8 @@ import { resolveTodayLine } from '../lib/home/todayLineArbiter';
 import { resolveOfferSlot } from '../lib/home/offerSlot';
 // D231: keeps the Community tab's dot published now Today's header button is gone.
 import CommunityUnseenSync from '../components/home/CommunityUnseenSync';
+import CommunityHeaderButton from '../components/home/CommunityHeaderButton';
+import { REDESIGN_ENABLED } from '../lib/redesign';
 // Final pass D-P2-2 (certification 2026-09-05): a circuit day names itself
 // on Today instead of reading as a generic "N exercises".
 import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuitRound';
@@ -2404,7 +2406,12 @@ export default function HomeScreen({ navigation, route }) {
         {/* D231 (app layout rework, batch 1): the Community pill that used to
             replace the brand mark here is gone (the Community tab has its own
             dot); Today's header carries the default brand mark like Train. */}
-        <ScreenHeader title="Today" />
+        {/* D232 (LOC-742 Step 3): with the redesign flag on, Community is off the
+            tab bar and opens from this people icon (and from a row on Coach). */}
+        <ScreenHeader
+          title="Today"
+          right={REDESIGN_ENABLED ? <CommunityHeaderButton navigation={navigation} /> : undefined}
+        />
         {/* Renders nothing: keeps the Community tab's dot published (see the
             component's header). */}
         <CommunityUnseenSync />

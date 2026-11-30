@@ -1,7 +1,16 @@
 const fs = require('fs');
 const path = require('path');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'YouScreen.js'), 'utf8');
+const { liveShellSource, redesignShellBlocks } = require('../../__tests__/redesignSource');
+
+// REWRITTEN under D232 (LOC-742 Step 3, decisions register
+// docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the redesign's
+// Coach tab carries a Community row while the one redesign flag is on. `source`
+// is the live (flag off) layout, which this suite has always pinned: the marked
+// redesign block and its imports are removed, and the new test below pins that
+// the block is wholly behind the flag.
+const FULL_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'YouScreen.js'), 'utf8');
+const source = liveShellSource(FULL_SOURCE);
 const DECISION = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'coachDecision.js'), 'utf8');
 // Source with comments removed, so a note may name a retired title.
 const CODE = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -67,6 +76,17 @@ describe('YouScreen coach hub load state', () => {
     expect(source).not.toMatch(/<SectionLabel>Support<\/SectionLabel>/);
     expect(source).not.toContain('label="Community"');
     expect(source).not.toMatch(/CommunityTab/);
+  });
+
+  test('D232: the one Community row on Coach exists only behind the redesign flag', () => {
+    const blocks = redesignShellBlocks(FULL_SOURCE);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].trim().startsWith('{REDESIGN_ENABLED ? (')).toBe(true);
+    expect(blocks[0].trim().endsWith(') : null}')).toBe(true);
+    expect(blocks[0]).toContain('label="Community"');
+    // It opens Community's root, so the visit reads screen "Community", from "You".
+    expect(blocks[0]).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community')");
+    expect(FULL_SOURCE).toContain("import { REDESIGN_ENABLED } from '../lib/redesign';");
   });
 
   test('the sections run in the spec\'s order: This week, Your progress and Looking back, Your coaching setup, Safety checks', () => {

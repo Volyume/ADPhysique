@@ -22,7 +22,7 @@
  * reads src/navigation/RootNavigator.js as text and returns every screen the
  * app registers (all navigators, de-duplicated by component), each with its
  * group, the route params it reads and where the tab bar sits. The tab-bar
- * fixture below (TAB_DEFS) is an explicit copy of RootNavigator's five tabs,
+ * fixture below (TAB_DEFS) is an explicit copy of the tabs RootNavigator renders (shellTabs.js: five live, six in the redesign shell),
  * and the first test fails if RootNavigator.js and the fixture ever disagree,
  * which is how the harness went stale when D231 changed the tabs.
  *
@@ -323,13 +323,24 @@ function Wrap(props) { return ENV.React.createElement(ENV.React.Fragment, null, 
 // ── Tab bar fixture ───────────────────────────────────────────────────────
 // RootNavigator.js's MainTabs (D231): five tabs, with its own route names,
 // titles and icons. Block 0 below fails if the navigator and this copy part.
-const TAB_DEFS = [
-  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', icon: 'today', iconOutline: 'today-outline' },
-  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', icon: 'barbell', iconOutline: 'barbell-outline' },
-  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', icon: 'nutrition', iconOutline: 'nutrition-outline' },
-  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', icon: 'pulse', iconOutline: 'pulse-outline' },
-  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', icon: 'people', iconOutline: 'people-outline' },
+// LOC-808 (D232): the redesign shell has six tab routes (Progress is back on the
+// bar, Community stays registered but off it), so the fixture follows the flag.
+const TAB_DEFS_LIVE = [
+  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today', iconOutline: 'today-outline' },
+  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'barbell', iconOutline: 'barbell-outline' },
+  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition', iconOutline: 'nutrition-outline' },
+  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'pulse', iconOutline: 'pulse-outline' },
+  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: true, icon: 'people', iconOutline: 'people-outline' },
 ];
+const TAB_DEFS_REDESIGN = [
+  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today', iconOutline: 'today-outline' },
+  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'barbell', iconOutline: 'barbell-outline' },
+  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition', iconOutline: 'nutrition-outline' },
+  { key: 'ProgressTab-1', name: 'ProgressTab', title: 'Progress', inBar: true, icon: 'stats-chart', iconOutline: 'stats-chart-outline' },
+  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'pulse', iconOutline: 'pulse-outline' },
+  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: false, icon: 'people', iconOutline: 'people-outline' },
+];
+const TAB_DEFS = registry.readRedesignFlag() ? TAB_DEFS_REDESIGN : TAB_DEFS_LIVE;
 function buildTabBarElement(focusedIndex, nestedRouteName) {
   const Ionicons = require('@expo/vector-icons/Ionicons');
   const VolyumeTabBar = require('../../src/components/VolyumeTabBar').default;
@@ -707,8 +718,8 @@ const PREVIEW_KIT_SURFACE = {
 // ── Test 0: the fixture and the navigator agree ──────────────────────────
 test('the tab-bar fixture matches RootNavigator.js and no billing screen is registered', () => {
   const { tabs, screens } = registry.registeredScreens();
-  expect(tabs.map((t) => ({ name: t.name, title: t.title, icon: t.icon, iconOutline: t.iconOutline })))
-    .toEqual(TAB_DEFS.map((d) => ({ name: d.name, title: d.title, icon: d.icon, iconOutline: d.iconOutline })));
+  expect(tabs.map((t) => ({ name: t.name, title: t.title, inBar: t.inBar, icon: t.icon, iconOutline: t.iconOutline })))
+    .toEqual(TAB_DEFS.map((d) => ({ name: d.name, title: d.title, inBar: d.inBar, icon: d.icon, iconOutline: d.iconOutline })));
   const dormant = ['ProUpgradeScreen', 'SubscriptionScreen', 'CascadeGateScreen', 'SubscriptionPolicyScreen'];
   expect(screens.map((s) => s.component).filter((c) => dormant.includes(c))).toEqual([]);
   // Every registered component has a file to mount.

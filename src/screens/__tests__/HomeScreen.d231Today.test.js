@@ -1,4 +1,12 @@
 /**
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): the redesign supersedes D231's layout where they
+ * differ, behind the one redesign flag (src/lib/redesign.js, which ships off).
+ * Today's Community header button, gone under D231 ruling 9, comes back as a
+ * people icon ONLY with the flag on. Every assertion below is the live
+ * (flag off) Today, unchanged; the header test pins the flag-off slot, and the
+ * one D232 test pins that the icon is wholly behind the flag.
+ *
  * HomeScreen - D231 (app layout rework, batch 1: Today).
  * docs/app-rework-2026-10/SPEC.md, "Rules applied everywhere" and "Batch 1:
  * Today"; fact base docs/app-rework-2026-10/TAB-INVENTORY.md sections 1 and 8.
@@ -1085,6 +1093,15 @@ describe('D231: what left Today', () => {
     expect(headers[0].props.title).toBe('Today');
     expect(headers[0].props.right).toBeUndefined();
     expect(findByLabel(tree, /^Community(,|$)/)).toHaveLength(0);
+  });
+
+  test('D232: the people icon is the only thing the flag adds to the header, and it is wholly behind the flag', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'HomeScreen.js'), 'utf8');
+    expect(src).toContain('right={REDESIGN_ENABLED ? <CommunityHeaderButton navigation={navigation} /> : undefined}');
+    expect(src).toContain("import { REDESIGN_ENABLED } from '../lib/redesign';");
+    expect((src.match(/<CommunityHeaderButton\b/g) || [])).toHaveLength(1);
+    // The flag ships off, so the mounted header above is the live one.
+    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
   });
 
   test('no challenge row, even for an entrant, and Today never reads challenges', async () => {

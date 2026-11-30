@@ -22,6 +22,14 @@
  * 2026-07-01) was a path whose param was named `:id` while the screen read
  * `planId`, which routes perfectly and dead-ends on a blank screen.
  *
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): the config is read out of RootNavigator.js for BOTH
+ * shells of the one redesign flag (the source spreads a Progress-tab entry in
+ * and the Coach `progress` entry out when the flag is on). Flag off is exactly
+ * what these tests pinned before (D231); the flag-on describe at the end pins
+ * `volyume://progress` on the Progress tab and that every other link is
+ * unchanged.
+ *
  * AMENDED 2026-10-22 (D231, app layout rework, batch 4): the Progress tab is
  * gone, so `volyume://progress` opens the Coach tab root (the You screen, where
  * Your progress and Looking back live), and the legacy partner link opens the
@@ -75,8 +83,13 @@ function stripLineComments(src) {
   }).join('\n');
 }
 
-/** Extract the `config: { ... }` object literal from the `linking` constant. */
-function readLinkingConfig(src) {
+/**
+ * Extract the `config: { ... }` object literal from the `linking` constant,
+ * evaluated for one value of the redesign flag (D232: the literal spreads
+ * entries on `REDESIGN_ENABLED`).
+ */
+// eslint-disable-next-line no-unused-vars -- read by name inside the eval below
+function readLinkingConfig(src, REDESIGN_ENABLED = false) {
   const clean = stripLineComments(src);
   const start = clean.indexOf('const linking = {');
   if (start < 0) throw new Error('linking constant not found in RootNavigator.js');
@@ -128,7 +141,8 @@ function readFunctionSource(src, name) {
   throw new Error(`${name} braces never closed`);
 }
 
-const config = readLinkingConfig(source);
+const config = readLinkingConfig(source, false);
+const configOn = readLinkingConfig(source, true);
 // The legacy-path rewrite the navigator installs in front of the resolver,
 // evaluated together with the regex constant it closes over (declared
 // immediately above it in the source) so the pair runs exactly as written.
@@ -141,10 +155,10 @@ const rewriteLegacyCommunityPath = eval(`(() => {
 const PREFIXES = ['volyume://', 'https://volyume.app'];
 
 /** The exact pair the navigator uses: prefix extraction, then its resolver. */
-function routeFor(url) {
+function routeFor(url, cfg = config) {
   const p = extractPathFromURL(PREFIXES, url);
   if (p === undefined) return undefined;
-  const state = safeGetStateFromPath(rewriteLegacyCommunityPath(p), config);
+  const state = safeGetStateFromPath(rewriteLegacyCommunityPath(p), cfg);
   // Walk to the deepest route: [MainTabs-level tab] → [stack screen].
   let route = state?.routes?.[0];
   const tab = route?.name;
@@ -414,5 +428,35 @@ describe('linking config — gym challenge links (gym challenge SPEC section 2)'
     const aasa = JSON.parse(fs.readFileSync(
       path.join(__dirname, '..', '..', '..', 'public', '.well-known', 'apple-app-site-association'), 'utf8'));
     expect(aasa.applinks.details[0].paths).toContain('/c/*');
+  });
+});
+
+describe('linking config, the redesign shell (D232, flag on)', () => {
+  test('volyume://progress opens the Progress tab root, not Coach', () => {
+    expect(routeFor('volyume://progress', configOn)).toMatchObject({ tab: 'ProgressTab', name: 'Progress' });
+    expect(configOn.screens.ProgressTab.screens.Progress).toBe('progress');
+    expect(configOn.screens.ProfileTab.screens.You).toBeUndefined();
+  });
+
+  test.each([
+    ['volyume://workout/start', 'HomeTab', 'BuildWorkout'],
+    ['volyume://diary/2026-09-02', 'DiaryTab', 'Diary'],
+    ['volyume://routine/plan-7', 'PlansTab', 'PlanDetail'],
+    ['volyume://coach', 'ProfileTab', 'CoachOutput'],
+    ['volyume://checkin', 'ProfileTab', 'WeeklyCheckIn'],
+    ['volyume://community', 'CommunityTab', 'Community'],
+    ['https://volyume.app/partner/ABCD12', 'CommunityTab', 'Community'],
+  ])('%s still resolves to %s / %s', (url, tab, name) => {
+    expect(routeFor(url, configOn)).toMatchObject({ tab, name });
+  });
+
+  test('the two configs differ only by the progress entry (nothing else moved)', () => {
+    const strip = (c) => {
+      const copy = JSON.parse(JSON.stringify(c));
+      delete copy.screens.ProgressTab;
+      delete copy.screens.ProfileTab.screens.You;
+      return copy;
+    };
+    expect(strip(configOn)).toEqual(strip(config));
   });
 });

@@ -2,6 +2,13 @@
  * D221 / build spec 2.1 and 2.5: Community is a bottom tab (the sixth, until D231
  * removed the Progress tab: it is the fifth and last now).
  *
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): with the one redesign flag on, Community leaves the
+ * bar (it stays a registered tab route, last, so every `CommunityTab` link,
+ * notification and jump keeps working) and opens from Today's people icon and a
+ * Coach row. The flag-off tests are D231's, unchanged in meaning; the tab set is
+ * read from navigation/shellTabs.js, which the navigator renders from.
+ *
  * Pins, from source: every Community* screen except the two deliberate
  * HomeStack duplicates (CommunityCompose, CommunityPost) is registered in
  * CommunityStack; HomeTab stays the initial tab; no Community deep link or
@@ -44,14 +51,30 @@ describe('CommunityStack registration', () => {
   });
 
   // RE-POINTED (D231, batch 4): the Progress tab is gone and Coach comes before
-  // Community: Today, Train, Nutrition, Coach, Community.
-  test('the tab is registered right after Coach, last of five, Today stays initial', () => {
-    expect(NAV).toMatch(
-      /<Tab\.Screen name="ProfileTab" component=\{ProfileStack\} options=\{\{ title: 'Coach' \}\} \/>\s*\n\s*<Tab\.Screen name="CommunityTab" component=\{CommunityStack\} options=\{\{ title: 'Community' \}\} \/>\s*\n\s*<\/Tab\.Navigator>/,
-    );
+  // Community: Today, Train, Nutrition, Coach, Community. D232: that is the flag-off shell.
+  test('flag off: the tab is registered right after Coach, last of five, on the bar, Today stays initial', () => {
+    const { getShellTabs } = require('../navigation/shellTabs');
+    const tabs = getShellTabs(false);
+    expect(tabs.map((t) => t.name)).toEqual(['HomeTab', 'PlansTab', 'DiaryTab', 'ProfileTab', 'CommunityTab']);
+    expect(tabs[4]).toMatchObject({ name: 'CommunityTab', title: 'Community', stack: 'CommunityStack', inBar: true });
+    expect(tabs[3]).toMatchObject({ name: 'ProfileTab', title: 'Coach', stack: 'ProfileStack' });
+    expect(NAV).toMatch(/getShellTabs\(REDESIGN_ENABLED\)\.map\(/);
     expect(NAV).toMatch(/postSetupLanding \|\| 'HomeTab'/);
     expect(NAV).toMatch(/CommunityTab: focused \? 'people' : 'people-outline'/);
-    expect([...NAV.matchAll(/<Tab\.Screen\s+name="/g)]).toHaveLength(5);
+  });
+
+  test('flag on (D232): Community is still a registered tab, last, but not on the bar; Today and Coach open it', () => {
+    const { getShellTabs, getBarTabNames, getHiddenTabNames } = require('../navigation/shellTabs');
+    const tabs = getShellTabs(true);
+    expect(tabs[tabs.length - 1]).toMatchObject({ name: 'CommunityTab', stack: 'CommunityStack', inBar: false });
+    expect(getBarTabNames(true)).not.toContain('CommunityTab');
+    expect(getHiddenTabNames(true)).toEqual(['CommunityTab']);
+    // Back from a tab the bar does not draw returns to where the person came from.
+    expect(NAV).toMatch(/backBehavior=\{REDESIGN_ENABLED \? 'history' : 'firstRoute'\}/);
+    // The tab bar draws only the shell's bar tabs.
+    const bar = read('src/components/VolyumeTabBar.js');
+    expect(bar).toMatch(/getShellTabs\(true\)\.filter\(\(tab\) => !tab\.inBar\)/);
+    expect(bar).toMatch(/REDESIGN_ENABLED\s*\?\s*state\.routes\.filter\(\(r\) => !HIDDEN_ROUTES\.has\(r\.name\)\)/);
   });
 
   test('the Community tab re-tap pops to the hub (NAV-5 listener)', () => {

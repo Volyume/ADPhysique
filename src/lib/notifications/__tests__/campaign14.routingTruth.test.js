@@ -2,6 +2,15 @@
  * campaign14.routingTruth.test.js — Campaign 14 job 5, "notification
  * navigation / routing truth" (founder ruling).
  *
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): the redesign's tabs supersede D231's layout behind
+ * the one redesign flag. The tab set is read from navigation/shellTabs.js (the
+ * one definition the navigator renders from) instead of hand-written
+ * <Tab.Screen> lines, and (19) runs for the live shell (flag off, every
+ * decision below as before) and for the redesign shell (flag on), where the
+ * Progress-tab destinations move to the Progress tab and every other decision
+ * is unchanged.
+ *
  * WHAT THIS SUITE PINS, AND WHY
  *
  * The ruling: "A delivered notification must not navigate to: a dead route, an
@@ -221,13 +230,10 @@ const SAMPLE_DATA = {
 
 const NAV = read('src/navigation/RootNavigator.js');
 
-/** tab route name -> the stack component that tab renders. */
-function tabToStack() {
-  const map = {};
-  for (const m of NAV.matchAll(/<Tab\.Screen\s+name="([A-Za-z]+)"\s+component=\{([A-Za-z]+)\}/g)) {
-    map[m[1]] = m[2];
-  }
-  return map;
+/** tab route name -> the stack component that tab renders, for a shell. */
+function tabToStack(redesign = false) {
+  const { getShellTabs } = require('../../../navigation/shellTabs');
+  return Object.fromEntries(getShellTabs(redesign).map((t) => [t.name, t.stack]));
 }
 
 /** The screen names a given stack function registers. */
@@ -239,7 +245,8 @@ function screensIn(stackFnName) {
   return new Set([...body.matchAll(/<Stack\.Screen\s+name="([A-Za-z0-9]+)"/g)].map((m) => m[1]));
 }
 
-const TAB_TO_STACK = tabToStack();
+const TAB_TO_STACK = tabToStack(false);
+const TAB_TO_STACK_ON = tabToStack(true);
 
 describe('live notification type inventory is derived, not assumed', () => {
   test('every emitted type has an explicit routing decision (A or B)', () => {
@@ -307,6 +314,24 @@ describe('(19) every routed live type reaches a route a navigator registers', ()
     const screens = screensIn(TAB_TO_STACK[tab]);
     expect(screens).not.toBeNull();
     expect([...screens]).toContain(screen);
+  });
+
+  // D232: the same two guarantees for the redesign shell. Only the two
+  // Progress-tab destinations move (year of lifts, the recap); every other
+  // decision keeps its tab.
+  const MOVED_BY_D232 = { year_of_lifts_unlock: 'YearOfLifts', monthly_recap: 'Progress' };
+  test.each(routed)('flag on: %s lands on a registered screen of a tab that exists', (type) => {
+    const target = routeForNotificationType(type, SAMPLE_DATA[type] ?? {}, true);
+    expect(target).not.toBeNull();
+    expect(Object.keys(TAB_TO_STACK_ON)).toContain(target.tab);
+    expect([...screensIn(TAB_TO_STACK_ON[target.tab])]).toContain(target.screen);
+    if (MOVED_BY_D232[type]) {
+      expect(target.tab).toBe('ProgressTab');
+      expect(target.screen).toBe(MOVED_BY_D232[type]);
+    } else {
+      expect(target.tab).toBe(DECISIONS[type].tab);
+      expect(target.screen).toBe(DECISIONS[type].screen);
+    }
   });
 
   test.each(routed)('%s: the destination screen actually represents its subject', (type) => {
