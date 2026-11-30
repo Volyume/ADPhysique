@@ -311,7 +311,11 @@ export async function removeTemporaryBackupFile(fileUri) {
   return true;
 }
 
-export async function exportBackup(userId) {
+// The backup JSON itself, without writing or sharing it. exportBackup hands it
+// to the share sheet; the "Back up first" copy before sign-out
+// (deviceOnlyMediaBackup.js) writes it straight into the folder the lifter
+// chose, so no plaintext copy is left in the app cache.
+export async function buildBackupJson(userId) {
   if (!userId) throw new Error('Sign in before exporting a backup.');
   const { schemaVersion, tables } = await dumpAllTables(userId);
   const prefs = await dumpPrefs(userId);
@@ -328,7 +332,11 @@ export async function exportBackup(userId) {
     prefs,
   };
 
-  const json = JSON.stringify(payload);
+  return JSON.stringify(payload);
+}
+
+export async function exportBackup(userId) {
+  const json = await buildBackupJson(userId);
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const fileUri = `${FileSystem.cacheDirectory}volyume_backup_${stamp}.json`;
 

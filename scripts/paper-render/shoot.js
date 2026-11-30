@@ -32,18 +32,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { WORK_DIR, OUT_DIR, CHROME } = require('./paths');
+const { WORK_DIR, OUT_DIR, CHROME, CHROME_FLAGS } = require('./paths');
+const { stageWidth, DEFAULT_WIDTH } = require('./stageWidth');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const REPORT_JSON = path.join(WORK_DIR, 'report-data.json');
 
-const CSS_WIDTH = 412;
+// The width the Jest stage rendered at: read from report-data.json in main() (stageWidth.js), never from the environment alone.
+let CSS_WIDTH = DEFAULT_WIDTH;
 const DEVICE_SCALE = 2;
 const MAX_CSS_HEIGHT = 30000; // sanity cap; report.md flags anything that hits it
 const MIN_CSS_HEIGHT = 200;
 const CONCURRENCY = Number(process.env.PAPER_RENDER_CONCURRENCY) || 4;
 const CHROME_TIMEOUT_MS = 90000;
-const COMMON_FLAGS = ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files'];
+const COMMON_FLAGS = CHROME_FLAGS;
 
 function readPngSize(filePath) {
   // PNG signature (8 bytes) + IHDR chunk: 4-byte length, 4-byte type
@@ -85,7 +87,7 @@ async function measure(htmlPath, windowHeight) {
 async function probeWindowGap() {
   const probe = path.join(WORK_DIR, 'probe.html');
   fs.writeFileSync(probe, '<!doctype html><meta charset="utf-8"><body style="margin:0"><script>window.addEventListener("load",function(){document.documentElement.setAttribute("data-pr-inner",String(window.innerHeight));});</script></body>', 'utf8');
-  const res = await runChrome([...COMMON_FLAGS, '--window-size=412,1000', '--virtual-time-budget=2000', '--dump-dom', `file://${probe}`]);
+  const res = await runChrome([...COMMON_FLAGS, `--window-size=${CSS_WIDTH},1000`, '--virtual-time-budget=2000', '--dump-dom', `file://${probe}`]);
   const m = /data-pr-inner="(\d+)"/.exec(res.stdout);
   return m ? 1000 - Number(m[1]) : 87;
 }
@@ -97,6 +99,13 @@ async function main() {
     return;
   }
   const report = JSON.parse(fs.readFileSync(REPORT_JSON, 'utf8'));
+  try {
+    CSS_WIDTH = stageWidth(report);
+  } catch (e) {
+    console.error(`[paper-render:shoot] ${e.message}`);
+    process.exitCode = 2;
+    return;
+  }
 
   // Clean start every run -- a screen that mounted last run but fails to
   // mount this run must never leave a stale, now-inaccurate PNG sitting
