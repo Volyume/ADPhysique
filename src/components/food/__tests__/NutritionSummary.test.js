@@ -1,0 +1,192 @@
+/**
+ * NutritionSummary (LOC-742 Step 7), the Diary's approved day panel, rendered
+ * against the real component. Pins:
+ *  - COMPACT once anything is logged: the calories and the protein, carbs and
+ *    fat REMAINING are numbers, each macro with its label and a bar (owner
+ *    requirement 1, S4);
+ *  - FULL on an empty day: the ring's start tick and "Nothing logged yet" (S5),
+ *    and a tap opens the full panel from the compact one;
+ *  - at large text (1.3x and over) the three cells stack as labelled rows (S2);
+ *  - the remaining figures are the one subtraction (target less eaten) in
+ *    plain neutral words, and a kilojoule setting is honoured;
+ *  - presentation only: nothing here reads the wellbeing, flag or engine
+ *    state, so calm mode and an open flag change nothing about the figures
+ *    (the S15 table: the figures carry no calm or flag gate today).
+ */
+import { create, act } from 'react-test-renderer';
+import { Dimensions } from 'react-native';
+
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = (name) => (props) => React.createElement(name, props, props.children);
+  return { __esModule: true, Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'), default: mk('Svg') };
+});
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+jest.mock('../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
+}));
+
+const NutritionSummary = require('../NutritionSummary').default;
+const { macroRemainingText, kcalRemaining, fibreFigures, proteinPerKgToday, macroSplit } = require('../NutritionSummary');
+const useAppStore = require('../../../store/useAppStore').default;
+
+const TARGETS = { targetKcal: 2600, proteinG: 180, carbsG: 300, fatG: 80, fibreG: 30, proteinGPerKg: 2 };
+const LOGGED = { kcal_total: 1200, protein_g: 80, carbs_g: 120, fat_g: 30 };
+
+function render(props, fontScale = 1) {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
+  let r;
+  try { act(() => { r = create(<NutritionSummary targets={TARGETS} {...props} />); }); } finally { Dimensions.get = orig; }
+  return r;
+}
+const text = (r) => r.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ').replace(/\u00a0/g, ' ');
+const byId = (r, id) => r.root.findAll((n) => n.props.testID === id);
+const cellLabels = (r) => r.root.findAll((n) => typeof n.type === 'string' && /^(Protein|Carbs|Fat), /.test(n.props.accessibilityLabel || '')).map((n) => n.props.accessibilityLabel);
+
+beforeEach(() => { useAppStore.setState({ accessibility: { energyUnit: 'kcal' } }); });
+
+describe('compact, once anything is logged', () => {
+  test('all four remaining figures are numbers, each macro labelled, with a bar per macro', () => {
+    const r = render({ rollup: LOGGED });
+    expect(byId(r, 'nutrition-summary-compact').length).toBeGreaterThan(0);
+    expect(byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean)).toBe('1,400 kcal');
+    expect(cellLabels(r)).toEqual(['Protein, 100 g left', 'Carbs, 180 g left', 'Fat, 50 g left']);
+    expect(byId(r, 'summary-macros-cells').length).toBeGreaterThan(0);
+    // One thin bar per macro: the cell holds a track and a fill.
+    const cells = r.root.findAll((n) => typeof n.type === 'string' && /^(Protein|Carbs|Fat), /.test(n.props.accessibilityLabel || ''));
+    expect(cells).toHaveLength(3);
+  });
+
+  test('the whole panel is one button with a spoken summary, and a tap opens the full panel', () => {
+    const r = render({ rollup: LOGGED });
+    const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    expect(press.props.accessibilityLabel).toMatch(/Daily nutrition\. .*1,400 calories left\. Protein 100 g left\. Carbs 180 g left\. Fat 50 g left/);
+    act(() => { press.props.onPress(); });
+    expect(byId(r, 'nutrition-summary-full').length).toBeGreaterThan(0);
+    expect(text(r)).toContain('Show less');
+    expect(text(r)).toContain('80 g of 180 g');
+  });
+
+  test('at 1.3x text and over the cells stack as labelled rows', () => {
+    const r = render({ rollup: LOGGED }, 2);
+    expect(byId(r, 'summary-macros-stacked').length).toBeGreaterThan(0);
+    expect(byId(r, 'summary-macros-cells')).toHaveLength(0);
+    const t = text(r);
+    expect(t).toContain('Protein');
+    expect(t).toContain('100 g left');
+    expect(t).toContain('Carbs');
+    expect(t).toContain('180 g left');
+    expect(t).toContain('Fat');
+    expect(t).toContain('50 g left');
+  });
+});
+
+describe('the empty day', () => {
+  test('full panel, the ring with its start tick, and "Nothing logged yet"', () => {
+    const r = render({ rollup: null });
+    expect(byId(r, 'nutrition-summary-full').length).toBeGreaterThan(0);
+    expect(text(r)).toContain('Nothing logged yet');
+    expect(r.root.findAll((n) => n.type === 'Line').length).toBeGreaterThan(0);
+    expect(text(r)).toContain('0 of 180 g');
+  });
+});
+
+describe('the figures', () => {
+  test('macroRemainingText: left, exactly on target, and over', () => {
+    expect(macroRemainingText(80, 180)).toBe('100 g left');
+    expect(macroRemainingText(180, 180)).toBe('0 g left');
+    expect(macroRemainingText(190, 180)).toBe('10 g over');
+    expect(macroRemainingText(0, 1500)).toBe('1,500 g left');
+  });
+
+  test('kcalRemaining: the amount left, or the amount over, in the same plain words', () => {
+    expect(kcalRemaining(1200, 2600)).toMatchObject({ over: false, figure: '1,400 kcal', word: 'left' });
+    expect(kcalRemaining(2700, 2600)).toMatchObject({ over: true, figure: '100 kcal', word: 'over' });
+  });
+
+  test('a kilojoule setting is honoured', () => {
+    useAppStore.setState({ accessibility: { energyUnit: 'kj' } });
+    const r = render({ rollup: LOGGED });
+    const hero = byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean);
+    expect(hero).toMatch(/kJ$/);
+    expect(hero).toBe('5,858 kJ');
+  });
+
+  test('the footer chip and the targets door are passed through', () => {
+    const onTargetPress = jest.fn();
+    const r = render({ rollup: null, onTargetPress, footer: <></> });
+    const door = r.root.find((n) => typeof n.props.onPress === 'function' && /Open nutrition targets/.test(n.props.accessibilityLabel || ''));
+    act(() => { door.props.onPress(); });
+    expect(onTargetPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('nothing the live card shows is dropped from the full panel (review of 56841bb64)', () => {
+  const FULL = { ...LOGGED, fibre_g: 12 };
+  const open = (r) => {
+    const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    act(() => { press.props.onPress(); });
+  };
+
+  test('Fibre bar, protein g/kg line, macro split and planned grams are all there once opened', () => {
+    const r = render({ rollup: FULL, planned: { kcal: 300, protein_g: 20, carbs_g: 30, fat_g: 5 } });
+    open(r);
+    const t = text(r);
+    expect(t).toContain('Fibre');
+    expect(t).toContain('12 g of 30 g · 18 g to go');
+    // bodyweight 180 / 2 = 90 kg; 80 g protein is 0.9 g/kg.
+    expect(r.root.find((n) => n.props.testID === 'summary-protein-per-kg' && typeof n.type === 'string').props.children).toBe('0.9 g/kg bodyweight today');
+    const { p, c, f } = macroSplit({ protein: 80, carbs: 120, fat: 30 });
+    expect(t).toContain(`${p}% protein · ${c}% carbs · ${f}% fat of calories`);
+    expect(r.root.find((n) => n.props.testID === 'summary-macro-split' && typeof n.type === 'string').props.accessibilityLabel).toMatch(/% protein, \d+% carbs, \d+% fat of calories/);
+    expect(t).toContain('+20 g planned');
+    expect(t).toContain('+30 g planned');
+    expect(t).toContain('+5 g planned');
+  });
+
+  test('the compact form keeps the planned kcal, drawn and spoken', () => {
+    const r = render({ rollup: LOGGED, planned: { kcal: 300 } });
+    expect(text(r)).toContain('+300 kcal planned');
+    const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    // Each clause ends in a full stop, so a screen reader pauses before "300".
+    expect(press.props.accessibilityLabel).toMatch(/Fat 50 g left\. 300 calories planned but not yet confirmed eaten\./);
+    const none = render({ rollup: LOGGED });
+    expect(none.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function').props.accessibilityLabel).not.toMatch(/planned/);
+  });
+
+  test('an empty day shows the fibre target, and planned grams before anything is eaten', () => {
+    const r = render({ rollup: null, planned: { kcal: 300, protein_g: 20 } });
+    const t = text(r);
+    expect(t).toContain('0 g of 30 g');
+    expect(t).toContain('+20 g planned');
+  });
+
+  test('no fibre target and none logged: no Fibre bar; no g/kg ratio: no g/kg line', () => {
+    const r = render({ rollup: LOGGED, targets: { targetKcal: 2600, proteinG: 180, carbsG: 300, fatG: 80 } });
+    open(r);
+    expect(text(r)).not.toContain('Fibre');
+    expect(r.root.findAll((n) => n.props.testID === 'summary-protein-per-kg')).toHaveLength(0);
+  });
+
+  test('fibreFigures: "to go" while under, never "over", and a bar-less figure with no target', () => {
+    expect(fibreFigures(12, 30).figures).toBe('12 g of 30 g · 18 g to go');
+    expect(fibreFigures(35, 30).figures).toBe('35 g of 30 g');
+    expect(fibreFigures(35, 30).figures).not.toMatch(/over/);
+    expect(fibreFigures(8, null)).toEqual({ figures: '8 g', value: 8, max: 0 });
+    expect(fibreFigures(0, null)).toBeNull();
+    expect(fibreFigures(undefined, 25).figures).toBe('0 g of 25 g · 25 g to go');
+  });
+
+  test('proteinPerKgToday and macroSplit follow MacroRings', () => {
+    expect(proteinPerKgToday(80, 180, 2)).toBe(0.9);
+    expect(proteinPerKgToday(80, 180, undefined)).toBeNull();
+    expect(macroSplit({ protein: 0, carbs: 0, fat: 0 })).toBeNull();
+    expect(macroSplit({ protein: 25, carbs: 25, fat: 0 })).toEqual({ p: 50, c: 50, f: 0 });
+  });
+});

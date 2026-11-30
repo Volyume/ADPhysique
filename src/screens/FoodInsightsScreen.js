@@ -32,7 +32,8 @@ import {
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import { toEnergy, energyUnitLabel, formatEnergy } from '../lib/format';
 import BackHeader from '../components/BackHeader';
@@ -43,6 +44,7 @@ import WindowChips from '../components/WindowChips';
 import EmptyState from '../components/EmptyState';
 import { SkeletonCard } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
+import { formatCount, joinSep } from '../lib/displayFormat';
 import { useToast } from '../components/Toast';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
@@ -538,7 +540,31 @@ export default function FoodInsightsScreen({ navigation }) {
 
         <SectionLabel heading style={styles.sectionLabelSpacing}>Calories</SectionLabel>
         <Card style={styles.card}>
-          {chartBars.map((b) => {
+          {t.redesign ? (() => {
+            // Required here so the flag-off screen loads the modules it always did.
+            const { BarRows } = require('../components/Indicators');
+            // LOC-742 Step 7 (item 58): the day labels, the tracks and the
+            // figures each have a cell of their own whose width follows the
+            // text size, so at 2.0x a day name never sits under a bar track.
+            // Same bars, same figures and the same "on target" words as the
+            // live rows below; only the layout is the approved one.
+            return (
+            <BarRows
+              max={maxKcal}
+              rows={chartBars.map((b) => {
+                const targetMet = !quiet && within(b.kcal, targets?.targetKcal, ADHERENCE_TOLERANCE.kcal);
+                const figure = formatCount(toEnergy(b.kcal, energyUnit));
+                return {
+                  key: b.key,
+                  label: b.label,
+                  value: b.kcal,
+                  valueText: targetMet ? joinSep(figure, 'on target') : figure,
+                  accessibilityLabel: `${b.label}, ${toEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`,
+                };
+              })}
+            />
+            );
+          })() : chartBars.map((b) => {
             const pct = Math.min(1, b.kcal / maxKcal);
             // Quiet: the bar is not judged against the target at all.
             const targetMet = !quiet && within(b.kcal, targets?.targetKcal, ADHERENCE_TOLERANCE.kcal);
@@ -761,6 +787,56 @@ export default function FoodInsightsScreen({ navigation }) {
 // tolerances or to what counts as a hit.
 const MIN_DAYS_FOR_ADHERENCE_BAR = 3;
 
+// LOC-742 Step 7: the adherence rows on the redesigned path. The live row gives
+// its label a fixed 72 px cell and its figure a fixed 44 px cell, which cannot
+// grow with the text size ("Calories" ran 29 px past its cell at 2.0x on a 360
+// wide phone). Here each cell is as wide as its own text at the size it is
+// really drawn (barCellWidth, the same part the Calories bars use), and when
+// the label, the track and the figure cannot all fit the line the label goes
+// whole above the track instead of being cut. Same words, same spoken label.
+const ADHERENCE_LABELS = ['Calories', 'Protein', 'Carbs', 'Fat', 'Fibre'];
+const ADHERENCE_MIN_TRACK = 24;
+const ADHERENCE_GAP = 8;
+const ADHERENCE_CHROME = 96; // screen padding and the card's own padding, both sides
+
+function RedesignAdherenceRow({ label, hit, total, enoughDays, pct }) {
+  // Required here so the flag-off screen loads the modules it always did.
+  const { barCellWidth } = require('../components/Indicators');
+  const { fontScale, width } = useWindowDimensions();
+  const valueText = `${hit}/${total}`;
+  const labelW = barCellWidth(ADHERENCE_LABELS, 'detail', fontScale);
+  const valueW = barCellWidth([valueText], 'detail', fontScale);
+  const stacked = labelW + valueW + ADHERENCE_MIN_TRACK + 2 * ADHERENCE_GAP > width - ADHERENCE_CHROME;
+  const muted = designRole('detail', redesignTokens.color.muted);
+  const ink = designRole('detail', redesignTokens.color.ink);
+  const labelNode = (
+    <View style={stacked ? null : { width: labelW }} testID="adherence-label-cell">
+      <Text maxFontSizeMultiplier={muted.maxFontSizeMultiplier} style={muted.style}>{label}</Text>
+    </View>
+  );
+  const trackRow = (
+    <View style={styles.redesignAdherenceTrackRow}>
+      <View style={styles.redesignAdherenceTrack} testID="adherence-track">
+        {enoughDays ? <View style={[styles.redesignAdherenceFill, { width: `${pct}%` }]} /> : null}
+      </View>
+      <View style={{ width: valueW }} testID="adherence-value-cell">
+        <Text maxFontSizeMultiplier={ink.maxFontSizeMultiplier} style={[ink.style, styles.redesignAdherenceValue]}>{valueText}</Text>
+      </View>
+    </View>
+  );
+  return (
+    <View
+      style={stacked ? styles.redesignAdherenceStacked : styles.redesignAdherenceRow}
+      accessible
+      accessibilityLabel={`${label}, hit ${hit} of ${total} days`}
+      testID="adherence-row"
+    >
+      {labelNode}
+      {trackRow}
+    </View>
+  );
+}
+
 function AdherenceRow({ label, hit, total }) {
   // CP-10 batch E (2026-07-10): sibling function-component scope (not
   // prop-drilled `live`/`t` from FoodInsightsScreen, matching
@@ -770,6 +846,7 @@ function AdherenceRow({ label, hit, total }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const enoughDays = total >= MIN_DAYS_FOR_ADHERENCE_BAR;
   const pct = total > 0 ? Math.round((hit / total) * 100) : 0;
+  if (t.redesign) return <RedesignAdherenceRow label={label} hit={hit} total={total} enoughDays={enoughDays} pct={pct} />;
   return (
     <View style={styles.adherenceRow} accessible accessibilityLabel={`${label}, hit ${hit} of ${total} days`}>
       <Text style={[styles.adherenceLabel, live.adherenceLabel]}>{label}</Text>
@@ -784,6 +861,12 @@ function AdherenceRow({ label, hit, total }) {
 }
 
 const styles = StyleSheet.create({
+  redesignAdherenceRow: { flexDirection: 'row', alignItems: 'center', gap: ADHERENCE_GAP, marginBottom: spacing.sm },
+  redesignAdherenceStacked: { marginBottom: spacing.sm },
+  redesignAdherenceTrackRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ADHERENCE_GAP },
+  redesignAdherenceTrack: { flex: 1, minWidth: ADHERENCE_MIN_TRACK, height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: redesignTokens.color.track },
+  redesignAdherenceFill: { height: '100%', backgroundColor: redesignTokens.color.amber },
+  redesignAdherenceValue: { textAlign: 'right' },
   safe: { flex: 1, backgroundColor: colors.background },
   scrollContent: { padding: spacing.lg, paddingBottom: spacing.xxxl },
   loadingStack: { gap: spacing.lg },
@@ -844,8 +927,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     marginBottom: spacing.sm,
   },
-  nutrientLabel: { color: colors.textMuted, fontSize: fontSize.sm },
-  nutrientValue: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+  nutrientLabel: { flexShrink: 1, color: colors.textMuted, fontSize: fontSize.sm },
+  nutrientValue: { flexShrink: 1, color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
 
   exportSecondary: { marginTop: spacing.sm },
 });

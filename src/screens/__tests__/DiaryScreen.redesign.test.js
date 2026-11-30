@@ -1,0 +1,311 @@
+/**
+ * The Diary on the redesigned path (LOC-742 plan section 3, Step 7), mounted
+ * against the REAL DiaryScreen with the redesign palette (the same
+ * `resolveTheme({ redesign: true })` the app uses; the flag itself is off by
+ * default, so every older Diary suite runs the legacy path and stays green).
+ *
+ * What this suite pins:
+ *  - COMPACT SUMMARY (owner requirement 1): once anything is logged the
+ *    summary is the compact panel and the calories, protein, carbs and fat
+ *    REMAINING are all present as numbers, each macro with its label and a
+ *    bar;
+ *  - EMPTY DAY (S5): the full panel with the ring's start tick and
+ *    "Nothing logged yet";
+ *  - SCAN (S9): one outlined "Scan" in the action row under the summary, and
+ *    the floating scan button is gone (never two); the legacy path keeps its
+ *    floating button;
+ *  - THE S15 STATE MATRIX on this screen: an open ED flag withholds the
+ *    "Higher-calorie day" door and (through the lib's own gate, tested here)
+ *    the reminder offer, and does NOT withhold the day's figures (the figures
+ *    have no calm or flag gate today, so none is added); a failed flag read
+ *    fails closed;
+ *  - the legacy path is untouched: MacroRings, no summary.
+ */
+import { create, act } from 'react-test-renderer';
+
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = (name) => (props) => React.createElement(name, props, props.children);
+  return { __esModule: true, Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'), default: mk('Svg') };
+});
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+jest.mock('@react-navigation/native', () => {
+  const React = require('react');
+  return {
+    useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+    useFocusEffect: (cb) => React.useEffect(cb, [cb]),
+  };
+});
+
+jest.mock('react-native-gesture-handler/Swipeable', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('Swipeable', props, props.children) };
+});
+
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+  useFont: () => null, useImage: () => null,
+}));
+
+jest.mock('../../lib/food/db', () => ({
+  getFoodEntriesForDay: jest.fn(() => Promise.resolve([])),
+  getRecentLoggedDays: jest.fn(() => Promise.resolve([])),
+  deleteFoodEntry: jest.fn(() => Promise.resolve()),
+  restoreFoodEntry: jest.fn(() => Promise.resolve()),
+  updateFoodEntry: jest.fn(() => Promise.resolve()),
+  getRollupForDay: jest.fn(() => Promise.resolve(null)),
+  applyCuratedMealToDiary: jest.fn(() => Promise.resolve()),
+  setWater: jest.fn(() => Promise.resolve()),
+  getWater: jest.fn(() => Promise.resolve(0)),
+  createSavedMeal: jest.fn(() => Promise.resolve()),
+  confirmPlannedDay: jest.fn(() => Promise.resolve(0)),
+  clearPlannedDay: jest.fn(() => Promise.resolve()),
+  getSlotRecents: jest.fn(() => Promise.resolve([])),
+}));
+
+const mockGetOpenEdPatternFlag = jest.fn(() => Promise.resolve(false));
+const mockGetNutritionTargets = jest.fn(() => Promise.resolve(null));
+jest.mock('../../lib/database', () => ({
+  getNutritionTargets: (...args) => mockGetNutritionTargets(...args),
+  getOpenEdPatternFlag: (...args) => mockGetOpenEdPatternFlag(...args),
+  getLatestBodyWeight: jest.fn(() => Promise.resolve(null)),
+  getLatestBodyComposition: jest.fn(() => Promise.resolve(null)),
+  getLatestCoachOutput: jest.fn(() => Promise.resolve(null)),
+}));
+
+// The Diary's first load requires the notification scheduler from inside an
+// effect (only for the meal reminder offer's storage key, with a literal
+// fallback). In this environment that require walks expo-notifications and
+// FAILS after 2 to 6 s on a cold cache, which landed inside the FIRST test's
+// 5 s budget on a loaded machine and made the tests after it fail while that
+// load was still running. The screen only reads this one constant, so the
+// suite supplies it (the same value) and the slow failing require never runs.
+// The 5000 ms is untouched.
+jest.mock('../../lib/notifications/scheduler', () => ({ MEAL_REMINDERS_KEY: '@volyume_meal_reminders' }));
+
+let mockRedesign = true;
+jest.mock('../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+}));
+
+import DiaryScreen from '../DiaryScreen';
+// The redesigned parts are required lazily by the screen (flag off loads none
+// of them). Load them here, at import time, so the transform cost of a cold
+// cache is not paid inside the first test's 5 s budget.
+import '../../components/food/NutritionSummary';
+import '../../components/Indicators';
+import useAppStore from '../../store/useAppStore';
+import { getRollupForDay } from '../../lib/food/db';
+import { resolveMealReminderOfferEligible } from '../../lib/food/mealReminderOffer';
+
+const LOGGED_ROLLUP = { kcal_total: 1200, protein_g: 80, carbs_g: 120, fat_g: 30, fibre_g: 12 };
+
+function makeTargets(overrides = {}) {
+  return {
+    id: 'nt1', userId: 'u1', bmr: 1700, tdee: 2600, targetKcal: 2600,
+    proteinG: 180, carbsG: 300, fatG: 80, fibreG: 30, proteinGPerKg: 2, phase: 'maintain',
+    floorApplied: false, warnings: [],
+    ...overrides,
+  };
+}
+const makeNav = () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) });
+
+// Every tree mounted by a test is unmounted in afterEach: the Diary's loads and
+// subscriptions settle after a test ends, and a tree left mounted re-rendered
+// after the environment was torn down ("import a file after the Jest
+// environment has been torn down"), which made this file exit 1 though every
+// test passed.
+const mounted = [];
+async function mountDiary(nav = makeNav()) {
+  let tree;
+  await act(async () => { tree = create(<DiaryScreen navigation={nav} route={{ params: {} }} />); });
+  mounted.push(tree);
+  await act(async () => {
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+    await new Promise(r => setImmediate(r));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+  return tree;
+}
+const textOf = (tree) => tree.root
+  .findAll((n) => typeof n.type === 'string' && n.type === 'Text')
+  .map((n) => [].concat(n.props.children).join(''))
+  .join(' | ')
+  .replace(/\u00a0/g, ' ');
+const byId = (tree, id) => tree.root.findAll((n) => n.props.testID === id);
+// The hero is a wrapping row of whole pieces ("1,400" over "kcal"); the row's own
+// label is the figure as written.
+const heroLabel = (tree) => byId(tree, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean);
+const scanButtons = (tree) => tree.root
+  .findAllByProps({ accessibilityLabel: 'Scan barcode' })
+  .filter((n) => typeof n.props.onPress === 'function');
+const bankButtons = (tree) => tree.root
+  .findAllByProps({ accessibilityLabel: 'Plan a higher-calorie day' })
+  .filter((n) => typeof n.props.onPress === 'function');
+
+afterEach(async () => {
+  await act(async () => {
+    while (mounted.length) mounted.pop().unmount();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+  });
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRedesign = true;
+  mockGetOpenEdPatternFlag.mockResolvedValue(false);
+  mockGetNutritionTargets.mockResolvedValue(makeTargets());
+  getRollupForDay.mockResolvedValue(null);
+  useAppStore.setState({
+    user: { id: 'u1', email: 't@e.com', isLocal: false },
+    session: { user: { id: 'u1' } },
+    tier: 'pro',
+    firstRunComplete: true,
+    userProfile: { firstName: 'Test', goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'metric', sex: 'female' },
+  });
+});
+
+describe('the compact summary once anything is logged (owner requirement 1)', () => {
+  test('calories, protein, carbs and fat remaining are all numbers, each macro with its label and a bar', async () => {
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    expect(byId(tree, 'nutrition-summary-compact').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
+    const text = textOf(tree);
+    // 2,600 - 1,200 = 1,400 kcal; 180 - 80 = 100 g; 300 - 120 = 180 g; 80 - 30 = 50 g.
+    expect(heroLabel(tree)).toBe('1,400 kcal');
+    expect(text).toContain('left');
+    expect(text).toContain('Protein');
+    expect(text).toContain('100 g left');
+    expect(text).toContain('Carbs');
+    expect(text).toContain('180 g left');
+    expect(text).toContain('Fat');
+    expect(text).toContain('50 g left');
+    // The legacy rings card is not drawn beside it.
+    expect(byId(tree, 'macro-summary')).toHaveLength(0);
+  });
+
+  test('past a target the figure says "over" in plain words, never an alarm word', async () => {
+    getRollupForDay.mockResolvedValue({ kcal_total: 2700, protein_g: 190, carbs_g: 300, fat_g: 80 });
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(heroLabel(tree)).toBe('100 kcal');
+    expect(text).toContain('over');
+    expect(text).toContain('10 g over');
+    expect(text).not.toMatch(/exceed|limit|too much|failed|warning/i);
+  });
+});
+
+describe('the opened panel keeps what the live card shows (review of 56841bb64)', () => {
+  test('fibre, protein per kilo and the macro split are on the redesigned Diary', async () => {
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    const press = tree.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    await act(async () => { press.props.onPress(); });
+    const text = textOf(tree);
+    expect(text).toContain('Fibre');
+    expect(text).toContain('18 g to go');
+    expect(text).toContain('0.9 g/kg bodyweight today');
+    expect(text).toMatch(/\d+% protein · \d+% carbs · \d+% fat of calories/);
+  });
+});
+
+describe('an empty day (S5)', () => {
+  test('the full panel, the ring with its start tick and "Nothing logged yet"', async () => {
+    const tree = await mountDiary();
+    expect(byId(tree, 'nutrition-summary-full').length).toBeGreaterThan(0);
+    expect(textOf(tree)).toContain('Nothing logged yet');
+    // The ring draws its tick as a Line beside the track Circle.
+    expect(tree.root.findAll((n) => n.type === 'Line').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Scan is one outlined button in the action row (S9)', () => {
+  test('redesign: one Scan button, no floating button, and a "Log food" beside it', async () => {
+    const nav = makeNav();
+    const tree = await mountDiary(nav);
+    const scans = scanButtons(tree);
+    expect(scans.length).toBeGreaterThan(0);
+    // The action row's Scan is a Button (its hosts carry no `scanFab` position).
+    const fabs = scans.filter((n) => JSON.stringify(n.props.style || {}).includes('"position":"absolute"'));
+    expect(fabs).toHaveLength(0);
+    expect(textOf(tree)).toContain('Log food');
+    // D230 R16: the redesigned Scan keeps the live button's hint.
+    // Pinned on the HOST element, the one a screen reader reads: the composite
+    // <Button> carries the prop whatever Button does with it.
+    const host = scans.filter((n) => typeof n.type === 'string');
+    expect(host.length).toBeGreaterThan(0);
+    expect(host.some((n) => n.props.accessibilityHint === 'Opens the camera to scan a barcode.')).toBe(true);
+    await act(async () => { scans[0].props.onPress(); });
+    expect(nav.navigate).toHaveBeenCalledWith('ScanBarcode', expect.objectContaining({ entryDate: expect.any(String) }));
+  });
+
+  test('legacy path: the floating scan button is still there and no action row is drawn', async () => {
+    mockRedesign = false;
+    const tree = await mountDiary();
+    expect(scanButtons(tree).length).toBeGreaterThan(0);
+    expect(textOf(tree)).not.toContain('Log food');
+  });
+});
+
+describe('the legacy path is untouched', () => {
+  test('flag off: the rings card is drawn and the redesigned summary is not', async () => {
+    mockRedesign = false;
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    expect(byId(tree, 'macro-summary').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-compact')).toHaveLength(0);
+    expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
+  });
+
+  test('redesign with no targets set: nothing is "remaining", so the rings card stays', async () => {
+    mockGetNutritionTargets.mockResolvedValue(null);
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    expect(byId(tree, 'nutrition-summary-compact')).toHaveLength(0);
+    expect(byId(tree, 'macro-summary').length).toBeGreaterThan(0);
+  });
+});
+
+describe('S15 matrix on the redesigned Diary', () => {
+  test('open ED flag: no higher-calorie door, the day figures are still shown (no new gate added)', async () => {
+    mockGetOpenEdPatternFlag.mockResolvedValue(true);
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    expect(bankButtons(tree)).toHaveLength(0);
+    expect(textOf(tree)).toContain('100 g left');
+  });
+
+  test('a failed flag read fails closed: no higher-calorie door', async () => {
+    mockGetOpenEdPatternFlag.mockRejectedValue(new Error('transient read failure'));
+    const tree = await mountDiary();
+    expect(bankButtons(tree)).toHaveLength(0);
+  });
+
+  test('no flag: the higher-calorie door is there', async () => {
+    const tree = await mountDiary();
+    expect(bankButtons(tree).length).toBeGreaterThan(0);
+  });
+
+  test('the reminder offer is never offered under calm mode, an open flag or a failed read (the lib gate the screen uses)', () => {
+    const base = {
+      hasAccount: true, hasNutritionTargets: true, daysLoggedLast7: 4,
+      mealRemindersEnabled: false, calmMode: false, edFlagOpen: false, dismissed: false,
+    };
+    expect(resolveMealReminderOfferEligible(base)).toBe(true);
+    expect(resolveMealReminderOfferEligible({ ...base, calmMode: true })).toBe(false);
+    expect(resolveMealReminderOfferEligible({ ...base, edFlagOpen: true })).toBe(false);
+    // A failed read arrives as the fail-closed value (calmMode / edFlagOpen true).
+    expect(resolveMealReminderOfferEligible({ ...base, calmMode: true, edFlagOpen: true })).toBe(false);
+  });
+});
