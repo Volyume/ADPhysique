@@ -108,9 +108,17 @@ describe('the ramp survives a return to the exercise or a relaunch', () => {
     expect(restoreWarmupQueue({ ...savedDraft(queue), setType: 'straight' }, 'x')).toBeNull();
     expect(restoreWarmupQueue({ setType: 'warmup', weight: 60, reps: 5 }, 'x')).toBeNull();
     expect(restoreWarmupQueue(null, 'x')).toBeNull();
-    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [], resume: queue.resume } }, 'x')).toBeNull();
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: 'x', resume: queue.resume } }, 'x')).toBeNull();
     expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: queue.rows } }, 'x')).toBeNull();
     expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [{ weight: 'abc', reps: 5 }], resume: queue.resume } }, 'x')).toBeNull();
+  });
+
+  test('the last (or only) warm-up restores too, and logging it hands the working entry back', () => {
+    const resume = { weight: 100, reps: 8, isGhost: false };
+    const draft = JSON.parse(JSON.stringify({ setType: 'warmup', weight: 85, reps: 2, warmupQueue: { rows: [], resume } }));
+    const back = restoreWarmupQueue(draft, 'x');
+    expect(back).toEqual({ exerciseId: 'x', rows: [], resume });
+    expect(advanceWarmupQueue(back, 'x')).toEqual({ handled: true, next: null, resume, queue: null });
   });
 
   test('the draft saves the queue beside a warm-up entry and the load restores it', () => {
