@@ -58,11 +58,14 @@ import {
   bodyPillarCopy, computeTrainingPillarSummary, buildVisualPillarCopy, trainingPillarCopy,
 } from '../../lib/progress/pillars';
 
-// Recaps unlock after this many logged sessions (COMP-005, ~a fortnight); the
-// one number the door row, its toast and the recap invitation all read.
-const RECAP_GATE = 10;
-// Year of lifts appears once the first session is a year old (as it always has).
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+import {
+  RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText,
+} from '../../lib/progress/recapDoor';
+
+// LOC-742 Step 6: the recap door's pure rules moved to lib/progress/recapDoor.js
+// so the redesigned Progress tab reads the same gate, window and wording. They
+// stay importable from here (the Coach tab's own tests read them from this file).
+export { RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText };
 
 // D214 (PR-17): the loading slot is the real slot's height, not one 168 dp
 // block for a four-row card, so little jumps when the content arrives (measured
@@ -77,47 +80,6 @@ const NO_TRAINING_COPY = Object.freeze({ state: null, evidence: null });
 // How long a `focusWeightTrend` arrival waits for the rows to lay out before the
 // Body row is measured and scrolled to.
 const FOCUS_BODY_DELAY_MS = 350;
-
-// COMP-005: which monthly recap the Recaps row opens. The last completed
-// calendar month when the user was training before this month began; otherwise
-// the current month-to-date (so a just-unlocked user in their first month sees
-// "June so far" rather than an empty last month). Local time, like the app's
-// week rule. Returns RecapStory route params.
-export function recentMonthRecapParams(earliestWorkoutAt) {
-  const now = new Date();
-  const curMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-  const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-  if (earliestWorkoutAt != null && earliestWorkoutAt < curMonthStart) {
-    return {
-      variant: 'month',
-      startMs: prevMonthStart,
-      endMs: curMonthStart,
-      monthLabel: format(new Date(prevMonthStart), 'MMMM'),
-    };
-  }
-  return {
-    variant: 'month',
-    startMs: curMonthStart,
-    endMs: startOfTomorrow,
-    monthLabel: `${format(new Date(curMonthStart), 'MMMM')} so far`,
-  };
-}
-
-// S6-7 (progress-tab audit 2026-09-24): the invitation used to strip " so far"
-// from monthLabel unconditionally, so a first-month user read "Your September
-// recap is ready" and then opened a deck headed "September so far, in numbers"
-// -- the invitation's promise didn't match the deck it opened. It agrees with
-// the deck: an in-progress month keeps "so far" in both places. D231: this is
-// now the Recaps row's sub line in the recap window (it was a banner). Exported
-// so this pure copy rule can be pinned directly -- the window is only open in
-// the first 7 days of a month, which a mounted render cannot pin on every day
-// the test suite happens to run.
-export function recapBannerText(monthLabel) {
-  return monthLabel.endsWith(' so far')
-    ? `Your recap of ${monthLabel} is ready - 45 seconds`
-    : `Your ${monthLabel} recap is ready - 45 seconds`;
-}
 
 // D214 addendum 4 (BM-15): a pillar row is spoken as one group, its label, its
 // headline and its evidence joined by full stops. Every Body headline the shared

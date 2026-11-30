@@ -11,8 +11,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { safeDate, safeFormatDate, finiteOr, safeToFixed } from '../lib/safeFormat';
 import VolyumeChart from '../components/VolyumeChart';
 import WindowChips from '../components/WindowChips';
+import SegmentedControl from '../components/SegmentedControl';
 import {
-  TREND_WINDOWS, DEFAULT_WINDOW_KEY, windowByKey, filterByWindow,
+  TREND_WINDOWS, WEIGHT_WINDOWS, DEFAULT_WINDOW_KEY, windowByKey, filterByWindow,
   pickInitialWindowKey, e1rmTakeaway,
 } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
@@ -1093,8 +1094,21 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 />
               )}
             </View>
-            <WindowChips windows={TREND_WINDOWS} selectedKey={chartWindowKey} onSelect={selectChartWindow}
-              accessibilityPrefix="strength trend window" />
+            {t.redesign ? (
+              // LOC-742 Step 6 (review item 49): the time range is a selector with a
+              // visible selected state (the Step 2 SegmentedControl), not a bar that
+              // reads as progress. Same windows and keys, same handler; the labels are
+              // the words the weight chart already uses (WEIGHT_WINDOWS), not "1M 3M 6M Y".
+              <SegmentedControl
+                options={TREND_WINDOWS.map(w => ({ label: WEIGHT_WINDOWS.find(x => x.key === w.key)?.label ?? w.label, value: w.key }))}
+                value={chartWindowKey}
+                onChange={selectChartWindow}
+                accessibilityLabel="Strength trend window"
+              />
+            ) : (
+              <WindowChips windows={TREND_WINDOWS} selectedKey={chartWindowKey} onSelect={selectChartWindow}
+                accessibilityPrefix="strength trend window" />
+            )}
             {!!chartTakeaway && <Text style={[styles.chartTakeaway, live.chartTakeaway]}>{chartTakeaway}</Text>}
             <View style={styles.chartToggle}>
               {chartMetrics.map(m => (
