@@ -1761,15 +1761,23 @@ export default function RootNavigator() {
           // eslint-disable-next-line global-require
           return require('../lib/deviceWipe').verifyNoForeignAccountStorage(uid);
         },
-        chooseAccountSwitch: async () => {
+        chooseAccountSwitch: async (previousUid) => {
           // eslint-disable-next-line global-require
           const { appAlert } = require('../components/AppAlert');
+          // P0-1 (A-10): the switch wipe deletes the other account's
+          // device-only photos, scans and videos, which no cloud account
+          // holds. Say so, from the shared helper. No figures and no backup
+          // here: the person signing in may not be that account's owner.
+          // eslint-disable-next-line global-require
+          const { countDeviceOnlyMedia, accountSwitchMediaWarning } = require('../lib/deviceOnlyMedia');
+          const mediaWarning = accountSwitchMediaWarning(await countDeviceOnlyMedia(previousUid));
           return new Promise((resolve) => {
             let settled = false;
             const pick = (value) => { if (!settled) { settled = true; resolve(value); } };
             appAlert(
               'You\'re signing in to a different account',
-              'This device currently holds data for another account. Switching removes that local copy before this account opens. Data already synced to the previous account remains in its cloud account.',
+              'This device currently holds data for another account. Switching removes that local copy before this account opens. Data already synced to the previous account remains in its cloud account.'
+                + (mediaWarning ? `\n\n${mediaWarning}` : ''),
               [
                 { text: 'Keep this device\'s data', style: 'cancel', onPress: () => pick('keep') },
                 { text: 'Switch accounts', style: 'destructive', onPress: () => pick('switch') },

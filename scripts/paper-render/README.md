@@ -28,6 +28,11 @@ Where it writes (all optional; `paths.js` is the one place that decides):
 | `PAPER_RENDER_ONLY` | `HomeScreen,CoachOutputScreen`: render only these (Jest stage only, HTML into the work dir) | all |
 | `PAPER_RENDER_NO_FOLD=1` | leave the dashed 915 px "fold" marker out of the pages | marker drawn |
 | `PAPER_RENDER_CONCURRENCY` | Chromium processes at once in `shoot.js` | 4 |
+| `PAPER_RENDER_THEME` | `dark` or `light` (see "Palette and font scale") | `dark` |
+| `PAPER_RENDER_HIGHER_CONTRAST=1` | the app's Higher contrast setting | off |
+| `PAPER_RENDER_COLOR_BLIND_SAFE=1` | the app's Colour-blind safe (Okabe-Ito) setting | off |
+| `PAPER_RENDER_FONT_SCALE` | the phone's own text size, 0.5 to 3 (`2` is Android's largest) | `1` |
+| `PAPER_RENDER_SET=kit-trial` | the kit trial's three surfaces only (see "The kit trial") | unset |
 
 Output:
 
@@ -43,6 +48,110 @@ Output:
 `NNN` is the screen's number in the every-screen list (two digits, three when
 the app registers more than 99 screens, as it does now). A variant shares its
 screen's number.
+
+## Palette and font scale
+
+With none of the four variables above set, every render is exactly what it
+was: dark, neither modifier, font scale 1. Set, a run renders in that palette
+or text size through the app's own code, never by recolouring the output:
+
+- the palette goes into theme.js's own `applyAccessibility()` before any
+  screen module loads (the legacy singleton every `StyleSheet.create` reads,
+  as `App.js` does at boot) and into the store's `accessibility`, which
+  `useTheme()` resolves; the page background is `resolveTheme()`'s;
+- the font scale goes into the window's `fontScale` and
+  `PixelRatio.getFontScale()` (the app reads both for its own layout
+  choices), and `treeToHtml.js` scales each Text as React Native's text
+  renderer does: `fontSize`, `lineHeight` and `letterSpacing` times the
+  scale, capped at the Text's `maxFontSizeMultiplier` (the app's
+  `fontScaleCaps`), not at all under `allowFontScaling={false}`, both
+  inherited by nested Text.
+
+A variant run needs `PAPER_RENDER_ONLY` or `PAPER_RENDER_SET` (the later
+passes each fix their own theme). Files carry the variant in their name:
+`-light`, `-hc`, `-cvd`, `-fs2`. `a11yParams.js` reads the variables;
+`a11yParams.test.js` pins them (below).
+
+## The kit trial
+
+`PAPER_RENDER_SET=kit-trial` renders three surfaces and nothing else, so the
+same state can be rendered from the app before the trial and from the trial
+and compared: `today` (Today with the persona's plan: the session card and
+the weekly check-in on the Today line, the plan update choice set aside first
+with its own "Not now"), `logger` (the workout logger mid-session) and
+`checkin-notice` (the Today line's check-in notice on its own: `TodayLine`
+with the item `resolveTodayLine()` returns for a due check-in).
+
+On a commit that carries the React Native Reusables kit
+(`scripts/compile-kit-styles.cjs` exists), kit parts are drawn through
+NativeWind class names. The Jest driver compiles them with that script (the
+trial's own: NativeWind's Tailwind CLI and css-interop compiler, as its Metro
+plugin does for a device bundle), injects the result into the real
+css-interop runtime and sets its colour scheme to the palette's, so each
+`className` resolves to the style a device draws. The trial's lucide icons
+draw their real paths: `jest.config.js` drops the trial's
+`lucide-react-native` stand-in mapping and `mockPreamble.js` unmocks the
+repo-root `__mocks__` stand-in. On a commit without the kit none of this does
+anything.
+
+To render the app before the trial with the same harness, export that commit
+outside the repo (`git archive <sha> | tar -x -C <dir>`), link a
+`node_modules` installed for it, and copy this folder over its
+`scripts/paper-render`.
+
+## The clip check
+
+`node scripts/paper-render/clipCheck.js` (LOC-768 round 3d, the recurrence guard for design items 61 and 62). Run it
+after the Jest stage; it lays out every frame's HTML in Chromium and reports each text run that is wider than the block
+it sits in (`own-box`), runs past an ancestor that clips (`ancestor`, overflow hidden, clip, auto or scroll) or past the
+page edge (`page`), all with a 1 px tolerance. The page edge is the phone's width, not the Chromium window: headless
+Chromium holds the window at 500 px or more whatever `--window-size` says, so text ending between 360 and 500 would
+otherwise pass (found in review of LOC-805). Width only. Text the design cuts on purpose (a one-line ellipsis or a
+line clamp, `numberOfLines`) is listed as "cut by design", not as a hit. It prints one `HIT` line per run, a summary
+line, writes `<scratch>/paper-render-work/clip-report.json` and exits 1 when anything is a hit. The page width and
+text size are the Jest stage's (`PAPER_RENDER_WIDTH`, `PAPER_RENDER_FONT_SCALE`), so run the stage and then the check
+once per variant (412, 360, and 360 with `PAPER_RENDER_FONT_SCALE=2`). The check (and `shoot.js`) reads the width from
+`report-data.json` (`a11y.width`, `stageWidth.js`), so a second command run without the variable still measures at the
+width the frames were rendered at; a `PAPER_RENDER_WIDTH` that contradicts it stops the run (exit 2). `PAPER_RENDER_CLIP_ONLY=body-metrics,logger`
+limits it to frames whose label contains one of those. `PAPER_RENDER_CONCURRENCY` (default 2 here) sets the Chromium
+processes. `clipCheck.test.js` (beside the other harness tests, never in an `__tests__` folder) pins it on small pages with a known answer.
+
+## Running Chromium without root (no system browser)
+
+When `/opt/pw-browsers` is absent and packages cannot be installed:
+
+```
+mkdir -p $S/pw/chromium-1194 && cd $S
+curl -sSL -o chromium-linux.zip https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-linux.zip
+python3 -I -c "import zipfile,sys,os; z=zipfile.ZipFile(sys.argv[1]); z.extractall(sys.argv[2]); [os.chmod(os.path.join(sys.argv[2],i.filename),(i.external_attr>>16)&0o777) for i in z.infolist() if (i.external_attr>>16)&0o777]" chromium-linux.zip $S/pw/chromium-1194
+ldd $S/pw/chromium-1194/chrome-linux/chrome | grep 'not found'
+```
+
+Fetch each missing library's Debian package (the server has no apt lists;
+take `Filename` and `SHA256` from the mirror's
+`dists/<release>/main/binary-amd64/Packages.xz`, download from
+`http://deb.debian.org/debian/<Filename>`, check the hash), unpack each with
+`dpkg-deb -x <deb> $S/libroot`, and repeat `ldd` until nothing is missing.
+On Debian 13 (trixie) these were enough: libglib2.0-0t64 libnspr4 libnss3
+libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libxcb1
+libxkbcommon0 libatspi2.0-0t64 libx11-6 libxcomposite1 libxdamage1 libxext6
+libxfixes3 libxrandr2 libgbm1 libcairo2 libpango-1.0-0 libasound2t64 libxau6
+libxdmcp6 libxi6 libxrender1 libatomic1 libavahi-client3 libavahi-common3
+libdrm2 libfontconfig1 libfreetype6 libfribidi0 libharfbuzz0b libpixman-1-0
+libpng16-16t64 libthai0 libxcb-render0 libxcb-shm0 libbsd0 libmd0 libdatrie1
+libgraphite2-3 libbrotli1 libwayland-server0 libexpat1 fontconfig-config
+fonts-dejavu-core. Then a `fonts.conf` with `<dir>$S/libroot/usr/share/fonts</dir>`
+and a `<cachedir>`, and run with:
+
+```
+export LD_LIBRARY_PATH=$S/libroot/usr/lib/x86_64-linux-gnu:$S/libroot/lib/x86_64-linux-gnu
+export FONTCONFIG_FILE=$S/fc/fonts.conf
+export PAPER_RENDER_CHROME=$S/pw/chromium-1194/chrome-linux/chrome
+```
+
+Without the libraries Chromium exits 127. Every launch carries
+`--disable-dev-shm-usage` (`paths.js` `CHROME_FLAGS`): with this server's
+64 MB `/dev/shm`, concurrent shots crashed and stalled at random without it.
 
 ## What is rendered
 
@@ -194,7 +303,7 @@ React Native's own Yoga layout for a design review to trust:
 | `View` (and other container-like types: `ScrollView`, `Pressable`, `TouchableOpacity`, `FlatList`, `SafeAreaView`, `GestureDetector`, `WebView`, `Swipeable`, `KeyboardGestureArea`, ...) | `<div>` with RN's own Yoga defaults (`display:flex;flex-direction:column;align-items:stretch;flex-shrink:0;box-sizing:border-box;position:relative;min-width:0`) as the base, RN style props layered on top |
 | `flex: n` | `flex: n 1 0%` (RN's own resolved shorthand, not CSS's) |
 | `StyleSheet.hairlineWidth` | already resolved to `1` by the time the converter sees it (it's just a numeric style value); shadows are not mapped |
-| `Text` | `fontSize`→px, `lineHeight`→px, `letterSpacing`→px, `color` (a Text with **no** colour renders **black**, RN's own default -- surfaced honestly, never hidden behind a fallback), `textAlign`, `numberOfLines`→`-webkit-line-clamp`, `fontVariant: ['tabular-nums']`→`font-variant-numeric:tabular-nums` |
+| `Text` | its own box (size, flex, margin, padding, border, background, as a View's but without the container defaults), `fontSize`→px, `lineHeight`→px, `letterSpacing`→px, each times the font scale as React Native applies it (see "Palette and font scale"), `color` (a Text of its own with **no** colour renders **black**, RN's own default -- surfaced honestly, never hidden behind a fallback; a nested Text with none inherits its parent's colour, font and line height, as in RN), `textAlign`, `numberOfLines`→`-webkit-line-clamp`, `fontVariant: ['tabular-nums']`→`font-variant-numeric:tabular-nums` |
 | Custom fonts | by FACE name only, never numeric `fontWeight` (RN reads `fontWeight` for the OS accessibility bold-text setting, not to pick a face on a custom font registered face-by-face). `font-synthesis: none`. Faces: `Inter-Regular` 400, `Inter-Medium` 500, `Inter-SemiBold` 600, `Inter-Bold` 700, `Inter-ExtraBold` 800, `InterDisplay-Bold` 700, `InterDisplay-ExtraBold` 800, loaded from `assets/fonts/*.ttf`. **CSS string values are single-quoted** (`font-family:'Inter-Regular'`), not double-quoted -- see "Bugs found" below. |
 | `Ionicons` | a `<span>` in the real Ionicons TTF (`node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf`), codepoint looked up from that package's own glyph map JSON |
 | `react-native-svg` (`Svg`, `Path`, `Rect`, `Circle`, `Ellipse`, `Line`, `G`, `Defs`, `LinearGradient`, `Stop`, `ClipPath`, nested `Text`) | real inline `<svg>` |
@@ -210,7 +319,7 @@ package.json's jest config maps every image `require` to
 `__mocks__/asset-stub.js`, which exports the number `1`, so under the real
 test suite `require('../../assets/volyume-v-compact.png')` is `1` and the
 file is lost. The harness's own `jest.config.js` (package.json's `jest` block,
-with two changes) sends images through `assetTransform.js` instead, which
+with the changes its header lists) sends images through `assetTransform.js` instead, which
 returns react-native's own `{ testUri: <path> }`, with an absolute path. The
 converter reads the file from there. Nothing under package.json is touched;
 `npm test` still sees `1`.
@@ -246,6 +355,16 @@ none in `src/`:
 4. **The harness went stale when D231 changed the tabs** (six tabs, a Progress
    tab, two deleted screens). The tab fixture is now checked against
    `RootNavigator.js` and the screen list is read from it.
+5. **Every Text lost its own box** (LOC-649): only its font properties were
+   mapped, so a Text's `width`, `flex`, `margin` and `padding` were dropped.
+   This was the cause of the logger's SET/LAST/KG/REPS header looking bunched
+   left (its column widths are on the labels), long recorded as a harness
+   artefact; and the kit trial's alert text, indented by its own padding, ran
+   under its icon. A clamped Text with padding now clamps inside the padding
+   (Chromium otherwise paints the clipped line into it).
+6. **A nested Text with no colour drew black** (LOC-649) instead of
+   inheriting its parent's colour, font and line height.
+7. **Concurrent shots stalled at random** (LOC-649): see the Chromium section.
 
 ## Invisible to CI
 
@@ -255,11 +374,14 @@ npx jest --listTests | grep -c paper-render
 
 prints `0`: `package.json`'s `jest.testMatch` only matches `**/__tests__/**`
 and `**/tests/**`, and `paper-render.test.js` lives directly under
-`scripts/paper-render/`. The harness's own Jest config
+`scripts/paper-render/` (every harness test sits there, none in an `__tests__`
+folder: `clipCheck.test.js` once did and made `run.sh` refuse, LOC-805). The
+harness's own Jest config
 (`scripts/paper-render/jest.config.js`) is passed explicitly with `--config`;
 Jest only auto-discovers a config in the root directory. `run.sh` checks the
 `listTests` line itself before every run and refuses to continue if it ever
-stops being true.
+stops being true. `src/__tests__/paperRenderInvisible.guard.test.js` pins the same
+rule in `npm test`, so a misplaced harness test fails there first.
 
 `npm run lint` does not lint this folder (`eslint.config.js` ignores
 `scripts/**`).
@@ -306,4 +428,8 @@ stops being true.
 - `shoot.js` -- screenshots + `index.html` + `report.md`.
 - `welcome.js`, `store.js` -- the Welcome captures and the store screenshots.
 - `phoneSet.js` -- the 540 px JPEGs and `manifest.json`.
-- `paths.js` -- where everything is read and written.
+- `paths.js` -- where everything is read and written, and the Chromium flags.
+- `a11yParams.js` -- the palette and font scale a run renders in;
+  `a11yParams.test.js` pins it, the converter's font scaling and Text box,
+  and the shared Chromium flags (run it with `npx jest --config
+  scripts/paper-render/jest.config.js scripts/paper-render/a11yParams.test.js`).
