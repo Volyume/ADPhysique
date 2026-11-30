@@ -12,6 +12,7 @@ import { safeDate, safeFormatDate, finiteOr, safeToFixed } from '../lib/safeForm
 import VolyumeChart from '../components/VolyumeChart';
 import WindowChips from '../components/WindowChips';
 import SegmentedControl from '../components/SegmentedControl';
+import DisplayFigure from '../components/DisplayFigure';
 import {
   TREND_WINDOWS, WEIGHT_WINDOWS, DEFAULT_WINDOW_KEY, windowByKey, filterByWindow,
   pickInitialWindowKey, e1rmTakeaway,
@@ -960,9 +961,15 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   headline first, detail second. */}
               {displayPR && (
                 <View style={styles.prHeroStat}>
-                  <Text style={[styles.prHeroValue, live.prHeroValue]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    {safeToFixed(displayPR.value, 1)}{units}
-                  </Text>
+                  {t.redesign ? (
+                    // LOC-742 Step 6 (review items 3, 60, 61): the hero figure is a wrapping row of whole
+                    // pieces ("100.5" then "kg"), grown with the text size and never shrunk to fit.
+                    <DisplayFigure role="big" testID="pr-hero-figure">{`${safeToFixed(displayPR.value, 1)} ${units}`}</DisplayFigure>
+                  ) : (
+                    <Text style={[styles.prHeroValue, live.prHeroValue]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                      {safeToFixed(displayPR.value, 1)}{units}
+                    </Text>
+                  )}
                   <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>
                     {displayPR.record_type === '1rm_estimate' ? 'Est. max'
                       : displayPR.record_type === 'least_assistance' ? 'Least assistance' : 'Heaviest weight'}
@@ -1234,14 +1241,16 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               <InfoTooltip text={GLOSSARY.pr} size={12} />
             </View>
             {prs.slice(0, 5).map((pr) => (
-              <Card radius="md" style={styles.prRow} key={pr.id}>
+              // LOC-742 Step 6 (no clipping at 2.0x): with the redesign on the date drops under the record
+              // when the row is too narrow for both, instead of squeezing "100.5kg" past its box.
+              <Card radius="md" style={[styles.prRow, t.redesign && styles.prRowWrap]} key={pr.id}>
                 <Ionicons
                   name={pr.record_type === '1rm_estimate' ? 'trophy-outline' :
                    pr.record_type === 'heaviest_weight' || pr.record_type === 'least_assistance' ? 'barbell-outline' : 'repeat-outline'}
                   size={22}
                   color={t.colors.gold}
                 />
-                <View style={styles.prInfo}>
+                <View style={[styles.prInfo, t.redesign && styles.prInfoWrap]}>
                   <Text style={[styles.prLabel, live.prLabel]}>
                     {pr.record_type === '1rm_estimate' ? 'Est. max' :
                      pr.record_type === 'heaviest_weight' ? 'Heaviest weight' :
@@ -1566,6 +1575,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   prInfo: { flex: 1 },
+  prRowWrap: { flexWrap: 'wrap' },
+  prInfoWrap: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   prLabel: { fontSize: fontSize.sm, color: colors.textMuted },
   prValue: { ...type.num('bodyStrong'), color: colors.textPrimary },
   prDate: { ...type.num('caption'), color: colors.textMuted },

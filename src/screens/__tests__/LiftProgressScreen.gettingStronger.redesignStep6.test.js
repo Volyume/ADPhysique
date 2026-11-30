@@ -15,9 +15,12 @@
 import { create, act } from 'react-test-renderer';
 
 let mockRedesign = true;
+const mockThemes = {};
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  // Built once per flag value, as the real hook memoises it: a fresh palette on every call made each
+  // render of a screen that calls useTheme in many components slow enough to time out under load.
+  default: () => { const k = String(mockRedesign); return (mockThemes[k] = mockThemes[k] || require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' })); },
 }));
 jest.mock('react-native-svg', () => {
   const React = require('react');

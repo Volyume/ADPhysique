@@ -32,9 +32,12 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
+const mockThemes = {};
 jest.mock('../../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
+  // Built once per flag value, as the real hook memoises it: a fresh palette on every call made each
+  // render of a screen that calls useTheme in many components slow enough to time out under load.
+  default: () => { const k = String(true); return (mockThemes[k] = mockThemes[k] || require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' })); },
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },

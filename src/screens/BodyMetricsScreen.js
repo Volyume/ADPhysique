@@ -280,7 +280,7 @@ export default function BodyMetricsScreen() {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const scrollRef = useRef(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -1260,7 +1260,10 @@ export default function BodyMetricsScreen() {
     if (!policy.show.actions) return null;
     if (formMode === 'weight' || formMode === 'measure') return renderEntryForm();
     return (
-      <View style={styles.actionRow}>
+      // LOC-742 Step 6 (no clipping at 2.0x, plan Step 2): two buttons side by side leave "measurements"
+      // wider than its half of the row at the largest text size, so with the redesign on they stack
+      // there instead of cutting a word.
+      <View style={[styles.actionRow, t.redesign && fontScale >= 1.5 && styles.actionRowStacked]}>
         <Button
           title="Log weight"
           icon="add-circle"
@@ -1621,6 +1624,7 @@ const styles = StyleSheet.create({
   figureRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
 
   actionRow: { flexDirection: 'row', gap: spacing.sm },
+  actionRowStacked: { flexDirection: 'column' },
   actionBtn: { flex: 1 },
 
   formBody: { gap: spacing.md },

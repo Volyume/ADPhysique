@@ -21,6 +21,7 @@
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import * as AsyncStorageModule from '@react-native-async-storage/async-storage';
+import { createOwnedTrees } from './ownedTrees';
 
 let mockRedesign = true;
 let mockStore;
@@ -29,9 +30,12 @@ const mockCaptured = { chart: null, legend: null, picker: null };
 const mockAlert = jest.fn();
 const mockToastShow = jest.fn();
 
+const mockThemes = {};
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  // Built once per flag value, as the real hook memoises it: a fresh palette on every call made each
+  // render of a screen that calls useTheme in many components slow enough to time out under load.
+  default: () => { const k = String(mockRedesign); return (mockThemes[k] = mockThemes[k] || require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' })); },
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -225,7 +229,9 @@ const DEFAULTS = {
   stamps: {},
 };
 
-let mounted = null;
+// Each test owns the trees it mounts (ownedTrees.js): a test that times out on a loaded host can no longer
+// unmount, or leave behind, a later test's tree.
+const owned = createOwnedTrees({ act });
 
 function setup(over = {}) {
   const s = { ...DEFAULTS, ...over };
@@ -268,18 +274,21 @@ function setup(over = {}) {
 }
 
 async function settle() {
+  const epoch = owned.epoch();
   for (let i = 0; i < 6; i += 1) {
     // eslint-disable-next-line no-await-in-loop
     await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+    owned.guard(epoch);
   }
 }
 
 async function mount(over = {}) {
+  const epoch = owned.epoch();
   const scenario = setup(over);
   let tree;
   await act(async () => { tree = create(<BodyMetricsScreen />); });
+  await owned.track(tree, epoch);
   await settle();
-  mounted = tree;
   return { tree, scenario };
 }
 
@@ -294,9 +303,12 @@ const controls = (tree, label) => tree.root.findAll(
   (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput') && n.props.accessibilityLabel === label,
 );
 async function press(tree, label, index = 0) {
+  const epoch = owned.epoch();
+  if (!owned.owns(tree)) throw new owned.StaleTestBody();
   const nodes = controls(tree, label).filter((n) => n.type === 'TouchableOpacity');
   if (!nodes.length) throw new Error(`no control labelled "${label}"`);
   await act(async () => { nodes[index].props.onPress(); });
+  owned.guard(epoch);
   await settle();
 }
 const hasLabel = (tree, label) => controls(tree, label).length > 0;
@@ -319,10 +331,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (mounted) {
-    await act(async () => { mounted.unmount(); });
-    mounted = null;
-  }
+  await owned.end();
   // Put the AsyncStorage double back to its in-memory behaviour (a test may have broken one read).
   AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(STORE.get(k) ?? null));
   jest.useRealTimers();
@@ -349,7 +358,6 @@ describe('calm mode with the redesign on: the gentle pause is drawn (review item
     await press(tree, 'Continue');
     expect(visible(tree)).toContain(BODY_METRICS_CALM_LINE);
     await act(async () => { tree.unmount(); });
-    mounted = null;
     const second = await mount({ wellbeing: 'calm' });
     expect(visible(second.tree)).not.toContain('A gentle pause');
     expect(visible(second.tree)).toContain(BODY_METRICS_CALM_LINE);
@@ -363,12 +371,12 @@ describe('calm mode with the redesign on: the gentle pause is drawn (review item
   });
 });
 
-describe('History with the redesign on (review items 19 and 60)', () => {
+describe('History with the redesign on (review items 19, 20 and 60)', () => {
   test.each([
     ['normal', {}],
     ['calm', { wellbeing: 'calm' }],
     ['flag', { flagRead: () => Promise.resolve({ id: 'f1' }) }],
-  ])('%s: week groups of weigh-ins only, and no "Not logged" row', async (_name, over) => {
+  ])('%s: week groups of weigh-ins only, and no "Not logged" row', async (name, over) => {
     const { tree } = await mount(over);
     // The pause is asked once an app session (a module flag), so an earlier test may have answered it.
     if (over.wellbeing === 'calm' && hasLabel(tree, 'Continue')) await press(tree, 'Continue');
@@ -376,13 +384,17 @@ describe('History with the redesign on (review items 19 and 60)', () => {
     expect(all).toContain('History');
     expect(all.filter((t) => /Not logged/i.test(t))).toEqual([]);
     expect(all.filter((t) => /^Wed 16 Sep · /.test(t)).length).toBeGreaterThan(0);
-  });
-
-  test('a row keeps its figure with its unit (a no-break space), so it never wraps to "82.4" over "kg"', async () => {
-    const { tree } = await mount();
+    // The remaining checks read the one normal-state mount (one mount, not three: less work under load).
+    if (name !== 'normal') return;
+    // Item 60: a row keeps its figure with its unit (a no-break space), so it never wraps to "82.4" over "kg".
     const rows = raw(tree).filter((t) => /^(Wed 16 Sep|Thu 17 Sep) · /.test(t));
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(row).toMatch(NBSP_UNIT);
+    // Item 20: the chart is the live one, labelled with its date span and drawn with a y scale.
+    expect(mockCaptured.chart).toBeTruthy();
+    expect(mockCaptured.chart.accessibilityLabel).toMatch(/\d+ \w+ to \d+ \w+/);
+    expect(mockCaptured.chart.yAxisWidth).toBeGreaterThan(0);
+    expect(all).toContain('Trend, last 3 months');
   });
 
   test('with the redesign off the row text is untouched (a plain space)', async () => {
@@ -394,12 +406,32 @@ describe('History with the redesign on (review items 19 and 60)', () => {
   });
 });
 
-describe('the trend chart keeps its dates and scale (review item 20)', () => {
-  test('the chart is the live one: labelled with its weigh-in count and date span', async () => {
-    const { tree } = await mount();
-    expect(mockCaptured.chart).toBeTruthy();
-    expect(mockCaptured.chart.accessibilityLabel).toMatch(/\d+ \w+ to \d+ \w+/);
-    expect(mockCaptured.chart.yAxisWidth).toBeGreaterThan(0);
-    expect(visible(tree)).toContain('Trend, last 3 months');
+describe('the two actions at the largest text size (no clipping at 2.0x)', () => {
+  const { Dimensions, StyleSheet } = require('react-native');
+  // The host View that holds both action buttons.
+  const actionRow = (tree) => tree.root.findAll((n) => n.type === 'View'
+    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Log weight').length === 1
+    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Add measurements').length === 1)
+    .pop();
+  async function mountAt(fontScale) {
+    const orig = Dimensions.get;
+    Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
+    try { return await mount(); } finally { Dimensions.get = orig; }
+  }
+
+  test('at 2.0x the redesign stacks them, so "measurements" is never cut at half the row', async () => {
+    const { tree } = await mountAt(2);
+    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('column');
+  });
+
+  test('at normal text they stay side by side', async () => {
+    const { tree } = await mountAt(1);
+    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('row');
+  });
+
+  test('with the redesign off they are never stacked, whatever the text size', async () => {
+    mockRedesign = false;
+    const { tree } = await mountAt(2);
+    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('row');
   });
 });

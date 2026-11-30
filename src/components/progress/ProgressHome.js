@@ -78,6 +78,7 @@ function SectionHead({ title, linkLabel, onLinkPress, linkHint }) {
           variant="tertiary"
           size="sm"
           fullWidth={false}
+          style={styles.linkAction}
           onPress={onLinkPress}
           accessibilityLabel={linkHint ? `${linkLabel}. ${linkHint}` : linkLabel}
         />
@@ -298,7 +299,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
             which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
         <View style={styles.action}>
-          <Button title="Log weight" variant="tertiary" size="sm" fullWidth={false} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
+          <Button title="Log weight" variant="tertiary" size="sm" fullWidth={false} style={styles.linkAction} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
         </View>
       </View>
 
@@ -375,5 +376,8 @@ const styles = StyleSheet.create({
   pbCard: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs, minHeight: pv.hit.min },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
   stat: { flexGrow: 1, flexBasis: 140, gap: pv.space.hair },
-  statFigure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
+  // The ring drops under the figure when the pair does not fit the cell (large text), never over the next stat.
+  statFigure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.xs },
+  // A text action lines up with the heading above it: its own side padding is pulled back.
+  linkAction: { marginLeft: -pv.space.md },
 });

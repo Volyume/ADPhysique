@@ -22,9 +22,12 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 let mockRedesign = true;
+const mockThemes = {};
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  // Built once per flag value, as the real hook memoises it: a fresh palette on every call made each
+  // render of a screen that calls useTheme in many components slow enough to time out under load.
+  default: () => { const k = String(mockRedesign); return (mockThemes[k] = mockThemes[k] || require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' })); },
 }));
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'ExerciseDetailScreen.js'), 'utf8');
@@ -57,5 +60,14 @@ describe('Exercise progress time range (review item 49)', () => {
     expect(r.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'segment-underline')).toHaveLength(1);
     act(() => { radios[3].props.onPress(); });
     expect(onChange).toHaveBeenCalledWith(TREND_WINDOWS[3].key);
+  });
+
+  test('2.0x layout: the hero record is a DisplayFigure (never shrunk to fit) and a record row lets its date drop under it', () => {
+    expect(SRC).toContain("import DisplayFigure from '../components/DisplayFigure';");
+    expect(SRC).toMatch(/t\.redesign \? \(\s*\/\/[\s\S]*?<DisplayFigure role="big" testID="pr-hero-figure">/);
+    // the old shrink-to-fit Text is still what draws with the redesign off
+    expect(SRC).toMatch(/\) : \(\s*<Text style=\{\[styles\.prHeroValue, live\.prHeroValue\]\} numberOfLines=\{1\} adjustsFontSizeToFit/);
+    expect(SRC).toContain('style={[styles.prRow, t.redesign && styles.prRowWrap]}');
+    expect(SRC).toMatch(/prRowWrap: \{ flexWrap: 'wrap' \}/);
   });
 });
