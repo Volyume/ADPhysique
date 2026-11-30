@@ -5,9 +5,10 @@
  *   - the two stage 2 findings traces live at different paths (LOC-765 kept `stage2-findings-trace.md`, LOC-767's piece 2b
  *     trace is `stage2-2b-findings-trace.md`); they were two different files at one path in the sample tree;
  *   - the decisions register carries D232, which supersedes D231's tab layout under the owner's LOC-742 ruling;
- *   - the year-of-lifts notification still says "Coach tab" in the code and in docs/NOTIFICATIONS_LOCKED.md (the live app
- *     has no Progress tab until the redesign flag is on), and the locked document records the owner-approved change to
- *     "Progress tab" as PENDING for S3-3. S3-3 changes the body, the doc and this pin together.
+ *   - the year-of-lifts notification copy: "Coach tab" as shipped (flag off) and "Progress tab" with the redesign flag on,
+ *     from one module the scheduler uses, with docs/NOTIFICATIONS_LOCKED.md recording both wordings and the route as
+ *     APPLIED. (LOC-805 pinned the shipped wording and recorded the change as pending; LOC-808, S3-3, applied it and
+ *     changed the body, the doc and this pin together.)
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,17 +37,41 @@ describe('the decisions register', () => {
   });
   test('D232 records the owner rulings D1 to D5 and the deferred notification copy', () => {
     for (const k of ['**D1**', '**D2**', '**D3**', '**D4**', '**D5**']) expect(REGISTER).toContain(k);
-    expect(REGISTER).toContain('It is NOT changed in S3-0');
+    expect(REGISTER).toContain('It is NOT changed in S3-0'); // the register's record of that day stays as written
   });
 });
 
-describe('the year-of-lifts notification copy waits for the tab move', () => {
-  test('code and locked document agree on "Coach tab", and the document records the pending change', () => {
+describe('the year-of-lifts notification copy follows the tab move (applied in S3-3, LOC-808)', () => {
+  const { yearOfLiftsBody } = require('../lib/notifications/yearOfLiftsCopy');
+  const { routeForNotificationType } = require('../lib/notifications/notificationRoute');
+  const SHIPPED = 'What a year. Your wrap-up is ready, swipe through it on the Coach tab.';
+  const REDESIGN = 'What a year. Your wrap-up is ready, swipe through it on the Progress tab.';
+
+  test('the shipped wording is unchanged, and the redesign wording names the Progress tab', () => {
+    expect(yearOfLiftsBody(false)).toBe(SHIPPED);
+    expect(yearOfLiftsBody(true)).toBe(REDESIGN);
+    expect(yearOfLiftsBody()).toBe(SHIPPED); // the flag ships off
+  });
+
+  test('the scheduler takes the body from that one module, with no second copy of the words', () => {
     const scheduler = read('src', 'lib', 'notifications', 'scheduler.js');
-    expect(scheduler).toContain("body: 'What a year. Your wrap-up is ready, swipe through it on the Coach tab.'");
+    expect(scheduler).toMatch(/identifier: 'volyume_year_of_lifts_unlock',[\s\S]*?body: yearOfLiftsBody\(\),/);
+    expect(scheduler).not.toContain('swipe through it on the');
+  });
+
+  test('the words and the route agree in both shells', () => {
+    expect(routeForNotificationType('year_of_lifts_unlock', {}, false).tab).toBe('ProfileTab');
+    expect(routeForNotificationType('year_of_lifts_unlock', {}, true).tab).toBe('ProgressTab');
+  });
+
+  test('the locked document shows the shipped body and records the change as applied, with both wordings and the route', () => {
     const locked = read('docs', 'NOTIFICATIONS_LOCKED.md');
     expect(locked).toMatch(/swipe through it on the\s+Coach tab\./);
-    expect(locked).toMatch(/PENDING, decided 2026-11-30, D232/);
-    expect(locked).toMatch(/"Coach tab" above becomes "Progress tab"/);
+    expect(locked).toMatch(/APPLIED 2026-11-30, D232/);
+    expect(locked).not.toMatch(/PENDING, decided 2026-11-30, D232/);
+    expect(locked).toMatch(/swipe through it\s+on the Progress tab\./);
+    expect(locked).toContain('src/lib/notifications/yearOfLiftsCopy.js');
+    expect(locked).toMatch(/opens Year of lifts in the Progress tab/);
+    expect(locked).toMatch(/opens Year of lifts in the Coach tab/);
   });
 });

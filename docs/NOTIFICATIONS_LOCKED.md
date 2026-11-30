@@ -188,11 +188,14 @@ Body:  What a year. Your wrap-up is ready, swipe through it on the
 (AMENDED 2026-10-22, D231 app layout rework batch 4: "Progress tab" became
 "Coach tab" because the Progress tab was removed and its rows live on Coach.
 The tap still opens Year of lifts directly.)
-(PENDING, decided 2026-11-30, D232, owner-approved on LOC-742: with the redesign's five tabs
-Progress is a tab again, and "Coach tab" above becomes "Progress tab", with the tap opening
-Year of lifts in it. Not applied yet: the live tab bar has no Progress tab until the redesign
-flag is on, so the copy changes in step S3-3 together with the tab move, in `scheduler.js`,
-`notificationRoute.js` and their tests.)
+(APPLIED 2026-11-30, D232, owner-approved on LOC-742, step S3-3: with the redesign's five
+tabs Progress is a tab again, and the body names the Progress tab, with the tap opening
+Year of lifts in it. The wording is tied to the one redesign flag
+(`src/lib/redesign.js`, off as shipped): flag off the body is the one above ("Coach tab")
+and the tap opens Year of lifts in the Coach tab; flag on the body reads "swipe through it
+on the Progress tab." and the tap opens Year of lifts in the Progress tab. The body is built
+in `src/lib/notifications/yearOfLiftsCopy.js` (used by `scheduler.js`) and the route in
+`notificationRoute.js`, so the words and the destination always change together.)
 
 ## Implementation
 

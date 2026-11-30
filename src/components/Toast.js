@@ -29,7 +29,8 @@ import { View, StyleSheet, TouchableOpacity, Animated, Easing, AccessibilityInfo
 import Text from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { fontWeight, spacing, radius, motion, letterSpacing, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, motion, letterSpacing, fontFamily, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
 
@@ -251,6 +252,14 @@ export function ToastProvider({ children }) {
   const dismissHint = current?.variant === 'undo'
     ? 'Closes this notification and keeps the pending change.'
     : 'Closes this notification.';
+  // LOC-742 Step 2 (kit Toast): the approved toast is one ink block with white
+  // text and no variant colour or icon, because the design has no alarm colour
+  // and the words carry the meaning (a failed save says so). Actions are white
+  // semibold words. `variant` still sets the hold time and the screen reader's
+  // announcement; only the dressing is neutral.
+  const design = !!t.redesign;
+  const msg_ = designRole('sub', redesignTokens.color.onInk);
+  const act_ = designRole('action', redesignTokens.color.onInk);
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -275,12 +284,14 @@ export function ToastProvider({ children }) {
               // what two action buttons left over. Two actions now sit on
               // their own row under a full-width message.
               current.secondaryAction ? styles.toastStacked : null,
-              {
-                backgroundColor: t.colors.surface2,
-                borderColor: t.colors.border,
-                ...t.shadow.lg,
-              },
-              { borderLeftColor: current.tint },
+              design
+                ? { backgroundColor: redesignTokens.color.ink, borderColor: redesignTokens.color.ink, borderWidth: 0, borderLeftWidth: 0, borderRadius: redesignTokens.round.button, paddingHorizontal: redesignTokens.space.lg, paddingVertical: redesignTokens.space.md }
+                : {
+                  backgroundColor: t.colors.surface2,
+                  borderColor: t.colors.border,
+                  ...t.shadow.lg,
+                },
+              design ? null : { borderLeftColor: current.tint },
             ]}
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
@@ -292,10 +303,12 @@ export function ToastProvider({ children }) {
               accessibilityHint={dismissHint}
               style={current.secondaryAction ? styles.messageRowStacked : styles.messageRow}
             >
-              <Ionicons name={current.icon} size={18} color={current.tint} />
+              {design ? null : <Ionicons name={current.icon} size={18} color={current.tint} />}
               <Text
-                style={[styles.text, { ...t.type.bodySm, color: t.colors.textPrimary, fontWeight: fontWeight.medium }]}
-                numberOfLines={current.secondaryAction ? 5 : 3}
+                maxFontSizeMultiplier={design ? msg_.maxFontSizeMultiplier : undefined}
+                style={design ? [msg_.style, styles.text] : [styles.text, { ...t.type.bodySm, color: t.colors.textPrimary, fontWeight: fontWeight.medium }]}
+                // The redesign never cuts a message (item 61): every line is drawn.
+                numberOfLines={design ? undefined : (current.secondaryAction ? 5 : 3)}
               >
                 {current.message}
               </Text>
@@ -314,7 +327,10 @@ export function ToastProvider({ children }) {
                 accessibilityHint="Runs this action and closes this notification."
                 testID="toast-secondary-action"
               >
-                <Text style={[styles.actionText, { fontSize: t.fontSize.sm, color: t.colors.textPrimary }]}>
+                <Text
+                  maxFontSizeMultiplier={design ? act_.maxFontSizeMultiplier : undefined}
+                  style={design ? act_.style : [styles.actionText, { fontSize: t.fontSize.sm, color: t.colors.textPrimary }]}
+                >
                   {current.secondaryAction.label}
                 </Text>
               </TouchableOpacity>
@@ -334,7 +350,10 @@ export function ToastProvider({ children }) {
                   ? 'Restores the change and closes this notification.'
                   : 'Runs this action and closes this notification.'}
               >
-                <Text style={[styles.actionText, { fontSize: t.fontSize.sm, color: current.tint }]}>
+                <Text
+                  maxFontSizeMultiplier={design ? act_.maxFontSizeMultiplier : undefined}
+                  style={design ? act_.style : [styles.actionText, { fontSize: t.fontSize.sm, color: current.tint }]}
+                >
                   {current.action.label}
                 </Text>
               </TouchableOpacity>

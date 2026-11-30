@@ -11,13 +11,29 @@
 import { forwardRef } from 'react';
 import { Text as RNText } from 'react-native';
 import { fontScaleCaps } from '../styles/theme';
+import { REDESIGN_ENABLED } from '../lib/redesign';
+import { shapeInline } from '../lib/displayFormat';
+
+// LOC-742 Step 2 (review items 60 and 61): while the redesign is on, copy
+// drawn through this primitive keeps a figure with its unit (a no-break space)
+// and gives a web address break points, once, here, so no screen types its own
+// join. A plain string, or a list of plain pieces ("{n} kg" arrives as
+// ['92.4', ' kg']), is read as the one string it draws; anything with an
+// element in it is shaped piece by piece. Off, children pass through untouched.
+const isPlain = (c) => typeof c === 'string' || typeof c === 'number';
+function shapeChildren(children) {
+  if (!Array.isArray(children)) return shapeInline(children);
+  return children.every(isPlain) ? shapeInline(children.join('')) : children.map(shapeInline);
+}
 
 const Text = forwardRef(function Text({ maxFontSizeMultiplier, ...props }, ref) {
+  // Off: `props` pass through exactly as before (children included).
+  const drawn = REDESIGN_ENABLED && props.children != null ? { ...props, children: shapeChildren(props.children) } : props;
   return (
     <RNText
       ref={ref}
       maxFontSizeMultiplier={maxFontSizeMultiplier == null ? fontScaleCaps.reading : maxFontSizeMultiplier}
-      {...props}
+      {...drawn}
     />
   );
 });

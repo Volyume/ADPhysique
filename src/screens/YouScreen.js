@@ -29,6 +29,8 @@ import CoachProgress from '../components/coach/CoachProgress';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { resolveCoachingCardMode, snoozeCoachingCard } from '../lib/coachingSetup';
 import { NavRow, NavGroup } from '../components/NavRow';
+import { REDESIGN_ENABLED } from '../lib/redesign'; // redesign-shell
+import { navigateCrossTab } from '../navigation/navigateCrossTab'; // redesign-shell
 import SectionLabel from '../components/SectionLabel';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
@@ -483,6 +485,29 @@ export default function YouScreen({ navigation, route }) {
           </NavGroup>
         </View>
         ) : null}
+
+        {/* D232 (LOC-742 Step 3): with the redesign flag on, Community is off
+            the tab bar and opens from this row and from the people icon on
+            Today. It goes to Community's root, so the visit is counted by the
+            existing screen_viewed event (screen "Community", from_screen
+            "You"; Today's icon reads from_screen "Home"): the owner's D3
+            measure of whether taking Community off the bar lowers opens, with
+            no new event and no schema change. Step 8 places the row in the
+            final Coach layout (the approved frame draws a plain "Community" row, no
+            detail line). */}
+        {/* redesign-shell:begin */}
+        {REDESIGN_ENABLED ? (
+          <View style={styles.section}>
+            <NavGroup>
+              <NavRow
+                icon="people-outline"
+                label="Community"
+                onPress={() => navigateCrossTab(navigation, 'CommunityTab', 'Community')}
+              />
+            </NavGroup>
+          </View>
+        ) : null}
+        {/* redesign-shell:end */}
 
         {/* W-8 / C5-P7-07 (D96): this section used to sit inside the isPro
             branch, and YouScreen is the ONLY route to WellbeingCheckScreen in
