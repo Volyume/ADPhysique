@@ -56,7 +56,7 @@ async function main() {
     const png = path.join(OUT_DIR, `${capture.file}-raw.png`);
     try { fs.unlinkSync(png); } catch (_) { /* none yet */ }
     const res = spawnSync(CHROME, [
-      '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
+      ...paths.CHROME_FLAGS,
       `--force-device-scale-factor=${DEVICE_SCALE}`, `--window-size=412,${capture.cssHeight + WINDOW_SLACK_CSS}`, `--screenshot=${png}`,
       `file://${capture.htmlPath}`,
     ], { timeout: 30000, encoding: 'utf8' });

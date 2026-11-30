@@ -478,6 +478,18 @@ export async function getClipsStorage(userId, workoutId = null) {
   return { count: list.length, bytes };
 }
 
+/** Every video file of one account, oldest first, re-based onto the current
+ *  clips directory (the "Back up first" copy before sign-out reads these). */
+export async function listClipFilesForUser(userId) {
+  if (!userId) return [];
+  const d = await db();
+  const rows = await d.getAllAsync(
+    'SELECT uri FROM workout_clips WHERE user_id = ? ORDER BY created_at ASC, id ASC',
+    [userId],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => rebase(row.uri)).filter(Boolean);
+}
+
 /**
  * Delete every clip of one account, files and rows (account deletion, the
  * sign-out wipe, and "delete all my workouts"). Once no account's clips

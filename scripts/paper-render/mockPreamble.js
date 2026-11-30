@@ -320,6 +320,9 @@ jest.mock('react-native-svg', () => {
     Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'),
     Rect: mk('Rect'), Line: mk('Line'), Text: mk('Text'), Defs: mk('Defs'),
     LinearGradient: mk('LinearGradient'), Stop: mk('Stop'), ClipPath: mk('ClipPath'),
+    // Polyline and Polygon: the kit trial's lucide icons draw with them
+    // (treeToHtml.js's SVG_TAGS carries both).
+    Polyline: mk('Polyline'), Polygon: mk('Polygon'),
     // Ellipse: screen-mount's own mock never needed it (no screen-mount
     // render reaches it); BodyDiagramHeatmap's head/joint shapes do, once
     // that component renders for real below (departure 6 in this file's
@@ -466,6 +469,14 @@ jest.mock('../../src/components/FeedbackSheet', () => {
 //   - a 412 x 915 window (the page the converter lays out is 412 wide; the
 //     shared mock says 375 x 812), so a screen that sizes itself from the
 //     window (the Year of Lifts story cards, chart widths) matches the page;
+//   - the phone's font scale (a11yParams.js, PAPER_RENDER_FONT_SCALE, 1 by
+//     default) in the window's fontScale and PixelRatio.getFontScale(), the
+//     two places the app reads it for its own layout choices (useTheme's
+//     textScaled, the logger's compact row); treeToHtml.js applies the same
+//     scale to each Text's size the way React Native's text renderer does;
+//   - an Appearance that answers the palette's own colour scheme, as App.js
+//     aligns it with theme.js at boot (the kit trial's `dark:` classes read
+//     it; nothing else in the app does);
 //   - a FlatList that renders its `data` through `renderItem` like the
 //     FlashList mock below (the shared one is a bare passthrough that draws
 //     no rows): Year of Lifts' story cards and the Plan library's filter
@@ -474,7 +485,9 @@ jest.mock('../../src/components/FeedbackSheet', () => {
 jest.mock('react-native', () => {
   const React = require('react');
   const base = jest.requireActual('../../__mocks__/react-native.js');
-  const WINDOW = { width: 412, height: 915, scale: 2, fontScale: 1 };
+  const a11y = require('./a11yParams').readA11yParams();
+  const WINDOW = { width: a11y.width, height: 915, scale: 2, fontScale: a11y.fontScale };
+  const scheme = a11y.prefs.theme === 'light' ? 'light' : 'dark';
   const slot = (s) => {
     if (s == null) return null;
     if (React.isValidElement(s)) return s;
@@ -511,6 +524,12 @@ jest.mock('react-native', () => {
     FlatList,
     Dimensions: { ...base.Dimensions, get: () => WINDOW },
     useWindowDimensions: () => WINDOW,
+    PixelRatio: { ...base.PixelRatio, getFontScale: () => WINDOW.fontScale },
+    Appearance: {
+      getColorScheme: () => scheme,
+      setColorScheme: jest.fn(),
+      addChangeListener: () => ({ remove: () => {} }),
+    },
     AccessibilityInfo: {
       announceForAccessibility: jest.fn(),
       setAccessibilityFocus: jest.fn(),
@@ -521,6 +540,18 @@ jest.mock('react-native', () => {
     findNodeHandle: jest.fn(() => 1),
   };
 });
+
+// lucide-react-native (the kit trial's icons, LOC-412): the trial's
+// repo-root __mocks__/lucide-react-native.js turns each icon into one
+// 'LucideIcon' host node, and a root __mocks__ file for an installed package
+// applies without any jest.mock call. Unmocked here so the real icons render
+// their own paths through the react-native-svg mock above (jest.config.js
+// drops the trial's matching moduleNameMapper entry). A commit without the
+// package (the app before the trial) has nothing to unmock.
+try {
+  require.resolve('lucide-react-native');
+  jest.unmock('lucide-react-native');
+} catch (_) { /* not installed: nothing to unmock */ }
 
 // react-native-vision-camera (the barcode and label scanners): its real
 // module reaches for a native CameraDevicesManager at import time, which a
