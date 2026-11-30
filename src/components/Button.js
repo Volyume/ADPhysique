@@ -50,8 +50,9 @@ import PressableCard from './PressableCard';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
-import { spacing, radius, motion, withAlpha, alpha, lineHeight, fontScaleCaps } from '../styles/theme';
+import { spacing, radius, motion, withAlpha, alpha, lineHeight, fontScaleCaps, redesignTokens } from '../styles/theme';
 import { fontFamily } from '../styles/fontFamily';
+import { designRole } from '../styles/designRole';
 import { touchTarget } from '../styles/layout';
 
 // CP-10 stage 1: VARIANTS (colour) and SIZES (fontSize) were module-scope
@@ -75,6 +76,27 @@ function buildVariants(c) {
     // bg uses errorFill, not error: the flat `error` ink is only 3.68:1 under
     // white in dark/CVD, while errorFill is the deeper red/magenta that clears
     // the 4.5:1 semibold-label bar (AX-06 launch accessibility audit).
+    destructive: { bg: c.errorFill, fg: c.onError, border: 'transparent', iconFg: c.onError },
+  };
+}
+
+// LOC-742 Step 2 (the approved hierarchy): ONE filled charcoal button per
+// screen (primary and emphatic are the same fill: amber is a marker, never a
+// button fill), an outlined button beside it (Scan, the `outline` colour that
+// clears 3:1 on white), and quiet text actions for everything else. The amber
+// glyph sits inside the charcoal fill only, where it clears 8.5:1. A
+// destructive button keeps the status red: the design defines no other alarm
+// colour (open point, see the step report).
+function buildRedesignVariants(c) {
+  const fill = c.primaryFill; // charcoal in the redesign palette
+  const filled = { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.marker };
+  const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };
+  return {
+    emphatic: filled,
+    primary: filled,
+    secondary: outlined,
+    outline: outlined,
+    tertiary: { bg: 'transparent', fg: c.textPrimary, border: 'transparent', iconFg: c.textPrimary },
     destructive: { bg: c.errorFill, fg: c.onError, border: 'transparent', iconFg: c.onError },
   };
 }
@@ -127,7 +149,8 @@ export default function Button({
   children,
 }) {
   const t = useTheme();
-  const VARIANTS = buildVariants(t.colors);
+  const redesign = !!t.redesign;
+  const VARIANTS = redesign ? buildRedesignVariants(t.colors) : buildVariants(t.colors);
   const SIZES = buildSizes(t.fontSize);
   const v = VARIANTS[variant] || VARIANTS.primary;
   const s = SIZES[size] || SIZES.md;
@@ -202,6 +225,13 @@ export default function Button({
     ? (e) => { haptics.selection(); return onPress(e); }
     : onPress;
   const iconFg = v.iconFg ?? v.fg;
+  // The redesign sets the label in its own role (button 16, action 14 for a
+  // compact one) at the role's own text-size cap, and lets it wrap whole
+  // instead of cutting a word; the legacy label keeps its size and chrome cap.
+  const labelRole = redesign ? designRole(size === 'sm' ? 'action' : 'button', v.fg) : null;
+  const labelProps = redesign
+    ? { maxFontSizeMultiplier: labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle] }
+    : { maxFontSizeMultiplier: fontScaleCaps.chrome, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle] };
 
   const content = phase === 'loading' ? (
     <ActivityIndicator color={v.fg} />
@@ -209,7 +239,7 @@ export default function Button({
     <>
       <Ionicons name="checkmark" size={s.icon} color={v.fg} />
       {successLabel ? (
-        <Text style={[styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle]} maxFontSizeMultiplier={fontScaleCaps.chrome}>
+        <Text {...labelProps}>
           {successLabel}
         </Text>
       ) : null}
@@ -219,11 +249,12 @@ export default function Button({
       {icon ? <Ionicons name={icon} size={s.icon} color={iconFg} /> : null}
       {title != null ? (
         <Text
-          numberOfLines={singleLine ? 1 : undefined}
-          adjustsFontSizeToFit={singleLine}
-          minimumFontScale={singleLine ? 0.8 : undefined}
-          style={[styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle]}
-          maxFontSizeMultiplier={fontScaleCaps.chrome}
+          // The redesign never shrinks or cuts a label (items 61 and 62): `singleLine` only
+          // applies to the legacy button. Paired buttons that need equal height are Step 5's call.
+          numberOfLines={singleLine && !redesign ? 1 : undefined}
+          adjustsFontSizeToFit={singleLine && !redesign}
+          minimumFontScale={singleLine && !redesign ? 0.8 : undefined}
+          {...labelProps}
           >
           {title}
         </Text>
@@ -273,6 +304,9 @@ export default function Button({
           paddingHorizontal: s.ph,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
+        // 52 tall like the approved main button; a compact one keeps its own
+        // height and grows its TOUCH area to 48/44 through hitSlop (S3).
+        redesign && { borderRadius: redesignTokens.round.button, minHeight: size === 'sm' ? 36 : 52 },
         isDisabled && phase === 'idle' && styles.disabled,
         style,
       ]}
@@ -312,4 +346,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fontFamily.semibold,
   },
+  // Redesign: a label longer than the button wraps whole (never clipped) and
+  // centres; the button grows to hold it.
+  redesignLabel: { flexShrink: 1, textAlign: 'center' },
 });

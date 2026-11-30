@@ -17,7 +17,7 @@
 
 import { useEffect, useRef } from 'react';
 import { View, Animated, Easing, StyleSheet } from 'react-native';
-import { radius, spacing, motion } from '../styles/theme';
+import { radius, spacing, motion, redesignTokens } from '../styles/theme';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
 
@@ -27,9 +27,13 @@ export function Skeleton({ width = '100%', height = 14, style, radius: r = 6 }) 
   const t = useTheme();
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   const pulse = useRef(new Animated.Value(0.45)).current;
+  // LOC-742 Step 2 (kit SkeletonBlock): the approved loading state is a still
+  // block shaped like what will arrive, no shimmer; the screen announces
+  // "Loading" once. The pulse below is the legacy treatment.
+  const still = !!t.redesign;
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || still) return undefined;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
@@ -48,7 +52,7 @@ export function Skeleton({ width = '100%', height = 14, style, radius: r = 6 }) 
     );
     loop.start();
     return () => loop.stop();
-  }, [reduceMotion, pulse]);
+  }, [reduceMotion, still, pulse]);
 
   return (
     <Animated.View
@@ -56,7 +60,7 @@ export function Skeleton({ width = '100%', height = 14, style, radius: r = 6 }) 
       accessibilityLabel="Loading"
       style={[
         styles.base,
-        { backgroundColor: t.colors.surface3, width, height, borderRadius: r, opacity: reduceMotion ? 0.6 : pulse },
+        { backgroundColor: t.colors.surface3, width, height, borderRadius: r, opacity: still ? 1 : (reduceMotion ? 0.6 : pulse) },
         style,
       ]}
     />
@@ -72,7 +76,9 @@ export function SkeletonCard({ height = 92, style }) {
     <View
       style={[
         styles.cardWrap,
-        { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+        t.redesign
+          ? { backgroundColor: t.colors.surface, borderColor: 'transparent', borderRadius: redesignTokens.round.panel }
+          : { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
         style,
         { minHeight: height },
       ]}

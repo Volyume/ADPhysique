@@ -12,8 +12,10 @@
  * paper-render.test.js cross-checks against its own explicit fixture:
  *   - `<Stack.Screen name="X" component={YScreen} .../>` (one line or split
  *     over three), attributed to the `function ...Stack()` it sits in;
- *   - `<Tab.Screen name="XTab" component={XStack} options={{ title: 'T' }} />`
- *     in MainTabs;
+ *   - the tab table: since LOC-808 (decision D232) MainTabs renders its
+ *     `<Tab.Screen>`s from `src/navigation/shellTabs.js` (one table for the
+ *     live shell and the redesign shell), so the tabs are read from that file,
+ *     for the value `src/lib/redesign.js` has (or `PAPER_RENDER_REDESIGN=1|0`);
  *   - the `icons` map in MainTabs' tabBarIcon
  *     (`HomeTab: focused ? 'today' : 'today-outline'`).
  */
@@ -24,6 +26,8 @@ const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const NAVIGATOR = path.join(REPO_ROOT, 'src', 'navigation', 'RootNavigator.js');
+const SHELL_TABS = path.join(REPO_ROOT, 'src', 'navigation', 'shellTabs.js');
+const REDESIGN_FLAG = path.join(REPO_ROOT, 'src', 'lib', 'redesign.js');
 
 // Stacks that are not tabs: the signed-out, consent and onboarding flows.
 const PRE_MAIN_STACKS = new Set(['WelcomeStack', 'Article9ConsentStack', 'ProOnboardingStack']);
@@ -60,12 +64,35 @@ function parseStackScreens(src = readNavigator()) {
   return rows.map(({ stack, route, component }) => ({ stack, route, component }));
 }
 
-/** The tabs, in order: [{ name, stack, title, icon, iconOutline }]. */
-function parseTabs(src = readNavigator()) {
-  const tabs = [];
-  const re = /<Tab\.Screen name="(\w+)" component=\{(\w+)\} options=\{\{ title: '([^']+)' \}\}/g;
+/** The redesign flag as the app has it (or the harness override). */
+function readRedesignFlag() {
+  if (process.env.PAPER_RENDER_REDESIGN === '1') return true;
+  if (process.env.PAPER_RENDER_REDESIGN === '0') return false;
+  const m = /export const REDESIGN_ENABLED = (true|false);/.exec(fs.readFileSync(REDESIGN_FLAG, 'utf8'));
+  if (!m) throw new Error('REDESIGN_ENABLED not found in src/lib/redesign.js');
+  return m[1] === 'true';
+}
+
+/**
+ * The tabs, in order: [{ name, stack, title, inBar, icon, iconOutline }].
+ * Read from shellTabs.js as text: its `const TAB_X = { name, title, stack }`
+ * entries, and the order and `inBar` of each shell's array.
+ */
+function parseTabs(src = readNavigator(), redesign = readRedesignFlag()) {
+  const shell = fs.readFileSync(SHELL_TABS, 'utf8');
+  const defs = {};
+  const defRe = /const (TAB_\w+) = \{ name: '(\w+)', title: '([^']+)', stack: '(\w+)' \};/g;
   let m;
-  while ((m = re.exec(src))) tabs.push({ name: m[1], stack: m[2], title: m[3] });
+  while ((m = defRe.exec(shell))) defs[m[1]] = { name: m[2], title: m[3], stack: m[4] };
+  const arrays = /return redesign\s*\?\s*\[([\s\S]*?)\]\s*:\s*\[([\s\S]*?)\];/.exec(shell);
+  if (!arrays) throw new Error('getShellTabs arrays not found in shellTabs.js');
+  const body = redesign ? arrays[1] : arrays[2];
+  const tabs = [];
+  const itemRe = /\.\.\.(TAB_\w+), inBar: (true|false)/g;
+  while ((m = itemRe.exec(body))) {
+    if (!defs[m[1]]) throw new Error(`unknown tab constant ${m[1]} in shellTabs.js`);
+    tabs.push({ ...defs[m[1]], inBar: m[2] === 'true' });
+  }
   const iconRe = /(\w+Tab): focused \? '([\w-]+)' : '([\w-]+)'/g;
   const icons = {};
   while ((m = iconRe.exec(src))) icons[m[1]] = { icon: m[2], iconOutline: m[3] };
@@ -110,4 +137,4 @@ function registeredScreens(src = readNavigator()) {
   return { tabs, screens: out };
 }
 
-module.exports = { parseStackScreens, parseTabs, registeredScreens, PRE_MAIN_STACKS, NAVIGATOR };
+module.exports = { parseStackScreens, parseTabs, registeredScreens, readRedesignFlag, PRE_MAIN_STACKS, NAVIGATOR };

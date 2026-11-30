@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import Text from './Text';
 import { colors, type, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
 
 // AX-07 (launch accessibility audit, 2026-07-12): SectionLabel covers both
 // real section titles and overline/metadata labels across 133 call sites, so
@@ -21,6 +22,24 @@ export default function SectionLabel({
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  if (t.redesign) {
+    // LOC-742 Step 2: no capitals-and-tracking overline in the approved
+    // design. A `title` is the section heading (18 semibold); an overline is
+    // the muted eyebrow line (14 medium). Tone `muted`/`primary` both resolve
+    // to ink or muted: amber is never a text colour.
+    const isTitle = variant === 'title';
+    const r = designRole(isTitle ? 'section' : 'eyebrow', isTitle && tone !== 'muted' ? t.colors.textPrimary : t.colors.textMuted);
+    return (
+      <Text
+        {...textProps}
+        accessibilityRole={heading ? 'header' : textProps.accessibilityRole}
+        style={[r.style, style]}
+        maxFontSizeMultiplier={r.maxFontSizeMultiplier}
+      >
+        {children}
+      </Text>
+    );
+  }
   return (
     <Text
       {...textProps}

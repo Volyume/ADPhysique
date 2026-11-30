@@ -94,7 +94,10 @@ describe('the editor is gone from the Volume heatmap screen', () => {
 });
 
 describe('the Coach tab no longer carries a "Volume targets" row', () => {
-  const RAW = read('../YouScreen.js');
+  // D232 (LOC-742 Step 3): the live (flag off) Coach screen, as before. The
+  // redesign shell adds one marked Community row and its imports behind the flag
+  // (src/__tests__/redesignSource.js), which this D219 guard is not about.
+  const RAW = require('../../__tests__/redesignSource').liveShellSource(read('../YouScreen.js'));
   const YOU = stripComments(RAW);
 
   test('no row, label or route to the Volume heatmap is left in the Coach tab', () => {

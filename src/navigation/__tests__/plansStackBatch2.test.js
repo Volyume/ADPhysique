@@ -14,6 +14,12 @@
  *
  * Source-level (RootNavigator pulls the whole app), reading the stacks the way
  * capabilityRoutesReachable.test.js does.
+ *
+ * RE-READ under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): with the redesign flag on, Progress is a tab again
+ * and its stack registers the same three screens. Train still opens all three in
+ * its own stack, so the duplicate registrations are kept, and they must equal
+ * the Progress stack's as well as Coach's (the last test).
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +59,13 @@ describe('D231 batch 2: Train opens WorkoutSummary, WorkoutHistory and VolumeHea
     expect(plans[name]).toBeDefined();
     expect(progress[name]).toBeDefined();
     expect(plans[name]).toBe(progress[name]);
+  });
+
+  test('D232: Train\'s registrations also equal the redesign Progress stack\'s, so Back from a summary returns to Train whichever tab holds the screen', () => {
+    const progressTab = registrations(stackBody('ProgressStack'));
+    for (const name of ['WorkoutSummary', 'WorkoutHistory', 'VolumeHeatmap']) {
+      expect(progressTab[name]).toBe(plans[name]);
+    }
   });
 
   test('Train\'s own screen sources navigate to exactly those routes without a cross-tab hop', () => {

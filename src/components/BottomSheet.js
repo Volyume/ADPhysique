@@ -62,7 +62,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
 import { incrementOpenSheets, decrementOpenSheets } from '../lib/sheetA11yIsolation';
-import { colors, spacing, radius, motion } from '../styles/theme';
+import { colors, spacing, radius, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 // Zero-duration spring config: the library accepts a WithSpringConfig or
@@ -366,6 +366,20 @@ const styles = StyleSheet.create({
 // at identical rest values; handleWrap/body/scroll/scrollContent have no
 // colour tokens at all, so there is nothing to unfreeze for them.
 function buildLiveStyles(t) {
+  if (t.redesign) {
+    // LOC-742 Step 2 (kit Sheet): white paper, an 18 radius, no outline, and a
+    // quiet grab bar; the scrim is the design's ink at a third.
+    return {
+      sheetBackground: {
+        backgroundColor: t.colors.background,
+        borderTopLeftRadius: redesignTokens.round.sheet,
+        borderTopRightRadius: redesignTokens.round.sheet,
+        borderTopWidth: 0,
+        borderColor: 'transparent',
+      },
+      handleIndicator: { backgroundColor: redesignTokens.color.outlineQuiet },
+    };
+  }
   return {
     sheetBackground: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     handleIndicator: { backgroundColor: t.colors.border },

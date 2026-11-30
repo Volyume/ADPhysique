@@ -15,7 +15,7 @@
 
 import { View, StyleSheet } from 'react-native';
 import PressableCard from './PressableCard';
-import { radius, spacing, withAlpha, alpha } from '../styles/theme';
+import { radius, spacing, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 export default function Card({
@@ -80,7 +80,11 @@ export default function Card({
     surface2: t.colors.surface2,
     surface3: t.colors.surface3,
   };
-  const accent = tone ? (TONES[tone] || TONES.primary) : null;
+  // LOC-742 Step 2: the approved design groups with ONE device, the grey
+  // panel: `surface` fill, 12 radius, no border, no shadow, no accent border
+  // (a tone is a status carried by words, never by an outline colour).
+  const redesign = !!t.redesign;
+  const accent = tone && !redesign ? (TONES[tone] || TONES.primary) : null;
   const backgroundColor = surface
     ? (SURFACES[surface] || t.colors.surface)
     : elevated ? t.colors.surfaceElevated : t.colors.surface;
@@ -89,7 +93,7 @@ export default function Card({
     styles.base,
     {
       backgroundColor,
-      borderRadius: radius[radiusKey] ?? radius.lg,
+      borderRadius: redesign && radiusKey === 'lg' ? redesignTokens.round.panel : (radius[radiusKey] ?? radius.lg),
       padding: pad,
       // borderColor + the LT-3 light-only shadow used to live in the frozen
       // module-scope `styles.base` below (read once at import, via the
@@ -99,9 +103,9 @@ export default function Card({
       // is only spread in when t.resolvedTheme === 'light', same rule as
       // before), so the dark surface ladder stays byte-identical.
       borderColor: t.colors.borderSubtle,
-      ...(t.resolvedTheme === 'light' ? t.shadow.card : null),
+      ...(t.resolvedTheme === 'light' && !redesign ? t.shadow.card : null),
     },
-    borderless && styles.borderless,
+    (borderless || redesign) && styles.borderless,
     // alpha.mid so the accent reads as a border, not a fill (replaces the
     // old `accent + '55'` hex concat via the withAlpha helper).
     accent && !borderless && { borderColor: withAlpha(accent, alpha.mid) },

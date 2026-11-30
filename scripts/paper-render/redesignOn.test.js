@@ -1,0 +1,56 @@
+/**
+ * The harness's test-only way to draw the redesign (LOC-742): with
+ * PAPER_RENDER_REDESIGN=1 jest.config.js maps the imports of `lib/redesign` to
+ * redesignOn.js (the flag on) for that run only. Pins that the mapping exists
+ * only for that variable, catches exactly the imports the app makes, and that
+ * the real flag in src stays off and is never edited by the harness.
+ * Run with the harness config (scripts/paper-render/jest.config.js).
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const configWith = (value) => {
+  const saved = process.env.PAPER_RENDER_REDESIGN;
+  if (value === undefined) delete process.env.PAPER_RENDER_REDESIGN; else process.env.PAPER_RENDER_REDESIGN = value;
+  jest.resetModules();
+  try { return require('./jest.config.js'); } finally {
+    if (saved === undefined) delete process.env.PAPER_RENDER_REDESIGN; else process.env.PAPER_RENDER_REDESIGN = saved;
+  }
+};
+const redesignKeys = (cfg) => Object.keys(cfg.moduleNameMapper).filter((k) => /lib\/redesign/.test(k));
+
+describe('PAPER_RENDER_REDESIGN', () => {
+  test('unset or anything but 1: nothing is mapped, the real flag decides', () => {
+    expect(redesignKeys(configWith(undefined))).toEqual([]);
+    expect(redesignKeys(configWith('0'))).toEqual([]);
+    expect(redesignKeys(configWith(''))).toEqual([]);
+  });
+
+  test('1: the imports the app makes of lib/redesign go to the stand-in, and nothing else does', () => {
+    const cfg = configWith('1');
+    const keys = redesignKeys(cfg);
+    expect(keys).toHaveLength(1);
+    const re = new RegExp(keys[0]);
+    for (const imp of ['../lib/redesign', '../../lib/redesign', './lib/redesign', '../../../src/lib/redesign']) expect(re.test(imp)).toBe(true);
+    for (const imp of ['../lib/redesignTokens', '../lib/format', 'redesign', '../styles/theme']) expect(re.test(imp)).toBe(false);
+    expect(cfg.moduleNameMapper[keys[0]]).toBe(path.join(__dirname, 'redesignOn.js'));
+  });
+
+  test('the stand-in is the flag on; the shipped flag in src is still off and is not touched by the harness', () => {
+    expect(require('./redesignOn.js').REDESIGN_ENABLED).toBe(true);
+    expect(fs.readFileSync(path.join(ROOT, 'src/lib/redesign.js'), 'utf8')).toMatch(/export const REDESIGN_ENABLED = false;/);
+    for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js') && n !== 'redesignOn.test.js')) {
+      expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).not.toMatch(/writeFileSync\([^)]*redesign\.js/);
+    }
+  });
+
+  test('nothing in src imports the stand-in', () => {
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+    for (const f of walk(path.join(ROOT, 'src')).filter((n) => n.endsWith('.js') && !n.includes('__tests__'))) {
+      expect(fs.readFileSync(f, 'utf8')).not.toMatch(/redesignOn/);
+    }
+  });
+});

@@ -20,7 +20,8 @@ import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, iconSize } from '../styles/theme';
+import { colors, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import PressableCard from './PressableCard';
@@ -44,6 +45,27 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
   const handlePress = onPress
     ? (haptic ? () => { haptics.selection(); onPress(); } : onPress)
     : onPress;
+  if (t.redesign) {
+    // LOC-742 Step 2: the approved hairline row (kit RowLink): a plain muted
+    // glyph, the label, a muted detail, a chevron, at least 48 dp tall, and
+    // the row reflows (text wraps whole) instead of cutting at large text.
+    const label_ = designRole('label', t.colors.textPrimary);
+    const detail_ = designRole('detail', t.colors.textMuted);
+    return (
+      <PressableCard
+        style={[styles.designRow, { borderTopColor: t.colors.borderSubtle }]}
+        onPress={handlePress}
+        accessibilityLabel={sub ? `${label}. ${sub}` : label}
+      >
+        <Ionicons name={icon} size={22} color={t.colors.textMuted} />
+        <View style={styles.navRowText}>
+          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
+          {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
+        </View>
+        <Ionicons name="chevron-forward" size={17} color={t.colors.textMuted} />
+      </PressableCard>
+    );
+  }
   return (
     <PressableCard
       style={[styles.navRow, live.navRow]}
@@ -81,6 +103,7 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
  */
 export function NavGroup({ children }) {
   const t = useTheme();
+  if (t.redesign) return <View style={styles.designGroup}>{children}</View>;
   return (
     <View style={[styles.navGroup, { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle }]}>
       {children}
@@ -112,7 +135,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navRowText: { flex: 1 },
+  navRowText: { flex: 1, minWidth: 0 },
+  // Redesign: rows on the page, separated by the hairline, no box around them.
+  designGroup: { overflow: 'hidden' },
+  designRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: redesignTokens.space.md - 1,
+    minHeight: 52,
+    paddingVertical: 9,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+  },
+  designDetail: { marginTop: 2 },
   navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   navRowLabel: { ...type.bodyStrong, color: colors.textPrimary },
   navRowSub: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },

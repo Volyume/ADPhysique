@@ -59,7 +59,9 @@ describe('RootNavigator: the ClipCamera route', () => {
     // ClipCamera, like ProgressStack does.
     // RE-POINTED (D231, batch 4): the Progress stack is retired; the Coach stack
     // (ProfileStack) carries WorkoutSummary and ShareCard, so three stacks need it.
-    expect(needing.map(([n]) => n).sort()).toEqual(['HomeStack', 'PlansStack', 'ProfileStack']);
+    // D232 (LOC-742 Step 3): the redesign shell's Progress stack registers
+    // WorkoutSummary and ShareCard again, so a fourth stack needs it.
+    expect(needing.map(([n]) => n).sort()).toEqual(['HomeStack', 'PlansStack', 'ProfileStack', 'ProgressStack']);
     for (const [name, body] of needing) {
       expect({ name, registered: body.includes('name="ClipCamera"') }).toEqual({ name, registered: true });
     }
@@ -67,7 +69,7 @@ describe('RootNavigator: the ClipCamera route', () => {
 
   test('full screen, and no swipe-back that could end a recording by accident', () => {
     const registrations = NAV.match(/<Stack\.Screen name="ClipCamera"[^>]*\/>/g) || [];
-    expect(registrations).toHaveLength(3); // D231 (batch 4): was 4 with the Progress stack
+    expect(registrations).toHaveLength(4); // D231 (batch 4): 3 without the Progress stack; D232 (redesign shell): 4 again
     for (const r of registrations) {
       expect(r).toContain('headerShown: false');
       expect(r).toContain('gestureEnabled: false');

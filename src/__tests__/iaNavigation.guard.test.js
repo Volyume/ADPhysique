@@ -1,9 +1,16 @@
 import fs from 'fs';
 import path from 'path';
 
+// REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+// DECISIONS-2026-07-09.md): the redesign's five tabs supersede D231's layout
+// behind the one redesign flag. The tab set is read from navigation/shellTabs.js,
+// which the navigator renders from; the flag-off shell is D231's and is pinned
+// exactly as before, the flag-on shell is D232's.
+import { getShellTabs, getBarTabNames } from '../navigation/shellTabs';
+
 const ROOT = path.resolve(__dirname, '..');
 const NAV = fs.readFileSync(path.join(ROOT, 'navigation', 'RootNavigator.js'), 'utf8');
-const COACH = fs.readFileSync(path.join(ROOT, 'screens', 'YouScreen.js'), 'utf8');
+const COACH = require('./redesignSource').liveShellSource(fs.readFileSync(path.join(ROOT, 'screens', 'YouScreen.js'), 'utf8'));
 // D231: the Athlete profile is retired; these are the homes its parts moved to.
 const SETTINGS_PROFILE = fs.readFileSync(path.join(ROOT, 'screens', 'SettingsProfileScreen.js'), 'utf8');
 const AVATAR_PICKER = fs.readFileSync(path.join(ROOT, 'components', 'ProfileAvatarPicker.js'), 'utf8');
@@ -13,24 +20,34 @@ const PROGRESS_PHOTOS = fs.readFileSync(path.join(ROOT, 'screens', 'ProgressPhot
 describe('premium tab IA', () => {
   // D231 (app layout rework, batch 4): five tabs, in this order, and no Progress
   // tab (its rows live on Coach). Was: Today, Train, Nutrition, Progress, Coach.
-  test('visible bottom tabs are Today, Train, Nutrition, Coach, Community, in that order, and there is no Progress tab', () => {
-    const tabs = [...NAV.matchAll(/<Tab\.Screen name="(\w+)"[^\n]*?title: '([^']+)'/g)].map((m) => [m[1], m[2]]);
-    expect(tabs).toEqual([
+  // D232: that is the flag-off shell; with the flag on the bar is Today, Train,
+  // Nutrition, Progress, Coach and Community is off the bar.
+  test('flag off: visible bottom tabs are Today, Train, Nutrition, Coach, Community, in that order, and there is no Progress tab', () => {
+    expect(getShellTabs(false).map((t) => [t.name, t.title])).toEqual([
       ['HomeTab', 'Today'],
       ['PlansTab', 'Train'],
       ['DiaryTab', 'Nutrition'],
       ['ProfileTab', 'Coach'],
       ['CommunityTab', 'Community'],
     ]);
-    expect(NAV).not.toContain('name="ProgressTab"');
-    expect(NAV).not.toMatch(/function ProgressStack\b/);
+    expect(getShellTabs(false).every((t) => t.inBar)).toBe(true);
+    expect(getShellTabs(false).map((t) => t.name)).not.toContain('ProgressTab');
     expect(NAV).not.toContain('component={AnalyticsScreen}');
+    expect(NAV).toMatch(/getShellTabs\(REDESIGN_ENABLED\)\.map\(/);
+  });
+
+  test('flag on (D232): the bar is Today, Train, Nutrition, Progress, Coach, in that order', () => {
+    expect(getBarTabNames(true)).toEqual(['HomeTab', 'PlansTab', 'DiaryTab', 'ProgressTab', 'ProfileTab']);
+    expect(getShellTabs(true).filter((t) => t.inBar).map((t) => t.title)).toEqual([
+      'Today', 'Train', 'Nutrition', 'Progress', 'Coach',
+    ]);
   });
 
   test('internal tab route ids stay stable for push, deep links and cross-tab jumps', () => {
     expect(NAV).toContain('Internal tab route ids are kept stable');
-    for (const route of ['HomeTab', 'PlansTab', 'DiaryTab', 'CommunityTab', 'ProfileTab']) {
-      expect(NAV).toContain(`name="${route}"`);
+    const names = new Set([...getShellTabs(false), ...getShellTabs(true)].map((t) => t.name));
+    for (const route of ['HomeTab', 'PlansTab', 'DiaryTab', 'CommunityTab', 'ProfileTab', 'ProgressTab']) {
+      expect(names.has(route)).toBe(true);
     }
   });
 

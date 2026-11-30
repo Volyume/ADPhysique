@@ -8,6 +8,7 @@ import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
 import * as haptics from '../lib/haptics';
+import { REDESIGN_ENABLED } from '../lib/redesign';
 
 // COMP-029: appearance is a FREE display setting (never Pro-gated). Default
 // Dark; Light is opt-in; Match phone follows the OS scheme.
@@ -59,33 +60,39 @@ export default function SettingsDisplayScreen() {
 
   return (
     <SettingsPage title="Display">
-      <View style={[styles.section, live.section]}>
-        <Text style={[local.title, liveText.title]}>Appearance</Text>
-        <Text style={[local.sub, liveText.sub]}>
-          Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.
-        </Text>
-        <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-          {THEME_OPTIONS.map((opt) => {
-            const active = currentTheme === opt.value;
-            return (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={active}
-                onPress={async () => {
-                  if (active) return;
-                  haptics.selection();
-                  await setAccessibilityPref('theme', opt.value);
-                }}
-                accessibilityRole="radio"
-                accessibilityLabel={opt.label}
-                style={local.segChip}
-                labelStyle={local.segLabel}
-              />
-            );
-          })}
+      {/* LOC-742 owner ruling D1: the redesign is light only, so while the one
+          redesign flag is on the dark, match-phone, higher-contrast and
+          colour-blind palettes are retired and their controls are not shown.
+          Off (today), nothing here changes. */}
+      {!REDESIGN_ENABLED && (
+        <View style={[styles.section, live.section]}>
+          <Text style={[local.title, liveText.title]}>Appearance</Text>
+          <Text style={[local.sub, liveText.sub]}>
+            Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.
+          </Text>
+          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
+            {THEME_OPTIONS.map((opt) => {
+              const active = currentTheme === opt.value;
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={active}
+                  onPress={async () => {
+                    if (active) return;
+                    haptics.selection();
+                    await setAccessibilityPref('theme', opt.value);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={opt.label}
+                  style={local.segChip}
+                  labelStyle={local.segLabel}
+                />
+              );
+            })}
+          </View>
         </View>
-      </View>
+      )}
 
       {/* "Show nutrition on Home" row retired (Campaign 24 Wave F, LEAD
           RULING D33 on the showHomeNutrition dead toggle,
@@ -170,40 +177,44 @@ export default function SettingsDisplayScreen() {
             />
           }
         />
-        <SettingRow
-          icon="contrast-outline"
-          label="Higher contrast"
-          sub="Brightens secondary text and strengthens dividers. Easier to read in bright light or with low vision."
-          showArrow={false}
-          rightElement={
-            <Switch
-              value={!!accessibility.higherContrast}
-              onValueChange={async v => {
-                haptics.selection();
-                await setAccessibilityPref('higherContrast', v);
-              }}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={accessibility.higherContrast ? t.colors.primary : t.colors.textMuted}
-            />
-          }
-        />
-        <SettingRow
-          icon="eye-outline"
-          label="Colour-blind safe palette"
-          sub="Replaces success-green and error-red with sky blue and reddish purple. Distinguishable in red-green colour blindness."
-          showArrow={false}
-          rightElement={
-            <Switch
-              value={!!accessibility.colorBlindSafe}
-              onValueChange={async v => {
-                haptics.selection();
-                await setAccessibilityPref('colorBlindSafe', v);
-              }}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={accessibility.colorBlindSafe ? t.colors.primary : t.colors.textMuted}
-            />
-          }
-        />
+        {!REDESIGN_ENABLED && (
+          <SettingRow
+            icon="contrast-outline"
+            label="Higher contrast"
+            sub="Brightens secondary text and strengthens dividers. Easier to read in bright light or with low vision."
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={!!accessibility.higherContrast}
+                onValueChange={async v => {
+                  haptics.selection();
+                  await setAccessibilityPref('higherContrast', v);
+                }}
+                trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+                thumbColor={accessibility.higherContrast ? t.colors.primary : t.colors.textMuted}
+              />
+            }
+          />
+        )}
+        {!REDESIGN_ENABLED && (
+          <SettingRow
+            icon="eye-outline"
+            label="Colour-blind safe palette"
+            sub="Replaces success-green and error-red with sky blue and reddish purple. Distinguishable in red-green colour blindness."
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={!!accessibility.colorBlindSafe}
+                onValueChange={async v => {
+                  haptics.selection();
+                  await setAccessibilityPref('colorBlindSafe', v);
+                }}
+                trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+                thumbColor={accessibility.colorBlindSafe ? t.colors.primary : t.colors.textMuted}
+              />
+            }
+          />
+        )}
         <SettingRow
           icon="pause-circle-outline"
           label="Reduce motion"
