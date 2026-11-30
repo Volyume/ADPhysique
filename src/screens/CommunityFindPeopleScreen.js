@@ -169,7 +169,13 @@ export default function CommunityFindPeopleScreen({ navigation }) {
   function openDoor(door) {
     if (!door.available) {
       const route = REQUIREMENT_ROUTE[door.mode];
-      if (route) navigation.navigate(route);
+      // Redesign (2b finding): the gym door's requirement is "Add your gym", so
+      // it opens Edit profile with the gym picker already up, as the Hub's
+      // "Set gym" does, instead of the top of a long form.
+      if (route) {
+        if (t.redesign && door.mode === 'gym') navigation.navigate(route, { openGymPicker: true });
+        else navigation.navigate(route);
+      }
       return;
     }
     navigation.navigate('CommunityPeopleList', {

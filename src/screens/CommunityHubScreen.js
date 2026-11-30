@@ -52,6 +52,8 @@ import { FlashList } from '@shopify/flash-list';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from '../components/Button';
 import SegmentedControl from '../components/SegmentedControl';
+import HubSegments from '../components/community/HubSegments';
+import HubInboxRows, { HubSearchRow } from '../components/community/HubInboxRows';
 import ScreenHeader from '../components/ScreenHeader';
 import Band, { BandGap } from '../components/community/Band';
 import EmptyState from '../components/EmptyState';
@@ -71,6 +73,7 @@ import MenuSheet from '../components/community/MenuSheet';
 import JoinToInteractRow from '../components/community/JoinToInteractRow';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
 import useCommunityMe from '../hooks/useCommunityMe';
 import {
   colors, spacing, circle, radius, iconSize,
@@ -86,6 +89,7 @@ import {
   readShareSettings, sessionShareGateState, sessionsSharingSentence,
 } from '../lib/community';
 import { defaultFeedScope } from '../lib/community/trainingProfile';
+import { countLine, inboxMarks } from '../lib/community/hubDisplay';
 // D228 item 1 (option C): the one-time receipt's seen-flag. A direct import,
 // beside the barrel, because the module is new in this lane.
 import { readJoinReceiptSeen, markJoinReceiptSeen } from '../lib/community/joinReceipt';
@@ -130,9 +134,12 @@ export function _resetHostCacheForTests() { _hostHiddenForUid = null; }
 
 /**
  * "3 trained today · 8 members": the one line every People and Groups row
- * composes from the Hub summary's two counts.
+ * composes from the Hub summary's two counts. The redesign never shows a zero
+ * (review item 34: "0 trained today · 1 member" advertises inactivity), so
+ * there a zero drops out of the line (`countLine`).
  */
-function trainedTodayLine(memberCount, trainedTodayCount) {
+function trainedTodayLine(memberCount, trainedTodayCount, redesign = false) {
+  if (redesign) return countLine(memberCount, trainedTodayCount);
   const n = Number(memberCount) || 0;
   const td = Number(trainedTodayCount) || 0;
   return `${td} trained today · ${n} ${n === 1 ? 'member' : 'members'}`;
@@ -210,6 +217,9 @@ function HeaderGlyph({
 
 export default function CommunityHubScreen({ navigation, route }) {
   const t = useTheme();
+  // LOC-742 Step 9: the redesigned Hub, behind the one redesign flag (theme.js
+  // `redesign`). With the flag off every branch below is the old Hub, untouched.
+  const redesign = !!t.redesign;
   const { me, loading: meLoading, refresh: refreshMe } = useCommunityMe();
   const joined = hasProfile(me);
   // The Community rules moved on since this person accepted them (founder
@@ -379,6 +389,15 @@ export default function CommunityHubScreen({ navigation, route }) {
     if (!joined || segment !== 'groups') return;
     loadInvites();
   }, [joined, segment, loadInvites]);
+
+  // Redesign only (S14): the Groups segment carries a dot when a group chat has
+  // unread messages, so the read happens whichever segment is showing, once on
+  // entry and again each time the Hub regains focus (so the dot clears after a
+  // chat is read). Switching to People or You does not repeat it; opening Groups
+  // still reads, as before.
+  useFocusEffect(useCallback(() => {
+    if (redesign && joined) loadInvites();
+  }, [redesign, joined, loadInvites]));
 
   // The HOST row's card (spec 1.2): one read per Hub mount once joined,
   // best effort, hidden on any failure. `hostRowVisible` owns the rules.
@@ -782,10 +801,58 @@ export default function CommunityHubScreen({ navigation, route }) {
   }
 
   const unseenCount = Number(me?.unseen_messages ?? 0);
+  // S14 (redesign): what is new, shown on the Messages and Notifications rows
+  // and as a dot on the Groups segment. Nothing at zero.
+  const marks = inboxMarks({
+    messagesUnread: hasUnreadMessages(me) ? unseenCount : 0,
+    activityNew: hasUnseen(me),
+    groupsUnread: Object.keys(unreadById).length,
+  });
 
   // ─── Header and segment bar ─────────────────────────────────────────
 
-  const chrome = (
+  // LOC-742 Step 9 (review item 32): no header glyphs. Messages and
+  // Notifications are two labelled rows at the top of every segment (below),
+  // and search is the field on Find people. The segment switch is the
+  // approved underline switch, with an ink dot on Groups when a group chat has
+  // unread messages.
+  const redesignChrome = (
+    <AnimatedEntrance>
+      <View style={styles.header}>
+        <ScreenHeader title="Community" />
+      </View>
+      <View style={styles.segmentBar}>
+        <HubSegments
+          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: s.key === 'groups' && marks.groups }))}
+          value={segment}
+          onChange={chooseSegment}
+          accessibilityLabel="Community sections"
+        />
+      </View>
+    </AnimatedEntrance>
+  );
+
+  // The two inbox rows, for a member, under the segment switch on every
+  // segment. At the top and not the foot of the page, because the Feed is a
+  // paged list whose foot is never reached.
+  // A reader without a profile has no inbox, but the header glyph that opened
+  // Search is gone in the redesign, so they get one labelled Search row in its
+  // place (a member reaches Search from the field on Find people).
+  const inboxRows = redesign && joined ? (
+    <View style={{ paddingHorizontal: t.screenPadding }}>
+      <HubInboxRows
+        marks={marks}
+        onMessages={() => navigation.navigate('CommunityConversations')}
+        onNotifications={() => navigation.navigate('CommunityActivity')}
+      />
+    </View>
+  ) : (redesign && !meLoading ? (
+    <View style={{ paddingHorizontal: t.screenPadding }}>
+      <HubSearchRow onPress={() => navigation.navigate('CommunitySearch')} />
+    </View>
+  ) : null);
+
+  const chrome = redesign ? redesignChrome : (
     <AnimatedEntrance>
       {/* Founder verdict 2026-10-08 ("one app all together"): the house
           ScreenHeader every tab root uses (h1 title), its right slot the
@@ -1025,6 +1092,7 @@ export default function CommunityHubScreen({ navigation, route }) {
   const feedHeader = (
     <View>
       {notices}
+      {inboxRows}
       {hero}
       {challengeBand}
       {gymFallbackNote && scope === 'everyone' ? (
@@ -1123,9 +1191,11 @@ export default function CommunityHubScreen({ navigation, route }) {
     <Band style={styles.sectionEmpty}>
       <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>{scopeEmpty.line}</Text>
       {scopeEmpty.label ? (
+        // Review item 33: the old text-only action is an outlined button in
+        // the redesign, a control a person can see is a control.
         <Button
-          variant="tertiary"
-          size="sm"
+          variant={redesign ? 'secondary' : 'tertiary'}
+          size={redesign ? 'md' : 'sm'}
           fullWidth={false}
           title={scopeEmpty.label}
           onPress={scopeEmpty.onPress}
@@ -1180,7 +1250,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       key={`${c.kind}:${c.key}`}
       inBand
       title={c.label}
-      line={trainedTodayLine(c.member_count, c.trained_today_count)}
+      line={trainedTodayLine(c.member_count, c.trained_today_count, redesign)}
       people={Array.isArray(c.sample) ? c.sample : []}
       onPress={() => navigation.navigate('CommunityDimension', {
         kind: c.kind, key: c.key, label: c.label,
@@ -1243,9 +1313,34 @@ export default function CommunityHubScreen({ navigation, route }) {
 
   // ─── Groups ─────────────────────────────────────────────────────────
 
+  // Review item 32 (redesign): a member with no group sees the approved empty
+  // state, "Train with others", its one line of purpose and a dark New group
+  // button, in place of a "My groups" band holding a single line. A minor has
+  // no New group (groups are not offered to them) and keeps the old rule.
+  const groupsEmptyRedesign = redesign && !summaryLoading && groups.length === 0 && !isMinor;
+  const trainRole = designRole('section', t.colors.textPrimary);
+  const trainLine = designRole('sub', t.colors.textMuted);
+
   const groupsSegment = joined ? (
     <>
-      {!(groups.length === 0 && isMinor) ? (
+      {groupsEmptyRedesign ? (
+        <View style={styles.trainWith}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={trainRole.maxFontSizeMultiplier} style={trainRole.style}>
+            Train with others
+          </Text>
+          <Text maxFontSizeMultiplier={trainLine.maxFontSizeMultiplier} style={[trainLine.style, styles.trainLine]}>
+            {GROUP_PURPOSE_LINE}
+          </Text>
+          <Button
+            icon="add"
+            title="New group"
+            fullWidth={false}
+            onPress={() => navigation.navigate('CommunityGroupCreate')}
+            accessibilityLabel="New group"
+          />
+        </View>
+      ) : null}
+      {!(groups.length === 0 && isMinor) && !groupsEmptyRedesign ? (
         <>
           <Band>
             <SectionHeader title="My groups" />
@@ -1257,7 +1352,8 @@ export default function CommunityHubScreen({ navigation, route }) {
                   key={g.id}
                   inBand
                   group={g}
-                  line={trainedTodayLine(g.member_count, g.trained_today_count)}
+                  line={trainedTodayLine(g.member_count, g.trained_today_count, redesign)}
+                  siblings={groups.map((x) => x.name)}
                   people={Array.isArray(g.sample) ? g.sample : []}
                   unread={unreadById[g.id] ?? 0}
                   onPress={() => navigation.navigate('CommunityGroup', { id: g.id })}
@@ -1316,7 +1412,7 @@ export default function CommunityHubScreen({ navigation, route }) {
         </>
       ) : null}
       <Band>
-        {!isMinor ? (
+        {!isMinor && !groupsEmptyRedesign ? (
           <EntryRow
             icon="add-circle-outline"
             title="New group"
@@ -1444,6 +1540,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       )}
     >
       {notices}
+      {inboxRows}
       {!joined ? hero : null}
       {content}
     </ScrollView>
@@ -1545,6 +1642,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
+  trainWith: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg, alignItems: 'flex-start' },
+  trainLine: { marginTop: spacing.xs, marginBottom: spacing.lg },
   segmentBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   notice: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
   noticeLink: { minHeight: touchTarget.minimum, justifyContent: 'center' },

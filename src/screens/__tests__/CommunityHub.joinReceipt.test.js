@@ -21,6 +21,14 @@ import { create, act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// LOC-742 Step 9: the redesigned Hub draws the shared count badge and dot (components/Indicators.js), whose
+// module also holds the progress ring and so imports react-native-svg, which cannot load under Jest. The
+// mock is what every suite that reaches those parts carries; it changes nothing this suite asserts.
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = (name) => (props) => React.createElement(name, props, props.children);
+  return { __esModule: true, Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'), default: mk('Svg') };
+});
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => cb(), [cb]); },
 }));

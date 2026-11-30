@@ -35,6 +35,7 @@ import useTheme from '../hooks/useTheme';
 import { spacing } from '../styles/theme';
 import { COMMUNITY_RULES_VERSION, acceptRules, loadMe, rulesTextBehindServer } from '../lib/community';
 import { publishConsistency } from '../lib/community/trainingConsistency';
+import { breakAtDots } from '../lib/displayFormat';
 
 // Community Rules v3, from docs/community-safety/COMMUNITY-RULES.md.
 // Keep this block in step with that document.
@@ -331,7 +332,10 @@ export default function CommunityRulesScreen({ navigation, route }) {
               variant="secondary"
               size="sm"
               fullWidth={false}
-              title={text.contact.address}
+              // Redesign (LOC-800 sweep): the address has no space to break at, so
+              // it is given break points beside its dots and wraps inside its box
+              // at the largest text size. The spoken label below stays whole.
+              title={t.redesign ? breakAtDots(text.contact.address) : text.contact.address}
               onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
               accessibilityLabel={`Email ${text.contact.address}`}
             />
