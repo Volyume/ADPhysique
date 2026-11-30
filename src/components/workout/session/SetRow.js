@@ -84,6 +84,7 @@ import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Text from '../../Text';
 import TextInput from '../../TextInput';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { StatusMark } from '../../WorkoutMarks';
 import useTheme from '../../../hooks/useTheme';
 import { alpha, circle, radius, spacing, withAlpha, fontScaleCaps } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
@@ -108,6 +109,7 @@ const WELL_HEIGHT = 44;
 const CHECK_SIZE = 28;
 const TICK_SIZE = 16;
 const RING_WIDTH = 1.5;
+const EDITING_BORDER = 2;
 // 44 dp wells and a 24 dp marker column are taken to 48 dp by their slop.
 // Sideways each well takes half the gap between the two wells, so a tap that
 // just misses a box lands on the nearer box, never on the row, whose 300 ms
@@ -230,7 +232,12 @@ function buildLive(t) {
     // Each well is the house field (TextField: surface2 fill, border 1.5
     // `border`, radius.md); the one being edited takes the field's focus edge.
     well: { backgroundColor: c.surface2, borderColor: c.border },
-    wellEditing: { borderColor: withAlpha(c.primary, alpha.strong) },
+    // LOC-742 Step 5 (review item 13): a field being typed into wears a heavier
+    // full-ink outline, so the focused state reads at a glance beside the quiet
+    // outline of the others. Layout only: the box keeps its 44 dp height.
+    wellEditing: t.redesign
+      ? { borderColor: c.primary, borderWidth: EDITING_BORDER }
+      : { borderColor: withAlpha(c.primary, alpha.strong) },
     wellValue: { ...num('bodyStrong'), color: c.textPrimary },
     wellGhost: { color: c.textSecondary },
     // The house TextField's placeholder ink (textMuted); textDisabled is for
@@ -397,7 +404,7 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
   );
 }
 
-function CheckButton({ check, onPress, testID, label, busy, onMore, live, colors }) {
+function CheckButton({ check, onPress, testID, label, busy, onMore, live, colors, redesign }) {
   const logged = check === 'logged';
   const next = check === 'next';
   const disabled = !onPress || !!busy;
@@ -418,7 +425,13 @@ function CheckButton({ check, onPress, testID, label, busy, onMore, live, colors
       accessibilityActions={actions}
       onAccessibilityAction={onMore ? (e) => { if (e?.nativeEvent?.actionName === 'longpress') onMore(); } : undefined}
     >
-      {logged ? (
+      {logged && redesign ? (
+        // LOC-742 Step 5 (review item 9, the done marker): the shared status
+        // mark's "done" (a filled charcoal circle with a white tick), the same
+        // part Train and Today use for a finished workout. The spoken name is
+        // unchanged (the mark is hidden from the reader; the check's label speaks).
+        <StatusMark state="done" size={CHECK_SIZE} />
+      ) : logged ? (
         <Ionicons name="checkmark-circle" size={CHECK_SIZE} color={colors.success} />
       ) : (
         <View style={[styles.check, styles.checkRing, next ? live.checkNext : live.checkPending]}>
@@ -500,6 +513,7 @@ export default function SetRow({
         onMore={onLongPressRow}
         live={live}
         colors={t.colors}
+        redesign={!!t.redesign}
       />
     </>
   );

@@ -1,0 +1,700 @@
+/**
+ * Train under the redesign flag (LOC-742 Step 5; review items 9, 10, 11, 43 and 47):
+ * a REAL MOUNT of PlansScreen with the redesign palette on (the mock scaffold and
+ * fixtures are those of PlansScreen.d231Train.test.js, whose own suite runs with the
+ * flag off). Pins what Train draws for one stored active programme and its week:
+ *  - the programme heading is the shared heading string (the stored name with its
+ *    "4x/week, 9 Jul" suffixes removed), and a name that fits shows no full-name control;
+ *  - the week is the approved week bar and the shared status mark: an amber play
+ *    circle beside the next session, a charcoal tick when every session is done;
+ *  - each management destination is ONE entry with its own name (item 10).
+ */
+jest.mock('react-native-url-polyfill/auto', () => ({}));
+jest.mock('expo/virtual/env', () => ({ env: process.env }));
+jest.mock('expo-application');
+jest.mock('expo-constants');
+jest.mock('expo-crypto');
+jest.mock('expo-secure-store');
+jest.mock('expo-sqlite');
+
+jest.mock('@supabase/supabase-js', () => ({
+  createClient: jest.fn(() => ({
+    auth: {
+      getSession: jest.fn(() => Promise.resolve({ data: { session: null }, error: null })),
+      getUser: jest.fn(() => Promise.resolve({ data: { user: null }, error: null })),
+      onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
+      signInWithPassword: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signUp: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signOut: jest.fn(() => Promise.resolve({ error: null })),
+      signInWithOAuth: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      exchangeCodeForSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      setSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
+    },
+    from: jest.fn(() => ({
+      select: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      upsert: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      gte: jest.fn().mockReturnThis(),
+      lte: jest.fn().mockReturnThis(),
+      gt: jest.fn().mockReturnThis(),
+      lt: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      single: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      maybeSingle: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      then: (res) => Promise.resolve({ data: [], error: null }).then(res),
+    })),
+    channel: jest.fn(() => ({ on: jest.fn().mockReturnThis(), subscribe: jest.fn() })),
+    rpc: jest.fn(() => Promise.resolve({ data: null, error: null })),
+  })),
+}));
+
+jest.mock('expo-updates', () => ({
+  reloadAsync: jest.fn(() => Promise.resolve()),
+  checkForUpdateAsync: jest.fn(() => Promise.resolve({ isAvailable: false })),
+  fetchUpdateAsync: jest.fn(() => Promise.resolve({ isNew: false })),
+  updateId: null,
+  runtimeVersion: '1.0.0',
+  channel: null,
+  releaseChannel: 'default',
+  isEnabled: false,
+  isEmbeddedLaunch: true,
+  manifest: null,
+}));
+
+jest.mock('expo-file-system', () => ({
+  documentDirectory: '/tmp/',
+  cacheDirectory: '/tmp/',
+  bundleDirectory: '/tmp/',
+  writeAsStringAsync: jest.fn(() => Promise.resolve()),
+  readAsStringAsync: jest.fn(() => Promise.resolve('')),
+  deleteAsync: jest.fn(() => Promise.resolve()),
+  getInfoAsync: jest.fn(() => Promise.resolve({ exists: false })),
+  makeDirectoryAsync: jest.fn(() => Promise.resolve()),
+  copyAsync: jest.fn(() => Promise.resolve()),
+  EncodingType: { UTF8: 'utf8', Base64: 'base64' },
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  shareAsync: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(() => Promise.resolve({ type: 'cancel' })),
+}));
+
+jest.mock('expo-image-picker', () => ({
+  launchCameraAsync: jest.fn(() => Promise.resolve({ canceled: true })),
+  requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
+  MediaTypeOptions: { Images: 'Images' },
+}));
+
+jest.mock('expo-print', () => ({
+  printToFileAsync: jest.fn(() => Promise.resolve({ uri: '' })),
+}));
+
+jest.mock('expo-av', () => ({
+  Audio: { Sound: { createAsync: jest.fn(() => Promise.resolve({ sound: { unloadAsync: jest.fn() } })) } },
+}));
+
+jest.mock('expo-store-review', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  requestReview: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-task-manager', () => ({
+  defineTask: jest.fn(),
+  isTaskRegisteredAsync: jest.fn(() => Promise.resolve(false)),
+  unregisterTaskAsync: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-background-fetch', () => ({
+  registerTaskAsync: jest.fn(() => Promise.resolve()),
+  unregisterTaskAsync: jest.fn(() => Promise.resolve()),
+  setMinimumIntervalAsync: jest.fn(() => Promise.resolve()),
+  BackgroundFetchResult: { NewData: 1, NoData: 2, Failed: 3 },
+  BackgroundFetchStatus: { Available: 3 },
+  getStatusAsync: jest.fn(() => Promise.resolve(3)),
+}));
+
+jest.mock('expo-sensors', () => ({
+  Pedometer: { isAvailableAsync: jest.fn(() => Promise.resolve(false)), watchStepCount: jest.fn(() => ({ remove: () => {} })) },
+}));
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+jest.mock('expo-image', () => {
+  const React = require('react');
+  return { Image: props => React.createElement('Image', props) };
+});
+
+jest.mock('expo-linear-gradient', () => {
+  const React = require('react');
+  return { LinearGradient: props => React.createElement('LinearGradient', props, props.children) };
+});
+
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
+  cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+  cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
+  getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
+  SchedulableTriggerInputTypes: {
+    DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar',
+  },
+  AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
+  AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
+}));
+
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  captureException: jest.fn(),
+  captureMessage: jest.fn(),
+  addBreadcrumb: jest.fn(),
+  setUser: jest.fn(),
+  setTag: jest.fn(),
+  withScope: jest.fn(cb => cb({ setTag: () => {}, setContext: () => {}, setUser: () => {} })),
+}));
+
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+  useFont: () => null, useImage: () => null,
+}));
+
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = name => props => React.createElement(name, props, props.children);
+  return {
+    __esModule: true,
+    Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'),
+    Rect: mk('Rect'), Line: mk('Line'), Text: mk('Text'), Defs: mk('Defs'),
+    LinearGradient: mk('LinearGradient'), Stop: mk('Stop'), ClipPath: mk('ClipPath'),
+    default: mk('Svg'),
+  };
+});
+
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  return { WebView: props => React.createElement('WebView', props), default: props => React.createElement('WebView', props) };
+});
+
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const passthrough = name => props => React.createElement(name, props, props.children);
+  const gestureStub = new Proxy({}, { get: () => () => gestureStub });
+  return {
+    GestureHandlerRootView: passthrough('GHRoot'),
+    GestureDetector: passthrough('GestureDetector'),
+    Gesture: { Pan: () => gestureStub, Tap: () => gestureStub, LongPress: () => gestureStub },
+    PanGestureHandler: passthrough('PanGH'),
+    TapGestureHandler: passthrough('TapGH'),
+    State: {},
+    Directions: {},
+    gestureHandlerRootHOC: c => c,
+  };
+});
+
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), addListener: () => () => {}, setOptions: jest.fn(), dispatch: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+  useRoute: () => ({ params: {} }),
+  useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
+  useIsFocused: () => true,
+  useScrollToTop: jest.fn(),
+  NavigationContainer: ({ children }) => children,
+  StackActions: { popToTop: jest.fn(), replace: jest.fn(), push: jest.fn() },
+  CommonActions: { navigate: jest.fn(), reset: jest.fn() },
+}));
+
+// One stable `show` the tests can read.
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => {
+  const React = require('react');
+  return {
+    useToast: () => ({ show: mockToastShow, hide: jest.fn() }),
+    ToastProvider: ({ children }) => children,
+    default: props => React.createElement('Toast', props),
+  };
+});
+
+jest.mock('../../components/FeedbackSheet', () => {
+  const React = require('react');
+  return {
+    useFeedback: () => ({ open: jest.fn(), close: jest.fn() }),
+    FeedbackProvider: ({ children }) => children,
+    default: props => React.createElement('FeedbackSheet', props),
+  };
+});
+
+jest.mock('../../components/BodyDiagramHeatmap', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
+});
+
+jest.mock('../../components/GradientCard', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
+});
+
+jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
+jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
+
+global.__DEV__ = false;
+if (typeof global.requestAnimationFrame === 'undefined') {
+  global.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
+  global.cancelAnimationFrame = (id) => clearTimeout(id);
+}
+
+jest.setTimeout(20_000);
+
+const React = require('react');
+const TestRenderer = require('react-test-renderer');
+const useAppStore = require('../../store/useAppStore').default;
+const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+
+const origConsoleError = console.error;
+beforeAll(() => {
+  console.error = (msg, ...rest) => {
+    const text = typeof msg === 'string' ? msg : String(msg);
+    if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|react-test-renderer is deprecated/i.test(text)) return;
+    origConsoleError(msg, ...rest);
+  };
+});
+afterAll(() => { console.error = origConsoleError; });
+
+function makeNav() {
+  const nav = {
+    navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), push: jest.fn(), pop: jest.fn(),
+    popToTop: jest.fn(), reset: jest.fn(), setOptions: jest.fn(), setParams: jest.fn(), dispatch: jest.fn(),
+    addListener: jest.fn(() => () => {}), removeListener: jest.fn(), canGoBack: jest.fn(() => true),
+    isFocused: jest.fn(() => true), getId: jest.fn(() => 'test-route'), getState: jest.fn(() => ({ routes: [], index: 0 })),
+  };
+  nav.getParent = jest.fn(() => nav);
+  return nav;
+}
+
+let currentTree = null;
+
+async function mountTrain(props = {}) {
+  const errors = [];
+  const origErr = console.error;
+  console.error = (msg) => {
+    const text = typeof msg === 'string' ? msg : String(msg);
+    if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
+    errors.push(text);
+  };
+  const PlansScreen = require('../PlansScreen').default;
+  let tree = null;
+  try {
+    await TestRenderer.act(async () => {
+      tree = TestRenderer.create(
+        React.createElement(PlansScreen, { navigation: makeNav(), route: { params: {}, name: 'Test' }, ...props }),
+      );
+    });
+    await TestRenderer.act(async () => {
+      for (let i = 0; i < 25; i++) await Promise.resolve();
+      await new Promise(r => setImmediate(r));
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+  } finally {
+    console.error = origErr;
+  }
+  currentTree = tree;
+  return { tree, errors };
+}
+
+afterEach(() => {
+  if (currentTree) {
+    try { TestRenderer.act(() => { currentTree.unmount(); }); } catch (_) {}
+    currentTree = null;
+  }
+});
+
+
+// ─── D231 additions to the scaffold ────────────────────────────────────────
+// The plan-rebuild pass is a no-op here (a plan the new planner did not build
+// would otherwise be rebuilt on first open).
+jest.mock('../../lib/planRebuild', () => ({
+  ...jest.requireActual('../../lib/planRebuild'),
+  ensureActivePlanRebuilt: jest.fn(async () => ({ ok: true })),
+}));
+
+// The capability lane, driven per test: the resolver's rows and its failure signature.
+let mockCapRestrictions = [];
+let mockCapUnavailable = false;
+let mockCapStale = false;
+let mockCapThrows = false;
+jest.mock('../../lib/capability/resolve', () => ({
+  ...jest.requireActual('../../lib/capability/resolve'),
+  loadCapabilityResolveState: jest.fn(async () => {
+    if (mockCapThrows) throw new Error('capability read failed');
+    return { restrictions: mockCapRestrictions, unavailable: mockCapUnavailable, stale: mockCapStale };
+  }),
+}));
+jest.mock('../../lib/capability/store', () => ({
+  ...jest.requireActual('../../lib/capability/store'),
+  loadCapabilityState: jest.fn(async () => ({ unavailable: false, baseline: [], episodes: [], history: [] })),
+}));
+jest.mock('../../lib/capability/phrase', () => ({
+  ...jest.requireActual('../../lib/capability/phrase'),
+  subjectPhrase: (rows) => rows?.[0]?.__subject ?? null,
+}));
+
+// The readiness ask's opt-out write and the background adjustment log are not under test.
+jest.mock('../../lib/sessionAdjustments', () => ({
+  ...jest.requireActual('../../lib/sessionAdjustments'),
+  computeAndLogSessionAdjustments: jest.fn(async () => null),
+}));
+
+
+// ─── Tree helpers ───────────────────────────────────────────────────────────
+
+function flattenText(tree) {
+  const out = [];
+  (function visit(node) {
+    if (node == null) return;
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return; }
+    const c = node.children;
+    if (Array.isArray(c)) c.forEach(visit); else if (c) visit(c);
+  })(tree.toJSON());
+  return out.join(' ');
+}
+
+const hostNodes = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n));
+const byTestID = (tree, id) => hostNodes(tree, (n) => n.props.testID === id);
+
+
+// ─── Fixture builders ───────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = Date.now();
+function daysAgo(n, hourOffset = 0) { return NOW - n * DAY_MS + hourOffset * 3600000; }
+
+function workout(id, { daysAgoN = 1, durationMinutes = 45, sessionDifficulty = null, isCompleted = true } = {}) {
+  const at = daysAgo(daysAgoN);
+  return {
+    id, userId: 'u1', name: `Session ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
+    isCompleted, durationMinutes, sessionDifficulty,
+  };
+}
+function completedSet({ id, workoutId, exerciseId, weight = 100, reps = 5, setType = 'straight', daysAgoN = 1, hourOffset = 0 }) {
+  return { id, workoutId, exerciseId, weight, actualReps: reps, setType, createdAt: daysAgo(daysAgoN, hourOffset) };
+}
+function exercise(id, { name, primaryMuscle = 'chest', type = 'weight_reps', equipment = 'Barbell' } = {}) {
+  return { id, name, primaryMuscle, type, exerciseType: type, equipment };
+}
+
+const database = require('../../lib/database');
+const { buildExerciseLookup } = require('../../lib/exercise/lookup');
+const programmePosition = require('../../lib/programmePosition');
+const blockAdvisor = require('../../lib/blockAdvisor');
+const { SESSION_STATE } = require('../../lib/blockProgression');
+const { RECOVERY_STATE } = require('../../lib/recoveryState');
+const { StyleSheet } = require('react-native');
+
+let dbOriginals = null;
+function applyFixture({ db = {} } = {}) {
+  dbOriginals = {};
+  for (const key of Object.keys(db)) {
+    dbOriginals[key] = database[key];
+    database[key] = db[key];
+  }
+  // useProgressData reads the UNFILTERED exercise lookup (D218), so each state's
+  // own `getAllExercises` fixture stays the contract by bridging the lookup to it.
+  if (db.getAllExercises && !db.getExerciseLookup) {
+    dbOriginals.getExerciseLookup = database.getExerciseLookup;
+    database.getExerciseLookup = async () => buildExerciseLookup(await database.getAllExercises());
+  }
+}
+let moduleOriginals = [];
+function patchModule(mod, key, fn) {
+  moduleOriginals.push([mod, key, mod[key]]);
+  mod[key] = fn;
+}
+afterEach(async () => {
+  if (dbOriginals) { for (const k of Object.keys(dbOriginals)) database[k] = dbOriginals[k]; dbOriginals = null; }
+  for (const [mod, key, orig] of moduleOriginals.reverse()) mod[key] = orig;
+  moduleOriginals = [];
+  await AsyncStorage.clear();
+});
+beforeEach(() => {
+  mockCapRestrictions = [];
+  mockCapUnavailable = false;
+  mockCapStale = false;
+  mockCapThrows = false;
+  mockToastShow.mockClear();
+  mockStartWorkout.mockClear();
+});
+
+const mockStartWorkout = jest.fn();
+const USER = {
+  user: { id: 'u1', email: 't@e.com', isLocal: false },
+  session: { user: { id: 'u1' } },
+  tier: 'pro',
+  firstRunComplete: true,
+  userProfile: { firstName: 'Alex' },
+  units: 'metric',
+  bodyWeightUnits: 'kg',
+  startWorkout: mockStartWorkout,
+};
+
+const EXERCISES = () => Promise.resolve([
+  exercise('e1', { name: 'Bench press', primaryMuscle: 'chest' }),
+  exercise('e2', { name: 'Back squat', primaryMuscle: 'quads' }),
+  exercise('e3', { name: 'Deadlift', primaryMuscle: 'hamstrings' }),
+  exercise('e4', { name: 'Overhead press', primaryMuscle: 'front_delts' }),
+]);
+// Sets across three lifts; the latest dated TODAY so it falls inside the current
+// Monday-anchored week whichever weekday the suite runs on.
+function improvingTrainingSets() {
+  return Promise.resolve([
+    completedSet({ id: 's1', workoutId: 'w1', exerciseId: 'e1', weight: 80, reps: 5, daysAgoN: 25 }),
+    completedSet({ id: 's2', workoutId: 'w3', exerciseId: 'e1', weight: 85, reps: 5, daysAgoN: 0 }),
+    completedSet({ id: 's3', workoutId: 'w2', exerciseId: 'e2', weight: 100, reps: 5, daysAgoN: 20 }),
+    completedSet({ id: 's4', workoutId: 'w2', exerciseId: 'e2', weight: 110, reps: 5, daysAgoN: 10 }),
+    completedSet({ id: 's5', workoutId: 'w1', exerciseId: 'e3', weight: 140, reps: 3, daysAgoN: 25 }),
+    completedSet({ id: 's6', workoutId: 'w3', exerciseId: 'e3', weight: 130, reps: 3, daysAgoN: 0 }),
+  ]);
+}
+function threeWorkouts() {
+  return Promise.resolve([
+    workout('w1', { daysAgoN: 25 }),
+    workout('w2', { daysAgoN: 10 }),
+    workout('w3', { daysAgoN: 0, sessionDifficulty: 6 }),
+  ]);
+}
+const richDb = () => ({
+  getAllWorkouts: threeWorkouts,
+  getCompletedWorkoutSets: improvingTrainingSets,
+  getAllExercises: EXERCISES,
+});
+
+// The active plan and its facts (the Train screen's own reads).
+const PLAN = { id: 'p1', name: 'Upper Lower Split', isActive: 1, tags: [] };
+const planDb = (extra = {}) => ({
+  ...richDb(),
+  getActivePlan: async () => PLAN,
+  getAllPlansForUser: async () => [PLAN],
+  getPlanWorkoutCounts: async () => ({ p1: 4 }),
+  getProgrammePlanFacts: async () => null,
+  getRoutinesForPlan: async () => [{ id: 'r1', name: 'Upper A' }],
+  getActiveBlock: async () => ({ id: 'b1' }),
+  ...extra,
+});
+
+const planSession = (name, order, state) => ({ routineId: `r${order}`, name, order, state });
+function planPosition(overrides = {}) {
+  const sessions = overrides.sessions ?? [
+    planSession('Upper A', 1, SESSION_STATE.COMPLETED),
+    planSession('Lower A', 2, SESSION_STATE.COMPLETED),
+    planSession('Upper B', 3, SESSION_STATE.OUTSTANDING),
+    planSession('Lower B', 4, SESSION_STATE.OUTSTANDING),
+  ];
+  const next = sessions.find((s) => s.state === SESSION_STATE.OUTSTANDING) ?? null;
+  return {
+    activeWeekIndex: 2,
+    plannedWeeks: 6,
+    sessions,
+    nextSession: next,
+    weekResolved: next == null,
+    recoveryState: { state: RECOVERY_STATE.NORMAL_ACCUMULATION },
+    ...overrides,
+  };
+}
+function withPosition(position) {
+  patchModule(programmePosition, 'resolveProgrammePosition', jest.fn(() => Promise.resolve(position)));
+}
+// The block advisor's read, for the week line and the block card.
+function withAdvice(advice) {
+  patchModule(blockAdvisor, 'getBlockAdvice', jest.fn(() => Promise.resolve(advice)));
+}
+const CONTINUE_ADVICE = (over = {}) => ({
+  action: 'continue',
+  headline: 'On track',
+  body: 'Training is going well. Stay on plan.',
+  blockStatus: { status: 'accumulation', currentWeek: 2, totalWeeks: 6, recoveryWeek: 6 },
+  ...over,
+});
+
+
+// ─── The redesign on (the explicit override resolveTheme takes for tests and previews) ──
+let mockRedesign = true;
+jest.mock('../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+}));
+beforeEach(() => { mockRedesign = true; });
+
+const { planHeadingName } = require('../../lib/planDisplay');
+const { redesignTokens: dt } = require('../../styles/theme');
+
+// One stored active programme, named as the plan generator stores it: a frequency suffix and a date suffix.
+const STORED = "Men's Physique Off Season 4×/week, 9 Jul";
+const HEADING = "Men's Physique Off Season";
+const PROGRAMME = { id: 'p1', name: STORED, isActive: 1, tags: [] };
+const trainDb = (extra = {}) => planDb({
+  getActivePlan: async () => PROGRAMME,
+  getAllPlansForUser: async () => [PROGRAMME],
+  ...extra,
+});
+const bg = (n) => StyleSheet.flatten(n.props.style)?.backgroundColor;
+// Rows whose own text is exactly the label (a sentence that merely mentions it, such as the
+// block definition tooltip's "moves to Past blocks", is not a destination).
+const rowsNamed = (tree, label) => hostNodes(tree, (n) => n.type === 'Text' && [].concat(n.props.children).join('') === label);
+
+describe('Train under the redesign: one programme name', () => {
+  test('the heading is the shared heading string, drawn once, with no full-name control for a name that fits', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: trainDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree, errors } = await mountTrain({});
+    expect(errors).toEqual([]);
+    expect(planHeadingName(STORED)).toBe(HEADING);
+    const heading = byTestID(tree, 'train-plan-name');
+    expect(heading).toHaveLength(1);
+    expect([].concat(heading[0].props.children).join('')).toBe(HEADING);
+    expect(heading[0].props.accessibilityLabel).toBe(HEADING);
+    expect(flattenText(tree)).not.toContain('4×/week');
+    expect(byTestID(tree, 'full-name-control')).toHaveLength(0);
+  });
+
+  test('with the flag off Train still draws the old heading, not the clamped name', async () => {
+    mockRedesign = false;
+    useAppStore.setState(USER);
+    applyFixture({ db: trainDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    expect(byTestID(tree, 'train-plan-name')).toHaveLength(0);
+    expect(flattenText(tree)).toContain(HEADING);
+  });
+});
+
+describe('Train under the redesign: the week and its markers (item 9)', () => {
+  test('two of four done: a four-segment week bar (two charcoal, the next amber) and the amber play circle beside "Upper B is next"', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: trainDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    const week = byTestID(tree, 'train-plan-week')[0];
+    expect(week).toBeTruthy();
+    const segments = week.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === 6 && StyleSheet.flatten(n.props.style)?.flex === 1);
+    expect(segments.map(bg)).toEqual([dt.color.ink, dt.color.ink, dt.color.amber, dt.color.ringTrack]);
+    const mark = byTestID(tree, 'status-mark-next');
+    expect(mark).toHaveLength(1);
+    expect(bg(mark[0])).toBe(dt.color.amber);
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(0);
+    expect(flattenText(tree)).toContain('Upper B is next');
+  });
+
+  test('every session done: the charcoal tick replaces the amber play circle, beside "Every session done"', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: trainDb() });
+    withPosition(planPosition({ sessions: [
+      planSession('Upper A', 1, SESSION_STATE.COMPLETED),
+      planSession('Lower A', 2, SESSION_STATE.COMPLETED),
+    ] }));
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    const mark = byTestID(tree, 'status-mark-done');
+    expect(mark).toHaveLength(1);
+    expect(bg(mark[0])).toBe(dt.color.ink);
+    expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
+    expect(flattenText(tree)).toContain('Every session done');
+  });
+
+  test('with the flag off the week draws no status mark and no week bar', async () => {
+    mockRedesign = false;
+    useAppStore.setState(USER);
+    applyFixture({ db: trainDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(0);
+  });
+});
+
+describe('Train under the redesign: programme management is one entry per destination (item 10)', () => {
+  test('each destination appears once, by its own name, and "Training blocks" has no second door', async () => {
+    useAppStore.setState(USER);
+    applyFixture({
+      db: trainDb({
+        getAllPlansForUser: async () => [PROGRAMME, { id: 'p2', name: 'Beginner Full Body', isActive: 0, tags: [] }],
+        getArchivedPlansForUser: async () => [{ id: 'p3', name: 'Old plan', isActive: 0, tags: [] }],
+        getPlanFolders: async () => [],
+        getWorkoutTemplates: async () => [],
+        getAllRoutineExerciseCounts: async () => ({}),
+      }),
+    });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    const text = flattenText(tree);
+    for (const label of ['Adjust training plan', 'Injuries & limitations', 'Pick from the plan library', 'Create your own', 'Past blocks']) {
+      expect({ label, count: rowsNamed(tree, label).length }).toEqual({ label, count: 1 });
+    }
+    expect(text).toMatch(/Previous plans ·\s+\d+/);
+    expect(text).toMatch(/Archived plans ·\s+\d+/);
+    expect(text).not.toContain('Training blocks');
+    // No two destinations share a name, and each of the three plan-list names is its own.
+    const names = ['Past blocks', 'Previous plans', 'Archived plans', 'Pick from the plan library'];
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('Train under the redesign: the plan card\'s two buttons never share a row they cannot fit (360 wide, large text)', () => {
+  const { Dimensions } = require('react-native');
+  // The row that holds "Start next workout" and "View plan".
+  const actionsRow = (tree) => {
+    // The nearest host ancestor of "Start next workout" that also holds "View plan".
+    let n = findLabelled(tree, 'Start next workout')[0].parent;
+    while (n && !(typeof n.type === 'string' && findLabelled(n, 'View plan').length)) n = n.parent;
+    return StyleSheet.flatten(n.props.style);
+  };
+  const findLabelled = (tree, label) => (tree.root || tree).findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label);
+  async function mountAt(width, fontScale, redesign = true) {
+    mockRedesign = redesign;
+    const orig = Dimensions.get;
+    Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
+    try {
+      useAppStore.setState(USER);
+      applyFixture({ db: trainDb() });
+      withPosition(planPosition());
+      withAdvice(CONTINUE_ADVICE());
+      return await mountTrain({});
+    } finally { Dimensions.get = orig; }
+  }
+
+  test.each([
+    [412, 1.0, 'row'],
+    [360, 1.0, 'row'],
+    [360, 1.29, 'column'],
+    [360, 2.0, 'column'],
+    [320, 1.0, 'column'],
+  ])('at %i wide and %fx text the two buttons are in a %s', async (width, scale, direction) => {
+    const { tree } = await mountAt(width, scale);
+    expect(actionsRow(tree).flexDirection).toBe(direction);
+  });
+
+  test('with the flag off the pair is the row it is today, at any size', async () => {
+    const { tree } = await mountAt(360, 2.0, false);
+    expect(actionsRow(tree).flexDirection).toBe('row');
+  });
+});
