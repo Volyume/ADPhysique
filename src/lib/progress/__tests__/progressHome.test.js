@@ -151,6 +151,22 @@ describe('Bodyweight follows the shared derivation in every safety state (S15)',
     expect(bodyweightSection(deriveWeightTrend(base), 'kg').figure).not.toBeNull();
   });
 
+  test('LAPSED trend (no weigh-in in 14 days, calm off, no flag): no figure, but NOT a safety withhold', () => {
+    // pillarFigure is false here too ("no figure to show"), so it cannot be what says "withheld".
+    const lapsed = deriveWeightTrend({ ewmaData: [], lastWeighInMs: NOW - 21 * DAY_MS, nowMs: NOW });
+    expect(lapsed.lapsed).toBe(true);
+    expect(lapsed.pillarFigure).toBe(false);
+    const s = bodyweightSection(lapsed, 'kg');
+    expect(s.figure).toBeNull();
+    expect(s.withheld).toBe(false);
+    expect(s.line).toMatch(/No weigh-in in the last 14 days/);
+  });
+
+  test('a lapsed trend under an open flag IS withheld (the derivation marks the flag)', () => {
+    const lapsedFlag = deriveWeightTrend({ ewmaData: [], lastWeighInMs: NOW - 21 * DAY_MS, nowMs: NOW, edFlagOpen: true });
+    expect(bodyweightSection(lapsedFlag, 'kg').withheld).toBe(true);
+  });
+
   test('no weigh-ins: the honest empty line and no figure', () => {
     const s = bodyweightSection(deriveWeightTrend({ ewmaData: [], lastWeighInMs: null, nowMs: NOW }), 'kg');
     expect(s.figure).toBeNull();

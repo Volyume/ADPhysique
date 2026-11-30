@@ -146,7 +146,12 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
     && weightTrend.state >= 2
     && weightTrend.ewmaNow != null;
   if (!showFigure) {
-    const withheld = !!weightTrend?.render && weightTrend.pillarFigure === false;
+    // A safety withhold is the derivation's own marker: calm mode or an open flag
+    // (a failed read is mapped to an open flag by useWeightTrend). `pillarFigure: false`
+    // also means only "no figure to show" (a lapsed trend, no calm, no flag), so it
+    // is never read as a safety state: that person still gets the plain line and the
+    // Log weight action.
+    const withheld = !!weightTrend?.render && !!(weightTrend.calm || weightTrend.edFlagOpen);
     return {
       withheld,
       figure: null,

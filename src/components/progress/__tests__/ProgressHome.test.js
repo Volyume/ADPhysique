@@ -43,6 +43,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true, default: { getItem: jest.fn(() => Promise.resolve(null)), setItem: jest.fn(() => Promise.resolve()) },
 }));
 jest.mock('../../Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
 jest.mock('../../../lib/recovery/load', () => ({ loadMuscleRecovery: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../../hooks/useWeightTrend', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../../hooks/useVisualPillar', () => ({ __esModule: true, default: jest.fn() }));
@@ -61,6 +62,8 @@ const { deriveWeightTrend, CALM_INSIGHT } = require('../../../lib/weightTrend');
 const { deriveSafetyState } = require('../../../lib/safetyState');
 const { computeStrengthLifts } = require('../../../lib/progress/pillars');
 const { PERSONAL_BEST_LABEL } = require('../../../lib/progress/progressHome');
+const { navigateCrossTab } = require('../../../navigation/navigateCrossTab');
+const { formatBodyWeight } = require('../../../lib/units');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
@@ -87,6 +90,8 @@ const STATES = {
   flag: { trend: { edFlagOpen: true }, safety: { mode: 'unspecified', edFlag: { id: 'f1' } } },
   failedRead: { trend: { edFlagOpen: true }, safety: { mode: 'unspecified', edFlag: 'read_failed' } },
   screening: { trend: {}, safety: { mode: 'unspecified', edFlag: null, scoffScore: 3 } },
+  // A trend that has merely lapsed (no weigh-in in 14 days) is NOT a safety state: calm off, no flag.
+  lapsed: { trend: { ewmaData: [], lastWeighInMs: NOW - 21 * DAY_MS }, safety: { mode: 'unspecified', edFlag: null } },
 };
 
 function data(overrides = {}) {
@@ -116,22 +121,33 @@ describe('Progress state matrix (S15)', () => {
     const { r } = mount('normal');
     const text = allText(r);
     expect(text).toContain('Current trend');
-    expect(text).toMatch(/81\.\d|82(\.0)?\s*kg|kg/);
+    const trend = deriveWeightTrend({ ...trendBase, nowMs: NOW });
+    expect(text).toContain(formatBodyWeight(trend.ewmaNow, 'kg'));
     expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
     expect(text).toContain('Progress photos');
   });
 
-  test.each(['calm', 'flag', 'failedRead'])('%s: no Bodyweight figure, the derivation\'s own line, no Log weight, no Progress photos row', (key) => {
+  test.each(['calm', 'flag', 'failedRead'])('%s: no Bodyweight figure, the derivation\'s own line, no Progress photos row; Log weight stays as the approved frames draw it', (key) => {
     const { r } = mount(key);
     const text = allText(r);
     expect(text).not.toContain('Current trend');
     expect(text).toContain('Body metrics');
-    expect(labelled(r, 'Log weight')).toHaveLength(0);
+    expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
     expect(text).not.toContain('Progress photos');
     // Recovery, Strength and Training this week are not weight or photo surfaces and stay.
     expect(text).toContain('Recovery');
     expect(text).toContain('Strength');
     expect(text).toContain('Training this week');
+  });
+
+  test('a lapsed trend is not a safety panel: the plain line, the Log weight action, the photos row', () => {
+    const { r } = mount('lapsed');
+    const text = allText(r);
+    expect(text).not.toContain('Current trend');
+    expect(text).not.toContain('Body metrics');
+    expect(text).toMatch(/No weigh-in in the last 14 days/);
+    expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
+    expect(text).toContain('Progress photos');
   });
 
   test('calm mode says it in the calm words the code has', () => {
@@ -164,6 +180,17 @@ describe('Strength, Personal best and the doors', () => {
     for (const label of ['Consistency', 'Recaps']) expect(allText(r)).toContain(label);
     act(() => { labelled(r, 'Consistency')[0].props.onPress(); });
     expect(navigate).toHaveBeenCalledWith('Consistency', undefined);
+  });
+
+  test('Your week and Snapshots open through the one cross-tab jump, never a bare navigate', () => {
+    const { r, navigate } = mount('normal');
+    expect(allText(r)).toContain('Snapshots');
+    act(() => { labelled(r, "Your week. Your training, eating, weigh-ins and your coach's decision, in one place.")[0].props.onPress(); });
+    act(() => { labelled(r, 'Snapshots. Automatic safety copies from before each app update')[0].props.onPress(); });
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'WeeklyStory');
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'Snapshots');
+    expect(navigate).not.toHaveBeenCalledWith('Snapshots');
+    expect(navigate).not.toHaveBeenCalledWith('WeeklyStory');
   });
 
   test('"View exercises", "View trend" and "View volume" open Lifts, Body metrics and Volume', () => {

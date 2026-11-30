@@ -11,8 +11,8 @@
  * derivations, and no gate of its own:
  *   - Bodyweight keeps withholding its figure through the shared derivation's
  *     `pillarFigure` (calm mode, an open ED flag, a failed read); the section
- *     then carries the derivation's own calm line and no figure, and no
- *     "Log weight" prompt;
+ *     then carries the derivation's own calm line and no figure. A trend that has
+ *     merely lapsed is NOT a withhold (no calm, no flag): it keeps its plain line;
  *   - Progress photos stays hidden while the visual pillar is suppressed
  *     (`useVisualPillar`, fail closed);
  *   - Strength, Personal best and the Lifts list come from one pass
@@ -41,6 +41,7 @@ import PressableCard from '../PressableCard';
 import SectionLabel from '../SectionLabel';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
+import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import useWeightTrend from '../../hooks/useWeightTrend';
 import useVisualPillar from '../../hooks/useVisualPillar';
 import { designRole } from '../../styles/designRole';
@@ -294,11 +295,11 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
               : <Role role="body" muted>{body.line}</Role>}
           </View>
         )}
-        {!body.withheld ? (
-          <View style={styles.action}>
-            <Button title="Log weight" variant="tertiary" size="sm" fullWidth={false} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
-          </View>
-        ) : null}
+        {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
+            which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
+        <View style={styles.action}>
+          <Button title="Log weight" variant="tertiary" size="sm" fullWidth={false} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
+        </View>
       </View>
 
       <Rule />
@@ -338,6 +339,21 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           <NavRow icon="pulse" label="Consistency" onPress={go('Consistency')} />
           <NavRow icon="newspaper-outline" label="Recaps" sub={recapSub} onPress={openRecap} />
           {yearOfLiftsUnlocked ? <NavRow icon="calendar-outline" label="Year of lifts" onPress={go('YearOfLifts')} /> : null}
+          {/* Snapshots and the weekly story live in the Coach tab's stack (they are
+              not registered in the Progress stack), so they open through the one
+              sanctioned cross-tab jump rather than a bare navigate (the F4 dead-tap class). */}
+          <NavRow
+            icon="book-outline"
+            label="Your week"
+            sub="Your training, eating, weigh-ins and your coach's decision, in one place."
+            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'WeeklyStory')}
+          />
+          <NavRow
+            icon="time-outline"
+            label="Snapshots"
+            sub="Automatic safety copies from before each app update"
+            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'Snapshots')}
+          />
         </NavGroup>
       </View>
     </View>
@@ -348,16 +364,16 @@ const styles = StyleSheet.create({
   page: { gap: pv.space.lg },
   sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
   sectionTitle: { flexShrink: 1 },
-  strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: 6 },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
   strengthText: { flex: 1, minWidth: 0 },
-  tight: { marginTop: 3 },
-  tightBlock: { marginTop: 6 },
+  tight: { marginTop: pv.space.xs },
+  tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
-  action: { marginTop: 4, alignSelf: 'flex-start' },
+  action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
   rule: { height: StyleSheet.hairlineWidth },
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
   pbCard: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs, minHeight: pv.hit.min },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
-  stat: { flexGrow: 1, flexBasis: 140, gap: 2 },
+  stat: { flexGrow: 1, flexBasis: 140, gap: pv.space.hair },
   statFigure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
 });
