@@ -55,6 +55,13 @@ describe('the goal setup weight note reads the store unit', () => {
   });
 });
 
+describe('the goal setup protein cards wrap whole pieces (clip check, 360 wide at 2.0x)', () => {
+  test('on the redesigned path the name, range and Suggested tag wrap together', () => {
+    expect(SETUP).toMatch(/t\.redesign && styles\.approachHeadWrap/);
+    expect(SETUP).toMatch(/approachHeadWrap: \{ flexWrap: 'wrap'/);
+  });
+});
+
 describe('hard bounds: presentation only', () => {
   const FILES = {
     'WeeklyCheckInScreen.js': CHECKIN, 'GoalChangeSummaryScreen.js': SUMMARY, 'ProGoalSetupScreen.js': SETUP,

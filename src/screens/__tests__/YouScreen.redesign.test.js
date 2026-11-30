@@ -291,7 +291,7 @@ const database = require('../../lib/database');
 const { WELLBEING_KEY } = require('../../lib/wellbeing');
 const { localWeekStartMs } = require('../../lib/dayKey');
 const { PHASE_LABELS } = require('../../lib/coachingGoals');
-const { PROGRESS_TAB_ROUTE } = require('../../lib/coachHomeCopy');
+const { PROGRESS_TARGET, COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
 
 const origConsoleError = console.error;
 beforeAll(() => {
@@ -437,7 +437,9 @@ describe('Coach home, redesigned: one Progress row, no Progress figures (item 26
     const { tree, nav } = await mountCoach();
     expect(rowByLabel(tree, 'Progress. Training, body, photos and recovery')).toBeTruthy();
     press(tree, /^Progress\./);
-    expect(nav.navigate).toHaveBeenCalledWith(PROGRESS_TAB_ROUTE);
+    // The row opens the Progress tab at its root screen (the tab and screen are the constants
+    // the shell step sets; the helper pops the tab to its root first, so no stale screen).
+    expect(nav.navigate).toHaveBeenCalledWith(PROGRESS_TARGET.tab, { screen: PROGRESS_TARGET.screen, initial: false });
   });
 
   // S15: the words "body" and "photos" are not said where the Progress tab withholds them.
@@ -515,6 +517,21 @@ describe('Coach home, redesigned: Community and profile (item 27, S8)', () => {
     press(tree, 'Your profile. Account, settings and privacy');
     expect(nav.navigate).toHaveBeenCalledWith('Settings');
     expect(byLabel(tree, 'Community')).toHaveLength(1);
+  });
+
+  test('the Community row opens the Community tab at its root screen (the visit the D3 measure counts)', async () => {
+    await arrange({});
+    const { tree, nav } = await mountCoach();
+    press(tree, 'Community');
+    expect(nav.navigate).toHaveBeenCalledWith(COMMUNITY_TARGET.tab, { screen: COMMUNITY_TARGET.screen, initial: false });
+    expect(COMMUNITY_TARGET).toEqual({ tab: 'CommunityTab', screen: 'Community' });
+  });
+
+  test('the two row targets are tab-plus-screen pairs, so neither is a bare tab name that a stale stack could answer', () => {
+    for (const target of [PROGRESS_TARGET, COMMUNITY_TARGET]) {
+      expect(typeof target.tab).toBe('string');
+      expect(typeof target.screen).toBe('string');
+    }
   });
 
   test('the header gear is gone: Settings is reached through the profile row', async () => {

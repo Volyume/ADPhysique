@@ -20,15 +20,24 @@ import { DASH } from './displayFormat';
 
 export const PROGRESS_ROW_LABEL = 'Progress';
 /**
- * The route name the Progress row opens: the Progress tab of the five-tab shell
- * (plan Step 3, the same word the approved frames navigate to). The shell does
- * not exist at this step, so the name is written once, here, and the shell step
- * edits this one line if it names its tab differently. The old guard
- * `coachStackBatch4.test.js` pins that no code names the retired
- * "ProgressTab" route before Step 3 rewrites it, so this is deliberately not
- * that word.
+ * Where the Progress and Community rows go: a tab and the root screen of that
+ * tab, as `navigateCrossTab(navigation, tab, screen)` takes them. Naming the
+ * screen makes the helper pop the destination tab to its root first, so a row
+ * never lands on a stale screen from an earlier visit.
+ *
+ * These are the one place the Coach home names the shell's routes. Step 3's
+ * five-tab shell (LOC-808, `shellTabs.js`) calls the Progress tab
+ * `ProgressTab` with root screen `Progress`, and Community `CommunityTab` with
+ * root screen `Community`. This step is built on the LOC-807 base, where the
+ * Progress tab does not exist, and the old guard `coachStackBatch4.test.js`
+ * forbids that tab's name in code until Step 3 rewrites it, so the tab entry
+ * below is the one line the combine of Steps 3 and 8 sets to Step 3's name.
+ * The press tests in YouScreen.redesign.test.js read these constants, so they
+ * pass with either value and fail if a row stops opening its target.
  */
 export const PROGRESS_TAB_ROUTE = 'Progress';
+export const PROGRESS_TARGET = Object.freeze({ tab: PROGRESS_TAB_ROUTE, screen: 'Progress' });
+export const COMMUNITY_TARGET = Object.freeze({ tab: 'CommunityTab', screen: 'Community' });
 export const PROGRESS_ROW_OPEN = 'Training, body, photos and recovery';
 export const PROGRESS_ROW_QUIET = 'Training and recovery';
 export const PROFILE_ROW_LABEL = 'Your profile';

@@ -90,12 +90,24 @@ import useAppStore from '../../store/useAppStore';
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'CoachReviewScreen.js'), 'utf8');
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
 
+// Every tree this file mounts is unmounted after each test. A tree left mounted re-renders on a
+// later store update, after the file has ended, and the useTheme mock then `require`s into a torn-down
+// Jest environment: every test passes but Jest exits 1, which fails an in-band CI job.
+const mounted = [];
 async function mount() {
   let tree;
   await act(async () => { tree = create(<CoachReviewScreen />); });
+  mounted.push(tree);
   await flush();
   return tree;
 }
+afterEach(async () => {
+  while (mounted.length) {
+    const tree = mounted.pop();
+    try { await act(async () => { tree.unmount(); }); } catch (_) { /* already unmounted */ }
+  }
+  await flush();
+});
 
 describe('CoachReviewScreen, redesigned', () => {
   beforeEach(() => {
@@ -144,6 +156,32 @@ describe('CoachReviewScreen, redesigned', () => {
     const top = tree.root.findAllByType(Text).filter((n) => String(n.props.children) === 'Chest');
     expect(top.length).toBeGreaterThan(0);
     expect(top[0].props.numberOfLines).toBeUndefined();
+  });
+
+  test('clip check (360 wide, 2.0x): a volume row puts the verdict on its own line, in whole words, with no fixed-width badge', async () => {
+    const tree = await mount();
+    const flatStyle = (st) => require('react-native').StyleSheet.flatten(st) || {};
+    const row = tree.root.findAll((n) => typeof n.type === 'string' && /^Chest, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
+    expect(row.length).toBeGreaterThan(0);
+    const label = row[0].props.accessibilityLabel;
+    // The verdict is its own Text under the name and the count, and no element in the row has a minimum width.
+    const verdict = label.split(', ').slice(2).join(', ');
+    const texts = row[0].findAllByType(Text).map((n) => String(n.props.children).replace(/,/g, ''));
+    expect(texts).toContain(verdict.replace(/,/g, ''));
+    const widths = row[0].findAll((n) => typeof n.type === 'string').map((n) => flatStyle(n.props.style).minWidth);
+    expect(widths.filter((w) => w != null && w >= 80)).toEqual([]);
+  });
+
+  test('clip check: with the redesign off a volume row keeps its badge', async () => {
+    mockRedesign = false;
+    const tree = await mount();
+    const row = tree.root.findAll((n) => typeof n.type === 'string' && /^Chest, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
+    expect(row).toHaveLength(0);
+    // The old row still draws its badge: a fixed-width box (minWidth 80) holding the verdict.
+    const flatStyle = (st) => require('react-native').StyleSheet.flatten(st) || {};
+    const badges = tree.root.findAll((n) => typeof n.type === 'string' && flatStyle(n.props.style).minWidth === 80);
+    expect(badges.length).toBeGreaterThan(0);
+    expect(badges[0].findAllByType(Text).length).toBeGreaterThan(0);
   });
 
   test('item 31: the encouragement line is one constant, drawn once under the heading on the redesigned path', () => {

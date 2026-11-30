@@ -51,7 +51,7 @@ import Button from '../components/Button';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   buildCoachHomeCopy, progressRowDetail, limitationsLine,
-  PROGRESS_ROW_LABEL, PROGRESS_TAB_ROUTE, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+  PROGRESS_ROW_LABEL, PROGRESS_TARGET, COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
 } from '../lib/coachHomeCopy';
 
 // D231: how many of the latest coach outputs are read to find this week's
@@ -509,13 +509,13 @@ export default function YouScreen({ navigation, route }) {
           // open flag, a positive screening score, a failed or unsettled read
           // all draw the quiet words). The `focusWeightTrend` arrival lands on the
           // Progress tab in the shell step. The tab's route name is
-          // PROGRESS_TAB_ROUTE (coachHomeCopy.js), one line for the shell step.
+          // PROGRESS_TARGET (coachHomeCopy.js), one line for the shell step.
           <NavGroup>
             <NavRow
               icon="stats-chart-outline"
               label={PROGRESS_ROW_LABEL}
               sub={progressRowDetail({ known: !!coachReadiness && !loadError, suppressed: !coachReadiness || !!coachReadiness.edSuppressed })}
-              onPress={() => navigateCrossTab(navigation, PROGRESS_TAB_ROUTE)}
+              onPress={() => navigateCrossTab(navigation, PROGRESS_TARGET.tab, PROGRESS_TARGET.screen)}
             />
           </NavGroup>
         ) : (
@@ -604,7 +604,7 @@ export default function YouScreen({ navigation, route }) {
               <NavRow
                 icon="people-outline"
                 label="Community"
-                onPress={() => navigateCrossTab(navigation, 'CommunityTab')}
+                onPress={() => navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)}
               />
               <NavRow
                 icon="person-circle-outline"
