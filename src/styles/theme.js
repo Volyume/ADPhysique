@@ -1,4 +1,5 @@
 import { fontFamily } from './fontFamily';
+import { REDESIGN_ENABLED } from '../lib/redesign';
 
 // Re-exported so a call site needing a specific Inter FACE gets it from the
 // same `../styles/theme` import it already has, instead of a second import
@@ -61,6 +62,14 @@ const baseColors = {
   primaryFill: '#E08C0B',
   primaryDim: '#B45309',
   primaryBg: 'rgba(245, 166, 35, 0.12)',
+  // LOC-742 redesign: the amber MARKER (the active-tab bar, the ring's start
+  // tick, the next-session circle). In the approved design amber is never a
+  // text colour and never the only carrier of meaning, so it has its own
+  // token: with the redesign flag on `primary` becomes the charcoal ink and
+  // only `marker` stays amber. Same hex as `primary` in the default palette,
+  // so adding it changes nothing there.
+  marker: '#F5A623',
+  markerTint: 'rgba(245, 166, 35, 0.12)',
   // Ink on an amber/coloured FILL (buttons, active chips, badges). Held
   // separate from `background` so a light theme can keep dark ink on the
   // bright amber fill (amber stays the fill in both modes; the ink on it is
@@ -336,6 +345,157 @@ const lightCVD = {
   volumeMinimum: '#009E73',
 };
 
+// ─── LOC-742 redesign: the one light palette ───────────────────────────────
+// Ported from the approved preview kit tokens (tag loc742-samples, 2191512818,
+// src/preview/kit/tokens.js; implementation plan section 3, Step 1) and laid
+// over the existing token NAMES, so every screen, component and test that
+// reads a colour token keeps working and picks the new look up with no edit.
+// Owner ruling D1: the redesign is LIGHT ONLY. Used only while
+// REDESIGN_ENABLED (src/lib/redesign.js) is true; the tables above are
+// untouched while it is false.
+//
+// Rules written into the values (design system doc, `For the owner`):
+//  - amber is a MARKER, never a text colour and never the only carrier of
+//    meaning. `primary`, which many screens use as an ink for text, icons and
+//    links, is therefore the charcoal; the amber lives in `marker` only;
+//  - one charcoal fill per screen: `primaryFill` is the charcoal, `onPrimary`
+//    is white on it;
+//  - the Scan/field outline is `#8E949A` (>= 3:1 on white); the hairline
+//    `line` is decoration and is not;
+//  - the macro bars are one ink, named by their labels, not by hue.
+// Status colours (success, warning, error and their tints, trophy, recovery,
+// volume bands) keep the existing light values: the design system defines no
+// others and a status must stay readable without amber.
+const designColor = Object.freeze({
+  ink: '#191B1E',
+  muted: '#5C6269',
+  line: '#E7E8E9',
+  lineInPanel: '#DEDFE0',
+  surface: '#F4F5F5',
+  paper: '#FFFFFF',
+  amber: '#F5A623',
+  outline: '#8E949A',
+  outlineQuiet: '#CFD1D3',
+  track: '#DFE1E2',
+  ringTrack: '#E7E8E9',
+  amberTint: '#FFF4DF',
+  scrim: 'rgba(25, 27, 30, 0.33)',
+  onInk: '#FFFFFF',
+});
+
+const redesignColors = Object.freeze({
+  background: designColor.paper,
+  surface: designColor.surface,
+  surfaceElevated: designColor.paper,
+  surface2: designColor.line,
+  surface3: designColor.track,
+  border: designColor.outline,
+  borderLight: designColor.outline,
+  borderSubtle: designColor.line,
+  primary: designColor.ink,
+  primaryFill: designColor.ink,
+  primaryDim: designColor.muted,
+  primaryBg: 'rgba(25, 27, 30, 0.06)',
+  marker: designColor.amber,
+  markerTint: designColor.amberTint,
+  onPrimary: designColor.onInk,
+  textPrimary: designColor.ink,
+  textSecondary: designColor.muted,
+  textMuted: designColor.muted,
+  textDisabled: designColor.outline,
+  tabBar: designColor.paper,
+  tabBarBorder: designColor.line,
+  inputBg: designColor.surface,
+  chartLine: designColor.ink,
+  chartFill: 'rgba(25, 27, 30, 0.08)',
+  macroProtein: designColor.ink,
+  macroCarb: designColor.ink,
+  macroFat: designColor.ink,
+  macroFibre: designColor.muted,
+  scrim: designColor.scrim,
+});
+
+// Inter at the three weights the design uses: 600 headings, values and
+// buttons; 500 labels; 400 body. Nothing heavier, no second typeface.
+const designFace = Object.freeze({
+  regular: fontFamily.regular,
+  medium: fontFamily.medium,
+  semibold: fontFamily.semibold,
+});
+
+const designLine = (size, ratio) => Math.round(size * ratio);
+
+/**
+ * The design's type roles. Sizes and tracking are the approved prototype's;
+ * line heights are its ratios as absolute numbers. `cap` is the largest
+ * system text scale a role honours, from `fontScaleCaps` (D104-1): reading
+ * text and figures 2.0x, screen titles 1.3x, fixed-column chrome (the tab
+ * labels, switch segments) 1.15x. A figure honours 2.0 like the label beside
+ * it, so it is never smaller than its own label at large text (review item 3).
+ * Defined after `fontScaleCaps` below.
+ */
+function buildDesignText(cap) {
+  const t = (family, size, ratio, extra) => ({
+    fontFamily: family, fontSize: size, lineHeight: designLine(size, ratio), ...extra,
+  });
+  return Object.freeze({
+    screenTitle: t(designFace.semibold, 25, 1.2, { letterSpacing: -0.9, cap: cap.chrome }),
+    pageTitle: t(designFace.semibold, 24, 1.24, { letterSpacing: -0.75, cap: cap.reading }),
+    subject: t(designFace.semibold, 26, 1.18, { letterSpacing: -1.03, cap: cap.reading }),
+    section: t(designFace.semibold, 18, 1.25, { letterSpacing: -0.4, cap: cap.reading }),
+    sheetTitle: t(designFace.semibold, 22, 1.25, { letterSpacing: -0.5, cap: cap.reading }),
+    big: t(designFace.semibold, 28, 1.15, { letterSpacing: -0.85, cap: cap.reading, tabular: true }),
+    bigCompact: t(designFace.semibold, 22, 1.2, { letterSpacing: -0.6, cap: cap.reading, tabular: true }),
+    stat: t(designFace.semibold, 30, 1.15, { letterSpacing: -0.9, cap: cap.reading, tabular: true }),
+    value: t(designFace.semibold, 17, 1.25, { letterSpacing: -0.35, cap: cap.reading, tabular: true }),
+    valueSmall: t(designFace.semibold, 15, 1.35, { letterSpacing: -0.2, cap: cap.reading, tabular: true }),
+    label: t(designFace.medium, 15, 1.35, { cap: cap.reading }),
+    labelStrong: t(designFace.semibold, 15, 1.35, { cap: cap.reading }),
+    body: t(designFace.regular, 15, 1.45, { cap: cap.reading }),
+    eyebrow: t(designFace.medium, 14, 1.4, { cap: cap.reading }),
+    sub: t(designFace.regular, 14, 1.45, { cap: cap.reading }),
+    detail: t(designFace.regular, 13, 1.45, { cap: cap.reading }),
+    detailSmall: t(designFace.regular, 12, 1.45, { cap: cap.reading }),
+    action: t(designFace.semibold, 14, 1.3, { cap: cap.reading }),
+    link: t(designFace.medium, 13, 1.3, { cap: cap.reading }),
+    button: t(designFace.semibold, 16, 1.25, { cap: cap.reading }),
+    // S1: five tabs leave room for 11. Chrome sized to a fixed column, capped
+    // at 1.15 so five labels never touch at 360 wide and 2.0x text.
+    tab: t(designFace.medium, 11, 1.15, { cap: cap.numeral }),
+    tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.numeral }),
+    // Chart axis labels (value gutter and day row). Drawn by react-native-svg,
+    // which does not follow the phone's text size, so the size is fixed and
+    // the gutter is sized from it (VolyumeChart, review items 45, 57, 58).
+    axisLabel: t(designFace.regular, 11, 1.2, { cap: cap.numeral }),
+    // Four equal segments in one row: the chrome cap, so they never collide.
+    switchLabel: t(designFace.medium, 15, 1.35, { cap: cap.numeral }),
+    switchLabelActive: t(designFace.semibold, 15, 1.35, { cap: cap.numeral }),
+  });
+}
+
+/**
+ * The minimum hit area (S3): Android 48 dp (Material), iOS 44 pt (HIG).
+ * `slop(visual)` is the hitSlop that grows a control of visual height
+ * `visual` to the minimum without changing how it looks. The platform is read
+ * lazily so a plain-node test that only imports this file does not need
+ * react-native.
+ */
+function designMinHit() {
+  try {
+    // eslint-disable-next-line global-require
+    return require('react-native').Platform.OS === 'android' ? 48 : 44;
+  } catch (_) {
+    return 48;
+  }
+}
+const designHit = Object.freeze({
+  get min() { return designMinHit(); },
+  slop: (visual) => {
+    const extra = Math.max(0, Math.ceil((designMinHit() - visual) / 2));
+    return { top: extra, bottom: extra, left: extra, right: extra };
+  },
+});
+
 // Light shadows are the PRIMARY elevation cue (dark carries it via the surface
 // ladder, which barely reads on charcoal). Same offsets/radii/elevation; only
 // the opacities change (blueprint §4a "Shadows become real").
@@ -373,7 +533,10 @@ export let resolvedTheme = 'dark';
 
 // Resolve prefs.theme ('dark' | 'light' | 'system' | absent) to a concrete
 // palette. 'system' reads the OS scheme at call time; absent => 'dark'.
-function resolveThemeChoice(prefs) {
+function resolveThemeChoice(prefs, redesign = REDESIGN_ENABLED) {
+  // Owner ruling D1: the redesign is light only. The saved choice (dark,
+  // match phone) is kept in the store but not read while the flag is on.
+  if (redesign) return 'light';
   const t = prefs?.theme;
   if (t === 'light') return 'light';
   if (t === 'dark') return 'dark';
@@ -487,7 +650,10 @@ export const NARROW_WIDTH_DP = 390;
 const narrowFontSize = Object.freeze({ xxl: 22, xxxl: 29, display: 36 });
 
 export function resolveTheme(prefs) {
-  const themeName = resolveThemeChoice(prefs);
+  // `prefs.redesign` is an explicit override for tests and previews; the app
+  // never passes it, so the one flag (src/lib/redesign.js) decides.
+  const redesign = typeof prefs?.redesign === 'boolean' ? prefs.redesign : REDESIGN_ENABLED;
+  const themeName = resolveThemeChoice(prefs, redesign);
   const narrow = !!prefs?.narrow;
   // D220 addendum 34: the row's facts take a compact form when text is scaled
   // (the app's Larger text, or the phone's own size above 1.05x), so a fixed
@@ -498,8 +664,14 @@ export function resolveTheme(prefs) {
 
   const resolvedColors = { ...baseColors };
   if (isLight) Object.assign(resolvedColors, lightColors);
-  if (prefs?.higherContrast) Object.assign(resolvedColors, isLight ? lightHC : darkHC);
-  if (prefs?.colorBlindSafe) Object.assign(resolvedColors, isLight ? lightCVD : darkCVD);
+  if (redesign) {
+    // D1: one palette. Higher contrast and the colour-blind swaps are retired
+    // with the dark theme, so the saved preferences are not read here.
+    Object.assign(resolvedColors, redesignColors);
+  } else {
+    if (prefs?.higherContrast) Object.assign(resolvedColors, isLight ? lightHC : darkHC);
+    if (prefs?.colorBlindSafe) Object.assign(resolvedColors, isLight ? lightCVD : darkCVD);
+  }
 
   const sized = narrow ? { ...baseFontSize, ...narrowFontSize } : baseFontSize;
   const resolvedFontSize = { ...sized };
@@ -547,7 +719,11 @@ export function resolveTheme(prefs) {
     narrow,
     screenPadding: narrow ? spacing.md : spacing.lg,
     textScaled,
-    type: buildTypeRoles(resolvedFontSize),
+    // LOC-742: true while the redesign is in force (the flag, or the explicit
+    // `prefs.redesign` override of a test). The shared components read this to
+    // choose the approved look; it is never read from the flag a second time.
+    redesign,
+    type: buildTypeRoles(resolvedFontSize, redesign),
   };
 }
 
@@ -637,10 +813,14 @@ export const letterSpacing = {
 // bindings, never two copies to keep in sync. Usage unchanged:
 // style={{ ...type.body, color: ... }}.
 const HERO_FONT_SIZE = 120;
-function buildTypeRoles(fontSizeTable) {
+const REDESIGN_FOLDED_FACES = new Set([fontFamily.bold, fontFamily.heavy, fontFamily.displayBold, fontFamily.displayHeavy]);
+function buildTypeRoles(fontSizeTable, redesign = REDESIGN_ENABLED) {
+  // The redesign uses Inter at weights 400, 500 and 600 only: the display
+  // cut and the bold and extra-bold faces fold to semibold while it is on.
+  const face = (family) => (redesign && REDESIGN_FOLDED_FACES.has(family) ? fontFamily.semibold : family);
   const roles = {
     get display() {
-      return { fontFamily: fontFamily.displayBold, fontSize: fontSizeTable.display,
+      return { fontFamily: face(fontFamily.displayBold), fontSize: fontSizeTable.display,
         lineHeight: Math.round(fontSizeTable.display * lineHeight.tight), letterSpacing: letterSpacing.display };
     },
     // The one-numeral-on-screen size: 120px, fixed (not a step of the
@@ -649,11 +829,11 @@ function buildTypeRoles(fontSizeTable) {
     // 2026-10-19: the camera countdown asked for a role that did not exist and
     // fell back to body (16px). Use it through type.num('hero').
     get hero() {
-      return { fontFamily: fontFamily.displayBold, fontSize: HERO_FONT_SIZE,
+      return { fontFamily: face(fontFamily.displayBold), fontSize: HERO_FONT_SIZE,
         lineHeight: Math.round(HERO_FONT_SIZE * lineHeight.tight), letterSpacing: letterSpacing.display };
     },
     get h1() {
-      return { fontFamily: fontFamily.displayBold, fontSize: fontSizeTable.xxxl,
+      return { fontFamily: face(fontFamily.displayBold), fontSize: fontSizeTable.xxxl,
         lineHeight: Math.round(fontSizeTable.xxxl * lineHeight.tight), letterSpacing: letterSpacing.heading };
     },
     get h2() {
@@ -765,10 +945,11 @@ function buildTypeRoles(fontSizeTable) {
   roles.w = function w(roleName = 'body', weightName = 'semibold') {
     const role = typeof roleName === 'string' ? (roles[roleName] || roles.body) : roleName;
     const family = fontFamily[weightName === 'black' ? 'heavy' : weightName];
+    const folded = redesign && REDESIGN_FOLDED_FACES.has(family);
     return {
       ...role,
-      fontFamily: family || role.fontFamily,
-      fontWeight: fontWeight[weightName] || fontWeight.semibold,
+      fontFamily: face(family || role.fontFamily),
+      fontWeight: folded ? fontWeight.semibold : (fontWeight[weightName] || fontWeight.semibold),
     };
   };
   roles.num = function num(roleName = 'body') {
@@ -815,6 +996,29 @@ export const hitSlop = { top: 12, bottom: 12, left: 12, right: 12 };
 //   numeral  numerals in fixed geometry (the rest readout, the session clock,
 //            the set wells, the kcal ring, share heroes): 1.15x.
 export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral: 1.15 });
+
+/**
+ * The approved design's tokens as one frozen table (LOC-742 Step 1), for the
+ * restyled shared components of Step 2 onward to read: colours, the Inter
+ * faces, the type roles with their text-size caps, spacing, radii and the
+ * minimum hit area. Same values as the approved preview kit; nothing here
+ * depends on the redesign flag, so a component can be tested against it
+ * before the flag is on. `colors` (above) carries the same palette under the
+ * old token names while the flag is on.
+ */
+export const redesignTokens = Object.freeze({
+  color: designColor,
+  face: designFace,
+  text: buildDesignText(fontScaleCaps),
+  space: Object.freeze({
+    hair: 1, xs: 4, sm: 8, md: 12, lg: 16, xl: 24,
+    // 24 on the approved 414 screens, 16 at 360 or less.
+    pageSide: (width) => (width <= 360 ? 16 : 24),
+  }),
+  round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999 }),
+  hit: designHit,
+  cap: fontScaleCaps,
+});
 
 export const alpha = Object.freeze({
   ghost: 0.08,

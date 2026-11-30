@@ -28,8 +28,15 @@
  * still returns to the true previous screen within a flow.
  */
 import { StackActions } from '@react-navigation/native';
+import { resolveTabTarget } from './shellRouting';
 
-export function navigateCrossTab(navigation, tab, screen, params) {
+export function navigateCrossTab(navigation, requestedTab, requestedScreen, requestedParams) {
+  // D232: with the redesign flag on, a jump to a screen the Progress tab holds
+  // lands there instead of in Coach (one table, shellRouting.js, so the twenty
+  // callers that name ProfileTab need no edit). With the flag off nothing changes.
+  const { tab, screen, params } = resolveTabTarget({
+    tab: requestedTab, screen: requestedScreen, params: requestedParams,
+  });
   const parent = navigation?.getParent?.();
   if (!parent) return; // not inside a tab navigator (e.g. a modal stack); nothing to do
   if (screen) {

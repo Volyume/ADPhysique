@@ -47,6 +47,7 @@ import { missedCheckinFireDates, missedCheckinPush } from './missedCheckin';
 import { plannedMealConfirmPush, plannedConfirmSlot } from './plannedMealConfirm';
 import { resolveActivationNudge, activationNudgePush, NUDGE_WINDOW_GRACE_MS } from '../activationNudge';
 import { scheduleCheckedNotification } from './triggerDate';
+import { yearOfLiftsBody } from './yearOfLiftsCopy';
 // D215 (founder order 2026-10-02): the "is it done today" reads behind the
 // lay-time skips below; the deed paths live in standDown.js.
 import { isWeighInSatisfiedToday, isMealSatisfiedToday } from './standDown';
@@ -2107,8 +2108,9 @@ export async function checkYearOfLiftsUnlock(earliestWorkoutAt) {
       content: {
         title: 'A whole year of lifts',
         // D231 (app layout rework, batch 4): the Progress tab is gone; Year of lifts is
-        // one of Coach's Looking back rows and the tap opens it directly.
-        body: 'What a year. Your wrap-up is ready, swipe through it on the Coach tab.',
+        // one of Coach's Looking back rows and the tap opens it directly. D232: with
+        // the redesign flag on, Progress is a tab again and the copy says so.
+        body: yearOfLiftsBody(),
         data: { type: 'year_of_lifts_unlock' },
         sound: true,
       },

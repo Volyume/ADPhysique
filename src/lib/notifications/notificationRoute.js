@@ -30,26 +30,35 @@
  *        depends on a baked field (e.g. COMP-023 trial_day3 variant)
  * @returns {{tab: string, screen: string, params?: object} | null}
  */
+// D232: the Progress tab returns with the redesign flag, so a Progress-tab
+// destination is resolved through the one shell table (navigation/shellRouting).
+import { REDESIGN_ENABLED } from '../redesign';
+import { resolveTabTarget, PROGRESS_ROOT } from '../../navigation/shellRouting';
+
 // Local day-key format used app-wide (YYYY-MM-DD, `src/lib/dayKey.js`). Kept
-// as a local regex (this module stays import-free) so an invalid/missing
+// as a local regex (this module stays free of app imports) so an invalid/missing
 // date on a future notification can never produce a malformed diary route.
 const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function routeForNotificationType(type, data = {}) {
+export function routeForNotificationType(type, data = {}, redesign = REDESIGN_ENABLED) {
   switch (type) {
     case 'weekly_checkin':
       return { tab: 'ProfileTab', screen: 'WeeklyCheckIn' };
     case 'year_of_lifts_unlock':
       // D231 (app layout rework, batch 4): the Progress tab is gone; YearOfLifts is
       // registered in the Coach stack, which now carries its rows.
-      return { tab: 'ProfileTab', screen: 'YearOfLifts' };
+      // D232: with the redesign flag on, Progress is a tab again and holds it.
+      return resolveTabTarget({ tab: 'ProfileTab', screen: 'YearOfLifts' }, redesign);
     case 'monthly_recap':
       // COMP-005: lands on the Coach tab root, where the Recaps row carries the
       // recap invitation and opens the story (D231: Progress's rows moved to
       // Coach; the invitation became the Recaps row's own line). The month
       // window is dynamic, so it is not carried on the static notification
-      // route.
-      return { tab: 'ProfileTab', screen: 'You' };
+      // route. D232: with the redesign flag on the Recaps row is on the Progress
+      // tab's root.
+      return redesign
+        ? { tab: 'ProgressTab', screen: PROGRESS_ROOT }
+        : { tab: 'ProfileTab', screen: 'You' };
     case 'cascade_gate':
     case 'winback':
     case 'trial_day3':

@@ -49,13 +49,18 @@ import Svg, {
 } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
+import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
   plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale,
 } from '../lib/chartGeometry';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
+import { textWidth } from '../lib/textWidth';
+
+// The axis label size before the redesign (the flag off). The redesign reads
+// its size from the design role `axisLabel`, never from a number here.
+const LEGACY_LABEL_SIZE = 9;
 
 function formatTick(value, span) {
   if (span <= 4) return (Math.round(value * 10) / 10).toString();
@@ -185,8 +190,26 @@ export default function VolyumeChart({
 
   const hasYLabels = sections > 0;
   const hasXLabels = data.some(d => d.label);
-  const leftPad = hasYLabels ? yAxisWidth : 0;
-  const bottomPad = hasXLabels ? 16 : 0;
+  // LOC-742 Step 2 (review items 45, 57 and 58): with the redesign on, the
+  // value labels sit in a gutter sized from the labels themselves (measured
+  // advance widths of the face, lib/textWidth.js), so a wide label such as
+  // "82.7 kg" has the room it needs and the line, which is drawn only inside
+  // the plot box to the right of it, can never cross it; and the day labels
+  // have a row of their own below the plot and skip any label that would run
+  // into its neighbour. Off, the gutter is `yAxisWidth` and the label row 16.
+  const design = !!t.redesign;
+  const labelSize = design ? redesignTokens.text.axisLabel.fontSize : LEGACY_LABEL_SIZE;
+  const gutterWidth = design && hasYLabels
+    ? Math.max(
+      yAxisWidth,
+      Math.ceil(Math.max(0, ...(Array.isArray(yTicks)
+        ? yTicks.filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
+        : ticks(min, max, sections)
+      ).map((tv) => textWidth(`${formatTick(tv, max - min)}${yAxisSuffix}`, labelSize)))) + 12,
+    )
+    : yAxisWidth;
+  const leftPad = hasYLabels ? gutterWidth : 0;
+  const bottomPad = hasXLabels ? (design ? 22 : 16) : 0;
   const topPad = 4;
   const rightPad = 6;
 
@@ -380,6 +403,30 @@ export default function VolyumeChart({
       .map((tv) => ({ tv, y: baselineY - scale(tv, min, max, 0, box.height) }))
     : tickVals.map((tv, i) => ({ tv, y: baselineY - (box.height * i) / sections }));
 
+  // Redesign: a day label is drawn only if it does not touch the one drawn
+  // before it (a 6 px gap), so two labels never overprint each other. The
+  // first and last always draw; a middle label that would crowd the last is
+  // the one dropped.
+  const shownXLabels = new Set();
+  if (design && hasXLabels) {
+    const last = data.length - 1;
+    const span_ = (i) => {
+      const w = textWidth(String(data[i].label), labelSize);
+      const x = points[i].x;
+      if (i === 0) return [x, x + w];
+      if (i === last) return [x - w, x];
+      return [x - w / 2, x + w / 2];
+    };
+    const has = (i) => !!(data[i] && data[i].label && points[i]);
+    let edge = -Infinity;
+    for (let i = 0; i < data.length; i += 1) {
+      if (!has(i)) continue;
+      const [lo, hi] = span_(i);
+      const crowdsLast = i !== last && has(last) && hi > span_(last)[0] - 6;
+      if (i === last || i === 0 || (lo >= edge + 6 && !crowdsLast)) { shownXLabels.add(i); edge = hi; }
+    }
+  }
+
   const active = activeIndex >= 0 && activeIndex < points.length ? points[activeIndex] : null;
   const tip = active && formatTooltip ? formatTooltip(activeIndex) : null;
   const TIP_W = 132;
@@ -421,7 +468,7 @@ export default function VolyumeChart({
               <React.Fragment key={`rule-${i}`}>
                 <Line x1={box.left} y1={y} x2={box.left + box.width} y2={y}
                   stroke={resolvedRulesColor} strokeWidth={1} strokeDasharray="3 4" />
-                <SvgText x={box.left - 6} y={y + 3} fontSize={9} fill={resolvedLabelColor} textAnchor="end">
+                <SvgText x={box.left - 6} y={y + 3} fontSize={labelSize} fill={resolvedLabelColor} textAnchor="end">
                   {`${formatTick(tv, span)}${yAxisSuffix}`}
                 </SvgText>
               </React.Fragment>
@@ -479,8 +526,9 @@ export default function VolyumeChart({
           {hasXLabels && data.map((d, i) => {
             if (!d.label || !points[i]) return null;
             const anchor = i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle';
+            if (design && !shownXLabels.has(i)) return null;
             return (
-              <SvgText key={`xl-${i}`} x={points[i].x} y={height - 4} fontSize={9}
+              <SvgText key={`xl-${i}`} x={points[i].x} y={height - 5} fontSize={labelSize}
                 fill={resolvedLabelColor} textAnchor={anchor}>
                 {d.label}
               </SvgText>

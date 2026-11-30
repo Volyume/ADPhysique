@@ -6,6 +6,12 @@
  *
  * Also runs in reverse: warns about screens registered in RootNavigator
  * that are never navigated to from anywhere (potential dead routes).
+ *
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): the navigator now renders its tabs from
+ * navigation/shellTabs.js (one definition for the live and the redesign
+ * shell), so the registered tab names come from there as well as from any
+ * literal <Tab.Screen> line. Everything else is unchanged.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,6 +30,9 @@ function collectRegisteredScreens() {
   // Tabs registered in MainTabs (HomeTab/PlansTab/ProgressTab/YouTab)
   const tabRe = /Tab\.Screen\s+name=["']([^"']+)["']/g;
   while ((m = tabRe.exec(text))) names.add(m[1]);
+  // D232: the tabs the navigator renders from shellTabs.js, in either shell.
+  const { getShellTabs } = require('../../navigation/shellTabs');
+  for (const tab of [...getShellTabs(false), ...getShellTabs(true)]) names.add(tab.name);
   return names;
 }
 

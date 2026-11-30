@@ -1,4 +1,12 @@
 /**
+ * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
+ * DECISIONS-2026-07-09.md): the redesign supersedes D231's layout where they
+ * differ, behind the one redesign flag (src/lib/redesign.js, which ships off).
+ * With the flag on Coach gains a Community row (Community leaves the tab bar)
+ * and, in Step 6, drops the Progress rows. Every assertion below is the live
+ * (flag off) Coach, unchanged: the mounted tests run with the flag off, and
+ * the one D232 test pins that the row is wholly behind the flag.
+ *
  * YouScreen (the Coach tab) - D231 app layout rework, batch 4: the mounted suite.
  *
  * What this pins, written to fail against the previous Coach screen:
@@ -435,6 +443,16 @@ describe('Coach: top to bottom', () => {
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
     const positions = order.map(([, at]) => at);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  test('D232: the Community row exists only inside the one marked block behind the redesign flag', () => {
+    const { redesignShellBlocks } = require('../../__tests__/redesignSource');
+    const full = require('fs').readFileSync(require('path').join(__dirname, '..', 'YouScreen.js'), 'utf8');
+    const blocks = redesignShellBlocks(full);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].trim().startsWith('{REDESIGN_ENABLED ? (')).toBe(true);
+    expect((full.match(/label="Community"/g) || [])).toHaveLength(1);
+    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
   });
 
   test('what left: the subtitle, the profile card, the decision card, the three week rows, Your body, Community, Coaching reminders', async () => {

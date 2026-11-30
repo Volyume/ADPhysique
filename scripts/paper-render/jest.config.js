@@ -15,6 +15,9 @@
  *      kit's icons draw their real paths (through the react-native-svg mock
  *      in mockPreamble.js) instead of an unknown-type box. A commit without
  *      the mapping is untouched.
+ *   4. PAPER_RENDER_REDESIGN=1 maps `lib/redesign` to redesignOn.js (the flag
+ *      on) for that run, so the redesigned look can be drawn and clip-checked
+ *      while the shipped flag (src/lib/redesign.js) stays off. Unset: no mapping.
  *
  * Jest only auto-discovers a config in the root directory (package.json
  * there), so this file is invisible to `npm test` / `npx jest --listTests`,
@@ -39,6 +42,11 @@ const { [ASSET_MAPPER_KEY]: assetStub, '^lucide-react-native$': _lucideStandIn, 
 const IMAGE = '\\.(png|jpe?g|gif|webp)$';
 const transformIgnorePatterns = base.transformIgnorePatterns.map((p) => `^(?!.*${IMAGE}).*${p}`);
 
+// LOC-742: the one test-only way to draw the redesign. The real constant is never edited and no second flag exists.
+const redesignMapper = process.env.PAPER_RENDER_REDESIGN === '1'
+  ? { '^(?:\\.{1,2}/)+(?:.*/)?lib/redesign$': path.join(__dirname, 'redesignOn.js') }
+  : {};
+
 module.exports = {
   ...base,
   rootDir: ROOT,
@@ -46,6 +54,7 @@ module.exports = {
   moduleNameMapper: {
     '\\.(svg|ttf|otf|mp3|mp4|wav|tflite)$': assetStub,
     ...otherMappers,
+    ...redesignMapper,
   },
   transform: {
     [IMAGE]: path.join(__dirname, 'assetTransform.js'),

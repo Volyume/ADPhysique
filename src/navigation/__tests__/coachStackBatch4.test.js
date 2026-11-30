@@ -2,6 +2,20 @@
  * Five tabs, and the Coach stack carries what the Progress tab carried (D231,
  * app layout rework, batch 4).
  *
+ * REWRITTEN under D232 (LOC-742 Step 3, decisions register
+ * docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the redesign's
+ * five tabs (Today, Train, Nutrition, Progress, Coach; Community off the bar)
+ * supersede D231's layout where they differ, behind the one redesign flag
+ * (src/lib/redesign.js, owner ruling D2). So this file now pins BOTH shells:
+ *   - flag off (what users have): D231's layout, exactly as before, so every
+ *     assertion below that is not marked "flag on" is unchanged in meaning;
+ *   - flag on: the D232 shell, read from navigation/shellTabs.js (the one
+ *     definition the navigator renders from) and the same stack registrations.
+ * Where D231 said "no Progress tab, no Progress stack, no code names the
+ * ProgressTab route", D232 says: with the flag off the Progress tab is not in
+ * the shell, and the only code that names it is the shell's own routing
+ * (allow-listed below), never a screen.
+ *
  * What this pins, written to fail against the six-tab navigator:
  *   1. The bar has five tabs in this order: Today, Train, Nutrition, Coach,
  *      Community. There is no Progress tab, no Progress stack and no Analytics
@@ -32,6 +46,9 @@
 const fs = require('fs');
 const path = require('path');
 
+const { getShellTabs, getBarTabNames } = require('../shellTabs');
+const { resolveTabTarget, PROGRESS_ROOT } = require('../shellRouting');
+
 const SRC = path.join(__dirname, '..', '..');
 const NAV_FILE = path.join(SRC, 'navigation', 'RootNavigator.js');
 const source = fs.readFileSync(NAV_FILE, 'utf8');
@@ -61,10 +78,13 @@ function registrations(body) {
 const coach = registrations(stackBody('ProfileStack'));
 const community = registrations(stackBody('CommunityStack'));
 
-// Tab route name -> its stack function name, from the Tab.Screen lines.
-const tabToStack = {};
-for (const m of source.matchAll(/<Tab\.Screen name="(\w+)" component=\{(\w+)\}/g)) tabToStack[m[1]] = m[2];
-const stackRegs = (tab) => registrations(stackBody(tabToStack[tab]));
+// Tab route name -> its stack function name, from the one shell definition the
+// navigator renders from (shellTabs.js). Flag off is D231's shell, flag on D232's.
+const tabsFor = (redesign) => Object.fromEntries(getShellTabs(redesign).map((t) => [t.name, t.stack]));
+const tabToStack = tabsFor(false);
+const tabToStackOn = tabsFor(true);
+const stackRegsIn = (map) => (tab) => registrations(stackBody(map[tab]));
+const stackRegs = stackRegsIn(tabToStack);
 
 // The lazy screen declarations, to resolve a registered component to its file.
 function componentFiles() {
@@ -75,33 +95,51 @@ function componentFiles() {
   return map;
 }
 
-describe('1. Five tabs, no Progress tab', () => {
-  test('the tab bar is Today, Train, Nutrition, Coach, Community, in that order', () => {
-    const tabs = [...source.matchAll(/<Tab\.Screen name="(\w+)"[^\n]*?title: '([^']+)'/g)].map((m) => [m[1], m[2]]);
-    expect(tabs).toEqual([
-      ['HomeTab', 'Today'],
-      ['PlansTab', 'Train'],
-      ['DiaryTab', 'Nutrition'],
-      ['ProfileTab', 'Coach'],
-      ['CommunityTab', 'Community'],
+describe('1. Five tabs in each shell', () => {
+  test('flag off: the bar is Today, Train, Nutrition, Coach, Community, in that order (D231)', () => {
+    expect(getShellTabs(false).map((t) => [t.name, t.title, t.inBar])).toEqual([
+      ['HomeTab', 'Today', true],
+      ['PlansTab', 'Train', true],
+      ['DiaryTab', 'Nutrition', true],
+      ['ProfileTab', 'Coach', true],
+      ['CommunityTab', 'Community', true],
     ]);
   });
 
-  test('the Progress tab, its stack and its landing screen are gone', () => {
-    // Comments may name the retired tab in a note; code may not.
-    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(code).not.toContain('ProgressTab');
-    expect(code).not.toMatch(/function ProgressStack\b/);
-    expect(code).not.toMatch(/AnalyticsScreen|name="Analytics"/);
-    expect(code).not.toMatch(/stats-chart/);
-    expect(fs.existsSync(path.join(SRC, 'screens', 'AnalyticsScreen.js'))).toBe(false);
-    // Five stacks, five tab icons, five tabPress listeners.
-    expect(Object.keys(tabToStack)).toHaveLength(5);
-    const icons = source.match(/const icons = \{([\s\S]*?)\};/)[1];
-    expect([...icons.matchAll(/^\s*(\w+):/gm)].map((m) => m[1])).toEqual(['HomeTab', 'PlansTab', 'DiaryTab', 'ProfileTab', 'CommunityTab']);
+  test('flag on: the bar is Today, Train, Nutrition, Progress, Coach, and Community is registered but off the bar (D232)', () => {
+    expect(getBarTabNames(true)).toEqual(['HomeTab', 'PlansTab', 'DiaryTab', 'ProgressTab', 'ProfileTab']);
+    expect(getShellTabs(true).map((t) => t.name)).toEqual(['HomeTab', 'PlansTab', 'DiaryTab', 'ProgressTab', 'ProfileTab', 'CommunityTab']);
+    expect(getShellTabs(true).find((t) => t.name === 'CommunityTab').inBar).toBe(false);
+    expect(getShellTabs(true).find((t) => t.name === 'ProgressTab').title).toBe('Progress');
   });
 
-  test('no code names the ProgressTab route any more (comments aside)', () => {
+  test('the navigator renders its tabs from shellTabs, with the flag read from the one redesign module', () => {
+    expect(source).toMatch(/getShellTabs\(REDESIGN_ENABLED\)\.map\(/);
+    expect(source).toContain("import { REDESIGN_ENABLED } from '../lib/redesign';");
+    // No hand-written <Tab.Screen name="..."> beside the generated ones.
+    expect([...source.matchAll(/<Tab\.Screen name="/g)]).toHaveLength(0);
+  });
+
+  test('every tab in either shell has a stack the navigator defines, and an icon', () => {
+    const icons = source.match(/const icons = \{([\s\S]*?)\};/)[1];
+    const iconTabs = [...icons.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
+    for (const tab of [...getShellTabs(false), ...getShellTabs(true)]) {
+      expect(source).toMatch(new RegExp(`function ${tab.stack}\\(`));
+      expect(iconTabs).toContain(tab.name);
+    }
+    expect(source).toMatch(/const SHELL_STACKS = \{[^}]*ProgressStack[^}]*\}/);
+  });
+
+  test('flag off: the Progress tab is not in the shell and no screen, hook or component names the ProgressTab route', () => {
+    expect(Object.keys(tabToStack)).toHaveLength(5);
+    expect(Object.keys(tabToStack)).not.toContain('ProgressTab');
+    // Comments may name the tab in a note; code may not, outside the shell's own
+    // routing (the navigator, the two shell tables, the notification map and the
+    // tab bar), which each name it only behind the flag.
+    const ALLOWED = [
+      'navigation/RootNavigator.js', 'navigation/shellTabs.js', 'navigation/shellRouting.js',
+      'lib/notifications/notificationRoute.js',
+    ];
     const offenders = [];
     const walk = (dir) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -109,16 +147,75 @@ describe('1. Five tabs, no Progress tab', () => {
         if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'node_modules') walk(p); continue; }
         if (!e.name.endsWith('.js')) continue;
         const code = fs.readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-        if (/ProgressTab/.test(code)) offenders.push(path.relative(SRC, p));
+        if (/ProgressTab/.test(code) && !ALLOWED.includes(path.relative(SRC, p).split(path.sep).join('/'))) offenders.push(path.relative(SRC, p));
       }
     };
     walk(SRC);
     expect(offenders).toEqual([]);
   });
 
+  test('the retired Analytics landing and its icon stay gone; Progress has its own landing screen', () => {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/AnalyticsScreen|name="Analytics"/);
+    expect(fs.existsSync(path.join(SRC, 'screens', 'AnalyticsScreen.js'))).toBe(false);
+    expect(registrations(stackBody('ProgressStack')).Progress).toBe(
+      '<Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: false }} />',
+    );
+    expect(fs.existsSync(path.join(SRC, 'screens', 'ProgressScreen.js'))).toBe(true);
+  });
+
   test('the Athlete profile is not registered anywhere', () => {
     expect(source).not.toContain('AthleteProfile');
     expect(coach.AthleteProfile).toBeUndefined();
+  });
+});
+
+describe('1b. The Progress stack (flag on) registers what the retired Progress stack had, with the same options', () => {
+  const progress = registrations(stackBody('ProgressStack'));
+  const PROGRESS_SCREENS = [
+    'WorkoutHistory', 'WorkoutSummary', 'VolumeHeatmap', 'BodyMetrics', 'ProgressPhotos', 'LiftProgress',
+    'Consistency', 'Recovery', 'CoachReview', 'ExerciseDetail', 'YearOfLifts', 'RecapStory', 'ShareCard',
+    'ClipCamera', 'HowYouTrain', 'HowYouTrainAdd', 'TrainingConsiderations', 'AvoidedMovements', 'SettingsWorkout',
+  ];
+
+  test.each(PROGRESS_SCREENS)('%s is registered in the Progress stack with the same options as in the Coach stack', (name) => {
+    expect(progress[name]).toBeDefined();
+    expect(progress[name]).toBe(coach[name]);
+  });
+
+  test('the landing screen is first, and every Progress-tab screen the shell routes to is registered there', () => {
+    const body = stackBody('ProgressStack');
+    expect(body.indexOf('name="Progress"')).toBeLessThan(body.indexOf('name="WorkoutHistory"'));
+    const { PROGRESS_TAB_SCREENS } = require('../shellRouting');
+    for (const name of PROGRESS_TAB_SCREENS) expect({ name, registered: !!progress[name] }).toEqual({ name, registered: true });
+    expect(PROGRESS_ROOT).toBe('Progress');
+  });
+
+  test('every plain navigate a Progress-stack screen makes lands on a route that stack registers', () => {
+    const files = componentFiles();
+    const body = stackBody('ProgressStack');
+    const regRe = /<Stack\.Screen\s+name="(\w+)"\s+component=\{(\w+)\}/g;
+    const registered = {};
+    for (let m = regRe.exec(body); m; m = regRe.exec(body)) registered[m[1]] = m[2];
+    // Same recorded exceptions as the Coach sweep below: a read-only re-open is
+    // not a posting moment, and the setup wizard is not reachable from here.
+    const RECORDED = { WorkoutSummary: ['CommunityCompose'] };
+    const gaps = [];
+    for (const [route, component] of Object.entries(registered)) {
+      const rel = files[component] || (component === 'ProgressScreen' ? '../screens/ProgressScreen' : null);
+      if (!rel) continue;
+      const file = path.join(SRC, 'navigation', `${rel}.js`);
+      if (!fs.existsSync(file)) continue;
+      const src = fs.readFileSync(file, 'utf8');
+      for (const m of src.matchAll(/navigation\.(?:navigate|push|replace)\(\s*['"](\w+)['"]/g)) {
+        const target = m[1];
+        if (registered[target] || /Tab$/.test(target)) continue;
+        if ((RECORDED[route] || []).includes(target)) continue;
+        gaps.push(`${route} -> ${target}`);
+      }
+    }
+    expect([...new Set(gaps)]).toEqual([]);
+    expect(Object.keys(registered).length).toBeGreaterThan(15);
   });
 });
 
@@ -246,17 +343,27 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
     expect(sites.some((s) => s.tab === 'ProfileTab')).toBe(true);
   });
 
-  test('every cross-tab jump targets a tab that exists and a screen that tab\'s stack registers', () => {
+  test.each([[false], [true]])('every cross-tab jump targets a tab that exists and a screen that tab\'s stack registers (flag on: %s)', (redesign) => {
+    const map = redesign ? tabToStackOn : tabToStack;
+    const regs = stackRegsIn(map);
     const bad = [];
-    for (const { file, tab, screen } of sites) {
-      if (DORMANT.includes(file)) continue;
-      if (!tabToStack[tab]) { bad.push(`${file}: no tab ${tab}`); continue; }
-      if (!stackRegs(tab)[screen]) bad.push(`${file}: ${tab} does not register ${screen}`);
+    for (const site of sites) {
+      if (DORMANT.includes(site.file)) continue;
+      // The jump as navigateCrossTab resolves it for this shell (D232).
+      const { tab, screen } = resolveTabTarget({ tab: site.tab, screen: site.screen }, redesign);
+      if (!map[tab]) { bad.push(`${site.file}: no tab ${tab}`); continue; }
+      if (!regs(tab)[screen]) bad.push(`${site.file}: ${tab} does not register ${screen}`);
     }
     expect(bad).toEqual([]);
   });
 
-  test('the former Progress jumps now go to the Coach tab: Exercise Detail, Lift Progress, Progress photos, Recap story, the trend arrival', () => {
+  test('the navigator\'s cross-tab helper resolves through the shell table, so the twenty ProfileTab callers need no edit', () => {
+    const helper = read('navigation/navigateCrossTab.js');
+    expect(helper).toContain("import { resolveTabTarget } from './shellRouting';");
+    expect(helper).toMatch(/resolveTabTarget\(\{\s*tab: requestedTab, screen: requestedScreen, params: requestedParams,?\s*\}\)/);
+  });
+
+  test('the former Progress jumps go to the Coach tab (flag off; the shell table sends them to Progress with the flag on): Exercise Detail, Lift Progress, Progress photos, Recap story, the trend arrival', () => {
     const at = (file) => read(file);
     expect(at('screens/WorkoutHistoryScreen.js')).toContain("navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail'");
     const summary = at('screens/WorkoutSummaryScreen.js');
@@ -276,34 +383,51 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
   });
 });
 
-describe('4b. Notifications and links that used to open Progress open Coach', () => {
+describe('4b. Notifications and links that used to open Progress open Coach (flag off) or Progress (flag on, D232)', () => {
   const { routeForNotificationType } = require('../../lib/notifications/notificationRoute');
 
   test.each([
     ['year_of_lifts_unlock', {}, { tab: 'ProfileTab', screen: 'YearOfLifts' }],
     ['monthly_recap', {}, { tab: 'ProfileTab', screen: 'You' }],
     ['checkin_missed', { slot: 'followup' }, { tab: 'ProfileTab', screen: 'You' }],
-  ])('%s opens %j in the Coach tab, on a screen its stack registers', (type, data, expected) => {
-    const target = routeForNotificationType(type, data);
+  ])('flag off: %s opens %j in the Coach tab, on a screen its stack registers', (type, data, expected) => {
+    const target = routeForNotificationType(type, data, false);
     expect(target).toEqual(expected);
     expect(stackRegs(target.tab)[target.screen]).toBeDefined();
   });
 
-  test('every notification route the app can resolve lands on a registered screen of a tab that exists', () => {
+  test.each([
+    ['year_of_lifts_unlock', {}, { tab: 'ProgressTab', screen: 'YearOfLifts', params: undefined }],
+    ['monthly_recap', {}, { tab: 'ProgressTab', screen: 'Progress' }],
+  ])('flag on: %s opens the Progress tab, on a screen its stack registers', (type, data, expected) => {
+    const target = routeForNotificationType(type, data, true);
+    expect(target).toEqual(expected);
+    expect(stackRegsIn(tabToStackOn)(target.tab)[target.screen]).toBeDefined();
+  });
+
+  test('flag on: the Coach-owned notifications (check-in, decision, missed check-in) stay on Coach', () => {
+    expect(routeForNotificationType('weekly_checkin', {}, true)).toEqual({ tab: 'ProfileTab', screen: 'WeeklyCheckIn' });
+    expect(routeForNotificationType('checkin_missed', { slot: 'followup' }, true)).toEqual({ tab: 'ProfileTab', screen: 'You' });
+  });
+
+  test.each([[false], [true]])('every notification route the app can resolve lands on a registered screen of a tab that exists (flag on: %s)', (redesign) => {
+    const map = redesign ? tabToStackOn : tabToStack;
+    const regs = stackRegsIn(map);
     const types = [...read('lib/notifications/notificationRoute.js').matchAll(/case '([a-z0-9_]+)':/g)].map((m) => m[1]);
     expect(types.length).toBeGreaterThan(20);
     for (const type of types) {
-      const target = routeForNotificationType(type, { slot: 'followup', weekStart: 1, group_id: 'g', post_id: 'p', conversation_id: 'c', date: '2026-10-22' });
+      const target = routeForNotificationType(type, { slot: 'followup', weekStart: 1, group_id: 'g', post_id: 'p', conversation_id: 'c', date: '2026-10-22' }, redesign);
       if (!target) continue;
-      expect({ type, tabExists: !!tabToStack[target.tab] }).toEqual({ type, tabExists: true });
-      expect({ type, registered: !!stackRegs(target.tab)[target.screen] }).toEqual({ type, registered: true });
+      expect({ type, tabExists: !!map[target.tab] }).toEqual({ type, tabExists: true });
+      expect({ type, registered: !!regs(target.tab)[target.screen] }).toEqual({ type, registered: true });
     }
   });
 
-  test('the progress link opens the Coach tab root', () => {
+  test('the progress link opens the Coach tab root with the flag off and the Progress tab root with it on', () => {
     const linking = source.slice(source.indexOf('const linking = {'));
     const profile = linking.slice(linking.indexOf('ProfileTab: {'));
-    expect(profile).toMatch(/You: 'progress'/);
+    expect(profile).toMatch(/\.\.\.\(REDESIGN_ENABLED \? \{\} : \{ You: 'progress' \}\)/);
+    expect(linking).toMatch(/\.\.\.\(REDESIGN_ENABLED \? \{ ProgressTab: \{ screens: \{ Progress: 'progress' \} \} \} : \{\}\)/);
     expect(linking).not.toMatch(/Analytics: 'progress'/);
   });
 });

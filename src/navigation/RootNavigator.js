@@ -45,6 +45,8 @@ import {
   subscribePendingChallenge, readInstallReferrerOnce,
 } from '../lib/challenges/pending';
 import { initDatabase, cleanupOrphanRoutineExercises } from '../lib/database';
+import { REDESIGN_ENABLED } from '../lib/redesign';
+import { getShellTabs } from './shellTabs';
 import { runExerciseSeedChain } from '../lib/seedExercises';
 import { DB_RESET_COPY, shouldOfferDbReset, runDbResetAndReopen } from '../lib/localDbReset';
 import * as haptics from '../lib/haptics';
@@ -125,6 +127,9 @@ const ConsistencyScreen = lazyScreen(() => require('../screens/ConsistencyScreen
 // D208: the Recovery section's own screen, opened from the Recovery row on Progress.
 const RecoveryScreen = lazyScreen(() => require('../screens/RecoveryScreen').default);
 const YouScreen = lazyScreen(() => require('../screens/YouScreen').default);
+// D232 (LOC-742 Step 3): the Progress tab's landing screen, registered only in
+// the redesign shell (ProgressStack below).
+const ProgressScreen = lazyScreen(() => require('../screens/ProgressScreen').default);
 const PlansScreen = lazyScreen(() => require('../screens/PlansScreen').default);
 const PlanDetailScreen = lazyScreen(() => require('../screens/PlanDetailScreen').default);
 const RoutineDetailScreen = lazyScreen(() => require('../screens/RoutineDetailScreen').default);
@@ -640,6 +645,55 @@ function PlansStack({ navigation }) {
   );
 }
 
+// D232 (LOC-742 Step 3): the Progress tab, back on the bar when the redesign flag
+// is on. It holds what the retired Progress stack held (D231 batch 4 moved those
+// screens into Coach, which keeps its duplicate registrations), now behind a
+// landing screen that draws the rows Coach drew. Registered always (the tab
+// itself is only on the navigator while the flag is on) so the source guards
+// read one stack. Options are the ones each screen had in the retired stack.
+function ProgressStack({ navigation }) {
+  useEffect(() => {
+    // NAV-5: pop to the tab's root only when re-pressing the tab that is
+    // already focused (the standard re-tap-to-root pattern). Switching tabs
+    // must NOT pop, so the user's place in a stack survives a tab round-trip.
+    return navigation.addListener('tabPress', () => {
+      if (!navigation.isFocused()) return;
+      navigation.dispatch(StackActions.popToTop());
+    });
+  }, [navigation]);
+  return (
+    <Stack.Navigator screenOptions={{ ...useStackOptions(), ...(useStackMotionOverride() || {}) }}>
+      <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="BodyMetrics" component={BodyMetricsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ProgressPhotos" component={ProgressPhotosScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="LiftProgress" component={LiftProgressScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Consistency" component={ConsistencyScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ headerShown: false }} />
+      {/* D228 item 6: the Recovery screen's "Weekly volume review" row opens
+          CoachReview, registered here so Back returns to Recovery. */}
+      <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
+      <Stack.Screen name="YearOfLifts" component={YearOfLiftsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="RecapStory" component={YearOfLiftsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
+      {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
+      <Stack.Screen name="ClipCamera" component={ClipCameraScreen} options={{ headerShown: false, gestureEnabled: false }} />
+      {/* WorkoutSummary's post-workout "How you train" link and its closure
+          (HowYouTrainAdd, TrainingConsiderations, AvoidedMovements,
+          SettingsWorkout): transitive closure of its outbound targets, swept by
+          navigation/__tests__/capabilityRoutesReachable.test.js. */}
+      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+    </Stack.Navigator>
+  );
+}
+
 function ProfileStack({ navigation }) {
   useEffect(() => {
     // NAV-5: pop to the tab's root only when re-pressing the tab that is
@@ -741,6 +795,11 @@ function ProfileStack({ navigation }) {
   );
 }
 
+// The stack each tab in shellTabs.js mounts, by the name that file gives it.
+const SHELL_STACKS = {
+  HomeStack, PlansStack, DiaryStack, ProgressStack, ProfileStack, CommunityStack,
+};
+
 function MainTabs() {
   // D147: the setup wizard's payoff asks to land on the plan (Train) rather
   // than Today. Read once at mount, then cleared so a later remount of the
@@ -756,6 +815,11 @@ function MainTabs() {
   return (
     <Tab.Navigator
       initialRouteName={initialTab}
+      // D232: Community is a tab route the bar does not draw, so Back from it
+      // (opened from Today's people icon or Coach's row) must return to the tab
+      // the person came from, not jump to the first tab. The D231 shell keeps the
+      // navigator's default.
+      backBehavior={REDESIGN_ENABLED ? 'history' : 'firstRoute'}
       // F6b (audit PR-2/UI-7): tabs are default-LAZY, each non-initial tab
       // stack mounts on its first focus instead of all five mounting (and
       // running their data effects) in one commit at boot. The old eager
@@ -791,6 +855,7 @@ function MainTabs() {
             HomeTab: focused ? 'today' : 'today-outline',
             PlansTab: focused ? 'barbell' : 'barbell-outline',
             DiaryTab: focused ? 'nutrition' : 'nutrition-outline',
+            ProgressTab: focused ? 'stats-chart' : 'stats-chart-outline',
             ProfileTab: focused ? 'pulse' : 'pulse-outline',
             CommunityTab: focused ? 'people' : 'people-outline',
           };
@@ -799,14 +864,15 @@ function MainTabs() {
       })}
     >
       {/* Internal tab route ids are kept stable for deep links, push routing and
-          cross-tab helper calls. The visible IA is Today / Train / Nutrition /
-          Coach / Community (D231: the Progress tab is gone; its rows live on
-          Coach, so the former ProgressTab routes now open in ProfileTab). */}
-      <Tab.Screen name="HomeTab" component={HomeStack} options={{ title: 'Today' }} />
-      <Tab.Screen name="PlansTab" component={PlansStack} options={{ title: 'Train' }} />
-      <Tab.Screen name="DiaryTab" component={DiaryStack} options={{ title: 'Nutrition' }} />
-      <Tab.Screen name="ProfileTab" component={ProfileStack} options={{ title: 'Coach' }} />
-      <Tab.Screen name="CommunityTab" component={CommunityStack} options={{ title: 'Community' }} />
+          cross-tab helper calls. The tab set comes from navigation/shellTabs.js:
+          with the redesign flag off it is the D231 layout, Today / Train /
+          Nutrition / Coach / Community (Progress folded into Coach). With the
+          flag on it is D232's, Today / Train / Nutrition / Progress / Coach on
+          the bar, and Community stays registered as a tab route the bar does not
+          draw (it opens from Today's people icon and a Coach row). */}
+      {getShellTabs(REDESIGN_ENABLED).map((tab) => (
+        <Tab.Screen key={tab.name} name={tab.name} component={SHELL_STACKS[tab.stack]} options={{ title: tab.title }} />
+      ))}
     </Tab.Navigator>
   );
 }
@@ -1081,13 +1147,18 @@ const linking = {
       // §15 item 8: coach output + weekly check-in, the two most-requested
       // notification re-engagement targets (Scout 1's "only 4 deep-link
       // paths" gap).
+      // D232: with the redesign flag on, volyume://progress opens the Progress
+      // tab's root again (React Navigation allows a screen one path pattern, so
+      // the Coach mapping below is dropped in that shell).
+      ...(REDESIGN_ENABLED ? { ProgressTab: { screens: { Progress: 'progress' } } } : {}),
       ProfileTab: {
         screens: {
           // volyume://progress → Coach tab root (the You screen). D231 (app layout
           // rework, batch 4): the Progress tab is gone and its rows (Your progress,
           // Looking back) live on Coach, so the link every share message and
-          // notification already carries opens them there.
-          You: 'progress',
+          // notification already carries opens them there. (D232: flag on, the
+          // Progress tab above owns this link.)
+          ...(REDESIGN_ENABLED ? {} : { You: 'progress' }),
           // volyume://coach → Coach tab → latest coaching decision.
           // CoachOutputScreen defaults route.params.weekStart to the
           // current week when absent, so this always opens the LATEST
