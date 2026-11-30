@@ -129,6 +129,22 @@ function VolumeRow({ muscle, data }) {
   const displayName = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
   const sets = Math.round(data.workingSets);
 
+  if (t.redesign) {
+    // Review item 62 (the clip check at 360 wide, 2.0x text): the verdict is
+    // a line of its own under the name and the set count, in whole words,
+    // never a fixed-width badge beside them. Same name, count and verdict.
+    return (
+      <View style={styles.volumeRowDesign} accessible accessibilityLabel={`${displayName}, ${sets} ${sets === 1 ? 'set' : 'sets'}, ${label}`}>
+        <View style={styles.volumeTop}>
+          <View style={[styles.volumeDot, { backgroundColor: dot }]} />
+          <Text style={[styles.volumeMuscleName, styles.volumeShrink, live.volumeMuscleName]}>{displayName}</Text>
+          <Text style={[styles.volumeSetCount, live.volumeSetCount]}>{sets} {sets === 1 ? 'set' : 'sets'}</Text>
+        </View>
+        <Text style={[styles.volumeVerdict, live.volumeSetCount]}>{label}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.volumeRow}>
       <View style={[styles.volumeDot, { backgroundColor: dot }]} />
@@ -140,6 +156,8 @@ function VolumeRow({ muscle, data }) {
     </View>
   );
 }
+
+const PROGRESSION_WIN_NOTE = 'Consistent small improvements are the foundation of long-term progress.';
 
 function InsightRow({ icon, iconColor, text, subtext }) {
   // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
@@ -164,6 +182,9 @@ export default function CoachReviewScreen() {
   // See buildLiveStyles' header comment (defined below the frozen `styles`
   // block) for why.
   const t = useTheme();
+  // LOC-742 Step 8 (review item 30): the button that opens this screen says
+  // "View coaching review", so the redesigned screen carries the same name.
+  const reviewTitle = t.redesign ? 'Coaching review' : 'Weekly volume review';
   const live = buildLiveStyles(t);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
@@ -352,7 +373,7 @@ export default function CoachReviewScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Weekly volume review" />
+        <BackHeader title={reviewTitle} />
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: t.screenPadding, gap: spacing.md }}>
           <SkeletonCard height={96} />
           <SkeletonCard height={180} />
@@ -367,7 +388,7 @@ export default function CoachReviewScreen() {
   if (loadError) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Weekly volume review" />
+        <BackHeader title={reviewTitle} />
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: t.screenPadding, gap: spacing.md }}>
           <EmptyState
             icon="warning-outline"
@@ -385,7 +406,7 @@ export default function CoachReviewScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Weekly volume review" />
+      <BackHeader title={reviewTitle} />
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
 
         {/* Date range subline, relocated here now the BackHeader carries the
@@ -410,21 +431,24 @@ export default function CoachReviewScreen() {
             {/* -- Sessions this week -- */}
             <Card>
               <Text style={[styles.cardTitle, live.cardTitle]}>Sessions this week</Text>
-              <View style={styles.statsRow}>
-                <View style={styles.statItem}>
+              {/* Review item 64: on the redesigned path every cell is as wide as its own
+                  content and the row wraps whole cells, so three sit across where they fit
+                  and "Triceps most trained" drops whole to the next row at large text. */}
+              <View style={[styles.statsRow, t.redesign && styles.statsRowWrap]}>
+                <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
                   <Text style={[styles.statValue, live.statValue]}>{weeklyWorkouts.length}</Text>
                   <Text style={[styles.statLabel, live.statLabel]}>{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Text>
                 </View>
-                <View style={[styles.statDivider, live.statDivider]} />
-                <View style={styles.statItem}>
+                {t.redesign ? null : <View style={[styles.statDivider, live.statDivider]} />}
+                <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
                   <Text style={[styles.statValue, live.statValue]}>{Math.round(totalSets)}</Text>
                   <Text style={[styles.statLabel, live.statLabel]}>total sets</Text>
                 </View>
                 {topMuscle && (
                   <>
-                    <View style={[styles.statDivider, live.statDivider]} />
-                    <View style={styles.statItem}>
-                      <Text style={[styles.statValue, live.statValue]} numberOfLines={1}>{topMuscle}</Text>
+                    {t.redesign ? null : <View style={[styles.statDivider, live.statDivider]} />}
+                    <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
+                      <Text style={[styles.statValue, live.statValue]} numberOfLines={t.redesign ? undefined : 1}>{topMuscle}</Text>
                       <Text style={[styles.statLabel, live.statLabel]}>most trained</Text>
                     </View>
                   </>
@@ -467,6 +491,11 @@ export default function CoachReviewScreen() {
                 </Card>
               ) : (
                 <Card style={styles.insightCard}>
+                  {/* Review item 31: the same encouragement is said once under the
+                      heading on the redesigned path, not under every win. */}
+                  {t.redesign && progressionWins.length > 0 ? (
+                    <Text style={[styles.sectionSubtext, live.sectionSubtext]}>{PROGRESSION_WIN_NOTE}</Text>
+                  ) : null}
                   {optimalMuscles.map(([muscle, data]) => {
                     const j = judgeMuscle(muscle, data);
                     return (
@@ -485,7 +514,7 @@ export default function CoachReviewScreen() {
                       icon="trending-up-outline"
                       iconColor={t.colors.primary}
                       text={`${win.exerciseName} - ${win.detail}`}
-                      subtext="Consistent small improvements are the foundation of long-term progress."
+                      subtext={t.redesign ? null : PROGRESSION_WIN_NOTE}
                     />
                   ))}
                 </Card>
@@ -597,6 +626,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  // Redesigned path (review item 64): a row of whole cells, each sized by its content.
+  statsRowWrap: {
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    columnGap: spacing.lg,
+    rowGap: spacing.md,
+  },
+  statItemOwn: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    alignItems: 'flex-start',
+  },
   statValue: {
     fontSize: fontSize.xl,
     fontFamily: fontFamily.heavy, fontWeight: fontWeight.heavy,
@@ -637,6 +679,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  // Redesigned path: name and count on one line, the verdict under it.
+  volumeRowDesign: { gap: spacing.xxs },
+  volumeTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  volumeShrink: { flexShrink: 1, minWidth: 0 },
+  volumeVerdict: { marginLeft: spacing.md + 8, flexShrink: 1 },
   volumeDot: {
     width: 8,
     height: 8,

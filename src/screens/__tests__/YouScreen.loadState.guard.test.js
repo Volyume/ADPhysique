@@ -63,10 +63,21 @@ describe('YouScreen coach hub load state', () => {
   // Founder device order 2026-09-08: Community is the social feature, not
   // account "Support". RE-POINTED (D231, batch 4): the Community row left the
   // Coach screen altogether (the Community tab is the way in).
-  test('Community has no "Support" heading and no row on the Coach screen', () => {
+  // RE-POINTED AGAIN (LOC-742 Step 8, owner ruling 30 Nov: five tabs supersede
+  // D231, Community leaves the tab bar and opens from a row on Coach). The
+  // row exists ONLY in the redesigned branch, in its own "Community and
+  // profile" group, never under "Safety checks" (review item 27); the screen
+  // without the redesign flag still has no Community row.
+  test('Community has no "Support" heading, and its Coach row exists only in the redesigned "Community and profile" group', () => {
     expect(source).not.toMatch(/<SectionLabel>Support<\/SectionLabel>/);
-    expect(source).not.toContain('label="Community"');
-    expect(source).not.toMatch(/CommunityTab/);
+    const rowAt = source.indexOf('label="Community"');
+    expect(rowAt).toBeGreaterThan(-1);
+    expect(source.indexOf('label="Community"', rowAt + 1)).toBe(-1);
+    const groupAt = source.lastIndexOf('<SectionLabel>Community and profile</SectionLabel>', rowAt);
+    expect(groupAt).toBeGreaterThan(-1);
+    // The group is drawn only on the redesigned path, and comes after Safety checks.
+    expect(source.lastIndexOf('{t.redesign ? (', groupAt)).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
+    expect(rowAt).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
   });
 
   test('the sections run in the spec\'s order: This week, Your progress and Looking back, Your coaching setup, Safety checks', () => {
