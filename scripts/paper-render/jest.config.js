@@ -2,7 +2,7 @@
  * scripts/paper-render/jest.config.js
  *
  * The harness's own Jest config, passed to Jest with `--config` by run.sh. It
- * is package.json's `jest` block with two changes and nothing else:
+ * is package.json's `jest` block with the changes below and nothing else:
  *
  *   1. Image requires resolve to `{ testUri: <absolute path> }` through
  *      assetTransform.js instead of the number 1 (package.json's
@@ -10,6 +10,11 @@
  *      converter can draw the real brand mark and avatars. Fonts, audio and
  *      svg keep the stub.
  *   2. testMatch finds this folder's `*.test.js`.
+ *   3. On a commit that maps lucide-react-native to its one-node Jest
+ *      stand-in (the kit trial, LOC-412), that mapping is dropped, so the
+ *      kit's icons draw their real paths (through the react-native-svg mock
+ *      in mockPreamble.js) instead of an unknown-type box. A commit without
+ *      the mapping is untouched.
  *
  * Jest only auto-discovers a config in the root directory (package.json
  * there), so this file is invisible to `npm test` / `npx jest --listTests`,
@@ -26,7 +31,7 @@ const ASSET_MAPPER_KEY = '\\.(png|jpg|jpeg|gif|svg|webp|ttf|otf|mp3|mp4|wav|tfli
 if (!Object.prototype.hasOwnProperty.call(base.moduleNameMapper, ASSET_MAPPER_KEY)) {
   throw new Error('paper-render jest.config.js: package.json no longer maps assets with the expected key; update ASSET_MAPPER_KEY.');
 }
-const { [ASSET_MAPPER_KEY]: assetStub, ...otherMappers } = base.moduleNameMapper;
+const { [ASSET_MAPPER_KEY]: assetStub, '^lucide-react-native$': _lucideStandIn, ...otherMappers } = base.moduleNameMapper;
 
 // An image inside node_modules must reach the transform too, not be skipped
 // as "third-party" and then read as JavaScript: ignore a path only when it is
