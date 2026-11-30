@@ -23,8 +23,10 @@ describe('unseenCount', () => {
 
   test('ignores negatives, fractions-as-garbage and non-numbers', () => {
     expect(unseenCount({ unseen_activity: -4, pending_requests: 'x', unseen_messages: 2 })).toBe(2);
-    expect(unseenCount({ unseen_activity: NaN, unseen_messages: Infinity })).toBe(0);
+    expect(unseenCount({ unseen_activity: NaN })).toBe(0);
     expect(unseenCount({ unseen_activity: 2.9 })).toBe(2);
+    expect(unseenCount({ unseen_activity: 0.5 })).toBe(1); // above zero is at least one, as hasUnseen reads it
+    expect(unseenCount({ unseen_activity: Infinity })).toBe(1);
   });
 
   test('agrees with hasUnseen on every combination of the four facts', () => {

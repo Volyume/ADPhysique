@@ -229,10 +229,11 @@ jest.mock('@react-navigation/native', () => ({
   CommonActions: { navigate: jest.fn(), reset: jest.fn() },
 }));
 
+const mockToastShow = jest.fn();
 jest.mock('../../components/Toast', () => {
   const React = require('react');
   return {
-    useToast: () => ({ show: jest.fn(), hide: jest.fn() }),
+    useToast: () => ({ show: mockToastShow, hide: jest.fn() }),
     ToastProvider: ({ children }) => children,
     default: props => React.createElement('Toast', props),
   };
@@ -375,6 +376,8 @@ const DEFAULT_DB = {
   getWorkoutSetsSince: async () => [],
   getWorkoutSetsForWorkout: async () => [],
   getMorningWeightToday: async () => null,
+  logMorningWeight: async () => ({}),
+  getAllWeeklyCheckinsForUser: async () => [],
   getMorningWeights: async () => [],
   getMorningWeightsLast14Days: async () => [],
   getOpenEdPatternFlag: async () => false,
@@ -620,25 +623,71 @@ describe('Today, redesigned: the "needs you" line (items 46 and 50)', () => {
 });
 
 describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () => {
-  test('nothing withheld: the weigh-in row says it is not logged', async () => {
-    useAppStore.setState(PRO_USER);
-    applyFixture({ db: withPlan(), lib: { resolveProgrammePosition: programmePosition(null) } });
-    const { tree } = await mountHome({});
-    expect(flattenText(tree)).toMatch(NOT_LOGGED);
+  const WELLBEING_KEY = '@volyume_wellbeing_mode';
+  const CHECKED_IN = [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }];
+  const fixture = (db = {}) => applyFixture({
+    db: {
+      ...withPlan(),
+      getAllWorkouts: async () => [completedWorkout('w1', 1)],
+      getAllWeeklyCheckinsForUser: async () => CHECKED_IN,
+      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 2 * 86400000 }],
+      ...db,
+    },
+    lib: { resolveProgrammePosition: programmePosition(null) },
   });
 
-  test('an open ED flag: the weigh-in prompt line is silent and the weekly pane drops to its neutral variant', async () => {
+  test('nothing withheld: the weigh-in row says it is not logged and the weekly pane counts weigh-ins', async () => {
     useAppStore.setState(PRO_USER);
-    applyFixture({
-      db: { ...withPlan(), getOpenEdPatternFlag: async () => true },
-      lib: { resolveProgrammePosition: programmePosition(null) },
-    });
+    fixture();
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).toMatch(NOT_LOGGED);
+    expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0);
+    expect(text).toMatch(/morning weigh-ins? this week/);
+  });
+
+  // Row 1 (the weigh-in readiness line) and row 2 (the weekly pane) in every state Home's own derivation
+  // withholds: calm mode, an open flag, a failed read, a positive screening score. Logging itself stays available.
+  const STATES = [
+    ['calm mode', { store: {}, storage: { [WELLBEING_KEY]: 'calm' }, db: {} }],
+    ['an open ED flag', { store: {}, storage: {}, db: { getOpenEdPatternFlag: async () => true } }],
+    ['a failed flag read', { store: {}, storage: {}, db: { getOpenEdPatternFlag: async () => { throw new Error('read failed'); } } }],
+    ['a positive screening score', { store: { userProfile: { ...PRO_USER.userProfile, scoffScore: 2 } }, storage: {}, db: {} }],
+  ];
+  test.each(STATES)('%s: the weigh-in prompt line is silent and the weekly pane is neutral', async (_, { store, storage, db }) => {
+    useAppStore.setState({ ...PRO_USER, ...store });
+    for (const [k, v] of Object.entries(storage)) await AsyncStorage.setItem(k, v);
+    fixture(db);
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     const text = flattenText(tree);
     expect(text).toContain('Morning weight'); // logging stays available
-    expect(text).not.toMatch(NOT_LOGGED); // no prompt line
-    expect(text).not.toMatch(/morning weigh-ins? this week/); // no count
+    expect(byLabel(tree, 'Log morning weight').length).toBeGreaterThan(0);
+    expect(text).not.toMatch(NOT_LOGGED); // row 1: no prompt line
+    expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0); // row 2: the pane is still there, neutral
+    expect(text).not.toMatch(/morning weigh-ins? this week/);
+    expect(text).not.toMatch(/Morning weight \d/);
+  });
+});
+
+describe('Today, redesigned: a failed save (S11)', () => {
+  test('a save that rejects reverts the weight and shows the error toast', async () => {
+    mockToastShow.mockClear();
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { ...withPlan(), logMorningWeight: async () => { throw new Error('disk full'); } },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
+    await TestRenderer.act(async () => { field.props.onChangeText('82.5'); });
+    await TestRenderer.act(async () => { hosts(tree, (n) => n.props?.accessibilityLabel === 'Log morning weight' && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button').slice(-1)[0].props.onPress(); });
+    await TestRenderer.act(async () => { await new Promise((r) => setImmediate(r)); });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not save your weight. Please try again.', { variant: 'error' });
+    expect(mockToastShow).not.toHaveBeenCalledWith('Weight saved.', expect.anything());
+    expect(flattenText(tree)).toContain('Morning weight'); // the row is back, not a logged weight
   });
 });
 
@@ -652,5 +701,22 @@ describe('Today, redesigned: nothing changes with the flag off', () => {
     expect(byTestID(tree, 'today-redesign')).toHaveLength(0);
     expect(byTestID(tree, 'today-options')).toHaveLength(0);
     expect(byLabel(tree, 'Workout options').length).toBeGreaterThan(0);
+  });
+});
+
+// Last on purpose: its first load never settles, and the screen keeps a load in flight that later mounts would wait on.
+describe('Today, redesigned: the first load pending (S11)', () => {
+  test('while the first load is pending the skeleton stands in and no main card is drawn', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { getActivePlan: () => new Promise(() => {}) }, // never settles: the first load stays pending
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree } = await mountHome({});
+    expect(hosts(tree, (n) => n.props?.accessibilityLabel === 'Loading').length).toBeGreaterThan(0);
+    const text = flattenText(tree);
+    expect(text).not.toContain('Start workout');
+    expect(text).not.toContain('No active plan yet');
+    expect(darkButtons(tree)).toHaveLength(0);
   });
 });

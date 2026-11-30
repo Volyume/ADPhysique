@@ -10,7 +10,7 @@ import { CountBadge } from '../Indicators';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import useIsOffline from '../../hooks/useIsOffline';
 import * as haptics from '../../lib/haptics';
-import { unseenCount } from '../../lib/community/unseenCount';
+import { useCommunityUnseenCount } from '../../lib/community/unseen';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { redesignTokens } from '../../styles/theme';
 import { DesignText } from './TodayDesign';
@@ -27,8 +27,8 @@ const pv = redesignTokens;
  * flag stays current while the legacy sync component is not on this path.
  */
 export function TodayCommunityEntry({ navigation }) {
-  const { me } = useCommunityMe();
-  const count = unseenCount(me);
+  useCommunityMe(); // loads the cached `me` and publishes the dot and the count
+  const count = useCommunityUnseenCount(); // the SAME published state the dot reads
   return (
     <Pressable
       accessibilityRole="button"

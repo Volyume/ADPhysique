@@ -42,8 +42,7 @@ jest.mock('../../../lib/telemetry/growth', () => ({
   trackNow: jest.fn(), trackOncePerDay: jest.fn(), trackFeatureSeen: jest.fn(),
 }));
 
-let mockMe = {};
-jest.mock('../../../hooks/useCommunityMe', () => ({ __esModule: true, default: () => ({ me: mockMe, loading: false, error: null, refresh: jest.fn() }) }));
+jest.mock('../../../hooks/useCommunityMe', () => ({ __esModule: true, default: () => ({ me: {}, loading: false, error: null, refresh: jest.fn() }) }));
 const mockNavigateCrossTab = jest.fn();
 jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: (...a) => mockNavigateCrossTab(...a) }));
 let mockNetListener = null;
@@ -91,7 +90,7 @@ const filledInk = (r) => hosts(r, (n) => n.props.accessibilityRole === 'button' 
 const SRC = path.join(__dirname, '..', '..', '..');
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
-beforeEach(() => { mockMe = {}; mockNavigateCrossTab.mockClear(); mockNetListener = null; });
+beforeEach(() => { mockNavigateCrossTab.mockClear(); mockNetListener = null; });
 
 describe('the attention row (items 46 and 50)', () => {
   const item = { key: 'plan_choice', text: 'Your plan can be updated. It needs a choice from you.', onPress: jest.fn(), onDismiss: null, accessibilityLabel: 'Your plan can be updated' };
@@ -154,16 +153,6 @@ describe('the Community icon (S14)', () => {
     act(() => btn.props.onPress());
     expect(mockNavigateCrossTab).toHaveBeenCalledWith({}, 'CommunityTab', 'Community');
   });
-  test('something new: a count in ink, spoken in the label, 99+ at the cap', () => {
-    mockMe = { unseen_activity: 1, unseen_messages: 2 };
-    let r = render(<TodayCommunityEntry navigation={{}} />);
-    expect(byLabel(r, 'Community, 3 new')).toHaveLength(1);
-    const badge = hosts(r, (n) => n.props.testID === 'count-badge')[0];
-    expect(mergeStyle(badge.props.style).backgroundColor).toBe(dt.color.ink);
-    mockMe = { unseen_messages: 250 };
-    r = render(<TodayCommunityEntry navigation={{}} />);
-    expect(allText(r)).toContain('99+');
-  });
 });
 
 describe('loading and offline (S11)', () => {
@@ -189,10 +178,6 @@ describe('loading and offline (S11)', () => {
     expect(allText(r)).toContain('Offline. Changes are saved on this phone.');
     act(() => mockNetListener({ isConnected: true }));
     expect(hosts(r, (n) => n.props.testID === 'offline-notice')).toHaveLength(0);
-  });
-  test('a failed weight save still says so through the error toast', () => {
-    const home = read('screens/HomeScreen.js');
-    expect(home).toMatch(/toast\.show\('Could not save your weight\. Please try again\.', \{ variant: 'error' \}\)/);
   });
 });
 

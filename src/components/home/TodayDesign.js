@@ -148,21 +148,6 @@ export function TodayAttentionRow({
   );
 }
 
-/** Section heading with an optional right-aligned link; at large text the link drops under it. */
-export function TodaySectionHead({ title, linkLabel, onLinkPress }) {
-  return (
-    <View style={styles.sectionHead}>
-      <DesignText role="section" accessibilityRole="header" style={styles.sectionTitle}>{title}</DesignText>
-      {linkLabel ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={linkLabel} hitSlop={pv.hit.slop(44)} onPress={onLinkPress} style={styles.textLink}>
-          <DesignText role="link" muted>{linkLabel}</DesignText>
-          <Ionicons name="chevron-forward" size={16} color={pv.color.muted} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 /**
  * The training-block line under the workout name: one calm muted line and a
  * chevron, opening the block-shape sheet (the same line the legacy chip read).
@@ -179,7 +164,6 @@ export function TodayChip({ line, onPress, accessibilityLabel }) {
 const styles = StyleSheet.create({
   panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: 14, paddingVertical: 2 },
   textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
-  textLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9 },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
   rowRuleInPanel: { borderTopColor: pv.color.lineInPanel },
@@ -191,8 +175,6 @@ const styles = StyleSheet.create({
   attentionText: { flexShrink: 1 },
   attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   dismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6, minHeight: 35 },
-  sectionTitle: { flexShrink: 1 },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
   chipText: { flex: 1, minWidth: 0 },
 });
