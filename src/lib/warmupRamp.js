@@ -81,3 +81,62 @@ export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg =
 
   return rows;
 }
+
+/**
+ * What a logged warm-up does to the lined-up ramp (the "Add warm-up sets"
+ * queue the logger keeps for the exercise on screen).
+ *
+ * The queue is `{ exerciseId, rows: [{weight, reps}] still to come, resume }`.
+ * A warm-up is logged by its own tick, whatever weight or reps the user typed
+ * into it, so editing a row never touches `rows`: the next outstanding
+ * warm-up loads, and only after the last one does the working entry return.
+ *
+ * `handled` tells the caller the queue owns the entry change. The logger's
+ * generic "a warm-up was logged, switch to the first working set" step must
+ * not run when it is true, or it overwrites the next warm-up and the
+ * remaining rows vanish (LOC-832).
+ *
+ * @param {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null} queue
+ * @param {*} exerciseId the exercise the warm-up was logged on
+ * @returns {{handled: false}
+ *   | {handled: true, next: {weight: *, reps: *}, queue: object}
+ *   | {handled: true, next: null, resume: object, queue: null}}
+ */
+export function advanceWarmupQueue(queue, exerciseId) {
+  if (!queue || queue.exerciseId !== exerciseId) return { handled: false };
+  const [next, ...rest] = Array.isArray(queue.rows) ? queue.rows : [];
+  if (next) {
+    return {
+      handled: true,
+      next: { weight: next.weight, reps: next.reps },
+      queue: { ...queue, rows: rest },
+    };
+  }
+  return { handled: true, next: null, resume: queue.resume, queue: null };
+}
+
+/**
+ * Rebuild the lined-up warm-up ramp from a saved set draft. The draft carries
+ * `warmupQueue: { rows, resume }` beside a warm-up entry (LOC-832); a draft
+ * without it, one for a working entry, or one with a malformed ramp restores
+ * no queue. An empty `rows` restores: the entry is the last warm-up.
+ *
+ * @param {object|null} draft the parsed set draft
+ * @param {*} exerciseId the exercise the draft belongs to
+ * @returns {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null}
+ */
+export function restoreWarmupQueue(draft, exerciseId) {
+  const saved = draft && draft.setType === 'warmup' ? draft.warmupQueue : null;
+  // An empty `rows` is valid: the entry is the last (or only) warm-up, and the
+  // queue still owns handing the working entry back after it is logged.
+  if (!saved || !Array.isArray(saved.rows)) return null;
+  const resume = saved.resume;
+  if (!resume || typeof resume !== 'object') return null;
+  const rows = saved.rows.filter((r) => r && Number(r.weight) > 0 && Number(r.reps) > 0);
+  if (rows.length !== saved.rows.length) return null;
+  return {
+    exerciseId,
+    rows: rows.map((r) => ({ weight: r.weight, reps: r.reps })),
+    resume: { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost },
+  };
+}
