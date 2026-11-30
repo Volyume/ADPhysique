@@ -118,7 +118,7 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   const at = SCREEN.indexOf('const canAddWarmups =');
   const gate = SCREEN.slice(at, SCREEN.indexOf(';', at));
   const handler = SCREEN.slice(SCREEN.indexOf('function handleAddWarmups()'), SCREEN.indexOf('// The bar\'s last action on the next row'));
-  const advance = SCREEN.slice(SCREEN.indexOf("} else if (warmupQueue && warmupQueue.exerciseId"), SCREEN.indexOf('} catch (postSaveError)'));
+  const advance = SCREEN.slice(SCREEN.indexOf('} else if (warmupAdvance.handled) {'), SCREEN.indexOf('} catch (postSaveError)'));
 
   test('compound weighted work only, before anything is logged on the exercise', () => {
     expect(gate).toMatch(/exercise\.compoundIsolation === 'compound'/);
