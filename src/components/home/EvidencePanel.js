@@ -16,12 +16,55 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type } from '../../styles/theme';
+import { colors, spacing, radius, type, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import PressableCard from '../PressableCard';
+import { DesignText } from './TodayDesign';
 
 function EvidencePanel({ panel, onPress, testID }) {
   const t = useTheme();
   if (!panel) return null;
+  const label = [
+    panel.title,
+    panel.countdown,
+    ...panel.rows.map((r) => r.label),
+  ].filter(Boolean).join('. ');
+  if (t.redesign) {
+    // Required here, on the redesigned path only, so the legacy pane does not
+    // load react-native-svg (the approved status mark lives with the rings).
+    const { StatusMark } = require('../Indicators'); // eslint-disable-line global-require
+    // LOC-742 Step 4: the same view-model on the grey panel, read row by row.
+    // The pane is still ONE tap target to the same readiness surface, and the
+    // neutral variant (calm mode, an open flag, a failed read, a positive
+    // screening score) is still the countdown alone: nothing here adds a
+    // count, a weight or a prompt the resolver withheld (S15).
+    return (
+      <PressableCard
+        style={styles.designPanel}
+        onPress={onPress}
+        accessibilityLabel={label}
+        testID={testID}
+      >
+        <View style={styles.designHeader}>
+          <View style={styles.designHeaderCopy}>
+            {panel.title ? <DesignText role="label">{panel.title}</DesignText> : null}
+            {panel.countdown ? <DesignText role="sub" muted>{panel.countdown}</DesignText> : null}
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={redesignTokens.color.muted} />
+        </View>
+        {panel.rows.map((row) => (
+          <View key={row.key} style={styles.designRow}>
+            <View style={styles.designMark}>
+              {row.marker === 'neutral'
+                ? <Ionicons name="ellipse" size={8} color={redesignTokens.color.muted} />
+                : <StatusMark state={row.done ? 'done' : 'todo'} size={18} />}
+            </View>
+            <DesignText role="detail" muted={!row.done && row.marker !== 'neutral'} style={styles.designRowText}>{row.label}</DesignText>
+          </View>
+        ))}
+      </PressableCard>
+    );
+  }
   const live = buildLiveStyles(t);
 
   return (
@@ -30,11 +73,7 @@ function EvidencePanel({ panel, onPress, testID }) {
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={[
-        panel.title,
-        panel.countdown,
-        ...panel.rows.map((r) => r.label),
-      ].filter(Boolean).join('. ')}
+      accessibilityLabel={label}
       testID={testID}
     >
       {/* Founder order 2026-08-17: no coach-voiced title. When a real
@@ -77,6 +116,18 @@ function EvidencePanel({ panel, onPress, testID }) {
 export default React.memo(EvidencePanel);
 
 const styles = StyleSheet.create({
+  designPanel: {
+    backgroundColor: redesignTokens.color.surface,
+    borderRadius: redesignTokens.round.panel,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 6,
+  },
+  designHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  designHeaderCopy: { flex: 1, minWidth: 0 },
+  designRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
+  designMark: { width: 18, alignItems: 'center' },
+  designRowText: { flex: 1, minWidth: 0 },
   wrap: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

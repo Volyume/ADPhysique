@@ -26,6 +26,7 @@ import Card from './Card';
 import Button from './Button';
 import { friendsTrainedTodayLine } from '../lib/community/homeFriendsRow';
 import { inviteLabel } from '../lib/community/earlyDays';
+import { TodayRow, TodayTextAction } from './home/TodayDesign';
 
 /** L10 (D221): the line when the member follows nobody, so "nobody you
  * follow has trained" never greets someone with no one to follow. */
@@ -38,6 +39,28 @@ export default function HomeCommunityTodayRow({
   const n = Math.max(0, Number(count) || 0);
   const findPeople = followingNone && n === 0;
   const line = findPeople ? FIND_PEOPLE_LINE : friendsTrainedTodayLine(n);
+
+  if (t.redesign) {
+    // LOC-742 Step 4: a plain hairline row with ONE action (review item 7).
+    // A count or "Find people" opens its destination from the whole row, with
+    // a chevron; the honest-zero line carries a single Invite action instead
+    // and no chevron. The gating (membership, calm mode, the flag) stays in
+    // HomeScreen; this row only draws what it is handed.
+    return (
+      <TodayRow
+        first
+        testID="home-community-today-row"
+        leadingIcon="people-outline"
+        label={line}
+        accessibilityLabel={line}
+        chevron={n > 0 || findPeople}
+        onPress={n > 0 ? onOpen : findPeople ? onFindPeople : undefined}
+        trailing={n === 0 && !findPeople ? (
+          <TodayTextAction label="Invite" icon={null} onPress={onInvite} accessibilityLabel={inviteLabel({ gymLabel })} />
+        ) : null}
+      />
+    );
+  }
 
   return (
     <Card

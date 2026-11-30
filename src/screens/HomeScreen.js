@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
+  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState, useWindowDimensions,
 } from 'react-native';
 import Text from '../components/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import HomeCommunityIntroCard from '../components/HomeCommunityIntroCard';
@@ -100,6 +100,8 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 // Campaign 22 Phase 2 Stage 1 (HOME-TODAY-UX-SPEC.md §13/§17 region R2):
 // the single unified P1 "Today line" and its pure priority arbiter.
 import TodayLine from '../components/home/TodayLine';
+// LOC-742 Step 4: the redesigned Today, drawn only while the redesign flag is on (t.redesign).
+import TodayRedesign from '../components/home/TodayRedesign';
 import { resolveTodayLine } from '../lib/home/todayLineArbiter';
 // D231 (app layout rework, batch 1): one offer at a time under the main card.
 import { resolveOfferSlot } from '../lib/home/offerSlot';
@@ -202,6 +204,7 @@ export default function HomeScreen({ navigation, route }) {
   // identical rest values. Keys with no colour/fontSize token (pure layout:
   // flex/gap/padding/width/etc.) are omitted -- there is nothing to unfreeze.
   const t = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
@@ -2377,12 +2380,78 @@ export default function HomeScreen({ navigation, route }) {
   const closeBlockShape = useCallback(() => setShowBlockShape(false), []);
   const closeChangeWorkout = useCallback(() => setShowChangeWorkout(false), []);
 
+  // LOC-742 Step 4: with the redesign flag on, Today is drawn by TodayRedesign
+  // from the same facts, gates and handlers; the legacy render below is
+  // untouched and is what renders while the flag is off.
+  const redesignContent = t.redesign ? (
+    <TodayRedesign
+      v={{
+        weekCompleteChipLine: WEEK_COMPLETE_CHIP_LINE,
+        navigation,
+        route,
+        displayWorkout,
+        programmePosition,
+        effectiveSessionCount,
+        exerciseCounts,
+        readinessSummary,
+        setShowBlockShape,
+        setShowChangeWorkout,
+        hasActiveWorkout,
+        blockAwaitingDecision,
+        currentMesoWeek,
+        weekComplete,
+        planAllWorkouts,
+        activePlan,
+        recoveryLabel,
+        planProgress,
+        circuitLine,
+        isStartingWorkout,
+        handleStartNextWorkout,
+        coachBrief,
+        dismissBrief,
+        planHasNoSessions,
+        initialLoading,
+        handleStartWithPlanPress,
+        preparingPlan,
+        startBlankSession,
+        user,
+        coachingSetUp,
+        todayWeight,
+        bwu,
+        recentWeights,
+        userProfile,
+        firstReviewFacts,
+        savingWeight,
+        handleLogWeight,
+        hasEverLoggedWeight,
+        shownOfferKey,
+        setCoachingCardModeState,
+        dismissHytOffer,
+        dismissCommunityIntro,
+        activationNudge,
+        dismissActivationNudge,
+        coachingSetupCardShown,
+        coachingCardModeState,
+        evidencePanelItem,
+        openFirstReviewSurface,
+        communityRowVisible,
+        communityFriendsCount,
+        communityFollowingNone,
+        communityInviteProfile,
+        showPlateauBanner,
+        plateauBanner,
+        dismissPlateauBanner,
+        todayLineItem,
+      }}
+    />
+  ) : null;
+
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: t.redesign ? redesignTokens.space.pageSide(windowWidth) : t.screenPadding }]}
         // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
         // auto-scroll that keeps the focused input visible, so the keyboard
         // dropped after one keystroke (founder device report 2026-07-13).
@@ -2400,6 +2469,7 @@ export default function HomeScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
       >
+        {t.redesign ? redesignContent : (<>
         {/* ── Branded header ── */}
         {/* D231 (app layout rework, batch 1): the Community pill that used to
             replace the brand mark here is gone (the Community tab has its own
@@ -3017,6 +3087,7 @@ export default function HomeScreen({ navigation, route }) {
             the Injuries & limitations row; its two decision rows have been
             Today-line occupants since batch 1. */}
 
+        </>)}
       </ScrollView>
 
       {/* Change Workout Sheet */}

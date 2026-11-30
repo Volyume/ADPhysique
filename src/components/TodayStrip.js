@@ -31,6 +31,7 @@ import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { appAlert } from './AppAlert';
+import { TodayPanel, TodayRow, TodayTextAction, DesignText } from './home/TodayDesign';
 import {
   BODY_WEIGHT_MIN_KG, BODY_WEIGHT_MAX_KG, BODY_WEIGHT_RANGE_MESSAGE, weighInPlausibility, plausibilityMessage,
 } from '../lib/bodyMetricValidate';
@@ -211,6 +212,9 @@ export default function TodayStrip({
         <Button
           title="Log"
           size="sm"
+          // LOC-742 Step 4: Start workout is the only dark button on Today, so
+          // the entry's Log button is the outlined one while the redesign is on.
+          variant={t.redesign ? 'secondary' : 'primary'}
           fullWidth={false}
           style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
           textStyle={[styles.logBtnText, live.logBtnText]}
@@ -308,6 +312,60 @@ export default function TodayStrip({
     );
   }
 
+  if (t.redesign) {
+    // LOC-742 Step 4 (the approved Morning weight row on the grey panel). The
+    // behaviour is the legacy strip's: the same draft, the same plausibility
+    // prompt, the same prefill rule (`prefillLastWeight`), and the entry stays
+    // inline so the keyboard keeps one TextInput identity (see the header).
+    // Under Home's own withhold (`withholdFigures`: calm mode, an open flag, a
+    // positive screening score or a failed read) the row carries no
+    // "not logged" prompt line (S15, the silent weigh-in line).
+    if (editing) {
+      return (
+        <TodayPanel testID="today-weigh-in">
+          <View style={styles.designEdit}>
+            <DesignText role="label">Morning weight</DesignText>
+            {renderWeightInputRow()}
+          </View>
+        </TodayPanel>
+      );
+    }
+    if (todayWeight != null) {
+      const hasTrendDoor = typeof onOpenTrend === 'function';
+      const shown = formatBodyWeightShort(todayWeight, bwu);
+      return (
+        <TodayPanel testID="today-weigh-in">
+          <TodayRow
+            first
+            inPanel
+            leadingIcon="scale-outline"
+            label="Morning weight"
+            detail={shown}
+            onPress={hasTrendDoor ? onOpenTrend : startEdit}
+            accessibilityLabel={hasTrendDoor
+              ? `Weight ${shown} logged today. Tap to see your trend.`
+              : `Weight ${shown} logged today. Tap to edit.`}
+          />
+        </TodayPanel>
+      );
+    }
+    let detail;
+    if (!withholdFigures) detail = everLogged ? 'Not logged today' : 'Not logged today. Before breakfast, after the bathroom, so each reading is comparable.';
+    return (
+      <TodayPanel testID="today-weigh-in">
+        <TodayRow
+          first
+          inPanel
+          chevron={false}
+          leadingIcon="scale-outline"
+          label="Morning weight"
+          detail={detail}
+          trailing={<TodayTextAction label="Log weight" onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel="Log morning weight" />}
+        />
+      </TodayPanel>
+    );
+  }
+
   if (editing) {
     return (
       <View style={[styles.card, live.card]}>
@@ -330,6 +388,7 @@ export default function TodayStrip({
 }
 
 const styles = StyleSheet.create({
+  designEdit: { paddingVertical: spacing.sm, gap: spacing.sm },
   card: {
     backgroundColor: colors.surface,
     // R9/D70 (design-cohesion sweep): app-wide card class is radius.lg
