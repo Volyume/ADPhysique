@@ -49,8 +49,9 @@ describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
     }));
     // CP-10 stage 3: SettingsAboutScreen now calls useTheme() too. Stub it
     // with the real PURE resolveTheme() (no React hooks inside) rather than
-    // the real useTheme() hook -- after jest.resetModules() above, a dynamic
-    // require() of a component using a genuine hook (useShallow -> useRef)
+    // the real useTheme() hook -- after the jest.resetModules() the test runs
+    // first, a dynamic require() of a component using a genuine hook (useShallow
+    // -> useRef)
     // picks up a second, freshly-required copy of `react`, whose dispatcher
     // was never set by the react-test-renderer `create()` call below, and
     // throws "Cannot read properties of null (reading 'useRef')". Sidestep

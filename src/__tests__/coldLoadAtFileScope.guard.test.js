@@ -64,7 +64,8 @@ function isCollectionCallback(fnNode, parent) {
 
 /** The path a require() names: { kind: 'literal' | 'template', value } or null. */
 function requireTarget(node) {
-  if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' || node.callee.name !== 'require') return null;
+  // jest.requireActual loads (and transforms) the real module just the same.
+  if (node.type !== 'CallExpression' || !['require', 'jest.requireActual'].includes(calleeName(node.callee))) return null;
   const arg = node.arguments[0];
   if (!arg) return null;
   if (arg.type === 'StringLiteral') return { kind: 'literal', value: arg.value };
@@ -172,6 +173,11 @@ describe('the scanner tells a cold load from a collection-time one', () => {
     expect(flagged("function f(x) { return require(`../${x}`); }")).toEqual([]);
   });
 
+  test('jest.requireActual of a screen is a cold load too', () => {
+    expect(flagged("test('a', () => { jest.requireActual('../HomeScreen'); });")).toEqual([1]);
+    expect(flagged("jest.requireActual('../HomeScreen');")).toEqual([]);
+  });
+
   test('a string that merely mentions a require is not a require', () => {
     expect(flagged("expect(src).toMatch(\"require('../HomeScreen')\"); // require('../HomeScreen')")).toEqual([]);
   });
@@ -181,7 +187,57 @@ describe('the scanner tells a cold load from a collection-time one', () => {
   });
 });
 
+describe('the whole-tree scan applies every scanner rule (it cannot drift from the pins above)', () => {
+  const scan = (source) => offendersIn(['/x/src/screens/__tests__/probe.test.js'], () => source);
+
+  test('a template naming a screen variable, in a helper, is reported', () => {
+    expect(scan('function mount(screenFile) { return require(`../${screenFile}`).default; }')).toHaveLength(1);
+  });
+
+  test('a jest.requireActual of a screen, in a test, is reported', () => {
+    expect(scan("test('a', () => { jest.requireActual('../HomeScreen'); });")).toHaveLength(1);
+  });
+
+  test('the filter lets through every shape the scanner recognises as a screen', () => {
+    const shapes = [
+      "function f() { require('../HomeScreen'); }",
+      "function f() { require('../../screens/anything'); }",
+      'function f(screenFile) { require(`../${screenFile}`); }',
+      'function f(name) { require(`../screens/${name}`); }',
+      "function f() { jest.requireActual('../PlansScreen'); }",
+    ];
+    for (const shape of shapes) expect(scan(shape)).toHaveLength(1);
+  });
+
+  test('a literal screen require in a helper is reported, and one covered at file scope is not', () => {
+    expect(scan("function mount() { return require('../HomeScreen'); }")).toHaveLength(1);
+    expect(scan("require('../HomeScreen');\nfunction mount() { return require('../HomeScreen'); }")).toHaveLength(0);
+  });
+});
+
 // ─── The class, across every test file ───────────────────────────────────────
+
+// Parsing every test file costs about 13 s on the shared server, so a file is parsed
+// only if it could hold a screen require. This must stay a SUPERSET of what
+// isScreenTarget accepts, and so it is case-insensitive: a literal ending in
+// "Screen", a path under screens/, and a template naming a screen variable all
+// contain "screen" inside the require's argument. The pins on offendersIn below
+// run the snippets through this filter, so the two cannot drift apart unseen.
+const COULD_REQUIRE_A_SCREEN = /require(?:Actual)?\(\s*[`'"][^`'"]*screen/i;
+
+/** The whole-tree scan. */
+function offendersIn(files, readFile) {
+  const offenders = [];
+  for (const file of files) {
+    if (file === __filename) continue;
+    const source = readFile(file);
+    if (!COULD_REQUIRE_A_SCREEN.test(source)) continue;
+    for (const hit of findColdLoads(source, file)) {
+      offenders.push(`${path.relative(SRC, file)}:${hit.line} requires ${hit.target.kind === 'template' ? `${hit.target.value}\${...}` : hit.target.value} inside a test or helper`);
+    }
+  }
+  return offenders;
+}
 
 function testFiles(dir) {
   const out = [];
@@ -205,16 +261,6 @@ describe('no test under src loads a screen inside a test or helper', () => {
   });
 
   test('every screen require in a test or helper is covered by a collection-time one', () => {
-    const offenders = [];
-    for (const file of files) {
-      if (file === __filename) continue;
-      const source = fs.readFileSync(file, 'utf8');
-      // Cheap pre-filter: only files that mention require( of a screen need a parse.
-      if (!/require\(\s*[`'"][^`'"]*(?:Screen|screens\/)/.test(source)) continue;
-      for (const hit of findColdLoads(source, file)) {
-        offenders.push(`${path.relative(SRC, file)}:${hit.line} requires ${hit.target.kind === 'template' ? `${hit.target.value}\${...}` : hit.target.value} inside a test or helper`);
-      }
-    }
-    expect(offenders).toEqual([]);
+    expect(offendersIn(files, (f) => fs.readFileSync(f, 'utf8'))).toEqual([]);
   });
 });
