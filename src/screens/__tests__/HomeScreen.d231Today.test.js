@@ -343,6 +343,14 @@ jest.setTimeout(20_000);
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
+// Loaded once here, after every jest.mock above has run, not inside mountHome:
+// the first require of the screen transforms and evaluates its whole import
+// graph (27.4 s on a cold Jest cache, measured on the shared server), and that
+// load must not be charged to the first test's 20 s limit. A load that timed a
+// test out left the following tests mounting against a half-finished first one,
+// which is how one cold failure became 29. The suite never resets the module
+// registry, so every test got this same cached module before as well.
+const HomeScreen = require('../HomeScreen').default;
 
 const origConsoleError = console.error;
 beforeAll(() => {
@@ -375,7 +383,6 @@ async function mountHome(props = {}) {
     if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
     errors.push(text);
   };
-  const HomeScreen = require('../HomeScreen').default;
   let tree = null;
   try {
     await TestRenderer.act(async () => {

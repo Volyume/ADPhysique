@@ -670,6 +670,35 @@ const SCREENS_TO_SWEEP = [
   'YearOfLiftsScreen',
 ];
 
+// Every screen this file mounts is loaded here, once, at file scope, after the
+// jest.mock calls above and before any test runs, not by the first test that
+// mounts it. The first require of a screen transforms and evaluates its whole
+// import graph, which on a cold Jest cache (every agent run starts cold) took
+// 18 s for NutritionTargetsScreen, the first mount, and 16 s for
+// ActiveWorkoutScreen: both over the 15 s limit above, and the failed first test
+// left 30 more failing behind it. A load charged to a test's own limit is
+// not a measurement of that test (LOC-837). The names are the sweep list plus
+// every screen a test below requires by name or by a case table. A require that
+// throws here is not cached, so the test that mounts that screen still reports
+// its own "Import failed".
+const PRELOADED_SCREENS = [
+  ...new Set([
+    ...SCREENS_TO_SWEEP,
+    'ActiveWorkoutScreen', 'CoachOutputScreen', 'ExerciseDetailScreen', 'GoalChangeSummaryScreen',
+    'HomeScreen', 'LiftProgressScreen', 'MealPlanScreen', 'NutritionTargetsScreen', 'PlanDetailScreen',
+    'ProOnboardingScreen', 'RoutineDetailScreen', 'ShareCardScreen', 'WorkoutSummaryScreen',
+    'CommunityComposeScreen', 'CommunityPostScreen', 'CommunityHubScreen', 'CommunityJoinScreen',
+    'CommunityEditProfileScreen', 'CommunityProfileScreen', 'CommunitySearchScreen',
+    'CommunityConversationsScreen', 'CommunityConversationScreen', 'CommunityFindPeopleScreen',
+    'CommunityPeopleListScreen', 'CommunityTrainingProfileScreen',
+    'CommunityActivityScreen', 'CommunityDimensionScreen', 'CommunityModerationScreen',
+    'CommunityPrivacyScreen', 'CommunityRulesScreen',
+  ]),
+];
+for (const screenName of PRELOADED_SCREENS) {
+  try { require(`../screens/${screenName}`); } catch (_) { /* reported by the test that mounts it */ }
+}
+
 // Four state shapes worth running each screen against. Real users
 // arrive in one of these and the screen has to render something sane
 // in each one rather than crash.

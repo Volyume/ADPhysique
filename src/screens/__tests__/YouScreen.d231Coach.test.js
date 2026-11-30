@@ -280,6 +280,11 @@ jest.setTimeout(20_000);
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
+// Loaded once here, after every jest.mock above has run, not inside the mount
+// helper: the first require of the screen transforms and evaluates its whole
+// import graph (13.7 s of the first test's 20 s on a cold Jest cache) and must
+// not be charged to a test's limit (LOC-837).
+const YouScreen = require('../YouScreen').default;
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 const database = require('../../lib/database');
 const { WELLBEING_KEY } = require('../../lib/wellbeing');
@@ -325,7 +330,6 @@ async function settle() {
 }
 
 async function mountCoach({ route = { params: {} }, nav = makeNav(), options } = {}) {
-  const YouScreen = require('../YouScreen').default;
   let tree = null;
   await TestRenderer.act(async () => {
     tree = TestRenderer.create(React.createElement(YouScreen, { navigation: nav, route }), options);

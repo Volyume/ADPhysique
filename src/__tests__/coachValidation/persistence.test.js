@@ -127,8 +127,14 @@
 describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped value', () => {
   jest.setTimeout(15000);
 
-  test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
-    jest.resetModules();
+  // Installs every boundary mock the screen mount needs and hands back the
+  // jest.fn()s the test drives and asserts on. Used twice: once at collection time, inside
+  // an isolated registry, so the screen's whole import graph is transformed and
+  // evaluated OUTSIDE any test timeout (LOC-837: on a cold Jest cache that load
+  // alone is longer than the 15 s limit), and again inside the test after
+  // jest.resetModules(), where the screen must be a fresh instance bound to this
+  // test's own mocks. The transform is cached by then, so only evaluation is left.
+  function installScreenMocks() {
     jest.doMock('expo-haptics', () => ({
       impactAsync: jest.fn(() => Promise.resolve()),
       notificationAsync: jest.fn(() => Promise.resolve()),
@@ -207,6 +213,30 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
     jest.doMock('../../lib/coachApplySafety', () => ({
       loadVolumeIncreaseHolds: jest.fn(async () => new Set()),
     }));
+    return { mockRunWeeklyCoach, mockApplyCoachTrainingAdjustmentAtomically };
+  }
+
+  function removeScreenMocks() {
+    jest.dontMock('expo-haptics');
+    jest.dontMock('@react-navigation/native');
+    jest.dontMock('expo-notifications');
+    jest.dontMock('@shopify/react-native-skia');
+    jest.dontMock('../../lib/weeklyCoach');
+    jest.dontMock('../../lib/database');
+  }
+
+  // Collection time, not a test: a throw here is a broken screen import, which
+  // the test below would have reported just the same.
+  jest.isolateModules(() => {
+    global.__DEV__ = false;
+    installScreenMocks();
+    require('../../screens/CoachOutputScreen');
+    removeScreenMocks();
+  });
+
+  test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
+    jest.resetModules();
+    const { mockRunWeeklyCoach, mockApplyCoachTrainingAdjustmentAtomically } = installScreenMocks();
 
     global.__DEV__ = false;
     if (typeof global.requestAnimationFrame === 'undefined') {
@@ -312,12 +342,7 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
     expect(atomicCall.changes.some((change) => change.muscle === 'shoulders')).toBe(false);
 
     TestRenderer.act(() => { tree.unmount(); });
-    jest.dontMock('expo-haptics');
-    jest.dontMock('@react-navigation/native');
-    jest.dontMock('expo-notifications');
-    jest.dontMock('@shopify/react-native-skia');
-    jest.dontMock('../../lib/weeklyCoach');
-    jest.dontMock('../../lib/database');
+    removeScreenMocks();
     jest.resetModules();
   });
 });

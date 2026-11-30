@@ -315,7 +315,7 @@ async function mountScreen(screenFile, props = {}) {
     if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
     errors.push(text);
   };
-  const Screen = require(`../${screenFile}`).default;
+  const Screen = SCREENS[screenFile];
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -360,6 +360,15 @@ const plateauSurfacingMod = require('../../lib/plateauSurfacing');
 const recoveryLoadMod = require('../../lib/recovery/load');
 const recommendationMod = require('../../lib/recovery/nextWorkoutRecommendation');
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+// Both screens and the widget writer are loaded once here, after every jest.mock
+// above has run, not inside mountScreen or widgetNames: the first require of a
+// screen transforms and evaluates its whole import graph (about 27 s each on a
+// cold Jest cache) and must not be charged to a test's 30 s limit (LOC-837).
+const SCREENS = {
+  HomeScreen: require('../HomeScreen').default,
+  PlansScreen: require('../PlansScreen').default,
+};
+const { gatherWidgetInputs } = require('../../lib/widgets/writer');
 
 const USER_ID = 'u-agree';
 const ROUTINES = [
@@ -545,8 +554,6 @@ async function plansStarts() {
 
 /** The widget: the session name the snapshot publishes. */
 async function widgetNames() {
-  // eslint-disable-next-line global-require
-  const { gatherWidgetInputs } = require('../../lib/widgets/writer');
   const inputs = await gatherWidgetInputs(USER_ID);
   return inputs?.nextSession?.name ?? null;
 }

@@ -290,6 +290,11 @@ jest.setTimeout(20_000);
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
+// Loaded once here, after every jest.mock above has run, not inside the mount
+// helper: the first require of the screen transforms and evaluates its whole
+// import graph (about 27 s on a cold Jest cache) and must not be charged to the
+// first test's limit (LOC-837).
+const PlansScreen = require('../PlansScreen').default;
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 
 const origConsoleError = console.error;
@@ -323,7 +328,6 @@ async function mountTrain(props = {}) {
     if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
     errors.push(text);
   };
-  const PlansScreen = require('../PlansScreen').default;
   let tree = null;
   try {
     await TestRenderer.act(async () => {
