@@ -53,7 +53,7 @@ import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import HistorySheet from '../components/workout/session/HistorySheet';
 import RecordLine, { recordText, celebrateRecord } from '../components/workout/session/RecordLine';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
-import { warmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
+import { warmupRamp, advanceWarmupQueue, DEFAULT_BAR_KG } from '../lib/warmupRamp';
 import Chip from '../components/Chip';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -3426,6 +3426,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // counted warm-ups, so the first working set after a warm-up was "2").
       // Warm-ups get their own 1,2 sequence; set_type distinguishes them.
       const isWarmupSet = (currentSet.setType ?? 'straight') === 'warmup';
+      // LOC-832: a lined-up "Add warm-up sets" ramp owns what loads after a
+      // warm-up, so the generic switch to the first working set below must
+      // leave the entry alone until the ramp is spent.
+      const warmupAdvance = isWarmupSet
+        ? advanceWarmupQueue(warmupQueue, exercise?.id ?? null)
+        : { handled: false };
       const setNumber = setNumberForKind(loggedSets, isWarmupSet);
       // D229 addendum 9: the number the rows and the Now card show for this
       // set (countProgressSets: warm-ups and drop sets never move it), which
@@ -3759,16 +3765,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const lc = lastCellFor(seedPosForCompletedSet);
           if (lc) applyLastSetToEntry(lc);
         }
-      } else if (warmupQueue && warmupQueue.exerciseId === (exercise?.id ?? null)) {
+      } else if (warmupAdvance.handled) {
         // A lined-up warm-up was logged: the next one loads, and after the
         // last the working entry comes back exactly as it was seeded.
-        const [nextWarmup, ...rest] = warmupQueue.rows;
-        if (nextWarmup) {
+        if (warmupAdvance.next) {
+          const nextWarmup = warmupAdvance.next;
           setCurrentSet(cs => ({ ...cs, weight: nextWarmup.weight, reps: nextWarmup.reps, setType: 'warmup', isGhost: false }));
           seededEntryRef.current = { weight: nextWarmup.weight, reps: nextWarmup.reps };
-          setWarmupQueue({ ...warmupQueue, rows: rest });
+          setWarmupQueue(warmupAdvance.queue);
         } else {
-          const { resume } = warmupQueue;
+          const { resume } = warmupAdvance;
           setCurrentSet(cs => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: 'straight', isGhost: resume.isGhost }));
           seededEntryRef.current = { weight: resume.weight, reps: resume.reps };
           setWarmupQueue(null);
@@ -3923,7 +3929,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // working-position prescription instead of getBestAnchorSet/
       // prefillRepsForTarget (design section 19) - `packet` already carries
       // today's readiness/senior context reactively (see the useMemo above).
-      if (currentSet.setType === 'warmup') {
+      if (currentSet.setType === 'warmup' && !warmupAdvance.handled) {
         warmupHintSeenRef.current = true;
         // EL-10: see the seedPrescription comment above.
         const firstPrescription = packet ? resolveSetPrescription(packet, { index: 1, setType: 'straight', evidenceClass: currentEvidenceClass }) : null;

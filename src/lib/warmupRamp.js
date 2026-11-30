@@ -81,3 +81,36 @@ export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg =
 
   return rows;
 }
+
+/**
+ * What a logged warm-up does to the lined-up ramp (the "Add warm-up sets"
+ * queue the logger keeps for the exercise on screen).
+ *
+ * The queue is `{ exerciseId, rows: [{weight, reps}] still to come, resume }`.
+ * A warm-up is logged by its own tick, whatever weight or reps the user typed
+ * into it, so editing a row never touches `rows`: the next outstanding
+ * warm-up loads, and only after the last one does the working entry return.
+ *
+ * `handled` tells the caller the queue owns the entry change. The logger's
+ * generic "a warm-up was logged, switch to the first working set" step must
+ * not run when it is true, or it overwrites the next warm-up and the
+ * remaining rows vanish (LOC-832).
+ *
+ * @param {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null} queue
+ * @param {*} exerciseId the exercise the warm-up was logged on
+ * @returns {{handled: false}
+ *   | {handled: true, next: {weight: *, reps: *}, queue: object}
+ *   | {handled: true, next: null, resume: object, queue: null}}
+ */
+export function advanceWarmupQueue(queue, exerciseId) {
+  if (!queue || queue.exerciseId !== exerciseId) return { handled: false };
+  const [next, ...rest] = Array.isArray(queue.rows) ? queue.rows : [];
+  if (next) {
+    return {
+      handled: true,
+      next: { weight: next.weight, reps: next.reps },
+      queue: { ...queue, rows: rest },
+    };
+  }
+  return { handled: true, next: null, resume: queue.resume, queue: null };
+}
