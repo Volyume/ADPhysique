@@ -463,6 +463,10 @@ function buildDesignText(cap) {
     // at 1.15 so five labels never touch at 360 wide and 2.0x text.
     tab: t(designFace.medium, 11, 1.15, { cap: cap.numeral }),
     tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.numeral }),
+    // Chart axis labels (value gutter and day row). Drawn by react-native-svg,
+    // which does not follow the phone's text size, so the size is fixed and
+    // the gutter is sized from it (VolyumeChart, review items 45, 57, 58).
+    axisLabel: t(designFace.regular, 11, 1.2, { cap: cap.numeral }),
     // Four equal segments in one row: the chrome cap, so they never collide.
     switchLabel: t(designFace.medium, 15, 1.35, { cap: cap.numeral }),
     switchLabelActive: t(designFace.semibold, 15, 1.35, { cap: cap.numeral }),
@@ -715,6 +719,10 @@ export function resolveTheme(prefs) {
     narrow,
     screenPadding: narrow ? spacing.md : spacing.lg,
     textScaled,
+    // LOC-742: true while the redesign is in force (the flag, or the explicit
+    // `prefs.redesign` override of a test). The shared components read this to
+    // choose the approved look; it is never read from the flag a second time.
+    redesign,
     type: buildTypeRoles(resolvedFontSize, redesign),
   };
 }

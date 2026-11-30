@@ -2,8 +2,9 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
-import { colors, spacing, radius, type, withAlpha, alpha } from '../styles/theme';
+import { colors, spacing, radius, type, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
 
 /**
  * Shared empty-state component used across screens.
@@ -51,6 +52,36 @@ export default function EmptyState({
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  if (t.redesign) {
+    // LOC-742 Step 2 (kit EmptyBlock): a page title, one plain muted line and
+    // one main button, left-aligned on the page: no icon tile, no card, no
+    // dashed ghost box. A ghost (a "this is what it will look like" prompt)
+    // keeps its dismiss control but drops the box. The main action is the
+    // screen's one charcoal button; a second action is the outlined one.
+    const title_ = designRole('pageTitle', t.colors.textPrimary);
+    const text_ = designRole('sub', t.colors.textMuted);
+    return (
+      <View style={[styles.designWrap, compact && styles.designWrapCompact]}>
+        {ghost && onDismiss ? (
+          <TouchableOpacity style={styles.designDismiss} onPress={onDismiss} hitSlop={redesignTokens.hit.slop(44)} accessibilityRole="button" accessibilityLabel="Dismiss">
+            <Ionicons name="close" size={20} color={t.colors.textMuted} />
+          </TouchableOpacity>
+        ) : null}
+        {!!title && <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text>}
+        {!!text && <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, styles.designText]}>{text}</Text>}
+        {(actionLabel || secondaryLabel) && (
+          <View style={styles.designActions}>
+            {actionLabel && onAction && (
+              <Button title={actionLabel} onPress={onAction} fullWidth={false} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
+            )}
+            {secondaryLabel && onSecondary && (
+              <Button title={secondaryLabel} onPress={onSecondary} variant="secondary" fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
+            )}
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
     <View
       style={[
@@ -167,6 +198,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap', justifyContent: 'center' },
+  designWrap: { paddingTop: 13, alignItems: 'flex-start' },
+  designWrapCompact: { paddingTop: spacing.sm },
+  designText: { marginTop: 8 },
+  designActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 18 },
+  designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live

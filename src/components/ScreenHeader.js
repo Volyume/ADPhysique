@@ -35,6 +35,7 @@ import Text from './Text';
 import { spacing, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from './BrandMark';
+import { designRole } from '../styles/designRole';
 
 const BRAND_BOX = 34;
 const BRAND_ICON_HEIGHT = 19;
@@ -47,10 +48,39 @@ function HeaderBrandMark({ backgroundColor }) {
   );
 }
 
-export default function ScreenHeader({ title, subtitle, right }) {
+export default function ScreenHeader({ title, subtitle, right, date }) {
   // CP-10 stage 1: live theme instead of the static colors/type imports, so
   // this shared tab-screen header re-renders correctly on a theme change.
   const t = useTheme();
+  if (t.redesign) {
+    // LOC-742 Step 2 (kit ScreenHeader): the screen title in its own role
+    // (25 semibold, capped at 1.3x so it never crowds the date), an optional
+    // muted date and the caller's own trailing control. The compact V chip is
+    // not part of the approved header. A long title wraps to a second line
+    // rather than being cut, so the whole title is read.
+    const title_ = designRole('screenTitle', t.colors.textPrimary);
+    const date_ = designRole('link', t.colors.textMuted);
+    const sub_ = designRole('sub', t.colors.textMuted);
+    return (
+      <View style={styles.wrap}>
+        <View style={styles.designRow}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={2}
+            maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
+            style={[title_.style, styles.title]}
+          >
+            {title}
+          </Text>
+          <View style={styles.designExtras}>
+            {date ? <Text maxFontSizeMultiplier={date_.maxFontSizeMultiplier} style={[date_.style, styles.noShrink]}>{date}</Text> : null}
+            {right}
+          </View>
+        </View>
+        {subtitle ? <Text maxFontSizeMultiplier={sub_.maxFontSizeMultiplier} style={sub_.style}>{subtitle}</Text> : null}
+      </View>
+    );
+  }
   return (
     <View style={styles.wrap}>
       <View style={styles.titleRow}>
@@ -96,6 +126,9 @@ const styles = StyleSheet.create({
   right: {
     marginLeft: spacing.sm,
   },
+  designRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 48 },
+  designExtras: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  noShrink: { flexShrink: 0 },
   brandMark: {
     width: BRAND_BOX,
     height: BRAND_BOX,

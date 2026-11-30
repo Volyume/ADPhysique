@@ -32,6 +32,7 @@ Where it writes (all optional; `paths.js` is the one place that decides):
 | `PAPER_RENDER_HIGHER_CONTRAST=1` | the app's Higher contrast setting | off |
 | `PAPER_RENDER_COLOR_BLIND_SAFE=1` | the app's Colour-blind safe (Okabe-Ito) setting | off |
 | `PAPER_RENDER_FONT_SCALE` | the phone's own text size, 0.5 to 3 (`2` is Android's largest) | `1` |
+| `PAPER_RENDER_REDESIGN=1` | draw the redesigned look (LOC-742): the Jest config maps `lib/redesign` to `redesignOn.js`, the flag on for this run only; the shipped flag in `src/lib/redesign.js` is never edited | off (the real flag decides) |
 | `PAPER_RENDER_SET=kit-trial` | the kit trial's three surfaces only (see "The kit trial") | unset |
 
 Output:
