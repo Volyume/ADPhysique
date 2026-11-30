@@ -11,11 +11,14 @@
  * logged, only the last warm-up hands the working entry back, a queue for
  * another exercise is never touched, the screen's generic switch stands
  * down while the queue owns the entry, and warm-ups stay out of working-set
- * counts, volume and the record check throughout.
+ * counts, volume and the record check throughout. The ramp also survives a
+ * return to the exercise or a relaunch, because it is saved with the set
+ * draft and rebuilt from it, and the first-warm-up hint is marked seen by any
+ * logged warm-up, not only by the generic switch.
  */
 import fs from 'fs';
 import path from 'path';
-import { warmupRamp, advanceWarmupQueue } from '../warmupRamp';
+import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue } from '../warmupRamp';
 import { countProgressSets } from '../workoutHelpers';
 import { creditedMuscles } from '../volumeLogged';
 
@@ -86,9 +89,47 @@ describe('advanceWarmupQueue', () => {
   });
 });
 
+describe('the ramp survives a return to the exercise or a relaunch', () => {
+  const savedDraft = (queue) => JSON.parse(JSON.stringify({
+    workingCount: 0, weight: 85, reps: 3, rir: null, setType: 'warmup',
+    warmupQueue: { rows: queue.rows, resume: queue.resume },
+  }));
+
+  test('a saved draft rebuilds the outstanding warm-ups and the working entry to resume', () => {
+    const queue = buildQueue();
+    const back = restoreWarmupQueue(savedDraft(queue), queue.exerciseId);
+    expect(back).toEqual(queue);
+    // ...and logging the restored warm-up advances instead of jumping to work.
+    expect(advanceWarmupQueue(back, queue.exerciseId).handled).toBe(true);
+  });
+
+  test('no queue comes back for a working entry, a draft without one, or a broken ramp', () => {
+    const queue = buildQueue();
+    expect(restoreWarmupQueue({ ...savedDraft(queue), setType: 'straight' }, 'x')).toBeNull();
+    expect(restoreWarmupQueue({ setType: 'warmup', weight: 60, reps: 5 }, 'x')).toBeNull();
+    expect(restoreWarmupQueue(null, 'x')).toBeNull();
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [], resume: queue.resume } }, 'x')).toBeNull();
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: queue.rows } }, 'x')).toBeNull();
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [{ weight: 'abc', reps: 5 }], resume: queue.resume } }, 'x')).toBeNull();
+  });
+
+  test('the draft saves the queue beside a warm-up entry and the load restores it', () => {
+    expect(SCREEN).toMatch(/currentSet\.setType === 'warmup' && warmupQueue && warmupQueue\.exerciseId === exercise\.id\s*\?\s*\{ warmupQueue: \{ rows: warmupQueue\.rows, resume: warmupQueue\.resume \} \}/);
+    expect(SCREEN).toMatch(/\[currentSet, loggedSets, warmupQueue, activeWorkout\?\.id, exercise\?\.id, exercise\?\.exerciseType\]/);
+    expect(SCREEN).toMatch(/const restoredQueue = restoreWarmupQueue\(draft, exercise\.id\);\s*if \(restoredQueue\) \{\s*setWarmupQueue\(restoredQueue\);/);
+  });
+});
+
+describe('the first-warm-up hint is marked seen by any logged warm-up', () => {
+  test('it no longer depends on the generic switch that a queued ramp bypasses', () => {
+    expect(SCREEN).toMatch(/if \(isWarmupSet\) warmupHintSeenRef\.current = true;/);
+    expect(SCREEN.match(/warmupHintSeenRef\.current = true/g)).toHaveLength(1);
+  });
+});
+
 describe('the logger lets the queue own the entry (source guard)', () => {
   test('the generic warm-up to working-set switch stands down while the queue handles it', () => {
-    expect(SCREEN).toMatch(/if \(currentSet\.setType === 'warmup' && !warmupAdvance\.handled\) \{\s*warmupHintSeenRef\.current = true;/);
+    expect(SCREEN).toMatch(/if \(currentSet\.setType === 'warmup' && !warmupAdvance\.handled\) \{/);
   });
 
   test('the queue step runs off the same advance result', () => {

@@ -114,3 +114,27 @@ export function advanceWarmupQueue(queue, exerciseId) {
   }
   return { handled: true, next: null, resume: queue.resume, queue: null };
 }
+
+/**
+ * Rebuild the lined-up warm-up ramp from a saved set draft. The draft carries
+ * `warmupQueue: { rows, resume }` beside a warm-up entry (LOC-832); a draft
+ * without it, one for a working entry, or one with a malformed ramp restores
+ * no queue.
+ *
+ * @param {object|null} draft the parsed set draft
+ * @param {*} exerciseId the exercise the draft belongs to
+ * @returns {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null}
+ */
+export function restoreWarmupQueue(draft, exerciseId) {
+  const saved = draft && draft.setType === 'warmup' ? draft.warmupQueue : null;
+  if (!saved || !Array.isArray(saved.rows) || saved.rows.length === 0) return null;
+  const resume = saved.resume;
+  if (!resume || typeof resume !== 'object') return null;
+  const rows = saved.rows.filter((r) => r && Number(r.weight) > 0 && Number(r.reps) > 0);
+  if (rows.length !== saved.rows.length) return null;
+  return {
+    exerciseId,
+    rows: rows.map((r) => ({ weight: r.weight, reps: r.reps })),
+    resume: { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost },
+  };
+}
