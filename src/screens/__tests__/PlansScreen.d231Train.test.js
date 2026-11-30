@@ -291,6 +291,17 @@ const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+const { preloadModuleGraph, assertPreloaded, installActScopeGuard } = require('../../__tests__/mountGuards');
+
+// LOC-397: this suite failed only under full-suite load. Its first test
+// required PlansScreen inside its 20 s budget; with an empty transform cache
+// that require alone took 81.2 s, the test timed out, its body carried on into
+// act() while the next test ran, and the overlapping act() scopes left every
+// later mount in the file empty (52 failures in 7 to 62 ms each). PlansScreen
+// now loads at module scope (bottom of the scaffold, before the first
+// describe), and this guard fails a test with that cause named if an act()
+// scope is ever left open again (src/__tests__/mountGuards.js).
+installActScopeGuard(React, TestRenderer);
 
 const origConsoleError = console.error;
 beforeAll(() => {
@@ -324,6 +335,7 @@ async function mountTrain(props = {}) {
     errors.push(text);
   };
   const PlansScreen = require('../PlansScreen').default;
+  assertPreloaded(PlansScreen, 'PlansScreen');
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -598,6 +610,12 @@ const swatchFills = (tree) => hostNodes(tree, (n) => n.props.testID === 'legend-
   .map((n) => StyleSheet.flatten(n.props.style)?.backgroundColor)
   .filter(Boolean);
 const pullToRefresh = (tree) => tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh();
+
+// LOC-397: load PlansScreen and the modules it requires lazily here, while
+// Jest collects the file, not inside the first test's 20 s budget. After every
+// mock and fixture above is in place, so the screen sees the same modules a
+// test would.
+preloadModuleGraph(require.resolve('../PlansScreen'));
 
 
 // ═══ 1. The order, top to bottom ═══════════════════════════════════════════
