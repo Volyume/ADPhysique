@@ -236,7 +236,19 @@ describe('privacy, consent, export and store-copy truth', () => {
     expect(start40).toBeGreaterThan(-1);
     const entry40 = sheet.slice(start40, sheet.indexOf('],', start40));
     expect(entry40).toContain('A fresh new look across the whole app');
-    expect(entry40).toContain('Five tabs along the bottom, Today, Train, Nutrition, Coach and Community');
+    // The tab line is checked against the redesign's own tab bar (D232,
+    // src/navigation/shellTabs.js), so the copy cannot drift from the shell:
+    // the bar's titles in order, and Community named as opening from
+    // elsewhere, never as a tab.
+    const { getShellTabs } = require('../../navigation/shellTabs');
+    const barTitles = getShellTabs(true).filter((t) => t.inBar).map((t) => t.title);
+    const hiddenTitles = getShellTabs(true).filter((t) => !t.inBar).map((t) => t.title);
+    const barList = `${barTitles.slice(0, -1).join(', ')} and ${barTitles[barTitles.length - 1]}`;
+    const tabLine = entry40.split('\n').find((l) => l.includes('tabs along the bottom')) || '';
+    expect(tabLine).toContain(`Five tabs along the bottom: ${barList}.`);
+    const tabSentence = tabLine.slice(tabLine.indexOf('Five tabs'), tabLine.indexOf('.', tabLine.indexOf('Five tabs')));
+    hiddenTitles.forEach((title) => expect(tabSentence).not.toContain(title));
+    expect(tabLine).toContain('Community opens from the people icon on Today and from Coach');
     expect(entry40).not.toMatch(/privacy policy|Privacy and legal|OAuth|identity|OTA|over the air|\u2014/i);
     // 3.4.0 (2026-10-21): 3.3.0 build 94 was rejected by App Store Connect,
     // so the same four lines ship as 3.4.0.
