@@ -130,8 +130,8 @@ export function buildRecordLine({
   }
 
   // Each record type is named separately because they do not move together:
-  // a heavier weight for fewer reps can be a heaviest-weight record while not
-  // being an estimated-max one. Saying only "PR" would let the user read the
+  // a heavier weight at no fewer reps than the previous heaviest set (F-177)
+  // can be a heaviest-weight record while not being an estimated-max one. Saying only "PR" would let the user read the
   // smaller achievement as the bigger one. Every line follows one pattern,
   // "<what this set would be> · Previous best <the number it beats>", so
   // simultaneous records stack cleanly under the headline (D150; two is the

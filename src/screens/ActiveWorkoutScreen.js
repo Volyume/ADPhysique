@@ -53,7 +53,8 @@ import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import HistorySheet from '../components/workout/session/HistorySheet';
 import RecordLine, { recordText, celebrateRecord } from '../components/workout/session/RecordLine';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
-import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, DEFAULT_BAR_KG } from '../lib/warmupRamp';
+import { loggedSetFields } from '../lib/loggedSetFields';
+import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
 import Chip from '../components/Chip';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -122,6 +123,10 @@ import {
   canRemovePendingSet,
   renumberSetsByKind,
   deriveEntryTyped,
+  suggestionNeedsConfirmation,
+  formatLoggedSet,
+  slotAllSets,
+  swapExerciseInSlot,
   formatSeconds,
   parseTimeToSeconds,
 } from '../lib/workoutHelpers';
@@ -952,7 +957,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // user's own pick. The effective view shapes what the app serves
         // at session start, never what the user adds afterwards.
         if (!workoutExercises.length) { effectiveAppliedRef.current = activeWorkout.id; return; }
-        const anyLogged = workoutExercises.some((e) => (e.sets?.length ?? 0) > 0);
+        const anyLogged = workoutExercises.some((e) => slotAllSets(e).length > 0);
         if (anyLogged) { effectiveAppliedRef.current = activeWorkout.id; return; }
         if (workoutExercises.some((e) => e?._capabilityTemp)) { effectiveAppliedRef.current = activeWorkout.id; return; }
         // eslint-disable-next-line global-require
@@ -1633,10 +1638,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (!Number.isFinite(reps) || reps < 1) return undefined;
       return handleCompleteSet({
         actualReps: reps,
+        sideReps: reps,
         perSideCompound: exercise?.compoundIsolation === 'compound',
       });
     }
-    return handleCompleteSetPress();
+    return completeSetPress(true);
   }
   function clearTickAll() {
     tickAllRemainingRef.current = 0;
@@ -2170,12 +2176,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // against the user's word (D112 R4). _userAdded means "the user
     // chose this row", and a swap is exactly that choice.
     const prevTemp = updatedExercises[currentExerciseIndex]?._capabilityTemp;
+    // LOC-860 (F-179): the sets already logged on the outgoing exercise stay
+    // on the slot (swappedOutSets), shown read-only and still counted; only
+    // the new exercise's own list starts empty.
     updatedExercises[currentExerciseIndex] = {
-      ...updatedExercises[currentExerciseIndex],
-      exercise: newExercise,
-      routineExercise: carriedRoutineEx,
-      sets: [],
-      _userAdded: true,
+      ...swapExerciseInSlot(updatedExercises[currentExerciseIndex], {
+        exercise: newExercise,
+        routineExercise: carriedRoutineEx,
+        loggedSets,
+      }),
       ...(prevTemp ? { _capabilityTemp: undefined } : {}),
     };
     store.setWorkoutExercises(updatedExercises);
@@ -2417,7 +2426,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function trackWorkoutDiscarded() {
     try {
       const st = useAppStore.getState();
-      const sets = (st.workoutExercises || []).reduce((sum, e) => sum + (e.sets?.length ?? 0), 0);
+      const sets = (st.workoutExercises || []).reduce((sum, e) => sum + slotAllSets(e).length, 0);
       const mins = st.workoutStartTime ? (Date.now() - st.workoutStartTime) / 60000 : 0;
       trackNow('workout_discarded', { sets: toBucket('count', sets), duration: toBucket('minutes', mins) });
       takeSessionCounts(activeWorkout?.id);
@@ -2468,7 +2477,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   function handleCancelWorkout() {
     const store = useAppStore.getState();
-    const totalSets = store.workoutExercises.reduce((sum, e) => sum + (e.sets?.length ?? 0), 0);
+    const totalSets = store.workoutExercises.reduce((sum, e) => sum + slotAllSets(e).length, 0);
     // A genuinely empty session (no logged sets AND nothing typed/in-
     // progress) can discard silently, one tap, no dialog. But a typed-not-
     // yet-logged set, an in-progress cluster, or an unsaved note is real
@@ -3239,13 +3248,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         reps: seededReps,
         isGhost: seedPrescription.prefill && seedPrescription.weight != null,
       };
+      // LOC-860 (F-169): the deload and reduction weeks prescribe an effort
+      // (the senior-hold deload's fixed RIR; the authored reduction week's
+      // compound 3, isolation 2 to 3 reps in reserve). It is a TARGET, kept
+      // on the entry as targetRir and never saved: `rir` on a stored set is
+      // how the set felt, and loggedSetFields only ever writes the lifter's.
       if (localIsDeloadWeek && deloadRirSeed != null && seedPrescription.provenance === PROVENANCE.SENIOR_RECOVERY_HOLD) {
-        seeded.rir = deloadRirSeed;
+        seeded.targetRir = deloadRirSeed;
       }
-      // D227 H4: the authored reduction week's own effort (compound 3,
-      // isolation 2 to 3 reps in reserve).
       if (localAuthored?.phase === 'reduction' && Number.isFinite(localAuthored.rirTarget)) {
-        seeded.rir = localAuthored.rirTarget;
+        seeded.targetRir = localAuthored.rirTarget;
       }
       setCurrentSet({ ...DEFAULT_SET, ...seeded });
       seededEntryRef.current = { weight: seeded.weight, reps: seeded.reps };
@@ -3452,6 +3464,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ? advanceWarmupQueue(warmupQueue, exercise?.id ?? null)
         : { handled: false };
       const setNumber = setNumberForKind(loggedSets, isWarmupSet);
+      // LOC-860 (F-169, F-171): how the set was performed. The prescribed
+      // RIR is never stored as the lifter's, and a per-side set stores its
+      // one prescribed rep count as both sides.
+      const performed = loggedSetFields({ entry: currentSet, sideReps: overrides.sideReps ?? null });
       // D229 addendum 9: the number the rows and the Now card show for this
       // set (countProgressSets: warm-ups and drop sets never move it), which
       // is the number a video recorded for it carries. `setNumber` above is
@@ -3468,13 +3484,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         targetRepsMax: routineExercise?.recommendedRepsMax ?? null,
         actualReps: effectiveReps,
         weight: effectiveWeight,
-        rir: currentSet.rir != null ? parseInt(currentSet.rir, 10) : null,
+        rir: performed.rir,
         rpe: null,
         failed: false,
         notes: effectiveNotes,
         isAmrap: currentSet.setType === 'amrap',
-        leftReps: null,
-        rightReps: null,
+        leftReps: performed.leftReps,
+        rightReps: performed.rightReps,
         // EL-7 (05-DECISIONS.md): stamped from structure + exercise
         // metadata, never chosen by the user. A warm-up never participates
         // in a circuit's round-cycling, so it stays conventional even on a
@@ -3511,10 +3527,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         setType: currentSet.setType,
         actualReps: effectiveReps,
         weight: effectiveWeight,
-        rir: currentSet.rir ?? null,
+        rir: performed.rir,
         rpe: null,
-        leftReps: null,
-        rightReps: null,
+        leftReps: performed.leftReps,
+        rightReps: performed.rightReps,
         // The note the row was stored with (a cluster's breakdown included),
         // so the row sheet opens on it instead of empty (audit D5).
         notes: effectiveNotes ?? null,
@@ -4449,7 +4465,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // finishPerSide directly, never this shared button, so a truthy `perSide`
   // here is a no-op rather than mis-committing the in-progress pair.
   function handleCompleteSetPress() {
+    return completeSetPress(false);
+  }
+  // `confirmed` is true only for a run the lifter already confirmed as a whole
+  // (the ALL tick's own dialog); every other tap on a suggestion confirms it
+  // first (LOC-860, F-180).
+  function completeSetPress(confirmed) {
     if (saving) return;
+    if (!confirmed && suggestionNeedsConfirmation({
+      entry: currentSet,
+      lastWorking: [...loggedSets].reverse().find(isWorkingSetRow) || null,
+    })) {
+      hapticsVocab.selection();
+      setCurrentSet((cs) => ({ ...cs, isGhost: false }));
+      toast.show('These numbers are a suggestion. Tap again to log them, or change them first.', { variant: 'info' });
+      return;
+    }
     // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
     // "Log other side" relabels the same button in the same position, so a
     // per-side set is exactly two taps on one stable control, no separate
@@ -4515,10 +4546,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // side two - there is no second number to type. The pair still commits
   // as ONE workout_sets row via the normal handleCompleteSet path
   // (finishPerSide below), same one-row storage invariant as before. No
-  // schema change: left_reps/right_reps (migration 054, legacy) stay
-  // untouched and unwritten for every newly logged set; formatPerSide
-  // (lib/unilateral.js) remains the READ path for older sets logged under
-  // the original divergent-count design, so historic rows still display.
+  // schema change: left_reps/right_reps (migration 054) carry that same one
+  // count for both sides on every per-side set (LOC-860, F-171, via
+  // lib/loggedSetFields.js), so the columns and the flow agree; formatPerSide
+  // (lib/unilateral.js) stays the READ path, and older rows with no sides
+  // still display as before.
 
   async function handleUnilateralAnswer(exerciseId, turnOn) {
     try {
@@ -4577,6 +4609,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // above.
     await handleCompleteSet({
       actualReps: perSide.reps,
+      sideReps: perSide.reps,
       perSideCompound: exercise?.compoundIsolation === 'compound',
     });
     setPerSide(null);
@@ -4694,7 +4727,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         const updated = [...prev];
         for (let i = currentExerciseIndex; i < updated.length; i++) {
           const name = updated[i].exercise?.name ?? '';
-          if (droppedNames.has(name) && (updated[i].sets?.length ?? 0) === 0) {
+          if (droppedNames.has(name) && slotAllSets(updated[i]).length === 0) {
             updated[i] = { ...updated[i], _timeCrunchSkipped: true };
           } else if (updated[i].exercise) {
             updated[i] = {
@@ -4827,9 +4860,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       let allSets;
       try {
         const dbRows = await getWorkoutSetsForWorkout(activeWorkout.id);
-        allSets = (dbRows && dbRows.length) ? dbRows : snapshotExercises.flatMap(e => e.sets || []);
+        allSets = (dbRows && dbRows.length) ? dbRows : snapshotExercises.flatMap(e => slotAllSets(e));
       } catch (_) {
-        allSets = snapshotExercises.flatMap(e => e.sets || []);
+        allSets = snapshotExercises.flatMap(e => slotAllSets(e));
       }
       // D107-2 load semantics: the session's stored totalVolume counts a
       // per-hand dumbbell set as weight x 2 and leaves assistance out
@@ -5204,8 +5237,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Detected from the real session, not assumed: some exercise has logged
     // sets and some planned exercise has none. With nothing logged at all
     // this is not an ended-early session and the existing copy stands.
-    const performed = snapshotExercises.filter((e) => (e.sets?.length ?? 0) > 0);
-    const unperformed = snapshotExercises.filter((e) => (e.sets?.length ?? 0) === 0);
+    const performed = snapshotExercises.filter((e) => slotAllSets(e).length > 0);
+    const unperformed = snapshotExercises.filter((e) => slotAllSets(e).length === 0);
     const isEndedEarly = performed.length > 0 && unperformed.length > 0;
 
     const endedEarlyWeekId = activeWorkout?.mesocycleWeekId ?? progressionWeekId;
@@ -5289,7 +5322,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     let savedSets = null;
     try { savedSets = await getWorkoutSetsForWorkout(activeWorkout.id); } catch (_) { savedSets = null; }
     const savedSetsRead = Array.isArray(savedSets);
-    const memorySets = snapshotExercises.flatMap(e => e.sets || []);
+    const memorySets = snapshotExercises.flatMap(e => slotAllSets(e));
     if (savedSetsRead && savedSets.length === 0 && memorySets.length === 0) {
       // hasInProgressSetEntry is also true for a typed note or a cluster
       // entry, so the line names what was typed, not "a set".
@@ -5989,6 +6022,27 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     && !isClusterType(currentSet.setType)
     && !unilateralExercises.has(exercise.id)
     && Number.isFinite(warmupEntryWeight) && warmupEntryWeight > 0;
+  // The working entry to hand back once the last warm-up is logged: the one
+  // the ramp was started from, kept through a restart of the ramp. An entry
+  // that is already a warm-up with no queue has none (the logger's own switch
+  // to the first working set applies).
+  function warmupResumeEntry() {
+    if (currentSet.setType === 'warmup') {
+      return warmupQueue && warmupQueue.exerciseId === (exercise?.id ?? null) ? warmupQueue.resume : null;
+    }
+    return { weight: currentSet.weight, reps: currentSet.reps, isGhost: !!currentSet.isGhost };
+  }
+  // One loader for the card's "Add warm-up sets" and a row picked in the
+  // overflow sheet (LOC-860): the picked row is the entry, every later row is
+  // queued, so logging one warm-up never drops the rest.
+  function loadWarmupRows(rows, index = 0) {
+    const loaded = loadWarmupRamp({ exerciseId: exercise?.id ?? null, rows, index, resume: warmupResumeEntry() });
+    if (!loaded) return;
+    setGhostSet(null);
+    setWarmupQueue(loaded.queue);
+    setCurrentSet((cs) => ({ ...cs, weight: loaded.entry.weight, reps: loaded.entry.reps, setType: 'warmup', isGhost: false }));
+    seededEntryRef.current = { weight: loaded.entry.weight, reps: loaded.entry.reps };
+  }
   function handleAddWarmups() {
     if (!canAddWarmups) return;
     const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barWeight || DEFAULT_BAR_KG });
@@ -5998,16 +6052,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       return;
     }
     bumpSessionCount('warmups_added', activeWorkout?.id, rows.length);
-    const [first, ...rest] = rows;
     rampAnchorRef.current = warmupEntryWeight;
-    setWarmupQueue({
-      exerciseId: exercise.id,
-      rows: rest.map((r) => ({ weight: r.weight, reps: r.reps })),
-      resume: { weight: currentSet.weight, reps: currentSet.reps, isGhost: !!currentSet.isGhost },
-    });
-    setGhostSet(null);
-    setCurrentSet((cs) => ({ ...cs, weight: first.weight, reps: first.reps, setType: 'warmup', isGhost: false }));
-    seededEntryRef.current = { weight: first.weight, reps: first.reps };
+    loadWarmupRows(rows, 0);
   }
   // The bar's last action on the next row names what it does (audit C11).
   const barLogLabel = cluster ? 'Finish'
@@ -6217,6 +6263,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ? 'Warm-up. Not counted in your totals.'
         : 'Warm-up. Not counted in your totals. Use light weight and easy reps, then tap the check when you are ready to work.')
       : null;
+  // LOC-860 (F-179): what was logged before this slot's exercise was swapped,
+  // kept with its weights as a read-only line (the sets stay stored and
+  // counted; they are not editable here).
+  const swappedOutLine = (() => {
+    const groups = workoutExercises[currentExerciseIndex]?.swappedOutSets;
+    if (!Array.isArray(groups) || groups.length === 0) return null;
+    const parts = groups
+      .filter((g) => Array.isArray(g?.sets) && g.sets.length > 0)
+      .map((g) => `${g.exercise?.name ?? 'Earlier exercise'}: ${g.sets.map((x) => formatLoggedSet(x, units, g.exercise?.exerciseType).text).join(', ')}`);
+    return parts.length ? `Logged before the swap. ${parts.join('. ')}` : null;
+  })();
   const firstTimeLine = (!isWarmupEntry && workingLogged === 0 && prevWorkingSets.length === 0 && setTableKind === 'weight_reps')
     ? (() => {
       const band = bandFor(0);
@@ -6722,6 +6779,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {firstTimeLine ? (
             <Text style={[styles.sideCarveNote, live.sideCarveNote]}>{firstTimeLine}</Text>
           ) : null}
+          {swappedOutLine ? (
+            <Text testID="volyume-swapped-out-line" style={[styles.sideCarveNote, live.sideCarveNote]}>{swappedOutLine}</Text>
+          ) : null}
           </View>
 
           {/* Stages B and C (D220, 12-BUILD-SPEC sections 1.4 and 4): ONE
@@ -7059,9 +7119,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           currentSet={currentSet}
           showWarmupRamp={showWarmupRamp}
           setShowWarmupRamp={setShowWarmupRamp}
+          loadWarmupRows={loadWarmupRows}
           rampAnchorRef={rampAnchorRef}
           barWeight={barWeight}
-          setGhostSet={setGhostSet}
           units={units}
           showOverflow={showOverflow}
           setShowOverflow={setShowOverflow}

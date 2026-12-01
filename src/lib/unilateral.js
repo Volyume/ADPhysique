@@ -27,13 +27,11 @@
  * counts are, the engine (volume, PR, progression) only ever sees the lower
  * one, so a per-side set still counts as exactly one working set.
  *
- * `formatPerSide` remains the read path for the legacy `left_reps`/
- * `right_reps` columns: older sets logged under the original design still
- * display correctly. New sets never write those columns; the per-side
- * breakdown for a newly logged set rides in `notes` instead, reusing this
- * exact same "L 10 / R 9" string (ActiveWorkoutScreen's `finishPerSide`),
- * exactly as the myo-rep/rest-pause cluster's breakdown rides in `notes`
- * (see clusterSet.js).
+ * `formatPerSide` is the read path for the `left_reps`/`right_reps` columns.
+ * A newly logged per-side set stores its one prescribed rep count in both
+ * columns (LOC-860, F-171; `loggedSetFields.js`), so the columns and the flow
+ * agree and older rows with divergent or empty sides still display. The
+ * set is still ONE stored row and its `actual_reps` is that same count.
  *
  * `perSideRestPlan` / `halfRestSeconds` are D9 amendment 2's rest-class
  * rule: rest between (and, for a compound, after) the two sides is derived

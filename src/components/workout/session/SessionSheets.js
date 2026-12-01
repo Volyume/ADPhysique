@@ -104,9 +104,9 @@ function SessionSheets({
   currentSet,
   showWarmupRamp,
   setShowWarmupRamp,
+  loadWarmupRows,
   rampAnchorRef,
   barWeight,
-  setGhostSet,
   units,
   showOverflow,
   setShowOverflow,
@@ -562,8 +562,7 @@ function SessionSheets({
                           style={[styles.sheetOption, live.sheetOption]}
                           onPress={() => {
                             hapticsVocab.selection();
-                            setGhostSet(null);
-                            setCurrentSet(s => ({ ...s, weight: barKg, reps: 10, setType: 'warmup', isGhost: false }));
+                            loadWarmupRows([{ weight: barKg, reps: 10, isBar: true }], 0);
                             setShowWarmupRamp(false);
                           }}
                           accessibilityRole="button"
@@ -595,14 +594,15 @@ function SessionSheets({
                     <Text style={[styles.sheetExplainer, live.sheetExplainer]}>
                       {`Working up to ${working} ${units}. Choose a warm-up set to load it, then tap Log warm-up. Warm-ups are saved but not counted in your working-set target.`}
                     </Text>
-                    {rows.map((row) => (
+                    {rows.map((row, rowIndex) => (
                       <TouchableOpacity
                         key={`${row.weight}-${row.reps}`}
                         style={[styles.sheetOption, live.sheetOption]}
                         onPress={() => {
                           hapticsVocab.selection();
-                          setGhostSet(null);
-                          setCurrentSet(s => ({ ...s, weight: row.weight, reps: row.reps, setType: 'warmup', isGhost: false }));
+                          // The picked row loads and the rows after it are
+                          // lined up behind it (LOC-860), as the card does.
+                          loadWarmupRows(rows, rowIndex);
                           setShowWarmupRamp(false);
                         }}
                         accessibilityRole="button"

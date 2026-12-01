@@ -96,8 +96,11 @@ describe('B8 warm-up helper stays pull-only', () => {
   });
 
   test('warm-up choices only prefill the entry as a warm-up; nothing is logged for the user', () => {
-    // The row handler marks the entry setType 'warmup' via setCurrentSet…
-    expect(SHEETS).toMatch(/setCurrentSet\(s => \(\{ \.\.\.s, weight: row\.weight, reps: row\.reps, setType: 'warmup', isGhost: false \}\)\)/);
+    // The row handler loads the picked row (and queues the rows after it)
+    // through the screen's loader, which marks the entry setType 'warmup'
+    // (LOC-860: it used to set one lone warm-up and drop the rest of the ramp)…
+    expect(SHEETS).toMatch(/loadWarmupRows\(rows, rowIndex\)/);
+    expect(SCREEN).toMatch(/setCurrentSet\(\(cs\) => \(\{ \.\.\.cs, weight: loaded\.entry\.weight, reps: loaded\.entry\.reps, setType: 'warmup', isGhost: false \}\)\)/);
     // …and the warm-up helper never calls the set-logging pipeline itself.
     const sheetStart = SHEETS.indexOf('B8: warm-up set helper');
     const sheetEnd = SHEETS.indexOf('Exercise overflow sheet');
@@ -117,7 +120,7 @@ describe('B8 warm-up helper stays pull-only', () => {
 describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   const at = SCREEN.indexOf('const canAddWarmups =');
   const gate = SCREEN.slice(at, SCREEN.indexOf(';', at));
-  const handler = SCREEN.slice(SCREEN.indexOf('function handleAddWarmups()'), SCREEN.indexOf('// The bar\'s last action on the next row'));
+  const handler = SCREEN.slice(SCREEN.indexOf('function warmupResumeEntry()'), SCREEN.indexOf('// The bar\'s last action on the next row'));
   const advance = SCREEN.slice(SCREEN.indexOf('} else if (warmupAdvance.handled) {'), SCREEN.indexOf('} catch (postSaveError)'));
 
   test('compound weighted work only, before anything is logged on the exercise', () => {

@@ -70,7 +70,8 @@ describe('the second logger audit stays fixed', () => {
   });
 
   test('D5: the logged row carries its note and a saved note stays in the row', () => {
-    expect(SRC).toMatch(/rightReps: null,[\s\S]{0,300}?notes: effectiveNotes \?\? null,/);
+    // LOC-860 (F-171): the sides now come from loggedSetFields, not a hard null.
+    expect(SRC).toMatch(/rightReps: performed\.rightReps,[\s\S]{0,300}?notes: effectiveNotes \?\? null,/);
     expect(SRC).toContain('setLoggedSets((prev) => prev.map((row) => (row.id === id ? { ...row, notes } : row)));');
   });
 

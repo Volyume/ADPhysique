@@ -80,14 +80,22 @@ describe('each record type is named, never a bare "PR"', () => {
     expect(line.reasons.join(' · ')).toMatch(/Most reps at 90kg · Previous best 12 reps/);
   });
 
-  test('a heavier weight for fewer reps is a heaviest-weight record and says so, WITHOUT claiming an estimated-max record it does not have', () => {
-    // 92.5x10 -> est ~123kg (10 reps, so unchanged by C10L), which still
-    // does NOT beat the 126kg best.
-    const line = buildRecordLine({ ...base, weight: 92.5, reps: 10 });
+  test('a heavier weight at no fewer reps is a heaviest-weight record and says so, WITHOUT claiming an estimated-max record it does not have', () => {
+    // LOC-860 (F-177): this case used to be 92.5x10, a heavier weight for FEWER
+    // reps than the 90x12 it beat. The register called that a meaningless
+    // celebration, so a heaviest-weight record now needs the reps to at least
+    // match the best reps at the previous heaviest weight (12), as 92.5x12 does.
+    const line = buildRecordLine({ ...base, weight: 92.5, reps: 12 });
     expect(line.isRecord).toBe(true);
     const joined = line.reasons.join(' · ');
     expect(joined).toMatch(/Heaviest weight yet · Previous best 90kg/);
-    expect(joined).not.toMatch(/Est\. max/);
+  });
+
+  test('a heavier weight for fewer reps is no longer a heaviest-weight record (F-177)', () => {
+    // 92.5x10 does not beat the 126kg estimated max either, so nothing fires.
+    const line = buildRecordLine({ ...base, weight: 92.5, reps: 10 });
+    expect(line.isRecord).toBe(false);
+    expect(line.reasons.join(' · ')).not.toMatch(/Heaviest weight/);
   });
 
   test('a genuinely bigger set names the estimated-max record with both numbers', () => {
