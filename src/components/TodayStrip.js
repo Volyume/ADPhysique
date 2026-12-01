@@ -219,6 +219,9 @@ export default function TodayStrip({
           // LOC-742 Step 4: Start workout is the only dark button on Today, so
           // the entry's Log button is the outlined one while the redesign is on.
           variant={t.redesign ? 'secondary' : 'primary'}
+          // F-370: the button ticked as a primary; demoting it to the outlined
+          // button must not take its haptic away.
+          tick
           fullWidth={false}
           style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
           textStyle={[styles.logBtnText, live.logBtnText]}

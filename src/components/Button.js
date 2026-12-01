@@ -28,7 +28,11 @@
  * disables the button. `icon` is a leading Ionicons name.
  *
  * The primary variant gives a selection tick as its onPress fires (audit
- * 03b M1); every other variant stays silent.
+ * 03b M1); every other variant stays silent by default. The tick follows the
+ * ACTION, not the visual tier: pass `tick` to override the default, so a
+ * button that ticked before it became a quieter choice keeps its tick (no
+ * existing haptic is removed), and one that was silent and becomes solid can
+ * stay silent (none is added). The old `emphatic` ticks as `primary` does.
  *
  * State morphing (audit 03b §3.3b, Wave 6 M4): pass `state` to drive the
  * committing-moment morph idle → loading → success. Content cross-fades
@@ -129,6 +133,9 @@ export default function Button({
   successLabel,
   icon,
   trailingIcon,
+  // Selection tick override. undefined follows the variant (primary and
+  // emphatic tick); true ticks on any variant, false is silent on any variant.
+  tick,
   fullWidth = true,
   style,
   textStyle,
@@ -225,9 +232,12 @@ export default function Button({
 
   // M1 (audit 03b §3.3f): the primary and emphatic CTAs tick as their action
   // fires, an outcome-adjacent beat rather than press-in. Secondary,
-  // tertiary, outline and destructive stay silent. The vocabulary itself no-ops under
-  // reduce motion, so no extra gating is needed here.
-  const handlePress = onPress && (v === VARIANTS.primary || v === VARIANTS.emphatic)
+  // tertiary, outline and destructive stay silent unless the caller passes
+  // `tick` (F-370: a button demoted from the main style keeps the tick it had).
+  // The vocabulary itself no-ops under reduce motion, so no extra gating is
+  // needed here.
+  const ticks = tick === undefined ? (v === VARIANTS.primary || v === VARIANTS.emphatic) : !!tick;
+  const handlePress = onPress && ticks
     ? (e) => { haptics.selection(); return onPress(e); }
     : onPress;
   const iconFg = v.iconFg ?? v.fg;

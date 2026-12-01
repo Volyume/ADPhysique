@@ -27,8 +27,13 @@ describe('the button variant table', () => {
     expect(BUTTON).toMatch(/const iconFg = v\.iconFg \?\? v\.fg;/);
     expect(BUTTON).toMatch(/<Ionicons name=\{icon\} size=\{s\.icon\} color=\{iconFg\} \/>/);
   });
-  test('the haptic tick fires for primary and emphatic only', () => {
-    expect(BUTTON).toMatch(/onPress && \(v === VARIANTS\.primary \|\| v === VARIANTS\.emphatic\)/);
+  test('the haptic tick fires for primary and emphatic by default, and the `tick` prop overrides it', () => {
+    // RE-POINTED (LOC-862, F-370): the tick used to be pinned on the variant,
+    // so demoting a button silently removed its haptic. The default is the
+    // same (primary and emphatic tick); a caller passes `tick` to keep or
+    // withhold it. Button.tick.test.js pins the behaviour and the call site.
+    expect(BUTTON).toMatch(/const ticks = tick === undefined \? \(v === VARIANTS\.primary \|\| v === VARIANTS\.emphatic\) : !!tick;/);
+    expect(BUTTON).toMatch(/const handlePress = onPress && ticks/);
   });
 });
 
