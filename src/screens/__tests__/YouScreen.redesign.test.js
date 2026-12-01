@@ -577,7 +577,8 @@ describe('Coach home, redesigned: status block and review button', () => {
     expect(text).not.toMatch(/on track|off track/i);
     const btn = tree.root.findAll((n) => n.props?.title === 'View coaching review' && typeof n.props.onPress === 'function')[0];
     TestRenderer.act(() => { btn.props.onPress(); });
-    expect(nav.navigate).toHaveBeenCalledWith('CoachReview');
+    // LOC-858: the button opens the week the block advertises, not the current week.
+    expect(nav.navigate).toHaveBeenCalledWith('CoachReview', { weekStart: LAST_WEEK });
   });
   test('a person who has not set up coaching sees the setup card and no status block', async () => {
     await arrange({ profile: { coachingDeferred: true } });

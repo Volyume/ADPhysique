@@ -162,6 +162,8 @@ function buildPlan(ctx) {
     MyMealsScreen: { ...defaultSlots },
     RecipeBuilderScreen: { ...defaultSlots },
     // Coach
+    // LOC-858: the review opens for the completed week the Coach home advertises, as the real button does.
+    CoachReviewScreen: { weekStart: seed.lastWeekMonday },
     CoachOutputScreen: { weekStart: seed.lastWeekMonday },
     BlockReflectionScreen: { mesocycleId: ids.mesocycleId },
     GoalChangeSummaryScreen: {
@@ -191,7 +193,7 @@ function buildPlan(ctx) {
   // report-data.json as `screensWithoutParamsEntry`: it was rendered with
   // empty params and its params were never looked at.
   const NO_PARAMS = new Set([
-    'HomeScreen', 'BuildWorkoutScreen', 'ActiveWorkoutScreen', 'WorkoutHistoryScreen', 'CoachReviewScreen',
+    'HomeScreen', 'BuildWorkoutScreen', 'ActiveWorkoutScreen', 'WorkoutHistoryScreen',
     'HowYouTrainScreen', 'HowYouTrainAddScreen', 'TrainingConsiderationsScreen', 'AvoidedMovementsScreen',
     'PlansScreen', 'PlanUpdateScreen', 'ManualBuilderScreen', 'PlanLibraryScreen', 'MesocycleBuilderScreen',
     'VolumeHeatmapScreen', 'DiaryScreen', 'FoodInsightsScreen', 'YouScreen', 'NutritionTargetsScreen',

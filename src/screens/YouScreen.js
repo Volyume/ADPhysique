@@ -364,6 +364,12 @@ export default function YouScreen({ navigation, route }) {
   };
 
   const homeCopy = buildCoachHomeCopy(thisWeekDecision || pastDecision);
+  // LOC-858: the button opens the week the block advertises. It used to open
+  // the review with no week, which reads the current (incomplete) week.
+  const reviewWeek = (thisWeekDecision || pastDecision)?.weekStart;
+  const reviewWeekParams = Number.isFinite(Number(reviewWeek)) && Number(reviewWeek) > 0
+    ? { weekStart: Number(reviewWeek) }
+    : undefined;
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
@@ -437,7 +443,7 @@ export default function YouScreen({ navigation, route }) {
             {homeCopy.sub ? <Text style={[styles.statusSub, live.statusSub]}>{homeCopy.sub}</Text> : null}
             <Button
               title={homeCopy.action}
-              onPress={() => navigation.navigate('CoachReview')}
+              onPress={() => navigation.navigate('CoachReview', reviewWeekParams)}
               style={styles.statusButton}
             />
           </View>

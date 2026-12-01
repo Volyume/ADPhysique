@@ -45,6 +45,9 @@ export const PROFILE_ROW_SUB = 'Account, settings and privacy';
 export const REVIEW_BUTTON_LABEL = 'View coaching review';
 export const STATUS_EYEBROW = 'Coaching review';
 export const STATUS_TITLE = 'Latest weekly review';
+/** The review's row to the decision: the Coach home card's own title for this week, a neutral one for a completed earlier week. */
+export const REVIEW_DECISION_THIS_WEEK = "This week's decision \u00B7 See why";
+export const REVIEW_DECISION_EARLIER = 'Coaching decision \u00B7 See why';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -92,4 +95,9 @@ export function buildCoachHomeCopy(decision) {
     sub: reviewWeekRange(decision?.weekStart),
     action: REVIEW_BUTTON_LABEL,
   };
+}
+
+/** @param {boolean} isCurrentWeek */
+export function reviewDecisionLabel(isCurrentWeek) {
+  return isCurrentWeek ? REVIEW_DECISION_THIS_WEEK : REVIEW_DECISION_EARLIER;
 }
