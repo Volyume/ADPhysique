@@ -1,0 +1,84 @@
+/**
+ * LOC-742 Step 11 (S2): the three collisions the whole-app sweep found at 360
+ * wide with 2.0x text, fixed at their source part, each flag on only.
+ *
+ * With the redesign on a button label is never shrunk or cut (review items 61
+ * and 62) and a figure is joined to its unit by a no-break space (item 60), so
+ * three places that used to give way by shrinking now needed room:
+ *   - ModalHeader's right slot was a fixed 48 dp wide, so a text action such as
+ *     "Save" ran past the page edge (Recipe builder, 14 px);
+ *   - Recipe builder's "Ingredients" row put a label and "Add ingredient" side
+ *     by side with no way to wrap (7 px past);
+ *   - the Workout summary's three stat tiles each took a third of the width, so
+ *     "58 min" could not wrap in its tile (3 px past); a status badge could
+ *     not shrink, so "Holds your size" ran 34 px past.
+ *
+ * The ModalHeader case renders the real component; the screens are pinned at
+ * source (as this repo does for layout rules) because mounting them needs the
+ * whole data layer. The picture check (scripts/paper-render/clipCheck.js, 360
+ * wide, 2.0x) is the end-to-end proof and is run at Step 11.
+ */
+import fs from 'fs';
+import path from 'path';
+import { create } from 'react-test-renderer';
+import { StyleSheet, Text as RNText } from 'react-native';
+
+let mockRedesign = true;
+jest.mock('../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+}));
+
+jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+
+const ModalHeader = require('../ModalHeader').default;
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+
+// The header is the one View whose style carries a bottom border; its last
+// child is the right slot.
+function rightSlot(tree) {
+  const header = tree.root.findAll((n) => n.type === 'View' && StyleSheet.flatten(n.props.style)?.borderBottomWidth !== undefined)[0];
+  const kids = header.children.filter((c) => typeof c !== 'string');
+  return StyleSheet.flatten(kids[kids.length - 1].props.style);
+}
+
+describe('ModalHeader right slot', () => {
+  const accessory = <RNText>Save</RNText>;
+
+  test('grows to its content with the flag on, 44 dp at the least', () => {
+    mockRedesign = true;
+    const tree = create(<ModalHeader title="New recipe" closePosition="left" onClose={() => {}} rightAccessory={accessory} />);
+    const slot = rightSlot(tree);
+    expect(slot.width).toBeUndefined();
+    expect(slot.minWidth).toBeGreaterThanOrEqual(44);
+  });
+
+  test('keeps the fixed slot with the flag off', () => {
+    mockRedesign = false;
+    const tree = create(<ModalHeader title="New recipe" closePosition="left" onClose={() => {}} rightAccessory={accessory} />);
+    const slot = rightSlot(tree);
+    expect(slot.width).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('Recipe builder and Workout summary collision fixes (source)', () => {
+  test('the Ingredients row wraps only with the flag on', () => {
+    const src = read('screens/RecipeBuilderScreen.js');
+    expect(src).toMatch(/ingHeaderRedesign: \{ flexWrap: 'wrap'/);
+    expect(src).toMatch(/t\.redesign && styles\.ingHeaderRedesign/);
+  });
+
+  test('the summary stacks its stat tiles from 1.5x text, flag on only', () => {
+    const src = read('screens/WorkoutSummaryScreen.js');
+    expect(src).toMatch(/const stackStats = !!t\.redesign && fontScale >= 1\.5;/);
+    expect(src).toMatch(/statBoxStacked: \{ flex: 0, alignSelf: 'stretch' \}/);
+    expect(src.match(/stacked=\{stackStats\}/g)).toHaveLength(3);
+  });
+
+  test('the summary status badge may shrink with the flag on only', () => {
+    const src = read('screens/WorkoutSummaryScreen.js');
+    expect(src).toMatch(/t\.redesign && styles\.statusBadgeShrinks/);
+    expect(src).toMatch(/statusBadgeShrinks: \{ flexShrink: 1 \}/);
+  });
+});

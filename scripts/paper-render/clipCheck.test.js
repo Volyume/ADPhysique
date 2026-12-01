@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { MEASURE_SCRIPT, TOLERANCE_PX, withScript, measureFile } = require('./clipCheck');
+const { MEASURE_SCRIPT, TOLERANCE_PX, withScript, measureFile, unmeasuredReason, selectFrames } = require('./clipCheck');
 const { CHROME } = require('./paths');
 const { stageWidth } = require('./stageWidth');
 
@@ -126,5 +126,99 @@ describe('in Chromium', () => {
     const r = await run('design', '<div style="width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">A name that the design cuts</div>');
     expect(r.hits).toEqual([]);
     expect(r.byDesign).toEqual(['A name that the design cuts']);
+  });
+
+  // LOC-816: with no FONTCONFIG_FILE the harness's Chromium laid no text out, the check read "0 text runs, 0 hits"
+  // and exited 0, which QA could not tell from a clean pass. Text that took no room is counted, and such a frame is
+  // reported as not measured (the run exits 1).
+  chromeTest('text that takes no room on the page is counted as unlaid, not as measured', async () => {
+    const r = await run('no-room', '<div style="font-size:0">Text with no font to lay it out</div>');
+    expect(r.error).toBeUndefined();
+    expect(r.texts).toBe(0);
+    expect(r.unlaid).toBe(1);
+    expect(unmeasuredReason(r)).toMatch(/FONTCONFIG_FILE/);
+  });
+});
+
+describe('a frame that measured nothing does not pass as clean', () => {
+  test('visible text but no laid-out run is not measured; a frame with runs, or with no text at all, is', () => {
+    expect(unmeasuredReason({ texts: 0, unlaid: 12, hits: [] })).toMatch(/12 text runs took no room/);
+    expect(unmeasuredReason({ texts: 40, unlaid: 2, hits: [] })).toBeNull();
+    expect(unmeasuredReason({ texts: 0, unlaid: 0, hits: [] })).toBeNull();
+    expect(unmeasuredReason({ error: 'chromium exit 1: no measurement in the dumped page' })).toMatch(/no measurement/);
+  });
+});
+
+// LOC-816 review: the same false pass one level up. A run that selected no frame (a misspelt PAPER_RENDER_CLIP_ONLY, or a
+// report-data.json whose HTML folder was moved) printed "0 frames, 0 text runs, 0 hits" and exited 0.
+describe('a run that measured nothing does not pass as clean', () => {
+  const scr = (name, htmlPath, mounted = true) => ({ n: name.slice(0, 3), name, mounted, htmlPath, pngHint: `${name}.png` });
+  const have = (set) => (p) => set.includes(p);
+
+  test('selectFrames keeps the frames whose HTML exists and reports the ones that did not mount or whose HTML is gone, not drops them', () => {
+    const screens = [
+      scr('001-A-fs2-w360', '/w/a.html'), scr('002-B-fs2-w360', '/w/b.html'), scr('003-C-fs2-w360', undefined),
+      { ...scr('004-D-fs2-w360', null, false), error: 'TypeError: x is not a function\n    at Foo (foo.js:1:1)' },
+    ];
+    const r = selectFrames(screens, [], have(['/w/a.html']));
+    expect(r.problem).toBeNull();
+    expect(r.frames.map((f) => f.name)).toEqual(['001-A-fs2-w360']);
+    expect(r.missing.map((m) => m.frame)).toEqual(['002-B-fs2-w360', '003-C-fs2-w360', '004-D-fs2-w360']);
+    expect(r.missing[0].error).toMatch(/html file missing: \/w\/b\.html/);
+    expect(r.missing[1].error).toMatch(/no htmlPath/);
+    expect(r.missing[2].error).toBe('did not mount: TypeError: x is not a function');
+  });
+
+  test('a screen that did not mount counts when the filter wants it, and not when it does not', () => {
+    const bad = { ...scr('011-WorkoutSummary-fs2-w360', null, false), error: null };
+    const ok = scr('001-RecipeBuilder-fs2-w360', '/w/a.html');
+    const withBad = selectFrames([ok, bad], ['WorkoutSummary'], have(['/w/a.html']));
+    expect(withBad.problem).toBeNull();
+    expect(withBad.missing[0].error).toBe('did not mount: no error recorded');
+    const without = selectFrames([ok, bad], ['RecipeBuilder'], have(['/w/a.html']));
+    expect(without.missing).toEqual([]);
+    expect(without.frames).toHaveLength(1);
+  });
+
+  test('a filter that matches nothing, and an empty report, are problems that name the cause; all-unmounted is not a problem but a failure', () => {
+    const screens = [scr('001-RecipeBuilder-fs2-w360', '/w/a.html')];
+    const miss = selectFrames(screens, ['RecipeBuildr'], have(['/w/a.html']));
+    expect(miss.frames).toEqual([]);
+    expect(miss.problem).toMatch(/PAPER_RENDER_CLIP_ONLY=RecipeBuildr matches none of the 1 frames in the report/);
+    expect(selectFrames([], [], have([])).problem).toMatch(/no frame/);
+    expect(selectFrames(screens, ['RecipeBuilder'], have(['/w/a.html'])).problem).toBeNull();
+    const dead = selectFrames([scr('001-X', null, false), scr('002-Y', null, false)], [], have([]));
+    expect(dead.problem).toBeNull();
+    expect(dead.frames).toEqual([]);
+    expect(dead.missing).toHaveLength(2);
+  });
+
+  describe('the command', () => {
+    const { spawnSync } = require('node:child_process');
+    const run = (screens, env = {}) => {
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'clipcheck-run-'));
+      fs.mkdirSync(path.join(scratch, 'paper-render-work'), { recursive: true });
+      fs.writeFileSync(path.join(scratch, 'paper-render-work', 'report-data.json'), JSON.stringify({ a11y: { width: 360 }, screens }), 'utf8');
+      const res = spawnSync(process.execPath, [path.join(__dirname, 'clipCheck.js')], { env: { ...process.env, PAPER_RENDER_SCRATCH: scratch, PAPER_RENDER_WIDTH: '', ...env }, encoding: 'utf8' });
+      fs.rmSync(scratch, { recursive: true, force: true });
+      return res;
+    };
+    test('a filter that matches no frame exits non-zero and says why', () => {
+      const res = run([scr('001-RecipeBuilder-fs2-w360', '/nowhere/a.html')], { PAPER_RENDER_CLIP_ONLY: 'RecipeBuildr' });
+      expect(res.status).toBe(2);
+      expect(res.stderr).toMatch(/matches none of the 1 frames in the report/);
+    });
+    test('a screen that did not mount fails the run as not measured, with the first line of its error', () => {
+      const res = run([{ ...scr('011-WorkoutSummary-fs2-w360', null, false), error: 'Error: boom\n    at x' }, scr('001-RecipeBuilder-fs2-w360', '/nowhere/a.html')]);
+      expect(res.status).toBe(1);
+      expect(res.stdout).toMatch(/NOT MEASURED 011-WorkoutSummary-fs2-w360: did not mount: Error: boom/);
+      expect(res.stderr).not.toMatch(/nothing was measured/);
+    });
+    test('mounted frames whose HTML is gone fail the run as not measured', () => {
+      const res = run([scr('001-RecipeBuilder-fs2-w360', '/nowhere/a.html'), scr('002-WorkoutSummary-fs2-w360', '/nowhere/b.html')]);
+      expect(res.status).toBe(1);
+      expect(res.stdout).toMatch(/NOT MEASURED 001-RecipeBuilder-fs2-w360: html file missing: \/nowhere\/a\.html/);
+      expect(res.stdout).toMatch(/2 not measured/);
+    });
   });
 });

@@ -20,7 +20,7 @@ const configWith = (value) => {
     if (saved === undefined) delete process.env.PAPER_RENDER_REDESIGN; else process.env.PAPER_RENDER_REDESIGN = saved;
   }
 };
-const redesignKeys = (cfg) => Object.keys(cfg.moduleNameMapper).filter((k) => /lib\/redesign/.test(k));
+const redesignKeys = (cfg) => Object.keys(cfg.moduleNameMapper).filter((k) => /redesign\$$/.test(k));
 
 describe('PAPER_RENDER_REDESIGN', () => {
   test('unset or anything but 1: nothing is mapped, the real flag decides', () => {
@@ -34,9 +34,25 @@ describe('PAPER_RENDER_REDESIGN', () => {
     const keys = redesignKeys(cfg);
     expect(keys).toHaveLength(1);
     const re = new RegExp(keys[0]);
-    for (const imp of ['../lib/redesign', '../../lib/redesign', './lib/redesign', '../../../src/lib/redesign']) expect(re.test(imp)).toBe(true);
+    for (const imp of ['../lib/redesign', '../../lib/redesign', './lib/redesign', '../../../src/lib/redesign', '../redesign']) expect(re.test(imp)).toBe(true);
     for (const imp of ['../lib/redesignTokens', '../lib/format', 'redesign', '../styles/theme']) expect(re.test(imp)).toBe(false);
     expect(cfg.moduleNameMapper[keys[0]]).toBe(path.join(__dirname, 'redesignOn.js'));
+  });
+
+  test('every import of the real flag anywhere in src is caught, from inside lib/ as well as outside it (LOC-816)', () => {
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+    const re = new RegExp(configWith('1') && require('./redesignOn.js').IMPORT_PATTERN);
+    const realFlag = path.join(ROOT, 'src/lib/redesign.js');
+    let seen = 0;
+    for (const f of walk(path.join(ROOT, 'src')).filter((n) => n.endsWith('.js') && !n.includes('__tests__'))) {
+      for (const m of fs.readFileSync(f, 'utf8').matchAll(/from '(\.{1,2}\/[^']*redesign)'/g)) {
+        seen += 1;
+        // It resolves to the real flag file, and the pattern catches it.
+        expect(path.resolve(path.dirname(f), m[1]) + '.js').toBe(realFlag);
+        expect(re.test(m[1])).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(8);
   });
 
   test('the stand-in is the flag on; the shipped flag in src is still off and is not touched by the harness', () => {

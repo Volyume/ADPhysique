@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Animated, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
 // Campaign item 14 (D25): react-native-keyboard-controller for the main
 // content scroll's inline notes fields (which previously had NO keyboard
@@ -202,6 +202,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // See buildLiveStyles' header comment (defined further down this
   // file, after the frozen `styles` block -- see the comment there for why).
   const t = useTheme();
+  // LOC-742 Step 11 (S2): with the flag on a figure and its unit are joined by a
+  // no-break space, so "58 min" cannot wrap inside a third-width tile and ran
+  // past the page at 360 wide, 2.0x text. From 1.5x text the three tiles stack
+  // one under another, each full width. Flag on only.
+  const { fontScale } = useWindowDimensions();
+  const stackStats = !!t.redesign && fontScale >= 1.5;
   const live = buildLiveStyles(t);
   const toast = useToast();
   // D229: the video row's videos, primer and sheet. The camera is opened with
@@ -1775,8 +1781,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         ) : null}
 
-        <View style={styles.statsGrid}>
-          <StatBox icon="barbell-outline" value={String(exerciseCount || 0)} label="Exercises" animateOrder={0} />
+        <View style={stackStats ? styles.statsGridStacked : styles.statsGrid}>
+          <StatBox icon="barbell-outline" value={String(exerciseCount || 0)} label="Exercises" animateOrder={0} stacked={stackStats} />
           <StatBox
             icon="layers-outline"
             value={String(displayWorkingSets)}
@@ -1786,8 +1792,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             // totals leave explosive lifts out and this tile does not.
             tooltip={'Every set you logged in this workout except warm-ups, however it felt. The weekly muscle totals leave out explosive lifts like swings.'}
             animateOrder={1}
+            stacked={stackStats}
           />
-          <StatBox icon="time-outline" value={`${durationMinutes || 0} min`} label="Duration" animateOrder={2} />
+          <StatBox icon="time-outline" value={`${durationMinutes || 0} min`} label="Duration" animateOrder={2} stacked={stackStats} />
         </View>
 
         {/* Communities revamp phase 3 (spec section 1, Q2; lead ruling,
@@ -2152,7 +2159,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 <View key={muscle} style={[styles.volumeRow, live.volumeRow, mi === musclesWorked.length - 1 && styles.volumeRowLast]}>
                   <View style={styles.volumeRowMain}>
                     <Text style={[styles.muscleName, live.muscleName]}>{MUSCLE_DISPLAY_NAMES[muscle] || muscle}</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: withAlpha(color, 0.133) }]}>
+                    <View style={[styles.statusBadge, t.redesign && styles.statusBadgeShrinks, { backgroundColor: withAlpha(color, 0.133) }]}>
                       <Text style={[styles.statusText, live.statusText, { color }]}>{judgement.label}</Text>
                     </View>
                   </View>
@@ -2594,7 +2601,7 @@ function RevealSection({ children }) {
 // (reduceMotion), so it is exported purely so the live-theme flip contract
 // can be pinned against a real mounted instance (see
 // cp10Stage3WorkoutShellsLiveTheme.test.js). No behaviour change.
-export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = false }) {
+export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = false, stacked = false }) {
   // CP-10 stage 3 (theming FINAL batch): live theme (src/hooks/useTheme.js).
   // See buildLiveStyles' header comment (defined further down this
   // file, after the frozen `styles` block -- see the comment there for why).
@@ -2669,7 +2676,7 @@ export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = 
   }
 
   return (
-    <Animated.View style={[styles.statBox, live.statBox, { opacity, transform: [{ translateY }] }]}>
+    <Animated.View style={[styles.statBox, live.statBox, stacked && styles.statBoxStacked, { opacity, transform: [{ translateY }] }]}>
       <Ionicons name={icon} size={20} color={t.colors.textSecondary} />
       {numeral(styles.statValue, live.statValue)}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
@@ -2768,6 +2775,7 @@ const styles = StyleSheet.create({
   verdictSub: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
   // The three remaining stats step down to one compact row under the hero.
   statsGrid: { flexDirection: 'row', gap: spacing.md },
+  statsGridStacked: { flexDirection: 'column', gap: spacing.md },
   // Compliance pass (remediation 2026-07-11, food design standard section 2 /
   // checklist 1): the three stat tiles are card-class surfaces, so radius.lg
   // (16, the one card radius), colors.surface, 1px border - matching Card.
@@ -2775,6 +2783,9 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg,
     padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.borderSubtle,
   },
+  // Stacked (flag on, 1.5x text and up): a column item must not use flex: 1,
+  // which gives it no height in a column that sizes to its content.
+  statBoxStacked: { flex: 0, alignSelf: 'stretch' },
   statValue: { ...type.num('h3'), color: colors.textPrimary },
   statLabel: { ...type.caption, color: colors.textSecondary },
   prRow: {
@@ -2847,6 +2858,10 @@ const styles = StyleSheet.create({
   },
   // R2 (lead ruling): a badge is a pill, per the standard's pill class.
   statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.full },
+  // LOC-742 Step 11 (S2): at the largest text size "Holds your size" was wider
+  // than the row and ran 34 px past the page. Flag on, the badge may shrink and
+  // the label wraps inside it.
+  statusBadgeShrinks: { flexShrink: 1 },
   statusText: { ...type.captionStrong },
   // D3 "tell the coach" zone: the session's inputs as one distinct card.
   coachZoneCard: {

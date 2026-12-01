@@ -115,7 +115,7 @@ once per variant (412, 360, and 360 with `PAPER_RENDER_FONT_SCALE=2`). The check
 `report-data.json` (`a11y.width`, `stageWidth.js`), so a second command run without the variable still measures at the
 width the frames were rendered at; a `PAPER_RENDER_WIDTH` that contradicts it stops the run (exit 2). `PAPER_RENDER_CLIP_ONLY=body-metrics,logger`
 limits it to frames whose label contains one of those. `PAPER_RENDER_CONCURRENCY` (default 2 here) sets the Chromium
-processes. `clipCheck.test.js` (beside the other harness tests, never in an `__tests__` folder) pins it on small pages with a known answer.
+processes. A frame with visible text but no run laid out (Chromium without `FONTCONFIG_FILE` has no font to lay text out with, see "Running Chromium without root") is reported `NOT MEASURED` and the run exits 1; it used to read "0 text runs, 0 hits" and exit 0 (LOC-816, QA). The same holds for the run: a screen that did not mount (the render stage records that and carries on), or whose HTML file is gone, is `NOT MEASURED` with the reason (exit 1), and a run that selects no frame at all, a misspelt `PAPER_RENDER_CLIP_ONLY` or an empty `report-data.json`, stops with the reason (exit 2) and never prints "0 frames, 0 hits" as a pass (LOC-816, review). `clipCheck.test.js` (beside the other harness tests, never in an `__tests__` folder) pins it on small pages with a known answer.
 
 ## Running Chromium without root (no system browser)
 
