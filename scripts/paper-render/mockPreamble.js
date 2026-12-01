@@ -238,6 +238,8 @@ jest.mock('expo-sensors', () => ({
   Pedometer: { isAvailableAsync: jest.fn(() => Promise.resolve(false)), watchStepCount: jest.fn(() => ({ remove: () => {} })) },
 }));
 
+// The redesigned Today listens for the network (useIsOffline); NetInfo needs its native module, which Jest does not have.
+jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => {}, fetch: async () => ({ isConnected: true }) } }));
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),

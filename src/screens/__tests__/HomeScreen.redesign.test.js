@@ -356,6 +356,11 @@ const algorithmsMod = require('../../lib/algorithms');
 const activationNudgeMod = require('../../lib/activationNudge');
 const reEntryCheckMod = require('../../lib/reEntryCheck');
 const coachDecisionMod = require('../../lib/coachDecision');
+// The real completed-decision predicate (the fixtures below stub it by default).
+const realIsCompletedCoachDecision = coachDecisionMod.isCompletedCoachDecision;
+const REVIEW_WEEK = Date.now() - 86400000;
+const coachOutput = (over = {}) => ({ weekStart: REVIEW_WEEK, adjustments: { calories: { applied: true, newKcal: 2350 } }, hasEnoughData: true, ...over });
+const checkinFor = (weekStart = REVIEW_WEEK) => ({ weekStart, energyScore: 3 });
 const plateauSurfacingMod = require('../../lib/plateauSurfacing');
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 
@@ -499,6 +504,7 @@ const mergeStyle = (s) => {
 /** Pressable hosts that are filled with the ink colour: the dark buttons on the page. */
 const darkButtons = (tree) => hosts(tree, (n) => n.props?.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.ink);
 const NOT_LOGGED = /Not logged today/;
+const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
 
 beforeEach(() => { mockRedesign = true; });
 
@@ -630,10 +636,12 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
       ...withPlan(),
       getAllWorkouts: async () => [completedWorkout('w1', 1)],
       getAllWeeklyCheckinsForUser: async () => CHECKED_IN,
-      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 2 * 86400000 }],
+      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 1000 }],
+      getLatestCoachOutput: async () => coachOutput(),
+      getLatestCheckin: async () => checkinFor(),
       ...db,
     },
-    lib: { resolveProgrammePosition: programmePosition(null) },
+    lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
   });
 
   test('nothing withheld: the weigh-in row says it is not logged and the weekly pane counts weigh-ins', async () => {
@@ -645,6 +653,14 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     expect(text).toMatch(NOT_LOGGED);
     expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0);
     expect(text).toMatch(/morning weigh-ins? this week/);
+    // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
+    expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
+    expect(text).toMatch(/Weigh-ins logged/);
+    // The coaching rows (D2): the latest review is a date, with no figure.
+    expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
+    expect(nodeText(byTestID(tree, 'today-latest-review')[0])).not.toMatch(/2350/); // the row is a date, never a figure
   });
 
   // Row 1 (the weigh-in readiness line) and row 2 (the weekly pane) in every state Home's own derivation
@@ -665,9 +681,131 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     expect(text).toContain('Morning weight'); // logging stays available
     expect(byLabel(tree, 'Log morning weight').length).toBeGreaterThan(0);
     expect(text).not.toMatch(NOT_LOGGED); // row 1: no prompt line
-    expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0); // row 2: the pane is still there, neutral
+    // Row 2: the weekly facts. No weigh-in count anywhere, no weigh-ins ring, no weekly pane rows; the date-only
+    // "Next check-in" and the date-only "Latest review" stay (CEO ruling D2), with no figure from the review.
+    expect(byTestID(tree, 'today-week-weighIns')).toHaveLength(0);
+    expect(text).not.toMatch(/Weigh-ins logged/);
+    expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
+    expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
     expect(text).not.toMatch(/morning weigh-ins? this week/);
+    expect(nodeText(byTestID(tree, 'today-latest-review')[0])).not.toMatch(/2350/); // a date only, no figure from the review
     expect(text).not.toMatch(/Morning weight \d/);
+  });
+});
+
+describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => {
+  const trainingFixture = (db = {}) => applyFixture({
+    db: {
+      ...withPlan(),
+      getAllWorkouts: async () => [completedWorkout('w1', 1)],
+      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 1000 }],
+      getLatestCoachOutput: async () => coachOutput(),
+      getLatestCheckin: async () => checkinFor(),
+      ...db,
+    },
+    lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
+  });
+  const foodRow = (tree) => byTestID(tree, 'today-log-food')[0];
+  const rowText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
+
+  test('B2: a "Log food" row with no figures shows in every state and opens the diary', async () => {
+    const cases = [
+      ['a training day', () => { useAppStore.setState(PRO_USER); trainingFixture(); }],
+      ['no plan', () => { useAppStore.setState(PRO_USER); applyFixture({ db: { getActivePlan: async () => null } }); }],
+      ['a workout in progress', () => { useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } }); trainingFixture(); }],
+      ['today\'s weight already logged (the weigh-in row is gone)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
+      ['an open ED flag', () => { useAppStore.setState(PRO_USER); trainingFixture({ getOpenEdPatternFlag: async () => true }); }],
+    ];
+    for (const [name, arrange] of cases) {
+      arrange();
+      const nav = makeNav();
+      const { tree, errors } = await mountHome({ navigation: nav });
+      expect({ name, errors }).toEqual({ name, errors: [] });
+      const row = foodRow(tree);
+      expect({ name, shown: !!row }).toEqual({ name, shown: true });
+      expect(rowText(row)).toBe('Nutrition|Log food'); // no figure, no remaining text
+      await TestRenderer.act(async () => { row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Log food')[0].props.onPress(); });
+      const calls = [...nav.navigate.mock.calls, ...nav.getParent().navigate.mock.calls];
+      expect({ name, opened: calls.some((c) => c[0] === 'DiaryTab') }).toEqual({ name, opened: true });
+      TestRenderer.act(() => { tree.unmount(); });
+      currentTree = null;
+      restoreFixture();
+    }
+  });
+
+  test('A1: the inline entry carries the frame look: last weight in the box, one "Save weight" action', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, weightKg: 82 } });
+    trainingFixture();
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const text = flattenText(tree);
+    expect(text).toContain("Log today's weight.");
+    expect(text).toContain("Last weigh-in. Change it to today's reading.");
+    expect(byLabel(tree, 'Save weight').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(1); // still only Start workout
+  });
+
+  test('A1: under an open flag the box opens empty and says so', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getOpenEdPatternFlag: async () => true });
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const text = flattenText(tree);
+    expect(text).toContain("Enter today's weight.");
+    expect(text).not.toContain('Last weigh-in');
+    const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
+    expect(field.props.value).toBe('');
+  });
+
+  test('C2: the sessions ring counts this week\'s completed sessions out of the programme week', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getRoutinesForPlan: async () => [ROUTINE] });
+    applyFixture({
+      db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
+      lib: { resolveProgrammePosition: async () => ({
+        nextSession: NEXT_SESSION,
+        sessions: [{ routineId: 'r1', state: 'completed' }, { routineId: 'r2', state: 'completed' }, { routineId: 'r3', state: 'outstanding' }, { routineId: 'r4', state: 'outstanding' }],
+        activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: false,
+      }) },
+    });
+    const { tree } = await mountHome({});
+    const stat = byTestID(tree, 'today-week-sessions')[0];
+    expect(stat.props.accessibilityLabel).toBe('Workouts done, 2 of 4');
+  });
+
+  test('D2: "Latest review" is only a COMPLETED decision (the Coach tab and the Today line agree)', async () => {
+    const cases = [
+      ['a baseline week (not enough data)', { out: coachOutput({ hasEnoughData: false }), checkin: checkinFor(), row: false }],
+      ['an output with no check-in for its week', { out: coachOutput(), checkin: null, row: false }],
+      ['a check-in for another week', { out: coachOutput(), checkin: checkinFor(REVIEW_WEEK - 7 * 86400000), row: false }],
+      ['a check-in with no energy score', { out: coachOutput(), checkin: { weekStart: REVIEW_WEEK, energyScore: null }, row: false }],
+      ['a completed decision', { out: coachOutput(), checkin: checkinFor(), row: true }],
+    ];
+    for (const [name, { out, checkin, row }] of cases) {
+      useAppStore.setState(PRO_USER);
+      trainingFixture({ getLatestCoachOutput: async () => out, getLatestCheckin: async () => checkin });
+      const { tree, errors } = await mountHome({});
+      expect({ name, errors }).toEqual({ name, errors: [] });
+      expect({ name, shown: byTestID(tree, 'today-latest-review').length > 0 }).toEqual({ name, shown: row });
+      if (row) {
+        // Title and date only: no figure and no coach text, though the output carries a calorie change.
+        expect(rowText(byTestID(tree, 'today-latest-review')[0])).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
+      }
+      TestRenderer.act(() => { tree.unmount(); });
+      currentTree = null;
+      restoreFixture();
+    }
+  });
+
+  test('D2: "Latest review" is a title and a date, "Next check-in" the countdown, and no Last workout row (E1)', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getAllWeeklyCheckinsForUser: async () => [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }] });
+    const { tree } = await mountHome({});
+    const review = rowText(byTestID(tree, 'today-latest-review')[0]);
+    expect(review).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|/);
+    expect(flattenText(tree)).not.toMatch(/Last workout|kg lifted/);
   });
 });
 
@@ -683,7 +821,7 @@ describe('Today, redesigned: a failed save (S11)', () => {
     await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
     const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
     await TestRenderer.act(async () => { field.props.onChangeText('82.5'); });
-    await TestRenderer.act(async () => { hosts(tree, (n) => n.props?.accessibilityLabel === 'Log morning weight' && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button').slice(-1)[0].props.onPress(); });
+    await TestRenderer.act(async () => { byLabel(tree, 'Save weight').filter((n) => typeof n.props.onPress === 'function')[0].props.onPress(); });
     await TestRenderer.act(async () => { await new Promise((r) => setImmediate(r)); });
     expect(mockToastShow).toHaveBeenCalledWith('Could not save your weight. Please try again.', { variant: 'error' });
     expect(mockToastShow).not.toHaveBeenCalledWith('Weight saved.', expect.anything());

@@ -22,7 +22,8 @@ import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
 import EvidencePanel from './EvidencePanel';
 import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
-import { TodayChip, TodayRow, TodayTextAction, DesignText } from './TodayDesign';
+import { TodayChip, TodayRow, TodayTextAction, TodayPanel, DesignText } from './TodayDesign';
+import { TodayWeekStats, TodayCoaching } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
 import { sessionDisplayName } from '../../lib/blockProgression';
 import { weekCompleteLine } from '../../lib/planDisplay';
@@ -33,6 +34,8 @@ import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { openCoachingSetup } from '../../hooks/useCoachingSetUp';
 import { snoozeCoachingCard } from '../../lib/coachingSetup';
+import { localWeekStartMs } from '../../lib/dayKey';
+import { formatDate } from '../../lib/displayFormat';
 
 export default function TodayRedesign({ v }) {
   const {
@@ -92,6 +95,8 @@ export default function TodayRedesign({ v }) {
     dismissPlateauBanner,
     todayLineItem,
     weekCompleteChipLine,
+    latestCoachOutput,
+    latestCoachDecisionComplete,
   } = v;
   const sessionName = displayWorkout
     ? (sessionDisplayName(
@@ -250,8 +255,23 @@ export default function TodayRedesign({ v }) {
       openWeightSignal={route?.params?.openWeightLog ?? null}
       onOpenTrend={() => navigateCrossTab(navigation, 'ProfileTab', 'You', { focusWeightTrend: true })}
       everLogged={hasEverLoggedWeight}
+      asRows
     />
   ) : null;
+  // The grey panel: the weigh-in row (above) and the "Log food" row (CEO
+  // ruling B2 on LOC-825): no figures, shown in every state, opening the diary.
+  const foodRow = !initialLoading ? (
+    <TodayRow
+      first={!weighIn}
+      inPanel
+      chevron={false}
+      testID="today-log-food"
+      leadingIcon="restaurant-outline"
+      label="Nutrition"
+      trailing={<TodayTextAction label="Log food" onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'DiaryTab', 'Diary'); }} />}
+    />
+  ) : null;
+  const panel = weighIn || foodRow ? <TodayPanel testID="today-panel">{weighIn}{foodRow}</TodayPanel> : null;
 
   // The one offer under the main card (resolveOfferSlot's choice), each a plain row.
   let offer = null;
@@ -297,8 +317,44 @@ export default function TodayRedesign({ v }) {
   const quietOffer = coachingSetupCardShown && coachingCardModeState === 'compact' ? (
     <CoachingSetupCard surface="home" mode="compact" onPress={() => openCoachingSetup(navigation)} />
   ) : null;
-  const evidence = user?.id && coachingSetUp && evidencePanelItem ? (
-    <EvidencePanel panel={evidencePanelItem} onPress={openFirstReviewSurface} testID="evidence-panel" />
+  // The weekly facts, gated as the legacy pane is (a signed-in person with
+  // coaching set up) and withheld as Home's own derivation says: calm mode, an
+  // open flag, a failed read, a positive screening score, or no facts yet all
+  // read `edFlagOpen !== false`, so the weigh-ins ring needs a clear "false".
+  const weeklyShown = !!user?.id && coachingSetUp;
+  const weighInsAllowed = weeklyShown && firstReviewFacts != null && firstReviewFacts.edFlagOpen === false;
+  const DAY_MS = 86400000;
+  const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
+  const daysIntoWeek = Math.min(7, Math.max(1, Math.round((todayMidnight.getTime() - localWeekStartMs()) / DAY_MS) + 1));
+  const weekSessions = (programmePosition?.sessions ?? []);
+  const week = !initialLoading && (weeklyShown || weekSessions.length > 0) ? (
+    <TodayWeekStats
+      sessions={weekSessions.length > 0 ? { done: weekSessions.filter((x) => x?.state === 'completed').length, of: weekSessions.length } : null}
+      weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
+      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'You'); }}
+    />
+  ) : null;
+  // Coaching rows (CEO ruling D2): "Latest review" is its title and a date and
+  // nothing else in every state (no figure, no coach text); "Next check-in" is
+  // the pane's own countdown, a date-only line the neutral variant also keeps.
+  // Only a COMPLETED decision is a review (PM-06 / D96, the founder's baseline-week
+  // rule): the same predicate the Today line, the Coach tab and the review screen
+  // read, so a baseline week or a held output with no check-in is never advertised.
+  const latestReview = weeklyShown && latestCoachDecisionComplete && latestCoachOutput?.weekStart
+    ? {
+      date: formatDate(new Date(latestCoachOutput.weekStart)),
+      onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); },
+    }
+    : null;
+  const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
+    ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface }
+    : null;
+  const coaching = !initialLoading ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} /> : null;
+  // The pane keeps its rows; its countdown now lives in "Next check-in", so a
+  // neutral pane (the countdown alone) has nothing left to draw.
+  const paneHasRows = !!evidencePanelItem && (evidencePanelItem.rows.length > 0 || !!evidencePanelItem.title);
+  const evidence = weeklyShown && paneHasRows ? (
+    <EvidencePanel panel={{ ...evidencePanelItem, countdown: null }} onPress={openFirstReviewSurface} testID="evidence-panel" />
   ) : null;
   const community = !initialLoading && communityRowVisible ? (
     <HomeCommunityTodayRow
@@ -337,9 +393,11 @@ export default function TodayRedesign({ v }) {
       loading={initialLoading}
       line={todayLineItem}
       hero={hero}
-      weighIn={weighIn}
+      weighIn={panel}
       offer={offer}
       quietOffer={quietOffer}
+      week={week}
+      coaching={coaching}
       evidence={evidence}
       community={community}
       plateau={plateau}

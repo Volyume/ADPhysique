@@ -362,7 +362,7 @@ describe('offers and Community are plain rows, never a second dark button', () =
 describe('source guards', () => {
   const NEW_FILES = [
     'components/home/TodayDesign.js', 'components/home/TodayHeaderParts.js', 'components/home/TodayHero.js',
-    'components/home/TodayRedesign.js', 'components/home/TodayRedesignBody.js', 'hooks/useIsOffline.js', 'lib/community/unseenCount.js',
+    'components/home/TodayRedesign.js', 'components/home/TodayRedesignBody.js', 'components/home/TodayWeek.js', 'hooks/useIsOffline.js', 'lib/community/unseenCount.js',
   ];
   const code = (src) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 

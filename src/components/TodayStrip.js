@@ -72,6 +72,10 @@ export default function TodayStrip({
   // true so a not-yet-loaded caller never flashes the tutorial line to an
   // established user for a frame.
   everLogged = true,
+  // LOC-742 Step 4: on the redesigned Today the rows sit in a grey panel the
+  // screen owns (the Nutrition row shares it), so the strip draws its rows
+  // without its own panel.
+  asRows = false,
 }) {
   // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
   // as batch 1. `styles` stays frozen; `live` carries the colour-bearing
@@ -210,7 +214,7 @@ export default function TodayStrip({
           </View>
         )}
         <Button
-          title="Log"
+          title={t.redesign ? 'Save weight' : 'Log'}
           size="sm"
           // LOC-742 Step 4: Start workout is the only dark button on Today, so
           // the entry's Log button is the outlined one while the redesign is on.
@@ -220,7 +224,7 @@ export default function TodayStrip({
           textStyle={[styles.logBtnText, live.logBtnText]}
           onPress={submitWeight}
           disabled={!hasDraft || savingWeight}
-          accessibilityLabel="Log morning weight"
+          accessibilityLabel={t.redesign ? 'Save weight' : 'Log morning weight'}
           accessibilityState={{ disabled: !hasDraft || savingWeight }}
         />
       </View>
@@ -320,21 +324,31 @@ export default function TodayStrip({
     // Under Home's own withhold (`withholdFigures`: calm mode, an open flag, a
     // positive screening score or a failed read) the row carries no
     // "not logged" prompt line (S15, the silent weigh-in line).
+    const Wrap = asRows ? View : TodayPanel;
+    const wrapProps = { testID: 'today-weigh-in' };
     if (editing) {
+      // The approved weigh-in look (the frame's "Morning weight" box): the
+      // title, one plain line, the entry with the last weight in it (empty
+      // when Home withholds it), and one "Save weight" action.
+      const carriesLast = todayWeight == null && prefillLastWeight && lastWeightKg;
       return (
-        <TodayPanel testID="today-weigh-in">
+        <Wrap {...wrapProps}>
           <View style={styles.designEdit}>
             <DesignText role="label">Morning weight</DesignText>
+            <DesignText role="sub" muted>Log today's weight.</DesignText>
             {renderWeightInputRow()}
+            {todayWeight == null ? (
+              <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
+            ) : null}
           </View>
-        </TodayPanel>
+        </Wrap>
       );
     }
     if (todayWeight != null) {
       const hasTrendDoor = typeof onOpenTrend === 'function';
       const shown = formatBodyWeightShort(todayWeight, bwu);
       return (
-        <TodayPanel testID="today-weigh-in">
+        <Wrap {...wrapProps}>
           <TodayRow
             first
             inPanel
@@ -346,13 +360,13 @@ export default function TodayStrip({
               ? `Weight ${shown} logged today. Tap to see your trend.`
               : `Weight ${shown} logged today. Tap to edit.`}
           />
-        </TodayPanel>
+        </Wrap>
       );
     }
     let detail;
     if (!withholdFigures) detail = everLogged ? 'Not logged today' : 'Not logged today. Before breakfast, after the bathroom, so each reading is comparable.';
     return (
-      <TodayPanel testID="today-weigh-in">
+      <Wrap {...wrapProps}>
         <TodayRow
           first
           inPanel
@@ -362,7 +376,7 @@ export default function TodayStrip({
           detail={detail}
           trailing={<TodayTextAction label="Log weight" onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel="Log morning weight" />}
         />
-      </TodayPanel>
+      </Wrap>
     );
   }
 

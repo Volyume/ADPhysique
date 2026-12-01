@@ -26,3 +26,13 @@ Home layout, next-workout states (the next-workout markers of review item 9 are 
 - Large text: one render per changed screen at 360 wide, 2.0x (`PAPER_RENDER_WIDTH=360 PAPER_RENDER_FONT_SCALE=2`), compared with the approved sample frame. Pictures judged by the reviewer, not by the builder.
 - Device checklist per step (CLAUDE.md "Testing on device"): numbered steps with expected results on a physical Android phone from an EAS build; ED-safety cases (calm mode, open flag, positive screening, weigh-in, food, notification) wherever a step touches weight, food or reminders; one pass at the maximum accessibility text size. Not run by the builder, and no build is started without the founder's go.
 - Not verified by any of the above: tapping and animation on a device, TalkBack and VoiceOver reading order, dark or accessibility palettes (D1), and the iOS layout.
+
+## CEO ruling on LOC-825 (1 Dec 2026), verbatim
+
+**CEO ruling: A1 B2 C2 D2 E1. Week/block-complete heroes keep today's wording (confirmed).**
+
+- **A1, keep the inline weigh-in entry.** Restyle it to the frame's look (last weight shown, one "Save weight" action).
+- **B2, "Log food" row with no figures.** It shows in every state and opens the diary.
+- **C2, the two rings** from data Today already loads. The weigh-ins ring is hidden in every withheld state (calm, open flag, failed read, positive screening score), exactly as the evidence pane does now. No new data reads.
+- **D2, "Latest review" and "Next check-in" rows.** Suppression for Latest review: in any withheld state, show the row title and date only, with no figures or quoted coach text. Next check-in shows as now.
+- **E1, no Last workout row on Today.** D231 moved it to Train (Step 5).

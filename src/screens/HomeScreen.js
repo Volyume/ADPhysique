@@ -2387,6 +2387,8 @@ export default function HomeScreen({ navigation, route }) {
     <TodayRedesign
       v={{
         weekCompleteChipLine: WEEK_COMPLETE_CHIP_LINE,
+        latestCoachOutput,
+        latestCoachDecisionComplete,
         navigation,
         route,
         displayWorkout,

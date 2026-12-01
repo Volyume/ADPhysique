@@ -19,11 +19,11 @@ import { formatDate } from '../../lib/displayFormat';
 
 /**
  * @param {{ navigation: any, loading: boolean, line: any, hero: any, weighIn: any,
- *   offer: any, quietOffer: any, evidence: any, community: any, plateau: any,
+ *   offer: any, quietOffer: any, week: any, coaching: any, evidence: any, community: any, plateau: any,
  *   now?: Date }} props
  */
 export default function TodayRedesignBody({
-  navigation, loading, line, hero, weighIn, offer, quietOffer, evidence, community, plateau, now,
+  navigation, loading, line, hero, weighIn, offer, quietOffer, week, coaching, evidence, community, plateau, now,
 }) {
   return (
     <View testID="today-redesign">
@@ -44,6 +44,8 @@ export default function TodayRedesignBody({
       {weighIn ? <View style={styles.gap}>{weighIn}</View> : null}
       {offer ? <View style={styles.gap}>{offer}</View> : null}
       {quietOffer ? <View style={styles.gap}>{quietOffer}</View> : null}
+      {week ? <View style={styles.gapLg}>{week}</View> : null}
+      {coaching ? <View style={styles.gapLg}>{coaching}</View> : null}
       {evidence ? <View style={styles.gap}>{evidence}</View> : null}
       {community ? <View style={styles.gap}>{community}</View> : null}
       {plateau ? <View style={styles.gap}>{plateau}</View> : null}
@@ -55,5 +57,6 @@ const styles = StyleSheet.create({
   top: { marginTop: 4 },
   afterLine: { marginTop: 14 },
   gap: { marginTop: 14 },
+  gapLg: { marginTop: 22 },
   skeleton: { gap: 12, marginTop: 14 },
 });
