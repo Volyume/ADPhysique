@@ -20,7 +20,9 @@ import Card from '../components/Card';
 import BackHeader from '../components/BackHeader';
 import EmptyState from '../components/EmptyState';
 import SectionLabel from '../components/SectionLabel';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateCrossTab, navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { NavRow, NavGroup } from '../components/NavRow';
+import { reviewWeekRange, reviewDecisionLabel } from '../lib/coachHomeCopy';
 // D219 (design 5.3, lane A5): the check-in review reads the ONE judgement every
 // surface that judges a muscle's weekly sets reads (volumeJudgement.js: the
 // role-aware band function, the muscle's role from the active plan's facts),
@@ -56,7 +58,7 @@ function standsOut(judgement) {
 
 // Build progressive overload wins by comparing this week's sets to prior sets
 // for the same exercise. Returns array of { exerciseName, detail } strings.
-function detectProgressionWins(thisWeekSets, allSets, exerciseMap) {
+function detectProgressionWins(thisWeekSets, allSets, exerciseMap, weekStartMs, weekWord = 'this week') {
   const wins = [];
   const seenExercises = new Set();
 
@@ -70,7 +72,10 @@ function detectProgressionWins(thisWeekSets, allSets, exerciseMap) {
     thisWeekByExercise[exId].push(s);
   }
 
-  const thisWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 }).getTime();
+  // The reviewed week's own Monday (LOC-858): "prior" means before THAT week,
+  // not before the current one, so a completed week is judged against what
+  // came before it.
+  const thisWeekStart = weekStartMs;
 
   for (const [exId, sets] of Object.entries(thisWeekByExercise)) {
     if (seenExercises.has(exId)) continue;
@@ -94,9 +99,9 @@ function detectProgressionWins(thisWeekSets, allSets, exerciseMap) {
     const priorMaxReps = Math.max(...priorSets.map(s => s.actualReps || s.actual_reps || 0));
 
     if (thisMaxWeight > priorMaxWeight && thisMaxWeight > 0) {
-      wins.push({ exerciseName: ex.name, detail: `heavier weight this week` });
+      wins.push({ exerciseName: ex.name, detail: `heavier weight ${weekWord}` });
     } else if (thisMaxReps > priorMaxReps && thisMaxReps > 0) {
-      wins.push({ exerciseName: ex.name, detail: `more reps this week` });
+      wins.push({ exerciseName: ex.name, detail: `more reps ${weekWord}` });
     }
 
     if (wins.length >= 3) break;
@@ -176,8 +181,16 @@ function InsightRow({ icon, iconColor, text, subtext }) {
 
 // --- Main screen --------------------------------------------------------------
 
-export default function CoachReviewScreen() {
+export default function CoachReviewScreen({ route }) {
   const navigation = useNavigation();
+  // LOC-858: the week this review covers. The Coach home's "View coaching
+  // review" button passes the Monday of the decision it advertises, so a
+  // completed week (23 to 29 Nov) opens as itself, never as the current
+  // incomplete week. No param (Recovery's "Weekly volume review") reads the
+  // current week, as before. The param is only ever passed by a caller that
+  // holds a completed decision, which is why the decision row below keys off it.
+  const requestedWeekStart = Number(route?.params?.weekStart);
+  const hasRequestedWeek = Number.isFinite(requestedWeekStart) && requestedWeekStart > 0;
   // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
   // See buildLiveStyles' header comment (defined below the frozen `styles`
   // block) for why.
@@ -212,7 +225,7 @@ export default function CoachReviewScreen() {
   useEffect(() => {
     loadData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, requestedWeekStart]);
 
   async function loadData() {
     _planRoles = await getPlanRoles(user?.id);
@@ -232,9 +245,9 @@ export default function CoachReviewScreen() {
 
     try {
       setLoadError(false);
-      const now = new Date();
-      const weekStart = startOfWeek(now, { weekStartsOn: 1 });
-      const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+      const reviewedDay = hasRequestedWeek ? new Date(requestedWeekStart) : new Date();
+      const weekStart = startOfWeek(reviewedDay, { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(reviewedDay, { weekStartsOn: 1 });
       setWeekRange({ start: weekStart, end: weekEnd });
 
       const weekStartMs = weekStart.getTime();
@@ -282,7 +295,7 @@ export default function CoachReviewScreen() {
       // name, by the id the sets carry, from a plain { [id]: row } map: the
       // lookup's own id map (every row incl. soft-deleted, retired ids aliased
       // to their survivor). A lookup that resolved nothing reads as an empty map.
-      const wins = detectProgressionWins(thisWeekSets, allSets, lookup ? Object.fromEntries(lookup.byId) : {});
+      const wins = detectProgressionWins(thisWeekSets, allSets, lookup ? Object.fromEntries(lookup.byId) : {}, weekStartMs, weekStartMs >= startOfWeek(new Date(), { weekStartsOn: 1 }).getTime() ? 'this week' : 'that week');
       setProgressionWins(wins);
 
 
@@ -352,14 +365,22 @@ export default function CoachReviewScreen() {
   // screen contradict the structural block state on the same day. Reads the
   // same getCurrentMesocycleWeek fact Home reads, not a re-derivation.
   const inScheduledRecovery = !!currentMesoWeek?.isDeload || !!currentMesoWeek?.awaitingDecision;
+  // LOC-858: a completed week's review is about that week. The fatigue line is
+  // a statement about how the last four weeks look NOW (its rolling lighter-week
+  // scan reads today), so it belongs to the current week's review only.
+  const isCurrentWeek = !weekRange.start
+    || weekRange.start.getTime() >= startOfWeek(new Date(), { weekStartsOn: 1 }).getTime();
   const deloadSuggestionEligible = !!deloadResult?.deload && !inScheduledRecovery;
+  const showDeloadSuggestion = deloadSuggestionEligible && isCurrentWeek;
+  // A completed week's review says "that week", never "this week" (LOC-858).
+  const weekWord = isCurrentWeek ? 'this week' : 'that week';
 
   // Joint discomfort flag from recent workouts
   const jointFlag = weeklyWorkouts.some(w => (w.jointDiscomfort || 0) >= 2);
 
   const dateLabel =
     weekRange.start && weekRange.end
-      ? `${format(weekRange.start, 'd MMM')} - ${format(weekRange.end, 'd MMM yyyy')}`
+      ? `${reviewWeekRange(weekRange.start.getTime())} ${format(weekRange.end, 'yyyy')}`
       : '';
 
   function retryLoad() {
@@ -418,10 +439,12 @@ export default function CoachReviewScreen() {
         {!hasData && (
           <EmptyState
             icon="barbell-outline"
-            title="No sessions logged this week"
-            text="Complete a session from Train and this review will show you the pattern."
-            actionLabel="Start a workout"
-            onAction={() => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
+            title={`No sessions logged ${weekWord}`}
+            text={isCurrentWeek
+              ? 'Complete a session from Train and this review will show you the pattern.'
+              : 'Nothing was logged in that week, so there is no pattern to show. The coaching decision below still covers it.'}
+            actionLabel={isCurrentWeek ? 'Start a workout' : undefined}
+            onAction={isCurrentWeek ? () => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout') : undefined}
             compact
           />
         )}
@@ -430,7 +453,7 @@ export default function CoachReviewScreen() {
           <>
             {/* -- Sessions this week -- */}
             <Card>
-              <Text style={[styles.cardTitle, live.cardTitle]}>Sessions this week</Text>
+              <Text style={[styles.cardTitle, live.cardTitle]}>{`Sessions ${weekWord}`}</Text>
               {/* Review item 64: on the redesigned path every cell is as wide as its own
                   content and the row wraps whole cells, so three sit across where they fit
                   and "Triceps most trained" drops whole to the next row at large text. */}
@@ -459,7 +482,7 @@ export default function CoachReviewScreen() {
             {/* -- Volume status -- */}
             {trainedMuscles.length > 0 && (
               <View style={styles.section}>
-                <SectionHeading title="Volume this week" />
+                <SectionHeading title={`Volume ${weekWord}`} />
                 <Text style={[styles.sectionSubtext, live.sectionSubtext]}>
                   How much training each muscle group received, and whether it falls within a helpful range for growth.
                 </Text>
@@ -524,10 +547,10 @@ export default function CoachReviewScreen() {
             {/* -- What to watch -- */}
             <View style={styles.section}>
               <SectionHeading title="What stood out" />
-              {watchMuscles.length === 0 && !deloadSuggestionEligible && !jointFlag ? (
+              {watchMuscles.length === 0 && !showDeloadSuggestion && !jointFlag ? (
                 <Card>
                   <Text style={[styles.emptySubText, live.emptySubText]}>
-                    Nothing to flag this week, your training is looking nicely balanced.
+                    {`Nothing to flag ${weekWord}, your training is looking nicely balanced.`}
                   </Text>
                 </Card>
               ) : (
@@ -545,7 +568,7 @@ export default function CoachReviewScreen() {
                     );
                   })}
 
-                  {deloadSuggestionEligible && (
+                  {showDeloadSuggestion && (
                     <InsightRow
                       icon="battery-half-outline"
                       iconColor={t.colors.warning}
@@ -558,7 +581,7 @@ export default function CoachReviewScreen() {
                     <InsightRow
                       icon="medkit-outline"
                       iconColor={t.colors.error}
-                      text="Joint discomfort noted during sessions this week"
+                      text={`Joint discomfort noted during sessions ${weekWord}`}
                       subtext="If a movement hurts, swap it for a pain-free one, or add the pain under Injuries & limitations so your plan works around it."
                     />
                   )}
@@ -576,6 +599,23 @@ export default function CoachReviewScreen() {
                 weekly check-in carry any change. */}
           </>
         )}
+
+        {/* LOC-858: the way on to the coaching decision, as the approved review
+            frame ends (src/preview/b/coach/Review.js, tag loc742-samples). It
+            is drawn for the week the screen was opened for, with or without
+            sessions, and opens that week's CoachOutput. CoachOutput is
+            registered in the Coach stack only, and this screen is also reached
+            from Recovery (Progress stack): opened in place from the Coach stack
+            (Back returns to this review), through the tab from anywhere else. */}
+        {hasRequestedWeek ? (
+          <NavGroup>
+            <NavRow
+              icon="git-branch-outline"
+              label={reviewDecisionLabel(isCurrentWeek)}
+              onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: weekRange.start ? weekRange.start.getTime() : requestedWeekStart })}
+            />
+          </NavGroup>
+        ) : null}
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
