@@ -379,7 +379,11 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: fontSize.md,
     lineHeight: 22,
-    width: 12,
+    // A column as wide as the glyph, never narrower: at the phone's largest
+    // text size the dash outgrows a fixed 12 and ran 3 px past its box
+    // (clip check, LOC-742 Step 10). 12 stays the floor at normal size.
+    minWidth: 12,
+    flexShrink: 0,
   },
   bulletText: {
     ...type.bodySm,

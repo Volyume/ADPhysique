@@ -1,6 +1,6 @@
 import { useRef, useEffect, useMemo, useState } from 'react';
 import {
-  View, StyleSheet, Animated, Easing, Image, TouchableOpacity, useWindowDimensions,
+  View, StyleSheet, Animated, Easing, Image, TouchableOpacity, ScrollView, useWindowDimensions,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { VolyumeMark } from '../components/BrandMark';
 import Button from '../components/Button';
 import useAppStore from '../store/useAppStore';
 import { touchTarget } from '../styles/layout';
+import { designRole } from '../styles/designRole';
 import AuthSheet from '../components/auth/AuthSheet';
 
 // The product, as captured for the store listing (marketing/hq/assets/
@@ -22,6 +23,19 @@ const SHOTS = {
   nutrition: require('../../assets/welcome/nutrition.jpg'),
 };
 const SHOT_ASPECT = 709 / 1388; // width / height of the captures
+
+// The first screen's words, written once and read by both layouts (the old one
+// and the redesign), so a wording change cannot reach one and miss the other.
+// The three facts are owner-approved copy (D145; item 30 for the coach line).
+const FIRST_SCREEN = {
+  headline: 'Everything you need to build your physique.',
+  support: 'Training, nutrition, progress and coaching, connected in one app.',
+  facts: [
+    'Completely free · No ads',
+    'Your progress photos and workout videos stay on this phone.',
+    "Your coach isn't an AI chatbot. It follows fixed rules.",
+  ],
+};
 
 // First launch. Founder spec 2026-09-04 (D145): premium, dark, product-led.
 // A small brand mark, one benefit headline, one support line, then the
@@ -81,6 +95,52 @@ export default function WelcomeScreen({ navigation, route }) {
     if (route?.params?.sheet && navigation?.canGoBack?.()) navigation.goBack();
   }
 
+  if (t.redesign) {
+    // LOC-742 Step 10 (approved Welcome frame): no hero. The store captures are
+    // of the retired dark design (amber, coloured macro bars), and the design is
+    // light only (D1), so the first screen shows the wordmark once, the headline,
+    // the support line, the three facts and "Get started". The text sign-in
+    // stays: it is how someone with an account gets in.
+    const headline_ = designRole('subject', t.colors.textPrimary);
+    const body_ = designRole('body', t.colors.textMuted);
+    return (
+      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={[styles.designPage, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
+          <VolyumeMark size={24} style={styles.designMark} />
+          <Text accessibilityRole="header" maxFontSizeMultiplier={headline_.maxFontSizeMultiplier} style={[headline_.style, styles.designHeadline]}>
+            {FIRST_SCREEN.headline}
+          </Text>
+          <Text maxFontSizeMultiplier={body_.maxFontSizeMultiplier} style={body_.style}>
+            {FIRST_SCREEN.support}
+          </Text>
+          <View style={styles.designFacts}>
+            {FIRST_SCREEN.facts.map((fact) => (
+              <Text key={fact} maxFontSizeMultiplier={body_.maxFontSizeMultiplier} style={body_.style}>{fact}</Text>
+            ))}
+          </View>
+          <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Already have an account? Sign in"
+            style={styles.signInLink}
+            onPress={() => setSheet('signin')}
+          >
+            <Text style={[styles.signInText, live.signInText]}>
+              Already have an account?
+              <Text style={[styles.signInAction, live.signInAction]}> Sign in</Text>
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+        <AuthSheet
+          visible={sheet != null}
+          initialMode={sheet ?? 'signup'}
+          onClose={closeSheet}
+          navigation={navigation}
+        />
+      </SafeAreaView>
+    );
+  }
+
   // Composition: the main capture centred, two behind it at a smaller scale,
   // a little lower and turned a few degrees, so the three read as depth
   // rather than a row. The captures run past the hero's bottom edge and
@@ -102,10 +162,10 @@ export default function WelcomeScreen({ navigation, route }) {
         <View style={styles.words} onLayout={(e) => setWordsH(Math.round(e.nativeEvent.layout.height))}>
           <VolyumeMark size={24} />
           <Text style={[styles.headline, live.headline]} accessibilityRole="header">
-            Everything you need to build your physique.
+            {FIRST_SCREEN.headline}
           </Text>
           <Text style={[styles.support, live.support]}>
-            Training, nutrition, progress and coaching, connected in one app.
+            {FIRST_SCREEN.support}
           </Text>
         </View>
 
@@ -143,9 +203,9 @@ export default function WelcomeScreen({ navigation, route }) {
         <View style={styles.spacer} />
 
         <View style={styles.actions} onLayout={(e) => setActionsH(Math.round(e.nativeEvent.layout.height))}>
-          <Text style={[styles.free, live.free]}>Completely free · No ads</Text>
-          <Text style={[styles.free, live.free]}>Your progress photos and workout videos stay on this phone.</Text>
-          <Text style={[styles.free, live.free]}>Your coach isn't an AI chatbot. It follows fixed rules.</Text>
+          {FIRST_SCREEN.facts.map((fact) => (
+            <Text key={fact} style={[styles.free, live.free]}>{fact}</Text>
+          ))}
           <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
           <TouchableOpacity
             accessibilityRole="button"
@@ -173,6 +233,11 @@ export default function WelcomeScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   page: { flex: 1, paddingHorizontal: spacing.xl },
+
+  designPage: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md },
+  designMark: { alignSelf: 'flex-start' },
+  designHeadline: { marginTop: spacing.lg },
+  designFacts: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.lg },
 
   words: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.lg },
   // The display face at the h2 size: strong without a 32px line that
