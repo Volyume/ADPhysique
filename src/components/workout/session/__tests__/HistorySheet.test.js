@@ -31,7 +31,11 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 
 import HistorySheet from '../HistorySheet';
 
-const TIMES = '×';
+// The one lockup (format.js): thin spaces round the ×, and a no-break space
+// between a weight and its unit. hostText (below) reads that no-break space as
+// a plain one, so NBSP here is the plain space the text is compared in.
+const TIMES = '\u2009\u00D7\u2009';
+const NBSP = ' ';
 
 // With the redesign on, a figure and its unit are joined by U+00A0 ("80 kg"
 // is "80\u00a0kg"). These tests pin the figures, so the text is read with
@@ -145,7 +149,7 @@ describe('HistorySheet, History', () => {
 
   test('sets read "72.5 × 8" as chips', () => {
     const text = allText(render());
-    expect(text).toEqual(expect.arrayContaining([`72.5 ${TIMES} 8`, `75 ${TIMES} 6`, `70 ${TIMES} 10`]));
+    expect(text).toEqual(expect.arrayContaining([`72.5${TIMES}8`, `75${TIMES}6`, `70${TIMES}10`]));
   });
 
   test('the best set of a session wears an ink ring (no longer amber); the others do not', () => {
@@ -194,13 +198,13 @@ describe('HistorySheet, Records', () => {
     const tree = records();
     const text = allText(tree);
     expect(text).toEqual(expect.arrayContaining([
-      'Heaviest set', `80 kg ${TIMES} 5`, '2 Mar',
-      'Most reps at this weight', `72.5 kg ${TIMES} 10`, '14 Apr',
-      'Best estimated max', '93.4 kg',
-      'Best session volume', '4,120 kg', '9 May',
+      'Heaviest set', `80${NBSP}kg${TIMES}5`, '2 Mar',
+      'Most reps at this weight', `72.5${NBSP}kg${TIMES}10`, '14 Apr',
+      'Best estimated max', `93.4${NBSP}kg`,
+      'Best session volume', `4,120${NBSP}kg`, '9 May',
     ]));
     expect(flat(textNode(records(), 'Heaviest set'))).toMatchObject({ ...type.label, color: colors.textSecondary });
-    expect(flat(textNode(records(), '4,120 kg'))).toMatchObject({ ...type.num('bodyStrong'), color: colors.textPrimary });
+    expect(flat(textNode(records(), `4,120${NBSP}kg`))).toMatchObject({ ...type.num('bodyStrong'), color: colors.textPrimary });
     expect(flat(textNode(records(), '9 May'))).toMatchObject({ ...type.caption, color: colors.textMuted });
   });
 
@@ -213,8 +217,8 @@ describe('HistorySheet, Records', () => {
     expect(recent.props.accessibilityState.checked).toBe(false);
     press(tree, 'volyume-records-period-threeMonths');
     const text = allText(tree);
-    expect(text).toContain(`75 kg ${TIMES} 6`);
-    expect(text).not.toContain(`80 kg ${TIMES} 5`);
+    expect(text).toContain(`75${NBSP}kg${TIMES}6`);
+    expect(text).not.toContain(`80${NBSP}kg${TIMES}5`);
     expect(byTestId(tree, 'volyume-records-period-threeMonths').props.accessibilityState.checked).toBe(true);
   });
 

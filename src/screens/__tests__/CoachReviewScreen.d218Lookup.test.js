@@ -145,7 +145,7 @@ describe('D218 (F-3): the Training review credits every logged set through the u
 
   test('the progression win on a soft-deleted custom exercise is named', async () => {
     const t = texts(await mount());
-    expect(t).toContain('Zottman Curl X - heavier weight this week');
+    expect(t).toContain('Zottman Curl X · heavier weight this week');
   });
 
   test('the "total sets" tile still counts every non-warm-up set of the week (5), unchanged', async () => {

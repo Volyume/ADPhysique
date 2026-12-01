@@ -37,7 +37,7 @@ import useTheme from '../hooks/useTheme';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
-import { spacing, radius } from '../styles/theme';
+import { spacing, radius, fontScaleCaps } from '../styles/theme';
 import { logError } from '../lib/errorLog';
 import {
   myChallenges, challengeScore, challengeBoard, setChallengeTarget, withdrawFromChallenge,
@@ -216,7 +216,7 @@ export default function ChallengeScreen({ navigation, route }) {
           </Text>
           <Text style={[t.type.bodySm, secondary]}>{daysLeftLine(c)}</Text>
           <View style={styles.scoreRow}>
-            <Text style={[t.type.num('h1'), { color: t.colors.textPrimary }]}>{total}</Text>
+            <Text style={[t.type.numHero, { color: t.colors.textPrimary }]} maxFontSizeMultiplier={fontScaleCaps.numeral}>{total}</Text>
             <Text style={[t.type.label, secondary]}>{closed ? 'final score, out of 100' : 'out of 100'}</Text>
           </View>
           <View style={[styles.track, { backgroundColor: t.colors.surface2 }]}>
@@ -272,6 +272,7 @@ export default function ChallengeScreen({ navigation, route }) {
                     user_id: `${i}`, display_name: r.name, isYou: !!r.me, caption: r.me ? 'You' : null,
                   }}
                   metric={String(Number(r.score) || 0)}
+                  metricRole="score"
                   rank={i + 1}
                 />
               )) : (
@@ -282,6 +283,7 @@ export default function ChallengeScreen({ navigation, route }) {
                   inBand
                   person={{ user_id: 'me', display_name: 'You', isYou: true }}
                   metric={String(Number(shownBoard.me?.score) || 0)}
+                  metricRole="score"
                 />
               ) : null}
               <Text style={[styles.counts, { paddingHorizontal: t.screenPadding }, t.type.bodySm, secondary]}>{countsLine(shownBoard.counts, challenge)}</Text>

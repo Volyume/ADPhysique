@@ -31,7 +31,7 @@ const base = { historySets: HISTORY, units: 'kg', exerciseType: 'weight_reps' };
 describe('the bar to beat', () => {
   test('names the best set by estimated max, not merely the heaviest', () => {
     // 90x12 (est ~126) beats 85x8 and 80x10, and is also the heaviest here.
-    expect(buildRecordLine({ ...base, weight: 90, reps: 12 }).bestLabel).toBe('Best 90kg × 12');
+    expect(buildRecordLine({ ...base, weight: 90, reps: 12 }).bestLabel).toBe('Best 90\u00a0kg\u2009×\u200912');
   });
 
   test('a half-plate best keeps its decimal', () => {
@@ -41,13 +41,13 @@ describe('the bar to beat', () => {
       weight: 60,
       reps: 5,
     });
-    expect(line.bestLabel).toBe('Best 92.5kg × 10');
+    expect(line.bestLabel).toBe('Best 92.5\u00a0kg\u2009×\u200910');
   });
 
   test('shows the bar but claims nothing before anything is dialled in', () => {
     const line = buildRecordLine({ ...base, weight: '', reps: '' });
     expect(line.isRecord).toBe(false);
-    expect(line.bestLabel).toBe('Best 90kg × 12');
+    expect(line.bestLabel).toBe('Best 90\u00a0kg\u2009×\u200912');
     expect(line.reasons).toEqual([]);
   });
 });
@@ -77,10 +77,10 @@ describe('each record type is named, never a bare "PR"', () => {
     const line = buildRecordLine({ ...base, weight: 90, reps: 13 });
     expect(line.isRecord).toBe(true);
     expect(line.headline).toBe('New PR if you complete this set');
-    expect(line.reasons.join(' · ')).toMatch(/Most reps at 90kg · Previous best 12 reps/);
+    expect(line.reasons.join(' · ')).toMatch(/Most reps at 90\u00a0kg · Previous best 12 reps/);
   });
 
-  test('a heavier weight at no fewer reps is a heaviest-weight record and says so, WITHOUT claiming an estimated-max record it does not have', () => {
+  test('a heavier weight at no fewer reps is a heaviest-weight record and says so', () => {
     // LOC-860 (F-177): this case used to be 92.5x10, a heavier weight for FEWER
     // reps than the 90x12 it beat. The register called that a meaningless
     // celebration, so a heaviest-weight record now needs the reps to at least
@@ -88,7 +88,7 @@ describe('each record type is named, never a bare "PR"', () => {
     const line = buildRecordLine({ ...base, weight: 92.5, reps: 12 });
     expect(line.isRecord).toBe(true);
     const joined = line.reasons.join(' · ');
-    expect(joined).toMatch(/Heaviest weight yet · Previous best 90kg/);
+    expect(joined).toMatch(/Heaviest weight yet · Previous best 90\u00a0kg/);
   });
 
   test('a heavier weight for fewer reps is no longer a heaviest-weight record (F-177)', () => {
@@ -100,13 +100,13 @@ describe('each record type is named, never a bare "PR"', () => {
 
   test('a genuinely bigger set names the estimated-max record with both numbers', () => {
     const line = buildRecordLine({ ...base, weight: 95, reps: 12 });
-    expect(line.reasons.join(' · ')).toMatch(/Est\. max ~\d+kg · Previous best ~126kg/);
+    expect(line.reasons.join(' · ')).toMatch(/Est\. max ~\d+\u00a0kg · Previous best ~126\u00a0kg/);
   });
 
   test('the spoken label carries the headline and every reason', () => {
     const line = buildRecordLine({ ...base, weight: 90, reps: 13 });
     expect(line.a11y).toContain('New PR if you complete this set');
-    expect(line.a11y).toContain('Most reps at 90kg');
+    expect(line.a11y).toContain('Most reps at 90\u00a0kg');
   });
 });
 
@@ -129,7 +129,7 @@ describe('D150 copy contract: natural language, one pattern per line, never raw 
   test('the reps line says what the number is', () => {
     // 90x13 is also an estimated-max record; the reps line is one of two.
     const line = buildRecordLine({ ...base, weight: 90, reps: 13 });
-    expect(line.reasons).toContain('Most reps at 90kg · Previous best 12 reps');
+    expect(line.reasons).toContain('Most reps at 90\u00a0kg · Previous best 12 reps');
   });
 
   test('none of the retired phrasing survives', () => {
@@ -172,7 +172,7 @@ describe('EL-7: ballistic evidence class (docs/exercise-library-expansion-2026-0
 
   test('a plain circuit set stays a full record candidate', () => {
     const line = buildRecordLine({ ...base, weight: 90, reps: 12, evidenceClass: 'circuit' });
-    expect(line.bestLabel).toBe('Best 90kg × 12');
+    expect(line.bestLabel).toBe('Best 90\u00a0kg\u2009×\u200912');
   });
 
   test('a ballistic row in HISTORY never sets the bar to beat', () => {
@@ -181,7 +181,7 @@ describe('EL-7: ballistic evidence class (docs/exercise-library-expansion-2026-0
       { weight: 90, actualReps: 12, evidenceClass: null },
     ];
     const line = buildRecordLine({ ...base, historySets: history, weight: 90, reps: 12 });
-    expect(line.bestLabel).toBe('Best 90kg × 12');
+    expect(line.bestLabel).toBe('Best 90\u00a0kg\u2009×\u200912');
   });
 });
 
@@ -193,7 +193,7 @@ describe('history shape tolerance (rows arrive from the DB in snake_case too)', 
       weight: 90,
       reps: 13,
     });
-    expect(line.bestLabel).toBe('Best 90kg × 12');
+    expect(line.bestLabel).toBe('Best 90\u00a0kg\u2009×\u200912');
     expect(line.isRecord).toBe(true);
   });
 });

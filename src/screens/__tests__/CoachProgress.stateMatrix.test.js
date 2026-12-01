@@ -1265,12 +1265,12 @@ describe('D218 F-2: the Training row reads the same lookup as the session entrie
 describe('S6-7: recap banner text agrees with the deck it opens', () => {
   test('a "so far" label renders "Your recap of <Month> so far is ready"', () => {
     const { recapBannerText } = require('../../components/coach/CoachProgress');
-    expect(recapBannerText('September so far')).toBe('Your recap of September so far is ready - 45 seconds');
+    expect(recapBannerText('September so far')).toBe('Your recap of September so far is ready · 45 seconds');
   });
 
   test('a completed-month label renders "Your <Month> recap is ready" (byte-identical to before the fix)', () => {
     const { recapBannerText } = require('../../components/coach/CoachProgress');
-    expect(recapBannerText('August')).toBe('Your August recap is ready - 45 seconds');
+    expect(recapBannerText('August')).toBe('Your August recap is ready · 45 seconds');
   });
 });
 
@@ -1646,7 +1646,7 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
     },
     scan: null,
   });
-  const INVITE = 'Your September recap is ready - 45 seconds';
+  const INVITE = 'Your September recap is ready · 45 seconds';
 
   test('in the first days of the month, with enough sessions: the sub line is the invitation, and there is no banner', async () => {
     clockAt(2026, 9, 3); // 3 October 2026; training began in August, so the recap is September's
@@ -1666,7 +1666,7 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
     useAppStore.setState(PRO_USER);
     fixture(sessions(10, new Date(2026, 9, 1, 9).getTime()));
     const { tree } = await mountAnalytics({});
-    expect(flattenText(tree)).toContain('Your recap of October so far is ready - 45 seconds');
+    expect(flattenText(tree)).toContain('Your recap of October so far is ready · 45 seconds');
   });
 
   test('opening the recap from the row opens it, and retires the invitation for the month', async () => {

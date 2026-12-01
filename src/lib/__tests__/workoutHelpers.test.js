@@ -245,17 +245,17 @@ describe('formatLoggedSet — exercise_type aware read-back', () => {
   // "Est. max" (which a weight×reps formatter and 1RM estimate produced).
   test('weight_reps renders weight × reps and is e1RM-eligible (unchanged)', () => {
     expect(formatLoggedSet({ weight: 100, actualReps: 5 }, 'kg', 'weight_reps'))
-      .toEqual({ text: '100kg × 5', showE1RM: true });
+      .toEqual({ text: '100\u00a0kg\u2009×\u20095', showE1RM: true });
   });
   test('an unknown / missing type defaults to the weight_reps layout', () => {
     expect(formatLoggedSet({ weight: 60, actualReps: 8 }, 'kg'))
-      .toEqual({ text: '60kg × 8', showE1RM: true });
+      .toEqual({ text: '60\u00a0kg\u2009×\u20098', showE1RM: true });
     expect(formatLoggedSet({ weight: 60, actualReps: 8 }, 'kg', 'nonsense'))
-      .toEqual({ text: '60kg × 8', showE1RM: true });
+      .toEqual({ text: '60\u00a0kg\u2009×\u20098', showE1RM: true });
   });
   test('weighted_bodyweight keeps weight × reps and the e1RM estimate', () => {
     expect(formatLoggedSet({ weight: 20, actualReps: 6 }, 'kg', 'weighted_bodyweight'))
-      .toEqual({ text: '20kg × 6', showE1RM: true });
+      .toEqual({ text: '20\u00a0kg\u2009×\u20096', showE1RM: true });
   });
   test('reps_only shows reps with no load and no e1RM', () => {
     expect(formatLoggedSet({ weight: 0, actualReps: 12 }, 'kg', 'reps_only'))
@@ -276,6 +276,6 @@ describe('formatLoggedSet — exercise_type aware read-back', () => {
   });
   test('snake_case actual_reps is read when actualReps is absent', () => {
     expect(formatLoggedSet({ weight: 80, actual_reps: 10 }, 'kg', 'weight_reps'))
-      .toEqual({ text: '80kg × 10', showE1RM: true });
+      .toEqual({ text: '80\u00a0kg\u2009×\u200910', showE1RM: true });
   });
 });

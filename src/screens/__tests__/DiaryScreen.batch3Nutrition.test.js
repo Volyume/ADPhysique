@@ -500,7 +500,7 @@ describe('Day tools holds only Copy from another day and Meals', () => {
     await flush();
     const text = textOf(tree);
     expect(text.indexOf('Yesterday')).toBeGreaterThan(-1);
-    expect(text.indexOf('2 entries · 600 kcal')).toBeLessThan(text.indexOf('5 entries · 1500 kcal'));
+    expect(text.indexOf('2 entries · 600 kcal')).toBeLessThan(text.indexOf('5 entries · 1,500 kcal'));
     expect(byLabelStart(tree, 'Yesterday. ')).toHaveLength(1);
   });
 });

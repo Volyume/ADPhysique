@@ -200,7 +200,7 @@ export function blockReadyNotificationBody(proposal = null) {
     return 'Your next block is ready to review.';
   }
   const n = proposal.changedCount;
-  return `Your next block is ready - most of your plan stays, with ${n} change${n === 1 ? '' : 's'} recommended.`;
+  return `Your next block is ready. Most of your plan stays, with ${n} change${n === 1 ? '' : 's'} recommended.`;
 }
 
 /**

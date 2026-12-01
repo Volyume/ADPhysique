@@ -67,7 +67,9 @@ describe('Exercise progress time range (review item 49)', () => {
     expect(SRC).toMatch(/t\.redesign \? \(\s*\/\/[\s\S]*?<DisplayFigure role="big" testID="pr-hero-figure">/);
     // the old shrink-to-fit Text is still what draws with the redesign off
     expect(SRC).toMatch(/\) : \(\s*<Text style=\{\[styles\.prHeroValue, live\.prHeroValue\]\} numberOfLines=\{1\} adjustsFontSizeToFit/);
-    expect(SRC).toContain('style={[styles.prRow, t.redesign && styles.prRowWrap]}');
+    // F-250/F-207 port: the redesign path keeps prRowWrap as it was; the old look alone
+    // stacks the weight over the reps at 1.3x text and above (prRowStacked).
+    expect(SRC).toContain('style={[styles.prRow, t.redesign && styles.prRowWrap, !t.redesign && prRowStacked && styles.prRowStacked]}');
     expect(SRC).toMatch(/prRowWrap: \{ flexWrap: 'wrap' \}/);
   });
 });

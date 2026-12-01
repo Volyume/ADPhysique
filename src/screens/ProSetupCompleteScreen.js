@@ -15,7 +15,7 @@ import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { toEnergy, energyUnitLabel } from '../lib/format';
+import { energyUnitLabel, joinDot, formatEnergy } from '../lib/format';
 import { GOAL_LABELS, PHASE_LABELS, isCompetitionGoal } from '../lib/coachingGoals';
 import { getSplitRationale, getSetupReceiptLine } from '../lib/whyThisTemplates';
 import {
@@ -377,7 +377,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 {hasPlan ? (
                   <>
                     <Text style={[styles.routineBody, live.routineBody]}>
-                      {planName ?? 'Your plan'} - {planRoutines.length} workout{planRoutines.length !== 1 ? 's' : ''} per week
+                      {joinDot(planName ?? 'Your plan', `${planRoutines.length} workout${planRoutines.length !== 1 ? 's' : ''} per week`)}
                     </Text>
                     {/* C5-P10-01 (D96, wave C carry-over): setup generated
                         and activated a plan, so a training block is already
@@ -511,7 +511,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   yet. No "remaining" readout, that belongs in the diary. */}
               <View style={styles.ringWrap}>
                 <View style={[styles.ring, live.ring]}>
-                  <Text style={[styles.ringValue, live.ringValue]}>{toEnergy(nutritionSummary.targetKcal, energyUnit)}</Text>
+                  <Text style={[styles.ringValue, live.ringValue]}>{formatEnergy(nutritionSummary.targetKcal, energyUnit)}</Text>
                   <Text style={[styles.ringSub, live.ringSub]}>{energyUnitLabel(energyUnit)} per day</Text>
                 </View>
               </View>

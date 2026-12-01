@@ -24,14 +24,14 @@ import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
 import { NavRow, NavGroup } from '../NavRow';
 import { friendlyDate } from '../../lib/food/diaryDates';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 
-// "3 entries · 1850 kcal"
+// "3 entries · 1,850 kcal"
 export function copyDayMeta(day, energyUnit = 'kcal') {
   const count = Number(day?.count) || 0;
-  const energy = toEnergy(Math.round(day?.kcal ?? 0), energyUnit);
+  const energy = formatEnergy(Math.round(day?.kcal ?? 0), energyUnit);
   return `${count} ${count === 1 ? 'entry' : 'entries'} · ${energy} ${energyUnitLabel(energyUnit)}`;
 }
 

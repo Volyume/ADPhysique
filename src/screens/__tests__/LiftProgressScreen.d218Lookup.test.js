@@ -157,7 +157,7 @@ describe('Lift Progress rows come from the shared lookup (D218, F-4 and F-13)', 
     act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
     act(() => { findMetricChip(headerTree, 'Heaviest weight').props.onPress(); });
     const text = renderedText(capturedListProps.renderItem({ item: capturedListProps.data[0], index: 0 }));
-    expect(text).toContain('30kg');
+    expect(text).toContain('30\u00a0kg');
     expect(text).toContain('heaviest');
   });
 

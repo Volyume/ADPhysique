@@ -51,7 +51,8 @@ describe('Eat meal-card polish', () => {
   });
 
   test('curated meal sheet says it adds to the diary, not Log Meal 4 style copy', () => {
-    expect(CURATED_MEAL_SHEET).toContain("{'Adds to your diary - '}");
+    // RE-POINTED under LOC-399 (P1-07): the hyphen join became the one middle-dot join (joinDot).
+    expect(CURATED_MEAL_SHEET).toContain("joinDot('Adds to your diary'");
     expect(CURATED_MEAL_SHEET).toContain('Add to diary</Text>');
     expect(CURATED_MEAL_SHEET).toContain("accessibilityLabel={`Add ${meal.name} to diary`}");
     expect(CURATED_MEAL_SHEET).not.toContain('Log meal</Text>');

@@ -464,7 +464,7 @@ export default function FoodInsightsScreen({ navigation }) {
             <Card style={styles.card}>
               <Text
                 style={[styles.summaryValue, live.summaryValue]}
-                accessibilityLabel={`Averaging ${toEnergy(periodAvg.current.avg, energyUnit)} ${energyWord} a day ${periodPhrase}`}
+                accessibilityLabel={`Averaging ${formatEnergy(periodAvg.current.avg, energyUnit)} ${energyWord} a day ${periodPhrase}`}
               >
                 {formatEnergy(periodAvg.current.avg, energyUnit)} {energyUnitLabel(energyUnit)}/day
               </Text>
@@ -573,7 +573,7 @@ export default function FoodInsightsScreen({ navigation }) {
                 key={b.key}
                 style={styles.barRow}
                 accessible
-                accessibilityLabel={`${b.label}, ${toEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`}
+                accessibilityLabel={`${b.label}, ${formatEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`}
               >
                 <Text style={[styles.barDay, live.barDay]}>{b.label}</Text>
                 <View style={[styles.barTrack, live.barTrack]}>
@@ -584,7 +584,7 @@ export default function FoodInsightsScreen({ navigation }) {
                     targetMet && { backgroundColor: t.colors.success },
                   ]} />
                 </View>
-                <Text style={[styles.barValue, live.barValue]}>{toEnergy(b.kcal, energyUnit)}</Text>
+                <Text style={[styles.barValue, live.barValue]}>{formatEnergy(b.kcal, energyUnit)}</Text>
                 {/* D230 (4.8): the cue is text as well as colour. Absent in quiet
                     mode, where targetMet is never true. */}
                 {targetMet ? <Text style={[styles.barOnTarget, live.barOnTarget]}>on target</Text> : null}
@@ -595,11 +595,11 @@ export default function FoodInsightsScreen({ navigation }) {
             <Text style={[styles.cardFootnote, live.cardFootnote]}>
               {quiet
                 ? (isWeekly
-                  ? `Target: ${toEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
-                  : `Target: ${toEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)
+                  ? `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
+                  : `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)
                 : (isWeekly
-                  ? `Target: ${toEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
-                  : `Target: ${toEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)}
+                  ? `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
+                  : `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)}
             </Text>
           ) : quiet ? null : (
             <Text

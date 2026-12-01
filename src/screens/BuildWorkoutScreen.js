@@ -32,6 +32,7 @@ import { useToast } from '../components/Toast';
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { touchTarget } from '../styles/layout';
+import { DOT_JOIN } from '../lib/format';
 
 const DEFAULT_SETS = 3;
 // The shipped global default rest (defaultRestSeconds starts at 90, Hevy
@@ -340,7 +341,7 @@ export default function BuildWorkoutScreen({ navigation }) {
                   {MUSCLE_DISPLAY_NAMES[item.exercise.primaryMuscle] ||
                     (item.exercise.primaryMuscle || '').charAt(0).toUpperCase() +
                     (item.exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
-                  {item.exercise.equipment ? ` - ${item.exercise.equipment}` : ''}
+                  {item.exercise.equipment ? `${DOT_JOIN}${item.exercise.equipment}` : ''}
                 </Text>
               </View>
               <TouchableOpacity

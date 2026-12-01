@@ -8,7 +8,7 @@ import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import TextField from '../TextField';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
 
 /**
@@ -88,7 +88,7 @@ export default function SavedMealEditSheet({
           <Text style={[styles.note, live.note]}>This meal needs at least one food. Add one or put one back.</Text>
         ) : (
           <Text style={[styles.total, live.total]}>
-            {`Total: ${toEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
+            {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
           </Text>
         )}
         <Button

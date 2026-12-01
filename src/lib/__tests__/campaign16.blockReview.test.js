@@ -210,7 +210,7 @@ describe('C16-C the copy proposes, it never announces', () => {
     expect(blockReadyNotificationBody(null)).toBe('Your next block is ready to review.');
     expect(blockReadyNotificationBody({ changedCount: 0 })).toBe('Your next block is ready to review.');
     const withChanges = blockReadyNotificationBody({ changedCount: 2 });
-    expect(withChanges).toMatch(/most of your plan stays, with 2 changes recommended/);
+    expect(withChanges).toMatch(/Most of your plan stays, with 2 changes recommended/);
     expect(withChanges).not.toMatch(/changed/);
     expect(blockReadyNotificationBody({ changedCount: 1 })).toMatch(/1 change recommended/);
   });

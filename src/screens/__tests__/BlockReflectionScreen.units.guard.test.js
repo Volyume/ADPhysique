@@ -88,7 +88,6 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
     const tree = await render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('42,000\u00a0lbs');
-    expect(text).not.toContain('42,000 kg');
     expect(text).not.toContain('42,000\u00a0kg');
   });
 
@@ -96,7 +95,6 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
     const tree = await render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('42,000\u00a0lbs lifted in total');
-    expect(text).not.toContain('42,000 kg lifted in total');
     expect(text).not.toContain('42,000\u00a0kg lifted in total');
   });
 
@@ -104,7 +102,6 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
     const tree = await render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('5,000\u00a0lbs');
-    expect(text).not.toContain('5,000 kg');
     expect(text).not.toContain('5,000\u00a0kg');
   });
 });

@@ -33,6 +33,7 @@ import { usePlayPrices } from '../lib/payments/usePlayPrices';
 import { logError, logInfo } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { storeName } from '../lib/storeName';
+import { DOT_JOIN } from '../lib/format';
 
 const STAGE_LABEL = {
   unstarted:       'Not started',
@@ -151,7 +152,7 @@ export default function SubscriptionScreen({ navigation, route }) {
           </Text>
           <Text style={[styles.cardSub, live.cardSub]}>
             {STAGE_LABEL[stage] ?? '-'}
-            {daysLeft != null ? ` - ${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : ''}
+            {daysLeft != null ? `${DOT_JOIN}${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : ''}
           </Text>
         </Card>
 

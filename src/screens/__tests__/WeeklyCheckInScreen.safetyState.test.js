@@ -161,7 +161,7 @@ describe('WeeklyCheckInScreen wizard step - calorie note and trend weight (D228 
     const text = flattenText((await wizardStep1()).toJSON());
     for (const fact of KEPT_FACTS) expect(text).toContain(fact);
     expect(text).toContain('against your 2,400 target (under target). Adjust below only if your logging was off');
-    expect(text).toMatch(/\d+ days? logged - trend 80/);
+    expect(text).toMatch(/\d+ days? logged · trend 80/);
   });
 
   test('calm alone: the "against your target" clause goes, the diary count and the average stay, the trend weight stays', async () => {
@@ -170,7 +170,7 @@ describe('WeeklyCheckInScreen wizard step - calorie note and trend weight (D228 
     for (const fact of KEPT_FACTS) expect(text).toContain(fact);
     expect(text).toContain('averaging 2,000 kcal a day. Adjust below only if your logging was off');
     expect(text).not.toMatch(/against your|under target|over target|on target/);
-    expect(text).toMatch(/\d+ days? logged - trend 80/); // calm alone does not withhold the figure
+    expect(text).toMatch(/\d+ days? logged · trend 80/); // calm alone does not withhold the figure
   });
 
   test.each([
@@ -194,7 +194,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
     const text = flattenText((await fastCheckIn()).toJSON());
     expect(text).toContain('Nutrition');
     expect(text).toMatch(/(Hit your target|Off your target)/);
-    expect(text).toMatch(/\d+ days? logged - trend 80/);
+    expect(text).toMatch(/\d+ days? logged · trend 80/);
     expect(text).toContain('from your diary: 5 of 7 days logged');
   });
 
@@ -202,7 +202,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
     mockSafety.current = STATES.calm;
     const text = flattenText((await fastCheckIn()).toJSON());
     expect(text).not.toMatch(/Hit your target|Off your target/);
-    expect(text).toMatch(/\d+ days? logged - trend 80/);
+    expect(text).toMatch(/\d+ days? logged · trend 80/);
     expect(text).toContain('from your diary: 5 of 7 days logged');
   });
 

@@ -172,7 +172,7 @@ function outlineColour() {
 // This file is deliberately import-free (see header), so `format.js`'s single
 // source of truth is mirrored here rather than imported: a non-breaking space
 // between a number and its unit so the pair never wraps mid-token.
-const NBSP = ' ';
+const NBSP = '\u00A0';
 function withUnit(value, unit) {
   return `${value}${NBSP}${unit}`;
 }
@@ -950,13 +950,15 @@ function drawTitle(cv, Skia, x, w, y, str, size, maxLines, s, font) {
 
 // A number with a smaller unit after it on the same baseline ("12,450 kg",
 // "52 min"), the way the app sets a numeral and its unit. `parts` after the
-// unit (the PR card's "× 5") draw at their own ratio of `size`.
+// unit (the PR card's "× 5") draw at their own ratio of `size`. A run marked
+// `glued` carries its own leading separator (a no-break space, a thin space),
+// so no extra gap is drawn before it.
 function valueRunsWidth(font, runs, size, weight) {
   let w = 0;
   runs.forEach((r, i) => {
     if (!r.t) return;
     const f = font(Math.max(10, Math.round(size * r.ratio)), weight);
-    if (i > 0) w += measure(f, ' ');
+    if (i > 0 && !r.glued) w += measure(f, ' ');
     w += measure(f, r.t);
   });
   return w;
@@ -968,7 +970,7 @@ function drawValueRuns(cv, Skia, x, baseline, runs, size, weight, colorStr, font
   runs.forEach((r, i) => {
     if (!r.t) return;
     const f = font(Math.max(10, Math.round(size * r.ratio)), weight);
-    if (i > 0) cx += measure(f, ' ');
+    if (i > 0 && !r.glued) cx += measure(f, ' ');
     text(cv, Skia, r.t, cx, baseline, f, colorStr, 'left');
     cx += measure(f, r.t);
   });
@@ -1290,11 +1292,43 @@ function sessionHeroInfo(p, unit) {
   return { value: String(p.workingSets || 0), unit: '', label: 'Working sets' };
 }
 
+// A lifted weight as the app writes it: "1,002.5 kg". The one weight producer
+// of this file, which stays import-free, so it mirrors kg() in format.js: the
+// figure grouped en-GB to two decimals, the unit after a no-break space. Every
+// weight a card prints goes through it (the PR caption, the stickers, the set
+// below); a test pins it to kg() and refuses a withUnit call anywhere else.
+export function weightString(weight, unit) {
+  const n = Number(weight);
+  const fig = weight !== '' && weight != null && Number.isFinite(n)
+    ? n.toLocaleString('en-GB', { maximumFractionDigits: 2 })
+    : String(weight);
+  return withUnit(fig, unit);
+}
+
 // The set as the app writes it: "90 kg × 8", or the weight alone when no reps
-// were logged.
-function setString(weight, reps, unit) {
-  const w = withUnit(String(weight), unit);
-  return reps ? `${w} × ${reps}` : w;
+// were logged. Mirrors kgByReps() in format.js: weightString, then the ×
+// between thin spaces (U+2009). A test pins the two together.
+const TIMES = '\u2009\u00D7\u2009';
+export function setString(weight, reps, unit) {
+  const w = weightString(weight, unit);
+  return reps ? `${w}${TIMES}${reps}` : w;
+}
+
+// The PR card's hero as drawn runs: the weight large, the unit small, the
+// reps after the ×. Each separator belongs to the run after it (glued), so the
+// runs joined end to end are exactly setString(weight, reps, unit), the string
+// the app writes everywhere else; a test pins that. With the weight toggled
+// off, the reps alone.
+export function prHeroRuns(weight, reps, unit, showWeight) {
+  if (!showWeight) return [{ t: String(reps || '-'), ratio: 1 }, { t: 'reps', ratio: 0.3 }];
+  const full = setString(weight || '-', reps, unit);
+  const nb = full.indexOf(NBSP);
+  const times = reps ? full.indexOf(TIMES, nb) : -1;
+  const fig = full.slice(0, nb);
+  const unitRun = full.slice(nb, times === -1 ? undefined : times);
+  const runs = [{ t: fig, ratio: 1 }, { t: unitRun, ratio: 0.3, glued: true }];
+  if (times !== -1) runs.push({ t: full.slice(times), ratio: 0.56, glued: true });
+  return runs;
 }
 
 // The session card's parts: its head, and its body for any list of lifts.
@@ -1385,10 +1419,8 @@ function drawPR(canvas, Skia, W, H, p, s, font, wordmark) {
   const unit = p.units || 'kg';
   // The record as the lifting vernacular writes it: the weight large with a
   // small unit, then the reps. With the weight toggled off, the reps alone.
-  const runs = p.showPRWeight
-    ? [{ t: String(p.weight || '-'), ratio: 1 }, { t: unit, ratio: 0.3 }, { t: `× ${p.reps || '-'}`, ratio: 0.56 }]
-    : [{ t: String(p.reps || '-'), ratio: 1 }, { t: 'reps', ratio: 0.3 }];
-  const caption = p.showPrevBest && p.previousBest ? `Previous best: ${withUnit(String(p.previousBest), unit)}` : '';
+  const runs = prHeroRuns(p.weight, p.reps, unit, p.showPRWeight);
+  const caption = p.showPrevBest && p.previousBest ? `Previous best: ${weightString(p.previousBest, unit)}` : '';
 
   const drawHead = (cv, y, compact) => {
     const by = drawOverlineRow(cv, Skia, pad, cw, y, 'Personal record', p.showDate ? p.date : '', z.overline, s, font);
@@ -1772,7 +1804,7 @@ function drawMinimalFallbackCard(canvas, Skia, W, H, p, s, font, wordmark) {
         : p.cardType === 'milestone' ? (p.title || 'Milestone')
           : (p.sessionName || 'Workout complete');
     const hero = p.cardType === 'pr'
-      ? `${withUnit(String(p.weight ?? ''), p.units || 'kg')}${p.reps ? ` × ${p.reps}` : ''}`
+      ? setString(p.weight ?? '', p.reps, p.units || 'kg')
       : p.cardType === 'milestone' ? String(p.heroValue ?? '')
         : p.cardType === 'weekly' ? String(p.hero?.value ?? '')
           : String(p.workingSets ? `${p.workingSets} sets` : '');
@@ -1820,7 +1852,7 @@ function stickerContentFor(cardType, p) {
   const unit = p.units || 'kg';
   if (cardType === 'pr') {
     const value = p.showPRWeight
-      ? withUnit(String(p.weight || '-'), p.units || 'kg')
+      ? weightString(p.weight || '-', p.units || 'kg')
       : `${p.reps || '-'} reps`;
     return { value, label: 'Personal record', sub: p.exerciseName || '' };
   }
@@ -1838,7 +1870,7 @@ function stickerContentFor(cardType, p) {
     }
     if (p.bestLift && p.bestLift.weight) {
       const bl = p.bestLift;
-      return { value: withUnit(String(bl.weight), bl.units || 'kg'), label: 'Best lift', sub: bl.exerciseName || '' };
+      return { value: weightString(bl.weight, bl.units || 'kg'), label: 'Best lift', sub: bl.exerciseName || '' };
     }
     const stats = p.stats || [];
     if (stats.length && stats[0].value) {

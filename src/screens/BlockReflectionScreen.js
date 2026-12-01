@@ -18,6 +18,7 @@ import { selection as hapticSelection } from '../lib/haptics';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
+import { kg } from '../lib/format';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -67,7 +68,7 @@ function buildNarrative(data, units) {
     // WAVE-A-FINDINGS.md UNIT_DEFECT (:66): hard-coded 'kg' regardless of
     // the store's units; `units` is now threaded in from the render below,
     // matching the correct PR-value pattern already in this file (:309).
-    lines.push(`That is ${totalSets.toLocaleString('en-GB')} sets, not counting warm-ups, and ${tonnage.toLocaleString('en-GB')} ${units} lifted in total.`);
+    lines.push(`That is ${totalSets.toLocaleString('en-GB')} sets, not counting warm-ups, and ${kg(tonnage, { units })} lifted in total.`);
   }
 
   if (avgDuration > 0) {
@@ -268,7 +269,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 // WAVE-A-FINDINGS.md UNIT_DEFECT (:262): hard-coded 'kg';
                 // swapped for the store's units, mirroring the correct
                 // PR-value pattern already in this file (:309).
-                value={`${data.tonnage.toLocaleString('en-GB')} ${units}`}
+                value={kg(data.tonnage, { units })}
                 label="Total lifted"
                 tooltip={GLOSSARY.tonnage}
               />
@@ -315,7 +316,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                           {recordType === '1rm_estimate' && <InfoTooltip text={GLOSSARY.estMax} size={11} />}
                         </View>
                       </View>
-                      <Text style={[styles.prValue, live.prValue]}>{safeToFixed(pr.value, 1)}{units}</Text>
+                      <Text style={[styles.prValue, live.prValue]}>{kg(pr.value, { units, maxDp: 1, fallback: safeToFixed(pr.value, 1) })}</Text>
                     </View>
                   );
                 })}
@@ -349,7 +350,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 <Text style={[styles.bestSessionVolume, live.bestSessionVolume]}>
                   {/* WAVE-A-FINDINGS.md UNIT_DEFECT (:341): hard-coded 'kg';
                       swapped for the store's units, mirroring :309. */}
-                  {Math.round(data.bestSession.volume).toLocaleString('en-GB')} {units}
+                  {kg(Math.round(data.bestSession.volume), { units })}
                 </Text>
               </View>
             )}

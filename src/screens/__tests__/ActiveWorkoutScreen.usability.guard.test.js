@@ -220,7 +220,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // Position + target still fold into its ONE tappable line; the prefill
     // row keeps a 36 min-height target.
     // Stage B (D220): the position line feeds the rest sheet's next-set line.
-    expect(ACTIVE_WORKOUT).toContain('return `${orientationLabel} · ${w} ${units} × ${r}`;');
+    // RE-POINTED under LOC-399 (P1-07): the hand-built "w units × r" is the one kgByReps lockup.
+    expect(ACTIVE_WORKOUT).toContain('return joinDot(orientationLabel, kgByReps(w, r, { units }));');
     // RE-PINNED for the logger rebuild stage A (D220): the active exercise's
     // name is the ExerciseSection header (amber title role, one line); the
     // old title row and its chevron are no longer rendered. The frozen

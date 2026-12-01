@@ -7,6 +7,8 @@
  * back gracefully when there is no named routine. Display only — no persistence.
  */
 
+import { kg } from './format';
+
 function isNonLoadSet(set) {
   const type = set?.exerciseType ?? set?.exercise_type ?? null;
   return type === 'distance' || type === 'duration';
@@ -168,7 +170,7 @@ export function shareHighlightOptions({ comparison = null, units = 'kg' } = {}) 
   const more = Math.round(Number(comparison.moreThanLast));
   if (Number.isFinite(more) && more > 0) {
     // A no-break space keeps the number and its unit on one line.
-    out.push({ key: 'more_than_last', text: `Lifted ${more.toLocaleString('en-GB')}\u00A0${units === 'lbs' ? 'lbs' : 'kg'} more than last session` });
+    out.push({ key: 'more_than_last', text: `Lifted ${kg(more, { units: units === 'lbs' ? 'lbs' : 'kg' })} more than last session` });
   }
   return out;
 }

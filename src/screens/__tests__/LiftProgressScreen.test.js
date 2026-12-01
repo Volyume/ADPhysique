@@ -89,6 +89,7 @@ import { calculate1RM } from '../../lib/algorithms';
 import { getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../../lib/progressSeries';
 import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../../lib/safetyState';
 import { getStrengthLevel } from '../../lib/strengthStandards';
+import { kg } from '../../lib/format';
 import LiftProgressScreen, { strengthRowSub } from '../LiftProgressScreen';
 
 const LIFT_PROGRESS_SOURCE = require('fs').readFileSync(
@@ -311,7 +312,7 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
 
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).toContain('Est. max');
-    expect(text).toContain(`${bestE1rm}kg`);
+    expect(text).toContain(`${bestE1rm}\u00a0kg`);
   });
 
   test('switching to Heaviest tracks the headline numeral and label to the heaviest single weight', async () => {
@@ -327,7 +328,7 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Heaviest single working weight across all three sessions is 97kg.
-    expect(text).toContain('97kg');
+    expect(text).toContain('97\u00a0kg');
     expect(text).toContain('heaviest');
   });
 
@@ -364,7 +365,7 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Session volumes: 60*8=480, 97*3=291, 73*11=803 -> best is 803.
-    expect(text).toContain('803kg');
+    expect(text).toContain('803\u00a0kg');
     expect(text).toContain('total lifted');
   });
 });
@@ -422,10 +423,10 @@ describe('LiftProgressScreen — last-time line (C1)', () => {
     // the label matches every other "Est. max" surface); the underlying
     // value is unchanged.
     const benchText = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-    expect(benchText).toContain(`Last time: 60kg - Est. max ${benchE1rm}kg`);
+    expect(benchText).toContain(`Last time: 60\u00a0kg \u00B7 Est. max ${benchE1rm}\u00a0kg`);
 
     const squatText = renderedText(capturedListProps.renderItem({ item: squatRow, index: 0 }));
-    expect(squatText).toContain(`Last time: 100kg - Est. max ${squatE1rm}kg`);
+    expect(squatText).toContain(`Last time: 100\u00a0kg \u00B7 Est. max ${squatE1rm}\u00a0kg`);
   });
 });
 
@@ -850,18 +851,16 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
 
   test('not calm and not flagged: the ratio, then the distance to the next level, on the lift\'s own line', async () => {
     const { text, row, level } = await headerFor({ weight: 90 });
-    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
+    const distance = `${kg(level.nextTarget - row.bestE1rm, { units: 'kg', maxDp: 1 })} to ${level.nextLabel}`;
     expect(level.nextLabel).toBe('Elite');
-    expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight - ${distance}`);
+    expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight \u00B7 ${distance}`);
   });
 
   test('calm alone: nothing differs', async () => {
     mockSafety.current = STATES.calm;
     const { text, row, level } = await headerFor({ weight: 90 });
-    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
-    expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight - ${distance}`);
+    const distance = `${kg(level.nextTarget - row.bestE1rm, { units: 'kg', maxDp: 1 })} to ${level.nextLabel}`;
+    expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight \u00B7 ${distance}`);
   });
 
   test.each([
@@ -872,8 +871,7 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
   ])('%s: the ratio goes, the distance stays, the level word stays', async (_l, key) => {
     mockSafety.current = STATES[key];
     const { text, row, level } = await headerFor({ weight: 90 });
-    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
+    const distance = `${kg(level.nextTarget - row.bestE1rm, { units: 'kg', maxDp: 1 })} to ${level.nextLabel}`;
     expect(text).toContain(distance);
     expect(text).not.toMatch(/x your body weight|% of your body weight/);
     expect(text).not.toMatch(/Based on \d/);
@@ -900,21 +898,21 @@ describe('strengthRowSub (pure; the rule the profile\'s liftBaselineSub carried,
 
   test('not withheld: the ratio then the distance, "x" at one and above, a percentage below', () => {
     expect(strengthRowSub({ level, bestE1rm: 120, units: 'kg', withheld: false }))
-      .toBe('1.45x your body weight - 20.0 kg to Advanced');
+      .toBe('1.45x your body weight \u00B7 20\u00a0kg to Advanced');
     expect(strengthRowSub({ level: { ...level, ratio: 0.8 }, bestE1rm: 120, units: 'kg', withheld: false }))
-      .toBe('80% of your body weight - 20.0 kg to Advanced');
+      .toBe('80% of your body weight \u00B7 20\u00a0kg to Advanced');
     expect(strengthRowSub({ level: { ...level, nextLabel: null, nextTarget: null }, bestE1rm: 120, units: 'kg', withheld: false }))
       .toBe('1.45x your body weight');
   });
 
   test('withheld: the ratio goes and the distance stays, in the lift\'s unit; none left is no line', () => {
-    expect(strengthRowSub({ level, bestE1rm: 120, units: 'lbs', withheld: true })).toBe('20.0 lbs to Advanced');
+    expect(strengthRowSub({ level, bestE1rm: 120, units: 'lbs', withheld: true })).toBe('20\u00a0lbs to Advanced');
     expect(strengthRowSub({ level: { ...level, nextLabel: null, nextTarget: null }, bestE1rm: 120, units: 'kg', withheld: true }))
       .toBeNull();
   });
 
   test('a distance never goes negative and an unknown best e1RM names no distance', () => {
-    expect(strengthRowSub({ level, bestE1rm: 150, units: 'kg', withheld: true })).toBe('0.0 kg to Advanced');
+    expect(strengthRowSub({ level, bestE1rm: 150, units: 'kg', withheld: true })).toBe('0\u00a0kg to Advanced');
     expect(strengthRowSub({ level, bestE1rm: null, units: 'kg', withheld: true })).toBeNull();
   });
 });

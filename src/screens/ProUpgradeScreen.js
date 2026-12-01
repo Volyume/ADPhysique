@@ -27,6 +27,7 @@ import { restorePurchases } from '../lib/payments/restore';
 import { usePlayPrices } from '../lib/payments/usePlayPrices';
 import { pickPaywallExcerpt } from './paywallExcerpts';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { joinDot } from '../lib/format';
 
 const PRO_PERKS = [
   { icon: 'barbell-outline', text: 'A plan built around your schedule, goals, and experience level' },
@@ -508,7 +509,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
                 ))}
               </View>
               <Text style={[styles.reviewQuote, live.reviewQuote]} numberOfLines={3}>{`"${excerpt.quote}"`}</Text>
-              <Text style={[styles.reviewMeta, live.reviewMeta]}>{`${excerpt.name} - ${excerpt.source} - ${excerpt.date}`}</Text>
+              <Text style={[styles.reviewMeta, live.reviewMeta]}>{joinDot(excerpt.name, excerpt.source, excerpt.date)}</Text>
             </View>
           ) : null}
 

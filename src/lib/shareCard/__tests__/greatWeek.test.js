@@ -108,7 +108,7 @@ describe('buildWeeklyRecapParams — ED-safe by construction', () => {
   test('non-cut week leads with the best lift as the hero', () => {
     const lift = { exerciseName: 'Squat', weight: 140, reps: 3, isNewBest: true, units: 'kg' };
     const p = buildWeeklyRecapParams(out({ goalPhase: 'mod_bulk', trend: { onTarget: true, delta: 0.3 } }), { bestLift: lift });
-    expect(p.hero).toEqual({ heading: 'Squat', value: '140 kg × 3', context: 'new personal record' });
+    expect(p.hero).toEqual({ heading: 'Squat', value: '140\u00a0kg\u2009×\u20093', context: 'new personal record' });
     expect(p.bestLift).toBeNull(); // promoted to hero, not duplicated below
   });
 
@@ -146,7 +146,7 @@ describe('buildWeeklyRecapParams — best-lift feature', () => {
 
   test('includeProgress=false drops the weight hero; the lift becomes the hero instead', () => {
     const p = buildWeeklyRecapParams(out(), { bestLift: lift, includeProgress: false });
-    expect(p.hero.value).toBe('100 kg × 5'); // lift promoted to hero
+    expect(p.hero.value).toBe('100\u00a0kg\u2009×\u20095'); // lift promoted to hero
     expect(p.bestLift).toBeNull();
     expect(p.coachLine).not.toMatch(/lost|gained/);
   });
@@ -179,6 +179,6 @@ describe('the weight figure follows the body-weight unit (D228 item 3)', () => {
   });
   test('the default is kg, and the best lift keeps the gym unit', () => {
     const p = buildWeeklyRecapParams({ ...out(), goalPhase: 'lean bulk' }, { bestLift: { exerciseName: 'Squat', weight: 100, reps: 5 } });
-    expect(p.hero.value).toBe('100 kg × 5');
+    expect(p.hero.value).toBe('100\u00a0kg\u2009×\u20095');
   });
 });

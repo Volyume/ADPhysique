@@ -81,6 +81,7 @@ import { getClip, getKeepDays, listClipsForWorkout, subscribeClips } from '../li
 import { clipDisplayName, clipMatchesPR, formatClipDuration, settingsKeepSub, CLIP_STRINGS } from '../lib/clips/rules';
 import useClipRecorder from '../components/clips/useClipRecorder';
 import useAppStore from '../store/useAppStore';
+import { kgByReps } from '../lib/format';
 
 // A share's video is this long at the longest (D229 addendum 4); a longer
 // recording offers its start.
@@ -350,7 +351,7 @@ function sessionLiftOptions(sessionData) {
 function setLabel(o, unit) {
   if (!o) return '';
   const u = o.units || unit || 'kg';
-  return o.reps ? `${o.weight} ${u} × ${o.reps}` : `${o.weight} ${u}`;
+  return kgByReps(o.weight, o.reps, { units: u, noLoad: null });
 }
 
 export default function ShareCardScreen({ navigation, route }) {
@@ -642,7 +643,7 @@ export default function ShareCardScreen({ navigation, route }) {
   const [captionDraft, setCaptionDraft] = useState('');
   const prName = (pr) => (pr && (pr.exerciseName || pr.exercise)) || 'Exercise';
   const prDetail = (pr) => (pr && pr.weight
-    ? `${pr.weight} ${pr.units || 'kg'}${pr.reps ? ` × ${pr.reps}` : ''}`
+    ? kgByReps(pr.weight, pr.reps, { units: pr.units || 'kg', noLoad: null })
     : '');
   const selectedPr = prs[Math.min(selectedPrIndex, Math.max(0, prs.length - 1))] || null;
   const selectedPrName = prName(selectedPr);

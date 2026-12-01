@@ -107,6 +107,7 @@ import {
   markRecalibrationNoteSeen,
   setProgressScanMeaningMomentSeen,
 } from '../lib/progressScanPreferences';
+import { joinDot } from '../lib/format';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
 // the node test env (mirrors ShareCardScreen).
@@ -1235,7 +1236,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     // suppressed, so this adds the tier + latest-scan checks on top).
     const isLatestScanCard = !!scanForDay && !!latestScan && scanForDay.id === latestScan.id;
     const showCheckInValueLine = isLatestScanCard && receipt?.outcome === 'scored';
-    const metaText = [weightText, poseSummary].filter(Boolean).join(' - ');
+    const metaText = joinDot(weightText, poseSummary);
     const cover = item.cover || item.photos[0];
     // Per-render node holder for the tapped thumbnail so the hero morph grows
     // the viewer from this exact cover's window rect (D31). FlashList recycles

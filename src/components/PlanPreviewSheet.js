@@ -73,6 +73,7 @@ import { track } from '../lib/telemetry';
 import { OPTIONS_HEADING } from '../lib/structure/messages';
 import { refusalNextSteps } from '../lib/structure/adapt';
 import { loadAvoidedMovementsCount } from '../lib/avoidedMovementsCount';
+import { DOT_JOIN } from '../lib/format';
 
 // D139: the three disclosures every confirm-before-commit moment owes the
 // athlete, in plain words. They are constants so the same sentence reaches
@@ -298,7 +299,7 @@ export default function PlanPreviewSheet({
                       an id). */}
                   {receipt.stays.map((l, i) => (
                     <Text key={`stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
-                      {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                      {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                       {l.prescriptionCopy ? ` ${l.prescriptionCopy}` : ''}
                     </Text>
                   ))}
@@ -310,7 +311,7 @@ export default function PlanPreviewSheet({
                   {receipt.changes.map((l, i) => (
                     <Text key={`chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
                       {l.previousExerciseName ? `${l.previousExerciseName} to ` : ''}{l.exerciseName}
-                      {l.why ? ` - ${l.why}` : ''}
+                      {l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
                   ))}
                 </>
@@ -320,7 +321,7 @@ export default function PlanPreviewSheet({
                   <Text style={[styles.diffReceiptHead, live.diffReceiptHead]}>New in your plan</Text>
                   {receipt.added.map((l, i) => (
                     <Text key={`new-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
-                      {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                      {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
                   ))}
                 </>
@@ -340,7 +341,7 @@ export default function PlanPreviewSheet({
                       unique across custom and library lifts. */}
                   {receipt.noLongerIn.map((l, i) => (
                     <Text key={`gone-${l.previousExerciseId ?? i}`} style={[styles.diffMoveText, live.diffMoveText]}>
-                      {l.exerciseName}{l.why ? ` - ${l.why}` : ''}
+                      {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
                   ))}
                 </>

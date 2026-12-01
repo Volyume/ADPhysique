@@ -29,6 +29,7 @@ import { reviewWeekRange, reviewDecisionLabel } from '../lib/coachHomeCopy';
 // so a muscle the plan raised reads inside its focus range with the reason and
 // nothing here calls planned focus volume "more than you can recover from".
 import { judgeWeek, roleFor, toneColors, GROUP, TONE } from '../lib/volumeJudgement';
+import { DOT_JOIN } from '../lib/format';
 
 // --- Helpers -----------------------------------------------------------------
 
@@ -526,7 +527,7 @@ export default function CoachReviewScreen({ route }) {
                         key={muscle}
                         icon="checkmark-circle-outline"
                         iconColor={t.colors.success}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle} - ${j.label.toLowerCase()}`}
+                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
                         subtext={j.reason ?? j.line}
                       />
                     );
@@ -536,7 +537,7 @@ export default function CoachReviewScreen({ route }) {
                       key={`win-${i}`}
                       icon="trending-up-outline"
                       iconColor={t.colors.primary}
-                      text={`${win.exerciseName} - ${win.detail}`}
+                      text={`${win.exerciseName}${DOT_JOIN}${win.detail}`}
                       subtext={t.redesign ? null : PROGRESSION_WIN_NOTE}
                     />
                   ))}
@@ -562,7 +563,7 @@ export default function CoachReviewScreen({ route }) {
                         key={muscle}
                         icon="information-circle-outline"
                         iconColor={j.tone === TONE.BEYOND ? t.colors.macroCarb : t.colors.textMuted}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle} - ${j.label.toLowerCase()}`}
+                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
                         subtext={j.line}
                       />
                     );

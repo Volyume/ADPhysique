@@ -5,7 +5,7 @@ import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from 
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { CURATED_MEALS, mealItems } from '../../lib/food/curatedMeals';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO, ADDITIONS_FOOTNOTE } from '../../lib/food/mealAdditions';
 import useAppStore from '../../store/useAppStore';
@@ -52,8 +52,7 @@ export default function CuratedMealSheet({
           <Text style={[styles.title, live.title]}>{meal.name}</Text>
           {macros ? (
             <Text style={[styles.subtitle, live.subtitle]}>
-              {'Adds to your diary - '}
-              {toEnergy(macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} - {Math.round(macros.protein)}g protein - {Math.round(macros.carbs)}g carbs - {Math.round(macros.fat)}g fat
+              {joinDot('Adds to your diary', `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(macros.protein)}g protein`, `${Math.round(macros.carbs)}g carbs`, `${Math.round(macros.fat)}g fat`)}
             </Text>
           ) : null}
 
@@ -65,7 +64,7 @@ export default function CuratedMealSheet({
                   <View key={it.foodRef} style={styles.itemRow}>
                     <Text style={[styles.itemName, live.itemName]} numberOfLines={1}>{it.name}</Text>
                     <Text style={[styles.itemMeta, live.itemMeta]}>
-                      {Math.round(it.quantityG)}g | {toEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}
+                      {joinDot(`${Math.round(it.quantityG)}g`, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
                     </Text>
                   </View>
                 ))}

@@ -151,7 +151,8 @@ describe('every story kind renders a body', () => {
     expect(body.hero).toBeTruthy();
     const text = texts(tree);
     expect(text).toContain(body.eyebrow);
-    expect(text).toContain(body.hero);
+    // texts() reads the no-break space as a plain one, so the hero is read the same way.
+    expect(text).toContain(body.hero.replace(/\u00a0/g, ' '));
     act(() => { tree.unmount(); });
   });
 
@@ -159,7 +160,7 @@ describe('every story kind renders a body', () => {
     const tree = render(POSTS.pr);
     const text = texts(tree);
     expect(text).toContain('Bench press');
-    expect(text).toContain('85 kg x 5');
+    expect(text).toContain('85 kg\u2009×\u20095');
     expect(text).toContain('Previous best 82.5 kg');
     act(() => { tree.unmount(); });
   });

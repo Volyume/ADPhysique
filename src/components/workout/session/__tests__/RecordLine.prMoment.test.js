@@ -48,7 +48,7 @@ function flattenStyle(style) {
 }
 
 const RECORD = { type: 'heaviest_weight', weight: 72.5, reps: 8, value: 72.5, units: 'kg', label: 'New heaviest weight: 72.5kg × 8 reps', setId: 's2', setNumber: 2 };
-const RECORD_TEXT = 'New heaviest weight · 72.5 kg × 8';
+const RECORD_TEXT = 'New heaviest weight · 72.5\u00A0kg\u2009\u00D7\u20098';
 const FIRST = { type: 'first_lift', weight: 70, reps: 8, units: 'kg', setId: 's1' };
 
 function offer(onAction = jest.fn()) {

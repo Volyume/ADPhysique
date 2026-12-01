@@ -7,10 +7,12 @@ const weeklyCheckInSource = fs.readFileSync(path.join(__dirname, '..', 'WeeklyCh
 describe('Coach and weekly check-in copy polish', () => {
   test('Coach review uses ASCII-safe separators in insight rows', () => {
     expect(coachReviewSource).not.toMatch(/\u00b7/);
-    expect(coachReviewSource).toContain("`${win.exerciseName} - ${win.detail}`");
+    // RE-POINTED under LOC-399 (P1-07): the " - " joins became the one middle-dot join (DOT_JOIN from
+    // format.js), which is still ASCII-safe in the source because the character lives in format.js only.
+    expect(coachReviewSource).toContain("`${win.exerciseName}${DOT_JOIN}${win.detail}`");
     // RE-PINNED under D219 lane A5 (design 5.3): the muscle rows read the one judgement, so the
     // row says the band ("Biceps - focus range"), still with an ASCII hyphen, never an upper limit.
-    expect(coachReviewSource).toContain("`${MUSCLE_DISPLAY_NAMES[muscle] || muscle} - ${j.label.toLowerCase()}`");
+    expect(coachReviewSource).toContain("`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`");
     expect(coachReviewSource).not.toContain('approaching the upper limit');
   });
 

@@ -8,7 +8,7 @@ import Stepper from '../Stepper';
 import { fontSize, spacing, type, iconSize } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import * as haptics from '../../lib/haptics';
 import {
   ITEM_STEP_G, ITEM_MIN_G, ITEM_MAX_G, clampItemGrams, draftMacros,
@@ -131,7 +131,7 @@ export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onG
         />
         )}
         <Text style={[styles.energy, live.energy]}>
-          {`${toEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+          {`${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
         </Text>
       </View>
     </Card>

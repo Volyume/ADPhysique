@@ -78,8 +78,8 @@ describe('render per kind', () => {
     const lines = postRowLines({
       kind: 'pr', payload: { exerciseName: 'Squat', weight: 140, reps: 5, units: 'kg', previousBest: 135 }, caption: null,
     });
-    expect(lines.achievement).toBe('Squat 140 kg x 5');
-    expect(lines.stats).toBe('was 135 kg');
+    expect(lines.achievement).toBe('Squat 140\u00a0kg\u2009×\u20095');
+    expect(lines.stats).toBe('was 135\u00a0kg');
     expect(lines.record).toBe(true);
   });
 

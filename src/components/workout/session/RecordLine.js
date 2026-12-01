@@ -61,6 +61,7 @@ import { spacing, motion, iconSize, fontScaleCaps } from '../../../styles/theme'
 import { touchTarget } from '../../../styles/layout';
 import * as haptics from '../../../lib/haptics';
 import { getWellbeingMode, isCalm } from '../../../lib/wellbeing';
+import { kg, kgByReps } from '../../../lib/format';
 
 const SETTLE = 4;
 const MIDDLE_DOT = '\u00B7';
@@ -81,7 +82,7 @@ export function recordText(record) {
   const u = record.units || 'kg';
   const w = num(record.weight);
   const r = record.reps != null ? String(record.reps) : null;
-  const set = w != null && r != null ? `${w} ${u} \u00D7 ${r}` : null;
+  const set = w != null && r != null ? kgByReps(record.weight, r, { units: u, noLoad: null }) : null;
   switch (record.type) {
     case 'first_lift':
       return set ? `First lift logged ${MIDDLE_DOT} ${set}` : (record.label || 'First lift logged');
@@ -89,10 +90,10 @@ export function recordText(record) {
       return set ? `New heaviest weight ${MIDDLE_DOT} ${set}` : record.label;
     case '1rm_estimate': {
       const v = num(record.value);
-      return v != null ? `New estimated max ${MIDDLE_DOT} ${v} ${u}` : record.label;
+      return v != null ? `New estimated max ${MIDDLE_DOT} ${kg(record.value, { units: u, maxDp: 1 })}` : record.label;
     }
     case 'most_reps_at_weight':
-      return w != null && r != null ? `Most reps at ${w} ${u} ${MIDDLE_DOT} ${r}` : record.label;
+      return w != null && r != null ? `Most reps at ${kg(record.weight, { units: u })} ${MIDDLE_DOT} ${r}` : record.label;
     case 'least_assistance':
       return set ? `Least assistance ${MIDDLE_DOT} ${set}` : record.label;
     default:

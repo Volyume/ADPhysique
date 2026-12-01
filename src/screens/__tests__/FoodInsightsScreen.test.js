@@ -257,7 +257,7 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     const tree = await render(rollups);
     await tapWindow(tree, 30);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('2,100');      // honest mean of the two LOGGED days
+    expect(text).toContain('2,100');       // honest mean of the two LOGGED days
     expect(text).not.toContain('1400');   // NOT the calendar mean (incl. 5 zero days)
   });
 
@@ -286,7 +286,7 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     text = flattenText(tree.toJSON());
     expect(text).toContain('Last 30 days');
     expect(text).toContain('2,222');
-    expect(text).not.toContain('1,111');
+    expect(text).not.toContain('1111');
   });
 });
 
@@ -367,7 +367,9 @@ describe('FoodInsightsScreen - quiet valence under the safety state (D228 item 2
     expect(text).toContain('Average over 7 days logged this week.');
     expect(text).toContain('Calories');
     expect(barRowCount(tree)).toBe(7);
-    expect(text).toContain('Target: 2400\u00a0kcal.'); // the target line stays
+    // RE-POINTED (LOC-862, F-207): the flag-on screen joins figure and unit with a
+    // no-break space (U+00A0) and now groups thousands, so 2400 is "2,400".
+    expect(text).toContain('Target: 2,400\u00a0kcal.'); // the target line stays
     expect(text).toContain('Faint line is your 2,400\u00a0kcal target.');
     expect(text).toContain('Averages');
     expect(text).toContain('You have logged 7 of the last 7 days.'); // what the diary covers is a fact about the diary

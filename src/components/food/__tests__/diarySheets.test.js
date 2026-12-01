@@ -12,7 +12,7 @@
  *    batch 3): it is TWO rows now, in this order: Copy from another day,
  *    Meals. Trends (the header door stays) and Nutrition targets (the
  *    calorie card's target) left it.
- *  - The copy sheet's rows read "3 entries · 1850 kcal" (R15, one spaced
+ *  - The copy sheet's rows read "3 entries · 1,850 kcal" (R15, one spaced
  *    middle dot, never " - "), hand the picked day back, and tap WITHOUT a
  *    haptic: copying a day writes the diary, and diary-marking moments keep
  *    the recorded no-haptic exception.
@@ -110,8 +110,8 @@ describe('CopyFromDaySheet', () => {
     const tree = render(<CopyFromDaySheet days={days} onClose={() => {}} onPick={() => {}} />);
     expect(headers(tree)).toEqual(['Copy from another day']);
     const rows = tree.root.findAllByType(NavRow);
-    expect(rows.map((r) => r.props.sub)).toEqual(['3 entries · 1850 kcal', '1 entry · 420 kcal']);
-    expect(copyDayMeta({ count: 2, kcal: 1000 }, 'kj')).toBe('2 entries · 4184 kJ');
+    expect(rows.map((r) => r.props.sub)).toEqual(['3 entries · 1,850 kcal', '1 entry · 420 kcal']);
+    expect(copyDayMeta({ count: 2, kcal: 1000 }, 'kj')).toBe('2 entries · 4,184 kJ');
     expect(JSON.stringify(tree.toJSON())).not.toMatch(/ - \d/);
   });
 
@@ -139,7 +139,7 @@ describe('CopyFromDaySheet', () => {
     const tree = render(<CopyFromDaySheet days={days} onClose={() => {}} onPick={onPick} />);
     const rows = tree.root.findAllByType(NavRow);
     expect(rows.every((r) => r.props.haptic === false)).toBe(true);
-    const pressable = byLabel(tree, `${rows[0].props.label}. 3 entries · 1850 kcal`);
+    const pressable = byLabel(tree, `${rows[0].props.label}. 3 entries · 1,850 kcal`);
     expect(pressable).toHaveLength(1);
     act(() => { pressable[0].props.onPress(); });
     expect(onPick).toHaveBeenCalledWith('2026-10-15');

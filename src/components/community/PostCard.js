@@ -45,7 +45,7 @@ import Card from '../Card';
 import ProfileAvatarMark from '../ProfileAvatarMark';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type, hitSlop, iconSize } from '../../styles/theme';
-import { formatNumber, formatWithUnit } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps } from '../../lib/format';
 
 /** A short, calm relative day. Never a clock time: a story is a day's work. */
 export function postDayLabel(ms) {
@@ -73,9 +73,9 @@ export function bodyForKind(post) {
     case 'pr':
       return {
         eyebrow: p.exerciseName ? `New PR · ${p.exerciseName}` : 'New PR',
-        hero: `${p.weight ?? ''} ${p.units ?? 'kg'} x ${p.reps ?? ''}`.trim(),
+        hero: kgByReps(p.weight, p.reps, { units: p.units ?? 'kg', noLoad: null }),
         facts: null,
-        line: p.previousBest ? `Previous best ${p.previousBest} ${p.units ?? 'kg'}` : null,
+        line: p.previousBest ? `Previous best ${kg(p.previousBest, { units: p.units ?? 'kg' })}` : null,
       };
     case 'session': {
       // Founder order 2026-09-22: a session story leads with the total
@@ -113,7 +113,7 @@ export function bodyForKind(post) {
         hero: `${number(p.weeks)} weeks · ${number(p.sessions)} sessions`,
         facts: null,
         line: lifts.length
-          ? lifts.map((l) => `${l?.exerciseName ?? 'Lift'} +${l?.deltaKg ?? 0} ${l?.units ?? 'kg'}`).join(' · ')
+          ? lifts.map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(l?.deltaKg ?? 0, { units: l?.units ?? 'kg' })}`).join(' · ')
           : null,
       };
     }

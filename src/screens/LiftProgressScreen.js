@@ -3,6 +3,7 @@ import {
   View, StyleSheet, TouchableOpacity, RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
+import SetLockup from '../components/SetLockup';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -31,7 +32,7 @@ import { MUSCLE_DISPLAY_NAMES, buildLoadSemanticsById } from '../lib/algorithms'
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { kgToLbs } from '../lib/units';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
-import { formatNumber } from '../lib/format';
+import { formatNumber, joinDot, DOT_JOIN, kg } from '../lib/format';
 import Sparkline from '../components/Sparkline';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -81,13 +82,13 @@ function isRecentBest(row) {
 export function strengthRowSub({ level, bestE1rm, units, withheld }) {
   const hasNext = !!(level?.nextLabel && level?.nextTarget) && bestE1rm != null && Number.isFinite(Number(bestE1rm));
   const distance = hasNext
-    ? `${Math.max(0, level.nextTarget - Number(bestE1rm)).toFixed(1)} ${units} to ${level.nextLabel}`
+    ? `${kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })} to ${level.nextLabel}`
     : null;
   if (withheld) return distance;
   const ratio = level.ratio >= 1
     ? `${level.ratio.toFixed(2)}x your body weight`
     : `${Math.round(level.ratio * 100)}% of your body weight`;
-  return distance ? `${ratio} - ${distance}` : ratio;
+  return joinDot(ratio, distance);
 }
 
 // R1 (per-exercise metric switcher): the lenses the sparkline can draw, beyond
@@ -329,7 +330,7 @@ export default function LiftProgressScreen({ navigation }) {
         title: 'Your weight lifted',
         heroValue: Math.round(latest).toLocaleString('en-GB'),
         heroUnit: `${u} lifted, this week`,
-        caption: `Averaging ${avg.toLocaleString('en-GB')} ${u} a week over the last ${weeklyLoad.length} weeks.`,
+        caption: `Averaging ${kg(avg, { units: u })} a week over the last ${weeklyLoad.length} weeks.`,
         date: Date.now(),
         stats: [],
       },
@@ -435,7 +436,7 @@ export default function LiftProgressScreen({ navigation }) {
               </Text>
               {standing.nearest ? (
                 <Text style={[styles.standingNext, live.standingNext]}>
-                  {standing.nearest.delta} {units} from {standing.nearest.toLabel} on {standing.nearest.lift}
+                  {kg(standing.nearest.delta, { units })} from {standing.nearest.toLabel} on {standing.nearest.lift}
                 </Text>
               ) : (
                 <Text style={[styles.standingNext, live.standingNext]}>At the top of the standards on every tracked lift.</Text>
@@ -450,7 +451,7 @@ export default function LiftProgressScreen({ navigation }) {
             />
           </View>
           <Text style={[styles.sectionSub, live.sectionSub]}>
-            {withholdWeight ? 'Based on your body weight' : `Based on ${bodyWeight} ${units} body weight`}
+            {withholdWeight ? 'Based on your body weight' : `Based on ${kg(bodyWeight, { units })} body weight`}
           </Text>
           {/* B4: one row per matched STANDARD CATEGORY (key), named after
               whichever exercise variant produced that category's best ratio
@@ -608,7 +609,7 @@ export default function LiftProgressScreen({ navigation }) {
               onLongPressWithLayout={(rect) => openLiftMenu(item, rect)}
               accessibilityLabel={[
                 item.name,
-                `${item.bestE1rm}${units} estimated max`,
+                `${kg(item.bestE1rm, { units })} estimated max`,
                 (item.deltaPct != null && item.sessions > 1)
                   ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged session`
                   : null,
@@ -628,22 +629,25 @@ export default function LiftProgressScreen({ navigation }) {
                   )}
                 </View>
                 <Text style={[styles.meta, live.meta]}>
-                  {muscle ? `${muscle} - ` : ''}{item.sessions} {item.sessions === 1 ? 'session' : 'sessions'}{safeDate(item.lastTrainedAt) ? ` - last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : ''}
+                  {joinDot(muscle, `${item.sessions} ${item.sessions === 1 ? 'session' : 'sessions'}`, safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null)}
                 </Text>
                 {/* C1: the last logged session's own numbers, distinct from the
                     all-time best headline below. liftProgress.js tracks the
                     session's top weight and its e1RM only (no rep count is
                     computed per session), so the line reports those two. */}
                 <Text style={[styles.lastTime, live.lastTime]}>
-                  Last time: {item.latestWeight}{units} - Est. max {item.latestE1rm}{units}
+                  Last time: {kg(item.latestWeight, { units })}{DOT_JOIN}Est. max {kg(item.latestE1rm, { units })}
                 </Text>
                 <View style={styles.statRow}>
                   <Text style={[styles.statValue, live.statValue]}>
                     {/* T24/O20: the total-lifted lens can run into five
                         figures (kg), so it gets an en-GB thousands
                         separator; the other lenses are unaffected. */}
-                    {headlineMetric === 'volume' ? Math.round(headlineValue).toLocaleString('en-GB') : headlineValue}
-                    {headlineMeta.isWeight ? units : ''}
+                    {headlineMeta.isWeight
+                      ? (Number(headlineValue) > 0
+                        ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={[styles.statValue, live.statValue]} />
+                        : kg(0, { units }))
+                      : headlineValue}
                   </Text>
                   <Text style={[styles.statLabel, live.statLabel]}>{headlineMeta.label}</Text>
                   {/* U-D-3: plain-English gloss for estimated 1RM on the row.
@@ -756,7 +760,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
     : active.weeksAgo === 1 ? 'Last week' : `${active.weeksAgo} weeks ago`;
   const unit = units === 'lbs' ? 'lbs' : 'kg';
   return (
-    <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${formatNumber(active.value)} ${unit}.`}>
+    <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
       <Text style={[styles.heroEyebrow, live.heroEyebrow]}>Weight lifted</Text>
       <View style={styles.heroValueRow}>
         <Text style={[styles.heroValue, live.heroValue]}>{formatNumber(active.value)}</Text>

@@ -11,6 +11,7 @@
  * House voice: plain, terse, no jargon, full stops, numerals the hero, BrE.
  */
 
+import { kg } from './format';
 import {
   STEADY_AMOUNT_KG, isSteadyMove, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS,
 } from './weightTrend';
@@ -112,12 +113,6 @@ export function windowPhrase(windowKey, coversAll, spanDays) {
   return `All ${months} month${months === 1 ? '' : 's'}`;
 }
 
-// Round to one decimal, dropping a trailing .0 so "82" not "82.0".
-function num1(n) {
-  const r = Math.round(n * 10) / 10;
-  return Number.isInteger(r) ? String(r) : r.toFixed(1);
-}
-
 // Direction word for a signed delta, with a dead-band so noise reads "level".
 function directionWord(delta, deadband) {
   if (delta > deadband) return 'up';
@@ -207,8 +202,9 @@ export function e1rmTakeaway({ windowKey, coversAll, points, dateOf, values, uni
   const best = Math.max(...values);
   const delta = values[values.length - 1] - values[0];
   const dir = directionWord(delta, 0.1);
-  if (dir === 'level') return `${phrase}: best ${num1(best)} ${unit}, holding steady.`;
-  return `${phrase}: best ${num1(best)} ${unit}, ${dir} ${num1(Math.abs(delta))} ${unit}.`;
+  const w = (n) => kg(n, { units: unit, maxDp: 1 });
+  if (dir === 'level') return `${phrase}: best ${w(best)}, holding steady.`;
+  return `${phrase}: best ${w(best)}, ${dir} ${w(Math.abs(delta))}.`;
 }
 
 /**

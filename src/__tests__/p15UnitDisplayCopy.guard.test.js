@@ -44,9 +44,12 @@ describe('format.js exposes the central NBSP unit-display helper', () => {
   });
 });
 
+// P1-07: these two screens now also import the shared set and separator helpers
+// from format.js, so the import line may carry more names; the rule pinned (the
+// central formatter, never a bare toLocaleString) is unchanged.
 describe('Workout History tonnage chip uses the central formatter (P-15)', () => {
   test('routes through formatNumber + formatWithUnit, not a bare toLocaleString + no-space "kg"', () => {
-    expect(WORKOUT_HISTORY).toMatch(/import \{ formatNumber, formatWithUnit \} from '\.\.\/lib\/format';/);
+    expect(WORKOUT_HISTORY).toMatch(/import \{ formatNumber, formatWithUnit(?:, \w+)* \} from '\.\.\/lib\/format';/);
     // T4 (comprehension-trust-audit-2026-08-06): the second argument was a
     // hardcoded 'kg' literal (a latent lie - gym units are kg-only today by
     // founder design, so this was never visible, but the code claimed a
@@ -70,7 +73,7 @@ describe('Workout Summary hero tonnage uses the central formatter (P-15)', () =>
   // (central formatter, never bare toLocaleString + no-space unit) is
   // unchanged and still asserted.
   test('routes through formatNumber + formatWithUnit, matching Workout History and the recap', () => {
-    expect(WORKOUT_SUMMARY).toMatch(/import \{ formatNumber, formatWithUnit \} from '\.\.\/lib\/format';/);
+    expect(WORKOUT_SUMMARY).toMatch(/import \{ formatNumber, formatWithUnit(?:, \w+)* \} from '\.\.\/lib\/format';/);
     expect(WORKOUT_SUMMARY).toMatch(
       /value=\{formatWithUnit\(formatNumber\(Math\.round\(tonnage \|\| 0\)\), units === 'lbs' \? 'lbs' : 'kg'\)\}/,
     );

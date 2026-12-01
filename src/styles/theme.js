@@ -912,6 +912,57 @@ function buildTypeRoles(fontSizeTable, redesign = REDESIGN_ENABLED) {
       return { fontFamily: fontFamily.regular, fontSize: fontSizeTable.micro,
         lineHeight: Math.round(fontSizeTable.micro * lineHeight.snug), letterSpacing: letterSpacing.caption };
     },
+    // ─── The numeral lockup roles (P1-07, L7, design direction 3.1) ─────────
+    // One family of roles for a figure the lifter reads as data. Each is
+    // already tabular, so a column aligns and a changing value does not
+    // jitter; each steps with the same fontSize table as the text roles
+    // (Larger text, the narrow bucket), and a call site caps the large ones
+    // with fontScaleCaps.numeral. Tracking stays neutral: the 2026-07-09
+    // decision above `letterSpacing` permits no other non-zero value, so the
+    // direction's -0.5 / -0.25 on the two largest are left at 0.
+    //   numHero  40  the one big number on a screen ("6,120 kg")
+    //   numLg    24  stat blocks, summary tiles, Coach numbers
+    //   numMd    20  logger wells, the session clock, leaderboard scores
+    //   numBody  16  the Last column, food rows, list values, chart callouts
+    //   numSm    13  secondary figures in rows, chart axis values
+    // `unit` is the unit set beside a numeral ("kg" in "72.5 kg"): medium
+    // weight, after a space, drawn in textSecondary by the caller (roles carry
+    // no colour). Its size is NOT fixed: it is always smaller than the figure
+    // it sits beside, so it comes from unitFontSize(figureSize) below; the
+    // 13px here is only the fallback for a caller that cannot say how big its
+    // figure is. The set lockup is "72.5 kg × 8": the weight in the caller's
+    // numeral size, the unit smaller, the × and reps in the numeral role.
+    get numHero() {
+      return { fontFamily: fontFamily.displayBold, fontSize: fontSizeTable.display,
+        lineHeight: Math.round(fontSizeTable.display * 1.1), letterSpacing: letterSpacing.display,
+        fontVariant: ['tabular-nums'] };
+    },
+    get numLg() {
+      return { fontFamily: fontFamily.semibold, fontSize: fontSizeTable.xxl,
+        fontWeight: fontWeight.semibold,
+        lineHeight: Math.round(fontSizeTable.xxl * 1.17), letterSpacing: letterSpacing.heading,
+        fontVariant: ['tabular-nums'] };
+    },
+    get numMd() {
+      return { fontFamily: fontFamily.semibold, fontSize: fontSizeTable.xl,
+        fontWeight: fontWeight.semibold,
+        lineHeight: Math.round(fontSizeTable.xl * lineHeight.tight), letterSpacing: letterSpacing.body,
+        fontVariant: ['tabular-nums'] };
+    },
+    get numBody() {
+      return { fontFamily: fontFamily.medium, fontSize: fontSizeTable.md,
+        lineHeight: Math.round(fontSizeTable.md * 1.375), letterSpacing: letterSpacing.body,
+        fontVariant: ['tabular-nums'] };
+    },
+    get numSm() {
+      return { fontFamily: fontFamily.medium, fontSize: fontSizeTable.sm,
+        lineHeight: Math.round(fontSizeTable.sm * 1.385), letterSpacing: letterSpacing.label,
+        fontVariant: ['tabular-nums'] };
+    },
+    get unit() {
+      return { fontFamily: fontFamily.medium, fontSize: fontSizeTable.sm,
+        lineHeight: Math.round(fontSizeTable.sm * 1.385), letterSpacing: letterSpacing.label };
+    },
   };
   // Numerals are the hero. Any text node rendering a number the user reads
   // as data (weight, reps, sets, %, kcal, timer, table date) should use
@@ -968,6 +1019,19 @@ function buildTypeRoles(fontSizeTable, redesign = REDESIGN_ENABLED) {
 }
 
 export const type = buildTypeRoles(fontSize);
+
+/**
+ * The size of a unit ("kg") set beside a figure of `figureSize` px: about
+ * 85% of it, never below 10 px and always at least 1 px smaller than the
+ * figure (L7: "unit smaller"). 11 -> 10, 13 -> 11, 16 -> 14, 24 -> 20.
+ * @param {number} figureSize
+ * @returns {number}
+ */
+export function unitFontSize(figureSize) {
+  const f = Number(figureSize);
+  if (!Number.isFinite(f) || f <= 0) return fontSize.sm;
+  return Math.min(f - 1, Math.max(10, Math.round(f * 0.85)));
+}
 
 // Standalone export kept for back-compat (no known external importer as of
 // 2026-07-10, other than the self-attach below) -- reads through the legacy

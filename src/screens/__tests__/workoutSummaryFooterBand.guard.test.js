@@ -155,8 +155,12 @@ describe('WorkoutSummary food-design-standard compliance (remediation 2026-07-11
   test('data numerals carry tabular figures (checklist 5)', () => {
     // hero tonnage, the three stat-tile values, and the exercise-breakdown
     // set/weight readouts all render through type.num (tabular-nums).
-    expect(summary).toMatch(/heroValue:\s*\{ \.\.\.type\.num\('display'\)/);
-    expect(summary).toMatch(/statValue:\s*\{ \.\.\.type\.num\('h3'\)/);
+    // RE-POINTED (P1-07): the hero tonnage and the stat-tile values moved from
+    // type.num('display') / type.num('h3') to the numeral lockup roles numHero
+    // and numLg, which are tabular by construction (numerals.p107.guard.test.js
+    // pins that); the rule this test holds is unchanged.
+    expect(summary).toMatch(/heroValue:\s*\{ \.\.\.type\.numHero/);
+    expect(summary).toMatch(/statValue:\s*\{ \.\.\.type\.numLg/);
     expect(summary).toMatch(/exerciseListMeta:\s*\{\s*\n\s*\.\.\.type\.num\('caption'\)/);
     expect(summary).toMatch(/exerciseSetChip:\s*\{\s*\n\s*\.\.\.type\.num\('caption'\)/);
   });

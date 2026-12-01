@@ -28,7 +28,7 @@ import HistoryClipsRow from '../components/clips/HistoryClipsRow';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { buildSessionReport, groupSessionExercises } from '../lib/sessionReport';
-import { formatNumber, formatWithUnit } from '../lib/format';
+import { formatNumber, formatWithUnit, DOT_JOIN, kg, TIMES } from '../lib/format';
 import { workoutDayMs, workoutDayKey, calendarRelativeLabel } from '../lib/workoutDate';
 import { formatLoggedSet } from '../lib/workoutHelpers';
 import useAppStore from '../store/useAppStore';
@@ -116,7 +116,7 @@ function hasSetValue(value) {
 }
 
 function formatLoadValue(value, units = 'kg') {
-  return `${value}${units}`;
+  return kg(value, { units });
 }
 
 export function formatHistoryExerciseSummary(sets = [], exerciseType = 'weight_reps', units = 'kg') {
@@ -129,7 +129,7 @@ export function formatHistoryExerciseSummary(sets = [], exerciseType = 'weight_r
       .map(s => formatLoggedSet(s, units, exerciseType).text)
       .filter(Boolean)
       .join(', ');
-    return `${workingSets.length} working set${workingSets.length !== 1 ? 's' : ''}${details ? ` - ${details}` : ''}`;
+    return `${workingSets.length} working set${workingSets.length !== 1 ? 's' : ''}${details ? `${DOT_JOIN}${details}` : ''}`;
   }
   const repsStr = workingSets
     .map(s => s.actualReps ?? s.actual_reps ?? s.reps)
@@ -141,7 +141,7 @@ export function formatHistoryExerciseSummary(sets = [], exerciseType = 'weight_r
     : weights.length === 1
       ? formatLoadValue(weights[0], units)
       : weights.map(w => formatLoadValue(w, units)).join('/');
-  return `${workingSets.length} × ${weightStr} × ${repsStr || 'reps not logged'}`;
+  return `${workingSets.length}${TIMES}${weightStr}${TIMES}${repsStr || 'reps not logged'}`;
 }
 
 export default function WorkoutHistoryScreen({ navigation }) {
