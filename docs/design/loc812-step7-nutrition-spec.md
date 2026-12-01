@@ -1,0 +1,12 @@
+# LOC-742 Step 7 (Nutrition): the plan section this build follows
+
+Verbatim from docs/design/stage2-implementation-plan.md at tag loc742-plan (b8a0a885a), section 3, Step 7.
+
+### Step 7. Nutrition
+Diary with the compact summary once anything is logged (kcal remaining plus protein, carbs and fat remaining as numbers, owner requirement 1), empty ring with start tick and "Nothing logged yet" (S5), Scan outline (S9), plain date row (21), search, scan, custom food, recipes, meals, meal plan, insights, targets.
+- Review items: one offline design and one meal naming (24); the "Want a nudge to log?" card only where `DiaryScreen.js` shows it, and last (23); distinct icon for "Higher-calorie day" (22); search is modal or pushed, not both (25).
+- Round 3 items: **56** one food log for Today, the diary, Trends and the weekly story (a journey test over one seeded day; production uses real data, so this is the test, not new data); **58** day labels in their own column at 2.0x (Step 2 chart part); **59** Trends dots follow the live rule; **63** gram figures are spaced ("228 g") on Nutrition targets and its calm variant, where live writes `{grams}g` (`NutritionTargetsScreen.js:256`). That is display text only: no target, floor or calculation changes, and the existing `NutritionTargetsScreen.*` tests are re-read for any that pin "228g". Under calm mode or an open flag the Trends screen keeps totals and charts and drops the judgement words, as live `FoodInsightsScreen.js:19-26` already does (unchanged). **65** the education tips (`NutritionEducationScreen.js:122-136`) are already one paragraph with a bold lead-in in the live screen, so there is **no production change**; the existing test stays green.
+- Guards: `DiaryScreen.*` (15), `FoodSearchScreen.*` (10), `AddCustomFoodScreen`, `Scan*`, `MyRecipesScreen.*`, `MyMealsScreen`, `RecipeBuilderScreen`, `MealPlanScreen`, `FoodInsightsScreen`, `NutritionTargetsScreen.*`, `MealSection.polish.guard`, `diaryTargetsChangedChip.guard`, `lib/nutritionEngine.test.js` (unchanged).
+- New: compact-summary test (numbers present for all four, label and bar each); nudge-card condition test; S15 matrix (no reminder offer under calm or flag, no banking under flag); one-food-day journey test (56); a Trends chart test at 2.0x (day labels not under a bar track, 58); a spaced-grams test for Nutrition targets (63).
+- Pictures: empty, full diary, calm, flag; Food insights and Nutrition targets at 2.0x.
+

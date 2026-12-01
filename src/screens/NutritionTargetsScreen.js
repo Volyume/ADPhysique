@@ -11,6 +11,8 @@ import { format } from 'date-fns/format';
 
 import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, iconSize, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { gramText } from '../lib/food/gramText';
+import DisplayFigure from '../components/DisplayFigure';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -253,7 +255,7 @@ function MacroCard({ label, grams, perKg, perKgLbm, basis, kcalPercent, barColor
         : null;
   return (
     <Card radius="md" padding="md" style={styles.macroCard}>
-      <Text style={[styles.macroGrams, live.macroGrams]}>{grams}g</Text>
+      <Text style={[styles.macroGrams, live.macroGrams]}>{gramText(`${grams}g`, !!t.redesign)}</Text>
       <Text style={[styles.macroLabel, live.macroLabel]}>{label}</Text>
       {/* D3 (design audit 03): a thin proportional bar in the macro's
           category hue, sized by its share of the day's calories. Category
@@ -300,15 +302,15 @@ function WhySection({ icon, color, title, body }) {
         activeOpacity={0.7}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}. ${open ? 'Hide' : 'Show'} the explanation`}
+        accessibilityLabel={`${gramText(title, !!t.redesign)}. ${open ? 'Hide' : 'Show'} the explanation`}
       >
         <View style={[styles.whySectionIcon, { backgroundColor: withAlpha(color, alpha.tint) }]}>
           <Ionicons name={icon} size={14} color={color} />
         </View>
-        <Text style={[styles.whySectionTitle, live.whySectionTitle]}>{title}</Text>
+        <Text style={[styles.whySectionTitle, live.whySectionTitle]}>{gramText(title, !!t.redesign)}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} />
       </TouchableOpacity>
-      {open ? <Text style={[styles.whySectionBody, live.whySectionBody]}>{body}</Text> : null}
+      {open ? <Text style={[styles.whySectionBody, live.whySectionBody]}>{gramText(body, !!t.redesign)}</Text> : null}
     </View>
   );
 }
@@ -1462,9 +1464,17 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 return (
                   <Card elevated padding="xl" style={styles.heroCard}>
                     <Text style={[styles.heroLabel, live.heroLabel]}>Daily energy target</Text>
+                    {t.redesign ? (
+                      // LOC-742 Step 7: the hero figure is a wrapping row of
+                      // whole pieces ("2,650" and "kcal"), never shrunk or cut:
+                      // at 2.0x text on a 360 wide phone the one-line figure ran
+                      // past the page edge.
+                      <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>
+                    ) : (
                     <Text style={[styles.heroKcal, live.heroKcal]}>
                       {formatEnergy(tk, energyUnit)} {energyUnitLabel(energyUnit)}
                     </Text>
+                    )}
                     <Text style={[styles.heroRange, live.heroRange]}>
                       Estimated range: {formatEnergy(kMin, energyUnit)} to {formatEnergy(kMax, energyUnit)} {energyUnitLabel(energyUnit)}
                     </Text>
@@ -1599,7 +1609,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     </View>
 
                     <View style={styles.perMealCenter}>
-                      <Text style={[styles.perMealValue, live.perMealValue]}>{perMeal}g</Text>
+                      <Text style={[styles.perMealValue, live.perMealValue]}>{gramText(`${perMeal}g`, !!t.redesign)}</Text>
                       <Text style={[styles.perMealUnit, live.perMealUnit]}>protein per meal</Text>
                     </View>
 
@@ -1679,7 +1689,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     {windowHint && (
                       <View style={[styles.perMealHint, live.perMealHint]}>
                         <Ionicons name="information-circle-outline" size={13} color={t.colors.warning} />
-                        <Text style={[styles.perMealHintText, live.perMealHintText]}>{windowHint}</Text>
+                        <Text style={[styles.perMealHintText, live.perMealHintText]}>{gramText(windowHint, !!t.redesign)}</Text>
                       </View>
                     )}
                   </Card>
@@ -2375,6 +2385,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   perMealHeading: {
+    flexShrink: 1,
     fontSize: fontSize.xs,
     fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
     color: colors.textMuted,
@@ -2576,6 +2587,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   heroFloorText: {
+    flexShrink: 1,
     ...type.bodySm,
     color: colors.success,
   },
@@ -2599,6 +2611,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryBg,
   },
   easeNudgeText: {
+    flexShrink: 1,
     fontSize: fontSize.sm,
     color: colors.primary,
     fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
@@ -2616,6 +2629,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   awarenessTitle: {
+    flexShrink: 1,
     fontSize: fontSize.md,
     color: colors.textPrimary,
     fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
@@ -2654,6 +2668,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   expandTitle: {
+    flexShrink: 1,
     ...type.label,
     color: colors.textSecondary,
   },
@@ -2666,10 +2681,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   calcKey: {
+    flexShrink: 1,
     fontSize: fontSize.sm,
     color: colors.textMuted,
   },
   calcValue: {
+    flexShrink: 1,
     ...type.label,
     color: colors.textPrimary,
   },
@@ -2834,11 +2851,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   whyHeaderLeft: {
+    flexShrink: 1, minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
   whyHeaderLabel: {
+    flexShrink: 1,
     ...type.bodyStrong,
     color: colors.textPrimary,
   },

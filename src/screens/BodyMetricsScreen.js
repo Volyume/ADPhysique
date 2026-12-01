@@ -62,6 +62,7 @@ import {
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
   deleteMorningWeightById, logMorningWeight, getNutritionTargets, getLatestCoachOutput,
 } from '../lib/database';
+import { keepFigureWithUnit } from '../lib/progress/progressHome';
 import { logError } from '../lib/errorLog';
 import { deriveRecomp, buildRecompShareParams, recompLines } from '../lib/recompReframe';
 import { localDayKey, localWeekStartMs } from '../lib/dayKey';
@@ -279,7 +280,7 @@ export default function BodyMetricsScreen() {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const scrollRef = useRef(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -1259,7 +1260,10 @@ export default function BodyMetricsScreen() {
     if (!policy.show.actions) return null;
     if (formMode === 'weight' || formMode === 'measure') return renderEntryForm();
     return (
-      <View style={styles.actionRow}>
+      // LOC-742 Step 6 (no clipping at 2.0x, plan Step 2): two buttons side by side leave "measurements"
+      // wider than its half of the row at the largest text size, so with the redesign on they stack
+      // there instead of cutting a word.
+      <View style={[styles.actionRow, t.redesign && fontScale >= 1.5 && styles.actionRowStacked]}>
         <Button
           title="Log weight"
           icon="add-circle"
@@ -1478,7 +1482,10 @@ export default function BodyMetricsScreen() {
     if (formMode === 'edit' && editingEntry?.id === entry.id) {
       return <View key={entry.id} style={styles.inlineForm}>{renderEntryForm({ inline: true })}</View>;
     }
-    const title = historyRowTitle(entry, bwu);
+    // LOC-742 Step 6 (review item 60): with the redesign on, a figure keeps its
+    // unit ("92.4 kg", "14 st 9 lb") when the row breaks at 2.0x text.
+    const rawTitle = historyRowTitle(entry, bwu);
+    const title = t.redesign ? keepFigureWithUnit(rawTitle) : rawTitle;
     const detail = historyRowDetail(entry, SITE_LABELS);
     const note = noteForDisplay(entry);
     return (
@@ -1517,10 +1524,10 @@ export default function BodyMetricsScreen() {
         {groups.map((g) => (
           <Card key={g.key} padding="md" style={styles.card}>
             <Text style={live.groupHeader}>
-              {weekGroupHeader({
+              {(t.redesign ? keepFigureWithUnit : (x) => x)(weekGroupHeader({
                 weekStartMs: g.weekStartMs, count: g.count, averageKg: g.averageKg, open: g.open, bwu,
                 withholdAverage: policy.withhold,
-              })}
+              }))}
             </Text>
             {g.entries.map(renderHistoryRow)}
           </Card>
@@ -1617,6 +1624,7 @@ const styles = StyleSheet.create({
   figureRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
 
   actionRow: { flexDirection: 'row', gap: spacing.sm },
+  actionRowStacked: { flexDirection: 'column' },
   actionBtn: { flex: 1 },
 
   formBody: { gap: spacing.md },

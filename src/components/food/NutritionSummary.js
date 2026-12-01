@@ -1,0 +1,299 @@
+/**
+ * NutritionSummary: the Diary's day panel in the approved design (LOC-742
+ * Step 7; ported from the preview kit's Nutrition.js, tag loc742-samples, and
+ * built on the Step 2 parts Ring, MacroBar and DisplayFigure).
+ *
+ * It is drawn only on the redesigned path (the one redesign flag, off by
+ * default); with the flag off the Diary keeps `MacroRings` exactly as it is.
+ *
+ * Two forms of one panel:
+ *  - FULL (nothing logged yet, or opened by a tap on the compact form): the
+ *    ring (with its start tick while nothing is logged, S5), the hero figure
+ *    and three labelled macro bars;
+ *  - COMPACT (once anything is logged, S4): the ring, the calories remaining,
+ *    and the protein, carbs and fat remaining as NUMBERS, each with its label
+ *    and a thin bar (owner requirement 1: the numbers stay visible on a full
+ *    diary). At large text (1.3x and over) the three cells stack as labelled
+ *    rows so nothing collides (S2).
+ *
+ * Nothing the live card shows is dropped (review of 56841bb64): the full panel
+ * keeps the planned grams of each macro, the Fibre bar with its "more is fine"
+ * rule (a "to go" readout while under, never an "over"), the protein "g/kg
+ * bodyweight today" line and the macro split in words. The compact form keeps
+ * the planned kcal.
+ *
+ * Presentational and read-only. It does the one subtraction `MacroRings`
+ * already does (target less eaten) and nothing else: no target is derived,
+ * floored, raised or lowered here, and nothing is gated by calm mode or an
+ * open ED flag that `MacroRings` did not gate (the S15 table: the figures have
+ * no calm or flag gate in the screen). The energy unit setting (kcal or kJ)
+ * is honoured as `MacroRings` honours it.
+ */
+import { useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Text from '../Text';
+import DisplayFigure from '../DisplayFigure';
+import Button from '../Button';
+import { Ring, MacroBar } from '../Indicators';
+import useAppStore from '../../store/useAppStore';
+import { designRole } from '../../styles/designRole';
+import { redesignTokens } from '../../styles/theme';
+import { energyUnitLabel, formatEnergy, spokenEnergy, toEnergy } from '../../lib/format';
+import { formatCount, formatGrams, joinSep } from '../../lib/displayFormat';
+
+const pv = redesignTokens;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+function Label({ role = 'detail', muted, style, children, ...rest }) {
+  const r = designRole(role, muted ? pv.color.muted : pv.color.ink);
+  return <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, style]} {...rest}>{children}</Text>;
+}
+
+/**
+ * The remaining figure of one macro: "166 g left", or "12 g over" past the
+ * target. Factual and neutral, as `MacroRings` words it ("to go" / "over").
+ * @param {number} eaten
+ * @param {number} target
+ */
+export function macroRemainingText(eaten, target) {
+  const left = Math.round(target - eaten);
+  return left >= 0 ? `${formatGrams(formatCount(left))} left` : `${formatGrams(formatCount(-left))} over`;
+}
+
+/**
+ * The calories remaining as one display figure and its word ("1,230 kcal",
+ * "left"; "120 kcal", "over"). Past the target the figure is the amount over,
+ * in the same neutral ink (never an alarm colour).
+ * @param {number} eaten
+ * @param {number} target
+ * @param {'kcal'|'kj'} unit
+ */
+export function kcalRemaining(eaten, target, unit = 'kcal') {
+  const left = Math.round(target - eaten);
+  const over = left < 0;
+  return {
+    over,
+    figure: `${formatEnergy(Math.abs(left), unit)} ${energyUnitLabel(unit)}`,
+    word: over ? 'over' : 'left',
+    spoken: `${spokenEnergy(Math.abs(left), unit)} ${over ? 'over' : 'left'}`,
+  };
+}
+
+/**
+ * The Fibre bar: a "more is fine" macro, so it reads "to go" while under its
+ * target and never says "over" (as `MacroRings` never has). Shown when there is
+ * a fibre target or some fibre logged; null otherwise.
+ * @param {number|undefined} eatenG
+ * @param {number|null|undefined} targetG
+ */
+export function fibreFigures(eatenG, targetG) {
+  const eaten = Math.round(eatenG ?? 0);
+  const target = targetG ?? null;
+  if (target == null && eaten <= 0) return null;
+  if (target == null || target <= 0) return { figures: formatGrams(formatCount(eaten)), value: eaten, max: 0 };
+  const toGo = Math.round(target - eaten);
+  return {
+    figures: joinSep(`${formatGrams(formatCount(eaten))} of ${formatGrams(formatCount(target))}`, toGo > 0 ? `${formatGrams(formatCount(toGo))} to go` : null),
+    value: eaten,
+    max: target,
+  };
+}
+
+/**
+ * Protein eaten per kilo of bodyweight, the way `MacroRings` derives it: the
+ * bodyweight is back-calculated from the target's own g/kg ratio. Null when
+ * the ratio is missing.
+ */
+export function proteinPerKgToday(eatenProteinG, proteinTargetG, gPerKg) {
+  const weightKg = gPerKg > 0 && proteinTargetG > 0 ? proteinTargetG / gPerKg : null;
+  return weightKg > 0 ? Math.round((eatenProteinG / weightKg) * 10) / 10 : null;
+}
+
+/** Share of the day's energy from protein, carbs and fat (Atwater 4, 4, 9); null when nothing is logged. */
+export function macroSplit({ protein, carbs, fat }) {
+  const total = protein * 4 + carbs * 4 + fat * 9;
+  if (total <= 0) return null;
+  return {
+    p: Math.round((protein * 4 / total) * 100),
+    c: Math.round((carbs * 4 / total) * 100),
+    f: Math.round((fat * 9 / total) * 100),
+  };
+}
+
+/**
+ * @param {{
+ *   rollup: any, targets: any, planned?: any, dayTypeLabel?: string|null,
+ *   onOpenBreakdown?: () => void, onTargetPress?: () => void, footer?: any,
+ * }} props `targets` is required: with no target there is nothing to be
+ *   remaining of, and the Diary keeps `MacroRings` for that case.
+ */
+export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null }) {
+  const [open, setOpen] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+
+  const kcal = Math.round(rollup?.kcal_total ?? 0);
+  const eaten = {
+    protein: Math.round(rollup?.protein_g ?? 0),
+    carbs: Math.round(rollup?.carbs_g ?? 0),
+    fat: Math.round(rollup?.fat_g ?? 0),
+  };
+  const plannedKcal = Math.round(planned?.kcal ?? 0);
+  const plannedG = {
+    protein: Math.round(planned?.protein_g ?? 0),
+    carbs: Math.round(planned?.carbs_g ?? 0),
+    fat: Math.round(planned?.fat_g ?? 0),
+  };
+  const kcalTarget = targets?.targetKcal ?? 0;
+  const goals = { protein: targets?.proteinG ?? 0, carbs: targets?.carbsG ?? 0, fat: targets?.fatG ?? 0 };
+  const loggedAnything = kcal > 0 || eaten.protein > 0 || eaten.carbs > 0 || eaten.fat > 0;
+  const compact = loggedAnything && !open;
+  const stacked = fontScale >= 1.3;
+
+  const hero = kcalRemaining(kcal, kcalTarget, energyUnit);
+  const macros = [
+    { key: 'protein', label: 'Protein' },
+    { key: 'carbs', label: 'Carbs' },
+    { key: 'fat', label: 'Fat' },
+  ].map((m) => ({
+    ...m,
+    value: eaten[m.key],
+    max: goals[m.key],
+    remaining: macroRemainingText(eaten[m.key], goals[m.key]),
+    full: joinSep(
+      `${formatGrams(formatCount(eaten[m.key]))} of ${formatGrams(formatCount(goals[m.key]))}`,
+      macroRemainingText(eaten[m.key], goals[m.key]),
+      plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null,
+    ),
+  }));
+  const fibre = fibreFigures(rollup?.fibre_g, targets?.fibreG);
+  const proteinPerKg = proteinPerKgToday(eaten.protein, goals.protein, targets?.proteinGPerKg);
+  const split = macroSplit(eaten);
+  const targetLine = `of ${formatCount(toEnergy(kcalTarget, energyUnit))} ${energyUnitLabel(energyUnit)}`;
+  const plannedLine = plannedKcal > 0 ? `+${formatCount(toEnergy(plannedKcal, energyUnit))} ${energyUnitLabel(energyUnit)} planned` : null;
+  // The planned kcal is drawn on the compact form, so it is spoken too (as
+  // MacroRings says it).
+  const speak = [
+    `Daily nutrition. ${hero.spoken}.`,
+    `${macros.map((m) => `${m.label} ${m.remaining}`).join('. ')}.`,
+    plannedKcal > 0 ? `${spokenEnergy(plannedKcal, energyUnit)} planned but not yet confirmed eaten.` : null,
+  ].filter(Boolean).join(' ');
+
+  const targetAction = onTargetPress ? (
+    <Button
+      title="Nutrition targets"
+      variant="tertiary"
+      size="sm"
+      fullWidth={false}
+      onPress={onTargetPress}
+      accessibilityLabel={`Target ${spokenEnergy(kcalTarget, energyUnit)}. Open nutrition targets.`}
+    />
+  ) : null;
+
+  if (!compact) {
+    return (
+      <View style={styles.panel} testID="nutrition-summary-full">
+        {dayTypeLabel ? <Label muted style={styles.dayType}>{dayTypeLabel}</Label> : null}
+        <View style={styles.fullTop}>
+          <Ring value={kcal} max={kcalTarget} size={70} startTick={!loggedAnything} />
+          <View style={styles.fullCopy}>
+            <DisplayFigure role="big" testID="summary-hero">{hero.figure}</DisplayFigure>
+            <Label role="label" style={styles.tight}>{hero.word}</Label>
+            <Label muted style={styles.tight}>
+              {loggedAnything ? joinSep(targetLine, plannedLine) : 'Nothing logged yet'}
+            </Label>
+          </View>
+        </View>
+        <View style={styles.fullRule}>
+          {macros.map((m) => (
+            <View key={m.key}>
+              <MacroBar label={m.label} figures={loggedAnything ? m.full : joinSep(`0 of ${formatGrams(formatCount(m.max))}`, plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null)} value={m.value} max={m.max} />
+              {m.key === 'protein' && proteinPerKg != null ? (
+                <Label muted style={styles.tight} testID="summary-protein-per-kg">{`${proteinPerKg} g/kg bodyweight today`}</Label>
+              ) : null}
+            </View>
+          ))}
+          {fibre ? <MacroBar label="Fibre" figures={fibre.figures} value={fibre.value} max={fibre.max} /> : null}
+        </View>
+        {split ? (
+          <Label muted style={styles.split} testID="summary-macro-split" accessibilityLabel={`${split.p}% protein, ${split.c}% carbs, ${split.f}% fat of calories`}>
+            {`${split.p}% protein · ${split.c}% carbs · ${split.f}% fat of calories`}
+          </Label>
+        ) : null}
+        <View style={styles.fullActions}>
+          {onOpenBreakdown && loggedAnything ? (
+            <Button title="By meal" variant="tertiary" size="sm" fullWidth={false} onPress={onOpenBreakdown} accessibilityLabel="Show the day's breakdown by meal" />
+          ) : null}
+          {targetAction}
+          {loggedAnything ? (
+            <Button title="Show less" variant="tertiary" size="sm" fullWidth={false} onPress={() => setOpen(false)} accessibilityLabel="Show the short summary" />
+          ) : null}
+        </View>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.panel} testID="nutrition-summary-compact">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={speak}
+        accessibilityHint="Opens the full summary"
+        accessibilityState={{ expanded: false }}
+        accessibilityLiveRegion="polite"
+        onPress={() => setOpen(true)}
+        style={styles.compactPress}
+      >
+        <View style={styles.compactTop}>
+          <Ring value={kcal} max={kcalTarget} size={32} />
+          <View style={styles.compactHero}>
+            <DisplayFigure role="bigCompact" testID="summary-hero">{hero.figure}</DisplayFigure>
+            <Label role="label" muted style={styles.heroWord}>{hero.word}</Label>
+          </View>
+          <Ionicons name="chevron-down" size={17} color={pv.color.muted} />
+        </View>
+        {plannedLine ? <Label muted style={styles.plannedCompact}>{plannedLine}</Label> : null}
+        {stacked ? (
+          <View testID="summary-macros-stacked">
+            {macros.map((m) => <MacroBar key={m.key} label={m.label} figures={m.remaining} value={m.value} max={m.max} />)}
+          </View>
+        ) : (
+          <View style={styles.cells} testID="summary-macros-cells">
+            {macros.map((m) => (
+              <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${m.remaining}`}>
+                <Label muted>{m.label}</Label>
+                <Label role="valueSmall" style={styles.cellValue}>{m.remaining}</Label>
+                <View style={styles.track}><View style={[styles.fill, { width: `${(m.max > 0 ? clamp01(m.value / m.max) : 0) * 100}%` }]} /></View>
+              </View>
+            ))}
+          </View>
+        )}
+      </Pressable>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12 },
+  dayType: { marginBottom: 6 },
+  fullTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 13 },
+  fullCopy: { flex: 1, minWidth: 0 },
+  fullRule: { borderTopWidth: 1, borderTopColor: pv.color.lineInPanel, paddingTop: 2 },
+  fullActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 4 },
+  footer: { marginTop: 6, alignItems: 'flex-start' },
+  tight: { marginTop: 2 },
+  split: { marginTop: 8 },
+  plannedCompact: { marginTop: 6 },
+  compactPress: { minHeight: 48 },
+  compactTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  compactHero: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6, minWidth: 0 },
+  heroWord: { flexShrink: 1 },
+  cells: { flexDirection: 'row', gap: 12, marginTop: 10 },
+  cell: { flex: 1, minWidth: 0 },
+  cellValue: { marginTop: 1 },
+  track: { height: 4, backgroundColor: pv.color.track, borderRadius: 2, overflow: 'hidden', marginTop: 5 },
+  fill: { height: '100%', backgroundColor: pv.color.amber },
+});

@@ -17,6 +17,8 @@ import Card from '../components/Card';
 import { SkeletonCard } from '../components/Skeleton';
 import { colors, spacing, radius, fontWeight, type, iconSize, motion, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
+import { PHOTO_FIGURES_HIDDEN_LINE } from '../lib/progress/progressHome';
 import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
 import { logError } from '../lib/errorLog';
@@ -154,6 +156,7 @@ export default function ProgressPhotosScreen({ navigation }) {
   // and every scan/photo write path are untouched.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const hiddenLineRole = designRole('detail', t.colors.textMuted);
   // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): the check-in card's own weight
   // readout hard-coded 'kg' regardless of the user's chosen body-weight
   // unit, unlike the already-correct sibling BeforeAfterShareSheet.js:148.
@@ -1284,7 +1287,19 @@ export default function ProgressPhotosScreen({ navigation }) {
             </View>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </View>
-          {scanSummary ? (
+          {scanSummary && suppressed && t.redesign ? (
+            // LOC-742 Step 6 (review item 53): the four cells each read
+            // "Hidden"; the redesign says it once, in one line, naming no
+            // reason. What is withheld is the same four figures (the same
+            // `suppressed` gate decides), only the way it is said changes.
+            <Text
+              testID="photo-figures-hidden"
+              maxFontSizeMultiplier={hiddenLineRole.maxFontSizeMultiplier}
+              style={[hiddenLineRole.style, styles.hiddenFiguresLine]}
+            >
+              {PHOTO_FIGURES_HIDDEN_LINE}
+            </Text>
+          ) : scanSummary ? (
             <View style={styles.libraryScoreRow}>
               {scanSummary.map((part) => (
                 part.interactive ? (
@@ -2270,6 +2285,7 @@ const styles = StyleSheet.create({
   checkInTitleBlock: { flex: 1, minWidth: 0 },
   checkInDate: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
   checkInMeta: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs, flexShrink: 1 },
+  hiddenFiguresLine: { marginTop: spacing.sm },
   libraryScoreRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

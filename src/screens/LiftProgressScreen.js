@@ -25,6 +25,8 @@ import VolyumeChart from '../components/VolyumeChart';
 import { GLOSSARY } from '../lib/coachGlossary';
 import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight } from '../lib/database';
 import { buildLiftProgressRows, buildExerciseMetricSeries, derivePRIndices, seriesDeltaPct } from '../lib/liftProgress';
+import { computeStrengthLifts } from '../lib/progress/pillars';
+import GettingStronger from '../components/progress/GettingStronger';
 import { MUSCLE_DISPLAY_NAMES, buildLoadSemanticsById } from '../lib/algorithms';
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { kgToLbs } from '../lib/units';
@@ -141,6 +143,9 @@ export default function LiftProgressScreen({ navigation }) {
   const [rows, setRows] = useState([]);
   const [bodyWeight, setBodyWeight] = useState(null);
   const [strengthLevels, setStrengthLevels] = useState({});
+  // LOC-742 Step 6 (review items 48 and 55): the same pass the Progress tab's
+  // Strength headline reads, so the "Getting stronger" count and its list agree.
+  const [strengthPass, setStrengthPass] = useState(null);
   // Campaign 23 (§20/§27): the Training Load hero + its 8-week chart demoted
   // off the Progress landing into this drilldown, Monday-anchored (§6, IA-2:
   // the landing's rolling-week hero used to disagree with the Monday-
@@ -181,6 +186,7 @@ export default function LiftProgressScreen({ navigation }) {
 
     if (!user?.id) {
       setRows([]);
+      setStrengthPass(null);
       setMetricSeries(new Map());
       setBodyWeight(null);
       setStrengthLevels({});
@@ -204,6 +210,7 @@ export default function LiftProgressScreen({ navigation }) {
       const exercises = lookup?.rows ?? [];
       const builtRows = buildLiftProgressRows(sets, lookup);
       setRows(builtRows);
+      setStrengthPass(computeStrengthLifts(sets, lookup ?? {}, { windowDays: 30 }));
       // Recompute the alternate metric series from the same sets, so the
       // metric switcher has every lens ready without a reload. Pass an
       // exercise-type map so distance/duration exercises (which reuse the
@@ -289,6 +296,7 @@ export default function LiftProgressScreen({ navigation }) {
       if (!isCurrentRequest()) return false;
       logError('LiftProgressScreen.loadData', e);
       setRows([]);
+      setStrengthPass(null);
       setMetricSeries(new Map());
       setBodyWeight(null);
       setStrengthLevels({});
@@ -397,6 +405,9 @@ export default function LiftProgressScreen({ navigation }) {
 
   const header = (
     <View>
+      {t.redesign && strengthPass ? (
+        <GettingStronger pass={strengthPass} units={units} navigation={navigation} />
+      ) : null}
       {/* Campaign 23 (§20/§27): the demoted Training Load hero + 8-week
           chart, relabelled "Weight lifted" (§6) and Monday-anchored. */}
       {weeklyLoadSessionCount >= 3 && (

@@ -133,6 +133,7 @@ export default function Button({
   style,
   textStyle,
   accessibilityLabel,
+  accessibilityHint,
   accessibilityState,
   testID,
   // R9 (D70): forwarded to PressableCard so compact size="sm" buttons can
@@ -291,6 +292,7 @@ export default function Button({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
       accessibilityState={mergedAccessibilityState}
       testID={testID}
       hitSlop={effectiveHitSlop}

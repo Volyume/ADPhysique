@@ -1,20 +1,24 @@
 /**
- * ProgressScreen - the Progress tab's landing screen (LOC-742 Step 3, decision
- * D232). Registered only in the redesign shell (RootNavigator's ProgressStack,
- * the tab exists while REDESIGN_ENABLED is on).
+ * ProgressScreen - the Progress tab's landing screen (LOC-742 Step 6; the tab
+ * itself is the Step 3 shell, decision D232). Registered only in the redesign
+ * shell (RootNavigator's ProgressStack: the tab exists while REDESIGN_ENABLED).
  *
- * D231 (batch 4) folded the Progress tab into Coach; D232 puts it back. Step 6
- * composes the tab's final sections; this is the shell step's landing, so it
- * draws exactly what Coach drew for Progress, from the same component
- * (components/coach/CoachProgress.js, "Your progress" and "Looking back"):
- * same hooks, same derivations, same destinations, and the same safety rules
- * (Body withholds its figures under calm mode and an open ED flag; Progress
- * photos stay hidden while their pillar is suppressed). Nothing is re-derived
- * here, so nothing can disagree with Coach, and no figure or gate is touched.
+ * The tab is composed from the sections the Coach tab drew for Progress
+ * (components/progress/ProgressHome.js): Strength with its one-line
+ * explanation, Bodyweight, Training this week, Personal best, Recovery,
+ * Progress photos, and the doors to Consistency, Recaps and Year of lifts;
+ * Lifts, Exercise progress and Body metrics open from the section links. Same
+ * hooks, same derivations, same destinations and the same safety rules as
+ * before (the Bodyweight figure and the photos row are withheld by the shared
+ * derivations, not here). Nothing is re-derived in this file.
+ *
+ * With the redesign flag off the screen draws exactly what the shell step drew:
+ * the Coach tab's own Progress component, so the landing the Step 3 tests pin
+ * is unchanged.
  *
  * It carries what the Coach root carried for these rows: the scroll to top on a
  * re-tap of the tab, and the `focusWeightTrend` arrival (Today's weigh-in trend
- * door) that scrolls to the Body row.
+ * door) that scrolls to Bodyweight.
  */
 import { useRef, useCallback, useMemo } from 'react';
 import { StyleSheet, ScrollView } from 'react-native';
@@ -23,8 +27,24 @@ import { useScrollToTop } from '@react-navigation/native';
 
 import ScreenHeader from '../components/ScreenHeader';
 import CoachProgress from '../components/coach/CoachProgress';
+import ProgressHome from '../components/progress/ProgressHome';
+import useProgressTab from '../hooks/useProgressTab';
 import { colors, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+
+// The redesigned landing reads its own single load; the flag-off landing leaves the loading to CoachProgress.
+function RedesignedProgress({ navigation, scrollRef, focusBody, onFocusBodyDone }) {
+  const data = useProgressTab();
+  return (
+    <ProgressHome
+      navigation={navigation}
+      data={data}
+      scrollRef={scrollRef}
+      focusBody={focusBody}
+      onFocusBodyDone={onFocusBodyDone}
+    />
+  );
+}
 
 export default function ProgressScreen({ navigation, route }) {
   const t = useTheme();
@@ -40,11 +60,12 @@ export default function ProgressScreen({ navigation, route }) {
     navigation.setParams?.({ focusWeightTrend: undefined });
   }, [navigation]);
 
+  const Body = t.redesign ? RedesignedProgress : CoachProgress;
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content]}>
         <ScreenHeader title="Progress" />
-        <CoachProgress
+        <Body
           navigation={navigation}
           scrollRef={scrollRef}
           focusBody={focusWeightTrend}
