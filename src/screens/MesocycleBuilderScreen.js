@@ -3,6 +3,7 @@ import {
   View, StyleSheet,
 } from 'react-native';
 import Text from '../components/Text';
+import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -229,7 +230,12 @@ export default function MesocycleBuilderScreen({ navigation }) {
                     text={BLOCK_DEFINITION}
                   />
                 </View>
-                <Text style={[styles.planCardName, live.planCardName]}>{planHeadingName(activePlan.name)}</Text>
+                {t.redesign ? (
+                  // LOC-742 Step 5 (items 11, 43, 47): the same clamped heading as Train.
+                  <ClampedName testID="mesocycle-plan-name" name={planHeadingName(activePlan.name)} role="subject" />
+                ) : (
+                  <Text style={[styles.planCardName, live.planCardName]}>{planHeadingName(activePlan.name)}</Text>
+                )}
                 <Text style={[styles.planCardMeta, live.planCardMeta]}>
                   {activePlan.splitType ? `${activePlan.splitType} · ` : ''}
                   {activePlan.workoutCount} workout{activePlan.workoutCount !== 1 ? 's' : ''}
@@ -450,7 +456,13 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false }) {
         </View>
         <Ionicons name="layers" size={16} color={t.colors.primary} />
       </View>
-      <Text style={[styles.dashName, live.dashName]} numberOfLines={1}>{active.name}</Text>
+      {t.redesign ? (
+        // The block's name is the plan's heading name (activatePlanWithBlock is given planHeadingName),
+        // so it reads the same here as on Train and Plan detail, and is no longer cut to one line.
+        <ClampedName testID="mesocycle-block-name" name={planHeadingName(active.name)} role="section" />
+      ) : (
+        <Text style={[styles.dashName, live.dashName]} numberOfLines={1}>{active.name}</Text>
+      )}
       <Text style={[styles.dashWeek, live.dashWeek]}>
         {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}`}
         {active.focus ? `  ·  ${active.focus}` : ''}

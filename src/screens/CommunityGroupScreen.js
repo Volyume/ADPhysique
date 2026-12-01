@@ -60,6 +60,7 @@ import {
 } from '../lib/community';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
 import { challengeStartsLine } from '../lib/community/challenges';
+import { groupAccessLine } from '../lib/community/hubDisplay';
 import { localDayKey } from '../lib/dayKey';
 
 const PAGE = 20;
@@ -78,7 +79,10 @@ const REFUSALS = {
  * Hub's GroupRow line uses): member count first, access lower-case. Kept
  * local rather than exported from `lib/`, same precedent as the Hub's
  * own copy of this helper. */
-function groupLine(group) {
+function groupLine(group, redesign = false) {
+  // Review item 34 (redesign): "0 members · open" says nothing worth showing,
+  // so a group with no members to count says only how it is joined.
+  if (redesign) return groupAccessLine(group);
   const n = Number(group?.memberCount ?? 0);
   const access = group?.access === 'invite' ? 'invite only' : 'open';
   return `${n} ${n === 1 ? 'member' : 'members'} · ${access}`;
@@ -472,7 +476,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
   const summaryBand = (
     <Band style={styles.summary}>
       <Text style={[t.type.label, { color: t.colors.textSecondary }]}>
-        {groupLine(group)}
+        {groupLine(group, !!t.redesign)}
       </Text>
       {/* Lead ruling 2026-09-10 (communities revamp): restored, bodySm,
           capped to two lines, under the label line. */}

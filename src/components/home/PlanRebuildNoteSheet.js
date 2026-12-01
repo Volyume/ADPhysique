@@ -19,10 +19,36 @@ import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import { spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { DesignText } from './TodayDesign';
 
 export default function PlanRebuildNoteSheet({ visible, note, onClose, onGotIt }) {
   const t = useTheme();
   const lines = Array.isArray(note?.lines) ? note.lines : [];
+  if (t.redesign) {
+    // LOC-742 Step 4: the approved note sheet. The title and the lines are the
+    // pure composer's (planRebuildNote.js), unchanged; "Got it" is the sheet's
+    // one main button.
+    return (
+      <BottomSheet visible={visible && !!note} onClose={onClose} accessibilityLabel={note?.title ?? 'Plan update'}>
+        {note ? (
+          <>
+            <DesignText role="sheetTitle" accessibilityRole="header">{note.title}</DesignText>
+            <View style={styles.lines}>
+              {lines.map((line) => (
+                <DesignText key={line.id} role="body">{line.text}</DesignText>
+              ))}
+            </View>
+            <Button
+              title="Got it"
+              onPress={onGotIt}
+              accessibilityLabel="Got it. Hides this note for good."
+              style={styles.action}
+            />
+          </>
+        ) : null}
+      </BottomSheet>
+    );
+  }
   return (
     <BottomSheet visible={visible && !!note} onClose={onClose} accessibilityLabel={note?.title ?? 'Plan update'}>
       {note ? (

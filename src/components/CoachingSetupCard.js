@@ -19,6 +19,7 @@ import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import { spacing, fontSize, fontWeight, radius } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import { TodayRow, TodayTextAction, DesignText } from './home/TodayDesign';
 import { trackNow, trackOncePerDay, trackFeatureSeen } from '../lib/telemetry/growth';
 
 // `body` replaces the variant's sentence for a surface that has its own reason
@@ -26,13 +27,59 @@ import { trackNow, trackOncePerDay, trackFeatureSeen } from '../lib/telemetry/gr
 // `mode` 'compact' is one quiet row for a surface that has already shown the
 // full card; `onNotNow` (full mode) adds a quiet "Not now" under the action.
 export default function CoachingSetupCard({ variant = 'coach', onPress, surface = 'unknown', body: bodyOverride, mode = 'full', onNotNow }) {
-  const { colors } = useTheme();
+  const { colors, redesign } = useTheme();
   useEffect(() => {
     try {
       trackOncePerDay('coaching_setup_card_shown', { surface, mode }, `${surface}:${mode}`);
       trackFeatureSeen('coaching_setup_card');
     } catch (_) { /* telemetry never blocks the card */ }
   }, [surface, mode]);
+  if (redesign && surface === 'home') {
+    // LOC-742 Step 4: on Today the offer is a plain row (the main button stays
+    // the only dark one). Same words, same telemetry, same handlers; the other
+    // surfaces keep the card until their own steps.
+    const start = () => {
+      try { trackNow('coaching_setup_started', { entry: surface }); } catch (_) { /* telemetry only */ }
+      if (onPress) onPress();
+    };
+    if (mode === 'compact') {
+      return (
+        <TodayRow
+          first
+          testID="coaching-setup-row"
+          label={COACHING_SETUP_COPY.compact}
+          accessibilityLabel="Coaching isn't set up yet. Set up coaching"
+          onPress={start}
+          trailing={<DesignText role="action">{COACHING_SETUP_COPY.compactAction}</DesignText>}
+        />
+      );
+    }
+    return (
+      <View testID="coaching-setup-card">
+        <TodayRow
+          first
+          testID="coaching-setup-card-action"
+          leadingIcon="fitness-outline"
+          label={COACHING_SETUP_COPY.title}
+          detail={bodyOverride ?? (variant === 'nutrition' ? COACHING_SETUP_COPY.nutritionBody : COACHING_SETUP_COPY.body)}
+          accessibilityLabel="Set up coaching"
+          onPress={start}
+        />
+        {onNotNow ? (
+          <TodayTextAction
+            label={COACHING_SETUP_COPY.notNow}
+            icon={null}
+            testID="coaching-setup-card-not-now"
+            accessibilityLabel={COACHING_SETUP_COPY.notNow}
+            onPress={() => {
+              try { trackNow('coaching_setup_card_snoozed', { surface }); } catch (_) { /* telemetry only */ }
+              onNotNow();
+            }}
+          />
+        ) : null}
+      </View>
+    );
+  }
   if (mode === 'compact') {
     return (
       <Pressable

@@ -1,0 +1,860 @@
+/**
+ * HomeScreen with the redesign on (LOC-742 plan section 3, Step 4: Today).
+ *
+ * Mounts the REAL HomeScreen (the mock scaffold and fixtures are copied from
+ * HomeScreen.stateMatrix.test.js, the proven set) with the one redesign flag
+ * switched on through `useTheme` (the same `resolveTheme` the app uses, with
+ * the explicit `redesign` override). Every other Home suite runs with the flag
+ * off and is untouched; this file pins what the approved design asks of Today,
+ * end to end through the real screen, so a field missing from the view-model
+ * HomeScreen hands the redesigned Today fails here:
+ *  - the header (date, the Community icon), the main card in each state, the
+ *    weigh-in panel with its one "+" action and no chevron (item 7);
+ *  - Start workout is the ONLY dark button on Today (item 50), in every hero
+ *    state, with an offer on the page;
+ *  - the "needs you" line is a plain row: no fill, no underlined action (46);
+ *  - the S15 rows for Today: the weigh-in prompt line and the weekly weigh-in
+ *    count are silent under an open flag, and shown when nothing is withheld;
+ *  - the redesign leaves no trace of the legacy chrome (the "Options" button
+ *    beside Start workout, the Card hero, the tinted line).
+ */
+jest.mock('react-native-url-polyfill/auto', () => ({}));
+jest.mock('expo/virtual/env', () => ({ env: process.env }));
+jest.mock('expo-application');
+jest.mock('expo-constants');
+jest.mock('expo-crypto');
+jest.mock('expo-secure-store');
+jest.mock('expo-sqlite');
+
+jest.mock('@supabase/supabase-js', () => ({
+  createClient: jest.fn(() => ({
+    auth: {
+      getSession: jest.fn(() => Promise.resolve({ data: { session: null }, error: null })),
+      getUser: jest.fn(() => Promise.resolve({ data: { user: null }, error: null })),
+      onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
+      signInWithPassword: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signUp: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signOut: jest.fn(() => Promise.resolve({ error: null })),
+      signInWithOAuth: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      exchangeCodeForSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      setSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
+    },
+    from: jest.fn(() => ({
+      select: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      upsert: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      gte: jest.fn().mockReturnThis(),
+      lte: jest.fn().mockReturnThis(),
+      gt: jest.fn().mockReturnThis(),
+      lt: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      single: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      maybeSingle: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      then: (res) => Promise.resolve({ data: [], error: null }).then(res),
+    })),
+    channel: jest.fn(() => ({ on: jest.fn().mockReturnThis(), subscribe: jest.fn() })),
+    rpc: jest.fn(() => Promise.resolve({ data: null, error: null })),
+  })),
+}));
+
+jest.mock('expo-updates', () => ({
+  reloadAsync: jest.fn(() => Promise.resolve()),
+  checkForUpdateAsync: jest.fn(() => Promise.resolve({ isAvailable: false })),
+  fetchUpdateAsync: jest.fn(() => Promise.resolve({ isNew: false })),
+  updateId: null,
+  runtimeVersion: '1.0.0',
+  channel: null,
+  releaseChannel: 'default',
+  isEnabled: false,
+  isEmbeddedLaunch: true,
+  manifest: null,
+}));
+
+jest.mock('expo-file-system', () => ({
+  documentDirectory: '/tmp/',
+  cacheDirectory: '/tmp/',
+  bundleDirectory: '/tmp/',
+  writeAsStringAsync: jest.fn(() => Promise.resolve()),
+  readAsStringAsync: jest.fn(() => Promise.resolve('')),
+  deleteAsync: jest.fn(() => Promise.resolve()),
+  getInfoAsync: jest.fn(() => Promise.resolve({ exists: false })),
+  makeDirectoryAsync: jest.fn(() => Promise.resolve()),
+  copyAsync: jest.fn(() => Promise.resolve()),
+  EncodingType: { UTF8: 'utf8', Base64: 'base64' },
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  shareAsync: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(() => Promise.resolve({ type: 'cancel' })),
+}));
+
+jest.mock('expo-image-picker', () => ({
+  launchCameraAsync: jest.fn(() => Promise.resolve({ canceled: true })),
+  requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
+  MediaTypeOptions: { Images: 'Images' },
+}));
+
+jest.mock('expo-print', () => ({
+  printToFileAsync: jest.fn(() => Promise.resolve({ uri: '' })),
+}));
+
+jest.mock('expo-av', () => ({
+  Audio: { Sound: { createAsync: jest.fn(() => Promise.resolve({ sound: { unloadAsync: jest.fn() } })) } },
+}));
+
+jest.mock('expo-store-review', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  requestReview: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-task-manager', () => ({
+  defineTask: jest.fn(),
+  isTaskRegisteredAsync: jest.fn(() => Promise.resolve(false)),
+  unregisterTaskAsync: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-background-fetch', () => ({
+  registerTaskAsync: jest.fn(() => Promise.resolve()),
+  unregisterTaskAsync: jest.fn(() => Promise.resolve()),
+  setMinimumIntervalAsync: jest.fn(() => Promise.resolve()),
+  BackgroundFetchResult: { NewData: 1, NoData: 2, Failed: 3 },
+  BackgroundFetchStatus: { Available: 3 },
+  getStatusAsync: jest.fn(() => Promise.resolve(3)),
+}));
+
+jest.mock('expo-sensors', () => ({
+  Pedometer: { isAvailableAsync: jest.fn(() => Promise.resolve(false)), watchStepCount: jest.fn(() => ({ remove: () => {} })) },
+}));
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+jest.mock('expo-image', () => {
+  const React = require('react');
+  return { Image: props => React.createElement('Image', props) };
+});
+
+jest.mock('expo-linear-gradient', () => {
+  const React = require('react');
+  return { LinearGradient: props => React.createElement('LinearGradient', props, props.children) };
+});
+
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
+  cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+  cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
+  getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
+  SchedulableTriggerInputTypes: {
+    DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar',
+  },
+  AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
+  AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
+}));
+
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  captureException: jest.fn(),
+  captureMessage: jest.fn(),
+  addBreadcrumb: jest.fn(),
+  setUser: jest.fn(),
+  setTag: jest.fn(),
+  withScope: jest.fn(cb => cb({ setTag: () => {}, setContext: () => {}, setUser: () => {} })),
+}));
+
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+  useFont: () => null, useImage: () => null,
+}));
+
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = name => props => React.createElement(name, props, props.children);
+  return {
+    __esModule: true,
+    Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'),
+    Rect: mk('Rect'), Line: mk('Line'), Text: mk('Text'), Defs: mk('Defs'),
+    LinearGradient: mk('LinearGradient'), Stop: mk('Stop'), ClipPath: mk('ClipPath'),
+    default: mk('Svg'),
+  };
+});
+
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  return { WebView: props => React.createElement('WebView', props), default: props => React.createElement('WebView', props) };
+});
+
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const passthrough = name => props => React.createElement(name, props, props.children);
+  const gestureStub = new Proxy({}, { get: () => () => gestureStub });
+  return {
+    GestureHandlerRootView: passthrough('GHRoot'),
+    GestureDetector: passthrough('GestureDetector'),
+    Gesture: { Pan: () => gestureStub, Tap: () => gestureStub, LongPress: () => gestureStub },
+    PanGestureHandler: passthrough('PanGH'),
+    TapGestureHandler: passthrough('TapGH'),
+    State: {},
+    Directions: {},
+    gestureHandlerRootHOC: c => c,
+  };
+});
+
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), addListener: () => () => {}, setOptions: jest.fn(), dispatch: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+  useRoute: () => ({ params: {} }),
+  useFocusEffect: (cb) => { require('react').useEffect(() => cb(), []); },
+  useIsFocused: () => true,
+  useScrollToTop: jest.fn(),
+  NavigationContainer: ({ children }) => children,
+  StackActions: { popToTop: jest.fn(), replace: jest.fn(), push: jest.fn() },
+  CommonActions: { navigate: jest.fn(), reset: jest.fn() },
+}));
+
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => {
+  const React = require('react');
+  return {
+    useToast: () => ({ show: mockToastShow, hide: jest.fn() }),
+    ToastProvider: ({ children }) => children,
+    default: props => React.createElement('Toast', props),
+  };
+});
+
+jest.mock('../../components/FeedbackSheet', () => {
+  const React = require('react');
+  return {
+    useFeedback: () => ({ open: jest.fn(), close: jest.fn() }),
+    FeedbackProvider: ({ children }) => children,
+    default: props => React.createElement('FeedbackSheet', props),
+  };
+});
+
+jest.mock('../../components/BodyDiagramHeatmap', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
+});
+
+jest.mock('../../components/GradientCard', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
+});
+
+jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
+jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
+
+global.__DEV__ = false;
+if (typeof global.requestAnimationFrame === 'undefined') {
+  global.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
+  global.cancelAnimationFrame = (id) => clearTimeout(id);
+}
+
+jest.setTimeout(20_000);
+
+const React = require('react');
+const TestRenderer = require('react-test-renderer');
+const useAppStore = require('../../store/useAppStore').default;
+
+const origConsoleError = console.error;
+beforeAll(() => {
+  console.error = (msg, ...rest) => {
+    const text = typeof msg === 'string' ? msg : String(msg);
+    if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|react-test-renderer is deprecated/i.test(text)) return;
+    origConsoleError(msg, ...rest);
+  };
+});
+afterAll(() => { console.error = origConsoleError; });
+
+function makeNav() {
+  const nav = {
+    navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), push: jest.fn(), pop: jest.fn(),
+    popToTop: jest.fn(), reset: jest.fn(), setOptions: jest.fn(), setParams: jest.fn(), dispatch: jest.fn(),
+    addListener: jest.fn(() => () => {}), removeListener: jest.fn(), canGoBack: jest.fn(() => true),
+    isFocused: jest.fn(() => true), getId: jest.fn(() => 'test-route'), getState: jest.fn(() => ({ routes: [], index: 0 })),
+  };
+  nav.getParent = jest.fn(() => nav);
+  return nav;
+}
+
+let currentTree = null;
+
+async function mountHome(props = {}) {
+  const errors = [];
+  const origErr = console.error;
+  console.error = (msg) => {
+    const text = typeof msg === 'string' ? msg : String(msg);
+    if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
+    errors.push(text);
+  };
+  const HomeScreen = require('../HomeScreen').default;
+  let tree = null;
+  try {
+    await TestRenderer.act(async () => {
+      tree = TestRenderer.create(
+        React.createElement(HomeScreen, { navigation: makeNav(), route: { params: {}, name: 'Test' }, ...props }),
+      );
+    });
+    await TestRenderer.act(async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await new Promise(r => setImmediate(r));
+      for (let i = 0; i < 15; i++) await Promise.resolve();
+    });
+  } finally {
+    console.error = origErr;
+  }
+  currentTree = tree;
+  return { tree, errors };
+}
+
+afterEach(() => {
+  if (currentTree) {
+    try { TestRenderer.act(() => { currentTree.unmount(); }); } catch (_) {}
+    currentTree = null;
+  }
+});
+
+// ─── Tree helpers ───────────────────────────────────────────────────────────
+
+function flattenText(tree) {
+  const out = [];
+  (function visit(node) {
+    if (node == null) return;
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return; }
+    const c = node.children;
+    if (Array.isArray(c)) c.forEach(visit); else if (c) visit(c);
+  })(tree.toJSON());
+  return out.join(' ');
+}
+
+// ─── Lib module handles + default (safe/empty) fixtures ───────────────────
+// Every function HomeScreen calls directly from these modules is overridden
+// per test and restored in afterEach, exactly like screen-mount.test.js's
+// own "Edge: empty arrays" pattern (monkey-patching the real module object,
+// which HomeScreen's Babel-compiled CJS interop reads live at call time).
+
+const database = require('../../lib/database');
+const programmePositionMod = require('../../lib/programmePosition');
+const algorithmsMod = require('../../lib/algorithms');
+const activationNudgeMod = require('../../lib/activationNudge');
+const reEntryCheckMod = require('../../lib/reEntryCheck');
+const coachDecisionMod = require('../../lib/coachDecision');
+// The real completed-decision predicate (the fixtures below stub it by default).
+const realIsCompletedCoachDecision = coachDecisionMod.isCompletedCoachDecision;
+const REVIEW_WEEK = Date.now() - 86400000;
+const coachOutput = (over = {}) => ({ weekStart: REVIEW_WEEK, adjustments: { calories: { applied: true, newKcal: 2350 } }, hasEnoughData: true, ...over });
+const checkinFor = (weekStart = REVIEW_WEEK) => ({ weekStart, energyScore: 3 });
+const plateauSurfacingMod = require('../../lib/plateauSurfacing');
+const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+
+// FOUNDER DECISION (fully free, no tier split, no trial): HomeScreen no
+// longer imports lib/payments/cascade, lib/coachResponse or
+// lib/differentialPaywall at all (the trial-ending fact, the free-tier
+// weekly line and the differential paywall badge are retired), so their
+// module handles and DEFAULT_LIB/LIB_MODULES entries (stageOf,
+// canStillTrial, trialEndsAtMs, daysRemaining, buildFreeCoachLine,
+// detectDifferentialTrigger) are retired with them.
+const DEFAULT_DB = {
+  getActivePlan: async () => null,
+  getRoutinesForPlan: async () => [],
+  getCurrentMesocycleWeek: async () => null,
+  getLatestCoachOutput: async () => null,
+  getLatestCheckin: async () => null,
+  getAllWorkouts: async () => [],
+  getWorkoutSetsSince: async () => [],
+  getWorkoutSetsForWorkout: async () => [],
+  getMorningWeightToday: async () => null,
+  logMorningWeight: async () => ({}),
+  getAllWeeklyCheckinsForUser: async () => [],
+  getMorningWeights: async () => [],
+  getMorningWeightsLast14Days: async () => [],
+  getOpenEdPatternFlag: async () => false,
+  getAllRoutineExerciseCounts: async () => ({}),
+  getRecentWorkoutFeedback: async () => [],
+  getPlannedMuscleVolume: async () => [],
+  getAllExercises: async () => [],
+  getPlannedMuscleVolumeForBlock: async () => [],
+  getAllMesocyclesForUser: async () => [],
+  getRoutineExercisesWithDetails: async () => [],
+  getExerciseById: async () => null,
+};
+const DEFAULT_LIB = {
+  resolveProgrammePosition: async () => null,
+  shouldDeload: () => ({ deload: false }),
+  resolveActivationNudge: () => null,
+  reEntryCheckDue: () => null,
+  isCompletedCoachDecision: () => false,
+  selectPlateauForBanner: () => null,
+};
+
+const LIB_MODULES = {
+  resolveProgrammePosition: programmePositionMod,
+  shouldDeload: algorithmsMod,
+  resolveActivationNudge: activationNudgeMod,
+  reEntryCheckDue: reEntryCheckMod,
+  isCompletedCoachDecision: coachDecisionMod,
+  selectPlateauForBanner: plateauSurfacingMod,
+};
+
+let dbOriginals = null;
+let libOriginals = null;
+
+function applyFixture({ db = {}, lib = {} } = {}) {
+  dbOriginals = {};
+  for (const key of Object.keys(DEFAULT_DB)) {
+    dbOriginals[key] = database[key];
+    database[key] = db[key] ?? DEFAULT_DB[key];
+  }
+  libOriginals = {};
+  for (const key of Object.keys(DEFAULT_LIB)) {
+    const mod = LIB_MODULES[key];
+    libOriginals[key] = mod[key];
+    mod[key] = lib[key] ?? DEFAULT_LIB[key];
+  }
+}
+
+function restoreFixture() {
+  if (dbOriginals) { for (const k of Object.keys(dbOriginals)) database[k] = dbOriginals[k]; dbOriginals = null; }
+  if (libOriginals) { for (const k of Object.keys(libOriginals)) { LIB_MODULES[k][k] = libOriginals[k]; } libOriginals = null; }
+}
+
+afterEach(async () => {
+  restoreFixture();
+  await AsyncStorage.clear();
+});
+
+const PRO_USER = {
+  user: { id: 'u-state-matrix', email: 't@e.com', isLocal: false },
+  session: { user: { id: 'u-state-matrix', created_at: '2020-01-01T00:00:00.000Z' } },
+  tier: 'pro',
+  firstRunComplete: true,
+  userProfile: { firstName: 'Alex', goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'metric' },
+  activeWorkout: null,
+  bodyWeightUnits: 'kg',
+};
+
+const ROUTINE = { id: 'r1', name: 'Push Day' };
+const NEXT_SESSION = { routineId: 'r1', name: 'Push Day' };
+function withPlan() {
+  return {
+    getActivePlan: async () => ({ id: 'p1', name: 'My Plan' }),
+    getRoutinesForPlan: async () => [ROUTINE],
+  };
+}
+function programmePosition(recoveryState = null) {
+  return async () => ({
+    nextSession: NEXT_SESSION,
+    sessions: [{ routineId: 'r1', state: 'outstanding' }],
+    activeWeekId: 'w1',
+    blockId: 'b1',
+    recoveryState,
+    weekResolved: false,
+  });
+}
+function completedWorkout(id, daysAgo = 1) {
+  return { id, isCompleted: true, startedAt: Date.now() - daysAgo * 86400000, endedAt: Date.now() - daysAgo * 86400000 };
+}
+
+// NetInfo needs its native module, which Jest does not have; the offline line
+// has its own suite (TodayRedesign.test.js), so here the network is just online.
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: { addEventListener: jest.fn(() => () => {}) },
+}));
+
+// The redesign look through the live theme, as the Step 2 component suites do.
+let mockRedesign = true;
+jest.mock('../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+}));
+
+// ─── Tree helpers (flattenText comes from the scaffold above) ──────────────
+const { StyleSheet } = require('react-native');
+const { redesignTokens: dt } = require('../../styles/theme');
+const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n));
+const byLabel = (tree, matcher) => hosts(tree, (n) => typeof n.props?.accessibilityLabel === 'string'
+  && (matcher instanceof RegExp ? matcher.test(n.props.accessibilityLabel) : n.props.accessibilityLabel === matcher));
+const byTestID = (tree, id) => hosts(tree, (n) => n.props?.testID === id);
+// PressableCard hands its style on as an array or an index-keyed object.
+const mergeStyle = (s) => {
+  if (!s) return {};
+  if (Array.isArray(s)) return s.reduce((acc, x) => ({ ...acc, ...mergeStyle(x) }), {});
+  const keys = Object.keys(s);
+  if (keys.length && keys.every((k) => /^\d+$/.test(k))) return keys.reduce((acc, k) => ({ ...acc, ...mergeStyle(s[k]) }), {});
+  return StyleSheet.flatten(s) || {};
+};
+/** Pressable hosts that are filled with the ink colour: the dark buttons on the page. */
+const darkButtons = (tree) => hosts(tree, (n) => n.props?.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.ink);
+const NOT_LOGGED = /Not logged today/;
+const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
+
+beforeEach(() => { mockRedesign = true; });
+
+describe('Today, redesigned: the main card in each state', () => {
+  test('a training day: header, one Start workout, the options icon, the weigh-in row, no legacy chrome', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(byTestID(tree, 'today-redesign').length).toBeGreaterThan(0);
+    expect(text).toContain('Today');
+    expect(byLabel(tree, 'Community').length).toBeGreaterThan(0); // the people icon, no count at zero
+    expect(byTestID(tree, 'count-badge')).toHaveLength(0);
+    expect(text).toContain('Push Day');
+    expect(byLabel(tree, 'Start Push Day').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Workout options').length).toBeGreaterThan(0);
+    expect(text).toContain('Morning weight');
+    // The legacy secondary "Options" button beside Start workout is gone: the options control is an icon.
+    expect(hosts(tree, (n) => n.props?.accessibilityLabel === 'Workout options' && n.props?.accessibilityRole === 'button')).toHaveLength(1);
+    // Item 50: Start workout is the only dark button on Today.
+    expect(darkButtons(tree)).toHaveLength(1);
+    expect(mergeStyle(darkButtons(tree)[0].props.style).backgroundColor).toBe(dt.color.ink);
+  });
+
+  test('the weigh-in row carries ONE action and no chevron (item 7)', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: withPlan(), lib: { resolveProgrammePosition: programmePosition(null) } });
+    const { tree } = await mountHome({});
+    const panel = byTestID(tree, 'today-weigh-in')[0];
+    expect(panel).toBeTruthy();
+    const logActions = panel.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Log morning weight');
+    expect(logActions).toHaveLength(1);
+    const chevrons = panel.findAll((n) => n.props?.name === 'chevron-forward');
+    expect(chevrons).toHaveLength(0);
+  });
+
+  test('a workout in progress: Return to workout is the one dark button', async () => {
+    useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } });
+    applyFixture({ db: withPlan(), lib: { resolveProgrammePosition: programmePosition(null) } });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(byLabel(tree, 'Continue active workout').length).toBeGreaterThan(0);
+    expect(flattenText(tree)).toContain('Tap to return to your workout');
+    expect(darkButtons(tree)).toHaveLength(1);
+  });
+
+  test('no plan: the empty state, the first-workout row and ONE dark button', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).toContain('No active plan yet');
+    expect(byLabel(tree, 'Start your first workout').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(1);
+  });
+
+  test('a finished block: Choose what comes next is the one dark button, with the other choices as text', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: {
+        ...withPlan(),
+        getAllWorkouts: async () => [completedWorkout('w1', 1)],
+        getCurrentMesocycleWeek: async () => ({ awaitingDecision: true, mesocycleId: 'm1', weekIndex: 6, plannedWeeks: 6 }),
+      },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(flattenText(tree)).toContain('Every week of this block is done');
+    expect(byLabel(tree, 'Choose what comes after this block').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Post this finished block to Community').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(1);
+  });
+
+  test('a complete week asks for nothing: no dark button, one text action for another session', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
+      lib: { resolveProgrammePosition: async () => ({
+        nextSession: null, sessions: [{ routineId: 'r1', state: 'completed' }], activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: true,
+      }) },
+    });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(flattenText(tree)).toContain('Every session done this week');
+    expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(0);
+  });
+});
+
+describe('Today, redesigned: the "needs you" line (items 46 and 50)', () => {
+  test('a coach decision is a plain row: the words, the action and a chevron, no fill, no underline', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: {
+        ...withPlan(),
+        getAllWorkouts: async () => [completedWorkout('w1', 1)],
+        getLatestCoachOutput: async () => ({ weekStart: Date.now(), adjustments: { calories: { applied: true, newKcal: 2350 } }, hasEnoughData: true }),
+      },
+      lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: () => true },
+    });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const line = byTestID(tree, 'today-line')[0];
+    expect(line).toBeTruthy();
+    const everything = line.parent.findAll(() => true);
+    const styles = everything.map((n) => mergeStyle(n.props?.style));
+    expect(styles.some((s) => s.backgroundColor)).toBe(false); // no tinted fill
+    expect(styles.some((s) => s.textDecorationLine === 'underline')).toBe(false); // no underlined link
+    const words = line.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
+    expect(words).toContain('Calories adjusted to 2350 kcal. See why.');
+    expect(words).toContain('See why'); // the action word
+    expect(line.findAll((n) => n.props?.name === 'chevron-forward').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(1);
+  });
+});
+
+describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () => {
+  const WELLBEING_KEY = '@volyume_wellbeing_mode';
+  const CHECKED_IN = [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }];
+  const fixture = (db = {}) => applyFixture({
+    db: {
+      ...withPlan(),
+      getAllWorkouts: async () => [completedWorkout('w1', 1)],
+      getAllWeeklyCheckinsForUser: async () => CHECKED_IN,
+      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 1000 }],
+      getLatestCoachOutput: async () => coachOutput(),
+      getLatestCheckin: async () => checkinFor(),
+      ...db,
+    },
+    lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
+  });
+
+  test('nothing withheld: the weigh-in row says it is not logged and the weekly pane counts weigh-ins', async () => {
+    useAppStore.setState(PRO_USER);
+    fixture();
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).toMatch(NOT_LOGGED);
+    expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0);
+    expect(text).toMatch(/morning weigh-ins? this week/);
+    // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
+    expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
+    expect(text).toMatch(/Weigh-ins logged/);
+    // The coaching rows (D2): the latest review is a date, with no figure.
+    expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
+    expect(nodeText(byTestID(tree, 'today-latest-review')[0])).not.toMatch(/2350/); // the row is a date, never a figure
+  });
+
+  // Row 1 (the weigh-in readiness line) and row 2 (the weekly pane) in every state Home's own derivation
+  // withholds: calm mode, an open flag, a failed read, a positive screening score. Logging itself stays available.
+  const STATES = [
+    ['calm mode', { store: {}, storage: { [WELLBEING_KEY]: 'calm' }, db: {} }],
+    ['an open ED flag', { store: {}, storage: {}, db: { getOpenEdPatternFlag: async () => true } }],
+    ['a failed flag read', { store: {}, storage: {}, db: { getOpenEdPatternFlag: async () => { throw new Error('read failed'); } } }],
+    ['a positive screening score', { store: { userProfile: { ...PRO_USER.userProfile, scoffScore: 2 } }, storage: {}, db: {} }],
+  ];
+  test.each(STATES)('%s: the weigh-in prompt line is silent and the weekly pane is neutral', async (_, { store, storage, db }) => {
+    useAppStore.setState({ ...PRO_USER, ...store });
+    for (const [k, v] of Object.entries(storage)) await AsyncStorage.setItem(k, v);
+    fixture(db);
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).toContain('Morning weight'); // logging stays available
+    expect(byLabel(tree, 'Log morning weight').length).toBeGreaterThan(0);
+    expect(text).not.toMatch(NOT_LOGGED); // row 1: no prompt line
+    // Row 2: the weekly facts. No weigh-in count anywhere, no weigh-ins ring, no weekly pane rows; the date-only
+    // "Next check-in" and the date-only "Latest review" stay (CEO ruling D2), with no figure from the review.
+    expect(byTestID(tree, 'today-week-weighIns')).toHaveLength(0);
+    expect(text).not.toMatch(/Weigh-ins logged/);
+    expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
+    expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
+    expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
+    expect(text).not.toMatch(/morning weigh-ins? this week/);
+    expect(nodeText(byTestID(tree, 'today-latest-review')[0])).not.toMatch(/2350/); // a date only, no figure from the review
+    expect(text).not.toMatch(/Morning weight \d/);
+  });
+});
+
+describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => {
+  const trainingFixture = (db = {}) => applyFixture({
+    db: {
+      ...withPlan(),
+      getAllWorkouts: async () => [completedWorkout('w1', 1)],
+      getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 1000 }],
+      getLatestCoachOutput: async () => coachOutput(),
+      getLatestCheckin: async () => checkinFor(),
+      ...db,
+    },
+    lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
+  });
+  const foodRow = (tree) => byTestID(tree, 'today-log-food')[0];
+  const rowText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
+
+  test('B2: a "Log food" row with no figures shows in every state and opens the diary', async () => {
+    const cases = [
+      ['a training day', () => { useAppStore.setState(PRO_USER); trainingFixture(); }],
+      ['no plan', () => { useAppStore.setState(PRO_USER); applyFixture({ db: { getActivePlan: async () => null } }); }],
+      ['a workout in progress', () => { useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } }); trainingFixture(); }],
+      ['today\'s weight already logged (the weigh-in row is gone)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
+      ['an open ED flag', () => { useAppStore.setState(PRO_USER); trainingFixture({ getOpenEdPatternFlag: async () => true }); }],
+    ];
+    for (const [name, arrange] of cases) {
+      arrange();
+      const nav = makeNav();
+      const { tree, errors } = await mountHome({ navigation: nav });
+      expect({ name, errors }).toEqual({ name, errors: [] });
+      const row = foodRow(tree);
+      expect({ name, shown: !!row }).toEqual({ name, shown: true });
+      expect(rowText(row)).toBe('Nutrition|Log food'); // no figure, no remaining text
+      await TestRenderer.act(async () => { row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Log food')[0].props.onPress(); });
+      const calls = [...nav.navigate.mock.calls, ...nav.getParent().navigate.mock.calls];
+      expect({ name, opened: calls.some((c) => c[0] === 'DiaryTab') }).toEqual({ name, opened: true });
+      TestRenderer.act(() => { tree.unmount(); });
+      currentTree = null;
+      restoreFixture();
+    }
+  });
+
+  test('A1: the inline entry carries the frame look: last weight in the box, one "Save weight" action', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, weightKg: 82 } });
+    trainingFixture();
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const text = flattenText(tree);
+    expect(text).toContain("Log today's weight.");
+    expect(text).toContain("Last weigh-in. Change it to today's reading.");
+    expect(byLabel(tree, 'Save weight').length).toBeGreaterThan(0);
+    expect(darkButtons(tree)).toHaveLength(1); // still only Start workout
+  });
+
+  test('A1: under an open flag the box opens empty and says so', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getOpenEdPatternFlag: async () => true });
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const text = flattenText(tree);
+    expect(text).toContain("Enter today's weight.");
+    expect(text).not.toContain('Last weigh-in');
+    const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
+    expect(field.props.value).toBe('');
+  });
+
+  test('C2: the sessions ring counts this week\'s completed sessions out of the programme week', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getRoutinesForPlan: async () => [ROUTINE] });
+    applyFixture({
+      db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
+      lib: { resolveProgrammePosition: async () => ({
+        nextSession: NEXT_SESSION,
+        sessions: [{ routineId: 'r1', state: 'completed' }, { routineId: 'r2', state: 'completed' }, { routineId: 'r3', state: 'outstanding' }, { routineId: 'r4', state: 'outstanding' }],
+        activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: false,
+      }) },
+    });
+    const { tree } = await mountHome({});
+    const stat = byTestID(tree, 'today-week-sessions')[0];
+    expect(stat.props.accessibilityLabel).toBe('Workouts done, 2 of 4');
+  });
+
+  test('D2: "Latest review" is only a COMPLETED decision (the Coach tab and the Today line agree)', async () => {
+    const cases = [
+      ['a baseline week (not enough data)', { out: coachOutput({ hasEnoughData: false }), checkin: checkinFor(), row: false }],
+      ['an output with no check-in for its week', { out: coachOutput(), checkin: null, row: false }],
+      ['a check-in for another week', { out: coachOutput(), checkin: checkinFor(REVIEW_WEEK - 7 * 86400000), row: false }],
+      ['a check-in with no energy score', { out: coachOutput(), checkin: { weekStart: REVIEW_WEEK, energyScore: null }, row: false }],
+      ['a completed decision', { out: coachOutput(), checkin: checkinFor(), row: true }],
+    ];
+    for (const [name, { out, checkin, row }] of cases) {
+      useAppStore.setState(PRO_USER);
+      trainingFixture({ getLatestCoachOutput: async () => out, getLatestCheckin: async () => checkin });
+      const { tree, errors } = await mountHome({});
+      expect({ name, errors }).toEqual({ name, errors: [] });
+      expect({ name, shown: byTestID(tree, 'today-latest-review').length > 0 }).toEqual({ name, shown: row });
+      if (row) {
+        // Title and date only: no figure and no coach text, though the output carries a calorie change.
+        expect(rowText(byTestID(tree, 'today-latest-review')[0])).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
+      }
+      TestRenderer.act(() => { tree.unmount(); });
+      currentTree = null;
+      restoreFixture();
+    }
+  });
+
+  test('D2: "Latest review" is a title and a date, "Next check-in" the countdown, and no Last workout row (E1)', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getAllWeeklyCheckinsForUser: async () => [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }] });
+    const { tree } = await mountHome({});
+    const review = rowText(byTestID(tree, 'today-latest-review')[0]);
+    expect(review).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|/);
+    expect(flattenText(tree)).not.toMatch(/Last workout|kg lifted/);
+  });
+});
+
+describe('Today, redesigned: a failed save (S11)', () => {
+  test('a save that rejects reverts the weight and shows the error toast', async () => {
+    mockToastShow.mockClear();
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { ...withPlan(), logMorningWeight: async () => { throw new Error('disk full'); } },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
+    await TestRenderer.act(async () => { field.props.onChangeText('82.5'); });
+    await TestRenderer.act(async () => { byLabel(tree, 'Save weight').filter((n) => typeof n.props.onPress === 'function')[0].props.onPress(); });
+    await TestRenderer.act(async () => { await new Promise((r) => setImmediate(r)); });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not save your weight. Please try again.', { variant: 'error' });
+    expect(mockToastShow).not.toHaveBeenCalledWith('Weight saved.', expect.anything());
+    expect(flattenText(tree)).toContain('Morning weight'); // the row is back, not a logged weight
+  });
+});
+
+describe('Today, redesigned: nothing changes with the flag off', () => {
+  test('the legacy render is what draws, with its secondary Options button', async () => {
+    mockRedesign = false;
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: withPlan(), lib: { resolveProgrammePosition: programmePosition(null) } });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(byTestID(tree, 'today-redesign')).toHaveLength(0);
+    expect(byTestID(tree, 'today-options')).toHaveLength(0);
+    expect(byLabel(tree, 'Workout options').length).toBeGreaterThan(0);
+  });
+});
+
+// Last on purpose: its first load never settles, and the screen keeps a load in flight that later mounts would wait on.
+describe('Today, redesigned: the first load pending (S11)', () => {
+  test('while the first load is pending the skeleton stands in and no main card is drawn', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: { getActivePlan: () => new Promise(() => {}) }, // never settles: the first load stays pending
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree } = await mountHome({});
+    expect(hosts(tree, (n) => n.props?.accessibilityLabel === 'Loading').length).toBeGreaterThan(0);
+    const text = flattenText(tree);
+    expect(text).not.toContain('Start workout');
+    expect(text).not.toContain('No active plan yet');
+    expect(darkButtons(tree)).toHaveLength(0);
+  });
+});

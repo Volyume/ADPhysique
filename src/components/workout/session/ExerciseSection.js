@@ -54,12 +54,15 @@
  * The card carries no band of its own: the screen's page padding and gap
  * space the cards, as on every other list in the app.
  */
-import { useEffect, useMemo, useRef } from 'react';
-import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Text from '../../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import useTheme from '../../../hooks/useTheme';
-import { circle, iconSize, radius, spacing, fontScaleCaps } from '../../../styles/theme';
+import { circle, iconSize, radius, spacing, fontScaleCaps, redesignTokens } from '../../../styles/theme';
+import { designRole } from '../../../styles/designRole';
+import { useNameCut } from '../../ClampedName';
+import { StatusMark } from '../../WorkoutMarks';
 import { SET_COLUMNS } from './SetRow';
 import { CLIP_STRINGS } from '../../../lib/clips/rules';
 import { touchTarget } from '../../../styles/layout';
@@ -69,6 +72,10 @@ import { touchTarget } from '../../../styles/layout';
 const HEADER_MIN_HEIGHT = 56;
 const FOOTER_MIN_HEIGHT = 52;
 const DONE_GLYPH = 16;
+// LOC-742 Step 5: the redesigned done mark (a filled charcoal tick), the name's
+// line allowance and the text size from which it gets two more lines.
+const DONE_MARK = 20;
+const NAME_LINES = 2;
 // The longest library name is 45 characters; the name shrinks this far
 // before it would wrap or clip, never into a neighbour.
 const NAME_MIN_SCALE = 0.75;
@@ -172,6 +179,27 @@ export default function ExerciseSection({
   const isDone = state === 'done';
   const doneCount = Number.isFinite(doneSetCount) ? doneSetCount : 0;
 
+  // LOC-742 Step 5 (review items 11 and 43): with the redesign on the name is
+  // not shrunk to one line. It wraps to two lines (four from 1.3x text), and
+  // the "Show full name" control appears under the header ONLY when the name
+  // is actually cut at this width and text size. The header button's spoken
+  // label already carries the full name, so a screen reader reads every word
+  // whatever is drawn.
+  const redesign = !!t.redesign;
+  const [nameOpen, setNameOpen] = useState(false);
+  const nameRole = designRole('labelStrong', skipped ? t.colors.textMuted : t.colors.textPrimary);
+  const nameLinkRole = designRole('link', t.colors.textMuted);
+  // "Is the name cut?" is the shared decision (ClampedName's useNameCut: the phone's own laid-out line count
+  // once known, measured advance widths until then), never a copy of it here. `reserved` is the row's other
+  // parts (card edge, order badge, state column and the gaps), which the first estimate leaves out of the window.
+  const cutName = useNameCut(String(name), {
+    role: 'labelStrong',
+    lines: NAME_LINES,
+    reserved: spacing.md + spacing.sm + ORDER_BADGE + spacing.sm + SET_COLUMNS.check + spacing.sm,
+  });
+  const allowedLines = cutName.allowed;
+  const nameCut = redesign && cutName.showControl;
+
   return (
     <View style={[styles.section, live.section]}>
       <TouchableOpacity
@@ -186,7 +214,19 @@ export default function ExerciseSection({
         <View style={[styles.indexBadge, live.indexBadge]}>
           <Text style={live.index} maxFontSizeMultiplier={fontScaleCaps.chrome}>{index}</Text>
         </View>
-        <View style={styles.nameBlock}>
+        <View style={styles.nameBlock} onLayout={cutName.onBoxLayout}>
+          {redesign ? cutName.measure : null}
+          {redesign ? (
+            <Text
+              testID="volyume-section-name"
+              style={[styles.name, nameRole.style]}
+              numberOfLines={nameOpen ? undefined : allowedLines}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={nameRole.maxFontSizeMultiplier}
+            >
+              {name}
+            </Text>
+          ) : (
           <Text
             style={[styles.name, live.name, skipped && live.nameSkipped]}
             numberOfLines={1}
@@ -196,11 +236,12 @@ export default function ExerciseSection({
             >
             {name}
           </Text>
+          )}
           {groupLabel ? <Text style={live.group} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{groupLabel}</Text> : null}
         </View>
         {isDone ? (
           <View style={styles.state} accessible accessibilityLabel={`${doneCount} ${setWord(doneCount)} done`}>
-            <Ionicons name="checkmark-circle" size={DONE_GLYPH} color={t.colors.success} />
+            {redesign ? <StatusMark state="done" size={DONE_MARK} /> : <Ionicons name="checkmark-circle" size={DONE_GLYPH} color={t.colors.success} />}
           </View>
         ) : skipped ? (
           <View style={styles.state}>
@@ -221,6 +262,24 @@ export default function ExerciseSection({
           </View>
         ) : null}
       </TouchableOpacity>
+
+      {nameCut ? (
+        // The same toggle the Step 2 ClampedName draws, as a sibling of the
+        // header button (a button inside a button is not reachable by a
+        // screen reader). Drawn only while the name is cut; the spoken name is
+        // already in the header's label, so it is hidden from the reader.
+        <Pressable
+          testID="volyume-section-full-name"
+          accessibilityRole="button"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          hitSlop={redesignTokens.hit.slop(32)}
+          onPress={() => setNameOpen((v) => !v)}
+          style={styles.fullNameControl}
+        >
+          <Text maxFontSizeMultiplier={nameLinkRole.maxFontSizeMultiplier} style={nameLinkRole.style}>{nameOpen ? 'Show fewer lines' : 'Show full name'}</Text>
+        </Pressable>
+      ) : null}
 
       {isActive ? children : null}
 
@@ -312,6 +371,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nameBlock: { flex: 1, minWidth: 0 },
+  // Under the name, on its left edge (past the order badge).
+  fullNameControl: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start', paddingLeft: spacing.md + ORDER_BADGE + spacing.sm, paddingBottom: spacing.xs },
   name: { flexShrink: 1 },
   footer: {
     minHeight: FOOTER_MIN_HEIGHT,

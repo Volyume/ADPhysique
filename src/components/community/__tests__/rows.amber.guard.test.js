@@ -103,6 +103,8 @@ const AMBER_COUNTS = [
   ['Band.js', 0],
   ['EntryRow.js', 0],
   ['HeaderGlyph.js', 0],
+  ['HubInboxRows.js', 0], // LOC-742 Step 9: the inbox rows draw the shared ink badge and dot, no amber
+  ['HubSegments.js', 0], // LOC-742 Step 9: the segment dot is the shared ink dot, no amber
   // D231 (app layout rework, batch 1): CommunityHeaderAction.js (the Today header pill, 3 amber uses) is deleted with the pill.
   ['ComposerInput.js', 0],
   ['ConnectButton.js', 0],

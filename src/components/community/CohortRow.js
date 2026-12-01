@@ -32,12 +32,21 @@
  *   onPress  opens the cohort page
  *   unread   optional chat unread count (D221 3b), a figure in `num('label')`
  *            before the chevron; nothing when 0 or absent
+ *   siblings the other titles in the same list (the redesign's look-alike rule,
+ *            `ClampedName`); optional
+ *
+ * LOC-742 Step 9 (review items 34 and 36's class): with the redesign on, the
+ * title is a `ClampedName` (two lines, more at large text, the full name read
+ * aloud, a look-alike told apart) and the count line wraps instead of being cut
+ * at one line. The row itself opens the cohort, so the title carries no
+ * "Show full name" control here (`expandable={false}`).
  */
 
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from '../PressableCard';
+import ClampedName from '../ClampedName';
 import AvatarStack from './AvatarStack';
 import {
   spacing, type, colors, iconSize,
@@ -48,7 +57,7 @@ const STACK_SIZE = 24;
 const STACK_MAX = 3;
 
 export default function CohortRow({
-  title, line, people, onPress, onPressWithLayout, inBand = false, unread = 0, trailing,
+  title, line, people, onPress, onPressWithLayout, inBand = false, unread = 0, trailing, siblings,
 }) {
   const t = useTheme();
   const label = [title, line, Number(unread) > 0 ? `${Number(unread)} unread` : null].filter(Boolean).join('. ');
@@ -71,11 +80,15 @@ export default function CohortRow({
         >
         <AvatarStack people={people} size={STACK_SIZE} max={STACK_MAX} />
         <View style={styles.body}>
-          <Text style={[styles.title, { color: t.colors.textPrimary }]} numberOfLines={1}>
-            {title}
-          </Text>
+          {t.redesign ? (
+            <ClampedName name={String(title)} siblings={siblings} role="labelStrong" expandable={false} />
+          ) : (
+            <Text style={[styles.title, { color: t.colors.textPrimary }]} numberOfLines={1}>
+              {title}
+            </Text>
+          )}
           {line ? (
-            <Text style={[styles.line, { color: t.colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[styles.line, { color: t.colors.textSecondary }]} numberOfLines={t.redesign ? undefined : 1}>
               {line}
             </Text>
           ) : null}

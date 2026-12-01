@@ -796,7 +796,7 @@ const useAppStore = create((set, get) => ({
       healthConsentChecked: false,
       proOnboardingAccountCreated: false,
       // D221 F11: the Community tab dot belongs to the signed-out account.
-      community: { unseen: false },
+      community: { unseen: false, count: 0 },
       activeWorkout: null,
       workoutExercises: [],
       currentExerciseIndex: 0,
@@ -914,10 +914,24 @@ const useAppStore = create((set, get) => ({
   // person (activity, a request or an unread message), for the Community
   // tab's badge dot (VolyumeTabBar). Written only by src/lib/community/
   // unseen.js from the cached `me` payload; never reads the ED flag or tier.
-  community: { unseen: false },
-  setCommunityUnseen: (value) => set((s) => (
-    s.community?.unseen === !!value ? s : { community: { ...(s.community || {}), unseen: !!value } }
-  )),
+  // LOC-742 Step 4: `count` is how many new things there are, for the count on
+  // Today's Community icon. It is published with the dot from the same payload
+  // (unseen === count > 0), so the two can never disagree; clearing the dot
+  // clears the count.
+  community: { unseen: false, count: 0 },
+  setCommunityUnseen: (value) => set((s) => {
+    const unseen = !!value;
+    const count = unseen ? (s.community?.count ?? 0) : 0;
+    return s.community?.unseen === unseen && (s.community?.count ?? 0) === count
+      ? s
+      : { community: { ...(s.community || {}), unseen, count } };
+  }),
+  setCommunityUnseenCount: (value) => set((s) => {
+    const count = Math.max(0, Math.floor(Number(value) || 0));
+    return s.community?.count === count && s.community?.unseen === count > 0
+      ? s
+      : { community: { ...(s.community || {}), unseen: count > 0, count } };
+  }),
 
   // True while restoreSessionFromCloud is in flight. The navigator
   // gates routing decisions on this so the wizard doesn't briefly

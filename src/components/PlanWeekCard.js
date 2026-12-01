@@ -49,6 +49,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Card from './Card';
 import DayDots from './community/DayDots';
+import { SegmentBar, StatusMark } from './WorkoutMarks';
 import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
@@ -71,15 +72,29 @@ export default function PlanWeekCard({ summary, testID = 'plan-week-card', child
           {summary.headlineWords}
         </Text>
       </View>
+      {t.redesign && summary.hasPlan && summary.required > 0 ? (
+        // LOC-742 Step 5 (review item 9): the approved week bar, one segment per
+        // required session (done charcoal, the next one amber), from the same
+        // view-model counts the headline prints.
+        <SegmentBar total={summary.required} done={summary.done} current={!summary.weekComplete} />
+      ) : null}
       {subline ? (
-        <Text
-          style={[t.type.bodySm, styles.subline, { color: t.colors.textSecondary }]}
-          testID="plan-week-subline"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {subline}
-        </Text>
+        <View style={t.redesign && summary.hasPlan ? styles.nextRow : null}>
+          {t.redesign && summary.hasPlan ? (
+            // The approved markers: an amber filled circle with a play symbol for the
+            // next session, a filled charcoal tick when every session is done. The
+            // words beside the mark say the same, so amber is never the only carrier.
+            <StatusMark state={summary.weekComplete ? 'done' : 'next'} size={24} />
+          ) : null}
+          <Text
+            style={[t.type.bodySm, styles.subline, t.redesign && summary.hasPlan && styles.nextText, { color: t.colors.textSecondary }]}
+            testID="plan-week-subline"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {subline}
+          </Text>
+        </View>
       ) : null}
       </View>
       {/* The cells are a SIBLING of the summary group, so DayDots' own spoken
@@ -108,6 +123,8 @@ function embeddedSubline(summary) {
 const styles = StyleSheet.create({
   headline: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   subline: { marginTop: spacing.xxs },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  nextText: { flex: 1, marginTop: 0 },
   cells: { marginTop: spacing.md },
   under: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1 },
 });

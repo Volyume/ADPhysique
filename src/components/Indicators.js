@@ -17,7 +17,6 @@
  */
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from './Text';
 import { designRole, designRoleSize } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
@@ -55,23 +54,6 @@ export function Ring({ value, max, size = 40, startTick }) {
 }
 
 /**
- * Week bar: `total` segments, `done` charcoal, the next one amber, the rest
- * grey. The words beside it ("Week 3 of 8") carry the meaning.
- */
-export function SegmentBar({ total, done, current = true }) {
-  return (
-    <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {Array.from({ length: total }, (_, i) => {
-        let bg = pv.color.ringTrack;
-        if (i < done) bg = pv.color.ink;
-        else if (current && i === done) bg = pv.color.amber;
-        return <View key={i} style={[styles.segment, { backgroundColor: bg }]} />;
-      })}
-    </View>
-  );
-}
-
-/**
  * One macro: a label, its figures as text, and a thin bar. The label is
  * required (S4: unlabelled bars cannot be read). `figures` is the text the
  * caller formats ("166 g left" or "0 / 228 g"). The label and the figures
@@ -92,29 +74,10 @@ export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
   );
 }
 
-/**
- * Workout status mark: the NEXT workout is an amber filled circle with a play
- * glyph, a DONE workout a filled charcoal circle with a tick, one still to
- * come an empty outlined circle. Amber is a marker and never the only carrier:
- * the row's own words say the same thing.
- * @param {{ state: 'next'|'done'|'todo', size?: number }} props
- */
-export function StatusMark({ state, size = 28 }) {
-  const fill = state === 'next' ? pv.color.amber : state === 'done' ? pv.color.ink : 'transparent';
-  let glyph = null;
-  if (state === 'next') glyph = <Ionicons name="play" size={size * 0.55} color={pv.color.ink} />;
-  else if (state === 'done') glyph = <Ionicons name="checkmark" size={size * 0.62} color={pv.color.onInk} />;
-  return (
-    <View
-      testID={`status-mark-${state}`}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.mark, { width: size, height: size, borderRadius: size / 2, backgroundColor: fill }, state === 'todo' && styles.markTodo]}
-    >
-      {glyph}
-    </View>
-  );
-}
+// The workout status mark and the week bar live in WorkoutMarks.js (svg-free, so
+// the logger and Train can use them without loading react-native-svg); they are
+// re-exported here so this file stays the one place the kit's small parts are named.
+export { StatusMark, SegmentBar } from './WorkoutMarks';
 
 /**
  * Ink count badge (S14): shown only when there is something new; never amber,
@@ -196,8 +159,6 @@ export function Dot() {
 }
 
 const styles = StyleSheet.create({
-  segments: { flexDirection: 'row', gap: 5, marginTop: 8 },
-  segment: { flex: 1, height: 6, borderRadius: 3 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
   barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden' },
   barValue: { textAlign: 'right' },
@@ -210,6 +171,4 @@ const styles = StyleSheet.create({
   badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   badgeText: { fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.ink },
-  mark: { alignItems: 'center', justifyContent: 'center' },
-  markTodo: { borderWidth: 1.5, borderColor: pv.color.outline },
 });

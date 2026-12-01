@@ -53,6 +53,8 @@ import { useFocusEffect } from '@react-navigation/native';
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
+import ClampedName from '../components/ClampedName';
+import { profileIdentity } from '../lib/community/hubDisplay';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
@@ -288,6 +290,8 @@ export default function CommunityProfileScreen({ navigation, route }) {
     <HeaderGlyph icon="ellipsis-horizontal" label="Profile options" onPress={() => setMenuOpen(true)} />
   ) : null;
 
+  const identity = profileIdentity(card);
+
   const hero = card ? (
     <View>
     <Band>
@@ -305,12 +309,30 @@ export default function CommunityProfileScreen({ navigation, route }) {
             facts and the training-profile line. Everything below the
             header (strip, counts, actions) spans the page. */}
         <View style={styles.heroBody}>
-          <Text style={[{ ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
-            {card.display_name || card.handle}
-          </Text>
-          <Text style={[{ ...t.type.bodySm, color: t.colors.textMuted }]}>
-            {`@${card.handle}`}
-          </Text>
+          {t.redesign ? (
+            // LOC-742 Step 9 (review item 36): the handle is written once.
+            // A person with a name shows the name (through ClampedName)
+            // over "@handle"; one with only a handle shows "@handle" alone,
+            // and the header says "Profile", not the handle a third time.
+            <>
+              {identity.name ? <ClampedName name={identity.name} role="labelStrong" /> : null}
+              <Text
+                style={[identity.name ? { ...t.type.bodySm, color: t.colors.textMuted } : { ...t.type.bodyStrong, color: t.colors.textPrimary }]}
+                numberOfLines={identity.name ? undefined : 2}
+              >
+                {`@${identity.handle}`}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[{ ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
+                {card.display_name || card.handle}
+              </Text>
+              <Text style={[{ ...t.type.bodySm, color: t.colors.textMuted }]}>
+                {`@${card.handle}`}
+              </Text>
+            </>
+          )}
 
           {/* Lead ruling 2026-09-10 (communities revamp): running text was
               never banned by presentation rule 1 (it restricts prominent
@@ -582,7 +604,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={card ? `@${card.handle}` : 'Profile'} right={headerRight} />
+      <BackHeader title={card && !t.redesign ? `@${card.handle}` : 'Profile'} right={headerRight} />
       <FlashList
         data={listData}
         keyExtractor={(item) => item.post.id}

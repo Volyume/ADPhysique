@@ -6,6 +6,8 @@ import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, 
 import useTheme from '../hooks/useTheme';
 import SectionLabel from './SectionLabel';
 import BottomSheet from './BottomSheet';
+import { TodayRow, DesignText } from './home/TodayDesign';
+import { joinSep } from '../lib/displayFormat';
 
 // Extracted from HomeScreen.js (behaviour-preserving decomposition).
 //
@@ -52,6 +54,91 @@ function HomeChangeWorkoutSheet({
     nextBadgeText: { fontSize: t.fontSize.xs, color: t.colors.primary },
     sheetCancelText: { ...t.type.body, color: t.colors.textSecondary },
   };
+  if (t.redesign) {
+    // Required here, on the redesigned path only, so the legacy sheet does not
+    // load react-native-svg (the approved status mark lives with the rings).
+    const { StatusMark } = require('./Indicators'); // eslint-disable-line global-require
+    // LOC-742 Step 4 (S6, the approved Workout options sheet): the title, the
+    // plan name, then plain hairline rows (a muted glyph, the words, a
+    // chevron), and the plan's own sessions as a choice with the approved next
+    // marker. Every action, its label and its navigation are the legacy
+    // sheet's; "Next up" is also written, so the amber marker never carries it.
+    const go = (fn) => () => { fn(); };
+    return (
+      <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Workout options">
+        <DesignText role="sheetTitle" accessibilityRole="header">Workout options</DesignText>
+        {activePlan ? <DesignText role="sub" muted style={styles.designSub}>{activePlan.name}</DesignText> : null}
+        <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
+          {displayWorkout?.routine?.id ? (
+            <TodayRow
+              first
+              leadingIcon="reader-outline"
+              label="View workout"
+              detail="Review the exercises before you start."
+              accessibilityLabel={`View ${displayWorkout?.routine?.name || 'workout'} before starting`}
+              onPress={go(() => {
+                onClose();
+                navigation.navigate('PlansTab', {
+                  screen: 'RoutineDetail',
+                  params: { routineId: displayWorkout.routine.id },
+                  initial: false,
+                });
+              })}
+            />
+          ) : null}
+          <TodayRow
+            first={!displayWorkout?.routine?.id}
+            leadingIcon="add-circle-outline"
+            label="Blank workout"
+            detail="Log freely without changing your plan."
+            accessibilityLabel="Start a blank workout"
+            onPress={go(() => { onClose(); navigation.navigate('BuildWorkout'); })}
+          />
+          {onSkip ? (
+            <TodayRow
+              leadingIcon="play-skip-forward-outline"
+              label="Skip this workout"
+              detail="Just this once, not the whole plan."
+              accessibilityLabel={skipAccessibilityLabel || 'Skip this workout this time'}
+              onPress={go(() => { onSkip(); onClose(); })}
+            />
+          ) : null}
+          {planAllWorkouts.length > 0 ? (
+            <SectionLabel tone="muted" style={styles.sheetSectionLabel}>Choose a different workout</SectionLabel>
+          ) : null}
+          {planAllWorkouts.map((routine, i) => {
+            // "Next up" marks PROGRAMME order (nextWorkout.idx), whatever
+            // session is displayed; the displayed one carries the tick.
+            const isNext = i === nextWorkout?.idx;
+            const isSel = selectedWorkoutOverride ? selectedWorkoutOverride.idx === i : isNext;
+            const count = exerciseCounts[routine.id];
+            return (
+              <TodayRow
+                key={routine.id ?? i}
+                first={i === 0}
+                leading={<StatusMark state={isNext ? 'next' : 'todo'} size={24} />}
+                label={routine.name}
+                detail={joinSep(`Day ${i + 1}`, count ? `${count} exercises` : null, isNext ? 'Next up' : null)}
+                chevron={false}
+                trailing={isSel ? <Ionicons name="checkmark" size={20} color={t.colors.textPrimary} /> : null}
+                accessibilityLabel={`Day ${i + 1}, ${routine.name}`}
+                accessibilityState={{ selected: isSel }}
+                onPress={go(() => {
+                  onSelectOverride(
+                    i === nextWorkout?.idx ? null : { routine, total: planAllWorkouts.length, idx: i },
+                  );
+                  onClose();
+                })}
+              />
+            );
+          })}
+        </ScrollView>
+        <TouchableOpacity style={styles.sheetCancel} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel">
+          <DesignText role="action">Cancel</DesignText>
+        </TouchableOpacity>
+      </BottomSheet>
+    );
+  }
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Workout options">
         <Text style={[styles.sheetTitle, live.sheetTitle]}>Workout options</Text>
@@ -182,6 +269,7 @@ const styles = StyleSheet.create({
   // BottomSheet supplies the backdrop, panel chrome and drag handle now
   // (D36a migration) -- only the content-level styles below remain.
   pickerScroll: { flexShrink: 1, minHeight: 0 },
+  designSub: { marginTop: 4, marginBottom: spacing.md },
   sheetTitle: {
     ...type.h3,
     color: colors.textPrimary, marginBottom: spacing.xs,

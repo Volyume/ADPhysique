@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl,
+  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
+import ClampedName from '../components/ClampedName';
 import PressableCard from '../components/PressableCard';
 // D231 (app layout rework, batch 2): the week section Train took over from
 // Progress, the Your setup / Plans lists, and the Repeat on the newest session.
@@ -82,6 +83,9 @@ import useScreenReady from '../lib/telemetry/useScreenReady';
 
 // C6 F8 (D97): per-user, matching every sibling dismissal key - a second
 // account on the same device must not inherit the first account's snooze.
+// LOC-742 Step 5: the redesigned plan card stacks its two buttons from this text scale, or on a phone narrower than this width.
+const STACK_BUTTONS_FROM_TEXT_SCALE = 1.05;
+const STACK_BUTTONS_BELOW_WIDTH = 360;
 const BLOCK_SNOOZE_KEY_FOR = (uid) => `@volyume_block_snooze_${uid ?? 'anon'}`;
 
 
@@ -196,6 +200,11 @@ export default function PlansScreen({ navigation }) {
   // because this screen renders plan/folder/template lists via .map.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // LOC-742 Step 5: the plan card's two buttons stack as soon as text is enlarged at all or the phone is narrower than 360
+  // wide: at 360 and 1.0x the pair only just fits, and from 1.29x the primary's label was cut (the redesign's Button never
+  // shrinks a label, so a pair that cannot fit must stack).
+  const { fontScale: phoneTextScale, width: phoneWidth } = useWindowDimensions();
+  const stackPlanButtons = !!t.redesign && (phoneTextScale >= STACK_BUTTONS_FROM_TEXT_SCALE || phoneWidth < STACK_BUTTONS_BELOW_WIDTH);
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
@@ -1490,7 +1499,21 @@ export default function PlansScreen({ navigation }) {
               {/* Must-fix 3 (2026-07-11): this is the card heading, so it drops the
                   "N×/Week" frequency baked into activePlan.name (see planDisplay.js);
                   the raw name is unchanged everywhere else it is read. */}
-              <Text style={[styles.activePlanName, live.activePlanName]}>{planHeadingName(activePlan.name)}</Text>
+              {t.redesign ? (
+                // LOC-742 Step 5 (review items 11, 43, 47): the programme name
+                // is clamped at two lines (four at large text), a look-alike
+                // sibling is told apart on its own line, and "Show full name"
+                // appears only when the name is actually cut. It is the same
+                // heading string every other screen draws (planHeadingName).
+                <ClampedName
+                  testID="train-plan-name"
+                  name={planHeadingName(activePlan.name)}
+                  siblings={[...myPlans, ...archivedPlans].map((p) => planHeadingName(p.name))}
+                  role="subject"
+                />
+              ) : (
+                <Text style={[styles.activePlanName, live.activePlanName]}>{planHeadingName(activePlan.name)}</Text>
+              )}
               {planWorkoutCounts[activePlan.id] ? (
                 <Text style={[styles.activePlanMeta, live.activePlanMeta]}>
                   {planWorkoutCounts[activePlan.id]} workout{planWorkoutCounts[activePlan.id] !== 1 ? 's' : ''}
@@ -1550,7 +1573,7 @@ export default function PlansScreen({ navigation }) {
                   resolved there is no "next workout" to start, and the row
                   used to start session 1 again. Its action becomes the
                   choice, mirroring Today's own week-complete hero. */}
-              <View style={styles.activePlanActions}>
+              <View style={[styles.activePlanActions, stackPlanButtons && styles.activePlanActionsStacked]}>
                 {/* R9 (D70): startNextBtn -> shared Button primary (fires its
                     own selection() tick on press). */}
                 <Button
@@ -1561,7 +1584,7 @@ export default function PlansScreen({ navigation }) {
                     ? navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })
                     : handleStartNextWorkout(activePlan))}
                   accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start next workout'}
-                  style={styles.startNextBtnWrap}
+                  style={stackPlanButtons ? undefined : styles.startNextBtnWrap}
                 />
                 {/* B-1 (F-18): in the week-complete state the primary above
                     already opens the plan (to choose an extra session), so a
@@ -2625,6 +2648,7 @@ const styles = StyleSheet.create({
   // siblings (AX-11 law: never nest a touchable inside another).
   activePlanWeekRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   activePlanActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+  activePlanActionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
   // R9 (D70): startNextBtn/startNextBtnText/viewPlanBtn/viewPlanBtnText
   // deleted - converted to the shared Button primitive (primary/secondary).
   // startNextBtnWrap carries only the pure layout key (flex: 1) the old
