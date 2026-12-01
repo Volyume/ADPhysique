@@ -16,6 +16,7 @@ import { audit } from '../lib/observability';
 import { clearTrainingStatus } from '../lib/trainingStatus';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { healthConsentCacheKey } from '../lib/consent/healthConsentRead';
+import { REDESIGN_ENABLED } from '../lib/redesign';
 
 // The account-level destructive flows (sign-out, delete account, withdraw
 // health-data consent) live here, in one hook, rather than being duplicated
@@ -79,7 +80,9 @@ export default function useAccountActions() {
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sign Out',
+          // LOC-742 review item 40: the row says "Sign out", so the button does too
+          // once the redesign is on (the old design keeps its title case).
+          text: REDESIGN_ENABLED ? 'Sign out' : 'Sign Out',
           style: 'destructive',
           onPress: async () => {
             setSigningOut(true);

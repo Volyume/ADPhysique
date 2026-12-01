@@ -4,6 +4,7 @@ import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useS
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import * as haptics from '../lib/haptics';
+import { REDESIGN_ENABLED } from '../lib/redesign';
 
 // Settings landing. A short list of categories, each opening its own
 // focused sub-page. The old single 1,500-line screen put every toggle on
@@ -14,6 +15,12 @@ import * as haptics from '../lib/haptics';
 // sub-page" contract. Moved wholesale into SettingsWorkoutScreen.js; this
 // screen now just links to it like every other row.
 export default function SettingsScreen({ navigation }) {
+  // LOC-742 owner ruling D1: with the redesign on, the Appearance choice, the
+  // higher-contrast switch and the colour-blind palette are retired (Display
+  // no longer shows them), so the row stops naming them.
+  const displaySub = REDESIGN_ENABLED
+    ? 'Text size, motion and haptics'
+    : 'Appearance, text size, contrast, colour-blind palette, motion and haptics';
   // Volyume is fully free (founder ruling): no tier, no Pro rows to gate.
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -73,7 +80,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="contrast-outline"
           label="Display"
-          sub="Appearance, text size, contrast, colour-blind palette, motion and haptics"
+          sub={displaySub}
           onPress={() => { haptics.selection(); navigation.navigate('SettingsDisplay'); }}
         />
         <SettingRow
