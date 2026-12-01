@@ -34,6 +34,7 @@
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import * as AsyncStorageModule from '@react-native-async-storage/async-storage';
+import { createOwnedTrees } from './ownedTrees';
 
 let mockStore;
 let mockNavigation;
@@ -251,7 +252,9 @@ const DEFAULTS = {
   stamps: {},
 };
 
-let mounted = null;
+// Each test owns the trees it mounts (ownedTrees.js): a test that times out on a loaded host can no longer
+// unmount, or leave behind, a later test's tree.
+const owned = createOwnedTrees({ act });
 
 function setup(over = {}) {
   const s = { ...DEFAULTS, ...over };
@@ -294,18 +297,21 @@ function setup(over = {}) {
 }
 
 async function settle() {
+  const epoch = owned.epoch();
   for (let i = 0; i < 6; i += 1) {
     // eslint-disable-next-line no-await-in-loop
     await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+    owned.guard(epoch);
   }
 }
 
 async function mount(over = {}) {
+  const epoch = owned.epoch();
   const scenario = setup(over);
   let tree;
   await act(async () => { tree = create(<BodyMetricsScreen />); });
+  await owned.track(tree, epoch);
   await settle();
-  mounted = tree;
   return { tree, scenario };
 }
 
@@ -321,15 +327,21 @@ const controls = (tree, label) => tree.root.findAll(
   (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput') && n.props.accessibilityLabel === label,
 );
 async function press(tree, label, index = 0) {
+  const epoch = owned.epoch();
+  if (!owned.owns(tree)) throw new owned.StaleTestBody();
   const nodes = controls(tree, label).filter((n) => n.type === 'TouchableOpacity');
   if (!nodes.length) throw new Error(`no control labelled "${label}"`);
   await act(async () => { nodes[index].props.onPress(); });
+  owned.guard(epoch);
   await settle();
 }
 async function typeInto(tree, label, value) {
+  const epoch = owned.epoch();
+  if (!owned.owns(tree)) throw new owned.StaleTestBody();
   const nodes = controls(tree, label).filter((n) => n.type === 'TextInput');
   if (!nodes.length) throw new Error(`no field labelled "${label}"`);
   await act(async () => { nodes[0].props.onChangeText(value); });
+  owned.guard(epoch);
 }
 const hasLabel = (tree, label) => controls(tree, label).length > 0;
 
@@ -350,10 +362,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (mounted) {
-    await act(async () => { mounted.unmount(); });
-    mounted = null;
-  }
+  await owned.end();
   // Put the AsyncStorage double back to its in-memory behaviour (a test may have broken one read).
   AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(STORE.get(k) ?? null));
   jest.useRealTimers();
@@ -465,7 +474,6 @@ describe('an open ED-pattern flag', () => {
     const open = await mount({ flagRead: () => Promise.resolve({ id: 'f1' }) });
     const openHero = visible(open.tree).find((t) => /^\d+(\.\d)? kg$/.test(t));
     await act(async () => { open.tree.unmount(); });
-    mounted = null;
     const closed = await mount();
     const closedHero = visible(closed.tree).find((t) => /^\d+(\.\d)? kg$/.test(t));
     expect(openHero).toBeTruthy();
@@ -711,7 +719,7 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
     let tree;
     await act(async () => { tree = create(<BodyMetricsScreen />); });
     await settle();
-    mounted = tree;
+    await owned.track(tree);
     const all = visible(tree);
     expect(all).toContain("Couldn't load your weigh-ins just now.");
     expect(logError).toHaveBeenCalledWith('BodyMetricsScreen.loadEntries', expect.any(Error), expect.any(Object));
@@ -726,7 +734,7 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
     let tree;
     await act(async () => { tree = create(<BodyMetricsScreen />); });
     await settle();
-    mounted = tree;
+    await owned.track(tree);
     expect(visible(tree).filter((t) => t === 'SKELETON').length).toBeGreaterThanOrEqual(2);
     await act(async () => { release([]); });
     await settle();
@@ -739,7 +747,7 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
     let tree;
     await act(async () => { tree = create(<BodyMetricsScreen />); });
     await settle();
-    mounted = tree;
+    await owned.track(tree);
     const all = visible(tree);
     expect(all).toContain("Couldn't load your maintenance estimate just now.");
     expect(all).toContain('82.4 kg');

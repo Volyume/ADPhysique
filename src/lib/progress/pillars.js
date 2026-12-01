@@ -74,7 +74,30 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param {{windowDays?: number, now?: number}} [opts]
  * @returns {{trainedCount: number, improvedCount: number, comparedCount: number, baselineCount: number, namedBests: Array<{exerciseId, exerciseName, weight, reps, at, e1rm}>, featuredBest: ?{exerciseId, exerciseName, weight, reps, at, e1rm}}}
  */
-export function computeTrainingPillarSummary(allSets, exerciseMap, { windowDays = 30, now = Date.now() } = {}) {
+export function computeTrainingPillarSummary(allSets, exerciseMap, opts) {
+  const { improvedLifts: _improvedLifts, ...summary } = analyseTrainingWindow(allSets, exerciseMap, opts);
+  return summary;
+}
+
+/**
+ * The same pass as computeTrainingPillarSummary, with the exercises behind
+ * `improvedCount` listed (LOC-742 Step 6, review items 48 and 55, F-238). The
+ * Progress tab's "9 of 18" and the Lifts screen's "Getting stronger" rows both
+ * read THIS result, so the headline count is the length of the list under it
+ * and the two can never disagree: one producer, one window, one counting rule.
+ * `improvedLifts` holds one entry per improved exercise (its latest new best in
+ * the window), most recent first; `improvedCount === improvedLifts.length`.
+ * Nothing here is a new statistic: the entries are the pass's own new bests.
+ *
+ * @param {Array<object>} allSets
+ * @param {object} exerciseMap
+ * @param {{windowDays?: number, now?: number}} [opts]
+ */
+export function computeStrengthLifts(allSets, exerciseMap, opts) {
+  return analyseTrainingWindow(allSets, exerciseMap, opts);
+}
+
+function analyseTrainingWindow(allSets, exerciseMap, { windowDays = 30, now = Date.now() } = {}) {
   const windowStart = now - windowDays * DAY_MS;
   const byEx = {};
   for (const s of (allSets || [])) {
@@ -154,6 +177,7 @@ export function computeTrainingPillarSummary(allSets, exerciseMap, { windowDays 
 
   bests.sort((a, b) => b.at - a.at);
   const featuredBest = (heaviest && lastBestByExercise[heaviest.exerciseId]) || bests[0] || null;
+  const improvedLifts = Object.values(lastBestByExercise).sort((a, b) => b.at - a.at);
   return {
     trainedCount,
     improvedCount,
@@ -161,6 +185,7 @@ export function computeTrainingPillarSummary(allSets, exerciseMap, { windowDays 
     baselineCount: trainedCount - comparedCount,
     namedBests: bests.slice(0, 3),
     featuredBest,
+    improvedLifts,
   };
 }
 

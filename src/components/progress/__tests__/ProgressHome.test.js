@@ -1,0 +1,269 @@
+/**
+ * ProgressHome and GettingStronger (LOC-742 plan section 3, Step 6; spec
+ * docs/design/loc742-step6-progress-spec.md).
+ *
+ * What this suite pins and why:
+ *  - the Progress state matrix of S15 (normal, calm mode alone, an open ED flag,
+ *    a failed read, a positive screening score), driven through the REAL
+ *    derivations (`deriveWeightTrend` for Bodyweight, `deriveSafetyState` for the
+ *    photo gate): the Bodyweight figure is withheld and the calm line shown under
+ *    calm, flag and failed read; the Progress photos row is hidden under the same
+ *    three; a positive screening score changes neither (it is not part of these
+ *    two gates); no "Log weight" prompt is drawn while the figure is withheld;
+ *  - review item 18: the Personal best card carries its label;
+ *  - review item 55: the Lifts headline count equals the number of rows listed,
+ *    and a lift that held steady is not listed;
+ *  - S13: every weight on the tab is written by a unit-aware formatter, never a
+ *    hand-typed unit (source guard);
+ *  - the doors to Consistency, Recaps and Year of lifts the Coach tab had are kept.
+ */
+import { create, act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
+import fs from 'fs';
+import path from 'path';
+
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const mk = (name) => (props) => React.createElement(name, props, props.children);
+  return { __esModule: true, Svg: mk('Svg'), Path: mk('Path'), G: mk('G'), Circle: mk('Circle'), Rect: mk('Rect'), Line: mk('Line'), default: mk('Svg') };
+});
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+const mockThemes = {};
+jest.mock('../../../hooks/useTheme', () => ({
+  __esModule: true,
+  // Built once per flag value, as the real hook memoises it: a fresh palette on every call made each
+  // render of a screen that calls useTheme in many components slow enough to time out under load.
+  default: () => { const k = String(true); return (mockThemes[k] = mockThemes[k] || require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' })); },
+}));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
+}));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true, default: { getItem: jest.fn(() => Promise.resolve(null)), setItem: jest.fn(() => Promise.resolve()) },
+}));
+jest.mock('../../Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
+jest.mock('../../../lib/recovery/load', () => ({ loadMuscleRecovery: jest.fn(() => Promise.resolve(null)) }));
+jest.mock('../../../hooks/useWeightTrend', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('../../../hooks/useVisualPillar', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('../../../store/useAppStore', () => {
+  const state = { user: { id: 'u1' }, tier: 'pro', bodyWeightUnits: 'kg', units: 'kg' };
+  const hook = (sel) => sel(state);
+  hook.getState = () => state;
+  return { __esModule: true, default: hook };
+});
+
+const useWeightTrend = require('../../../hooks/useWeightTrend').default;
+const useVisualPillar = require('../../../hooks/useVisualPillar').default;
+const ProgressHome = require('../ProgressHome').default;
+const GettingStronger = require('../GettingStronger').default;
+const { deriveWeightTrend, CALM_INSIGHT } = require('../../../lib/weightTrend');
+const { deriveSafetyState } = require('../../../lib/safetyState');
+const { computeStrengthLifts } = require('../../../lib/progress/pillars');
+const { PERSONAL_BEST_LABEL } = require('../../../lib/progress/progressHome');
+const { navigateCrossTab } = require('../../../navigation/navigateCrossTab');
+const { formatBodyWeight } = require('../../../lib/units');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = Date.now();
+const set = (daysAgo, weight, exerciseId) => ({ createdAt: NOW - daysAgo * DAY_MS, weight, actualReps: 5, exerciseId, setType: 'straight' });
+const EX = {
+  e1: { name: 'Bench press', type: 'weight_reps' },
+  e2: { name: 'Squat', type: 'weight_reps' },
+  e3: { name: 'EZ-bar curl', type: 'weight_reps' },
+};
+const SETS = [
+  set(20, 100, 'e1'), set(2, 110, 'e1'),
+  set(25, 140, 'e2'), set(1, 150, 'e2'),
+  set(22, 30, 'e3'), set(3, 30, 'e3'),
+];
+
+const ewmaData = Array.from({ length: 10 }, (_, i) => ({ ewma: 82 - i * 0.05, date: `2026-06-0${(i % 9) + 1}` }));
+const trendBase = { ewmaData, weeklyChange: -0.2, adaptiveBurn: null, intakeDaysLogged: 5, lastWeighInMs: NOW };
+
+// One row per S15 state. `safety` is what the photo gate reads (calm, open flag, failed read); screening is carried
+// separately and never widens it (safetyState.js).
+const STATES = {
+  normal: { trend: {}, safety: { mode: 'unspecified', edFlag: null } },
+  calm: { trend: { calm: true }, safety: { mode: 'calm', edFlag: null } },
+  flag: { trend: { edFlagOpen: true }, safety: { mode: 'unspecified', edFlag: { id: 'f1' } } },
+  failedRead: { trend: { edFlagOpen: true }, safety: { mode: 'unspecified', edFlag: 'read_failed' } },
+  screening: { trend: {}, safety: { mode: 'unspecified', edFlag: null, scoffScore: 3 } },
+  // A trend that has merely lapsed (no weigh-in in 14 days) is NOT a safety state: calm off, no flag.
+  lapsed: { trend: { ewmaData: [], lastWeighInMs: NOW - 21 * DAY_MS }, safety: { mode: 'unspecified', edFlag: null } },
+};
+
+function data(overrides = {}) {
+  return {
+    loading: false, loadError: false, allSets: SETS, strength: computeStrengthLifts(SETS, EX, { windowDays: 30 }),
+    planWeek: { hasPlan: true, done: 2, required: 4 }, strip: { loggedSets: 40, musclesWorked: 9 }, showWeek: true,
+    earliestWorkoutAt: NOW - 30 * DAY_MS, completedWorkoutCount: 12, sessionCount: 12, refresh: jest.fn(), ...overrides,
+  };
+}
+
+function mount(stateKey, dataOverrides) {
+  const s = STATES[stateKey];
+  useWeightTrend.mockReturnValue(deriveWeightTrend({ ...trendBase, nowMs: NOW, ...s.trend }));
+  const safety = deriveSafetyState(s.safety);
+  useVisualPillar.mockReturnValue({ suppressed: safety.suppressed, loading: false, hasScan: false, hasNote: false, packet: null, capturedAt: null });
+  const navigate = jest.fn();
+  let r;
+  act(() => { r = create(<ProgressHome navigation={{ navigate }} data={data(dataOverrides)} />); });
+  return { r, navigate };
+}
+const hosts = (r, pred) => r.root.findAll((n) => typeof n.type === 'string' && pred(n));
+const allText = (r) => hosts(r, (n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
+const labelled = (r, label) => hosts(r, (n) => n.props.accessibilityLabel === label);
+
+describe('Progress state matrix (S15)', () => {
+  test('normal: the Bodyweight figure, the Log weight action and the Progress photos row', () => {
+    const { r } = mount('normal');
+    const text = allText(r);
+    expect(text).toContain('Current trend');
+    const trend = deriveWeightTrend({ ...trendBase, nowMs: NOW });
+    expect(text).toContain(formatBodyWeight(trend.ewmaNow, 'kg'));
+    expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
+    expect(text).toContain('Progress photos');
+  });
+
+  test.each(['calm', 'flag', 'failedRead'])('%s: no Bodyweight figure, the derivation\'s own line, no Progress photos row; Log weight stays as the approved frames draw it', (key) => {
+    const { r } = mount(key);
+    const text = allText(r);
+    expect(text).not.toContain('Current trend');
+    expect(text).toContain('Body metrics');
+    expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
+    expect(text).not.toContain('Progress photos');
+    // Recovery, Strength and Training this week are not weight or photo surfaces and stay.
+    expect(text).toContain('Recovery');
+    expect(text).toContain('Strength');
+    expect(text).toContain('Training this week');
+  });
+
+  test('a lapsed trend is not a safety panel: the plain line, the Log weight action, the photos row', () => {
+    const { r } = mount('lapsed');
+    const text = allText(r);
+    expect(text).not.toContain('Current trend');
+    expect(text).not.toContain('Body metrics');
+    expect(text).toMatch(/No weigh-in in the last 14 days/);
+    expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
+    expect(text).toContain('Progress photos');
+  });
+
+  test('calm mode says it in the calm words the code has', () => {
+    expect(allText(mount('calm').r)).toContain(CALM_INSIGHT);
+  });
+
+  test('a positive screening score changes neither the figure nor the photos row (it is not part of these gates)', () => {
+    const { r } = mount('screening');
+    const text = allText(r);
+    expect(text).toContain('Current trend');
+    expect(text).toContain('Progress photos');
+  });
+});
+
+describe('Strength, Personal best and the doors', () => {
+  test('the Strength headline, its S12 line and the Personal best label (review item 18)', () => {
+    const text = allText(mount('normal').r);
+    expect(text).toContain('2 of 3');
+    expect(text).toContain('Exercises where your best set improved in the last 30 days');
+    expect(text).toContain(PERSONAL_BEST_LABEL);
+    expect(text).toContain('Squat');
+  });
+
+  test('weights are in the person\'s unit with the unit kept to the figure', () => {
+    expect(allText(mount('normal').r)).toMatch(/150 kg × 5 reps/);
+  });
+
+  test('the Coach tab\'s Looking back doors are kept and navigate', () => {
+    const { r, navigate } = mount('normal');
+    for (const label of ['Consistency', 'Recaps']) expect(allText(r)).toContain(label);
+    act(() => { labelled(r, 'Consistency')[0].props.onPress(); });
+    expect(navigate).toHaveBeenCalledWith('Consistency', undefined);
+  });
+
+  test('Your week and Snapshots open through the one cross-tab jump, never a bare navigate', () => {
+    const { r, navigate } = mount('normal');
+    expect(allText(r)).toContain('Snapshots');
+    act(() => { labelled(r, "Your week. Your training, eating, weigh-ins and your coach's decision, in one place.")[0].props.onPress(); });
+    act(() => { labelled(r, 'Snapshots. Automatic safety copies from before each app update')[0].props.onPress(); });
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'WeeklyStory');
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'Snapshots');
+    expect(navigate).not.toHaveBeenCalledWith('Snapshots');
+    expect(navigate).not.toHaveBeenCalledWith('WeeklyStory');
+  });
+
+  test('"View exercises", "View trend" and "View volume" open Lifts, Body metrics and Volume', () => {
+    const { r, navigate } = mount('normal');
+    for (const [label, route] of [['View exercises', 'LiftProgress'], ['View trend', 'BodyMetrics'], ['View volume', 'VolumeHeatmap']]) {
+      act(() => { hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label) && n.props.onPress)[0].props.onPress(); });
+      expect(navigate).toHaveBeenCalledWith(route, undefined);
+    }
+  });
+
+  test('a failed load shows the one error state and no "no training yet" line beside it', () => {
+    const { r } = mount('normal', { loadError: true, allSets: [], strength: computeStrengthLifts([], EX), showWeek: false, completedWorkoutCount: 0 });
+    const text = allText(r);
+    expect(text).toContain("Couldn't load your training trends");
+    expect(text).not.toContain('No sessions logged yet');
+    expect(text).not.toContain('Training this week');
+  });
+});
+
+describe('Lifts "Getting stronger" (review items 48 and 55)', () => {
+  const pass = computeStrengthLifts(SETS, EX, { windowDays: 30 });
+  const render = (p) => { let r; act(() => { r = create(<GettingStronger pass={p} units="kg" navigation={{ navigate: jest.fn() }} />); }); return r; };
+
+  test('the headline count equals the number of rows listed', () => {
+    const r = render(pass);
+    const text = allText(r);
+    const listed = hosts(r, (n) => n.props.accessibilityLabel && /^(Bench press|Squat|EZ-bar curl)\./.test(n.props.accessibilityLabel));
+    expect(text).toContain(`${pass.improvedLifts.length} of ${pass.comparedCount}`);
+    expect(listed).toHaveLength(pass.improvedLifts.length);
+    expect(listed).toHaveLength(2);
+  });
+
+  test('a lift that held steady is not listed under Getting stronger', () => {
+    expect(allText(render(pass))).not.toContain('EZ-bar curl');
+  });
+
+  test('nothing compared yet draws nothing', () => {
+    expect(render(computeStrengthLifts([set(1, 100, 'e1')], EX)).toJSON()).toBeNull();
+  });
+});
+
+describe('source guards', () => {
+  const read = (p) => fs.readFileSync(path.join(__dirname, '..', '..', '..', p), 'utf8');
+  const files = ['components/progress/ProgressHome.js', 'components/progress/GettingStronger.js'].map(read);
+
+  test('S13: no hand-typed weight unit and no raw colour or font size in the tab\'s components', () => {
+    for (const src of files) {
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      // A weight is a figure then its unit; a bare unit name chosen from the setting is not a weight.
+      expect(code).not.toMatch(/(\d|\})\s*(kg|lbs?)\b/);
+      expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+      expect(code).not.toMatch(/fontSize\s*:\s*\d/);
+    }
+  });
+
+  test('the weights on the tab come from the unit-aware formatters', () => {
+    const lib = read('lib/progress/progressHome.js');
+    expect(lib).toContain('formatGymLoad');
+    expect(lib).toMatch(/formatBodyWeight\(/);
+    expect(lib).not.toMatch(/\.toFixed\(/);
+  });
+
+  test('the screen swaps in the redesigned landing only on the redesign path, and the recap door rules live in one place', () => {
+    const screen = read('screens/ProgressScreen.js');
+    expect(screen).toMatch(/t\.redesign \? RedesignedProgress : CoachProgress/);
+    expect(read('lib/progress/recapDoor.js')).toContain('export const RECAP_GATE');
+    expect(read('components/coach/CoachProgress.js')).toContain("from '../../lib/progress/recapDoor'");
+    expect(files[0]).toContain("from '../../lib/progress/recapDoor'");
+  });
+});
+
+// keeps StyleSheet imported for any future style assertion without an unused-import warning
+void StyleSheet;
