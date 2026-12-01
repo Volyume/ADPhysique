@@ -10,6 +10,7 @@ import SectionLabel from '../components/SectionLabel';
 import BackHeader from '../components/BackHeader';
 import { useMemo } from 'react';
 import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
+import { phaseDisplayName } from '../lib/coachGoalLabel';
 import { PROTEIN_APPROACHES } from '../lib/nutritionEngine';
 import useSafetyState from '../hooks/useSafetyState';
 // F-16 REVISED (parity, 2026-09-11): the ONE line shown when a kit answer
@@ -263,8 +264,8 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
               <ChangeCard
                 icon="speedometer-outline"
                 title="Training phase"
-                prev={PHASE_LABELS[previous.phase] ?? previous.phase}
-                next={PHASE_LABELS[next.phase] ?? next.phase}
+                prev={t.redesign ? phaseDisplayName(previous.phase, PHASE_LABELS) : (PHASE_LABELS[previous.phase] ?? previous.phase)}
+                next={t.redesign ? phaseDisplayName(next.phase, PHASE_LABELS) : (PHASE_LABELS[next.phase] ?? next.phase)}
                 reason={phaseReason}
               />
             )}

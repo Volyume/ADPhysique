@@ -1,0 +1,97 @@
+/**
+ * LOC-742 Step 10, review round 1 (reviewer-opus-1, item 2). The approved
+ * Welcome frame (`screens2a/specs.js` Welcome) has no hero: the wordmark once,
+ * the headline, the support line, the three facts, "Get started". The old
+ * screen draws three captures of the retired dark design (amber, coloured macro
+ * bars). The design is light only (D1), so with the redesign on there is no
+ * hero; with it off the screen is exactly as it was.
+ */
+import fs from 'fs';
+import path from 'path';
+import { create, act } from 'react-test-renderer';
+import { Text as RNText } from 'react-native';
+
+let mockRedesign = true;
+jest.mock('../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+jest.mock('../../components/auth/AuthSheet', () => () => null);
+jest.mock('../../store/useAppStore', () => {
+  const state = { accessibility: { reduceMotion: true } };
+  const useAppStore = (sel) => (sel ? sel(state) : state);
+  useAppStore.getState = () => state;
+  return { __esModule: true, default: useAppStore };
+});
+
+const WelcomeScreen = require('../WelcomeScreen').default;
+
+const mount = () => {
+  let r;
+  act(() => { r = create(<WelcomeScreen navigation={{ navigate: jest.fn(), canGoBack: () => false }} route={{ params: {} }} />); });
+  return r;
+};
+const texts = (r) => r.root.findAllByType(RNText).map((n) => [].concat(n.props.children).join(''));
+const hero = (r) => r.root.findAll((n) => n.props?.accessibilityLabel && /Three screens from the app/.test(n.props.accessibilityLabel));
+
+describe('Welcome', () => {
+  test('redesign on: no hero, the wordmark once, headline, support, three facts, Get started and Sign in', () => {
+    mockRedesign = true;
+    const r = mount();
+    expect(hero(r)).toHaveLength(0);
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Volyume' }).filter((n) => typeof n.type !== 'string')).toHaveLength(1);
+    const all = texts(r).join(' | ');
+    expect(all).toContain('Everything you need to build your physique.');
+    expect(all).toContain('Training, nutrition, progress and coaching, connected in one app.');
+    expect(all).toContain('Completely free · No ads');
+    expect(all).toContain('Your progress photos and workout videos stay on this phone.');
+    expect(all).toContain("Your coach isn't an AI chatbot. It follows fixed rules.");
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Get started' }).length).toBeGreaterThan(0);
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Already have an account? Sign in' }).length).toBeGreaterThan(0);
+  });
+
+  test('redesign off: the old hero of three captures is still drawn', () => {
+    mockRedesign = false;
+    expect(hero(mount()).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Welcome copy is written once (round 2)', () => {
+  // Both layouts read one FIRST_SCREEN definition, so a wording change cannot
+  // reach one layout and miss the other, and the owner-approved coach line
+  // stays a single occurrence (campaign5.firstUse C5-P34-01 exempts it once).
+  const src = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
+  const count = (needle) => src.split(needle).length - 1;
+  test.each([
+    'Everything you need to build your physique.',
+    'Training, nutrition, progress and coaching, connected in one app.',
+    'Completely free · No ads',
+    'Your progress photos and workout videos stay on this phone.',
+    "Your coach isn't an AI chatbot. It follows fixed rules.",
+  ])('"%s" appears once in the source', (sentence) => {
+    expect(count(sentence)).toBe(1);
+  });
+
+  test('both layouts render the same words', () => {
+    mockRedesign = true;
+    const on = texts(mount()).join(' | ');
+    mockRedesign = false;
+    const off = texts(mount()).join(' | ');
+    ['Everything you need to build your physique.', 'Training, nutrition, progress and coaching, connected in one app.',
+      'Completely free · No ads', 'Your progress photos and workout videos stay on this phone.',
+      "Your coach isn't an AI chatbot. It follows fixed rules."].forEach((w) => {
+      expect(on).toContain(w);
+      expect(off).toContain(w);
+    });
+  });
+});

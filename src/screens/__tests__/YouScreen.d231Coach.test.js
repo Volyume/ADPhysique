@@ -445,13 +445,18 @@ describe('Coach: top to bottom', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  test('D232: the Community row exists only inside the one marked block behind the redesign flag', () => {
+  // RE-POINTED (LOC-847 combine of Steps 3 and 8): Step 3's interim marked block
+  // was replaced by Step 8's row, so the pin is the same one: exactly one
+  // Community row, drawn only on the redesigned path (no marked block is left).
+  test('D232: the Community row exists only once, behind the redesign flag', () => {
     const { redesignShellBlocks } = require('../../__tests__/redesignSource');
     const full = require('fs').readFileSync(require('path').join(__dirname, '..', 'YouScreen.js'), 'utf8');
-    const blocks = redesignShellBlocks(full);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].trim().startsWith('{REDESIGN_ENABLED ? (')).toBe(true);
+    expect(redesignShellBlocks(full)).toHaveLength(0);
     expect((full.match(/label="Community"/g) || [])).toHaveLength(1);
+    const rowAt = full.indexOf('label="Community"');
+    const gateAt = full.lastIndexOf('{t.redesign ? (', rowAt);
+    expect(gateAt).toBeGreaterThan(-1);
+    expect(full.slice(gateAt, rowAt)).not.toContain(') : null}');
     expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
   });
 

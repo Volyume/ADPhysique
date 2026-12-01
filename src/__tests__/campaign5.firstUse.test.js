@@ -836,7 +836,10 @@ describe('BLOCK: the first block explains itself and never advances on its own (
       // strings the user reads may not. Import specifiers are the one
       // legitimate literal use of the module name.
       const literals = (src.match(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g) ?? [])
-        .filter((l) => !l.includes('/mesocycle'));
+        .filter((l) => !l.includes('/mesocycle'))
+        // A kebab-case identifier is a testID, read by tests and never by a person
+        // (LOC-742 Step 5's "mesocycle-plan-name" and "mesocycle-block-name").
+        .filter((l) => !/^(['"])[a-z0-9]+(-[a-z0-9]+)+\1$/.test(l));
       for (const literal of literals) {
         expect(literal).not.toMatch(/\b(mesocycle|periodisation|hypertrophy|deload)\b/i);
       }

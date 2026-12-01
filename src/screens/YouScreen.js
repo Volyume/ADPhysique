@@ -29,8 +29,6 @@ import CoachProgress from '../components/coach/CoachProgress';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { resolveCoachingCardMode, snoozeCoachingCard } from '../lib/coachingSetup';
 import { NavRow, NavGroup } from '../components/NavRow';
-import { REDESIGN_ENABLED } from '../lib/redesign'; // redesign-shell
-import { navigateCrossTab } from '../navigation/navigateCrossTab'; // redesign-shell
 import SectionLabel from '../components/SectionLabel';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
@@ -49,6 +47,12 @@ import { completedDecisionsFrom, splitCoachDecisions } from '../lib/coachDecisio
 import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
+import Button from '../components/Button';
+import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import {
+  buildCoachHomeCopy, progressRowDetail, limitationsLine,
+  PROGRESS_ROW_LABEL, PROGRESS_TARGET, COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+} from '../lib/coachHomeCopy';
 
 // D231: how many of the latest coach outputs are read to find this week's
 // decision and the most recent past one (completed ones only).
@@ -190,6 +194,10 @@ export default function YouScreen({ navigation, route }) {
   // The permanent way into coaching setup: full unless "Not now" applies
   // (src/lib/coachingSetup.js). null until the read resolves, so no flash.
   const [coachingCardMode, setCoachingCardMode] = useState(null);
+  // LOC-742 Step 8 (suggestion S7): how many limitations are applied. null until
+  // read, and null again on a failed read, so the Coach home draws the
+  // Injuries and limitations line only when one is actually recorded.
+  const [limitationCount, setLimitationCount] = useState(null);
   useFocusEffect(useCallback(() => {
     if (!user?.id) return undefined;
     let alive = true;
@@ -310,6 +318,19 @@ export default function YouScreen({ navigation, route }) {
           edSuppressed,
         });
 
+        // LOC-742 Step 8 (S7): the redesigned Coach home names the limitations
+        // line only when one is recorded. Local read, failure leaves it hidden.
+        if (t.redesign) {
+          try {
+            const { loadCapabilityState } = require('../lib/capability/store');
+            const cap = await loadCapabilityState(user.id);
+            if (alive) {
+              setLimitationCount(cap?.unavailable ? null : (cap.baseline?.length || 0) + (cap.episodes?.length || 0));
+            }
+          } catch (_) {
+            if (alive) setLimitationCount(null);
+          }
+        }
         setLoadError(failed);
         setLoaded(true);
       } catch (e) {
@@ -322,7 +343,7 @@ export default function YouScreen({ navigation, route }) {
     }
     load();
     return () => { alive = false; };
-  }, [user?.id, reloadKey, userProfile]));
+  }, [user?.id, reloadKey, userProfile, t.redesign]));
 
   const profileFocus = profileFocusLine(userProfile);
   const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);
@@ -342,12 +363,14 @@ export default function YouScreen({ navigation, route }) {
     }
   };
 
+  const homeCopy = buildCoachHomeCopy(thisWeekDecision || pastDecision);
+
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content]}>
         <ScreenHeader
           title="Coach"
-          right={(
+          right={t.redesign ? undefined : (
             <Pressable
               onPress={() => navigation.navigate('Settings')}
               hitSlop={10}
@@ -405,10 +428,38 @@ export default function YouScreen({ navigation, route }) {
             check-in; once it exists it reads "This week's decision · See why"
             and opens that week's CoachOutput. Under it: Your week, and Past
             decisions while a completed decision from an earlier week exists. */}
+        {/* LOC-742 Step 8 (redesigned path). The status block: a plain line about
+            the latest weekly review and the one button that opens it. */}
+        {t.redesign && coachingSetUp ? (
+          <View style={styles.statusBlock} testID="coach-status">
+            <SectionLabel>{homeCopy.eyebrow}</SectionLabel>
+            <Text style={[styles.statusHeading, live.statusHeading]} accessibilityRole="header">{homeCopy.title}</Text>
+            {homeCopy.sub ? <Text style={[styles.statusSub, live.statusSub]}>{homeCopy.sub}</Text> : null}
+            <Button
+              title={homeCopy.action}
+              onPress={() => navigation.navigate('CoachReview')}
+              style={styles.statusButton}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.section}>
-          <SectionLabel>This week</SectionLabel>
+          {t.redesign ? null : <SectionLabel>This week</SectionLabel>}
           {user?.id && !loaded ? (
             <SkeletonCard height={CARD_SKELETON_HEIGHT} />
+          ) : t.redesign ? (
+            // Review items 28 and 46: ONE check-in prompt, a plain row. No amber
+            // fill, no banner, no underlined link; the state lives in the row's
+            // own line (buildPendingCoachCopy, unchanged, neutral under calm mode,
+            // an open ED flag, a failed read and a positive screening score).
+            <NavGroup>
+              <NavRow
+                icon={thisWeekDecision ? 'git-branch-outline' : 'calendar-outline'}
+                label={thisWeekDecision ? THIS_WEEK_DECISION_TITLE : 'Weekly check-in'}
+                sub={thisWeekDecision ? null : cardTitle}
+                onPress={openThisWeek}
+              />
+            </NavGroup>
           ) : (
             <Card
               style={styles.statusCard}
@@ -452,12 +503,29 @@ export default function YouScreen({ navigation, route }) {
             Recovery) and "Looking back" (Consistency, Recaps, Year of lifts),
             the Progress tab's rows, moved unchanged. The Body row is the
             scroll target of `focusWeightTrend`. */}
-        <CoachProgress
-          navigation={navigation}
-          scrollRef={scrollRef}
-          focusBody={focusWeightTrend}
-          onFocusBodyDone={clearFocusWeightTrend}
-        />
+        {t.redesign ? (
+          // Review item 26: Progress is its own tab, so Coach links to it and
+          // repeats none of its figures. The line fails closed (calm mode, an
+          // open flag, a positive screening score, a failed or unsettled read
+          // all draw the quiet words). The `focusWeightTrend` arrival lands on the
+          // Progress tab in the shell step. The tab's route name is
+          // PROGRESS_TARGET (coachHomeCopy.js), one line for the shell step.
+          <NavGroup>
+            <NavRow
+              icon="stats-chart-outline"
+              label={PROGRESS_ROW_LABEL}
+              sub={progressRowDetail({ known: !!coachReadiness && !loadError, suppressed: !coachReadiness || !!coachReadiness.edSuppressed })}
+              onPress={() => navigateCrossTab(navigation, PROGRESS_TARGET.tab, PROGRESS_TARGET.screen)}
+            />
+          </NavGroup>
+        ) : (
+          <CoachProgress
+            navigation={navigation}
+            scrollRef={scrollRef}
+            focusBody={focusWeightTrend}
+            onFocusBodyDone={clearFocusWeightTrend}
+          />
+        )}
 
         {/* FOUNDER DECISION (fully free, no tier split): the coaching setup
             renders for everyone now. */}
@@ -482,32 +550,18 @@ export default function YouScreen({ navigation, route }) {
             sub="Your daily calories, protein, carbs and fat, and why they are set where they are."
             onPress={() => navigation.navigate('NutritionTargets')}
           />
+          {t.redesign && limitationsLine(limitationCount) ? (
+            // Suggestion S7: only when one is recorded.
+            <NavRow
+              icon="medkit-outline"
+              label="Injuries and limitations"
+              sub={limitationsLine(limitationCount)}
+              onPress={() => navigation.navigate('HowYouTrain')}
+            />
+          ) : null}
           </NavGroup>
         </View>
         ) : null}
-
-        {/* D232 (LOC-742 Step 3): with the redesign flag on, Community is off
-            the tab bar and opens from this row and from the people icon on
-            Today. It goes to Community's root, so the visit is counted by the
-            existing screen_viewed event (screen "Community", from_screen
-            "You"; Today's icon reads from_screen "Home"): the owner's D3
-            measure of whether taking Community off the bar lowers opens, with
-            no new event and no schema change. Step 8 places the row in the
-            final Coach layout (the approved frame draws a plain "Community" row, no
-            detail line). */}
-        {/* redesign-shell:begin */}
-        {REDESIGN_ENABLED ? (
-          <View style={styles.section}>
-            <NavGroup>
-              <NavRow
-                icon="people-outline"
-                label="Community"
-                onPress={() => navigateCrossTab(navigation, 'CommunityTab', 'Community')}
-              />
-            </NavGroup>
-          </View>
-        ) : null}
-        {/* redesign-shell:end */}
 
         {/* W-8 / C5-P7-07 (D96): this section used to sit inside the isPro
             branch, and YouScreen is the ONLY route to WellbeingCheckScreen in
@@ -540,6 +594,27 @@ export default function YouScreen({ navigation, route }) {
           />
           </NavGroup>
         </View>
+
+        {/* Review item 27: Community sits in its own group with the profile
+            line (S8), not under Safety checks. */}
+        {t.redesign ? (
+          <View style={styles.section}>
+            <SectionLabel>Community and profile</SectionLabel>
+            <NavGroup>
+              <NavRow
+                icon="people-outline"
+                label="Community"
+                onPress={() => navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)}
+              />
+              <NavRow
+                icon="person-circle-outline"
+                label={PROFILE_ROW_LABEL}
+                sub={PROFILE_ROW_SUB}
+                onPress={() => navigation.navigate('Settings')}
+              />
+            </NavGroup>
+          </View>
+        ) : null}
 
       </ScrollView>
     </SafeAreaView>
@@ -603,6 +678,11 @@ const styles = StyleSheet.create({
   // B-5: statusEyebrow's typography now comes from SectionLabel (tone="primary").
   statusTitle: { ...type.bodyStrong, color: colors.textPrimary },
   section: { gap: spacing.md },
+  // Redesigned path: the status block under the header.
+  statusBlock: { gap: spacing.xs },
+  statusHeading: { ...type.title, color: colors.textPrimary },
+  statusSub: { ...type.caption, color: colors.textMuted },
+  statusButton: { marginTop: spacing.md },
   about: { alignItems: 'center', paddingTop: spacing.md, gap: spacing.xs },
   aboutName: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textMuted },
   aboutVersion: { ...type.caption, color: colors.textMuted },
@@ -627,6 +707,8 @@ function buildLiveStyles(t) {
     statusIcon: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
     statusIconQuiet: { backgroundColor: t.colors.surface2 },
     statusTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    statusHeading: { ...t.type.title, color: t.colors.textPrimary },
+    statusSub: { ...t.type.caption, color: t.colors.textMuted },
     aboutName: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
     aboutVersion: { ...t.type.caption, color: t.colors.textMuted },
   };

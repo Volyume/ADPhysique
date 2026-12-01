@@ -69,7 +69,14 @@ describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
   test('the Coach screen has no Injuries & limitations row, no "Your body" group and no door to HowYouTrain', () => {
     expect(coach).not.toContain('label="Injuries & limitations"');
     expect(coach).not.toContain('<SectionLabel>Your body</SectionLabel>');
-    expect(coach).not.toContain("navigate('HowYouTrain')");
+    // RE-POINTED (LOC-847 combine of Step 8): the redesigned Coach draws one
+    // "Injuries and limitations" row (suggestion S7), only when a limitation is
+    // recorded and only behind the redesign flag. The live screen has no door.
+    const door = coach.indexOf("navigate('HowYouTrain')");
+    expect(coach.split("navigate('HowYouTrain')")).toHaveLength(2);
+    const gateAt = coach.lastIndexOf('{t.redesign && limitationsLine(limitationCount) ? (', door);
+    expect(gateAt).toBeGreaterThan(-1);
+    expect(coach.slice(gateAt, door)).not.toContain(') : null}');
     expect(coach).not.toContain('hytSummary');
     expect(coach).not.toContain('howYouTrainSummary');
   });

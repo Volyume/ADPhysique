@@ -66,8 +66,9 @@ test.each([
     '0ffe0b67a1e052e797849d5d5342c5df0551addeef4ca38d661a61896e385c7d'],
   ['purgeSnapshots', () => fnSource(read('lib/dbSnapshot.js'), 'export async function purgeSnapshots('),
     'fdbb38dd84cb42fe3652fb4f499b3843f6b299f3a5d1cb57e5d5d2b6e94e90ca'],
+  // Re-recorded 2026-12-01 (LOC-809 / LOC-847, CEO ruling LOC-848): sign-out also clears community.count, the Community badge count Step 4 added. Nothing else in the function changed.
   ['clearAuthStateForSignOut', () => storeActionSource(read('store/useAppStore.js'), '  clearAuthStateForSignOut: async ('),
-    'dd9cfa2a0783dec40480921907d82e6d6c9fa76a1ec333fe7b54c4f4db8c06f9'],
+    '1c242083a4b9b8f10c8be343254b3c79643a09cb0632187a636da384302a0aa0'],
   ['signOutGuard.js', () => read('lib/sync/signOutGuard.js'),
     '37a8c668957c4a1ead308a60bc03ded13fb18826b5a59cb8afb7269bab211914'],
   ['deviceWipe.js', () => read('lib/deviceWipe.js'),

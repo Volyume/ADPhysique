@@ -139,6 +139,9 @@ describe('1. Five tabs in each shell', () => {
     const ALLOWED = [
       'navigation/RootNavigator.js', 'navigation/shellTabs.js', 'navigation/shellRouting.js',
       'lib/notifications/notificationRoute.js',
+      // The Coach Progress row's route constant (LOC-847 combine of Steps 3 and 8);
+      // read only inside YouScreen's `t.redesign` branch.
+      'lib/coachHomeCopy.js',
     ];
     const offenders = [];
     const walk = (dir) => {
@@ -147,7 +150,7 @@ describe('1. Five tabs in each shell', () => {
         if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'node_modules') walk(p); continue; }
         if (!e.name.endsWith('.js')) continue;
         const code = fs.readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-        if (/ProgressTab/.test(code) && !ALLOWED.includes(path.relative(SRC, p).split(path.sep).join('/'))) offenders.push(path.relative(SRC, p));
+        if (/\bProgressTab\b/.test(code) && !ALLOWED.includes(path.relative(SRC, p).split(path.sep).join('/'))) offenders.push(path.relative(SRC, p));
       }
     };
     walk(SRC);

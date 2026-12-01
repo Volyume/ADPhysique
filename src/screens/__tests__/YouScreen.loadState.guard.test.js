@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { liveShellSource, redesignShellBlocks } = require('../../__tests__/redesignSource');
+const { liveShellSource } = require('../../__tests__/redesignSource');
 
 // REWRITTEN under D232 (LOC-742 Step 3, decisions register
 // docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the redesign's
@@ -72,21 +72,35 @@ describe('YouScreen coach hub load state', () => {
   // Founder device order 2026-09-08: Community is the social feature, not
   // account "Support". RE-POINTED (D231, batch 4): the Community row left the
   // Coach screen altogether (the Community tab is the way in).
-  test('Community has no "Support" heading and no row on the Coach screen', () => {
+  // RE-POINTED AGAIN (LOC-742 Step 8, owner ruling 30 Nov: five tabs supersede
+  // D231, Community leaves the tab bar and opens from a row on Coach). The
+  // row exists ONLY in the redesigned branch, in its own "Community and
+  // profile" group, never under "Safety checks" (review item 27); the screen
+  // without the redesign flag still has no Community row.
+  test('Community has no "Support" heading, and its Coach row exists only in the redesigned "Community and profile" group', () => {
     expect(source).not.toMatch(/<SectionLabel>Support<\/SectionLabel>/);
-    expect(source).not.toContain('label="Community"');
-    expect(source).not.toMatch(/CommunityTab/);
+    const rowAt = source.indexOf('label="Community"');
+    expect(rowAt).toBeGreaterThan(-1);
+    expect(source.indexOf('label="Community"', rowAt + 1)).toBe(-1);
+    const groupAt = source.lastIndexOf('<SectionLabel>Community and profile</SectionLabel>', rowAt);
+    expect(groupAt).toBeGreaterThan(-1);
+    // The group is drawn only on the redesigned path, and comes after Safety checks.
+    expect(source.lastIndexOf('{t.redesign ? (', groupAt)).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
+    expect(rowAt).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
   });
 
+  // RE-POINTED (LOC-847 combine of Steps 3 and 8, CEO ruling 1 Dec): Step 3's
+  // interim marked block was replaced by Step 8's row, so the pin is the same
+  // one: exactly one Community row, only behind the redesign flag, opening
+  // Community's root (screen "Community", from "You").
   test('D232: the one Community row on Coach exists only behind the redesign flag', () => {
-    const blocks = redesignShellBlocks(FULL_SOURCE);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].trim().startsWith('{REDESIGN_ENABLED ? (')).toBe(true);
-    expect(blocks[0].trim().endsWith(') : null}')).toBe(true);
-    expect(blocks[0]).toContain('label="Community"');
-    // It opens Community's root, so the visit reads screen "Community", from "You".
-    expect(blocks[0]).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community')");
-    expect(FULL_SOURCE).toContain("import { REDESIGN_ENABLED } from '../lib/redesign';");
+    expect(FULL_SOURCE.split('label="Community"')).toHaveLength(2);
+    const rowAt = FULL_SOURCE.indexOf('label="Community"');
+    expect(FULL_SOURCE.lastIndexOf('{t.redesign ? (', rowAt)).toBeGreaterThan(-1);
+    const gateAt = FULL_SOURCE.lastIndexOf('{t.redesign ? (', rowAt);
+    // The gate has not closed before the row: no `) : null}` sits between them.
+    expect(FULL_SOURCE.slice(gateAt, rowAt)).not.toContain(') : null}');
+    expect(FULL_SOURCE.slice(rowAt, rowAt + 200)).toContain('navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)');
   });
 
   test('the sections run in the spec\'s order: This week, Your progress and Looking back, Your coaching setup, Safety checks', () => {

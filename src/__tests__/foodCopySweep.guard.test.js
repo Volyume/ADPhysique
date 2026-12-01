@@ -128,7 +128,9 @@ const RETIRED = [
   [/^SERVING$/, 'SectionLabel capitalises itself; the literal is sentence case'],
   [/We will not suggest/, 'now "<food> will not be suggested again."'],
   [/^Add meal$/, 'shared a label with the Diary\'s "Add another meal"; now "Add this meal"'],
-  [/^Scan$/, 'both barcode headers are "Scan barcode"'],
+  // LOC-742 Step 7: the redesigned Diary's outlined action button reads "Scan" beside
+  // "Log food" (its accessibilityLabel is "Scan barcode"); the rule is about the headers.
+  [/^Scan$/, 'both barcode headers are "Scan barcode"', ['src/screens/DiaryScreen.js']],
   [/^Sodium$|Show milligrams of sodium/, 'UK packs print salt; the switch reads "Show salt"'],
   [/Not certain, check this value/, 'a comma splice; now "Hard to read. Check this value."'],
   [/We match each ingredient/, 'no "we" for an app action'],
@@ -136,8 +138,8 @@ const RETIRED = [
 ];
 
 describe('retired wording is gone from everything a person reads', () => {
-  test.each(RETIRED)('%s (%s)', (pattern) => {
-    const hits = FILES.flatMap((f) => WORDS[f].filter((s) => pattern.test(s)).map((s) => `${f}: ${s}`));
+  test.each(RETIRED)('%s (%s)', (pattern, _why, exemptFiles = []) => {
+    const hits = FILES.filter((f) => !exemptFiles.includes(f)).flatMap((f) => WORDS[f].filter((s) => pattern.test(s)).map((s) => `${f}: ${s}`));
     expect(hits).toEqual([]);
   });
 
