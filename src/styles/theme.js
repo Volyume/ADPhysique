@@ -360,7 +360,7 @@ const lightCVD = {
 //    links, is therefore the charcoal; the amber lives in `marker` only;
 //  - one charcoal fill per screen: `primaryFill` is the charcoal, `onPrimary`
 //    is white on it;
-//  - the Scan/field outline is `#8E949A` (>= 3:1 on white); the hairline
+//  - the Scan/field outline is `#858B91` (>= 3:1 on white and on surface); the hairline
 //    `line` is decoration and is not;
 //  - the macro bars are one ink, named by their labels, not by hue.
 // Status colours (success, warning, error and their tints, trophy, recovery,
@@ -374,7 +374,7 @@ const designColor = Object.freeze({
   surface: '#F4F5F5',
   paper: '#FFFFFF',
   amber: '#F5A623',
-  outline: '#8E949A',
+  outline: '#858B91',
   outlineQuiet: '#CFD1D3',
   track: '#DFE1E2',
   ringTrack: '#E7E8E9',

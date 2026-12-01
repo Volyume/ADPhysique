@@ -65,6 +65,16 @@ describe('weight cell', () => {
     expect(json(tree)).toContain('Morning weight');
   });
 
+  test('logged weight row offers an "Edit weight" accessibility action that opens the editor', async () => {
+    const tree = await render({ todayWeight: 82.4, onOpenTrend: jest.fn() });
+    const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to see your trend') && n.props.accessibilityActions)[0];
+    expect(cell).toBeTruthy();
+    expect(cell.props.accessibilityActions).toEqual([{ name: 'editWeight', label: 'Edit weight' }]);
+    expect(cell.props.delayLongPress).toBe(300);
+    act(() => cell.props.onAccessibilityAction({ nativeEvent: { actionName: 'editWeight' } }));
+    expect(findByLabel(tree, 'Save weight')).toBeTruthy();
+  });
+
   test('logged without a trend door: tap still edits', async () => {
     const tree = await render({ todayWeight: 82.4 });
     const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to edit'))[0];

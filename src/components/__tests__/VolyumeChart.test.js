@@ -126,13 +126,9 @@ describe('LT-6: gridline contrast', () => {
     const r2 = ratio(colors.border, colors.background);
     expect(r2).toBeGreaterThanOrEqual(3);
     // Pin the computed value so a token change is a deliberate, visible diff.
-    expect(r2).toBeCloseTo(3.10, 1);
+    expect(r2).toBeCloseTo(3.44, 1);
   });
 
-  // NOT RE-PINNED (LOC-852 brief rule 5, sweep caveat for the lead): the
-  // redesign `border` #8E949A on `surface` #F4F5F5 is 2.81:1, under the 3:1
-  // bar this guard has always held. Whether the gridline token or the bar
-  // changes is a design decision, so the original bar is left standing.
   test('flag on: theme.border clears the 3:1 non-text bar against surface', () => {
     applyAccessibility({ theme: 'light' });
     const r1 = ratio(colors.border, colors.surface);

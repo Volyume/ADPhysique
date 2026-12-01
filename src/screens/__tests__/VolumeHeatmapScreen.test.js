@@ -120,7 +120,7 @@ import { resolveTheme } from '../../styles/theme';
 // Flag on (4.0.0): the screen reads the LIVE theme, which resolves ONE light palette
 // (owner ruling D1), not the static dark-palette `colors` singleton the pins below
 // were written against (band #4CAF50 is now #2E7D32, neutral #343431 is #DFE1E2,
-// outline #6E6E6E is #8E949A, muted inks are #5C6269).
+// outline #6E6E6E is #858B91, muted inks are #5C6269).
 const colors = resolveTheme({}).colors;
 
 const read = (rel) => require('fs').readFileSync(require('path').resolve(__dirname, rel), 'utf8');

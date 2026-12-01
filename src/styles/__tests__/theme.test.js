@@ -479,17 +479,11 @@ describe('COMP-029 light theme', () => {
     expect(ratio(colors.chartLine, '#FFFFFF')).toBeGreaterThanOrEqual(3);
   });
 
-  // The approved outline token is #8E949A. The design system promises it only
-  // "at least 3:1 on white" (stage2-design-system.md, and redesignTokens.test.js
-  // pins exactly that); on the #F4F5F5 grey panel it is 2.81:1. That is the
-  // approved token value, not a code deviation (LOC-852 sweep), so the panel is
-  // pinned at its real figure rather than at the old 3:1.
-  test('flag on: the outline and the chart line clear 3:1 on the white ground; on the grey panel the outline is the approved 2.81:1', () => {
+  test('flag on: the outline and the chart line clear 3:1 on the white ground and the outline clears it on the grey panel', () => {
     applyAccessibility({ theme: 'light' });
     expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
     expect(ratio(colors.chartLine, '#FFFFFF')).toBeGreaterThanOrEqual(3);
-    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(2.8);
-    expect(ratio(colors.border, colors.surface)).toBeLessThan(2.82);
+    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(3);
   });
 
   // Macro CATEGORY bar tints (founder decision 2026-06-29). The bars are a
@@ -614,17 +608,15 @@ describe('D214 recovery and volume-minimum tokens', () => {
   });
 
   // Flag on every palette name resolves the one light palette: the outline token
-  // (#8E949A) clears 3:1 on the white ground and is the approved 2.81:1 on the
-  // grey card panel (see the COMP-029 note above), which is what the figure
-  // hairline sits on.
-  test.each(palettes)('flag on, $name: the same light palette; the figure hairline clears 3:1 on the white ground and is the approved 2.81:1 on the card', ({ prefs }) => {
+  // clears 3:1 on the white ground and on the grey card panel, which is what the
+  // figure hairline sits on.
+  test.each(palettes)('flag on, $name: the same light palette; the figure hairline clears 3:1 on the white ground and on the card', ({ prefs }) => {
     applyAccessibility({ theme: 'light' });
     const one = { ...colors };
     applyAccessibility(prefs);
     expect({ ...colors }).toEqual(one);
     expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
-    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(2.8);
-    expect(ratio(colors.border, colors.surface)).toBeLessThan(2.82);
+    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(3);
   });
 
   test.each(palettes)('$name: "Just enough" clears 3:1 on the card surface and is never the success hex', ({ prefs }) => {

@@ -54,6 +54,7 @@ const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 export default function PressableCard({
   onPress,
   onLongPress,
+  delayLongPress,
   // Origin-aware variants (shared-element transitions, D31): when supplied,
   // the card measures its own on-screen rect {x, y, width, height} in window
   // coordinates at press time and hands it to the callback, so a pushed
@@ -70,6 +71,8 @@ export default function PressableCard({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   accessible,
   testID,
   hitSlop,
@@ -140,6 +143,7 @@ export default function PressableCard({
       ref={viewRef}
       onPress={onPressWithLayout ? handlePressWithLayout : onPress}
       onLongPress={onLongPressWithLayout ? handleLongPressWithLayout : onLongPress}
+      delayLongPress={delayLongPress}
       onPressIn={pressIn}
       onPressOut={pressOut}
       disabled={disabled}
@@ -149,6 +153,8 @@ export default function PressableCard({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       accessible={accessible}
       style={[style, animatedStyle]}
     >

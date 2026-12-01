@@ -81,13 +81,21 @@ export function TodayTextAction({ label, icon = 'add', onPress, accessibilityLab
  * squeezing it (S2).
  */
 export function TodayRow({
-  label, detail, leadingIcon, leading, trailing, chevron = true, onPress, first, inPanel, accessibilityLabel, accessibilityState, testID,
+  label, detail, leadingIcon, leading, trailing, chevron = true, onPress, onLongPress, delayLongPress, first, inPanel, accessibilityLabel, accessibilityState, accessibilityActions, onAccessibilityAction, testID,
 }) {
   const { fontScale } = useWindowDimensions();
   const stacked = Boolean(trailing) && fontScale >= 1.3;
   const Wrap = onPress ? PressableCard : View;
   const wrapProps = onPress
-    ? { onPress, accessibilityLabel: accessibilityLabel || (detail ? `${label}, ${detail}` : label), accessibilityState }
+    ? {
+      onPress,
+      onLongPress,
+      delayLongPress,
+      accessibilityLabel: accessibilityLabel || (detail ? `${label}, ${detail}` : label),
+      accessibilityState,
+      accessibilityActions,
+      onAccessibilityAction,
+    }
     : {};
   return (
     <Wrap

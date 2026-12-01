@@ -10,7 +10,7 @@ LOC-764 (LOC-742 stage 2, piece 1). Written 2026-11-28. Builds to the approved p
 | `muted` | `#5c6269` | eyebrows, details, links, inactive tabs | 6.2:1 on white, 5.6:1 on panel |
 | `surface` | `#f4f5f5` | grey panel, skeleton blocks | |
 | `line` / `lineInPanel` | `#e7e8e9` / `#dedfe0` | hairlines (decoration only) | 1.2:1, never defines a control |
-| `outline` | `#8e949a` | outlined button border (Scan), S9 | at least 3:1 on white |
+| `outline` | `#858b91` | outlined button border (Scan), S9 | at least 3:1 on white and on surface |
 | `amber` | `#f5a623` | marker only: arc, current segment, bar fill, tab bar, icon inside the primary button | 2.03:1 on white, 8.5:1 on ink |
 | `amberTint` | `#fff4df` | attention line background | |
 | `track`, `ringTrack` | `#dfe1e2`, `#e7e8e9` | empty bar and ring | |

@@ -356,9 +356,13 @@ export default function TodayStrip({
             label="Morning weight"
             detail={shown}
             onPress={hasTrendDoor ? onOpenTrend : startEdit}
+            onLongPress={startEdit}
+            delayLongPress={300}
             accessibilityLabel={hasTrendDoor
               ? `Weight ${shown} logged today. Tap to see your trend.`
               : `Weight ${shown} logged today. Tap to edit.`}
+            accessibilityActions={[{ name: 'editWeight', label: 'Edit weight' }]}
+            onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'editWeight') startEdit(); }}
           />
         </Wrap>
       );
