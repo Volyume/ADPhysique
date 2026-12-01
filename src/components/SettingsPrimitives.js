@@ -1,9 +1,10 @@
 import { cloneElement, isValidElement } from 'react';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, type, iconSize } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import PressableCard from './PressableCard';
 import BackHeader from './BackHeader';
@@ -15,15 +16,62 @@ import { touchTarget } from '../styles/layout';
 // rows and section cards the same way, with one source of truth for the
 // row press feel and the accessibility wiring.
 
+// The redesign row is the platform touch target plus a little air (the kit's
+// RowLink is 52 dp), written from the token so the 48 dp guard reads it.
+const DESIGN_ROW_MIN_HEIGHT = touchTarget.minimum + 4;
+
+// The text size from which a redesign row restacks its control under its words.
+const STACK_AT_FONT_SCALE = 1.3;
+
 export function SettingRow({ icon, label, sub, value, onPress, destructive, rightElement, showArrow = true, accessibilityLabel }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
   // colors/type imports, so a settings row re-renders correctly on a theme
   // change.
   const t = useTheme();
+  const { fontScale } = useWindowDimensions();
   // One press feel app-wide: tappable rows use the PressableCard spring.
   // Rows that are just a label + a Switch (rightElement, no onPress) render
   // as a static View so the row itself isn't "pressable", the Switch is.
   const Wrapper = onPress ? PressableCard : View;
+  if (t.redesign) {
+    // LOC-742 Step 10 (kit RowLink inside a Panel): a hairline row on the grey
+    // panel, a plain muted glyph (no coloured chip), the label, its muted
+    // detail, the value and chevron. At least 52 dp tall, and the words wrap
+    // whole at large text. A destructive row is ink with the word "delete" or
+    // "sign out" carrying the meaning: the approved design has no alarm colour.
+    // At large text a row that carries a control or a value drops it under the
+    // words (the kit's SwitchRow rule, S2), so the label is never squeezed to
+    // a sliver beside it.
+    const label_ = designRole('label', t.colors.textPrimary);
+    const detail_ = designRole('detail', t.colors.textMuted);
+    const value_ = designRole('detail', t.colors.textMuted);
+    const stacked = fontScale >= STACK_AT_FONT_SCALE && !!(value || rightElement);
+    return (
+      <Wrapper
+        style={[styles.designRow, stacked && styles.designRowStacked, { borderTopColor: redesignTokens.color.lineInPanel }]}
+        onPress={onPress}
+        accessibilityRole={onPress ? 'button' : 'none'}
+        accessibilityLabel={accessibilityLabel ?? (value ? `${label}: ${value}` : label)}
+      >
+        <View style={[styles.designHead, stacked && styles.designHeadStacked]}>
+          {icon ? <Ionicons name={icon} size={22} color={t.colors.textMuted} /> : null}
+          <View style={styles.designText}>
+            <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
+            {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
+          </View>
+        </View>
+        <View style={[styles.settingRight, stacked && styles.designRightStacked]}>
+          {value ? <Text maxFontSizeMultiplier={value_.maxFontSizeMultiplier} style={[value_.style, styles.designValue]}>{value}</Text> : null}
+          {isValidElement(rightElement) && rightElement.props.accessibilityLabel == null
+            ? cloneElement(rightElement, { accessibilityLabel: label })
+            : rightElement}
+          {showArrow && onPress && !rightElement ? (
+            <Ionicons name="chevron-forward" size={17} color={t.colors.textMuted} />
+          ) : null}
+        </View>
+      </Wrapper>
+    );
+  }
   return (
     <Wrapper
       style={[styles.settingRow, { borderBottomColor: t.colors.borderSubtle }]}
@@ -80,6 +128,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
 }
 
 export function SectionHeader({ title }) {
+  // SectionLabel is the redesign's muted eyebrow when the flag is on; the
+  // heading role is kept so a screen reader can move between groups.
   return <SectionLabel tone="muted" style={styles.sectionHeader}>{title}</SectionLabel>;
 }
 
@@ -132,6 +182,28 @@ export function SettingsPage({ title, children, scrollRef }) {
 // only a live theme change now reaches these screens' shared chrome.
 export function useSettingsStyles() {
   const t = useTheme();
+  if (t.redesign) {
+    // LOC-742 Step 10: the approved grouping device, the grey panel (the kit
+    // Panel: `surface` fill, 12 radius, no border, no shadow). Every Settings
+    // page that appends `live.section` to `settingsStyles.section` gets it.
+    return {
+      safe: { backgroundColor: t.colors.background },
+      section: { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, borderWidth: 0, borderColor: 'transparent' },
+      // Every key the old return overrode is covered, so no caller that layers
+      // `[settingsStyles.X, live.X]` falls back to the static dark-palette
+      // value captured at import (amber `primaryBg` chips, a dark rule).
+      // The row rule is the panel's own hairline (ProfileAvatarPicker row).
+      settingRow: { borderBottomColor: redesignTokens.color.lineInPanel },
+      // The approved choice block (kit ChoiceBlock) is a title, a muted line
+      // and the control: no icon chip. Profile, Dietary needs and the other
+      // callers draw the chip with this style, so it is dropped here, once.
+      settingIcon: { display: 'none' },
+      settingLabel: designRole('label', t.colors.textPrimary).style,
+      settingSub: designRole('detail', t.colors.textMuted).style,
+      dataPrivacyNote: designRole('detail', t.colors.textMuted).style,
+      a11yNote: designRole('detail', t.colors.textMuted).style,
+    };
+  }
   return {
     safe: { backgroundColor: t.colors.background },
     section: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
@@ -192,6 +264,27 @@ export const settingsStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   settingIconDestructive: { backgroundColor: colors.errorBg },
+  // Redesign rows. The rule is the TOP edge and each row is pulled up by its
+  // own width, so the first row's rule falls outside the panel (the section
+  // clips it) and the rest sit as the hairline between rows: no rule above the
+  // first row and none below the last, with no knowledge of its position.
+  designRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: redesignTokens.space.md,
+    minHeight: DESIGN_ROW_MIN_HEIGHT,
+    paddingVertical: 9,
+    paddingHorizontal: redesignTokens.space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    marginTop: -StyleSheet.hairlineWidth * 2,
+  },
+  designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8 },
+  designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
+  designHeadStacked: { flex: 0, alignSelf: 'stretch' },
+  designRightStacked: { alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap' },
+  designText: { flex: 1, minWidth: 0 },
+  designSub: { marginTop: 2 },
+  designValue: { flexShrink: 1, textAlign: 'right' },
   settingLabel: { ...type.body, color: colors.textPrimary },
   settingSub: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
   settingLabelDestructive: { color: colors.error },
