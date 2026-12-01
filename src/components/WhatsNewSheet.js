@@ -166,6 +166,14 @@ export const WHATS_NEW = {
   // and what it adds, not our names for it. What's
   // new changes only when the founder bumps the main version with new
   // user-facing features.
+  // 4.0.0 (2026-12-01, LOC-742, owner order: a new major version for the
+  // redesign): new user-facing features only, plain British English, no
+  // technical terms and no privacy-policy wording (founder 2026-10-20): the
+  // new look and the five tabs.
+  '4.0.0': [
+    { icon: 'color-palette-outline', text: 'A fresh new look across the whole app: lighter, calmer and easier to read.' },
+    { icon: 'apps-outline', text: 'Five tabs along the bottom, Today, Train, Nutrition, Coach and Community, so everything has one clear place.' },
+  ],
   // 3.4.0 (2026-10-21): the same four lines as 3.3.0. App Store Connect
   // rejected 3.3.0 build 94 (a placeholder URL scheme, ITMS-90158), so 3.3.0
   // never reached iPhone users and the release ships as 3.4.0.

@@ -229,6 +229,15 @@ describe('privacy, consent, export and store-copy truth', () => {
     // privacy-policy wording.
     expect(entry32).not.toMatch(/never uploaded|privacy policy|Privacy and legal/i);
     expect({ bad: /\bclips?\b|email|plan again/i.test(entry32) }).toEqual({ bad: false });
+    // 4.0.0 (2026-12-01, LOC-742): the redesign release. New user-facing
+    // features only, plain words, no technical terms and no privacy-policy
+    // wording (founder 2026-10-20).
+    const start40 = sheet.indexOf("'4.0.0': [");
+    expect(start40).toBeGreaterThan(-1);
+    const entry40 = sheet.slice(start40, sheet.indexOf('],', start40));
+    expect(entry40).toContain('A fresh new look across the whole app');
+    expect(entry40).toContain('Five tabs along the bottom, Today, Train, Nutrition, Coach and Community');
+    expect(entry40).not.toMatch(/privacy policy|Privacy and legal|OAuth|identity|OTA|over the air|\u2014/i);
     // 3.4.0 (2026-10-21): 3.3.0 build 94 was rejected by App Store Connect,
     // so the same four lines ship as 3.4.0.
     const start34 = sheet.indexOf("'3.4.0': [");
