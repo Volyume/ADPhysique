@@ -785,14 +785,14 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
 
   test('not calm and not flagged: the body weight and the ratio print, as before', async () => {
     const text = await headerText();
-    expect(text).toContain('Based on 80 kg body weight');
+    expect(text).toContain('Based on 80\u00a0kg body weight');
     expect(text).toMatch(/\d\.\d\dx your body weight|\d+% of your body weight/);
   });
 
   test('calm alone: nothing differs', async () => {
     mockSafety.current = STATES.calm;
     const text = await headerText();
-    expect(text).toContain('Based on 80 kg body weight');
+    expect(text).toContain('Based on 80\u00a0kg body weight');
     expect(text).toMatch(/\d\.\d\dx your body weight|\d+% of your body weight/);
   });
 
@@ -850,7 +850,8 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
 
   test('not calm and not flagged: the ratio, then the distance to the next level, on the lift\'s own line', async () => {
     const { text, row, level } = await headerFor({ weight: 90 });
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)} kg to ${level.nextLabel}`;
+    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
+    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
     expect(level.nextLabel).toBe('Elite');
     expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight - ${distance}`);
   });
@@ -858,7 +859,8 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
   test('calm alone: nothing differs', async () => {
     mockSafety.current = STATES.calm;
     const { text, row, level } = await headerFor({ weight: 90 });
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)} kg to ${level.nextLabel}`;
+    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
+    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
     expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight - ${distance}`);
   });
 
@@ -870,7 +872,8 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
   ])('%s: the ratio goes, the distance stays, the level word stays', async (_l, key) => {
     mockSafety.current = STATES[key];
     const { text, row, level } = await headerFor({ weight: 90 });
-    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)} kg to ${level.nextLabel}`;
+    // Flag on: the figure and its unit are joined by a no-break space (U+00A0) on screen.
+    const distance = `${(level.nextTarget - row.bestE1rm).toFixed(1)}\u00a0kg to ${level.nextLabel}`;
     expect(text).toContain(distance);
     expect(text).not.toMatch(/x your body weight|% of your body weight/);
     expect(text).not.toMatch(/Based on \d/);

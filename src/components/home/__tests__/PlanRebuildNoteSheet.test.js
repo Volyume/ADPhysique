@@ -43,7 +43,9 @@ const textOf = (tree) => {
     walk(n.children);
   };
   walk(tree.toJSON());
-  return out.join(' ');
+  // Flag on, the shared Text draws a no-break space between a figure and its
+  // unit ("4\u00a0sets"); this test pins the wording, so read it as a space.
+  return out.join(' ').replace(/\u00a0/g, ' ');
 };
 
 async function mount(props) {

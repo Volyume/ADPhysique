@@ -64,6 +64,12 @@ function render(props = {}) {
   return { tree, props: merged };
 }
 
+// Flag on (4.0.0): the "Next up" badge is the last part of the row's detail
+// line ("Day 2 · 6 exercises · Next up"), not its own Text node. A Text carries
+// the badge when its text is, or ends with, a "Next up" segment.
+const textOf = (t) => [].concat(t.props.children).join('');
+const carriesNextUp = (t) => /(^|\s)Next up$/.test(textOf(t));
+
 const rowByLabel = (tree, label) => tree.root.findAll(
   (n) => n.props && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
 )[0];
@@ -114,12 +120,11 @@ describe('the change-workout sheet renders no readiness line (D219 A6, Q2 = plai
 
   test('no row is ranked or badged by readiness: the only badge anywhere is "Next up", once, on the plan\'s own next session', () => {
     const { tree } = render({ recoveryPerSession: OLD_PER_SESSION, nextWorkout: { idx: 1 } });
-    const badges = tree.root.findAll((c) => c.type === 'Text').filter((t) => {
-      const kids = [].concat(t.props.children).join('');
-      return kids === 'Next up';
-    });
+    const badges = tree.root.findAll((c) => c.type === 'Text').filter(carriesNextUp);
     expect(badges).toHaveLength(1);
-    const withBadge = (row) => row.findAll((c) => c.type === 'Text').some((t) => [].concat(t.props.children).join('') === 'Next up');
+    // It sits in Push's detail line, after its day and exercise count.
+    expect(textOf(badges[0])).toMatch(/^Day 2.*6 exercises.*Next up$/);
+    const withBadge = (row) => row.findAll((c) => c.type === 'Text').some(carriesNextUp);
     expect(withBadge(rowByLabel(tree, 'Day 2, Push'))).toBe(true);
     expect(withBadge(rowByLabel(tree, 'Day 1, Legs'))).toBe(false);
   });
@@ -188,10 +193,7 @@ describe('D201 addendum 6 ruling 14: "Next up" always marks programme order; the
     expect(row0.props.accessibilityState).toEqual({ selected: false });
     expect(row1.props.accessibilityState).toEqual({ selected: true });
 
-    const hasNextBadge = (row) => row.findAll((c) => c.type === 'Text').some((t) => {
-      const kids = t.props.children;
-      return kids === 'Next up' || (Array.isArray(kids) && kids.join('') === 'Next up');
-    });
+    const hasNextBadge = (row) => row.findAll((c) => c.type === 'Text').some(carriesNextUp);
     expect(hasNextBadge(row0)).toBe(true);
     expect(hasNextBadge(row1)).toBe(false);
   });

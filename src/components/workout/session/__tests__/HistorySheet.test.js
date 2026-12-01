@@ -4,7 +4,7 @@
  * Pins the JEFIT-pattern sheet: previous sets and records, one tap from the row.
  *   - History: a block per session (newest first as given), the date, and the
  *     sets as house Chips reading "72.5 × 8"; the session's best set has an
- *     amber ring; tapping a chip calls onUseSet({ weight, reps });
+ *     ink ring (amber with the redesign off); tapping a chip calls onUseSet({ weight, reps });
  *   - Records: Lifetime and 3 months toggle (radio Chips, Lifetime on every
  *     open), four rows with label, value and date, then "Best reps at each
  *     weight" whose rows are pressable and call onUseSet;
@@ -15,7 +15,11 @@
  */
 import { create, act } from 'react-test-renderer';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { colors, type } from '../../../../styles/theme';
+import { resolveTheme, type } from '../../../../styles/theme';
+
+// Flag on: the one light palette. The live theme, not the frozen static
+// `colors` export (the old dark palette), is the source of truth.
+const colors = resolveTheme({}).colors;
 
 const mockState = { accessibility: { reduceMotion: true } };
 jest.mock('../../../../store/useAppStore', () => {
@@ -29,7 +33,10 @@ import HistorySheet from '../HistorySheet';
 
 const TIMES = '×';
 
-const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c : hostText(c))).join('');
+// With the redesign on, a figure and its unit are joined by U+00A0 ("80 kg"
+// is "80\u00a0kg"). These tests pin the figures, so the text is read with
+// plain spaces.
+const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c.replace(/\u00a0/g, ' ') : hostText(c))).join('');
 const hosts = (tree, kind) => tree.root.findAll((n) => n.type === kind);
 const allText = (tree) => hosts(tree, 'Text').map(hostText);
 const byTestId = (tree, id) => tree.root.findAll(
@@ -141,10 +148,11 @@ describe('HistorySheet, History', () => {
     expect(text).toEqual(expect.arrayContaining([`72.5 ${TIMES} 8`, `75 ${TIMES} 6`, `70 ${TIMES} 10`]));
   });
 
-  test('the best set of a session wears an amber ring; the others do not', () => {
+  test('the best set of a session wears an ink ring (no longer amber); the others do not', () => {
     const tree = render();
     expect(flat(byTestId(tree, 'volyume-history-chip-0-1')).borderColor).toBe(colors.primary);
     expect(flat(byTestId(tree, 'volyume-history-chip-1-0')).borderColor).toBe(colors.primary);
+    expect(flat(byTestId(tree, 'volyume-history-chip-0-1')).borderColor).not.toBe(colors.marker);
     expect(flat(byTestId(tree, 'volyume-history-chip-0-0')).borderColor).toBe(colors.border);
   });
 

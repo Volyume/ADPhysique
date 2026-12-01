@@ -323,8 +323,12 @@ function texts(tree) {
 /** The copy a person reads: everything except the (i) help text behind the info buttons. */
 const visible = (tree) => texts(tree).filter((t) => !t.startsWith('(i) '));
 const info = (tree) => texts(tree).filter((t) => t.startsWith('(i) '));
+// Flag on (review item 60): a History row's control label carries U+00A0 between
+// a figure and its unit; the lookup compares with plain spaces, the control found
+// and pressed is the same tappable button with its Edit label.
 const controls = (tree, label) => tree.root.findAll(
-  (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput') && n.props.accessibilityLabel === label,
+  (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput')
+    && typeof n.props.accessibilityLabel === 'string' && plain(n.props.accessibilityLabel) === plain(label),
 );
 async function press(tree, label, index = 0) {
   const epoch = owned.epoch();

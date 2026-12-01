@@ -521,7 +521,8 @@ describe('the Countdown and Length controls', () => {
     expect(text(tree)).toContain('"90 s"');
     await press(tree, 'clip-camera-length');
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('@volyume_clip_length', '120');
-    expect(text(tree)).toContain('"2 min"');
+    // Flag on: the figure and its unit are joined by U+00A0 ("2\u00a0min").
+    expect(text(tree)).toContain('"2\u00a0min"');
     expect(hostById(tree, 'clip-camera-length').props.accessibilityLabel).toBe('Recording length, 2 minutes');
     await press(tree, 'clip-camera-length');
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('@volyume_clip_length', '60');

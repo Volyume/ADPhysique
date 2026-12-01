@@ -85,7 +85,8 @@ describe('PlanRebuildNote', () => {
     expect(text).toContain('Your plan has been updated');
     expect(text).toContain('What changed, and why');
     expect(text).toContain('Your sessions and your exercises are as they were.');
-    expect(text).toContain('No exercise goes above 4 sets.');
+    // Flag on: the figure and its unit are joined by a no-break space (U+00A0).
+    expect(text).toContain('No exercise goes above 4\u00A0sets.');
     const buttons = tree.root.findAll((n) => n.props && n.props.title === 'Got it' && typeof n.props.onPress === 'function');
     expect(buttons.length).toBeGreaterThan(0);
   });

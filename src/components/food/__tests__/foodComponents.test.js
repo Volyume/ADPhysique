@@ -46,7 +46,16 @@ import SourceChip from '../SourceChip';
 import MealSection from '../MealSection';
 import { EntryRow, SwipeableEntryRow, friendlyFoodName } from '../EntryRow';
 import FoodRow, { SOURCE_LABEL, kcalForServing, rowPortion } from '../FoodRow';
-import { colors } from '../../../styles/theme';
+import { resolveTheme } from '../../../styles/theme';
+
+// Flag on: the one light palette. The live theme (not the frozen static
+// `colors` export, which is the old dark palette) is the source of truth.
+const colors = resolveTheme({}).colors;
+
+// With the redesign on, a figure and its unit are joined by U+00A0 so they
+// never split across lines. The tests that pin the figures read the text with
+// plain spaces; the spacing character itself is pinned in displayFormat's suite.
+const nb = (s) => s.replace(/\u00a0/g, ' ');
 
 describe('FeatureRow (the diary doors, D230 R1 and R2)', () => {
   // The empty day's "Meal builder" and "Copy yesterday" were EmptyDiary's
@@ -79,7 +88,10 @@ describe('FeatureRow (the diary doors, D230 R1 and R2)', () => {
     expect(glyph.props.color).toBe(colors.textSecondary);
     const txt = JSON.stringify(tree.toJSON());
     expect(txt).toContain(`"backgroundColor":"${colors.surface2}"`);
-    expect(txt).not.toContain(colors.primary);
+    // Flag on: `primary` is itself ink (the title shares it), so "never amber"
+    // is pinned against the amber marker colour and its tint.
+    expect(txt).not.toContain(colors.marker);
+    expect(txt).not.toContain(colors.markerTint);
     expect(txt).not.toContain(colors.primaryBg);
   });
 });
@@ -136,13 +148,14 @@ describe('EntryRow', () => {
 
   test('rounds kcal + macros to integers', () => {
     const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} />).toJSON();
-    const txt = JSON.stringify(tree);
-    expect(txt).toContain('"143"');
+    const txt = nb(JSON.stringify(tree));
+    // The energy reads "143 kcal" (142.7 rounded) and the macro caption carries
+    // the rounded 10 / 4 / 10.
+    expect(txt).toContain('"143 kcal"');
     // D230 4.3: "170 g" (a space before the unit) in the meta line, plus a
     // logged time when present.
     expect(txt).toContain('170 g');
-    expect(txt).toContain('"10"');
-    expect(txt).toContain('"4"');
+    expect(txt).toContain('"10 P · 4 C · 10 F"');
   });
 
   test('shows the eaten time in the meta line when eaten_at is present', () => {
@@ -150,7 +163,7 @@ describe('EntryRow', () => {
     // the quiet time shown is eaten_at, not logged_at; history is backfilled
     // eaten_at = logged_at by schema v67 so old rows still show their time.
     const tree = create(<EntryRow entry={{ ...baseEntry, eaten_at: new Date('2026-06-29T13:42:00').getTime() }} onEdit={() => {}} />).toJSON();
-    const txt = JSON.stringify(tree);
+    const txt = nb(JSON.stringify(tree));
     expect(txt).toContain('13:42');
     // D230 4.3: one spaced middle dot between the amount and the time.
     expect(txt).toContain('170 g · 13:42');
@@ -167,7 +180,7 @@ describe('EntryRow', () => {
     const tree = create(
       <EntryRow entry={{ ...baseEntry, eaten_at: null }} onEdit={() => {}} mealLabel="Lunch" />,
     ).toJSON();
-    const txt = JSON.stringify(tree);
+    const txt = nb(JSON.stringify(tree));
     expect(txt).toContain('170 g');
     expect(txt).toContain('Lunch');
     expect(txt).not.toMatch(/\d{1,2}:\d{2}/); // no clock time rendered
@@ -201,7 +214,7 @@ describe('EntryRow', () => {
     const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} />);
     const caption = tree.root.findAll(
       (n) => typeof n.type === 'string' && /Text/.test(n.type)
-        && Array.isArray(n.props.children) && n.props.children.join('') === '10 P · 4 C · 10 F',
+        && nb([].concat(n.props.children).join('')) === '10 P · 4 C · 10 F',
     );
     expect(caption.length).toBeGreaterThan(0);
   });
@@ -263,7 +276,7 @@ describe('MealSection', () => {
     const tree = create(
       <MealSection slot={slot} entries={entries} onAdd={() => {}} onEdit={() => {}} onDelete={() => {}} />
     ).toJSON();
-    const txt = JSON.stringify(tree);
+    const txt = nb(JSON.stringify(tree));
     // Title case, not the old shouty uppercase (diary-tab redesign).
     expect(txt).toContain('Breakfast');
     expect(txt).not.toContain('BREAKFAST');
@@ -471,7 +484,7 @@ describe('FoodRow', () => {
   test('shows computed kcal-per-serving', () => {
     // 247 kcal/100g * 36g / 100 = 88.92 → rounded 89
     const tree = create(<FoodRow food={baseFood} isFav={false} onPress={() => {}} />).toJSON();
-    const txt = JSON.stringify(tree);
+    const txt = nb(JSON.stringify(tree));
     expect(txt).toContain('89 kcal');
   });
 
@@ -556,7 +569,7 @@ describe('FoodRow three-line grammar (D230 R6)', () => {
   };
   const texts = (tree) => tree.root.findAll((n) => typeof n.type === 'string'
     && Array.isArray(n.children) && n.children.every((c) => typeof c === 'string'))
-    .map((n) => n.children.join(''));
+    .map((n) => nb(n.children.join('')));
 
   test('name, then brand · portion · energy (source last), then the macro caption', () => {
     const tree = create(<FoodRow food={bread} onPress={() => {}} onAdd={() => {}} />);

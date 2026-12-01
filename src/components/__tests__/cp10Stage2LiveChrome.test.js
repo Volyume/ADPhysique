@@ -53,6 +53,17 @@ import { useNavTheme } from '../../navigation/navTheme';
 import Card from '../Card';
 import * as theme from '../../styles/theme';
 
+// LOC-852: the redesign is on in 4.0.0, so the chrome resolves ONE light
+// palette whatever theme is stored. The original flip-on-one-write pin
+// describes the retired dark/light path, which stays on disk until the flag
+// is on for good, so it runs with the flag mocked false. The getter reads a
+// global so it is safe while imports run before this file's own consts exist.
+const setFlag = (on) => { global.redesignFlagOn = on; };
+jest.mock('../../lib/redesign', () => ({
+  get REDESIGN_ENABLED() { return global.redesignFlagOn !== false; },
+}));
+afterAll(() => setFlag(true));
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),
@@ -121,7 +132,42 @@ function AppChromeHarness() {
   );
 }
 
-describe('CP-10 stage 2: StatusBar + nav theme + a Stage-1 primitive flip in ONE render pass', () => {
+describe('flag on (LOC-852): one light palette, the chrome agrees and a theme choice changes nothing', () => {
+  beforeEach(() => setFlag(true));
+
+  test('status bar, nav theme and Card all read the same light snapshot before and after a theme write', () => {
+    setTheme('dark');
+    let tree;
+    act(() => { tree = create(<AppChromeHarness />); });
+
+    const light = theme.resolveTheme({ theme: 'light' });
+    const read = () => ({
+      statusBar: tree.root.findByProps({ testID: 'statusbar-probe' }).props.accessibilityValue.text,
+      nav: JSON.parse(tree.root.findByProps({ testID: 'nav-theme-probe' }).props.accessibilityValue.text),
+      cardBg: flat(findHostByTestID(tree.root, 'probe-card')).backgroundColor,
+    });
+
+    const before = read();
+    expect(before.statusBar).toBe('dark'); // light ground -> dark status-bar icons
+    expect(before.nav.dark).toBe(false);
+    expect(before.nav.colors.background).toBe(light.colors.background);
+    expect(before.cardBg).toBe(light.colors.surface);
+
+    setTheme('light');
+    expect(read()).toEqual(before);
+    setTheme('system');
+    expect(read()).toEqual(before);
+    // A retired contrast palette cannot tear the chrome either.
+    setTheme('dark', { higherContrast: true, colorBlindSafe: true });
+    expect(read()).toEqual(before);
+
+    act(() => { tree.unmount(); });
+  });
+});
+
+describe('CP-10 stage 2 (flag off): StatusBar + nav theme + a Stage-1 primitive flip in ONE render pass', () => {
+  beforeEach(() => setFlag(false));
+
   test('a single theme-preference write updates all three together, no torn state', () => {
     setTheme('dark');
     let tree;

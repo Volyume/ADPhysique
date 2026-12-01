@@ -452,9 +452,19 @@ function textOf(node) {
   return texts.map((t) => (Array.isArray(t.props.children) ? t.props.children.join('') : t.props.children)).join('');
 }
 
+// Flag on (review items 46 and 50): the "needs you" line is a plain row with the
+// sentence, then its action word and a chevron, as separate Text nodes. The
+// sentence is the first one; the action word is the second.
+function lineTexts(node) {
+  if (!node) return [];
+  return node.findAll((n) => typeof n.type === 'string' && n.type === 'Text')
+    .map((t) => (Array.isArray(t.props.children) ? t.props.children.join('') : t.props.children));
+}
+
 const REGION = {
   todayLine: (tree) => findByTestID(tree, 'today-line').length > 0,
-  todayLineText: (tree) => textOf(findByTestID(tree, 'today-line')[0]),
+  todayLineText: (tree) => lineTexts(findByTestID(tree, 'today-line')[0])[0] ?? null,
+  todayLineAction: (tree) => lineTexts(findByTestID(tree, 'today-line')[0])[1] ?? null,
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
   heroPlanned: (tree) => findByLabel(tree, /^Workout options$/).length > 0,
@@ -669,6 +679,7 @@ describe('D231: the plan update choice is a Today line occupant, not a card', ()
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.todayLineText(tree)).toBe('Your plan can be updated. It needs a choice from you.');
+    expect(REGION.todayLineAction(tree)).toBe('Update');
     // The old card's body and its two buttons are gone.
     expect(flattenText(tree)).not.toContain('Updating it needs a choice from you');
     expect(findByLabel(tree, 'Update your plan')).toHaveLength(0);
@@ -714,6 +725,7 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.todayLineText(tree)).toBe('Your plan was updated. See what changed.');
+    expect(REGION.todayLineAction(tree)).toBe('See');
     expect(flattenText(tree)).not.toContain('Your sessions and your exercises are as they were.');
     expect(findByLabel(tree, 'Got it. Hides this note for good.')).toHaveLength(0);
     expect(dismissNode(tree)).toBeUndefined();
@@ -725,7 +737,9 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
     established();
     const { tree } = await mountHome({});
     await press(todayLineNode(tree));
-    const text = flattenText(tree);
+    // Flag on: the sheet's line joins "4" and "sets" with U+00A0; the point is the
+    // sentence, so read it with plain spaces.
+    const text = flattenText(tree).replace(/\u00a0/g, ' ');
     expect(text).toContain('Your plan has been updated');
     expect(text).toContain('Your sessions and your exercises are as they were.');
     expect(text).toContain('No exercise goes above 4 sets.');
@@ -759,6 +773,7 @@ describe('D231: a limitation waiting for a decision is a Today line occupant', (
     expect(errors).toEqual([]);
     const sentence = 'You thought you would be back to your shoulder by about now. Still need it?';
     expect(REGION.todayLineText(tree)).toBe(sentence);
+    expect(REGION.todayLineAction(tree)).toBe('Open');
     // One place only: the old row in the Injuries & limitations group is gone.
     expect(count(flattenText(tree), sentence)).toBe(1);
     await press(todayLineNode(tree));
@@ -838,7 +853,7 @@ describe('D231: rank order, through the real screen', () => {
     const { tree } = await mountHome({});
     expect(REGION.todayLineText(tree)).toBe('Your plan can be updated. It needs a choice from you.');
     await press(dismissNode(tree));
-    expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 2100 kcal. See why.');
+    expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 2100\u00a0kcal. See why.');
   });
 
   test('coaching decision > limitation decision > recovery week', async () => {
@@ -850,7 +865,8 @@ describe('D231: rank order, through the real screen', () => {
       getCurrentMesocycleWeek: async () => ({ weekIndex: 6, plannedWeeks: 6, mesocycleId: 'm1', isDeload: true, recoveryState: RECOVERY }),
     }, { isCompletedCoachDecision: () => true, resolveProgrammePosition: programmePosition(RECOVERY) });
     const first = await mountHome({});
-    expect(REGION.todayLineText(first.tree)).toBe('Calories adjusted to 2100 kcal. See why.');
+    expect(REGION.todayLineText(first.tree)).toBe('Calories adjusted to 2100\u00a0kcal. See why.');
+    expect(REGION.todayLineAction(first.tree)).toBe('See why');
     await press(dismissNode(first.tree));
     expect(REGION.todayLineText(first.tree)).toBe('You thought you would be back to your shoulder by about now. Still need it?');
     // Without the limitation, the recovery week is next.
@@ -872,6 +888,7 @@ describe('D231: rank order, through the real screen', () => {
     established({}, { reEntryCheckDue: () => ({ key: 'reentry-1', daysAway: 21 }) });
     const first = await mountHome({});
     expect(REGION.todayLineText(first.tree)).toBe('Welcome back. A quick question before your next session.');
+    expect(REGION.todayLineAction(first.tree)).toBe('Answer');
     TestRenderer.act(() => { first.tree.unmount(); });
     currentTree = null;
     restoreFixture();
@@ -1083,7 +1100,9 @@ describe('D231: what left Today', () => {
     expect(flattenText(tree)).toContain('Start workout');
   });
 
-  test('the header carries no Community button: no right slot, so the default brand mark shows', async () => {
+  // D232 (flag on): the people icon is the header's right slot, Community's door on
+  // Today (the pill that once replaced the brand mark stays gone).
+  test('the header carries the Community people icon in its right slot (flag on, D232)', async () => {
     useAppStore.setState(PRO_USER);
     established();
     const { tree } = await mountHome({});
@@ -1091,8 +1110,10 @@ describe('D231: what left Today', () => {
     const headers = tree.root.findAllByType(ScreenHeader);
     expect(headers).toHaveLength(1);
     expect(headers[0].props.title).toBe('Today');
-    expect(headers[0].props.right).toBeUndefined();
-    expect(findByLabel(tree, /^Community(,|$)/)).toHaveLength(0);
+    // The mounted redesign body draws the people icon as TodayCommunityEntry.
+    const { TodayCommunityEntry } = require('../../components/home/TodayHeaderParts');
+    expect(headers[0].props.right.type).toBe(TodayCommunityEntry);
+    expect(findByLabel(tree, /^Community(,|$)/)).toHaveLength(1);
   });
 
   test('D232: the people icon is the only thing the flag adds to the header, and it is wholly behind the flag', () => {
@@ -1100,8 +1121,8 @@ describe('D231: what left Today', () => {
     expect(src).toContain('right={REDESIGN_ENABLED ? <CommunityHeaderButton navigation={navigation} /> : undefined}');
     expect(src).toContain("import { REDESIGN_ENABLED } from '../lib/redesign';");
     expect((src.match(/<CommunityHeaderButton\b/g) || [])).toHaveLength(1);
-    // The flag ships off, so the mounted header above is the live one.
-    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
+    // The flag ships on in 4.0.0, so the mounted header above carries the icon.
+    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(true);
   });
 
   test('no challenge row, even for an entrant, and Today never reads challenges', async () => {

@@ -35,6 +35,7 @@ jest.mock('expo-haptics', () => ({
 
 import Button, { SUCCESS_HOLD_MS } from '../Button';
 import useAppStore from '../../store/useAppStore';
+import { resolveTheme } from '../../styles/theme';
 
 const commitCalls = () =>
   Haptics.impactAsync.mock.calls.filter(([style]) => style === 'medium').length;
@@ -156,10 +157,12 @@ describe('phase rendering and the disabled contract', () => {
     let tree;
     act(() => { tree = create(<Button title="Apply" variant="outline" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
-    // Quiet secondary chrome: neutral surface + border, not amber link styling.
+    // Quiet secondary chrome: neutral fill + border, not amber link styling.
+    // Flag on: the one light palette's page fill (white) with its border hairline.
+    const c = resolveTheme({}).colors;
     const flat = JSON.stringify(pressable.props.style ?? tree.toJSON());
-    expect(flat).toContain('#191917');
-    expect(flat).toContain('#6E6E6E');
+    expect(flat).toContain(`"backgroundColor":"${c.background}"`);
+    expect(flat).toContain(`"borderColor":"${c.border}"`);
     expect(flat).not.toContain('transparent');
   });
 

@@ -535,7 +535,10 @@ describe('the division markers: beside the right muscles on both views, ink not 
         const muscle = idOf(m).replace('division-marker-', '');
         expect(m.props.fill).toBe(ALL_MARKED[muscle] === 'elevated' ? t.colors.textPrimary : t.colors.textMuted);
         expect(m.props.stroke).toBe(t.colors.surface);
-        expect(m.props.fill).not.toBe(t.colors.primary);
+        // Flag on, `primary` is the charcoal ink (equal to textPrimary), so the
+        // "never amber" guard compares against the amber MARKER token instead.
+        expect(m.props.fill).not.toBe(t.colors.marker);
+        expect(m.props.stroke).not.toBe(t.colors.marker);
         expect(m.props.pointerEvents).toBe('none');
         expect(m.props.onPress).toBeUndefined();
       });

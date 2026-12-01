@@ -107,25 +107,36 @@ describe('LT-6: gridline contrast', () => {
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
   }
 
-  test('dark: theme.border clears the 3:1 non-text bar against surface AND background', () => {
+  // LOC-852: with the redesign on there is ONE light palette (owner ruling D1),
+  // so the old dark/light pair collapses to "the theme choice does not change
+  // the gridline colour" plus the contrast bars on that one palette.
+  test('flag on: one light palette, the theme choice does not change the gridline token', () => {
     applyAccessibility({ theme: 'dark' });
-    const r1 = ratio(colors.border, colors.surface);
-    const r2 = ratio(colors.border, colors.background);
-    expect(r1).toBeGreaterThanOrEqual(3);
-    expect(r2).toBeGreaterThanOrEqual(3);
-    // Pin the computed values so a token change is a deliberate, visible diff.
-    expect(r1).toBeCloseTo(3.45, 1);
-    expect(r2).toBeCloseTo(3.81, 1);
+    const darkBorder = colors.border;
+    const darkSurface = colors.surface;
+    const darkBackground = colors.background;
+    applyAccessibility({ theme: 'light' });
+    expect(colors.border).toBe(darkBorder);
+    expect(colors.surface).toBe(darkSurface);
+    expect(colors.background).toBe(darkBackground);
   });
 
-  test('light: theme.border clears the 3:1 non-text bar against surface AND background', () => {
+  test('flag on: theme.border clears the 3:1 non-text bar against the plain background', () => {
+    applyAccessibility({ theme: 'light' });
+    const r2 = ratio(colors.border, colors.background);
+    expect(r2).toBeGreaterThanOrEqual(3);
+    // Pin the computed value so a token change is a deliberate, visible diff.
+    expect(r2).toBeCloseTo(3.10, 1);
+  });
+
+  // NOT RE-PINNED (LOC-852 brief rule 5, sweep caveat for the lead): the
+  // redesign `border` #8E949A on `surface` #F4F5F5 is 2.81:1, under the 3:1
+  // bar this guard has always held. Whether the gridline token or the bar
+  // changes is a design decision, so the original bar is left standing.
+  test('flag on: theme.border clears the 3:1 non-text bar against surface', () => {
     applyAccessibility({ theme: 'light' });
     const r1 = ratio(colors.border, colors.surface);
-    const r2 = ratio(colors.border, colors.background);
     expect(r1).toBeGreaterThanOrEqual(3);
-    expect(r2).toBeGreaterThanOrEqual(3);
-    expect(r1).toBeCloseTo(3.25, 1);
-    expect(r2).toBeCloseTo(3.10, 1);
   });
 
   test('regression guard: a 0.5 opacity stack on the border token would fail 3:1 in both themes', () => {
@@ -423,11 +434,14 @@ describe('D214 addendum 4: time-spaced points, a dots series, ticks, round rules
     expect(dflt.root.findAllByType('Text').map((t) => t.props.children).filter((c) => typeof c === 'string' && c.endsWith(' kg'))).toHaveLength(4);
   });
 
-  test('`yAxisWidth` widens the label gutter; the default is the 34 every host has', () => {
+  test('`yAxisWidth` widens the label gutter; the default gutter is the 38 the measured labels need', () => {
     const wide = create(<VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} min={81.9} max={82.7} sections={3} yAxisWidth={48} />);
     const base = create(<VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} min={81.9} max={82.7} sections={3} />);
     const firstRuleX1 = (t) => t.root.findAllByType('Line').find((l) => l.props.strokeDasharray === '3 4').props.x1;
-    expect(firstRuleX1(base)).toBe(34);
+    // Flag on (items 45, 57, 58): the gutter is sized from the labels' measured
+    // width, never below `yAxisWidth`, so the default draws at 38 and a wider
+    // `yAxisWidth` is still the floor.
+    expect(firstRuleX1(base)).toBe(38);
     expect(firstRuleX1(wide)).toBe(48);
   });
 

@@ -125,7 +125,12 @@ describe('Progress state matrix (S15)', () => {
     const text = allText(r);
     expect(text).toContain('Current trend');
     const trend = deriveWeightTrend({ ...trendBase, nowMs: NOW });
-    expect(text).toContain(formatBodyWeight(trend.ewmaNow, 'kg'));
+    // Redesign: the Bodyweight row draws the figure and its unit as separate
+    // display pieces ("81.5 | kg"), and the trend caption joins them with a
+    // no-break space. The figure itself is the one formatBodyWeight gives.
+    const [figure, unit] = formatBodyWeight(trend.ewmaNow, 'kg').split(' ');
+    expect(text).toContain(`${figure} | ${unit}`);
+    expect(text).toContain(`Trend ${figure}\u00a0${unit}`);
     expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
     expect(text).toContain('Progress photos');
   });
@@ -175,7 +180,7 @@ describe('Strength, Personal best and the doors', () => {
   });
 
   test('weights are in the person\'s unit with the unit kept to the figure', () => {
-    expect(allText(mount('normal').r)).toMatch(/150 kg × 5 reps/);
+    expect(allText(mount('normal').r)).toMatch(/150\u00a0kg × 5\u00a0reps/);
   });
 
   test('the Coach tab\'s Looking back doors are kept and navigate', () => {

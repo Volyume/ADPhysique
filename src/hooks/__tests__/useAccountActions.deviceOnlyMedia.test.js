@@ -273,8 +273,8 @@ describe('sign-out with nothing device-only', () => {
     const a = lastAlert();
     expect(a.title).toBe('Sign out?');
     expect(a.message).toBe(SAFE_CLOUD);
-    expect(a.labels).toEqual(['Cancel', 'Sign Out']);
-    await press('Sign Out');
+    expect(a.labels).toEqual(['Cancel', 'Sign out']);
+    await press('Sign out');
     expect(mockState.clearAuthStateForSignOut).toHaveBeenCalledTimes(1);
   });
 

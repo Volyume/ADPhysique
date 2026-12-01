@@ -1,9 +1,9 @@
 /**
  * Pins the LOC-742 redesign tokens (implementation plan section 3, Step 1) and
- * the one redesign flag against the REAL theme: the flag is off by default and
- * changes nothing while off; while on, the app resolves one light palette
- * (owner ruling D1) whatever the saved dark, match-phone, higher-contrast or
- * colour-blind choice. Ports the contrast, type and touch-target cases of the
+ * the one redesign flag against the REAL theme: the flag is on by default
+ * (4.0.0) and an explicit override off still resolves the old palettes; while
+ * on, the app resolves one light palette (owner ruling D1) whatever the saved
+ * dark, match-phone, higher-contrast or colour-blind choice. Ports the contrast, type and touch-target cases of the
  * approved kit's previewTokens.test.js to `redesignTokens` in styles/theme.js.
  */
 import fs from 'fs';
@@ -28,22 +28,24 @@ const on = (prefs = {}) => resolveTheme({ ...prefs, redesign: true });
 const off = (prefs = {}) => resolveTheme({ ...prefs, redesign: false });
 
 describe('the one redesign flag', () => {
-  test('is off by default: the shipped app is unchanged until the whole set is done (D2)', () => {
-    expect(REDESIGN_ENABLED).toBe(false);
+  test('is on by default: the redesign ships on in 4.0.0, and the flag is still the one constant', () => {
+    expect(REDESIGN_ENABLED).toBe(true);
     expect(fs.readFileSync(path.resolve(__dirname, '../../lib/redesign.js'), 'utf8')).toMatch(
-      /export const REDESIGN_ENABLED = false;/,
+      /export const REDESIGN_ENABLED = true;/,
     );
   });
 
-  test('with no override, resolveTheme follows the flag (off: the dark default)', () => {
+  test('with no override, resolveTheme follows the flag (on: one light palette whatever the saved choice)', () => {
     // (The type tables hold closures, so compare the value tables, not the whole object.)
     for (const key of ['colors', 'fontSize', 'shadow', 'resolvedTheme']) {
-      expect(resolveTheme({})[key]).toEqual(off({})[key]);
+      expect(resolveTheme({})[key]).toEqual(on({})[key]);
     }
-    expect(resolveTheme({}).resolvedTheme).toBe('dark');
-    expect(resolveTheme({ theme: 'light', higherContrast: true }).colors).toEqual(
-      off({ theme: 'light', higherContrast: true }).colors,
+    expect(resolveTheme({}).resolvedTheme).toBe('light');
+    expect(resolveTheme({ theme: 'dark', higherContrast: true, colorBlindSafe: true }).colors).toEqual(
+      on({}).colors,
     );
+    // And an explicit `redesign: false` override still reaches the old dark default.
+    expect(off({}).resolvedTheme).toBe('dark');
   });
 
   test('off, the old palettes still resolve as before (dark, light, high contrast, colour-blind safe)', () => {

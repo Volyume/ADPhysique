@@ -124,27 +124,35 @@ function flat(node) {
 
 const nav = { navigate: jest.fn(), goBack: jest.fn() };
 
-describe('CP-10 stage 3 (Coach half): flips live, no remount', () => {
+// LOC-852 (the redesign is on in 4.0.0, owner ruling D1): the app resolves ONE
+// light palette and the saved theme choice is kept but not read, so flipping
+// dark <-> light on the same mounted instance changes no colour. These pins
+// were "flips live"; they are now "flag on: one light palette, the theme choice
+// does not change colours" (same mounted instance, no remount).
+const LIGHT_BG = theme.resolveTheme({}).colors.background;
+
+describe('CP-10 stage 3 (Coach half): one light palette, the theme choice changes no colour, no remount', () => {
   beforeEach(() => {
     useAppStore.setState({ user: { id: 'u1' }, units: 'kg', userProfile: { sex: 'male' }, bodyWeightUnits: 'kg' });
   });
 
-  test('MethodologyScreen: SafeAreaView background flips live on the same mounted instance', () => {
+  test('MethodologyScreen: SafeAreaView background is the one light background on the same mounted instance, whatever the theme choice', () => {
     setTheme('dark');
     let tree;
     act(() => { tree = create(<MethodologyScreen route={{ params: {} }} />); });
     const safe = tree.root.findByType('SafeAreaView');
     const darkBg = flat(safe).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
+    expect(darkBg).toBe(LIGHT_BG);
+    expect(theme.resolveTheme({ theme: 'dark' }).colors.background).toBe(LIGHT_BG);
 
     setTheme('light');
     const lightBg = flat(tree.root.findByType('SafeAreaView')).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
-    expect(lightBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.background);
+    expect(lightBg).toBe(darkBg);
+    expect(lightBg).toBe(LIGHT_BG);
     act(() => { tree.unmount(); });
   });
 
-  test('BlockReflectionScreen: SafeAreaView background flips live on the same mounted instance (loading state)', () => {
+  test('BlockReflectionScreen: SafeAreaView background is the one light background on the same mounted instance, whatever the theme choice (loading state)', () => {
     setTheme('dark');
     let tree;
     act(() => {
@@ -154,42 +162,45 @@ describe('CP-10 stage 3 (Coach half): flips live, no remount', () => {
     });
     const safe = tree.root.findByType('SafeAreaView');
     const darkBg = flat(safe).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
+    expect(darkBg).toBe(LIGHT_BG);
+    expect(theme.resolveTheme({ theme: 'dark' }).colors.background).toBe(LIGHT_BG);
 
     setTheme('light');
     const lightBg = flat(tree.root.findByType('SafeAreaView')).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
-    expect(lightBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.background);
+    expect(lightBg).toBe(darkBg);
+    expect(lightBg).toBe(LIGHT_BG);
     act(() => { tree.unmount(); });
   });
 
-  test('CoachReviewScreen: SafeAreaView background flips live on the same mounted instance (loading state)', () => {
+  test('CoachReviewScreen: SafeAreaView background is the one light background on the same mounted instance, whatever the theme choice (loading state)', () => {
     setTheme('dark');
     let tree;
     act(() => { tree = create(<CoachReviewScreen />); });
     const safe = tree.root.findByType('SafeAreaView');
     const darkBg = flat(safe).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
+    expect(darkBg).toBe(LIGHT_BG);
+    expect(theme.resolveTheme({ theme: 'dark' }).colors.background).toBe(LIGHT_BG);
 
     setTheme('light');
     const lightBg = flat(tree.root.findByType('SafeAreaView')).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
-    expect(lightBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.background);
+    expect(lightBg).toBe(darkBg);
+    expect(lightBg).toBe(LIGHT_BG);
     act(() => { tree.unmount(); });
   });
 
-  test('WeeklyCheckInScreen: SafeAreaView background flips live on the same mounted instance (loading state)', () => {
+  test('WeeklyCheckInScreen: SafeAreaView background is the one light background on the same mounted instance, whatever the theme choice (loading state)', () => {
     setTheme('dark');
     let tree;
     act(() => { tree = create(<WeeklyCheckInScreen navigation={nav} />); });
     const safe = tree.root.findByType('SafeAreaView');
     const darkBg = flat(safe).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
+    expect(darkBg).toBe(LIGHT_BG);
+    expect(theme.resolveTheme({ theme: 'dark' }).colors.background).toBe(LIGHT_BG);
 
     setTheme('light');
     const lightBg = flat(tree.root.findByType('SafeAreaView')).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
-    expect(lightBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.background);
+    expect(lightBg).toBe(darkBg);
+    expect(lightBg).toBe(LIGHT_BG);
     act(() => { tree.unmount(); });
   });
 

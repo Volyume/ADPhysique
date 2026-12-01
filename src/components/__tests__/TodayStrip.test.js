@@ -112,7 +112,8 @@ describe('weight cell', () => {
     act(() => findByLabel(tree, 'Log morning weight').props.onPress());
     const input = tree.root.findAll((n) => n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
     act(() => input.props.onChangeText('80'));
-    act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+    // The new look (LOC-742 Step 4): the entry's one action is "Save weight".
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
     expect(onLogWeight).toHaveBeenCalledWith(80);
   });
 });
@@ -141,7 +142,7 @@ describe('Campaign 22 Phase 2 Stage 2: first-use tutorial copy retires after the
     expect(json(tree)).not.toContain('each reading is comparable');
     // The rest of the empty state is unaffected: label, prompt and Log stay.
     expect(json(tree)).toContain('Morning weight');
-    expect(json(tree)).toContain('Not logged yet');
+    expect(json(tree)).toContain('Not logged today');
     expect(findByLabel(tree, 'Log morning weight')).toBeTruthy();
   });
 
@@ -179,7 +180,8 @@ describe('quick entry: the 20 kg floor and the plausibility prompt (BM-40)', () 
     act(() => input.props.onChangeText(value));
     return input;
   }
-  const submit = (tree) => act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+  // The new look: the entry's one action is "Save weight"; the same submit path, floor and prompt.
+  const submit = (tree) => act(() => findByLabel(tree, 'Save weight').props.onPress());
 
   test('the form\'s floor: under 20 kg is not logged, 20 kg is', async () => {
     const onLogWeight = jest.fn();
@@ -330,7 +332,7 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
     const onLogWeight = jest.fn();
     const tree = await open({ prefillLastWeight: false, onLogWeight });
     act(() => kgBox(tree).props.onChangeText('81.2'));
-    act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
     expect(onLogWeight).toHaveBeenCalledWith(81.2);
   });
 

@@ -294,7 +294,9 @@ describe('Figures and indicators', () => {
     const r = render(<MacroBar label="Protein" figures="62 / 228 g" value={62} max={228} />);
     const host = hosts(r, (n) => n.props.accessible)[0];
     expect(host.props.accessibilityLabel).toBe('Protein, 62 / 228 g');
-    expect(allText(r)).toMatch(/Protein.*62 \/ 228 g/);
+    // Flag on: Text keeps a figure and its unit on one line with a no-break space (U+00A0)
+    // before the unit; the spoken label above stays plain.
+    expect(allText(r)).toMatch(/Protein.*62 \/ 228\u00a0g/);
   });
 
   test('a count badge shows only when there is something new and caps at 99+', () => {

@@ -18,9 +18,11 @@ describe('routeForNotificationType', () => {
 
   // RE-POINTED (D231, batch 4): the Progress tab is gone; Year of lifts is
   // registered in the Coach stack, which carries its row.
-  test('year_of_lifts_unlock opens Year of Lifts in the Coach tab', () => {
+  // RE-PINNED (LOC-852, redesign on in 4.0.0): the Progress tab is back, and
+  // with the flag on the Year of Lifts jump lands there (shellRouting.js, D232).
+  test('year_of_lifts_unlock opens Year of Lifts in the Progress tab (flag on)', () => {
     expect(routeForNotificationType('year_of_lifts_unlock')).toEqual({
-      tab: 'ProfileTab', screen: 'YearOfLifts',
+      tab: 'ProgressTab', screen: 'YearOfLifts',
     });
   });
 

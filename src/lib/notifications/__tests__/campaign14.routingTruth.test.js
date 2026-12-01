@@ -297,20 +297,23 @@ describe('live notification type inventory is derived, not assumed', () => {
 describe('(19) every routed live type reaches a route a navigator registers', () => {
   const routed = LIVE_TYPES.filter((t) => DECISIONS[t].screen !== null);
 
-  test.each(routed)('%s lands on its decided destination', (type) => {
-    const target = routeForNotificationType(type, SAMPLE_DATA[type] ?? {});
+  // The redesign flag is on in 4.0.0, so these three pin the flag-off (live
+  // shell) decisions with the flag passed explicitly (`false`); the flag-on
+  // shell is pinned by the "flag on:" case below.
+  test.each(routed)('flag off: %s lands on its decided destination', (type) => {
+    const target = routeForNotificationType(type, SAMPLE_DATA[type] ?? {}, false);
     expect(target).not.toBeNull();
     expect(target.tab).toBe(DECISIONS[type].tab);
     expect(target.screen).toBe(DECISIONS[type].screen);
   });
 
-  test.each(routed)('%s: the tab it names is a registered bottom tab', (type) => {
-    const { tab } = routeForNotificationType(type, SAMPLE_DATA[type] ?? {});
+  test.each(routed)('flag off: %s: the tab it names is a registered bottom tab', (type) => {
+    const { tab } = routeForNotificationType(type, SAMPLE_DATA[type] ?? {}, false);
     expect(Object.keys(TAB_TO_STACK)).toContain(tab);
   });
 
-  test.each(routed)('%s: the screen it names is registered in that tab\'s stack (no dead route)', (type) => {
-    const { tab, screen } = routeForNotificationType(type, SAMPLE_DATA[type] ?? {});
+  test.each(routed)('flag off: %s: the screen it names is registered in that tab\'s stack (no dead route)', (type) => {
+    const { tab, screen } = routeForNotificationType(type, SAMPLE_DATA[type] ?? {}, false);
     const screens = screensIn(TAB_TO_STACK[tab]);
     expect(screens).not.toBeNull();
     expect([...screens]).toContain(screen);

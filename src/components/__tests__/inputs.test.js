@@ -10,8 +10,12 @@ import SearchBar from '../SearchBar';
 import TextField from '../TextField';
 import Chip from '../Chip';
 import Stepper from '../Stepper';
-import { colors, fontScaleCaps } from '../../styles/theme';
+import { resolveTheme, fontScaleCaps } from '../../styles/theme';
 import { fontFamily } from '../../styles/fontFamily';
+
+// Flag on: the component reads the LIVE light palette, so the expected colours come
+// from the same live resolver rather than the static dark export.
+const { colors } = resolveTheme({});
 
 describe('SearchBar', () => {
   test('renders the placeholder as the input a11y label', () => {

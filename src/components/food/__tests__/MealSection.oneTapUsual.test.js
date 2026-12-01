@@ -105,7 +105,7 @@ describe('one-tap usual', () => {
     const tree = render({ usuals: [oats], onLogUsual });
     const chip = chipsByLabel(tree, 'Log Porridge oats, 60 grams');
     expect(chip).toHaveLength(1);
-    expect(JSON.stringify(tree.toJSON())).toContain('Porridge oats · 60 g');
+    expect(JSON.stringify(tree.toJSON())).toContain('Porridge oats · 60\u00a0g'); // figure and unit joined by U+00A0 on the shipped look
     chip[0].props.onPress();
     expect(onLogUsual).toHaveBeenCalledWith(oats);
   });
@@ -152,7 +152,7 @@ describe("per-meal copy from yesterday", () => {
 
     // First position: the copy chip is rendered before the usuals.
     const txt = JSON.stringify(tree.toJSON());
-    expect(txt.indexOf("Yesterday's Breakfast")).toBeLessThan(txt.indexOf('Porridge oats · 60 g'));
+    expect(txt.indexOf("Yesterday's Breakfast")).toBeLessThan(txt.indexOf('Porridge oats · 60\u00a0g'));
   });
 
   test('it renders on a slot with no usuals to offer', () => {

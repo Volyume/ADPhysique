@@ -18,7 +18,7 @@
  *      would silently render unstyled text).
  */
 import { create } from 'react-test-renderer';
-import { resolveTheme } from '../../styles/theme';
+import { resolveTheme, redesignTokens } from '../../styles/theme';
 
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('../../store/useAppStore', () => ({
@@ -83,17 +83,30 @@ describe('PlanWeekCard prints the shared view-model', () => {
     expect(dots[0].props.days).toEqual(['mon', 'thu']);
   });
 
-  test('no amber anywhere on the card: the cells are a fact, not the thing to do', () => {
+  test('no amber on the cells: they are a fact, not the thing to do (flag on: amber is the next-session marker only)', () => {
     [{}, { theme: 'light' }, { colorBlindSafe: true }].forEach((prefs) => {
       mockPrefs = prefs;
       const t = resolveTheme(prefs);
       const summary = buildPlanWeekSummary({ position, sets, now: NOW });
       const tree = create(<PlanWeekCard summary={summary} />);
-      const colours = find(tree, (n) => n.props?.style != null)
+      const coloursUnder = (root) => root.findAll((n) => n.props?.style != null)
         .flatMap((n) => [].concat(n.props.style).flat())
         .filter(Boolean)
         .flatMap((s) => [s.color, s.backgroundColor, s.borderColor]);
-      expect(colours).not.toContain(t.colors.primary);
+      // Flag on: one light palette whatever the saved theme or colour-blind choice,
+      // and `primary` is the ink, so the amber is pinned by its own tokens.
+      expect(t.colors).toEqual(resolveTheme({}).colors);
+      expect(t.colors.marker).toBe(redesignTokens.color.amber);
+      const amber = [t.colors.marker, t.colors.markerTint, redesignTokens.color.amber];
+      // The seven cells (the DayDots subtree) draw no amber.
+      const cells = find(tree, (n) => n.props?.tone === 'ink' && n.props?.size === 'cell')[0];
+      const cellColours = coloursUnder(cells);
+      expect(cellColours.length).toBeGreaterThan(0);
+      amber.forEach((a) => expect(cellColours).not.toContain(a));
+      // The card's text is never amber (amber is a marker, never a text colour).
+      const textColours = find(tree, (n) => n.props?.testID && /^plan-week-(number|words|subline)$/.test(n.props.testID))
+        .flatMap((n) => [].concat(n.props.style).flat()).filter(Boolean).map((s) => s.color);
+      amber.forEach((a) => expect(textColours).not.toContain(a));
     });
   });
 

@@ -235,45 +235,50 @@ const PRO_STATE = {
   },
 };
 
+// Flag on (owner ruling D1): the redesign resolves ONE light palette, so a
+// theme choice no longer changes the chrome. The same-instance, no-remount
+// contract still holds: flipping the saved choice with the tree mounted leaves
+// the safe-area background on the light value (it neither flips nor breaks).
 async function expectSafeAreaFlips(Screen, props = {}) {
+  expect(DARK_BG).toBe(LIGHT_BG);
   setTheme('dark');
   useAppStore.setState(PRO_STATE);
   const tree = await mount(Screen, props);
-  const darkBg = bg(findSafe(tree));
-  expect(darkBg).toBe(DARK_BG);
+  const darkChoiceBg = bg(findSafe(tree));
+  expect(darkChoiceBg).toBe(LIGHT_BG);
 
   // Flip the SAME store with the tree still mounted -- restart-free.
   setTheme('light');
-  const lightBg = bg(findSafe(tree));
-  expect(lightBg).not.toBe(darkBg);
-  expect(lightBg).toBe(LIGHT_BG);
+  const lightChoiceBg = bg(findSafe(tree));
+  expect(lightChoiceBg).toBe(darkChoiceBg);
+  expect(lightChoiceBg).toBe(LIGHT_BG);
   await act(async () => { tree.unmount(); });
 }
 
-describe('CP-10 batch G lane 1: screen chrome flips live, no remount', () => {
-  test('CascadeGateScreen: safe-area background flips dark -> light on the same instance', async () => {
+describe('CP-10 batch G lane 1: flag on, one light palette, a theme choice does not change the chrome (same instance, no remount)', () => {
+  test('CascadeGateScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../CascadeGateScreen').default;
     await expectSafeAreaFlips(Screen, {
       route: { params: { variant: 'day14' }, name: 'CascadeGate' },
     });
   });
 
-  test('SubscriptionScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('SubscriptionScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../SubscriptionScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('NutritionEducationScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('NutritionEducationScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../NutritionEducationScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('CoachHeldHistoryScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('CoachHeldHistoryScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../CoachHeldHistoryScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('CoachingRemindersScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('CoachingRemindersScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../CoachingRemindersScreen').default;
     await expectSafeAreaFlips(Screen);
   });

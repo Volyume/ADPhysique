@@ -248,18 +248,24 @@ describe('D39: ScreenBoundary theme wiring', () => {
     return StyleSheet.flatten(node.props.style);
   }
 
-  test('wrapper: fallback colours flip light<->dark on the same mounted instance, no remount', () => {
+  // Flag on (4.0.0, owner ruling D1): ONE light palette, so the saved theme
+  // choice no longer changes the fallback's colours. The wrapper still reads
+  // the live theme (the colours are the resolved tokens) and the same mounted
+  // instance keeps rendering through a theme change, with no remount.
+  test('wrapper: flag on, one light palette: the fallback colours do not change with the theme choice, on the same mounted instance, no remount', () => {
     setTheme('dark');
     shouldThrow = true;
     const tree = mountBoundary();
     const title = tree.root.findAllByType(Text).find((n) => n.props.children === 'This screen hit a problem.');
-    const darkColor = flat(title).color;
-    expect(darkColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.textPrimary);
+    const darkChoiceColor = flat(title).color;
+    expect(darkChoiceColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.textPrimary);
 
     setTheme('light');
-    const lightColor = flat(title).color;
-    expect(lightColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.textPrimary);
-    expect(lightColor).not.toBe(darkColor);
+    const lightChoiceColor = flat(title).color;
+    expect(lightChoiceColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.textPrimary);
+    expect(lightChoiceColor).toBe(darkChoiceColor);
+    // Still the one mounted title node, still on screen.
+    expect(tree.root.findAllByType(Text).find((n) => n.props.children === 'This screen hit a problem.')).toBe(title);
   });
 
   test('class alone (no theme prop): fallback renders byte-equivalent to the frozen static tokens', () => {

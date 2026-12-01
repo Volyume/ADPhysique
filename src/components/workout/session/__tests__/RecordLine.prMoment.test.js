@@ -170,8 +170,11 @@ describe('Share, on an earned record with its video', () => {
     const words = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessible === true && n.props.accessibilityRole === 'text');
     expect(words.map((n) => n.props.accessibilityLabel)).toEqual([`Personal record. ${RECORD_TEXT}`]);
     expect(tree.root.findByProps({ testID: 'volyume-record-line' }).props.accessible).toBe(false);
-    // Gold glyph, as the record has without an action.
-    expect(tree.root.findByType('Ionicons').props.color).toBe(require('../../../../styles/theme').colors.gold);
+    // Gold glyph, as the record has without an action. Flag on: the live light
+    // palette's trophy ink (#8A6D00), not the frozen static bright gold.
+    const liveGold = require('../../../../styles/theme').resolveTheme({}).colors.gold;
+    expect(liveGold).toBe('#8A6D00');
+    expect(tree.root.findByType('Ionicons').props.color).toBe(liveGold);
     act(() => { tree.unmount(); });
   });
 

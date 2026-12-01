@@ -414,9 +414,21 @@ function textOf(node) {
   return texts.map((t) => (Array.isArray(t.props.children) ? t.props.children.join('') : t.props.children)).join('');
 }
 
+// Flag on (the redesign ships on in 4.0.0): the Today line is the "needs you"
+// row, which draws its action word (ATTENTION_ACTION, e.g. "See why", "Check
+// in") after the sentence in the same row. The sentence is still pinned in
+// full; the action word is read from the live table for the occupant's key.
+const { ATTENTION_ACTION } = require('../../components/home/TodayDesign');
+const withAction = (sentence, key) => {
+  expect(ATTENTION_ACTION[key]).toBeTruthy();
+  return `${sentence}${ATTENTION_ACTION[key]}`;
+};
+
 const REGION = {
   todayLine: (tree) => findByTestID(tree, 'today-line').length > 0,
-  todayLineText: (tree) => textOf(findByTestID(tree, 'today-line')[0]),
+  // Flag on, a figure and its unit are joined by U+00A0 ("2350\u00a0kcal"); the
+  // sentences below pin the figures, so the line is read with plain spaces.
+  todayLineText: (tree) => textOf(findByTestID(tree, 'today-line')[0])?.replace(/\u00a0/g, ' ') ?? null,
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
   heroPlanned: (tree) => findByLabel(tree, /^Workout options$/).length > 0,
@@ -636,7 +648,7 @@ describe('State matrix — S4: established Pro, fresh coach review', () => {
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.todayLine(tree)).toBe(true);
-    expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 2350 kcal. See why.');
+    expect(REGION.todayLineText(tree)).toBe(withAction('Calories adjusted to 2350 kcal. See why.', 'coach_decision'));
     expect(flattenText(tree)).not.toMatch(/Coach - this week/);
   });
 });
@@ -677,7 +689,7 @@ describe('State matrix — S6: recovery week SCHEDULED', () => {
     });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(REGION.todayLineText(tree)).toBe('Recovery week. Training is deliberately lighter. What that means.');
+    expect(REGION.todayLineText(tree)).toBe(withAction('Recovery week. Training is deliberately lighter. What that means.', 'recovery_state'));
     // RecoveryStateCard's OWN heading text must not ALSO appear unprompted
     // (it now only renders inside the tap-through detail sheet, closed by
     // default) — the structural recovery fact has exactly one voice here.
@@ -755,7 +767,7 @@ describe('State matrix — S9: block finished, awaiting decision', () => {
     // above the "Block complete" main card saying the same thing. While the
     // main card shows "Block complete" the line does not repeat it, so the
     // next eligible occupant (here the coach decision) takes the line.
-    expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 2100 kcal. See why.');
+    expect(REGION.todayLineText(tree)).toBe(withAction('Calories adjusted to 2100 kcal. See why.', 'coach_decision'));
     expect(flattenText(tree)).not.toContain('Block finished. Choose what comes next.');
     // RE-PINNED (F-18 / B-3): this state used to render the training hero
     // ("Start workout", eyebrow "Day 1 of N") directly beneath a Today line
@@ -993,7 +1005,7 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
     });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(REGION.todayLineText(tree)).toBe("Your weekly check-in is ready. It shapes this week's coaching decision.");
+    expect(REGION.todayLineText(tree)).toBe(withAction("Your weekly check-in is ready. It shapes this week's coaching decision.", 'check_in'));
     // The old bottom-of-screen nudge idiom is gone; this is the only mention.
     expect(flattenText(tree)).not.toMatch(/It's your check-in day/);
   });
@@ -1047,13 +1059,15 @@ describe('State matrix — S1: cold-launch skeleton (source guard, see header ra
 // ─── Presentation guard: the weigh-in strip's place (real render-order proof) ─
 // RE-ANCHORED 2026-09-26 (founder device order: "Can we have the logging of
 // weight box ... just under the community 'nobody you follow....' box? ...
-// Keep the other things where they are"): the strip now renders ABOVE the
-// hero, straight after the Community row; the hero and the footer keep their
-// order.
-describe('Presentation guard — strip renders above the hero, footer below it (real DOM order)', () => {
+// Keep the other things where they are"): the strip rendered ABOVE the hero.
+// RE-PINNED (LOC-852, redesign on in 4.0.0): Today is drawn by TodayRedesign
+// (HomeScreen.js, TodayRedesignBody.js), whose approved order is the "needs
+// you" line, the main card (the hero), then the weigh-in panel. So the hero
+// now comes BEFORE the strip.
+describe('Presentation guard — flag on: the hero renders above the weigh-in strip, no footer (real DOM order)', () => {
   // RE-POINTED (D231, app layout rework batch 2): the last-session row (and its
-  // "Repeat") left Today, so the order is the strip, then the hero, and no footer.
-  test('TodayStrip text precedes hero text, and no last-session footer follows it', async () => {
+  // "Repeat") left Today, so there is no footer; flag on, the order is the hero, then the strip.
+  test('hero text precedes TodayStrip text, and no last-session footer follows it', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({
       db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
@@ -1064,8 +1078,8 @@ describe('Presentation guard — strip renders above the hero, footer below it (
     const txt = flattenText(tree);
     const heroIdx = txt.indexOf('Push Day');
     const stripIdx = txt.indexOf('Morning weight');
-    expect(stripIdx).toBeGreaterThan(-1);
-    expect(heroIdx).toBeGreaterThan(stripIdx);
+    expect(heroIdx).toBeGreaterThan(-1);
+    expect(stripIdx).toBeGreaterThan(heroIdx);
     expect(txt).not.toContain('Repeat');
     expect(txt).not.toMatch(/Last session/);
   });
@@ -1098,7 +1112,7 @@ describe('Presentation guard — R2 single occupancy at the HomeScreen fact-feed
     // RE-POINTED (D231, app layout rework batch 1): the "Block complete" main
     // card is showing, so the line does not repeat "Block finished"; the next
     // rank (the coaching decision) is the one occupant, the check-in waits.
-    expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 1999 kcal. See why.');
+    expect(REGION.todayLineText(tree)).toBe(withAction('Calories adjusted to 1999 kcal. See why.', 'coach_decision'));
     expect(flattenText(tree)).not.toContain('Block finished. Choose what comes next.');
     expect(flattenText(tree)).not.toContain("Your weekly check-in is ready. It shapes this week's coaching decision.");
   });

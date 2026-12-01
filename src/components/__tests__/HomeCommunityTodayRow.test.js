@@ -24,6 +24,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
+import { inviteLabel } from '../../lib/community/earlyDays';
 
 function flattenText(node) {
   if (node == null) return '';
@@ -32,6 +33,21 @@ function flattenText(node) {
   if (node.children) return flattenText(node.children);
   return '';
 }
+
+// Flag on (4.0.0, LOC-742 Step 4): the redesigned row has ONE action. The Invite
+// action is a text button (role button, labelled with the invite label) rather
+// than a Button with title="Invite"; Find people is the whole row, labelled
+// with the line. Handlers are unchanged.
+const hasText = (tree, text) => tree.root.findAll(
+  (n) => n.type === 'Text' && [].concat(n.props.children).join('') === text,
+).length > 0;
+const inviteActions = (tree) => tree.root.findAll(
+  (n) => n.props && n.props.accessibilityRole === 'button'
+    && n.props.accessibilityLabel === inviteLabel({}) && typeof n.props.onPress === 'function',
+);
+const rowsOf = (tree) => tree.root.findAll(
+  (n) => n.props && n.props.testID === 'home-community-today-row' && typeof n.props.onPress === 'function',
+);
 
 function render(props) {
   let tree;
@@ -52,8 +68,8 @@ describe('HomeCommunityTodayRow', () => {
     );
     expect(chevrons.length).toBe(1);
 
-    const inviteButtons = tree.root.findAll((n) => n.props && n.props.title === 'Invite');
-    expect(inviteButtons.length).toBe(0);
+    expect(hasText(tree, 'Invite')).toBe(false);
+    expect(inviteActions(tree).length).toBe(0);
   });
 
   test('count 0 renders the zero line with an Invite button; pressing it calls onInvite, not onOpen', () => {
@@ -63,10 +79,12 @@ describe('HomeCommunityTodayRow', () => {
 
     expect(flattenText(tree.toJSON())).toContain('Nobody you follow has trained yet today');
 
-    const inviteButtons = tree.root.findAll(
-      (n) => n.props && n.props.title === 'Invite' && typeof n.props.onPress === 'function',
-    );
-    expect(inviteButtons.length).toBe(1);
+    expect(hasText(tree, 'Invite')).toBe(true);
+    // The zero line has no chevron and no whole-row press: Invite is its one action.
+    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'chevron-forward').length).toBe(0);
+    expect(rowsOf(tree).length).toBe(0);
+    const inviteButtons = inviteActions(tree);
+    expect(inviteButtons.length).toBeGreaterThan(0);
 
     act(() => { inviteButtons[0].props.onPress(); });
     expect(onInvite).toHaveBeenCalledTimes(1);
@@ -104,9 +122,13 @@ describe('following nobody', () => {
 
     expect(flattenText(tree.toJSON())).toContain('Find people to follow');
     expect(flattenText(tree.toJSON())).not.toContain('Nobody you follow has trained');
-    expect(tree.root.findAll((n) => n.props && n.props.title === 'Invite').length).toBe(0);
+    expect(hasText(tree, 'Invite')).toBe(false);
+    expect(inviteActions(tree).length).toBe(0);
 
-    const action = tree.root.findAll((n) => n.props && n.props.title === 'Find people')[0];
+    // Find people is the whole row (chevron, no separate button), labelled with the line.
+    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'chevron-forward').length).toBe(1);
+    const action = rowsOf(tree).find((n) => n.props.accessibilityLabel === 'Find people to follow');
+    expect(action).toBeTruthy();
     act(() => { action.props.onPress({ stopPropagation() {} }); });
     expect(onFindPeople).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
@@ -116,7 +138,8 @@ describe('following nobody', () => {
   test('following people who have not trained keeps the honest zero line and Invite', () => {
     const tree = render({ count: 0, followingNone: false, onOpen: jest.fn(), onInvite: jest.fn(), onFindPeople: jest.fn() });
     expect(flattenText(tree.toJSON())).toContain('Nobody you follow has trained yet today');
-    expect(tree.root.findAll((n) => n.props && n.props.title === 'Invite').length).toBe(1);
+    expect(hasText(tree, 'Invite')).toBe(true);
+    expect(inviteActions(tree).length).toBeGreaterThan(0);
   });
 
   test('HomeScreen opens the Community tab People segment', () => {

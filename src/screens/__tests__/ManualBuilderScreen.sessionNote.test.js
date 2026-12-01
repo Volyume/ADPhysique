@@ -111,6 +111,8 @@ async function buildDayWithBiceps(extraIncrements) {
   return tree;
 }
 
+// Flag on (4.0.0): Text shaping puts a no-break space (U+00A0) between a figure
+// and its unit, so the note reads "Biceps: 9\u00A0sets in Day 1."
 const textOf = (tree) => tree.root.findAllByType(require('react-native').Text)
   .map((n) => [].concat(n.props.children).join('')).join(' | ');
 
@@ -118,8 +120,8 @@ describe('ManualBuilderScreen: the per-session cap note', () => {
   test('9 sets of biceps in one day shows the calm note with the studied-session sentence', async () => {
     const tree = await buildDayWithBiceps(6); // 3 -> 9
     const text = textOf(tree);
-    expect(text).toContain('Biceps: 9 sets in Day 1.');
-    expect(text).toContain('More than about 11 sets in one session. After that, extra sets in the same session tend to add little');
+    expect(text).toContain('Biceps: 9\u00A0sets in Day 1.');
+    expect(text).toContain('More than about 11\u00A0sets in one session. After that, extra sets in the same session tend to add little');
   });
 
   test('at the session cap (8 sets) there is no note', async () => {
@@ -132,7 +134,7 @@ describe('ManualBuilderScreen: the per-session cap note', () => {
     const tree = await buildDayWithBiceps(6);
     const text = textOf(tree);
     expect(text).not.toMatch(/volume is very high|This may affect recovery/);
-    const note = text.split(' | ').find((t) => t.startsWith('Biceps: 9 sets'));
+    const note = text.split(' | ').find((t) => t.startsWith('Biceps: 9\u00A0sets'));
     expect(note).toBeTruthy();
     expect(note).not.toContain('—');
     expect(note).not.toMatch(/\b(should|must|reduce|cut|too much)\b/i);

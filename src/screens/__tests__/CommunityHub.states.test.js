@@ -6,8 +6,10 @@
  * What this suite pins:
  *   - the segment bar (four radios, Feed first, the choice persisted under
  *     `community.hub.segment`, `route.params.segment` honoured);
- *   - the header: exactly three glyphs for a member (search, activity,
- *     messages), none of the old avatar or privacy shield;
+ *   - the header (flag on, LOC-742 Step 9, review item 32): no header glyphs; a
+ *     member gets labelled Messages and Notifications rows under the segment
+ *     switch, a reader without a profile one labelled Search row, and still
+ *     none of the old avatar or privacy shield;
  *   - the Feed: the right scope read for a member and a reader without a
  *     profile, each scope's empty line, a scope or sort the server
  *     cannot serve is left out of the sheet when the server lacks migration 190, optimistic
@@ -324,17 +326,39 @@ describe('the segment param (SF3) and an early tap (F8)', () => {
 });
 
 describe('the header', () => {
-  test('a member has exactly three glyphs: search, activity, messages (no avatar, no privacy shield)', async () => {
+  // LOC-852 re-pin: the three unlabelled header glyphs (search, activity, messages) are
+  // gone in the redesign (review item 32). Messages and Notifications are two labelled
+  // rows at the top of every segment; each still opens the same screen.
+  test('a member has no header glyphs: two labelled rows, Messages and Notifications (no avatar, no privacy shield)', async () => {
     asMember();
     const view = await render();
-    const labels = view.tree.root
-      .findAll((n) => typeof n.props?.accessibilityLabel === 'string' && typeof n.props.onPress === 'function')
-      .map((n) => n.props.accessibilityLabel);
-    const glyphs = [...new Set(labels.filter((l) => /^(Search Community|Activity|Messages)/.test(l)))];
-    expect(glyphs).toEqual(['Search Community', 'Activity', 'Messages']);
+    // The rows are in the list's header element, rendered with the other parts (view.all).
+    const pressables = view.all
+      .flatMap((tr) => tr.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && typeof n.props.onPress === 'function'));
+    const labels = [...new Set(pressables.map((n) => n.props.accessibilityLabel))];
+    expect(labels).toEqual(expect.arrayContaining(['Messages', 'Notifications']));
+    // The old glyph labels are gone for a member (search lives on Find people).
+    expect(labels).not.toContain('Search Community');
+    expect(labels).not.toContain('Activity');
     expect(labels).not.toContain('Your profile');
     expect(labels).not.toContain('Community privacy');
     expect(flattenText(view.tree.toJSON())).toContain('Community');
+    await press(view, 'Messages');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityConversations');
+    await press(view, 'Notifications');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityActivity');
+  });
+
+  test('a reader without a profile has one labelled Search row (and no inbox rows) that opens CommunitySearch', async () => {
+    const view = await render();
+    const labels = view.all
+      .flatMap((tr) => tr.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && typeof n.props.onPress === 'function'))
+      .map((n) => n.props.accessibilityLabel);
+    expect(labels).toContain('Search Community');
+    expect(labels).not.toContain('Messages');
+    expect(labels).not.toContain('Notifications');
+    await press(view, 'Search Community');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunitySearch');
   });
 });
 
@@ -576,13 +600,19 @@ describe('People', () => {
     expect(view.navigation.navigate).not.toHaveBeenCalledWith('CommunityActivity');
   });
 
-  test('D231: the two doors that replaced them are still on the header (search, and the bell with the requests)', async () => {
+  // LOC-852 re-pin: the header glyphs are rows now (redesign, review item 32). The two doors
+  // are still reachable and open the same screens: the Notifications row (the bell, with the
+  // requests) and search from the field on Find people.
+  test('D231: the two doors that replaced them are still reachable (the Notifications row with the requests, and search from Find people)', async () => {
     asMember({ pending_requests: 1 });
     const view = await render({ segment: 'people' });
-    await press(view, 'Search Community');
-    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunitySearch');
-    await press(view, 'Activity');
+    await press(view, 'Notifications');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityActivity');
+    // Search is the field on Find people, which People still opens.
+    await press(view, 'Find people. People who train like you, at your gym, near you or in your discipline');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityFindPeople');
+    const findPeople = require('fs').readFileSync(path.join(__dirname, '..', 'CommunityFindPeopleScreen.js'), 'utf8');
+    expect(findPeople).toContain("navigation.navigate('CommunitySearch', { q })");
   });
 
   // The reason the Requests row can go: CommunityActivity (the bell) lists both
@@ -654,8 +684,12 @@ describe('You', () => {
   };
   // One entry per drawn element (host nodes only), so a label that appears twice
   // means two rows, not one row seen through its wrappers.
+  // The row's own labels. Flag on, a row's name is also drawn by ClampedName, a header-role
+  // Text labelled with the bare name inside the row button (PersonRow.js), so header-role
+  // nodes are left out: the count pinned here is rows (buttons), not the words inside them.
   const labelsOf = (view) => view.all
-    .flatMap((tr) => tr.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string'))
+    .flatMap((tr) => tr.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string'
+      && n.props.accessibilityRole !== 'header'))
     .map((n) => n.props.accessibilityLabel);
 
   // RE-POINTED (D231, app layout rework batch 5): the You row and the "My
@@ -686,7 +720,12 @@ describe('You', () => {
     expect(labels.filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts. Trained mon, wed. 3 sessions']);
     // (The segment bar's own "You" radio is not a row: only a "You. ..." row is.)
     expect(labels.filter((l) => /^You\./.test(l))).toEqual([]);
-    expect(view.text.match(/My profile/g)).toHaveLength(1);
+    // One drawn "My profile": the flag-on row's name is ClampedName, which also carries an
+    // invisible, out-of-reading-order measuring copy of the same words (no role), so the
+    // count is of the one header-role heading, beside the one row button counted above.
+    expect(view.all.flatMap((tr) => tr.root.findAll(
+      (n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header' && n.props.accessibilityLabel === 'My profile',
+    ))).toHaveLength(1);
     expect(view.text).toContain('@rowan_lifts');
     // The day dots are drawn, and the streak caption gives way to them as it did on the You row.
     expect(view.all.flatMap((tr) => tr.root.findAll((n) => n.props?.accessibilityRole === 'image')).length).toBeGreaterThan(0);

@@ -2,6 +2,17 @@
  * Mounted coverage for the Nutrition tab's layout rework (D231, app layout
  * rework, batch 3: "the diary comes first"; docs/app-rework-2026-10/SPEC.md).
  *
+ * RE-PINNED for LOC-852 (the redesign ships ON in 4.0.0): the calorie card is
+ * the redesigned NutritionSummary, not MacroRings. Once anything is logged it is
+ * the compact day panel (calories left, and the protein, carbs and fat left);
+ * one tap on it opens the full panel, which carries "of N kcal", a By meal
+ * button (the by-meal breakdown) and a "Nutrition targets" button (the target
+ * door), with the "Targets updated. See why" chip as the panel's footer. Every
+ * behaviour below is the same (the destinations, the conditions, the 48 dp
+ * targets, the labels); only the look it is reached through changed. The text
+ * helpers read the shared Text's no-break space between a figure and its unit
+ * ("600\u00a0kcal") as a plain space.
+ *
  * What this suite pins, and why each pin is written to fail:
  *
  *  1. THE TARGET IS A BUTTON. Tapping "of N kcal" on the calorie card opens
@@ -78,6 +89,18 @@ const mockConfirmPlannedDay = jest.fn(() => Promise.resolve(0));
 const mockClearPlannedDay = jest.fn(() => Promise.resolve());
 const mockGetRecentIntakeSummary = jest.fn(() => Promise.resolve({ daysLogged: 3 }));
 const mockGetRecentLoggedDays = jest.fn(() => Promise.resolve([]));
+// The day's rollup is the plain sum of its eaten (not planned) entries, as the
+// database stores it, so a day with food logged reads as "logged" on the card
+// (flag on, the day panel is the compact form once anything is logged).
+const mockGetRollupForDay = jest.fn(async (userId, date) => {
+  const eaten = (await mockGetFoodEntriesForDay(userId, date)).filter((e) => !e.is_planned);
+  if (!eaten.length) return null;
+  const sum = (k) => eaten.reduce((a, e) => a + (e[k] || 0), 0);
+  return {
+    user_id: userId, entry_date: date, kcal_total: sum('kcal'), protein_g: sum('protein_g'),
+    carbs_g: sum('carbs_g'), fat_g: sum('fat_g'), fibre_g: sum('fibre_g'),
+  };
+});
 
 jest.mock('../../lib/food/db', () => ({
   getFoodEntriesForDay: (...a) => mockGetFoodEntriesForDay(...a),
@@ -86,7 +109,7 @@ jest.mock('../../lib/food/db', () => ({
   deleteFoodEntry: jest.fn(() => Promise.resolve(true)),
   restoreFoodEntry: jest.fn(() => Promise.resolve()),
   updateFoodEntry: jest.fn(() => Promise.resolve()),
-  getRollupForDay: jest.fn(() => Promise.resolve(null)),
+  getRollupForDay: (...a) => mockGetRollupForDay(...a),
   applyCuratedMealToDiary: jest.fn(() => Promise.resolve()),
   adjustWaterMl: jest.fn(() => Promise.resolve(0)),
   getWater: jest.fn(() => Promise.resolve(0)),
@@ -128,7 +151,7 @@ jest.mock('../../lib/database', () => ({
 }));
 
 import DiaryScreen from '../DiaryScreen';
-import MacroRings from '../../components/food/MacroRings';
+import NutritionSummary from '../../components/food/NutritionSummary';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
 import { touchTarget } from '../../styles/layout';
@@ -203,7 +226,7 @@ function collectText(node, out = []) {
   (node.children ?? []).forEach((c) => collectText(c, out));
   return out;
 }
-const textOf = (tree) => collectText(tree.toJSON()).join('\n');
+const textOf = (tree) => collectText(tree.toJSON()).join('\n').replace(/\u00a0/g, ' ');
 
 function flattenStyle(style) {
   if (!style) return {};
@@ -234,27 +257,53 @@ beforeEach(async () => {
 });
 
 describe('the calorie card: its target is a button of its own', () => {
-  test('tapping "of N kcal" opens Nutrition targets; it is a labelled button, separate from the card\'s breakdown tap', async () => {
+  // Flag on: with food logged the card is the compact day panel; this opens it
+  // to the full panel (the one tap on the panel), which is where the target
+  // line and the target button live.
+  const openFullPanel = async (tree) => {
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
+    const open = tree.root.findAll(
+      (n) => n.props?.accessibilityHint === 'Opens the full summary' && typeof n.props?.onPress === 'function',
+    )[0];
+    await act(async () => { open.props.onPress(); });
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' }).length).toBeGreaterThan(0);
+  };
+
+  test('opening the card shows "of N kcal" and a labelled "Nutrition targets" button to Nutrition targets, separate from the card\'s By meal breakdown', async () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    const target = tree.root.findByProps({ testID: 'macro-target' });
-    expect(target.props.accessibilityRole).toBe('button');
-    expect(target.props.accessibilityLabel).toBe('Target 2,600 calories. Open nutrition targets.');
-    expect(flattenStyle(target.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
+    // The compact panel does not say the target; the full one does.
+    expect(textOf(tree)).not.toContain('of 2,600 kcal');
+    await openFullPanel(tree);
+    const matches = byLabel(tree, 'Target 2,600 calories. Open nutrition targets.');
+    expect(matches).toHaveLength(1);
+    const target = matches[0];
+    // The Button draws 36 dp tall (a compact button) and grows its touch area to
+    // the 48 dp floor through hitSlop (Button.js, S3): the touch height is what
+    // the minimum governs.
+    const host = tree.root.find(
+      (n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Target 2,600 calories. Open nutrition targets.',
+    );
+    expect(host.props.accessibilityRole).toBe('button');
+    const slop = host.props.hitSlop ?? {};
+    expect(flattenStyle(host.props.style).minHeight + (slop.top ?? 0) + (slop.bottom ?? 0))
+      .toBeGreaterThanOrEqual(touchTarget.minimum);
     // The visible words are the target's own.
     expect(textOf(tree)).toContain('of 2,600 kcal');
+    expect(textOf(tree)).toContain('Nutrition targets');
 
     await act(async () => { target.props.onPress(); });
     expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining(OPEN_TARGETS));
-    // It did not open the by-meal sheet: that is the card's tap.
-    expect(textOf(tree)).not.toContain('By meal');
+    // It did not open the by-meal sheet: its header is not on screen (the "By meal"
+    // button of the full panel is the only "By meal" there is).
+    expect(textOf(tree).split('By meal')).toHaveLength(2);
 
-    // The card's own tap is a different element and still opens the breakdown.
-    const summary = tree.root.findByProps({ testID: 'macro-summary' });
-    expect(summary).not.toBe(target);
-    expect(summary.props.accessibilityLabel).toContain('Tap for the breakdown by meal.');
-    await act(async () => { summary.props.onPress(); });
-    expect(textOf(tree)).toContain('By meal');
+    // The card's own by-meal button is a different element and still opens the breakdown.
+    const byMeal = byLabel(tree, "Show the day's breakdown by meal");
+    expect(byMeal).toHaveLength(1);
+    expect(byMeal[0]).not.toBe(target);
+    await act(async () => { byMeal[0].props.onPress(); });
+    expect(textOf(tree).split('By meal')).toHaveLength(3);
     expect(mockParentNavigate).toHaveBeenCalledTimes(1);
   });
 
@@ -263,6 +312,8 @@ describe('the calorie card: its target is a button of its own', () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
     expect(tree.root.findAllByProps({ testID: 'macro-target' })).toHaveLength(0);
+    expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
+    expect(tree.root.findAllByType(NutritionSummary)).toHaveLength(0);
     expect(textOf(tree)).not.toContain('of 2,600 kcal');
   });
 
@@ -271,6 +322,7 @@ describe('the calorie card: its target is a button of its own', () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
     expect(tree.root.findAllByProps({ testID: 'macro-target' })).toHaveLength(0);
+    expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
     expect(byLabel(tree, 'Set nutrition targets')).toHaveLength(1);
   });
 });
@@ -279,11 +331,11 @@ describe('the "Targets updated. See why" chip sits inside the card', () => {
   const recent = { weekStart: '2026-10-12', appliedAdjustments: { calories: { appliedAt: Date.now() - 60 * 1000 } } };
   const chipLabel = 'Targets updated. See why.';
 
-  test('inside MacroRings, to that week\'s decision, 48 dp tall', async () => {
+  test('inside the day panel (NutritionSummary\'s footer), to that week\'s decision, 48 dp tall', async () => {
     mockGetLatestCoachOutput.mockResolvedValue(recent);
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    const card = tree.root.findByType(MacroRings);
+    const card = tree.root.findByType(NutritionSummary);
     const inside = card.findAll((n) => n.props?.accessibilityLabel === chipLabel && typeof n.props?.onPress === 'function', { deep: false });
     expect(inside).toHaveLength(1);
     // And it is the ONLY one: nothing stands outside the card any more.
@@ -384,6 +436,7 @@ describe('the order, top to bottom', () => {
   test('day picker, calorie card, planned line, meals, Add another meal, Water, tools, offer', async () => {
     dayWith({ [TODAY]: [planned('p1', 'meal_1'), entry({ id: 't1', meal_slot: 'meal_2' })] });
     const tree = await mountDiary();
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
     const text = textOf(tree);
     const at = (needle) => {
       const i = text.indexOf(needle);
@@ -392,7 +445,8 @@ describe('the order, top to bottom', () => {
     };
     const markers = [
       ['day picker', at('Today')],
-      ['calorie card', at('of 2,600 kcal')],
+      // Flag on: the compact day panel (calories left, then protein, carbs and fat left).
+      ['calorie card', at('Protein')],
       ['planned line', at('1 planned meal')],
       ['meals', at('Meal 1')],
       ['Add another meal', at('Add another meal')],

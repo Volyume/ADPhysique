@@ -42,7 +42,10 @@ ReactNative.AccessibilityInfo = {
 
 const haptics = require('../../../../lib/haptics');
 const wellbeing = require('../../../../lib/wellbeing');
-const { colors } = require('../../../../styles/theme');
+const { resolveTheme } = require('../../../../styles/theme');
+// LOC-852: RecordLine reads the LIVE palette; with the redesign on that is the
+// one light palette (trophy gold #8A6D00), not the boot-frozen static `colors`.
+const colors = resolveTheme({}).colors;
 const RecordLine = require('../RecordLine').default;
 const { celebrateRecord } = require('../RecordLine');
 

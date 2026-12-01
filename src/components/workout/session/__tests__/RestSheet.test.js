@@ -24,7 +24,7 @@
  */
 import { create, act } from 'react-test-renderer';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { colors, fontSize, type } from '../../../../styles/theme';
+import { resolveTheme, fontSize, type } from '../../../../styles/theme';
 
 let mockRemaining = 102;
 let mockRemainingReads = 0;
@@ -49,8 +49,16 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 import * as haptics from '../../../../lib/haptics';
 import RestSheet from '../RestSheet';
 
+// Flag on (LOC-852): the sheet draws from the live theme (the redesign's one
+// light palette), not the static dark module-level `colors`.
+const colors = resolveTheme({}).colors;
+
 const NEXT = 'Set 3 of 3 · 70 kg × 6 to 10';
 const LAST = 'Last time 72.5 kg × 8';
+// Flag on: the sheet joins a figure to its unit with a no-break space (U+00A0,
+// displayFormat.joinFigureUnit, review items 60 and 61), so this is what is drawn.
+const NEXT_SHOWN = 'Set 3 of 3 · 70\u00a0kg × 6 to 10';
+const LAST_SHOWN = 'Last time 72.5\u00a0kg × 8';
 
 const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c : hostText(c))).join('');
 const hosts = (tree, kind) => tree.root.findAll((n) => n.type === kind);
@@ -110,7 +118,7 @@ describe('RestSheet, a rest is running', () => {
   test('shows the overline, the time, "of m:ss", the next set line and the last line', () => {
     const tree = render();
     const text = allText(tree);
-    expect(text).toEqual(expect.arrayContaining(['Rest', '1:42', 'of 2:00', NEXT, LAST]));
+    expect(text).toEqual(expect.arrayContaining(['Rest', '1:42', 'of 2:00', NEXT_SHOWN, LAST_SHOWN]));
     // D220 addendum 30 (audit D4): the steps read "15" beside a remove or add
     // glyph, the strip's grammar.
     expect(text.filter((x) => x === '15')).toHaveLength(2);
@@ -123,11 +131,11 @@ describe('RestSheet, a rest is running', () => {
     expect(flat(textNode(tree, 'Rest'))).toMatchObject({ ...type.overline, color: colors.textMuted });
     expect(flat(textNode(tree, '1:42'))).toMatchObject({ ...type.num('display'), color: colors.textPrimary });
     expect(flat(textNode(tree, 'of 2:00'))).toMatchObject({ ...type.label, color: colors.textSecondary });
-    expect(flat(textNode(tree, NEXT))).toMatchObject({ ...type.num('h2'), color: colors.textPrimary });
-    expect(flat(textNode(tree, LAST))).toMatchObject({ ...type.label, color: colors.textSecondary });
+    expect(flat(textNode(tree, NEXT_SHOWN))).toMatchObject({ ...type.num('h2'), color: colors.textPrimary });
+    expect(flat(textNode(tree, LAST_SHOWN))).toMatchObject({ ...type.label, color: colors.textSecondary });
     // The spec names the sizes: display 40 and h2 24.
     expect(flat(textNode(tree, '1:42')).fontSize).toBe(fontSize.display);
-    expect(flat(textNode(tree, NEXT)).fontSize).toBe(fontSize.xxl);
+    expect(flat(textNode(tree, NEXT_SHOWN)).fontSize).toBe(fontSize.xxl);
   });
 
   test('the time is tabular and takes the warning colour in the last ten seconds only', () => {
@@ -160,7 +168,7 @@ describe('RestSheet, a rest is running', () => {
     expect(byTestId(tree, 'volyume-rest-sheet-last')).toBeUndefined();
     const lastOnly = render({ nextLabel: undefined });
     expect(byTestId(lastOnly, 'volyume-rest-sheet-next')).toBeUndefined();
-    expect(hostText(byTestId(lastOnly, 'volyume-rest-sheet-last'))).toBe(LAST);
+    expect(hostText(byTestId(lastOnly, 'volyume-rest-sheet-last'))).toBe(LAST_SHOWN);
   });
 
   test('the readout carries the strip label, word for word', () => {
@@ -310,8 +318,8 @@ describe('RestSheet, no rest running', () => {
     // Nothing from the running state: no overline, time, controls or set lines.
     expect(text).not.toContain('Rest');
     expect(text).not.toContain('0:00');
-    expect(text).not.toContain(NEXT);
-    expect(text).not.toContain(LAST);
+    expect(text).not.toContain(NEXT_SHOWN);
+    expect(text).not.toContain(LAST_SHOWN);
     expect(hosts(tree, 'TouchableOpacity')).toEqual([]);
     expect(byTestId(tree, 'volyume-rest-sheet-skip')).toBeUndefined();
     expect(byTestId(tree, 'volyume-rest-sheet-readout')).toBeUndefined();

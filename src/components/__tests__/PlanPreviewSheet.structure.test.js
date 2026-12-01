@@ -46,12 +46,16 @@ jest.mock('../../lib/avoidedMovementsCount', () => ({
 import PlanPreviewSheet from '../PlanPreviewSheet';
 import { BLOCK_START_SENTENCE } from '../../lib/blockExplain';
 
-function flattenText(node) {
+// With the redesign on, a figure and its unit are joined by U+00A0 (so they
+// never split across lines). This suite pins the figures and the engine lines,
+// not the spacing character, so the text is read with plain spaces.
+function rawText(node) {
   if (node == null) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(flattenText).join('');
-  return flattenText(node.children);
+  if (Array.isArray(node)) return node.map(rawText).join('');
+  return rawText(node.children);
 }
+const flattenText = (node) => rawText(node).replace(/\u00a0/g, ' ');
 
 const STRUCTURE = {
   needsLengthChoice: false,

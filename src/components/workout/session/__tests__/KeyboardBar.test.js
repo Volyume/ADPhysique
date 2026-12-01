@@ -11,7 +11,7 @@
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { colors, iconSize, spacing } from '../../../../styles/theme';
+import { resolveTheme, iconSize, spacing } from '../../../../styles/theme';
 import { touchTarget } from '../../../../styles/layout';
 import KeyboardBar from '../KeyboardBar';
 
@@ -20,6 +20,9 @@ function render(props) {
   act(() => { tree = create(<KeyboardBar {...props} />); });
   return tree;
 }
+// Flag on (LOC-852): the bar draws from the live theme (the redesign's one
+// light palette), not the static dark module-level `colors`.
+const colors = resolveTheme({}).colors;
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byId = (tree, id) => hosts(tree, (p) => p.testID === id);
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };

@@ -25,11 +25,14 @@ describe('BackHeader accessibility (AX-07)', () => {
     expect(title.props.accessibilityRole).toBe('header');
   });
 
-  test('numberOfLines and the back button/right slot are unaffected', () => {
+  test('flag on: the title wraps in full (never cut), and the back button and right slot are unaffected', () => {
     let tree;
     act(() => { tree = create(<BackHeader title="Settings" right={<Text>Add</Text>} />); });
     const title = tree.root.findAllByType(Text).find((n) => n.props.children === 'Settings');
-    expect(title.props.numberOfLines).toBe(1);
+    // Redesign (review items 37/61): the title is never truncated, so no line cap.
+    expect(title.props.numberOfLines).toBeUndefined();
+    expect(title.props.accessibilityRole).toBe('header');
+    expect(tree.root.findAllByType(Text).some((n) => n.props.children === 'Add')).toBe(true);
     expect(tree.root.findByProps({ accessibilityLabel: 'Go back' })).toBeTruthy();
   });
 });

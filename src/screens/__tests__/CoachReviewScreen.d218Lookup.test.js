@@ -138,9 +138,9 @@ describe('D218 (F-3): the Training review credits every logged set through the u
     const t = texts(await mount());
     // Each volume row is its muscle's name followed by its set count.
     const rows = t.map((text, i) => [text, t[i + 1]]);
-    expect(rows).toContainEqual(['Biceps', '3 sets']);
+    expect(rows).toContainEqual(['Biceps', '3\u00a0sets']);
     // The live exercise still credits its own muscle.
-    expect(rows).toContainEqual(['Chest', '2 sets']);
+    expect(rows).toContainEqual(['Chest', '2\u00a0sets']);
   });
 
   test('the progression win on a soft-deleted custom exercise is named', async () => {

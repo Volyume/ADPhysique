@@ -14,8 +14,9 @@ import fs from 'fs';
 import path from 'path';
 import { Animated, Text } from 'react-native';
 import { create, act } from 'react-test-renderer';
-import { colors, type, radius, spacing, iconSize } from '../../../../styles/theme';
+import { resolveTheme, redesignTokens, radius, spacing, iconSize } from '../../../../styles/theme';
 import { touchTarget } from '../../../../styles/layout';
+import { designRole } from '../../../../styles/designRole';
 import ExerciseSection from '../ExerciseSection';
 
 // Kept from when the footer's Add set was the house Button (expo-haptics is
@@ -28,6 +29,10 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
+
+// LOC-852: the section reads the LIVE theme, which with the redesign on is the
+// one light palette and its type roles, not the boot-frozen static exports.
+const { colors, type } = resolveTheme({});
 
 function render(props, children) {
   let tree;
@@ -45,8 +50,13 @@ const byLabel = (tree, label) => hosts(tree, (p) => p.accessibilityLabel === lab
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };
 const press = (node) => act(() => { node.props.onPress(); });
 const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean).map((s) => (Array.isArray(s) ? flat(s) : s)));
+// The words DRAWN: the redesigned header keeps a hidden, invisible measuring
+// copy of the name (ClampedName's useNameCut, review items 11 and 43) so the
+// phone can count the name's lines; it is out of the reading order and not a
+// second drawn name, so it is not counted here.
 function words(node) {
   if (node == null) return [];
+  if (node.props && node.props.accessibilityElementsHidden && node.props.testID === 'name-measure') return [];
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (Array.isArray(node)) return node.flatMap(words);
   return words(node.children);
@@ -69,23 +79,28 @@ describe('ExerciseSection states', () => {
     one(byLabel(withSwap, 'Swap exercise'));
   });
 
-  test('done: the green check alone, the count in the spoken label only', () => {
+  test('done: the filled charcoal tick alone, the count in the spoken label only', () => {
     const tree = render({ state: 'done', doneSetCount: 3 });
     expect(joined(tree)).not.toContain('TABLE_CHILD');
     // The text "3 sets" is no longer drawn; the badge, name and check remain.
     expect(words(tree.toJSON())).not.toContain('3 sets');
     expect(words(tree.toJSON())).toEqual(['2', 'Barbell Row (Bent Over)']);
-    // The app's "done" mark: the filled success check, as the plan detail.
-    const glyph = tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'checkmark-circle');
+    // The redesigned "done" mark (LOC-742 Step 5, WorkoutMarks StatusMark): a 20 dp
+    // filled charcoal disc holding a tick, not the old green check-circle glyph.
+    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'checkmark-circle')).toHaveLength(0);
+    const mark = one(hosts(tree, (p) => p.testID === 'status-mark-done'));
+    expect(flat(mark.props.style).width).toBe(20);
+    expect(flat(mark.props.style).height).toBe(20);
+    expect(flat(mark.props.style).backgroundColor).toBe(redesignTokens.color.ink);
+    const glyph = mark.findAll((n) => n.type === 'Ionicons' && n.props.name === 'checkmark');
     expect(glyph).toHaveLength(1);
-    expect(glyph[0].props.color).toBe(colors.success);
+    expect(glyph[0].props.color).toBe(redesignTokens.color.onInk);
     expect(byLabel(tree, 'Add set')).toHaveLength(0);
     expect(byLabel(tree, 'Rest length for Barbell Row (Bent Over)')).toHaveLength(0);
     const slot = one(byLabel(tree, '3 sets done'));
     expect(slot.props.accessible).toBe(true);
     expect(slot.findAll((n) => n.type === 'Ionicons')).toHaveLength(1);
     expect(words(slot)).toEqual([]);
-    expect(glyph[0].props.size).toBe(16);
   });
 
   test('done: one set is singular (in the spoken label only)', () => {
@@ -180,19 +195,28 @@ describe('ExerciseSection states', () => {
 });
 
 describe('ExerciseSection header', () => {
-  test('exercise name: label role semibold in primary ink on one line, shrinking a little; the index in a 24 dp order badge', () => {
+  test('exercise name: labelStrong role in primary ink, wraps to two lines (not shrunk to one); the index in a 24 dp order badge', () => {
     // Amber is spent on the set you are on, not on the name.
     const tree = render({});
     const name = textHost(tree, 'Barbell Row (Bent Over)');
     const s = flat(name.props.style);
     expect(s.color).toBe(colors.textPrimary);
-    // One line, the whole width of the name block (founder render verdict
-    // 2026-10-09); the trailing state is the only thing after it.
-    expect(name.props.numberOfLines).toBe(1);
-    expect(name.props.adjustsFontSizeToFit).toBe(true);
-    expect(name.props.minimumFontScale).toBe(0.75);
-    expect(s.fontFamily).toBe(type.w(type.label, 'semibold').fontFamily);
-    expect(s.fontSize).toBe(type.label.fontSize);
+    // LOC-742 Step 5 (review items 11 and 43): the name is not shrunk to one
+    // line; it wraps to two (four from 1.3x text) and a hidden measuring copy
+    // decides whether "Show full name" is offered.
+    expect(name.props.numberOfLines).toBe(2);
+    expect(name.props.adjustsFontSizeToFit).toBeUndefined();
+    expect(name.props.minimumFontScale).toBeUndefined();
+    const role = flat(designRole('labelStrong', colors.textPrimary).style);
+    expect(s.fontFamily).toBe(role.fontFamily);
+    expect(s.fontSize).toBe(role.fontSize);
+    expect(name.props.maxFontSizeMultiplier).toBe(designRole('labelStrong').maxFontSizeMultiplier);
+    // The measuring copy is invisible and out of the reading order, so the
+    // header's spoken label (which carries the full name) is the only reading.
+    const measure = one(hosts(tree, (p) => p.testID === 'name-measure'));
+    expect(measure.props.accessibilityElementsHidden).toBe(true);
+    expect(measure.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(flat(measure.props.style).opacity).toBe(0);
     const indexText = textHost(tree, '2');
     const index = flat(indexText.props.style);
     expect(index.color).toBe(colors.textSecondary);
@@ -384,7 +408,7 @@ describe('ExerciseSection countdown line', () => {
     expect(line(render({ countdown: { active: false, ms: 1800, reduceMotion: false } }))).toHaveLength(0);
   });
 
-  test('active: a 2 dp amber line along the top edge of the footer, hidden from the accessibility tree', () => {
+  test('active: a 2 dp line in the primary ink (charcoal on the new look, amber is a marker only) along the top edge of the footer, hidden from the accessibility tree', () => {
     const tree = render({ countdown: { active: true, ms: 1800, reduceMotion: false } });
     const track = one(line(tree));
     const s = flat(track.props.style);

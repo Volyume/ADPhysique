@@ -16,7 +16,7 @@
  *   - navigateCrossTab hands the resolved target to the tab navigator, and
  *     still clears a retained stack first;
  *   - every tab either shell has is a tab the navigator renders (a stack
- *     function exists), and the redesign flag ships OFF.
+ *     function exists), and the redesign flag ships ON (4.0.0).
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,8 +45,8 @@ describe('the two shells', () => {
     }
   });
 
-  test('the redesign flag ships off', () => {
-    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
+  test('the redesign flag ships on', () => {
+    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(true);
   });
 });
 
@@ -105,10 +105,10 @@ describe('navigateCrossTab goes through the shell table', () => {
     return { parent, navigation: { getParent: () => parent } };
   }
 
-  test('flag off (as shipped): a Coach jump to a Progress screen still goes to Coach', () => {
+  test('flag on (as shipped): a Coach jump to a Progress screen goes to the Progress tab', () => {
     const { parent, navigation } = make();
     navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: 'x' });
-    expect(parent.navigate).toHaveBeenCalledWith('ProfileTab', { screen: 'ExerciseDetail', params: { exerciseId: 'x' }, initial: false });
+    expect(parent.navigate).toHaveBeenCalledWith('ProgressTab', { screen: 'ExerciseDetail', params: { exerciseId: 'x' }, initial: false });
   });
 
   test('a tab root jump and a Community jump are unchanged', () => {
@@ -119,7 +119,21 @@ describe('navigateCrossTab goes through the shell table', () => {
     expect(parent.navigate).toHaveBeenCalledWith('CommunityTab', { screen: 'Community', initial: false });
   });
 
-  describe('flag on', () => {
+  describe('flag off (the old path, mocked explicitly: the flag ships on)', () => {
+    beforeEach(() => { jest.resetModules(); });
+    afterEach(() => { jest.dontMock('../../lib/redesign'); jest.resetModules(); });
+
+    test('a Coach jump to a Progress screen still goes to Coach', () => {
+      jest.doMock('../../lib/redesign', () => ({ REDESIGN_ENABLED: false }));
+      // eslint-disable-next-line global-require
+      const { navigateCrossTab: off } = require('../navigateCrossTab');
+      const { parent, navigation } = make();
+      off(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: 'x' });
+      expect(parent.navigate).toHaveBeenCalledWith('ProfileTab', { screen: 'ExerciseDetail', params: { exerciseId: 'x' }, initial: false });
+    });
+  });
+
+  describe('flag on (mocked explicitly, so this pins the clearing of a retained stack)', () => {
     beforeEach(() => { jest.resetModules(); });
     afterEach(() => { jest.dontMock('../../lib/redesign'); jest.resetModules(); });
 

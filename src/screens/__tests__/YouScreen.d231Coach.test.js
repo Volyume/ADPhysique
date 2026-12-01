@@ -1,11 +1,13 @@
 /**
  * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
- * DECISIONS-2026-07-09.md): the redesign supersedes D231's layout where they
- * differ, behind the one redesign flag (src/lib/redesign.js, which ships off).
- * With the flag on Coach gains a Community row (Community leaves the tab bar)
- * and, in Step 6, drops the Progress rows. Every assertion below is the live
- * (flag off) Coach, unchanged: the mounted tests run with the flag off, and
- * the one D232 test pins that the row is wholly behind the flag.
+ * DECISIONS-2026-07-09.md) and RE-PINNED for LOC-852 (the redesign ships ON in
+ * 4.0.0, src/lib/redesign.js): the mounted tests now run the live Coach with
+ * the flag on, the approved look. Coach gains a Community row (Community leaves
+ * the tab bar), has no header gear (Settings is the "Your profile" row), holds
+ * ONE "Progress" link row instead of the Progress rows (which live on the
+ * Progress tab), and the decision card is a plain row. The check-in states, the
+ * neutral variants under calm mode, an open ED flag and a positive SCOFF score,
+ * and the failed-read retry card are the same behaviour as before.
  *
  * YouScreen (the Coach tab) - D231 app layout rework, batch 4: the mounted suite.
  *
@@ -426,23 +428,41 @@ async function arrange({
   patch(database, 'getOpenEdPatternFlag', async () => edFlag);
 }
 
-const THIS_WEEK_CARD = /^Weekly check-in\. |^Open this week's coaching decision$/;
+// Flag on, the one check-in row: "Weekly check-in. <state>" until this week's
+// decision exists, then the row is labelled with the decision title alone.
+const THIS_WEEK_CARD = /^Weekly check-in\. |^This week's decision \u00B7 See why$/;
 const cardText = (tree) => byLabel(tree, THIS_WEEK_CARD)[0]?.props.accessibilityLabel;
 
 // ─── 1. The order, and what left ──────────────────────────────────────────
 describe('Coach: top to bottom', () => {
-  test('This week, Your progress, Looking back, Your coaching setup, Safety checks, in that order', async () => {
-    await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], trainingGoal: Object.keys(GOAL_LABELS)[0], daysPerWeek: 4 } });
+  // Flag on: the status block, the check-in row, Your week, ONE Progress link
+  // row (the Progress tab holds Training, Body, Progress photos, Recovery,
+  // Consistency and Recaps, so Coach repeats none of them), Your coaching
+  // setup, Safety checks, then Community and profile.
+  test('Coaching review, Weekly check-in, Your week, Progress, Your coaching setup, Safety checks, Community and profile, in that order', async () => {
+    await arrange({
+      history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)],
+      profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], trainingGoal: Object.keys(GOAL_LABELS)[0], daysPerWeek: 4 },
+    });
     const { tree } = await mountCoach();
     const text = flattenText(tree);
     const order = [
-      'This week', 'Your week', 'Your progress', 'Training', 'Body', 'Progress photos', 'Recovery',
-      'Looking back', 'Consistency', 'Recaps', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
-      'Safety checks', 'Goal lock', 'Wellbeing check',
+      'Coaching review', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week',
+      'Progress', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
+      'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and profile', 'Community', 'Your profile',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
     const positions = order.map(([, at]) => at);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // The Progress tab's rows are not repeated on Coach, and the old section
+    // labels are gone.
+    for (const gone of [
+      'This week', 'Your progress', 'Looking back', 'Progress photos', 'Recovery', 'Consistency', 'Recaps',
+    ]) {
+      expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
+    }
+    expect(byLabel(tree, /^Progress\. /)).toHaveLength(1);
+    expect(byLabel(tree, /^Training\b|^Body\b/)).toHaveLength(0);
   });
 
   // RE-POINTED (LOC-847 combine of Steps 3 and 8): Step 3's interim marked block
@@ -457,12 +477,12 @@ describe('Coach: top to bottom', () => {
     const gateAt = full.lastIndexOf('{t.redesign ? (', rowAt);
     expect(gateAt).toBeGreaterThan(-1);
     expect(full.slice(gateAt, rowAt)).not.toContain(') : null}');
-    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(false);
+    expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(true);
   });
 
-  test('what left: the subtitle, the profile card, the decision card, the three week rows, Your body, Community, Coaching reminders', async () => {
+  test('what left: the subtitle, the profile card, the decision card, the three week rows, Your body, Coaching reminders (Community is back, in its own group)', async () => {
     await arrange({ history: [output(THIS_WEEK)], checkins: [checkin(THIS_WEEK)] });
-    const { tree } = await mountCoach();
+    const { tree, nav } = await mountCoach();
     const text = flattenText(tree);
     for (const gone of [
       'Weekly coaching based on what you log.',
@@ -473,7 +493,6 @@ describe('Coach: top to bottom', () => {
       'Your latest coaching decision, kept here to look back on.',
       'Your body',
       'Injuries & limitations',
-      'Community',
       'Connect with other lifters',
       'Coaching reminders',
       'Update goal and phase',
@@ -481,13 +500,20 @@ describe('Coach: top to bottom', () => {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
     expect(byLabel(tree, /^Open athlete profile/)).toHaveLength(0);
+    // D232: Community left the tab bar, so Coach carries its one row (review item 27:
+    // in the "Community and profile" group, not under Safety checks), and it opens it.
+    expect(text).toContain('Community and profile');
+    expect(byLabel(tree, 'Community')).toHaveLength(1);
+    press(tree, 'Community');
+    expect(nav.navigate).toHaveBeenCalledWith('CommunityTab', { screen: 'Community', initial: false });
   });
 
-  test('the header is "Coach" with the settings button and nothing else', async () => {
+  test('the header is "Coach" with no gear; Settings is the "Your profile" row (Account, settings and privacy)', async () => {
     await arrange();
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, 'Settings')).toHaveLength(1);
-    press(tree, 'Settings');
+    expect(byLabel(tree, 'Settings')).toHaveLength(0);
+    expect(byLabel(tree, 'Your profile. Account, settings and privacy')).toHaveLength(1);
+    press(tree, 'Your profile. Account, settings and privacy');
     expect(nav.navigate).toHaveBeenCalledWith('Settings');
   });
 
@@ -498,8 +524,9 @@ describe('Coach: top to bottom', () => {
     expect(text).not.toContain('Your coaching setup');
     expect(text).not.toContain('Goal and phase');
     expect(text).toContain('Set up coaching');
-    // The rest of the screen stays available.
-    expect(text).toContain('This week');
+    // The rest of the screen stays available (flag on: the check-in is the
+    // "Weekly check-in" row, there is no "This week" label).
+    expect(text).toContain('Weekly check-in');
     expect(text).toContain('Safety checks');
   });
 
@@ -580,7 +607,7 @@ describe('Coach: the This week card changes through the week', () => {
   test('state 3, this week\'s decision exists: "This week\'s decision · See why", opening CoachOutput for that week', async () => {
     await arrange({ history: [output(THIS_WEEK)], checkins: [checkin(THIS_WEEK)] });
     const { tree, nav } = await mountCoach();
-    expect(cardText(tree)).toBe("Open this week's coaching decision");
+    expect(cardText(tree)).toBe("This week's decision \u00B7 See why");
     expect(flattenText(tree)).toContain("This week's decision · See why");
     expect(flattenText(tree)).not.toContain('Check-in is open');
     expect(flattenText(tree)).not.toMatch(/First check-in/);
@@ -737,12 +764,19 @@ describe('Coach: a failed read is visible and retryable, never a quiet "no decis
 describe('Coach: arriving with focusWeightTrend', () => {
   const wait = (ms) => TestRenderer.act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
-  test('the param is cleared once Your progress has had time to lay out, so a normal re-focus does not scroll again', async () => {
+  // Flag on, the Body row lives on the Progress tab: the Today weigh-in trend
+  // door is routed there (shellRouting.resolveTabTarget), so Coach has nothing
+  // to scroll to and never clears the param. The flag-off hand-off (Coach scrolls
+  // to its own Body row and clears the param) is pinned by the source guard below.
+  test('the weigh-in trend door lands on the Progress tab with its param; Coach itself has no Body row to scroll to', async () => {
+    const { resolveTabTarget, PROGRESS_ROOT } = require('../../navigation/shellRouting');
+    expect(resolveTabTarget({ tab: 'ProfileTab', screen: 'You', params: { focusWeightTrend: true } }))
+      .toEqual({ tab: 'ProgressTab', screen: PROGRESS_ROOT, params: { focusWeightTrend: true } });
     await arrange();
-    const { nav } = await mountCoach({ route: { params: { focusWeightTrend: true } } });
-    expect(nav.setParams).not.toHaveBeenCalled();
+    const { tree, nav } = await mountCoach({ route: { params: { focusWeightTrend: true } } });
     await wait(500);
-    expect(nav.setParams).toHaveBeenCalledWith({ focusWeightTrend: undefined });
+    expect(flattenText(tree)).not.toContain('Body');
+    expect(nav.setParams).not.toHaveBeenCalled();
   });
 
   test('without the param nothing is cleared', async () => {

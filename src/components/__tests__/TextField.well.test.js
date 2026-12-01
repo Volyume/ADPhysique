@@ -10,7 +10,12 @@ import TextInput from '../TextInput';
 
 import TextField from '../TextField';
 import ComposerInput from '../community/ComposerInput';
-import { colors, radius } from '../../styles/theme';
+import { resolveTheme, radius } from '../../styles/theme';
+
+// Redesign flag on (4.0.0): one light palette, read from the live theme (the
+// static `colors` singleton is the retired dark palette). The exact new-look
+// values are also pinned below: white field, ink focus ring, #E7E8E9 edge.
+const colors = resolveTheme({ theme: 'dark' }).colors;
 
 function render(el) {
   let tree;
@@ -24,6 +29,7 @@ describe('the well', () => {
     const tree = render(<TextField well value="" onChangeText={() => {}} accessibilityLabel="x" />);
     const style = flat(tree.root.findByType(TextInput).parent.props.style);
     expect(style.backgroundColor).toBe(colors.background);
+    expect(style.backgroundColor).toBe('#FFFFFF');
     expect(style.borderColor).toBe(colors.borderSubtle);
     expect(style.borderWidth).toBe(1);
     expect(style.borderRadius).toBe(radius.md);
@@ -35,6 +41,7 @@ describe('the well', () => {
     act(() => { tree.root.findByType(TextInput).props.onFocus({}); });
     const style = flat(tree.root.findByType(TextInput).parent.props.style);
     expect(style.borderColor).toBe(colors.primary);
+    expect(style.borderColor).toBe('#191B1E');
     expect(style.borderWidth).toBe(1);
   });
 
@@ -42,6 +49,7 @@ describe('the well', () => {
     const tree = render(<TextField value="" onChangeText={() => {}} accessibilityLabel="x" />);
     const style = flat(tree.root.findByType(TextInput).parent.props.style);
     expect(style.backgroundColor).toBe(colors.surface2);
+    expect(style.backgroundColor).toBe('#E7E8E9');
     expect(style.borderWidth).toBe(1.5);
     expect(style.minHeight).toBe(50);
   });

@@ -180,8 +180,9 @@ describe('the amount is the house Stepper, clamped to BUMP_STEP and stepMax', ()
   test('the preview follows the stepper (the plan is recomputed from the clamped value)', () => {
     const { tree } = mount();
     press(tree, 'More'); // 200: Friday 2600
-    // R15 number grammar (food Diary audit 2026-10-16, item 12): grouped.
-    expect(joined(tree)).toMatch(/Fri: 2,600 kcal/);
+    // R15 number grammar (food Diary audit 2026-10-16, item 12): grouped, and
+    // with the redesign on the figure and its unit are joined by U+00A0.
+    expect(joined(tree)).toMatch(/Fri: 2,600\u00a0kcal/);
   });
 });
 

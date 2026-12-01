@@ -257,7 +257,7 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     const tree = await render(rollups);
     await tapWindow(tree, 30);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('2100');       // honest mean of the two LOGGED days
+    expect(text).toContain('2,100');      // honest mean of the two LOGGED days
     expect(text).not.toContain('1400');   // NOT the calendar mean (incl. 5 zero days)
   });
 
@@ -279,14 +279,14 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     await act(async () => { oldLoad.resolve(lastN(7).map((d) => rollup(d, true, 1111))); });
     await flush();
     let text = flattenText(tree.toJSON());
-    expect(text).not.toContain('1111');
+    expect(text).not.toContain('1,111');
 
     await act(async () => { newLoad.resolve(lastN(30).map((d) => rollup(d, true, 2222))); });
     await flush();
     text = flattenText(tree.toJSON());
     expect(text).toContain('Last 30 days');
-    expect(text).toContain('2222');
-    expect(text).not.toContain('1111');
+    expect(text).toContain('2,222');
+    expect(text).not.toContain('1,111');
   });
 });
 
@@ -363,19 +363,22 @@ describe('FoodInsightsScreen - quiet valence under the safety state (D228 item 2
     expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes(', on target'))).toHaveLength(0);
     // The totals and averages stay.
     expect(text).toContain('This week');
-    expect(text).toMatch(/2,?400 kcal\/day/);
+    expect(text).toMatch(/2,400\u00a0kcal\/day/);
     expect(text).toContain('Average over 7 days logged this week.');
     expect(text).toContain('Calories');
     expect(barRowCount(tree)).toBe(7);
-    expect(text).toContain('Target: 2400 kcal.'); // the target line stays
-    expect(text).toContain('Faint line is your 2,400 kcal target.');
+    expect(text).toContain('Target: 2400\u00a0kcal.'); // the target line stays
+    expect(text).toContain('Faint line is your 2,400\u00a0kcal target.');
     expect(text).toContain('Averages');
     expect(text).toContain('You have logged 7 of the last 7 days.'); // what the diary covers is a fact about the diary
-    // The bars are drawn plain: one colour, and not the one an on-target bar wears.
-    const quiet = barFillColours(tree);
-    expect(quiet).toHaveLength(1);
+    // The bars are drawn plain: one colour, and not judged. In the redesign the
+    // judgement is the words "on target" in a bar's figure (every bar wears the
+    // one amber marker), so the quiet bars carry none, where the normal state does.
+    const onTargetCells = (t) => t.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'bar-value-cell' && /on target$/.test(flattenText(n)));
+    expect(barFillColours(tree)).toHaveLength(1);
+    expect(onTargetCells(tree)).toHaveLength(0);
     mockSafety.current = STATES.normal;
-    expect(quiet[0]).not.toBe(barFillColours(await render(fortnight()))[0]);
+    expect(onTargetCells(await render(fortnight())).length).toBeGreaterThan(0);
   });
 
   test('the protein chart stays (grams over time), without its hit count, under the quiet state', async () => {
@@ -473,7 +476,9 @@ describe('FoodInsightsScreen - house chrome (D230 4.8)', () => {
 
   test('"on target" is visible text beside the green bar, not only colour and speech', async () => {
     const tree = await render(lastN(7).map((d) => rollup(d, true)));
-    const cues = tree.root.findAll((n) => typeof n.type === 'string' && n.children?.length === 1 && n.children[0] === 'on target');
+    // Redesign: the words sit inside each bar's figure text ("2,400 · on target"),
+    // in the bar's value cell, rather than as a separate node.
+    const cues = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'bar-value-cell' && /(^|\s)on target$/.test(flattenText(n)));
     expect(cues.length).toBe(7);
   });
 });

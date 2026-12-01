@@ -47,10 +47,10 @@ describe('the year-of-lifts notification copy follows the tab move (applied in S
   const SHIPPED = 'What a year. Your wrap-up is ready, swipe through it on the Coach tab.';
   const REDESIGN = 'What a year. Your wrap-up is ready, swipe through it on the Progress tab.';
 
-  test('the shipped wording is unchanged, and the redesign wording names the Progress tab', () => {
+  test('the shipped wording is unchanged, and the redesign wording names the Progress tab (the default follows the flag, on in 4.0.0)', () => {
     expect(yearOfLiftsBody(false)).toBe(SHIPPED);
     expect(yearOfLiftsBody(true)).toBe(REDESIGN);
-    expect(yearOfLiftsBody()).toBe(SHIPPED); // the flag ships off
+    expect(yearOfLiftsBody()).toBe(REDESIGN); // the flag is on in 4.0.0: the default is the Progress wording
   });
 
   test('the scheduler takes the body from that one module, with no second copy of the words', () => {

@@ -23,7 +23,11 @@ import path from 'path';
 import { create, act } from 'react-test-renderer';
 import { Keyboard } from 'react-native';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { colors } from '../../../../styles/theme';
+import { resolveTheme } from '../../../../styles/theme';
+
+// Flag on (4.0.0): the sheet reads the LIVE theme (the one light palette), not
+// the static dark-palette `colors` singleton.
+const colors = resolveTheme({}).colors;
 
 const mockState = { accessibility: { reduceMotion: true } };
 jest.mock('../../../../store/useAppStore', () => {
@@ -84,7 +88,10 @@ describe('SetRowSheet, rendering', () => {
 
   test('the title is a header at the title role', () => {
     const tree = render();
-    const title = hosts(tree, 'Text').find((n) => hostText(n) === 'Set 3 · 70 kg × 8');
+    // Flag on: Text shaping puts a no-break space (U+00A0) between a figure and
+    // its unit, so the title reads "Set 3 · 70\u00A0kg × 8".
+    const title = hosts(tree, 'Text').find((n) => hostText(n) === 'Set 3 · 70\u00A0kg × 8');
+    expect(title).toBeTruthy();
     expect(title.props.accessibilityRole).toBe('header');
     expect(flat(title.props.style).color).toBe(colors.textPrimary);
     expect(render({ title: 'Next set' }).root.findAll((n) => n.type === 'Text' && hostText(n) === 'Next set')).toHaveLength(1);

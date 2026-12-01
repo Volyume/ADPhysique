@@ -24,8 +24,13 @@ jest.mock('react-native-svg', () => {
 });
 
 const Sparkline = require('../Sparkline').default;
-const { colors } = require('../../styles/theme');
+const { resolveTheme } = require('../../styles/theme');
 const { plotPoints, paddedDomain } = require('../../lib/chartGeometry');
+
+// Flag on: Sparkline reads the LIVE theme gold (t.colors.gold, the light
+// value), not the static dark export, so the expected marker colour comes from
+// the same live resolver.
+const GOLD = resolveTheme({}).colors.gold;
 
 const DATA = [10, 12, 9, 14, 11, 13];
 const WIDTH = 84;
@@ -38,11 +43,11 @@ function expectedPoints(values = DATA) {
 }
 
 function goldDots(tree) {
-  return tree.root.findAllByType('Circle').filter((c) => c.props.fill === colors.gold);
+  return tree.root.findAllByType('Circle').filter((c) => c.props.fill === GOLD);
 }
 function goldRings(tree) {
   return tree.root.findAllByType('Circle').filter(
-    (c) => c.props.stroke === colors.gold && c.props.fill === 'none',
+    (c) => c.props.stroke === GOLD && c.props.fill === 'none',
   );
 }
 

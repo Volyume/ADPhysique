@@ -13,6 +13,13 @@
  * SettingsAccountScreen) and one screen with its own colour-bearing local
  * styles (SettingsDietaryScreen), which are the two shapes every other
  * converted screen in this batch repeats.
+ *
+ * RE-PINNED for the redesign (LOC-852, owner ruling D1): with the flag on the
+ * app resolves ONE light palette, and the saved theme choice (dark, light,
+ * match phone) is kept in the store but not read. So the old "dark flips to
+ * light" pins are now "flag on: one light palette, theme choice does not
+ * change colours": the same mounted instance re-renders on a store write and
+ * still reads the same live token for either choice.
  */
 import { create, act } from 'react-test-renderer';
 import { Text, StyleSheet } from 'react-native';
@@ -55,8 +62,16 @@ function flat(node) {
   return StyleSheet.flatten(node.props.style);
 }
 
-describe('CP-10 stage 3 (Settings family): useSettingsStyles() flips live, no remount', () => {
-  test('useSettingsStyles() itself derives fresh colours from the live theme', () => {
+describe('CP-10 stage 3 (Settings family): useSettingsStyles() reads the live theme, one light palette, no remount', () => {
+  const lightColors = theme.resolveTheme({ theme: 'light' }).colors;
+
+  test('flag on: the saved theme choice does not change what resolveTheme gives', () => {
+    expect(theme.resolveTheme({ theme: 'dark' }).colors).toEqual(lightColors);
+    expect(theme.resolveTheme({ theme: 'system' }).colors).toEqual(lightColors);
+    expect(theme.resolveTheme({ theme: 'dark' }).resolvedTheme).toBe('light');
+  });
+
+  test('useSettingsStyles() itself derives its colours from the live theme, and a theme choice does not change them', () => {
     setTheme('dark');
     let captured;
     function Probe() {
@@ -66,60 +81,65 @@ describe('CP-10 stage 3 (Settings family): useSettingsStyles() flips live, no re
     let tree;
     act(() => { tree = create(<Probe />); });
     expect(captured.section.backgroundColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.surface);
-    const darkBg = captured.section.backgroundColor;
+    const darkChoiceBg = captured.section.backgroundColor;
 
-    // Flip the SAME store, without unmounting/re-requiring anything -- the
-    // still-mounted Probe re-renders and `captured` is overwritten in place,
-    // same "restart-free" contract as Card.test.js / cp10Stage1LiveTheme.
+    // Write the SAME store, without unmounting/re-requiring anything: the
+    // still-mounted Probe re-renders (restart-free contract) and, with one
+    // light palette, reads the same colour.
     setTheme('light');
-    expect(captured.section.backgroundColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.surface);
-    expect(captured.section.backgroundColor).not.toBe(darkBg);
+    expect(captured.section.backgroundColor).toBe(lightColors.surface);
+    expect(captured.section.backgroundColor).toBe(darkChoiceBg);
     act(() => { tree.unmount(); });
   });
 
-  test('SettingsPage: page background flips light<->dark on the same mounted instance', () => {
+  test('SettingsPage: page background is the one light background whichever theme is chosen, on the same mounted instance', () => {
     setTheme('dark');
     let tree;
     act(() => { tree = create(<SettingsPage title="Test"><Text>body</Text></SettingsPage>); });
     const safeArea = tree.root.findAll(
       (n) => Array.isArray(n.props.edges) && n.props.edges.includes('top') && n.props.style,
     )[0];
-    const darkBg = flat(safeArea).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
+    const darkChoiceBg = flat(safeArea).backgroundColor;
+    expect(darkChoiceBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.background);
 
     setTheme('light');
-    const lightBg = flat(safeArea).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
-    expect(lightBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.background);
+    const lightChoiceBg = flat(safeArea).backgroundColor;
+    expect(lightChoiceBg).toBe(darkChoiceBg);
+    expect(lightChoiceBg).toBe(lightColors.background);
     act(() => { tree.unmount(); });
   });
 
-  test('SettingsAccountScreen: reads settingsStyles.section directly (bypassing SettingRow) and still flips live', () => {
+  test('SettingsAccountScreen: reads settingsStyles.section directly (bypassing SettingRow); one light surface whichever theme is chosen', () => {
     setTheme('dark');
     useAppStore.setState({ user: { id: 'u1', email: 'a@b.com' }, tier: 'free' });
     let tree;
     act(() => { tree = create(<SettingsAccountScreen navigation={{ navigate: jest.fn() }} />); });
+    // Flag on, the section is the redesign's panel (redesignTokens.round.panel),
+    // no longer radius.lg.
+    const panelRadius = theme.redesignTokens.round.panel;
     const sections = tree.root.findAll(
       (n) => typeof n.type !== 'string' && n.props.style && Array.isArray(n.props.style)
-        && StyleSheet.flatten(n.props.style).borderRadius === theme.radius.lg,
+        && StyleSheet.flatten(n.props.style).borderRadius === panelRadius,
     );
     // Fall back to any host View carrying the section's borderRadius if the
     // composite-node search above finds nothing (react-test-renderer host
     // nodes use string types).
     const hostSections = tree.root.findAll(
-      (n) => n.props.style && StyleSheet.flatten(n.props.style).borderRadius === theme.radius.lg,
+      (n) => n.props.style && StyleSheet.flatten(n.props.style).borderRadius === panelRadius,
     );
     const target = sections.length ? sections[0] : hostSections[0];
-    const darkBg = flat(target).backgroundColor;
-    expect(darkBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.surface);
+    expect(target).toBeDefined();
+    const darkChoiceBg = flat(target).backgroundColor;
+    expect(darkChoiceBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.surface);
 
     setTheme('light');
-    const lightBg = flat(target).backgroundColor;
-    expect(lightBg).not.toBe(darkBg);
+    const lightChoiceBg = flat(target).backgroundColor;
+    expect(lightChoiceBg).toBe(darkChoiceBg);
+    expect(lightChoiceBg).toBe(lightColors.surface);
     act(() => { tree.unmount(); });
   });
 
-  test('SettingsDietaryScreen: its own liveText (Ionicons colour) flips live', () => {
+  test('SettingsDietaryScreen: its own liveText (Ionicons colour) is the one light primary whichever theme is chosen', () => {
     setTheme('dark');
     useAppStore.setState({
       userProfile: { dietPreference: 'omnivore', mealPlanExcludeTags: [], mealPlanExcludeFoods: [] },
@@ -130,13 +150,13 @@ describe('CP-10 stage 3 (Settings family): useSettingsStyles() flips live, no re
     let tree;
     act(() => { tree = create(<SettingsDietaryScreen />); });
     const icon = tree.root.findByProps({ name: 'nutrition-outline' });
-    const darkColor = icon.props.color;
-    expect(darkColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.primary);
+    const darkChoiceColor = icon.props.color;
+    expect(darkChoiceColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.primary);
 
     setTheme('light');
-    const lightColor = tree.root.findByProps({ name: 'nutrition-outline' }).props.color;
-    expect(lightColor).not.toBe(darkColor);
-    expect(lightColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.primary);
+    const lightChoiceColor = tree.root.findByProps({ name: 'nutrition-outline' }).props.color;
+    expect(lightChoiceColor).toBe(darkChoiceColor);
+    expect(lightChoiceColor).toBe(lightColors.primary);
     act(() => { tree.unmount(); });
   });
 });

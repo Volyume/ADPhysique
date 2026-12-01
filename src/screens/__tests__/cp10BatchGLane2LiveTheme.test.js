@@ -1,10 +1,17 @@
 /**
  * CP-10 batch G, lane 2 (docs/ux-world-class-audit-2026-07-09/
  * CP-10-restart-free-theming-plan.md; docs/TASKBOARD.md "ACTIVE - CP-10
- * theming batch G"): pins the "restart-free -- flips live on the SAME
- * mounted instance, no remount" contract for the lane's 20 converted
- * screens, following the exact pattern of cp10Stage3SettingsLiveTheme.
+ * theming batch G"): pins the "restart-free -- the screen follows the live
+ * theme on the SAME mounted instance, no remount" contract for the lane's 20
+ * converted screens, following the exact pattern of cp10Stage3SettingsLiveTheme.
  * test.js and cp10Stage3WorkoutShellsLiveTheme.test.js.
+ *
+ * RE-PINNED for LOC-852 (the redesign flag ships ON in 4.0.0, owner ruling
+ * D1): flag on resolves ONE light palette, so the dark -> light flip no longer
+ * changes any colour. The contract is now: the screen's safe-area background is
+ * the live resolved background (the one light palette), is the same whether
+ * the person chose dark or light, and a theme flip on the mounted instance
+ * leaves it there without a remount or a crash.
  *
  * Not exhaustive over all 20 screens (that would duplicate near-identical
  * assertions twenty times); this mounts a representative subset of the
@@ -204,6 +211,8 @@ function bg(node) {
 
 const DARK_BG = theme.resolveTheme({ theme: 'dark' }).colors.background;
 const LIGHT_BG = theme.resolveTheme({ theme: 'light' }).colors.background;
+// Flag on: one light palette, so the two choices resolve the same background.
+const ONE_LIGHT_BG = theme.resolveTheme({ redesign: true }).colors.background;
 
 const PRO_STATE = {
   user: { id: 'u-pro', email: 't@e.com', isLocal: false },
@@ -219,32 +228,35 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   const tree = await mount(Screen, props);
   const darkBg = bg(findSafe(tree));
   expect(darkBg).toBe(DARK_BG);
+  expect(darkBg).toBe(ONE_LIGHT_BG);
 
-  // Flip the SAME store with the tree still mounted -- restart-free.
+  // Flip the SAME store with the tree still mounted -- restart-free. Flag on,
+  // the theme choice does not change colours: the one light palette stays.
   setTheme('light');
   const lightBg = bg(findSafe(tree));
-  expect(lightBg).not.toBe(darkBg);
+  expect(lightBg).toBe(darkBg);
   expect(lightBg).toBe(LIGHT_BG);
+  expect(lightBg).toBe(ONE_LIGHT_BG);
   await act(async () => { tree.unmount(); });
 }
 
-describe('CP-10 batch G lane 2: screen chrome flips live, no remount', () => {
-  test('WelcomeScreen: safe-area background flips dark -> light on the same instance', async () => {
+describe('CP-10 batch G lane 2: screen chrome follows the live theme, no remount (flag on: one light palette)', () => {
+  test('WelcomeScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../WelcomeScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('PlanUpdateScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('PlanUpdateScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../PlanUpdateScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('ImportScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('ImportScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../ImportScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 
-  test('GoalChangeSummaryScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('GoalChangeSummaryScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../GoalChangeSummaryScreen').default;
     await expectSafeAreaFlips(Screen, {
       route: {
@@ -257,7 +269,7 @@ describe('CP-10 batch G lane 2: screen chrome flips live, no remount', () => {
     });
   });
 
-  test('MesocycleBuilderScreen: safe-area background flips dark -> light on the same instance', async () => {
+  test('MesocycleBuilderScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../MesocycleBuilderScreen').default;
     await expectSafeAreaFlips(Screen);
   });

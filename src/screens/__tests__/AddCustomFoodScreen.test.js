@@ -560,7 +560,8 @@ describe('AddCustomFoodScreen edit mode (D138 item 6)', () => {
 // colour, with the spoken label "hard to read"; a field that was read clearly
 // carries no dot.
 describe('AddCustomFoodScreen hard-to-read dot (D230 R15)', () => {
-  const { colors } = require('../../styles/theme');
+  // Flag on: the live (one light) palette, not the frozen static dark export.
+  const colors = require('../../styles/theme').resolveTheme({}).colors;
 
   function scanRoute(confidence) {
     return {
@@ -637,7 +638,8 @@ describe('AddCustomFoodScreen hard-to-read dot (D230 R15)', () => {
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={{ params: {} }} />); });
     await flush();
     const text = allText(tree);
-    expect(text).toContain('Per 100 g');
+    // Flag on: the figure and its unit are joined by U+00A0.
+    expect(text).toContain('Per 100\u00a0g');
     expect(text).toContain('Quantity eaten');
     expect(text).not.toContain('PER 100G');
     expect(text).not.toContain('QUANTITY EATEN');

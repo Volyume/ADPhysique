@@ -127,7 +127,10 @@ async function renderScreen({ open = true } = {}) {
     await act(async () => { row.props.onPress(); });
     await flush();
   }
-  return { tree, text: flattenText(tree.toJSON()) };
+  // Flag on, the shared Text draws a no-break space between a figure and its
+  // unit ("10\u00a0sets a week"); these tests pin the plan's facts and wording,
+  // so the no-break space is read as a plain space.
+  return { tree, text: flattenText(tree.toJSON()).replace(/\u00a0/g, ' ') };
 }
 
 describe('the plan reveal explains a plan with facts', () => {

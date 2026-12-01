@@ -405,7 +405,7 @@ describe('item 10: an empty day keeps its one-tap chips for history in the old m
       slot === 'breakfast' ? [{ food_ref: 'global:oats', last_quantity_g: 60, log_count: 9 }] : [],
     ));
     const tree = await mountDiary({ [TODAY]: [], [YESTERDAY]: [oats({ id: 'y1', entry_date: YESTERDAY, meal_slot: 'breakfast' })] });
-    expect(textOf(tree)).toContain('Porridge oats · 60 g');
+    expect(textOf(tree)).toContain('Porridge oats · 60\u00a0g'); // the shipped look joins figure and unit with U+00A0
     expect(pressable(tree, (l) => l === 'Log Porridge oats, 60 grams').length).toBeGreaterThan(0);
     const copy = pressable(tree, (l) => l.startsWith("Yesterday's Meal 1, copy 1 entry into Meal 1"))[0];
     expect(copy).toBeTruthy();
@@ -468,6 +468,11 @@ describe('item 12: a day named by its date shows it once', () => {
     expect(btn.props.accessibilityLabel).toBe(`${shown[0]}. Jump to a date`);
     const y = await mountDiary({}, { date: YESTERDAY });
     expect(textOf(y)).toContain('Yesterday');
-    expect(collectText(y.toJSON()).filter((t) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(t))).toHaveLength(1);
+    // The new look (item 21) draws "Yesterday" and its date as ONE row of text,
+    // "Yesterday, Mon 30 Nov", so the date is still shown exactly once.
+    const dated = collectText(y.toJSON()).filter((t) => /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(t));
+    expect(dated).toHaveLength(1);
+    expect(dated[0]).toMatch(/^Yesterday, (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
+    expect(pressable(y, (l) => l.endsWith('Jump to a date'))[0].props.accessibilityLabel).toBe(`${dated[0]}. Jump to a date`);
   });
 });

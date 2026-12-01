@@ -12,9 +12,14 @@
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { colors, iconSize, spacing } from '../../../../styles/theme';
+import { resolveTheme, iconSize, spacing } from '../../../../styles/theme';
 import { touchTarget } from '../../../../styles/layout';
 import SessionToolbar from '../SessionToolbar';
+
+// LOC-852: the toolbar reads the LIVE palette, which with the redesign on is
+// the one light palette (ink and charcoal; amber is a marker, never an action
+// colour), not the boot-frozen static `colors`.
+const colors = resolveTheme({}).colors;
 
 function render(props) {
   let tree;
@@ -69,7 +74,7 @@ describe('SessionToolbar', () => {
     expect(bar.minHeight).toBe(56);
     expect(bar.paddingHorizontal).toBe(spacing.xs);
     expect(bar.paddingHorizontal).toBe(4);
-    // Founder, 2026-10-09: a 2 dp amber line, the rest strip's drain line.
+    // Founder, 2026-10-09: a 2 dp line, the rest strip's drain line (charcoal ink on the new look, not amber).
     expect(bar.borderBottomWidth).toBe(2);
     expect(bar.borderBottomColor).toBe(colors.primaryFill);
     expect(bar.backgroundColor).toBeUndefined();
@@ -114,12 +119,15 @@ describe('SessionToolbar', () => {
     });
   });
 
-  test('inks: text ink on Cancel, Rest, Notes and History; amber on Finish alone', () => {
+  test('inks: text ink on Cancel, Rest, Notes and History; Finish takes the primary ink, which on the new look is the same ink (no amber)', () => {
     const tree = render({ onHistory: jest.fn() });
     [CLOSE, REST, NOTES, HISTORY].forEach((id) => {
       expect(glyphs(byId(tree, id))[0].props.color).toBe(colors.textPrimary);
     });
     expect(glyphs(byId(tree, FINISH))[0].props.color).toBe(colors.primary);
+    // Amber is a marker only on the new look: neither the line nor Finish is amber.
+    expect(colors.primary).toBe(colors.textPrimary);
+    expect(colors.primaryFill).toBe(colors.textPrimary);
   });
 
   test('no text anywhere in the bar: no captions, no Rest, Notes, History or Finish word', () => {

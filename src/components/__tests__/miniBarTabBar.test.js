@@ -49,7 +49,9 @@ function setStore(overrides = {}) {
   useAppStore.mockImplementation((sel) => sel(state));
 }
 
-const texts = (tree) => JSON.stringify(tree.toJSON() ?? '');
+// Flag on, the shared Text draws a no-break space between a figure and its
+// unit ("3\u00a0sets done"); these tests pin the words, so read it as a space.
+const texts = (tree) => JSON.stringify(tree.toJSON() ?? '').replace(/\u00a0/g, ' ');
 
 function pressables(tree) {
   return tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function');
@@ -205,7 +207,18 @@ describe('VolyumeTabBar', () => {
     // The badge is a plain RN View; TabIcon's own wrapper is Animated.View (a
     // distinct host type in the reanimated mock), so counting 'View' nodes
     // inside a tab isolates the badge without depending on style values.
+    // Flag on, the FOCUSED tab (index 0 here) also carries the amber marker
+    // View (VolyumeTabBar.js), so it is one View above an unfocused plain tab.
     const viewCount = (node) => node.findAll((n) => n.type === 'View').length;
+
+    // An unfocused tab with no badge: the baseline the badge adds exactly one View to.
+    const plainTabViewCount = () => {
+      setStore({ activeWorkout: null, hasUnseenCoachChange: false });
+      const plain = create(
+        <VolyumeTabBar state={{ index: 0, routes: routesWithProfile }} descriptors={descriptorsWithProfile} navigation={makeNav()} />
+      );
+      return viewCount(tabNodes(plain)[1]);
+    };
 
     test('shows the badge and appends the a11y hint when a coach change is unseen', () => {
       setStore({ activeWorkout: null, hasUnseenCoachChange: true });
@@ -214,7 +227,9 @@ describe('VolyumeTabBar', () => {
       );
       const tabs = tabNodes(tree);
       expect(tabs[1].props.accessibilityLabel).toBe('Coach, new coaching update');
-      expect(viewCount(tabs[1])).toBe(viewCount(tabs[0]) + 1);
+      // tabs[0] = focused (marker View), tabs[1] = unfocused with the badge View.
+      expect(viewCount(tabs[1])).toBe(viewCount(tabs[0]));
+      expect(viewCount(tabs[1])).toBe(plainTabViewCount() + 1);
     });
 
     test('no badge and the plain label when there is nothing unseen', () => {
@@ -224,7 +239,9 @@ describe('VolyumeTabBar', () => {
       );
       const tabs = tabNodes(tree);
       expect(tabs[1].props.accessibilityLabel).toBe('Coach');
-      expect(viewCount(tabs[1])).toBe(viewCount(tabs[0]));
+      // Unfocused and no badge: one View fewer than the focused (marker) tab.
+      expect(viewCount(tabs[1])).toBe(viewCount(tabs[0]) - 1);
+      expect(viewCount(tabs[1])).toBe(plainTabViewCount());
     });
 
     test('the badge never rides on another tab even while the flag is set', () => {

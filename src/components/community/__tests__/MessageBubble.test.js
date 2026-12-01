@@ -88,7 +88,11 @@ describe('a plain message', () => {
 describe('links in message text', () => {
   test('an https URL renders as its own node with onPress', () => {
     const tree = render({ message: { id: 'm1', mine: false, body: 'See https://volyume.app for more' } });
-    expect(texts(tree)).toContain('https://volyume.app');
+    // Flag on (items 61 and 63): the link text carries a zero-width space after
+    // each dot so a long address can wrap; the URL itself is intact (the tap
+    // test below pins `openMessageLink('https://volyume.app')`).
+    expect(texts(tree)).toContain('https://volyume.\u200Bapp');
+    expect(texts(tree).map((t) => t.replace(/\u200B/g, ''))).toContain('https://volyume.app');
     const linkNodes = find(tree, (n) => n.props && n.props.accessibilityRole === 'link');
     expect(linkNodes).toHaveLength(1);
   });

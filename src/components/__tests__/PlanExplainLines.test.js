@@ -50,7 +50,8 @@ describe('PlanExplainLines', () => {
   test('every line renders as written', () => {
     const out = text(render(LINES).toJSON());
     expect(out).toContain('4 sessions a week, alternating upper and lower.');
-    expect(out).toContain('Weeks 1 to 5 stop about 3, 2, 2, 1 and 1 reps short of failure.');
+    // The shipped look joins a figure and its unit with a no-break space (U+00A0).
+    expect(out).toContain('Weeks 1 to 5 stop about 3, 2, 2, 1 and 1\u00a0reps short of failure.');
   });
 
   test('no source is shown until a line\'s source is tapped', () => {

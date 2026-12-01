@@ -148,7 +148,8 @@ describe('the five doors, mounted', () => {
     )[0];
     await act(async () => { card.props.onPress(); });
 
-    expect(navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile');
+    // Flag on: the gym door opens Edit profile with the gym picker already up (review item 33).
+    expect(navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile', { openGymPicker: true });
   });
 
   test('an available door opens the scored list with its mode, key and label', async () => {

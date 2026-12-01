@@ -420,7 +420,8 @@ describe('rendering', () => {
     act(() => { toggle().props.onPress(); });
     const open = texts(tree);
     expect(open).toContain(recoveryLearningCopy(ADJUSTED).body);
-    expect(open.some((x) => /^For example, quads after 6 sets: about .*, down from .*\.$/.test(x))).toBe(true);
+    // Flag on (4.0.0): Text shaping puts a no-break space between the figure and its unit.
+    expect(open.some((x) => /^For example, quads after 6\u00A0sets: about .*, down from .*\.$/.test(x))).toBe(true);
     expect(open).toContain(RECOVERY_SPEED_FOOTER);
     expect(toggle().props.accessibilityState).toEqual({ expanded: true });
     act(() => { toggle().props.onPress(); });

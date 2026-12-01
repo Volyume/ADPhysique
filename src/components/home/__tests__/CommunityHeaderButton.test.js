@@ -72,10 +72,14 @@ test('the approved CommunityEntry: a bare 24 icon, no fill, in a target of at le
 
 test('the dot is ink, not amber', () => {
   setUnseen(true);
-  const { colors } = require('../../../styles/theme');
+  // The component reads the LIVE theme (flag on: the one light palette, ink
+  // #191B1E), not the static dark-palette `colors` singleton.
+  const { resolveTheme, colors: staticColors } = require('../../../styles/theme');
+  const live = resolveTheme({}).colors;
   const tree = create(<CommunityHeaderButton navigation={makeNav().navigation} />);
   const dot = dots(tree)[0];
   const bg = flat(dot.props.style).backgroundColor;
-  expect(bg).toBe(colors.textPrimary);
-  expect(bg).not.toBe(colors.marker);
+  expect(bg).toBe(live.textPrimary);
+  expect(bg).not.toBe(live.marker);
+  expect(bg).not.toBe(staticColors.marker);
 });

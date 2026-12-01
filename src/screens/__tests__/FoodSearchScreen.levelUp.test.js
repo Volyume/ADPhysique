@@ -135,7 +135,11 @@ import useAppStore from '../../store/useAppStore';
 import { todayLocalKey } from '../../lib/dayKey';
 import { entryDateLine, shiftDate } from '../../lib/food/diaryDates';
 import { setMealLabelOverrides } from '../../lib/food/mealSlots';
-import { colors } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
+
+// Flag on (LOC-852): the screen reads the one live light palette (ink #191B1E), not the
+// frozen dark-boot `colors` export (#FFFFFF), so the expected colours come from the resolver.
+const colors = resolveTheme({}).colors;
 import { touchTarget } from '../../styles/layout';
 import FoodSearchScreen from '../FoodSearchScreen';
 
@@ -412,7 +416,9 @@ describe('R4/R16: the tab strip', () => {
     const selected = parts(tabs[0]);
     expect(selected.label.color).toBe(colors.textPrimary);
     expect(selected.rule.backgroundColor).toBe(colors.textPrimary);
-    expect(selected.rule.backgroundColor).not.toBe(colors.primary);
+    // Flag on, `primary` is the ink itself, so "not amber" is pinned against the amber marker.
+    expect(selected.label.color).not.toBe(colors.marker);
+    expect(selected.rule.backgroundColor).not.toBe(colors.marker);
     for (const tab of tabs.slice(1)) {
       const p = parts(tab);
       expect(p.label.color).toBe(colors.textMuted);

@@ -86,12 +86,15 @@ const bucket = (k, volumeByMuscle) => ({
   weekLabel: `W${k + 4}`, weekStart: monday(k), weekEnd: monday(k + 1), volumeByMuscle,
 });
 
-function flattenText(node) {
+// LOC-852: the shipped look joins a figure and its unit with a no-break space
+// ("2 sets"); these pins are about the figures and words, so read it as a space.
+function flattenRaw(node) {
   if (node == null) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(flattenText).join('');
-  return flattenText(node.children);
+  if (Array.isArray(node)) return node.map(flattenRaw).join('');
+  return flattenRaw(node.children);
 }
+const flattenText = (node) => flattenRaw(node).replace(/\u00a0/g, ' ');
 
 beforeEach(() => {
   jest.clearAllMocks();

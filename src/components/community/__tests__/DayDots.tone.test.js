@@ -65,8 +65,13 @@ describe('tone="ink": a fact, never amber', () => {
       const t = resolveTheme(prefs);
       const used = dots(create(<DayDots days={['mon', 'tue', 'sun']} todayKey="wed" tone="ink" />))
         .flatMap((s) => [s.backgroundColor, s.borderColor]);
-      expect(used).not.toContain(t.colors.primary);
-      expect(used).not.toContain(t.colors.primaryFill);
+      // Flag on, `primary` is the charcoal ink (the dots legitimately use ink),
+      // so "never amber" is asserted against the amber MARKER token and the
+      // literal amber hexes, not against `primary`.
+      expect(used).not.toContain(t.colors.marker);
+      expect(used).not.toContain(t.colors.markerTint);
+      expect(used).not.toContain('#F5A623');
+      expect(used).not.toContain('#E08C0B');
     });
   });
 

@@ -241,13 +241,18 @@ describe('F-5: an exercise with no library row but logged sets still opens', () 
   });
 });
 
+// Flag on: the records join a figure to its unit with a no-break space ("12\u00a0reps",
+// FIGURE_UNIT in displayFormat). These two tests pin WHICH sets feed which
+// record, so they read the text with plain spaces; the spacing character is not the point.
+const plainText = (tree) => flattenText(tree.toJSON()).replace(/\u00a0/g, ' ');
+
 describe('F-14: the Personal records card reads only estimated-max rows', () => {
   test('a myo-reps row never feeds Est. max or Most reps', async () => {
     const genuine = row('w1', 60, 5, 1000);
     const lighter = row('w1', 40, 12, 1001);
     const cluster = row('w2', 50, 27, 2000, { setType: 'myo_reps' });
     const tree = await mount({ exercise: BENCH, sets: [cluster, lighter, genuine] });
-    const text = flattenText(tree.toJSON());
+    const text = plainText(tree);
     expect(text).toContain(calculate1RM(60, 5).toFixed(1));
     expect(text).not.toContain(calculate1RM(50, 27).toFixed(1));
     expect(text).toContain('40kg x 12 reps');
@@ -266,7 +271,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
         row('w1', 60, 5, 1000),
       ],
     });
-    const text = flattenText(tree.toJSON());
+    const text = plainText(tree);
     expect(text).toContain(calculate1RM(60, 5).toFixed(1));
     expect(text).not.toContain('x 30 reps');
     expect(text).not.toContain('x 40 reps');
@@ -276,7 +281,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
   test('a distance or duration exercise has no records card and no Est. max line', async () => {
     for (const exercise of [DISTANCE, DURATION]) {
       const tree = await mount({ exercise, sets: [row('w1', 400, 90, 1000), row('w0', 380, 85, 500)] });
-      const text = flattenText(tree.toJSON());
+      const text = plainText(tree);
       expect(text).not.toContain('Personal records');
       expect(text).not.toContain('Est. max');
       expect(text).not.toContain('Estimated max');
@@ -296,7 +301,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
         row('w1', 40, 8, 1000),
       ],
     });
-    const text = flattenText(tree.toJSON());
+    const text = plainText(tree);
     expect(text).toContain('Personal records');
     expect(text).toContain('Least assistance');
     expect(text).toContain('30.0kg');

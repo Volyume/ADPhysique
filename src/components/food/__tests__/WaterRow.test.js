@@ -20,8 +20,12 @@ jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), press: jest.fn(
 
 import WaterRow, { waterValueText } from '../WaterRow';
 import PressableCard from '../../PressableCard';
-import { colors } from '../../../styles/theme';
+import { resolveTheme } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
+
+// Flag on: the component reads the LIVE light palette, so the expected colours come
+// from the same live resolver rather than the static dark export.
+const { colors } = resolveTheme({});
 
 const ADD = 'Add 250 millilitres of water. Hold to add 500.';
 const REMOVE = 'Remove 250 millilitres of water. Hold to remove 500.';

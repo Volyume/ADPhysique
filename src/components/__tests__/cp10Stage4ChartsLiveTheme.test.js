@@ -83,7 +83,9 @@ function setTheme(themeName) {
 describe('CP-10 stage 4: VolyumeChart flips live, no remount', () => {
   const DATA = [{ value: 10 }, { value: 12 }, { value: 9 }, { value: 14 }, { value: 11 }];
 
-  test('main line stroke (default colour prop) tracks a theme flip on the same mounted instance', () => {
+  test('flag on: main line stroke (default colour prop) is the one light-palette chart line, unchanged by a theme flip on the same mounted instance', () => {
+    // Redesign (owner ruling D1): one light palette, so the saved theme does
+    // not change the stroke; the flag gives the ink `chartLine` for both.
     setTheme('dark');
     let tree;
     act(() => {
@@ -93,12 +95,12 @@ describe('CP-10 stage 4: VolyumeChart flips live, no remount', () => {
     });
     const mainPath = tree.root.findAllByType('Path')[0];
     const darkStroke = mainPath.props.stroke;
-    expect(darkStroke).toBe(theme.resolveTheme({ theme: 'dark' }).colors.primary);
+    expect(darkStroke).toBe(theme.resolveTheme({ theme: 'dark' }).colors.chartLine);
 
     setTheme('light');
     const lightStroke = tree.root.findAllByType('Path')[0].props.stroke;
-    expect(lightStroke).toBe(theme.resolveTheme({ theme: 'light' }).colors.primary);
-    expect(lightStroke).not.toBe(darkStroke);
+    expect(lightStroke).toBe(theme.resolveTheme({ theme: 'light' }).colors.chartLine);
+    expect(lightStroke).toBe(darkStroke);
     act(() => { tree.unmount(); });
   });
 

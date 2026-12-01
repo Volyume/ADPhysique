@@ -284,10 +284,13 @@ describe('the accessible image summary: one sentence, now counting the muscles w
 });
 
 describe('the palette is live and composes with the selected state', () => {
-  test('light and colour-blind-safe values come from the live theme', () => {
+  test('flag on: one light palette (theme choice changes nothing); the colours come from the live theme', () => {
     mockPrefs = { theme: 'light' };
     const light = resolveTheme(mockPrefs);
-    expect(light.colors.recovery).not.toBe(resolveTheme({}).colors.recovery);
+    // Flag on (4.0.0, owner ruling D1): ONE light palette, so the saved theme
+    // choice does not change the recovery colour.
+    expect(light.colors.recovery).toBe(resolveTheme({}).colors.recovery);
+    expect(light.colors.recovery).toBe(resolveTheme({ theme: 'dark' }).colors.recovery);
     expect(paint(render({ recoveryByMuscle: RECOVERY_BY_MUSCLE }), 'quads').fill).toBe(light.colors.recovery);
     expect(paint(render({ recoveryByMuscle: RECOVERY_BY_MUSCLE }), 'abs').fill).toBe(light.colors.surface3);
     mockPrefs = { colorBlindSafe: true };

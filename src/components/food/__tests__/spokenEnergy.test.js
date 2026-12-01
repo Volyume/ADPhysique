@@ -62,7 +62,8 @@ describe('spoken energy, kcal', () => {
     const row = labels(tree).find((l) => l.startsWith('Wholemeal bread'));
     expect(row).toContain('89 calories');
     expect(row).not.toMatch(SPOKEN_LETTERS);
-    expect(JSON.stringify(tree.toJSON())).toContain('89 kcal');
+    // Flag on: the visible figure and its unit are joined by a no-break space (U+00A0).
+    expect(JSON.stringify(tree.toJSON())).toContain('89\u00a0kcal');
   });
 
   test('the Diary meal subtotal speaks calories and grams of protein; the visible text keeps kcal', () => {

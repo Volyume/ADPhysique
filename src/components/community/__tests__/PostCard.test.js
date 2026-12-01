@@ -52,7 +52,9 @@ function texts(tree) {
     if (node.children) walk(node.children);
   };
   walk(tree.toJSON());
-  return out.join(' | ');
+  // Flag on, the shared Text draws a no-break space between a figure and its
+  // unit ("85\u00a0kg x 5"); these tests pin the figures, so read it as a space.
+  return out.join(' | ').replace(/\u00a0/g, ' ');
 }
 
 function icons(tree) {
@@ -105,7 +107,7 @@ describe('a session story leads with the total lifted and any PRs (founder order
     expect(body.line).toBe('18 working sets · 6 exercises · 55 min');
     const tree = render(POSTS.session);
     const text = texts(tree);
-    expect(text).toContain(`${LIFTED} lifted · 1 PR`);
+    expect(text).toContain(`${LIFTED} lifted · 1 PR`.replace(/\u00a0/g, ' '));
     expect(text.indexOf('lifted')).toBeLessThan(text.indexOf('working sets'));
     act(() => { tree.unmount(); });
   });

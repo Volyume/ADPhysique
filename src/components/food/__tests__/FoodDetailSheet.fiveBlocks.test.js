@@ -204,7 +204,9 @@ describe('(a) five blocks at open, the rest on demand', () => {
     expect(amount).not.toContain('1 serving');
     const amountField = tree.root.findAll((n) => n.props.accessibilityLabel === 'Amount in servings' && typeof n.props.onChangeText === 'function')[0];
     expect(amountField.props.value).toBe('1');
-    expect(amount).toContain('= |90| g');
+    // The Text primitive joins plain pieces into the one shaped string "= 90 g"
+    // (with the redesign on, one Text child, not '=' / '90' / 'g').
+    expect(amount).toContain('= 90 g');
 
     expect(blockText(hostByTestID(tree, 'food-sheet-summary')))
       .toBe('225 kcal · 9 g protein · 45 g carbs · 1.8 g fat · 2.7 g fibre');
@@ -313,7 +315,7 @@ describe('(d) a decimal comma is a decimal point', () => {
   test('"1,5" servings resolves to the same grams as "1.5" (135 g of a 90 g bagel)', async () => {
     const comma = render();
     typeAmount(comma.tree, 'Amount in servings', '1,5');
-    expect(allText(comma.tree)).toContain('= |135| g');
+    expect(allText(comma.tree)).toContain('= 135 g');
     await press(comma.tree, 'Add to Meal 1');
 
     const point = render();

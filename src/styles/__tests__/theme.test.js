@@ -3,6 +3,18 @@
  * and the type / lineHeight / letterSpacing roles. The type roles are
  * getters so they must reflect the larger-text fontSize swap that
  * applyAccessibility performs in place.
+ *
+ * RE-PINNED for LOC-852 (the redesign flag ships ON in 4.0.0, owner ruling D1:
+ * one light palette; dark, match-phone, higher-contrast and colour-blind-safe
+ * are retired while the flag is on). Where a test pinned the OLD palette tables
+ * it now states which world it is in:
+ *   - FLAG ON (the default, what ships): asserts the approved values, and that
+ *     the theme, higher-contrast and colour-blind choices do not change a colour;
+ *   - FLAG OFF: the old tables still exist on disk (a revert is a one-line
+ *     change), so the original pins stay, run through the explicit
+ *     `redesign: false` override that resolveTheme/applyAccessibility take.
+ * Every test that reads the live `colors` singleton sets its palette first, so
+ * none depends on the order of the tests before it.
  */
 import {
   colors,
@@ -18,8 +30,12 @@ import {
   num,
   applyAccessibility,
   resolvedTheme,
+  resolveTheme,
 } from '../theme';
 import { fontFamily } from '../fontFamily';
+
+// The explicit flag-off override (the tables the flag-off app still resolves).
+const FLAG_OFF = Object.freeze({ redesign: false });
 
 describe('withAlpha', () => {
   test('6-digit hex → rgba', () => {
@@ -48,13 +64,22 @@ describe('withAlpha', () => {
 });
 
 describe('scrim token', () => {
-  test('exists and is a single backdrop value', () => {
-    expect(colors.scrim).toBe('rgba(0, 0, 0, 0.55)');
+  afterEach(() => applyAccessibility({}));
+  test('flag on: exists and is a single backdrop value (the charcoal ink at 33%)', () => {
+    applyAccessibility({});
+    expect(colors.scrim).toBe('rgba(25, 27, 30, 0.33)');
   });
-  test('survives an accessibility reset', () => {
+  test('flag on: survives an accessibility reset, and higher contrast does not change it', () => {
     applyAccessibility({ higherContrast: true });
-    expect(colors.scrim).toBe('rgba(0, 0, 0, 0.55)');
+    expect(colors.scrim).toBe('rgba(25, 27, 30, 0.33)');
     applyAccessibility({}); // reset
+    expect(colors.scrim).toBe('rgba(25, 27, 30, 0.33)');
+  });
+  test('flag off: the old black 55% backdrop, also through an accessibility reset', () => {
+    applyAccessibility(FLAG_OFF);
+    expect(colors.scrim).toBe('rgba(0, 0, 0, 0.55)');
+    applyAccessibility({ ...FLAG_OFF, higherContrast: true });
+    expect(colors.scrim).toBe('rgba(0, 0, 0, 0.55)');
   });
 });
 
@@ -67,10 +92,17 @@ describe('type roles', () => {
       letterSpacing: letterSpacing.body,
     });
   });
-  test('display stays sharp without synthetic Android weight or tracking', () => {
+  test('display stays sharp without synthetic Android weight or tracking (flag on: Inter semibold, the display cut folds to it)', () => {
     expect(type.display.letterSpacing).toBe(letterSpacing.display);
     expect(type.display.fontWeight).toBeUndefined();
-    expect(type.display.fontFamily).toBe(fontFamily.displayBold);
+    expect(type.display.fontFamily).toBe(fontFamily.semibold);
+    expect(resolveTheme({}).type.display.fontFamily).toBe(fontFamily.semibold);
+  });
+  test('display, flag off: the old InterDisplay-Bold cut, still without synthetic weight or tracking', () => {
+    const old = resolveTheme(FLAG_OFF).type.display;
+    expect(old.fontFamily).toBe(fontFamily.displayBold);
+    expect(old.fontWeight).toBeUndefined();
+    expect(old.letterSpacing).toBe(letterSpacing.display);
   });
   test('overline is the shared section-label role and tracks at the overline token (D3 2026-07-09)', () => {
     expect(type.overline).toEqual({
@@ -120,21 +152,40 @@ describe('num() tabular-numeral helper', () => {
 });
 
 describe('surface elevation ladder', () => {
-  test('steps get lighter from background up', () => {
-    // compare the red channel as a luminance proxy
-    const red = h => parseInt(h.slice(1, 3), 16);
+  // compare the red channel as a luminance proxy
+  const red = h => parseInt(h.slice(1, 3), 16);
+  afterEach(() => applyAccessibility({}));
+  test('flag off: steps get lighter from background up (the old dark ladder)', () => {
+    applyAccessibility(FLAG_OFF);
     expect(red(colors.background)).toBeLessThan(red(colors.surface));
     expect(red(colors.surface)).toBeLessThan(red(colors.surfaceElevated));
     expect(red(colors.surfaceElevated)).toBeLessThan(red(colors.surface2));
     expect(red(colors.surface2)).toBeLessThan(red(colors.surface3));
   });
+  test('flag on: the light ladder starts at white paper and steps darker (panel, line, track); a raised card is paper again', () => {
+    applyAccessibility({});
+    expect(colors.background).toBe('#FFFFFF');
+    expect(colors.surfaceElevated).toBe(colors.background);
+    expect(red(colors.surface)).toBeLessThan(red(colors.background));
+    expect(red(colors.surface2)).toBeLessThan(red(colors.surface));
+    expect(red(colors.surface3)).toBeLessThan(red(colors.surface2));
+  });
   test('new depth tokens exist', () => {
+    applyAccessibility({});
     expect(colors.surfaceElevated).toBeDefined();
     expect(colors.borderSubtle).toBeDefined();
   });
-  test('accent has a deepened large-fill variant', () => {
+  test('flag off: accent has a deepened large-fill variant', () => {
+    applyAccessibility(FLAG_OFF);
     expect(colors.primary).toBe('#F5A623');
     expect(colors.primaryFill).toBe('#E08C0B');
+  });
+  test('flag on: the accent is the charcoal ink (one charcoal fill); amber is the marker only', () => {
+    applyAccessibility({});
+    expect(colors.primary).toBe('#191B1E');
+    expect(colors.primary).toBe(colors.textPrimary);
+    expect(colors.primaryFill).toBe('#191B1E');
+    expect(colors.marker).toBe('#F5A623');
   });
 });
 
@@ -303,16 +354,26 @@ describe('AY-2 on-tint ink tokens (successBg/errorBg text)', () => {
     expectInkClearsAtEveryElevation(colors.onErrorBg, colors.errorBg);
   });
 
-  test('colour-blind-safe: onSuccessBg/onErrorBg are re-derived for the swapped hue, not left as the default green/red ink', () => {
-    applyAccessibility({ theme: 'dark', colorBlindSafe: true });
+  test('flag off, colour-blind-safe: onSuccessBg/onErrorBg are re-derived for the swapped hue, not left as the default green/red ink', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'dark', colorBlindSafe: true });
     expect(colors.onSuccessBg).not.toBe('#77C27A');
     expect(colors.onErrorBg).not.toBe('#F88A82');
     expectInkClearsAtEveryElevation(colors.onSuccessBg, colors.successBg);
     expectInkClearsAtEveryElevation(colors.onErrorBg, colors.errorBg);
 
-    applyAccessibility({ theme: 'light', colorBlindSafe: true });
+    applyAccessibility({ ...FLAG_OFF, theme: 'light', colorBlindSafe: true });
     expect(colors.onSuccessBg).not.toBe('#266729');
     expect(colors.onErrorBg).not.toBe('#AE2323');
+    expectInkClearsAtEveryElevation(colors.onSuccessBg, colors.successBg);
+    expectInkClearsAtEveryElevation(colors.onErrorBg, colors.errorBg);
+  });
+
+  test('flag on: colour-blind-safe is retired, so the on-tint inks are the one palette\'s and still clear 4.5:1 at every elevation', () => {
+    applyAccessibility({});
+    const { onSuccessBg, onErrorBg } = colors;
+    applyAccessibility({ theme: 'dark', colorBlindSafe: true });
+    expect(colors.onSuccessBg).toBe(onSuccessBg);
+    expect(colors.onErrorBg).toBe(onErrorBg);
     expectInkClearsAtEveryElevation(colors.onSuccessBg, colors.successBg);
     expectInkClearsAtEveryElevation(colors.onErrorBg, colors.errorBg);
   });
@@ -339,15 +400,30 @@ describe('COMP-029 light theme', () => {
 
   afterEach(() => applyAccessibility({})); // reset to dark for the rest of the file
 
-  test('resolvedTheme reflects the chosen palette (absent => dark)', () => {
-    applyAccessibility({ theme: 'light' });
+  test('flag off: resolvedTheme reflects the chosen palette (absent => dark)', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'light' });
     expect(resolvedTheme).toBe('light');
     expect(colors.background).toBe('#FAFAF7');
-    applyAccessibility({ theme: 'dark' });
+    applyAccessibility({ ...FLAG_OFF, theme: 'dark' });
     expect(resolvedTheme).toBe('dark');
     expect(colors.background).toBe('#0D0D0D');
-    applyAccessibility({});
+    applyAccessibility(FLAG_OFF);
     expect(resolvedTheme).toBe('dark'); // no theme key => dark, no user changes
+  });
+
+  test('flag on: one light palette, whatever theme was chosen (dark and match-phone included)', () => {
+    applyAccessibility({ theme: 'light' });
+    expect(resolvedTheme).toBe('light');
+    expect(colors.background).toBe('#FFFFFF');
+    const light = { ...colors };
+    for (const theme of ['dark', 'system', undefined]) {
+      applyAccessibility({ theme });
+      expect(resolvedTheme).toBe('light');
+      expect({ ...colors }).toEqual(light);
+    }
+    applyAccessibility({});
+    expect(resolvedTheme).toBe('light');
+    expect(colors.background).toBe('#FFFFFF');
   });
 
   test('light text roles clear their WCAG bars on every surface', () => {
@@ -396,11 +472,24 @@ describe('COMP-029 light theme', () => {
     expect(ratio(colors.onError, colors.errorFill)).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('light borders + chart line clear the 3:1 non-text bar', () => {
-    applyAccessibility({ theme: 'light' });
+  test('flag off: light borders + chart line clear the 3:1 non-text bar', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'light' });
     expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(3);
     expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
     expect(ratio(colors.chartLine, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+  });
+
+  // The approved outline token is #8E949A. The design system promises it only
+  // "at least 3:1 on white" (stage2-design-system.md, and redesignTokens.test.js
+  // pins exactly that); on the #F4F5F5 grey panel it is 2.81:1. That is the
+  // approved token value, not a code deviation (LOC-852 sweep), so the panel is
+  // pinned at its real figure rather than at the old 3:1.
+  test('flag on: the outline and the chart line clear 3:1 on the white ground; on the grey panel the outline is the approved 2.81:1', () => {
+    applyAccessibility({ theme: 'light' });
+    expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
+    expect(ratio(colors.chartLine, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(2.8);
+    expect(ratio(colors.border, colors.surface)).toBeLessThan(2.82);
   });
 
   // Macro CATEGORY bar tints (founder decision 2026-06-29). The bars are a
@@ -421,29 +510,57 @@ describe('COMP-029 light theme', () => {
     }
   });
 
-  test('light + higher-contrast lifts text further (composition order)', () => {
-    applyAccessibility({ theme: 'light', higherContrast: true });
+  test('flag off: light + higher-contrast lifts text further (composition order)', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'light', higherContrast: true });
     expect(colors.background).toBe('#FAFAF7'); // theme landed first
     expect(colors.textSecondary).toBe('#3D3D3B'); // then the light HC table
     expect(ratio(colors.textSecondary, colors.background)).toBeGreaterThanOrEqual(7);
   });
 
-  test('light + colour-blind-safe uses the Okabe-Ito light hues', () => {
-    applyAccessibility({ theme: 'light', colorBlindSafe: true });
+  test('flag on: higher contrast is retired, so light + higher-contrast is the one light palette unchanged', () => {
+    applyAccessibility({ theme: 'light' });
+    const plain = { ...colors };
+    applyAccessibility({ theme: 'light', higherContrast: true });
+    expect({ ...colors }).toEqual(plain);
+    expect(colors.background).toBe('#FFFFFF');
+    expect(ratio(colors.textSecondary, colors.background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('flag off: light + colour-blind-safe uses the Okabe-Ito light hues', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'light', colorBlindSafe: true });
     expect(colors.success).toBe('#0072B2');
     expect(colors.error).toBe('#9C4D76');
     expect(ratio(colors.success, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colors.error, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('dark theme is unchanged: HC + CVD tables reproduce the prior values', () => {
-    applyAccessibility({ higherContrast: true });
+  test('flag on: colour-blind-safe is retired, so success and error keep the one palette\'s status hues and still clear 4.5:1 on white', () => {
+    applyAccessibility({ theme: 'light' });
+    const plain = { ...colors };
+    applyAccessibility({ theme: 'light', colorBlindSafe: true });
+    expect({ ...colors }).toEqual(plain);
+    expect(colors.success).not.toBe('#0072B2');
+    expect(ratio(colors.success, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(colors.error, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('flag off: dark theme is unchanged: HC + CVD tables reproduce the prior values', () => {
+    applyAccessibility({ ...FLAG_OFF, higherContrast: true });
     expect(colors.background).toBe('#0D0D0D');
     expect(colors.textSecondary).toBe('#D0D0D0');
     expect(colors.border).toBe('#999999');
-    applyAccessibility({ colorBlindSafe: true });
+    applyAccessibility({ ...FLAG_OFF, colorBlindSafe: true });
     expect(colors.success).toBe('#56B4E9');
     expect(colors.error).toBe('#CC79A7');
+  });
+
+  test('flag on: the dark HC + CVD tables are not read (no dark background, no swapped hues)', () => {
+    applyAccessibility({ higherContrast: true });
+    expect(colors.background).toBe('#FFFFFF');
+    expect(colors.border).not.toBe('#999999');
+    applyAccessibility({ colorBlindSafe: true });
+    expect(colors.success).not.toBe('#56B4E9');
+    expect(colors.error).not.toBe('#CC79A7');
   });
 });
 
@@ -491,9 +608,23 @@ describe('D214 recovery and volume-minimum tokens', () => {
     expect(colors.recovery).not.toBe(colors.success);
   });
 
-  test.each(palettes)('$name: the figure hairline (border) clears 3:1 on the card surface', ({ prefs }) => {
-    applyAccessibility(prefs);
+  test.each(palettes)('flag off, $name: the figure hairline (border) clears 3:1 on the card surface', ({ prefs }) => {
+    applyAccessibility({ ...FLAG_OFF, ...prefs });
     expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  // Flag on every palette name resolves the one light palette: the outline token
+  // (#8E949A) clears 3:1 on the white ground and is the approved 2.81:1 on the
+  // grey card panel (see the COMP-029 note above), which is what the figure
+  // hairline sits on.
+  test.each(palettes)('flag on, $name: the same light palette; the figure hairline clears 3:1 on the white ground and is the approved 2.81:1 on the card', ({ prefs }) => {
+    applyAccessibility({ theme: 'light' });
+    const one = { ...colors };
+    applyAccessibility(prefs);
+    expect({ ...colors }).toEqual(one);
+    expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
+    expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(2.8);
+    expect(ratio(colors.border, colors.surface)).toBeLessThan(2.82);
   });
 
   test.each(palettes)('$name: "Just enough" clears 3:1 on the card surface and is never the success hex', ({ prefs }) => {
@@ -546,10 +677,22 @@ describe('D214 recovery and volume-minimum tokens', () => {
     }
   });
 
-  test('the default and light palettes keep the hex "Just enough" always had (no visual change outside colour-blind-safe)', () => {
-    applyAccessibility({ theme: 'dark' });
+  test('flag off: the default and light palettes keep the hex "Just enough" always had (no visual change outside colour-blind-safe)', () => {
+    applyAccessibility({ ...FLAG_OFF, theme: 'dark' });
     expect(colors.volumeMinimum).toBe(colors.macroCarb);
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ ...FLAG_OFF, theme: 'light' });
     expect(colors.volumeMinimum).toBe(colors.macroCarb);
+  });
+
+  // Flag on the macro bars are one ink (macroCarb is the charcoal), so "Just
+  // enough" can no longer be the macro-carb hex; it keeps the blue it has always
+  // had and stays apart from the ink and from success.
+  test('flag on: "Just enough" keeps its always-had blue in every theme choice, apart from the one-ink macro bars and from success', () => {
+    for (const theme of ['dark', 'light']) {
+      applyAccessibility({ theme });
+      expect(colors.volumeMinimum).toBe('#1E78B4');
+      expect(colors.volumeMinimum).not.toBe(colors.macroCarb);
+      expect(colors.volumeMinimum).not.toBe(colors.success);
+    }
   });
 });

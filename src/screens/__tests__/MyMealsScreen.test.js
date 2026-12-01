@@ -100,12 +100,16 @@ async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
 }
 
-function flattenText(node) {
+// LOC-852: the shipped look joins a figure and its unit with a no-break space
+// ("200 g", "558 kcal"); these pins are about the figures and words, so read
+// it as a space.
+function flattenRaw(node) {
   if (node == null) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(flattenText).join('');
-  return flattenText(node.children);
+  if (Array.isArray(node)) return node.map(flattenRaw).join('');
+  return flattenRaw(node.children);
 }
+const flattenText = (node) => flattenRaw(node).replace(/\u00a0/g, ' ');
 
 function findByA11y(element, label) {
   if (!element || typeof element !== 'object') return null;

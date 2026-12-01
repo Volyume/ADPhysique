@@ -78,11 +78,21 @@ describe('per-macro category colours', () => {
     return out;
   }
 
-  test('carbs and fat bars use their distinct category hues, protein stays brand amber', () => {
+  test('flag on: the macro bars are one ink, named by their labels and not by hue (the old carb and fat hues are gone)', () => {
+    // theme.js: "the macro bars are one ink, named by their labels, not by hue".
+    const live = resolveTheme({}).colors;
     const bg = bgColours(create(<MacroRings rollup={rollup} targets={targets} />));
-    expect(bg).toContain(colors.macroCarb);
-    expect(bg).toContain(colors.macroFat);
-    expect(bg).toContain(colors.macroProtein); // == colors.primary (brand amber)
+    expect(live.macroCarb).toBe(live.macroProtein);
+    expect(live.macroFat).toBe(live.macroProtein);
+    expect(bg).toContain(live.macroProtein);
+    expect(bg).toContain(live.macroCarb);
+    expect(bg).toContain(live.macroFat);
+    // The retired category hues (carbs blue, fat green-grey) are not drawn.
+    expect(bg).not.toContain('#56B4E9');
+    expect(bg).not.toContain(colors.macroCarb);
+    expect(bg).not.toContain(colors.macroFat);
+    // Still never a traffic-light state colour on a bar.
+    for (const state of [live.success, live.warning, live.error]) expect(bg).not.toContain(state);
   });
 
   test('no macro tint is a traffic-light state colour (never reads as good/bad)', () => {
@@ -109,7 +119,9 @@ describe('remaining-as-hero (founder decision 2026-06-29)', () => {
     expect(numerals).toContain('260');
     expect(numerals).toContain('1,840');
     expect(texts).toContain('left');
-    expect(texts).toContain('of 2,100 kcal'); // R15 grouping (food Diary audit 2026-10-16, item 12)
+    // R15 grouping (food Diary audit 2026-10-16, item 12); with the redesign on
+    // the figure and its unit are joined by U+00A0.
+    expect(texts).toContain('of 2,100\u00a0kcal');
   });
 
   test('over target reads "over" with the magnitude, never a separate alarm', () => {
@@ -211,10 +223,13 @@ describe('MacroRings chrome (D230 R2, R3, R15)', () => {
     // The ring-centre fragment is "+400 planned" (the bars carry "+30 planned" etc).
     const node = hostTexts(tree).find((n) => textOf(n) === '+400 planned');
     expect(node).toBeDefined();
+    // Flag on: the live (one light) palette's textSecondary, not the frozen export.
+    const live = resolveTheme({}).colors;
     const colour = flatStyle(node.props.style).color;
-    expect(colour).toBe(colors.textSecondary);
-    expect(colour).not.toBe(colors.primary);
-    expect(colour).not.toBe(colors.primaryFill);
+    expect(colour).toBe(live.textSecondary);
+    expect(colour).not.toBe(live.primary);
+    expect(colour).not.toBe(live.primaryFill);
+    expect(colour).not.toBe(live.marker); // the brand amber
   });
 
   test('the frozen and the live style blocks both name the ink token (the live block wins at render)', () => {
@@ -357,7 +372,7 @@ describe('MacroRings: target button and footer slot (D231)', () => {
     expect(onTargetPress).toHaveBeenCalledTimes(1);
     // The words on screen are still "of 2,100 kcal".
     const texts = tree.root.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children ?? []).join(''));
-    expect(texts).toContain('of 2,100 kcal');
+    expect(texts).toContain('of 2,100\u00a0kcal');
   });
 
   test('no handler, no button; no target, no button; totals-only, no button', () => {

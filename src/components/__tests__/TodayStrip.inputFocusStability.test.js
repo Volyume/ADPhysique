@@ -99,11 +99,13 @@ describe('kg: continuous entry keeps ONE TextInput instance', () => {
     expect(mountLog()).toEqual(['mount:Morning weight in kg']);
   });
 
-  test('the Log button becoming enabled mid-typing (a layout change on the row) does not remount the input', () => {
+  test('the Save weight button becoming enabled mid-typing (a layout change on the row) does not remount the input', () => {
     const tree = mount();
     pressLog(tree);
     act(() => hostInput(tree, 'Morning weight in kg').props.onChangeText('8'));
-    const logBtn = tree.root.findAll((n) => n.props.accessibilityLabel === 'Log morning weight' && n.props.accessibilityState)[0];
+    // Flag on, the entry's submit button is labelled "Save weight" (the
+    // button that opens the entry keeps "Log morning weight").
+    const logBtn = tree.root.findAll((n) => n.props.accessibilityLabel === 'Save weight' && n.props.accessibilityState)[0];
     expect(logBtn.props.accessibilityState.disabled).toBe(false);
     expect(mountLog().filter((e) => e.startsWith('unmount:'))).toEqual([]);
     expect(mountLog().filter((e) => e === 'mount:Morning weight in kg')).toHaveLength(1);

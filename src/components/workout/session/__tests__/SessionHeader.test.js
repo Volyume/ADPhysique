@@ -10,8 +10,12 @@
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { colors, type } from '../../../../styles/theme';
+import { resolveTheme, type } from '../../../../styles/theme';
 import SessionHeader from '../SessionHeader';
+
+// Flag on: the component reads the LIVE light palette, so the expected colours come
+// from the same live resolver rather than the static dark export.
+const { colors } = resolveTheme({});
 
 const START = 1700000000000;
 const MIN = 60 * 1000;

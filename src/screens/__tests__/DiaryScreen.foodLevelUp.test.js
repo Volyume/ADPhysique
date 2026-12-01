@@ -147,7 +147,10 @@ import Chip from '../../components/Chip';
 import PressableCard from '../../components/PressableCard';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
-import { colors } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
+
+// Flag on (LOC-852): the redesign's one amber is the `marker` token; `primary` is the ink.
+const colors = resolveTheme({}).colors;
 import { touchTarget } from '../../styles/layout';
 import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 
@@ -253,7 +256,10 @@ const COLOUR_KEYS = [
   'borderLeftColor', 'borderRightColor', 'tintColor', 'shadowColor',
 ];
 
-// Every HOST element drawn in `primary`, skipping the two charts.
+// Every HOST element drawn in `primary` (flag on: the amber marker), skipping the charts:
+// the calorie ring and macro bars (MacroRings), the water fill, and the redesigned
+// NutritionSummary's progress fills (a bar fill: height 100% inside its track, width a %).
+const isBarFill = (style) => style.height === '100%' && typeof style.width === 'string' && style.width.endsWith('%');
 function primaryMarks(root, primary) {
   const hits = [];
   const walk = (node) => {
@@ -262,6 +268,7 @@ function primaryMarks(root, primary) {
     if (node.props?.testID === 'water-fill') return; // chart: the water fill
     if (typeof node.type === 'string') {
       const style = flattenStyle(node.props.style);
+      if (isBarFill(style)) return; // chart: a progress fill
       COLOUR_KEYS.forEach((k) => {
         if (style[k] === primary) hits.push(`${node.type}.style.${k}${node.props.name ? ` (${node.props.name})` : ''}`);
       });
@@ -313,7 +320,9 @@ describe('D230 R1: the workspace is the same on every day', () => {
       expect(byLabel(tree, `Add food to ${meal}`)).toHaveLength(1);
     });
     // The first food of the day is one tap: the usual chip, portion stated.
-    expect(text).toContain('Porridge oats · 60 g');
+    // Flag on: the drawn figure and its unit are joined by a no-break space (U+00A0); the
+    // spoken label just below keeps the words.
+    expect(text).toContain('Porridge oats · 60\u00a0g');
     const chip = byLabel(tree, 'Log Porridge oats, 60 grams');
     expect(chip).toHaveLength(1);
     await act(async () => { await chip[0].props.onPress(); });
@@ -489,8 +498,15 @@ describe('D230 R2: one amber on a populated Diary, the scan button', () => {
     expect(byLabel(tree, 'Log Porridge oats, 60 grams').length).toBeGreaterThan(0);
     expect(textOf(tree)).toContain('1.5 of 3.0 litres');
 
-    const marks = primaryMarks(tree.root, colors.primary);
-    expect(marks).toEqual(['Ionicons.color (barcode-outline)']);
+    // Flag on the amber is the `marker` token and `primary` is the ink, so "one amber" is
+    // counted in the marker. Charts (rings, macro and water fills) are skipped as before.
+    // The Scan door is now the outlined button (ink glyph); the one amber glyph is the
+    // charcoal Log food button's add mark, drawn with words beside it.
+    expect(colors.marker).toBe('#F5A623');
+    const marks = primaryMarks(tree.root, colors.marker);
+    expect(marks).toEqual(['Ionicons.color (add)']);
+    // The scan glyph is not amber (it is drawn in the ink).
+    expect(primaryMarks(tree.root, colors.primary)).toContain('Ionicons.color (barcode-outline)');
   });
 });
 

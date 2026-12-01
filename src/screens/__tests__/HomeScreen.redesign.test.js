@@ -621,7 +621,8 @@ describe('Today, redesigned: the "needs you" line (items 46 and 50)', () => {
     expect(styles.some((s) => s.backgroundColor)).toBe(false); // no tinted fill
     expect(styles.some((s) => s.textDecorationLine === 'underline')).toBe(false); // no underlined link
     const words = line.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
-    expect(words).toContain('Calories adjusted to 2350 kcal. See why.');
+    // Flag on: Text shaping puts a no-break space between the figure and its unit.
+    expect(words).toContain('Calories adjusted to 2350\u00A0kcal. See why.');
     expect(words).toContain('See why'); // the action word
     expect(line.findAll((n) => n.props?.name === 'chevron-forward').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);

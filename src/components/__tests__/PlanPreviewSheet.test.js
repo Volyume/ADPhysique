@@ -119,7 +119,7 @@ describe('PlanPreviewSheet: first-plan mode', () => {
     expect(text).toContain('Before you start');
     expect(text).toContain('Training days');
     expect(text).toContain('Upper / Lower');
-    expect(text).toContain('60 min');
+    expect(text).toContain('60\u00a0min');
     expect(text).toContain('Upper A');
     expect(text).toContain('3 exercises');
     expect(text).toContain('Lower A');

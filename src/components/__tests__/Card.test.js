@@ -20,12 +20,29 @@
  * available as independently-computed "expected" values for the assertions
  * below, and so this test also pins that the live and legacy systems agree
  * (CP-10 coexistence requirement) — Card itself no longer reads that path.
+ *
+ * LOC-852 (the redesign ships on in 4.0.0, owner ruling D1): with
+ * REDESIGN_ENABLED true the app resolves ONE light palette and the Card is a
+ * flat borderless grey panel: no shadow, no accent border, and the stored
+ * theme / higher-contrast preferences do not change a pixel. The first two
+ * describes pin that. The original LT-3 / CP-10 pins (dark ladder, light-only
+ * shadow, live flips) still describe the flag-off path, which stays on disk
+ * until the flag is on for good, so they run with the flag mocked false.
  */
 import { create, act } from 'react-test-renderer';
 import { StyleSheet, Text } from 'react-native';
 import useAppStore from '../../store/useAppStore';
 import Card from '../Card';
 import * as theme from '../../styles/theme';
+
+// LOC-852: one switchable flag for this file. Flag on is the shipping look;
+// the flag-off describes keep the retired dark / light / contrast path pinned.
+// The getter reads a global so it is safe while imports run before this file's
+// own consts exist; the flag is on unless a test sets it false.
+const setFlag = (on) => { global.redesignFlagOn = on; };
+jest.mock('../../lib/redesign', () => ({
+  get REDESIGN_ENABLED() { return global.redesignFlagOn !== false; },
+}));
 
 function renderCardStyle(themeName) {
   const prefs = themeName ? { theme: themeName } : {};
@@ -52,7 +69,74 @@ function renderCardStyle(themeName) {
   return { flat: StyleSheet.flatten(json.props.style), tree };
 }
 
-describe('LT-3: Card light-theme-only shadow elevation', () => {
+function setPrefs(extra) {
+  act(() => {
+    useAppStore.setState({
+      accessibility: {
+        ...useAppStore.getState().accessibility,
+        theme: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false,
+        ...extra,
+      },
+    });
+  });
+}
+
+describe('flag on (LOC-852): Card is the flat panel on ONE light palette', () => {
+  beforeEach(() => { setFlag(true); });
+
+  const NO_SHADOW_KEYS = ['shadowColor', 'shadowOffset', 'shadowOpacity', 'shadowRadius', 'elevation'];
+  const live = () => theme.resolveTheme({ theme: 'light' });
+
+  test.each([['dark'], ['light'], ['system'], [undefined]])(
+    'theme choice %s: the same light surface, 12 radius panel, no border width, no shadow',
+    (choice) => {
+      const { flat } = renderCardStyle(choice);
+      expect(theme.resolvedTheme).toBe('light');
+      expect(flat.backgroundColor).toBe(live().colors.surface);
+      expect(flat.borderRadius).toBe(theme.redesignTokens.round.panel);
+      expect(flat.borderWidth).toBe(0);
+      NO_SHADOW_KEYS.forEach((k) => expect(flat[k]).toBeUndefined());
+    },
+  );
+
+  test('a tone is carried by words, never by an outline colour', () => {
+    renderCardStyle('light');
+    let tree;
+    act(() => { tree = create(<Card tone="error"><Text>content</Text></Card>); });
+    const flat = StyleSheet.flatten(tree.toJSON().props.style);
+    expect(flat.borderWidth).toBe(0);
+    expect(flat.borderColor).toBe(live().colors.borderSubtle);
+  });
+
+  test('toggling the stored theme choice re-renders the mounted Card with the SAME colours', () => {
+    setPrefs({ theme: 'dark' });
+    let tree;
+    act(() => { tree = create(<Card><Text>content</Text></Card>); });
+    const before = StyleSheet.flatten(tree.toJSON().props.style);
+
+    setPrefs({ theme: 'light' });
+    const after = StyleSheet.flatten(tree.toJSON().props.style);
+    expect(after.backgroundColor).toBe(before.backgroundColor);
+    expect(after.borderColor).toBe(before.borderColor);
+    expect(after.shadowOpacity).toBeUndefined();
+  });
+
+  test('higher contrast and colour-blind safe (retired palettes) do not change the Card', () => {
+    setPrefs({ theme: 'dark' });
+    let tree;
+    act(() => { tree = create(<Card tone="neutral"><Text>content</Text></Card>); });
+    const before = StyleSheet.flatten(tree.toJSON().props.style);
+
+    setPrefs({ higherContrast: true, colorBlindSafe: true });
+    const after = StyleSheet.flatten(tree.toJSON().props.style);
+    expect(after.borderColor).toBe(before.borderColor);
+    expect(after.backgroundColor).toBe(before.backgroundColor);
+  });
+});
+
+describe('LT-3 (flag off): Card light-theme-only shadow elevation', () => {
+  beforeEach(() => { setFlag(false); });
+
   test('dark theme: base style carries no shadow/elevation keys (byte-identical to before)', () => {
     const { flat } = renderCardStyle('dark');
     expect(theme.resolvedTheme).toBe('dark');
@@ -91,7 +175,9 @@ describe('LT-3: Card light-theme-only shadow elevation', () => {
   });
 });
 
-describe('CP-10 stage 1: Card is restart-free — flips live on the SAME mounted instance', () => {
+describe('CP-10 stage 1 (flag off): Card is restart-free — flips live on the SAME mounted instance', () => {
+  beforeEach(() => { setFlag(false); });
+
   test('toggling the store theme preference re-renders the already-mounted Card with no remount', () => {
     act(() => {
       useAppStore.setState({
@@ -139,3 +225,5 @@ describe('CP-10 stage 1: Card is restart-free — flips live on the SAME mounted
     expect(after).not.toBe(before);
   });
 });
+
+afterAll(() => setFlag(true));

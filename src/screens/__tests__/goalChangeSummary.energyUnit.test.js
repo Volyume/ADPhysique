@@ -50,8 +50,9 @@ async function render() {
 test('kcal reader: figures and reason stay in kcal', async () => {
   mockUnit = 'kcal';
   const t = textsOf(await render());
-  expect(t).toContain('2,500 kcal');
-  expect(t).toContain('2,000 kcal');
+  // Flag on: the figure and its unit are joined by U+00A0.
+  expect(t).toContain('2,500\u00a0kcal');
+  expect(t).toContain('2,000\u00a0kcal');
 });
 
 test('kJ reader: figures and reason are in kJ, never kcal', async () => {

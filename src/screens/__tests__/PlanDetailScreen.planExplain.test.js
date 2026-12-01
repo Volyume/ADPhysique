@@ -160,8 +160,8 @@ describe('"Why this plan" on the plan screen, for a plan with facts', () => {
     expect(getProgrammePlanFacts).toHaveBeenCalledWith('prog1');
     expect(text).toContain('Why this plan, for you');
     expect(text).toContain('4 sessions a week, alternating upper and lower.');
-    expect(text).toMatch(/Glutes are your focus: \d+ sets a week now, building to \d+ by week 5, trained first in Lower A and Lower B\./);
-    expect(text).toContain('No exercise goes above 4 sets.');
+    expect(text).toMatch(/Glutes are your focus: \d+\u00a0sets a week now, building to \d+ by week 5, trained first in Lower A and Lower B\./);
+    expect(text).toContain('No exercise goes above 4\u00a0sets.');
     // RE-PINNED 2026-10-10 (founder order, DECISIONS D219 addendum: the
     // standard floor wins over the readiness fix). The fixture plan used to
     // reach "every muscle ... at least 90% recovered"; with every muscle's
@@ -186,7 +186,7 @@ describe('"Why this plan" on the plan screen, for a plan with facts', () => {
     ]);
     const { text } = await renderScreen();
     expect(getPlannedMuscleVolumeForBlock).toHaveBeenCalledWith('m1');
-    expect(text).toContain('Glutes are your focus: 14 sets a week now, building to 20 by week 5');
+    expect(text).toContain('Glutes are your focus: 14\u00a0sets a week now, building to 20 by week 5');
   });
 
   test('rows that cannot be read fall back to the targets the plan was built with', async () => {
@@ -194,14 +194,14 @@ describe('"Why this plan" on the plan screen, for a plan with facts', () => {
     getPlannedMuscleVolumeForBlock.mockRejectedValue(new Error('read failed'));
     const { text } = await renderScreen();
     const t = FACTS.weeklyTargets.glutes;
-    expect(text).toContain(`Glutes are your focus: ${t[0]} sets a week now, building to ${t[4]} by week 5`);
+    expect(text).toContain(`Glutes are your focus: ${t[0]}\u00a0sets a week now, building to ${t[4]} by week 5`);
   });
 
   test('a saved plan that is not the active one reads week 1 and never reads the active block', async () => {
     setUp({ activeId: 'someone-else' });
     const { text } = await renderScreen();
     const t = FACTS.weeklyTargets.glutes;
-    expect(text).toContain(`${t[0]} sets a week now, building to ${t[4]} by week 5`);
+    expect(text).toContain(`${t[0]}\u00a0sets a week now, building to ${t[4]} by week 5`);
     expect(getCurrentMesocycleWeek).not.toHaveBeenCalled();
     expect(getPlannedMuscleVolumeForBlock).not.toHaveBeenCalled();
   });

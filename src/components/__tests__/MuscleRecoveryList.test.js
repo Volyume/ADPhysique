@@ -75,8 +75,12 @@ const ROWS = [
 ];
 const FRESHNESS = { quads: NOW - 2 * DAY_MS, chest: NOW - 1 * DAY_MS, biceps: NOW - 3 * DAY_MS };
 
+// LOC-852: a figure and its unit are joined by a no-break space on the new look
+// ("6 sets"); these pins are about the words and figures, so read it as a space.
+const plain = (s) => (typeof s === 'string' ? s.replace(/\u00a0/g, ' ') : s);
+
 function texts(tree) {
-  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  return tree.root.findAllByType(Text).map((n) => plain([].concat(n.props.children).join('')));
 }
 
 function render(props) {

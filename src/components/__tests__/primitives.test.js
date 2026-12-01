@@ -19,7 +19,15 @@ import Button from '../Button';
 import Card from '../Card';
 import GradientCard from '../GradientCard';
 import SectionLabel from '../SectionLabel';
-import { colors, withAlpha } from '../../styles/theme';
+import { resolveTheme, withAlpha } from '../../styles/theme';
+
+// LOC-852: the redesign is on in 4.0.0, so these primitives read the ONE live light
+// palette (owner ruling D1) through useTheme; the expected colours are the same
+// resolver's tokens, not the frozen boot-time dark `colors` export.
+const colors = resolveTheme({}).colors;
+// The label's style is a nested array (role style, colour, caller overrides): last colour wins.
+const flattenStyle = (st) => (Array.isArray(st) ? Object.assign({}, ...st.map(flattenStyle)) : (st || {}));
+const labelColor = (label) => flattenStyle(label.props.style).color;
 
 describe('Button', () => {
   test('renders its title', () => {
@@ -62,45 +70,50 @@ describe('Button', () => {
     expect(pressable.props.accessibilityLabel).toBe('Add to my plans');
   });
 
-  test('emphatic ink uses the always-dark onPrimary token, not theme `background` (U-F-1 contrast guard)', () => {
-    // D148: the amber fill is the `emphatic` variant now. `onPrimary` stays
-    // #0D0D0D in both themes; `background` flips near-white in the light
-    // theme and would fail contrast on the amber fill.
+  test('emphatic ink uses the onPrimary token on the charcoal fill, not theme `background` (U-F-1 contrast guard)', () => {
+    // Flag on: the emphatic fill is the charcoal `primaryFill` and its label is
+    // `onPrimary` (white on it), read from the token on purpose: a label tied to
+    // a theme-flipping `background` is what the U-F-1 guard exists to stop.
     let tree;
     act(() => { tree = create(<Button title="Save" variant="emphatic" onPress={() => {}} />); });
     const label = tree.root.findByType(Text);
-    expect(label.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colors.onPrimary })]),
-    );
+    expect(colors.onPrimary).toBe('#FFFFFF');
+    expect(colors.primaryFill).toBe('#191B1E');
+    expect(labelColor(label)).toBe(colors.onPrimary);
+    const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
+    const flattenedStyle = Array.isArray(pressable.props.style)
+      ? Object.assign({}, ...pressable.props.style)
+      : pressable.props.style;
+    expect(flattenedStyle.backgroundColor).toBe(colors.primaryFill);
   });
 
-  test('the default (standard primary) is a raised bordered surface with a white label and an amber icon (D148)', () => {
+  test('the default (standard primary) is the charcoal fill with a white label and an amber marker icon (redesign)', () => {
     let tree;
     act(() => { tree = create(<Button title="Start workout" icon="play" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const flattenedStyle = Array.isArray(pressable.props.style)
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
-    expect(flattenedStyle.backgroundColor).toBe(colors.surface2);
-    expect(flattenedStyle.borderColor).toBe(colors.border);
-    expect(flattenedStyle.borderWidth).toBe(1);
+    expect(flattenedStyle.backgroundColor).toBe(colors.primaryFill);
+    expect(flattenedStyle.borderWidth).toBe(0);
     const label = tree.root.findByType(Text);
-    expect(label.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colors.textPrimary })]),
-    );
+    expect(labelColor(label)).toBe(colors.onPrimary);
     const icon = tree.root.findByProps({ name: 'play' });
-    expect(icon.props.color).toBe(colors.primary);
+    expect(icon.props.color).toBe(colors.marker);
   });
 
-  test('tertiary renders as a contained ghost button, not a bare orange text link', () => {
+  test('tertiary renders as a quiet ghost button: no fill, no border, ink label, not a bare orange text link', () => {
     let tree;
     act(() => { tree = create(<Button title="Not now" variant="tertiary" onPress={() => {}} />); });
     const pressable = tree.root.findByProps({ accessibilityRole: 'button' });
     const flattenedStyle = Array.isArray(pressable.props.style)
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
-    expect(flattenedStyle.backgroundColor).toBe(colors.primaryBg);
-    expect(flattenedStyle.borderWidth).toBe(1);
+    expect(flattenedStyle.backgroundColor).toBe('transparent');
+    expect(flattenedStyle.borderWidth).toBe(0);
+    const label = tree.root.findByType(Text);
+    expect(labelColor(label)).toBe(colors.textPrimary);
+    expect(labelColor(label)).not.toBe(colors.marker);
   });
 
   test('outline is neutral chrome, not an amber text-link button', () => {
@@ -111,13 +124,12 @@ describe('Button', () => {
       ? Object.assign({}, ...pressable.props.style)
       : pressable.props.style;
     const label = tree.root.findByType(Text);
-    expect(flattenedStyle.backgroundColor).toBe(colors.surface);
+    expect(flattenedStyle.backgroundColor).toBe(colors.background);
     expect(flattenedStyle.borderColor).toBe(colors.border);
-    // D148: outline is the secondary treatment, one step quieter than the
-    // standard primary, so its label is the secondary ink.
-    expect(label.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: colors.textSecondary })]),
-    );
+    // Flag on: outline is the outlined secondary (white fill, the outline border),
+    // one step quieter than the charcoal primary, with an ink label.
+    expect(labelColor(label)).toBe(colors.textPrimary);
+    expect(labelColor(label)).not.toBe(colors.marker);
   });
 });
 
@@ -178,13 +190,15 @@ describe('Card', () => {
     expect(card.props.accessibilityState).toEqual({ busy: false });
   });
 
-  test('tone applies an accent border via withAlpha (rgba, not hex concat)', () => {
+  test('tone draws no accent border in the redesign: a tone is a status carried by words, the card keeps its hairline', () => {
     const tree = create(<Card tone="primary"><Text>x</Text></Card>).toJSON();
-    // Derive the expected border from the token so this survives accent
-    // tweaks; the point of the test is "rgba via withAlpha, not hex concat".
-    const expected = withAlpha(colors.primary, 0.33);
-    expect(expected.startsWith('rgba(')).toBe(true);
-    expect(JSON.stringify(tree)).toContain(expected);
+    const json = JSON.stringify(tree);
+    // The old pin was an accent border via withAlpha (rgba, not hex concat); the
+    // redesign Card ignores `tone` (Card.js: no accent, no border, no shadow).
+    expect(json).not.toContain(withAlpha(colors.primary, 0.33));
+    expect(json).not.toContain('rgba(');
+    expect(json).toContain(colors.borderSubtle);
+    expect(json).toContain('"borderWidth":0');
   });
 
   test('elevated sits the card on the raised surface tier', () => {
@@ -201,8 +215,9 @@ describe('Card', () => {
 describe('GradientCard shim', () => {
   test('forwards to Card and renders its children (no gradient)', () => {
     const tree = create(<GradientCard tone="primary"><Text>hi</Text></GradientCard>).toJSON();
-    // Renders the Card surface with the tone accent border.
-    expect(JSON.stringify(tree)).toContain(withAlpha(colors.primary, 0.33));
+    // Renders the Card surface; the redesign Card ignores the tone, so no accent border.
+    expect(JSON.stringify(tree)).not.toContain(withAlpha(colors.primary, 0.33));
+    expect(JSON.stringify(tree)).toContain(colors.surface);
     expect(JSON.stringify(tree)).toContain('hi');
   });
   test('honours an explicit tint as the accent border', () => {

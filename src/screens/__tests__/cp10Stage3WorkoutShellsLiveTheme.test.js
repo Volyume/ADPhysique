@@ -143,7 +143,10 @@ function flat(node) {
 
 describe('CP-10 stage 3 (workout shells FINAL batch): flips live, no remount', () => {
 
-  test('WorkoutSummaryScreen/StatBox: icon ink and box background flip live on the same mounted instance', () => {
+  // LOC-852: with the redesign on there is ONE light palette (owner ruling D1),
+  // so a theme choice no longer changes the colours. The same mounted instance
+  // is still re-read on the change, and draws the one palette in both choices.
+  test('WorkoutSummaryScreen/StatBox: flag on, one light palette: icon ink and box background do not change with the theme choice, on the same mounted instance', () => {
     setTheme('dark', { reduceMotion: true });
     let tree;
     act(() => {
@@ -158,10 +161,11 @@ describe('CP-10 stage 3 (workout shells FINAL batch): flips live, no remount', (
 
     setTheme('light', { reduceMotion: true });
     const lightIconColor = tree.root.findByProps({ name: 'flame-outline' }).props.color;
-    expect(lightIconColor).not.toBe(darkIconColor);
+    expect(lightIconColor).toBe(darkIconColor);
     expect(lightIconColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.textSecondary);
     const lightBoxBg = flat(tree.root.findAll((n) => n.props.style && StyleSheet.flatten(n.props.style).borderColor)[0]).backgroundColor;
-    expect(lightBoxBg).not.toBe(darkBoxBg);
+    expect(lightBoxBg).toBe(darkBoxBg);
+    expect(lightBoxBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.surface);
     act(() => { tree.unmount(); });
   });
 });

@@ -21,7 +21,11 @@
  */
 import { create, act } from 'react-test-renderer';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { colors, type } from '../../../../styles/theme';
+import { resolveTheme, type } from '../../../../styles/theme';
+
+// Flag on (LOC-852): the sheet reads the one live light palette, so the ink is the
+// resolver's textPrimary (charcoal), not the frozen dark-boot `colors` export.
+const colors = resolveTheme({}).colors;
 
 const mockState = { accessibility: { reduceMotion: true } };
 jest.mock('../../../../store/useAppStore', () => {

@@ -126,7 +126,7 @@ describe('headings and copy', () => {
   test('the subtotal reads "420 kcal · 32 g protein"', () => {
     const tree = render({ entries });
     const subtotal = tree.root.findAll((n) => typeof n.type === 'string' && /Text/.test(n.type)
-      && instanceText(n) === '420 kcal · 32 g protein');
+      && instanceText(n) === '420\u00a0kcal · 32\u00a0g protein'); // figure and unit joined by U+00A0
     expect(subtotal.length).toBeGreaterThan(0);
   });
 

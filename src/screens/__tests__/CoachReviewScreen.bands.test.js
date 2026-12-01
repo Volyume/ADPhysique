@@ -92,7 +92,9 @@ afterEach(() => {
 function texts(tree) {
   return tree.root.findAllByType(Text).map((n) => {
     const c = n.props.children;
-    return String(Array.isArray(c) ? c.join('') : c);
+    // LOC-852: figure and unit are joined by a no-break space on the shipped
+    // look ("27 sets"); these pins are about the words and figures.
+    return String(Array.isArray(c) ? c.join('') : c).replace(/\u00a0/g, ' ');
   });
 }
 

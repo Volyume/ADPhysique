@@ -216,8 +216,14 @@ describe('colours: ink for a fact, today outlined in ink, no amber', () => {
         const s = flat(n.props.style);
         ['backgroundColor', 'borderColor', 'color'].forEach((k) => { if (s[k]) used.add(s[k]); });
       });
-      expect(used.has(t.colors.primary)).toBe(false);
-      expect(used.has(t.colors.primaryFill)).toBe(false);
+      // Flag on (LOC-852): `primary` and `primaryFill` are the ink the grid
+      // legitimately uses, so the amber guard reads the amber token itself
+      // (`marker`, `markerTint`), and the theme choice does not change colours.
+      expect(t.colors.marker).toBeTruthy();
+      expect(used.has(t.colors.marker)).toBe(false);
+      expect(used.has(t.colors.markerTint)).toBe(false);
+      expect(used.has('#F5A623')).toBe(false);
+      expect(t.colors.textPrimary).toBe(resolveTheme({ theme: 'light' }).colors.textPrimary);
     });
   });
 

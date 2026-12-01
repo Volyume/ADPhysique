@@ -26,7 +26,11 @@ import path from 'path';
 import { create, act } from 'react-test-renderer';
 import { Text, StyleSheet } from 'react-native';
 import BlockProgressCard from '../BlockProgressCard';
-import { colors } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
+
+// The card reads the LIVE theme (flag on: the one light palette), so the expected
+// colours come from the same resolver, not the frozen boot-time `colors` export.
+const colors = resolveTheme({}).colors;
 
 const BLOCK_PROGRESS = [
   { muscle: 'chest', label: 'Chest', actual: 8, planned: 12 },

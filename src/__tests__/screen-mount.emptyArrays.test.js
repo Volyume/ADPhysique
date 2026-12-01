@@ -121,8 +121,14 @@ describe('Edge: empty arrays in expected-populated state', () => {
           .map(n => (Array.isArray(n.props.children) ? n.props.children.join('') : n.props.children))
           .filter(c => typeof c === 'string')
           .join(' ');
-        // D231 lead review: the Training row carries the empty state on Coach.
-        expect(text).toContain('No sessions logged yet');
+        // Flag on (plan step 8, review item 26): Coach is one link row to the
+        // Progress tab and no longer repeats Progress's empty state (the
+        // row's sub-line fails closed under calm mode / ED / screening, pinned
+        // in YouScreen.redesign.test.js).
+        const { PROGRESS_ROW_LABEL, PROGRESS_ROW_OPEN } = require('../lib/coachHomeCopy');
+        expect(text).toContain(PROGRESS_ROW_LABEL);
+        expect(text).toContain(PROGRESS_ROW_OPEN);
+        expect(text).not.toContain('No sessions logged yet');
         expect(text).not.toContain('No training trends yet');
         expect(text).not.toContain('Start a workout');
         const { failures } = await bashTappables(tree);

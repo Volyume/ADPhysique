@@ -174,6 +174,18 @@ function checkInFor(tree, photo) {
 
 afterEach(() => jest.clearAllMocks());
 
+// Flag on (LOC-742 Step 6, review item 53): under the same `suppressed` gate the
+// four cells (Score, Leanness, Change, Confidence) are not drawn at all; the
+// card says once, in one line and naming no reason, that those four figures
+// are hidden. Same protection as the old four "Hidden" cells: no figure, no
+// cell, only the one line.
+function expectFiguresHiddenOnce(card) {
+  expect(card).toContain('testID":"photo-figures-hidden"');
+  expect(card.split('The score, leanness, change and confidence figures are hidden.')).toHaveLength(2);
+  for (const label of ['Score', 'Leanness', 'Change', 'Confidence']) expect(card).not.toContain(`"${label}"`);
+  expect(card).not.toContain('Hidden');
+}
+
 const fs = require('fs');
 const path = require('path');
 const { GLOSSARY } = require('../../lib/coachGlossary');
@@ -207,7 +219,7 @@ describe('D231: the Volyume Score lives on Progress photos, with its show rule',
     const card = JSON.stringify(checkInFor(tree, NEW));
     expect(card).not.toContain('66/100');
     expect(card).not.toContain('"Lean"');
-    expect((card.match(/Hidden/g) || []).length).toBeGreaterThanOrEqual(4);
+    expectFiguresHiddenOnce(card);
     expect(card).not.toMatch(/body fat/i);
   });
 
@@ -224,7 +236,7 @@ describe('D231: the Volyume Score lives on Progress photos, with its show rule',
     await flush();
     const card = JSON.stringify(checkInFor(tree, NEW));
     expect(card).not.toContain('66/100');
-    expect((card.match(/Hidden/g) || []).length).toBeGreaterThanOrEqual(4);
+    expectFiguresHiddenOnce(card);
   });
 
   test('this screen never reads or prints a body fat percentage (the old tile\'s fall-through has no counterpart)', () => {

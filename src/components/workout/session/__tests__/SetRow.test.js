@@ -10,8 +10,20 @@
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { alpha, colors, radius, spacing, type, withAlpha } from '../../../../styles/theme';
+import { redesignTokens, resolveTheme, radius, spacing, type } from '../../../../styles/theme';
 import SetRow, { SET_COLUMNS } from '../SetRow';
+
+// Flag on: the row reads the LIVE light palette, so expected colours come from the
+// same live resolver rather than the static dark export.
+const { colors } = resolveTheme({});
+// Flag on (review item 13): the box being typed into wears a heavier full-ink
+// (primary) 2 dp outline instead of the old 40% amber edge. The quiet boxes keep
+// the 1.5 dp border.
+const EDITING_BORDER = 2;
+const expectEditingEdge = (box) => {
+  expect(box.borderColor).toBe(colors.primary);
+  expect(box.borderWidth).toBe(EDITING_BORDER);
+};
 
 const DOT = String.fromCharCode(0x00b7);
 const TIMES = String.fromCharCode(0x00d7);
@@ -101,10 +113,11 @@ describe('SetRow wells', () => {
     expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textMuted);
   });
 
-  test('editing weight: only the weight box takes the primary-tint edge, both values stay primary ink', () => {
+  test('editing weight: only the weight box takes the full-ink edge, both values stay primary ink', () => {
     const tree = render({ wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
-    expect(boxOf(tree, 'Set 2 weight').borderColor).toBe(withAlpha(colors.primary, alpha.strong));
+    expectEditingEdge(boxOf(tree, 'Set 2 weight'));
     expect(boxOf(tree, 'Set 2 reps').borderColor).toBe(colors.border);
+    expect(boxOf(tree, 'Set 2 reps').borderWidth).toBe(1.5);
     expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textPrimary);
     expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textPrimary);
     expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityState.selected).toBe(true);
@@ -113,8 +126,9 @@ describe('SetRow wells', () => {
 
   test('editing reps: only the reps box takes the edge, the reverse selection, no amber text on either value', () => {
     const tree = render({ wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'reps' } });
-    expect(boxOf(tree, 'Set 2 reps').borderColor).toBe(withAlpha(colors.primary, alpha.strong));
+    expectEditingEdge(boxOf(tree, 'Set 2 reps'));
     expect(boxOf(tree, 'Set 2 weight').borderColor).toBe(colors.border);
+    expect(boxOf(tree, 'Set 2 weight').borderWidth).toBe(1.5);
     expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textPrimary);
     expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textPrimary);
     expect(one(byLabel(tree, 'Set 2 reps')).props.accessibilityState.selected).toBe(true);
@@ -164,15 +178,24 @@ describe('SetRow wells', () => {
 });
 
 describe('SetRow check', () => {
-  test('logged: the app\'s done mark, a 28 dp checkmark-circle in success, no ring view', () => {
+  test('logged: the shared done mark, a 28 dp filled ink circle with a tick, no ring view and no checkmark-circle glyph', () => {
     const tree = render({ check: 'logged' });
     const touch = one(byLabel(tree, 'Set 2 logged'));
-    const icon = tickOf(touch);
-    expect(icon.props.name).toBe('checkmark-circle');
-    expect(icon.props.size).toBe(28);
-    expect(icon.props.color).toBe(colors.success);
-    expect(touch.findAll((n) => flat(n.props.style).backgroundColor !== undefined)).toHaveLength(0);
-    expect(touch.findAll((n) => flat(n.props.style).borderWidth !== undefined)).toHaveLength(0);
+    // Flag on (review item 9): the same StatusMark "done" that Train and Today use.
+    const mark = one(touch.findAll((n) => n.props && n.props.testID === 'status-mark-done' && typeof n.type === 'string'));
+    const ms = flat(mark.props.style);
+    expect(ms.width).toBe(28);
+    expect(ms.height).toBe(28);
+    expect(ms.borderRadius).toBe(14);
+    expect(ms.backgroundColor).toBe(redesignTokens.color.ink);
+    expect(ms.borderWidth).toBeUndefined();
+    const icons = touch.findAll((n) => n.type === 'Ionicons');
+    expect(icons).toHaveLength(1);
+    expect(icons[0].props.name).toBe('checkmark');
+    expect(icons[0].props.color).toBe(redesignTokens.color.onInk);
+    // The mark is hidden from the reader; the button's own label still speaks.
+    expect(mark.props.accessibilityElementsHidden).toBe(true);
+    expect(touch.props.accessibilityLabel).toBe('Set 2 logged');
   });
 
   test('next: a 28 dp ring (1.5 dp) in primary with no fill, and a 16 dp primary checkmark', () => {
@@ -503,13 +526,13 @@ describe('SetRow exercise kinds', () => {
   });
 
   test.each([['reps_only', 'reps'], ['duration', 'time'], ['distance', 'time']])(
-    '%s: placeholder ink while pending; primary ink and the tinted edge while editing',
+    '%s: placeholder ink while pending; primary ink and the full-ink edge while editing',
     (kind, label) => {
       const pending = render({ kind, wells: { weight: 10, reps: 60, state: 'pending' }, check: 'pending' });
       expect(wellText(pending, `Set 2 ${label}`).color).toBe(colors.textMuted);
       const editing = render({ kind, wells: { weight: 10, reps: 60, state: 'editing', editingField: 'reps' } });
       expect(wellText(editing, `Set 2 ${label}`).color).toBe(colors.textPrimary);
-      expect(flat(one(byLabel(editing, `Set 2 ${label}`)).props.style).borderColor).toBe(withAlpha(colors.primary, alpha.strong));
+      expectEditingEdge(flat(one(byLabel(editing, `Set 2 ${label}`)).props.style));
     },
   );
 });
@@ -657,8 +680,8 @@ describe('SetRow phone-keyboard path', () => {
     expect(box.props.submitBehavior).toBe('submit');
     expect(box.props.onSubmitEditing).toBe(input.onSubmitEditing);
     // The box around the field is a plain View (not a button) carrying the editing edge.
-    const wrap = one(hosts(tree, (p) => flat(p.style).borderWidth === 1.5 && flat(p.style).borderColor === withAlpha(colors.primary, alpha.strong)));
-    expect(flat(wrap.props.style).borderColor).toBe(withAlpha(colors.primary, alpha.strong));
+    const wrap = one(hosts(tree, (p) => flat(p.style).borderWidth === EDITING_BORDER && flat(p.style).borderColor === colors.primary));
+    expectEditingEdge(flat(wrap.props.style));
     expect(flat(wrap.props.style).flex).toBe(1);
     expect(wrap.props.accessibilityRole).toBeUndefined();
     act(() => { box.props.onChangeText('80'); });

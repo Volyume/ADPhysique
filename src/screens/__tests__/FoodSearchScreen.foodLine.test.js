@@ -232,10 +232,11 @@ describe('the review', () => {
     const lines = textsInOrder(tree);
     expect(lines).toContain('Check these before adding');
     expect(lines).toContain('Egg');
-    expect(lines).toContain('2 eggs · 1 egg (50 g) each = 100 g · 140 kcal');
+    // Flag on: a figure and its unit are joined by a no-break space (U+00A0).
+    expect(lines).toContain('2 eggs · 1 egg (50\u00A0g) each = 100\u00A0g · 140\u00A0kcal');
     expect(lines).toContain('12 P · 1 C · 10 F');
     expect(lines).toContain('Toast');
-    expect(lines).toContain('toast · 1 slice (36 g) = 36 g · 90 kcal');
+    expect(lines).toContain('toast · 1 slice (36\u00A0g) = 36\u00A0g · 90\u00A0kcal');
     expect(lines).toContain("No match for 'tea'");
     expect(lines).toContain('Add 2 foods to Breakfast');
     expect(lines.some((l) => /left out/.test(l))).toBe(true);
@@ -291,7 +292,7 @@ describe('the review', () => {
     await act(async () => { await mockDetailProps.onSave({ quantityG: 150, mealSlot: 'snack', entryDate: '2020-01-01' }); });
     await act(async () => { mockDetailProps.onClose(); });
     await flush();
-    expect(textsInOrder(tree)).toContain('2 eggs · 150 g · 210 kcal');
+    expect(textsInOrder(tree)).toContain('2 eggs · 150\u00A0g · 210\u00A0kcal');
     await press(tree, 'Add 2 foods to Breakfast');
     const entries = mockLogFoodEntries.mock.calls[0][1];
     expect(entries.map((e) => [e.foodRef, e.quantityG, e.mealSlot])).toEqual([

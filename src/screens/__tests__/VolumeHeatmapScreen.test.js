@@ -115,7 +115,13 @@ import { logError } from '../../lib/errorLog';
 import { syncUserPref } from '../../lib/sync';
 import VolumeHeatmapScreen from '../VolumeHeatmapScreen';
 import { VOLUME_LANDMARKS } from '../../lib/algorithms';
-import { colors } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
+
+// Flag on (4.0.0): the screen reads the LIVE theme, which resolves ONE light palette
+// (owner ruling D1), not the static dark-palette `colors` singleton the pins below
+// were written against (band #4CAF50 is now #2E7D32, neutral #343431 is #DFE1E2,
+// outline #6E6E6E is #8E949A, muted inks are #5C6269).
+const colors = resolveTheme({}).colors;
 
 const read = (rel) => require('fs').readFileSync(require('path').resolve(__dirname, rel), 'utf8');
 const VOLUME_HEATMAP_SOURCE = read('../VolumeHeatmapScreen.js');
@@ -175,12 +181,18 @@ function setsOf(exerciseId, count, at, extra = {}) {
 }
 const chestSets = (count) => setsOf('bench', count, Date.now());
 
-function flattenText(node) {
+// Flag on (4.0.0): Text shaping puts a no-break space (U+00A0) between a figure and
+// its unit ("6\u00A0sets so far this week", displayFormat.js). These pins are about the
+// figures and the words, not the spacing character, so the helpers read it as a plain
+// space; the one test that pins the spacing itself reads rawText.
+const plain = (str) => str.replace(/\u00A0/g, ' ');
+function rawText(node) {
   if (node == null) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(flattenText).join('');
-  return flattenText(node.children);
+  if (Array.isArray(node)) return node.map(rawText).join('');
+  return rawText(node.children);
 }
+const flattenText = (node) => plain(rawText(node));
 
 // A chip by its accessibility label ("volume window: 4 weeks"), the same
 // find-by-label-and-onPress idiom the rest of this suite family uses.
@@ -373,6 +385,8 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     expect(text).toContain('Sets logged since Monday');
     expect(text).toContain('6 sets so far this week');
     expect(text).not.toContain('8 sets so far this week'); // the old rolling window would have read 8
+    // The new look pins the spacing itself once: a no-break space between the figure and its unit.
+    expect(rawText(tree.toJSON())).toContain('6\u00A0sets so far this week');
   });
 
   // Lane 5 review S6: the 2- and 4-week wording must never leak into "This week".

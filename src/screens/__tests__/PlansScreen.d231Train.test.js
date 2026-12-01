@@ -401,6 +401,10 @@ jest.mock('../../lib/sessionAdjustments', () => ({
 
 // ─── Tree helpers ───────────────────────────────────────────────────────────
 
+// Flag on: the redesign joins a figure to its unit with a no-break space
+// (U+00A0, "2\u00a0sets"). Where a test pins the figures and words, not the
+// spacing character, it reads the text with plain spaces.
+const plainText = (tree) => flattenText(tree).replace(/\u00a0/g, ' ');
 function flattenText(tree) {
   const out = [];
   (function visit(node) {
@@ -874,9 +878,9 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     const { tree } = await mountTrain({ navigation: nav });
     const label = 'This week so far: 2 sets logged across 2 muscles, 2 muscles with too few sets';
     expect(findByLabel(tree, STRIP_LABEL).map((n) => n.props.accessibilityLabel)).toEqual([label]);
-    expect(flattenText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 2 muscles with too few sets');
+    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 2 muscles with too few sets');
     expect(byTestID(tree, 'train-volume-strip')).toHaveLength(1);
-    const text = flattenText(tree);
+    const text = plainText(tree);
     expect(text.indexOf('View plan')).toBeLessThan(text.indexOf('This week so far'));
     pressByLabel(tree, label);
     expect(nav.navigate).toHaveBeenCalledWith('VolumeHeatmap', { windowWeeks: 1 });
@@ -899,8 +903,8 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    expect(flattenText(tree)).toContain('This week so far: 2 sets logged across 3 muscles');
-    expect(flattenText(tree)).not.toContain('4 sets logged');
+    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 3 muscles');
+    expect(plainText(tree)).not.toContain('4 sets logged');
   });
 
   test('the under count is the plan-trained one: a muscle the plan programmes with no sets yet counts', async () => {
@@ -913,7 +917,7 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     })));
     const { tree } = await mountTrain({});
     // chest (trained, programmed) + hamstrings (trained, not programmed) + quads (programmed, no sets) = 3.
-    expect(flattenText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 3 muscles with too few sets');
+    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 3 muscles with too few sets');
   });
 
   test('every colour on the strip is named in the shared LegendRow, and the bar draws only those colours', async () => {
@@ -922,7 +926,7 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const text = flattenText(tree);
+    const text = plainText(tree);
     ['Low', 'Steady', 'Growing', 'Very high'].forEach((w) => expect(text).toContain(w));
     expect(text).not.toMatch(/Enough sets|Too much|Under the range|Inside the range/);
     const c = resolveTheme({}).colors;
@@ -947,7 +951,7 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    expect(flattenText(tree)).toContain('This week so far: no sets logged');
+    expect(plainText(tree)).toContain('This week so far: no sets logged');
     expect(byTestID(tree, 'volume-strip-bar')).toHaveLength(0);
     expect(swatchFills(tree)).toEqual([]);
   });
@@ -969,7 +973,7 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     withPosition(planPosition({ recoveryState: { state: RECOVERY_STATE.PLANNED_BLOCK_RECOVERY } }));
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const text = flattenText(tree);
+    const text = plainText(tree);
     expect(text).toContain('Recovery week: sets are planned lower this week');
     expect(text).toContain('This week so far: 2 sets logged across 2 muscles');
     expect(text).not.toMatch(/· \d+ muscles with too few sets/);
@@ -986,7 +990,7 @@ describe('D231 Train: this week\'s training volume strip (moved from Progress)',
     withPosition(planPosition({ recoveryState: { state: RECOVERY_STATE.ADAPTIVE_RECOVERY_ADJUSTMENT } }));
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const text = flattenText(tree);
+    const text = plainText(tree);
     expect(text).not.toContain('Recovery week:');
     expect(text).toMatch(/· \d+ muscles with too few sets/);
   });
@@ -1047,6 +1051,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     expect(byTestID(tree, 'session-difficulty-chip')).toHaveLength(2);
   });
 
+  // Flag on: the figure and its unit are joined by U+00A0 ("45\u00a0min").
   test('a recent session reads "Tue 16 Sep · 45 min", with the unit in words and a middle dot', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
@@ -1055,9 +1060,9 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
     const joined = (n) => [].concat(n.props.children).flat(Infinity).filter((c) => typeof c === 'string').join('');
-    const metas = tree.root.findAll((n) => n.type === 'Text' && /· 45 min$/.test(joined(n)));
+    const metas = tree.root.findAll((n) => n.type === 'Text' && /· 45\u00a0min$/.test(joined(n)));
     expect(metas.length).toBeGreaterThan(0);
-    for (const m of metas) expect(joined(m)).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 45 min$/);
+    for (const m of metas) expect(joined(m)).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 45\u00a0min$/);
   });
 
   test('a card opens WorkoutSummary with tonnage that excludes a distance exercise\'s metres (S6-2)', async () => {

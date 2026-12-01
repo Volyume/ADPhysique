@@ -91,16 +91,26 @@ describe('useTheme: derives from the store and matches resolveTheme()', () => {
 });
 
 describe('useTheme: reacts live to a preference change (the point of CP-10)', () => {
-  test('flips colors/resolvedTheme when the store theme preference changes, no reload', () => {
+  // LOC-852 (the redesign is on in 4.0.0, owner ruling D1): flag on, the app resolves
+  // ONE light palette; the saved theme choice is kept in the store but not read. So
+  // a theme change reaches the hook live (it still recomputes, no reload) and changes
+  // no colour. Liveness of a preference that still matters is pinned just below
+  // (largerText flips fontSize).
+  test('flag on: one light palette, a store theme change changes no colour and resolvedTheme stays light, no reload', () => {
     setAccessibility({ theme: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false });
     const { ref } = renderThemeHook();
-    expect(ref.current.resolvedTheme).toBe('dark');
-    const darkSurface = ref.current.colors.surface;
+    expect(ref.current.resolvedTheme).toBe('light');
+    const firstColors = ref.current.colors;
+    expect(firstColors.surface).toBe(resolveTheme({ theme: 'light' }).colors.surface);
 
     setAccessibility({ theme: 'light' });
     expect(ref.current.resolvedTheme).toBe('light');
-    expect(ref.current.colors.surface).not.toBe(darkSurface);
+    expect(ref.current.colors).toEqual(firstColors);
     expect(ref.current.colors.surface).toBe(resolveTheme({ theme: 'light' }).colors.surface);
+
+    setAccessibility({ theme: 'system' });
+    expect(ref.current.resolvedTheme).toBe('light');
+    expect(ref.current.colors).toEqual(firstColors);
   });
 
   test('flips fontSize when largerText toggles', () => {

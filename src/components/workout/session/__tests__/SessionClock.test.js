@@ -9,12 +9,15 @@ import fs from 'fs';
 import path from 'path';
 import { AppState } from 'react-native';
 import { create, act } from 'react-test-renderer';
-import { colors, type } from '../../../../styles/theme';
+import { resolveTheme, type } from '../../../../styles/theme';
 import SessionClock, { formatClock } from '../SessionClock';
 
 const START = 1700000000000;
 const MIN = 60 * 1000;
 const SEC = 1000;
+// Redesign flag on (4.0.0): one light palette, read from the live theme (the
+// static `colors` singleton is the retired dark palette).
+const colors = resolveTheme({ theme: 'dark' }).colors;
 
 function render(element) {
   let tree;
@@ -92,6 +95,7 @@ describe('SessionClock render', () => {
     expect(node.props.numberOfLines).toBe(1);
     const v = flat(node.props.style);
     expect(v.color).toBe(colors.textPrimary);
+    expect(v.color).toBe('#191B1E');
     expect(v.fontSize).toBe(type.title.fontSize);
     expect(v.fontFamily).toBe(type.num('title').fontFamily);
     expect(v.fontVariant).toEqual(['tabular-nums']);

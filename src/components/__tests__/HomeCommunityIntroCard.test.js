@@ -36,8 +36,11 @@ function textOf(tree) {
   return out.join(' ');
 }
 
-function pressTitled(tree, title) {
-  const node = tree.root.findAll((n) => n.props && n.props.title === title && typeof n.props.onPress === 'function')[0];
+// Flag on (LOC-742 Step 4): the offer is a plain row (the whole row opens
+// Community) plus a "Not now" text action, so the two actions are found by
+// the accessibility label each carries rather than a Button `title`.
+function pressLabelled(tree, label) {
+  const node = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
   act(() => { node.props.onPress(); });
 }
 
@@ -52,8 +55,8 @@ describe('HomeCommunityIntroCard', () => {
     // V3a (81-VISUAL-RULINGS.md): the closing privacy sentence is dropped
     // from the body copy, matching the Community hub hero.
     expect(COMMUNITY_INTRO_BODY).not.toMatch(/Nothing about your body, food or coaching is ever shared\./);
-    pressTitled(tree, 'Have a look');
-    pressTitled(tree, 'Not now');
+    pressLabelled(tree, `Have a look at Community. ${COMMUNITY_INTRO_BODY}`);
+    pressLabelled(tree, 'Not now. Hides this introduction for good.');
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });

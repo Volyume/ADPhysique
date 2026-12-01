@@ -11,9 +11,13 @@
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { colors, type } from '../../../../styles/theme';
+import { resolveTheme, type } from '../../../../styles/theme';
 import SetRow, { SET_COLUMNS } from '../SetRow';
 import SetTable from '../SetTable';
+
+// Flag on: the table reads the LIVE light palette (secondary ink #5C6269, hairline
+// #E7E8E9), so expected colours come from the same live resolver, not the static dark export.
+const { colors } = resolveTheme({});
 
 const DOT = String.fromCharCode(0x00b7);
 

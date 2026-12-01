@@ -80,11 +80,20 @@ describe('buildNavTheme: pure parity with resolveTheme across every preference c
     });
   });
 
-  test('dark flag flips exactly on the light/dark boundary, independent of HC/CVD/largerText', () => {
-    expect(buildNavTheme(resolveTheme({ theme: 'dark' })).dark).toBe(true);
-    expect(buildNavTheme(resolveTheme({ theme: 'light' })).dark).toBe(false);
+  test('flag on: the dark flag is always false, whatever the saved theme, HC, CVD or larger text', () => {
+    // Owner ruling D1: the redesign ships one light palette, so the saved dark
+    // / match-phone choice and the accessibility palettes are not read.
+    for (const prefs of PREF_COMBOS) {
+      expect(buildNavTheme(resolveTheme(prefs)).dark).toBe(false);
+    }
+  });
+
+  test('flag off (explicit override): dark flag flips exactly on the light/dark boundary, independent of HC/CVD/largerText', () => {
+    const off = (prefs) => resolveTheme({ ...prefs, redesign: false });
+    expect(buildNavTheme(off({ theme: 'dark' })).dark).toBe(true);
+    expect(buildNavTheme(off({ theme: 'light' })).dark).toBe(false);
     expect(
-      buildNavTheme(resolveTheme({ theme: 'light', higherContrast: true, colorBlindSafe: true })).dark,
+      buildNavTheme(off({ theme: 'light', higherContrast: true, colorBlindSafe: true })).dark,
     ).toBe(false);
   });
 });
@@ -130,7 +139,7 @@ describe('useNavTheme: live hook, no remount, matches resolveTheme at every flip
 });
 
 describe('useStackOptions: live header/card colours, matches resolveTheme at every flip', () => {
-  test('flips light<->dark on the same mounted instance', () => {
+  test('flag on: one light palette, so a theme change on the same mounted instance does not change the colours', () => {
     setTheme('dark');
     let captured;
     function Probe() {
@@ -139,21 +148,24 @@ describe('useStackOptions: live header/card colours, matches resolveTheme at eve
     }
     let tree;
     act(() => { tree = create(<Probe />); });
-    const darkResolved = resolveTheme({ theme: 'dark' });
-    expect(captured.headerStyle.backgroundColor).toBe(darkResolved.colors.surface);
-    expect(captured.headerStyle.borderBottomColor).toBe(darkResolved.colors.border);
-    expect(captured.headerTintColor).toBe(darkResolved.colors.textPrimary);
-    expect(captured.cardStyle.backgroundColor).toBe(darkResolved.colors.background);
+    const resolved = resolveTheme({ theme: 'dark' });
+    expect(resolved.resolvedTheme).toBe('light');
+    expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);
+    expect(captured.headerStyle.borderBottomColor).toBe(resolved.colors.border);
+    expect(captured.headerTintColor).toBe(resolved.colors.textPrimary);
+    expect(captured.cardStyle.backgroundColor).toBe(resolved.colors.background);
+    const before = JSON.stringify(captured);
 
     setTheme('light');
     act(() => { tree.update(<Probe />); });
     const lightResolved = resolveTheme({ theme: 'light' });
     expect(captured.headerStyle.backgroundColor).toBe(lightResolved.colors.surface);
     expect(captured.cardStyle.backgroundColor).toBe(lightResolved.colors.background);
-    expect(captured.headerStyle.backgroundColor).not.toBe(darkResolved.colors.surface);
+    expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);
+    expect(JSON.stringify(captured)).toBe(before);
   });
 
-  test('higher contrast changes the border colour live, matching resolveTheme', () => {
+  test('flag on: higher contrast does not change the border colour (accessibility palettes retired, D1)', () => {
     setTheme('dark', { higherContrast: false });
     let captured;
     function Probe() {
@@ -168,6 +180,6 @@ describe('useStackOptions: live header/card colours, matches resolveTheme at eve
     act(() => { tree.update(<Probe />); });
     const hcResolved = resolveTheme({ theme: 'dark', higherContrast: true });
     expect(captured.headerStyle.borderBottomColor).toBe(hcResolved.colors.border);
-    expect(captured.headerStyle.borderBottomColor).not.toBe(baseBorder);
+    expect(captured.headerStyle.borderBottomColor).toBe(baseBorder);
   });
 });

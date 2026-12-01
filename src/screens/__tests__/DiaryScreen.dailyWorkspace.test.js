@@ -240,7 +240,7 @@ describe('D138 item 1: one-tap usual', () => {
   test('the chip states the remembered portion before it is tapped', async () => {
     withRecents();
     const tree = await mountDiary();
-    expect(textOf(tree)).toContain('Porridge oats · 60 g');
+    expect(textOf(tree)).toContain('Porridge oats · 60\u00a0g');
     expect(byLabel(tree, 'Log Porridge oats, 60 grams')).toHaveLength(1);
   });
 
@@ -624,7 +624,7 @@ describe('D230 R17: a single write updates in place and reconciles once in the b
       slotKey === 'meal_1' ? [{ food_ref: 'global:oats', last_quantity_g: 60, log_count: 9 }] : [],
     ));
     const tree = await mountDiary();
-    expect(textOf(tree)).toContain('Porridge oats · 60 g');
+    expect(textOf(tree)).toContain('Porridge oats · 60\u00a0g');
     const before = todayCalls();
     const slotReadsBefore = mockGetSlotRecents.mock.calls.length;
 
@@ -639,7 +639,7 @@ describe('D230 R17: a single write updates in place and reconciles once in the b
     expect(todayCalls() - before).toBe(1); // exactly one background load
     expect(mockToastShow).toHaveBeenCalledWith('Porridge oats logged, 60 g.', expect.objectContaining({ variant: 'undo' }));
     const text = textOf(tree);
-    expect(text).not.toContain('Porridge oats · 60 g'); // the meal is no longer empty
+    expect(text).not.toContain('Porridge oats · 60\u00a0g'); // the meal is no longer empty
     expect(text).toContain('Porridge oats'); // the new row
     expect(text).toContain('227'); // the row's kcal, and the ring's eaten total
     // The write filled meal_1, so the per-meal usuals ran once for the new

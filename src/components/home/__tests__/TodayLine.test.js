@@ -26,8 +26,10 @@ function mount(item) {
 describe('TodayLine wrap', () => {
   const base = { key: 'k', text: 'A sentence.', onPress: () => {}, onDismiss: null, accessibilityLabel: 'A sentence.' };
 
-  it('clamps at two lines by default (the older occupants)', () => {
-    expect(lineText(mount(base)).props.numberOfLines).toBe(2);
+  // Flag on (LOC-742 Step 4, review item 61): the redesign's attention row
+  // never clamps, so even the older occupants show their sentence in full.
+  it('does not clamp by default with the redesign on (the older occupants)', () => {
+    expect(lineText(mount(base)).props.numberOfLines).toBeUndefined();
   });
 
   it('shows the sentence in full when the item says wrap', () => {

@@ -27,7 +27,7 @@ import path from 'path';
 import { create, act } from 'react-test-renderer';
 import WindowChips from '../WindowChips';
 import { VOLUME_WINDOWS } from '../../lib/chartWindows';
-import { colors } from '../../styles/theme';
+import { colors, resolveTheme } from '../../styles/theme';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 // PressableCard animates on the UI thread (Reanimated); here it is a host node so
@@ -50,23 +50,34 @@ const merge = (style) => (Array.isArray(style)
   : (style && typeof style === 'object' ? style : {}));
 const chipStyle = (chip) => merge(chip.props.style);
 const labelStyle = (chip) => merge(chip.findAllByType('Text')[0].props.style);
+// Flag on (4.0.0): the live theme is the one light palette and its `primary` is
+// ink (#191B1E), so the Chip's own selected look reads ink too. The static
+// `colors` import is the retired dark palette: its amber is what must never
+// appear on a chip now.
+const live = resolveTheme({}).colors;
 const AMBER = [colors.primary, colors.primaryBg];
 
-describe('the default is unchanged: the selected chip is the Chip\'s own amber', () => {
-  test('selected: primary label, primaryBg fill, primary border', () => {
+describe('the default is unchanged: the selected chip is the Chip\'s own primary look', () => {
+  test('selected: primary label, primaryBg fill, primary border (live theme; ink with the redesign on)', () => {
     const selected = chips(render({}))[1];
-    expect(labelStyle(selected).color).toBe(colors.primary);
-    expect(chipStyle(selected).backgroundColor).toBe(colors.primaryBg);
-    expect(chipStyle(selected).borderColor).toBe(colors.primary);
+    expect(labelStyle(selected).color).toBe(live.primary);
+    expect(chipStyle(selected).backgroundColor).toBe(live.primaryBg);
+    expect(chipStyle(selected).borderColor).toBe(live.primary);
+    // Flag on: that primary is ink, and the retired amber is nowhere on the chip.
+    expect(live.primary).toBe(live.textPrimary);
+    expect(labelStyle(selected).color).not.toBe(colors.primary);
+    expect(chipStyle(selected).borderColor).not.toBe(colors.primary);
   });
 });
 
 describe('inkSelected: the selected chip is ink, never amber', () => {
   test('label textPrimary, fill surface3, border textPrimary', () => {
     const selected = chips(render({ inkSelected: true }))[1];
-    expect(labelStyle(selected).color).toBe(colors.textPrimary);
-    expect(chipStyle(selected).backgroundColor).toBe(colors.surface3);
-    expect(chipStyle(selected).borderColor).toBe(colors.textPrimary);
+    expect(labelStyle(selected).color).toBe(live.textPrimary);
+    expect(chipStyle(selected).backgroundColor).toBe(live.surface3);
+    expect(chipStyle(selected).borderColor).toBe(live.textPrimary);
+    // The variant still differs from the default: a solid surface3 fill, not the primaryBg tint.
+    expect(chipStyle(selected).backgroundColor).not.toBe(chipStyle(chips(render({}))[1]).backgroundColor);
   });
 
   test('no chip of the row carries an amber token', () => {

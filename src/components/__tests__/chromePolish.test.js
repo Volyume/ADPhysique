@@ -17,8 +17,12 @@ jest.mock('expo-haptics', () => ({
 import BackHeader from '../BackHeader';
 import ModalHeader from '../ModalHeader';
 import EmptyState from '../EmptyState';
-import { colors } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
+
+// Flag on: these components read the LIVE light palette, so the expected colours come
+// from the same live resolver rather than the static dark export.
+const { colors } = resolveTheme({});
 
 const BUTTON = require('fs').readFileSync(
   require('path').resolve(__dirname, '../Button.js'),
@@ -47,12 +51,14 @@ function flatten(style) {
 }
 
 describe('shared chrome polish', () => {
-  test('BackHeader uses quiet separators and balanced side targets', () => {
+  test('BackHeader (flag on) has no divider under it and keeps balanced side targets', () => {
     let tree;
     act(() => { tree = create(<BackHeader title="Details" />); });
     const title = tree.root.findAllByType(Text).find((node) => node.props.children === 'Details');
     const header = title.parent;
-    expect(flatten(header.props.style).borderBottomColor).toBe(colors.borderSubtle);
+    // Redesign: the header is quiet by having no bottom border at all.
+    expect(flatten(header.props.style).borderBottomColor).toBeUndefined();
+    expect(flatten(header.props.style).borderBottomWidth).toBeUndefined();
     expect(flatten(tree.root.findByProps({ accessibilityLabel: 'Go back' }).props.style).width).toBe(touchTarget.minimum);
   });
 

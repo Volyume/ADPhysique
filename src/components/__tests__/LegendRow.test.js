@@ -184,10 +184,26 @@ describe('degenerate input', () => {
 });
 
 describe('the colours are live, never frozen', () => {
-  test('a light theme changes the label and the hairline colours', () => {
-    const items = [{ key: 'a', label: 'No sets', swatch: { outline: 'solid' } }];
-    const dark = resolveTheme({});
-    mockPrefs = { theme: 'light' };
+  const items = [{ key: 'a', label: 'No sets', swatch: { outline: 'solid' } }];
+
+  test('flag on: one light palette, so a saved theme choice does not change the label or hairline colours', () => {
+    // Owner ruling D1: the redesign is light only; resolveTheme ignores
+    // prefs.theme while the flag is on.
+    const base = resolveTheme({});
+    ['dark', 'light', 'system'].forEach((choice) => {
+      mockPrefs = { theme: choice };
+      const t = resolveTheme(mockPrefs);
+      expect(t.colors.textSecondary).toBe(base.colors.textSecondary);
+      expect(t.colors.border).toBe(base.colors.border);
+      const tree = create(<LegendRow items={items} />);
+      expect(flat(tree.root.findAllByType(Text)[0].props.style).color).toBe(base.colors.textSecondary);
+      expect(flat(swatches(tree)[0].props.style).borderColor).toBe(base.colors.border);
+    });
+  });
+
+  test('the colours follow the live theme object (the old dark/light pair, via the explicit redesign:false override)', () => {
+    const dark = resolveTheme({ redesign: false });
+    mockPrefs = { theme: 'light', redesign: false };
     const light = resolveTheme(mockPrefs);
     expect(light.colors.textSecondary).not.toBe(dark.colors.textSecondary);
     const tree = create(<LegendRow items={items} />);

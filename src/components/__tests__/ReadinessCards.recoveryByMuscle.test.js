@@ -172,6 +172,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function texts(tree) {
   return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
 }
+// Flag on: the redesign joins a figure to its unit with a no-break space
+// (U+00A0, displayFormat keepFigureWithUnit). Where a test's point is the
+// figures and words, not the spacing character, read the text with a plain space.
+function plainTexts(tree) {
+  return texts(tree).map((t) => t.replace(/\u00a0/g, ' '));
+}
 async function flush() {
   await act(async () => {
     for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -673,7 +679,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     const line = tree.root.findAll((n) => typeof n.type === 'string' && /^Biceps, estimated recovered now/.test(n.props.accessibilityLabel || ''))[0];
     expect(line.props.accessibilityRole).toBe('button');
     await act(async () => { line.props.onPress(); });
-    const all = texts(tree);
+    const all = plainTexts(tree);
     expect(clockNode(tree).length).toBeGreaterThan(0);
     // RE-ANCHORED D224: the usual time to read as ready, in hours.
     expect(all).toContain('About 43 hours after 6 sets');
@@ -707,7 +713,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     // The row's own muted line carries the reason with this week's sets (the recovered group opens on a figure tap).
     await act(async () => { BodyDiagramHeatmap.mock.calls[BodyDiagramHeatmap.mock.calls.length - 1][0].onMuscleTap('biceps'); });
     await flush();
-    const all = texts(tree);
+    const all = plainTexts(tree);
     expect(all).toContain('Biceps are your focus this block. 27 sets a week is the higher range for a focus (20 to 30).');
     // RE-ANCHORED 2026-10-11: the week as label and value rows, in plain words.
     expect(all).toContain('27');

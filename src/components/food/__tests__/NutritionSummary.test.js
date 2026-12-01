@@ -141,7 +141,7 @@ describe('nothing the live card shows is dropped from the full panel (review of 
     expect(t).toContain('Fibre');
     expect(t).toContain('12 g of 30 g · 18 g to go');
     // bodyweight 180 / 2 = 90 kg; 80 g protein is 0.9 g/kg.
-    expect(r.root.find((n) => n.props.testID === 'summary-protein-per-kg' && typeof n.type === 'string').props.children).toBe('0.9 g/kg bodyweight today');
+    expect(r.root.find((n) => n.props.testID === 'summary-protein-per-kg' && typeof n.type === 'string').props.children).toBe('0.9\u00a0g/kg bodyweight today');
     const { p, c, f } = macroSplit({ protein: 80, carbs: 120, fat: 30 });
     expect(t).toContain(`${p}% protein · ${c}% carbs · ${f}% fat of calories`);
     expect(r.root.find((n) => n.props.testID === 'summary-macro-split' && typeof n.type === 'string').props.accessibilityLabel).toMatch(/% protein, \d+% carbs, \d+% fat of calories/);
