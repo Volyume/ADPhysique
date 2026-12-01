@@ -9,7 +9,8 @@
  * every old palette (dark, light, match phone, higher contrast, colour-blind
  * safe), every old screen and every old code path stays exactly as it is.
  * It is switched on in one commit when the whole set is done, by editing this
- * line, as `FULL_ACCESS_FOR_ALL` in proGate.js is edited.
+ * line, as `FULL_ACCESS_FOR_ALL` in proGate.js is edited. Switched on for
+ * 4.0.0 (LOC-852).
  *
  * When it is true (owner ruling D1): the app resolves ONE light palette and
  * the dark, match-phone, higher-contrast and colour-blind palettes are
@@ -20,4 +21,4 @@
  * per-screen copy of it. Dependency-free on purpose: theme.js imports it and
  * so must it never import anything back.
  */
-export const REDESIGN_ENABLED = false;
+export const REDESIGN_ENABLED = true;

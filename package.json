@@ -63,7 +63,9 @@
       "^expo-image$": "<rootDir>/__mocks__/expo-image.js",
       "^@shopify/flash-list$": "<rootDir>/__mocks__/shopify-flash-list.js",
       "^@expo/vector-icons/Ionicons$": "<rootDir>/__mocks__/expo-vector-icons-ionicons.js",
-      "^@react-native-community/datetimepicker$": "<rootDir>/__mocks__/datetimepicker-stub.js"
+      "^@react-native-community/datetimepicker$": "<rootDir>/__mocks__/datetimepicker-stub.js",
+      "^react-native-svg$": "<rootDir>/__mocks__/react-native-svg-stub.js",
+      "^@react-native-community/netinfo$": "<rootDir>/__mocks__/netinfo-stub.js"
     },
     "globalSetup": "<rootDir>/jest.globalSetup.js"
   },

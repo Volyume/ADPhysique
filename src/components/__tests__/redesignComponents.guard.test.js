@@ -7,7 +7,7 @@
  * `fontSize`, in these files fails here. It also pins that the restyle reads
  * the ONE redesign flag through the live theme (`t.redesign`, or the flag
  * itself in Text.js) and never a second copy, that nothing in production
- * imports the preview kit, and that the flag is still off.
+ * imports the preview kit, and that the flag is on.
  */
 const fs = require('fs');
 const path = require('path');
@@ -71,8 +71,8 @@ describe('the restyle reads the one flag, through the theme', () => {
     for (const rel of [...THROUGH_THEME, ...NEW_PARTS]) expect(read(rel)).not.toMatch(/lib\/redesign/);
   });
 
-  test('the flag is still off', () => {
-    expect(read('lib/redesign.js')).toMatch(/export const REDESIGN_ENABLED = false;/);
+  test('the flag is on (switched on for 4.0.0, LOC-852)', () => {
+    expect(read('lib/redesign.js')).toMatch(/export const REDESIGN_ENABLED = true;/);
   });
 });
 
