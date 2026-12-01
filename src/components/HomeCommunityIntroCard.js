@@ -23,6 +23,7 @@ import { spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
+import { TodayRow, TodayTextAction } from './home/TodayDesign';
 
 export const COMMUNITY_INTRO_TITLE = 'See who is training';
 // V3a (docs/social-discovery-2026-09-06/81-VISUAL-RULINGS.md): drops the
@@ -31,6 +32,23 @@ export const COMMUNITY_INTRO_BODY = 'Connect with people at your gym and your fr
 
 export default function HomeCommunityIntroCard({ onOpen, onDismiss }) {
   const t = useTheme();
+  if (t.redesign) {
+    // LOC-742 Step 4: an offer is a plain row (the main button on Today stays
+    // the only dark one): one action opens Community, "Not now" retires it.
+    return (
+      <View testID="home-community-intro">
+        <TodayRow
+          first
+          leadingIcon="people-outline"
+          label={COMMUNITY_INTRO_TITLE}
+          detail={COMMUNITY_INTRO_BODY}
+          accessibilityLabel={`Have a look at Community. ${COMMUNITY_INTRO_BODY}`}
+          onPress={onOpen}
+        />
+        <TodayTextAction label="Not now" icon={null} onPress={onDismiss} accessibilityLabel="Not now. Hides this introduction for good." />
+      </View>
+    );
+  }
   return (
     <Card style={styles.card} accessibilityLabel={`${COMMUNITY_INTRO_TITLE}. ${COMMUNITY_INTRO_BODY}`}>
       <View style={styles.head}>

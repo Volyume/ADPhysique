@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import ClampedName from '../components/ClampedName';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -613,7 +614,12 @@ export default function PlanDetailScreen({ navigation, route }) {
               </View>
             )}
           </View>
-          <Text style={[styles.planName, live.planName]}>{planHeadingName(plan.name)}</Text>
+          {t.redesign ? (
+            // LOC-742 Step 5 (review items 11, 43, 47): the same clamped heading as Train.
+            <ClampedName testID="plan-detail-name" name={planHeadingName(plan.name)} role="subject" />
+          ) : (
+            <Text style={[styles.planName, live.planName]}>{planHeadingName(plan.name)}</Text>
+          )}
           {plan.description ? (
             <Text style={[styles.planDesc, live.planDesc]}>{plan.description}</Text>
           ) : null}
@@ -635,7 +641,7 @@ export default function PlanDetailScreen({ navigation, route }) {
               <Text style={[styles.planDesc, live.planDesc]}>Would be swapped: {list}.</Text>
             );
           })()}
-          <View style={styles.planStats}>
+          <View style={[styles.planStats, t.redesign && styles.planStatsWrap]}>
             {/* C5-P10-02 (D96): days per week, from the plan's own days:N
                 tag via the existing getPlanDays() helper. The library used
                 to state a workout COUNT and never a frequency, and the
@@ -915,6 +921,8 @@ const styles = StyleSheet.create({
   planName: { fontSize: fontSize.xxl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
   planDesc: { ...type.bodySm, color: colors.textSecondary },
   planStats: { flexDirection: 'row', gap: spacing.xl },
+  // LOC-742 Step 5: the four figures wrap to a second row at large text instead of running past the page.
+  planStatsWrap: { flexWrap: 'wrap', rowGap: spacing.md },
   planStat: { gap: spacing.xxs },
   planStatValue: { fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
   planStatLabel: { ...type.caption, color: colors.textMuted },

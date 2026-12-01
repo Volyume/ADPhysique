@@ -122,16 +122,22 @@ export function distinguisher(name, siblings) {
 }
 
 /**
- * @param {{ name: string, siblings?: string[], role?: 'subject'|'pageTitle'|'section'|'sheetTitle', lines?: number, expandable?: boolean, testID?: string }} props
+ * The ONE decision "is this name actually cut?", shared by every surface that clamps a name and offers the
+ * full-name control (ClampedName, and the logger's exercise header, LOC-742 Step 5), so no screen keeps its own
+ * copy of the maths. The caller draws `measure` (an unclamped, invisible copy of the name, in the box the name
+ * is drawn in: its laid-out line count is the truth) and hands `onBoxLayout` to the view that holds the name.
+ * Until the phone has laid the copy out, the measured-advance-width estimate answers; `reserved` is the width
+ * of the row's other parts (badge, state column) that the estimate must leave out of the window.
+ * @param {string} name
+ * @param {{ role?: string, lines?: number, expandable?: boolean, reserved?: number }} [opts]
+ * @returns {{ allowed: number, cut: boolean, showControl: boolean, measure: import('react').ReactElement, onBoxLayout: (e: any) => void }}
  */
-export default function ClampedName({ name, siblings, role = 'subject', lines = 2, expandable, testID }) {
+export function useNameCut(name, { role = 'subject', lines = 2, expandable, reserved = 0 } = {}) {
   const t = useTheme();
   const { fontScale, width: windowWidth } = useWindowDimensions();
-  const [open, setOpen] = useState(false);
   // The box's own width once the phone has laid it out; until then the window less the page's side margins.
   const [boxWidth, setBoxWidth] = useState(null);
   const full = String(name);
-  const tail = distinguisher(full, siblings);
   const allowed = fontScale >= LARGE_TEXT ? lines + 2 : lines;
   const { fontSize, cap } = designRoleSize(role);
   const drawnSize = fontSize * Math.min(Math.max(fontScale, 0.5), cap);
@@ -142,7 +148,7 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
     ? laidOutLines > allowed
     : nameIsCut(full, {
       fontSize: drawnSize,
-      width: boxWidth ?? windowWidth - 2 * redesignTokens.space.pageSide(windowWidth),
+      width: boxWidth ?? windowWidth - 2 * redesignTokens.space.pageSide(windowWidth) - reserved,
       allowed,
       letterSpacing: redesignTokens.text[role]?.letterSpacing ?? 0,
     });
@@ -150,6 +156,32 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
   // neither "Show full name" nor "Show fewer lines" (item 43), a cut name is always reachable in full (item 11).
   // `expandable` overrides.
   const showControl = expandable === true || (expandable !== false && cut);
+  const title = designRole(role, t.colors.textPrimary);
+  const measure = (
+    <Text
+      testID="name-measure"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      onTextLayout={(e) => setLaidOutLines(e.nativeEvent.lines.length)}
+      maxFontSizeMultiplier={title.maxFontSizeMultiplier}
+      style={[title.style, styles.measure]}
+    >
+      {full}
+    </Text>
+  );
+  return { allowed, cut, showControl, measure, onBoxLayout: (e) => { setBoxWidth(e.nativeEvent.layout.width); } };
+}
+
+/**
+ * @param {{ name: string, siblings?: string[], role?: 'subject'|'pageTitle'|'section'|'sheetTitle', lines?: number, expandable?: boolean, testID?: string }} props
+ */
+export default function ClampedName({ name, siblings, role = 'subject', lines = 2, expandable, testID }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const full = String(name);
+  const tail = distinguisher(full, siblings);
+  const { allowed, showControl, measure, onBoxLayout } = useNameCut(full, { role, lines, expandable });
   const title = designRole(role, t.colors.textPrimary);
   const muted = designRole('detail', t.colors.textMuted);
   const link = designRole('link', t.colors.textMuted);
@@ -168,19 +200,9 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
     </Text>
   );
   return (
-    <View onLayout={(e) => { setBoxWidth(e.nativeEvent.layout.width); }}>
+    <View onLayout={onBoxLayout}>
       {/* The measuring copy: the whole name, unclamped, invisible and out of the reading order. Its line count is the truth. */}
-      <Text
-        testID="name-measure"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-        onTextLayout={(e) => setLaidOutLines(e.nativeEvent.lines.length)}
-        maxFontSizeMultiplier={title.maxFontSizeMultiplier}
-        style={[title.style, styles.measure]}
-      >
-        {full}
-      </Text>
+      {measure}
       {showControl ? (
         <Pressable accessibilityRole="button" accessibilityLabel={full} accessibilityHint={open ? 'Shows fewer lines' : 'Shows the full name'} accessibilityState={{ expanded: open }} onPress={toggle}>
           {heading}

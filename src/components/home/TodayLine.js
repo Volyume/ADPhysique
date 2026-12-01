@@ -6,6 +6,7 @@ import {
   colors, spacing, radius, type, iconSize,
 } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { TodayAttentionRow, ATTENTION_ACTION } from './TodayDesign';
 
 /**
  * TodayLine — Campaign 22 Phase 2, Stage 1. The single P1 idiom.
@@ -36,6 +37,23 @@ function TodayLine({ item, testID }) {
   if (!item) return null;
 
   const { text, onPress, onDismiss, accessibilityLabel, wrap } = item;
+  if (t.redesign) {
+    // LOC-742 Step 4 (review items 46 and 50): the plain attention row, the
+    // same pattern for every occupant: the words, the action word and a
+    // chevron between two hairlines, no tinted fill and no underlined link.
+    // The occupant, its tap and its dismissal are the arbiter's, unchanged.
+    return (
+      <TodayAttentionRow
+        text={text}
+        actionLabel={ATTENTION_ACTION[item.key] ?? 'Open'}
+        onPress={onPress}
+        onDismiss={onDismiss}
+        accessibilityLabel={accessibilityLabel}
+        wrap={wrap}
+        testID={testID}
+      />
+    );
+  }
   const live = {
     row: { backgroundColor: t.colors.primaryBg },
     accent: { backgroundColor: t.colors.primary },

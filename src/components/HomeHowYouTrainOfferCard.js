@@ -18,9 +18,27 @@ import { spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
+import { TodayRow, TodayTextAction } from './home/TodayDesign';
 
 export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
   const t = useTheme();
+  if (t.redesign) {
+    // LOC-742 Step 4: a plain offer row, one action to set it up, "No thanks"
+    // to retire it for good. Same words as the card.
+    return (
+      <View testID="home-how-you-train-offer">
+        <TodayRow
+          first
+          leadingIcon="body-outline"
+          label="Anything Volyume should build your training around?"
+          detail="Injuries, pain, long-term conditions or disabilities. Tell Volyume once and it takes them into account when choosing exercises and building your training. Entirely optional, and you can change it any time."
+          accessibilityLabel="Anything Volyume should build your training around? Injuries, pain, long-term conditions or disabilities. Entirely optional. Set it up"
+          onPress={onSetUp}
+        />
+        <TodayTextAction label="No thanks" icon={null} onPress={onDismiss} accessibilityLabel="No thanks. Hides this offer for good." />
+      </View>
+    );
+  }
   return (
     <Card style={styles.card} accessibilityLabel="Anything Volyume should build your training around? Injuries, pain, long-term conditions or disabilities. Entirely optional.">
       <View style={styles.head}>

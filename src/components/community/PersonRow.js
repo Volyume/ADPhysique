@@ -77,6 +77,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
 import ProfileAvatarMark from '../ProfileAvatarMark';
+import ClampedName from '../ClampedName';
 import DayDots, { currentDayKey } from './DayDots';
 import {
   spacing, type, colors, circle, withAlpha, alpha,
@@ -155,9 +156,16 @@ export default function PersonRow({
           </View>
         </View>
         <View style={styles.body}>
-          <Text style={[styles.name, { color: t.colors.textPrimary }]} numberOfLines={2}>
-            {heading}
-          </Text>
+          {t.redesign ? (
+            // LOC-742 Step 9: names go through ClampedName (two lines, more at
+            // large text, read whole by a screen reader). The row opens the
+            // person, so a name carries no "Show full name" control here.
+            <ClampedName name={String(heading)} role="labelStrong" expandable={false} />
+          ) : (
+            <Text style={[styles.name, { color: t.colors.textPrimary }]} numberOfLines={2}>
+              {heading}
+            </Text>
+          )}
           {subtitle ? (
             // Not truncated: a username is read whole at any text size (as the
             // "My profile" row's EntryRow subtitle always was).
