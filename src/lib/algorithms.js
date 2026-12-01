@@ -547,7 +547,19 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
     (best, s) => ((s.weight || 0) > best ? s.weight || 0 : best),
     0,
   );
-  if (weight > heaviestEver) {
+  // LOC-860 (F-177): a heavier weight is a record only if it is not a lesser
+  // effort than the set it beats: the reps must at least match the best reps
+  // done at the previous heaviest weight. A heavier single after a heavy set of
+  // eight was celebrated as "Heaviest weight" with nothing behind it; that set
+  // can still earn the estimated-max or most-reps record on its own merit.
+  // With no history there is no previous heaviest set, so nothing to match
+  // (the logger routes the first set on record to the quiet "first lift").
+  const repsAtHeaviest = heaviestEver > 0
+    ? historicalSets
+      .filter(s => Math.abs((s.weight || 0) - heaviestEver) < 0.1)
+      .reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0)
+    : 0;
+  if (weight > heaviestEver && reps >= repsAtHeaviest) {
     prs.push({
       type: 'heaviest_weight',
       weight,

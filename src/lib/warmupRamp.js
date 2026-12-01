@@ -140,3 +140,43 @@ export function restoreWarmupQueue(draft, exerciseId) {
     resume: { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost },
   };
 }
+
+/**
+ * Load one row of a ramp into the logger and line up what comes after it.
+ *
+ * Both ways of starting a ramp (the card's "Add warm-up sets" and a row picked
+ * in the overflow "Warm-up sets" sheet) go through here, so they behave alike:
+ * the picked row becomes the entry, every row after it is queued, and a row
+ * before it is skipped because the lifter chose to start later. Before this
+ * the sheet loaded the picked row alone, so logging it dropped the rest of the
+ * ramp and the logger went straight to working sets.
+ *
+ * `resume` is the working entry to hand back once the last warm-up is logged.
+ * Without one (an entry that is already a warm-up with no queue) nothing is
+ * queued, and the logger's own switch to the first working set applies.
+ *
+ * @param {{exerciseId: *, rows: {weight: *, reps: *}[], index?: number,
+ *   resume?: ?{weight: *, reps: *, isGhost?: boolean}}} input
+ * @returns {?{entry: {weight: *, reps: *}, skipped: number,
+ *   queue: ?{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}}}
+ *   null when `index` names no row
+ */
+export function loadWarmupRamp({ exerciseId, rows, index = 0, resume = null } = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  const picked = list[index];
+  if (!picked) return null;
+  const safeResume = resume && typeof resume === 'object'
+    ? { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost }
+    : null;
+  return {
+    entry: { weight: picked.weight, reps: picked.reps },
+    skipped: index,
+    queue: safeResume
+      ? {
+        exerciseId,
+        rows: list.slice(index + 1).map((r) => ({ weight: r.weight, reps: r.reps })),
+        resume: safeResume,
+      }
+      : null,
+  };
+}

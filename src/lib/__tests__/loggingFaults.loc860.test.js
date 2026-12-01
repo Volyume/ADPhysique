@@ -1,0 +1,245 @@
+/**
+ * loggingFaults.loc860.test.js - LOC-860 (LOC-855 piece 3): the warm-up and
+ * logged-value faults in the workout logger.
+ *
+ * What this suite pins and why. Each block fails on main 541118a9e and passes
+ * on the candidate:
+ *  - warm-ups: the overflow "Warm-up sets" sheet loaded the picked row alone,
+ *    so logging it dropped the rest of the ramp and went straight to working
+ *    sets. Both entry points now load through loadWarmupRamp, which queues the
+ *    rows after the picked one. Three warm-ups, first completed: two remain
+ *    and the active one is the second. Warm-ups stay out of working-set
+ *    counts, volume, progression and personal-best inputs.
+ *  - F-180: an untouched suggestion cannot be logged without the lifter
+ *    confirming or changing it; a range such as "6-10" is never read as a
+ *    logged number.
+ *  - F-169: a deload or reduction target RIR is never stored as the lifter's.
+ *  - F-171: a per-side set stores its one rep count as left and right reps.
+ *  - F-177: a heavier weight at fewer reps is not a heaviest-weight record.
+ *  - F-179: a swap keeps the sets already logged, with their weights.
+ */
+import fs from 'fs';
+import path from 'path';
+import {
+  warmupRamp, advanceWarmupQueue, loadWarmupRamp,
+} from '../warmupRamp';
+import {
+  validateSetEntryValue, suggestionNeedsConfirmation, slotAllSets, swapExerciseInSlot,
+  shouldConfirmBeforeFinish, missedExercises, countProgressSets,
+} from '../workoutHelpers';
+import { loggedSetFields } from '../loggedSetFields';
+import { detectPR } from '../algorithms';
+import { creditedMuscles } from '../volumeLogged';
+
+const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
+const SCREEN = read('screens', 'ActiveWorkoutScreen.js');
+const SHEETS = read('components', 'workout', 'session', 'SessionSheets.js');
+
+describe('warm-ups: the ramp stays lined up whichever way it is started', () => {
+  const resume = { weight: 112.5, reps: 8, isGhost: true };
+  const ramp = warmupRamp(112.5, { isBarbell: false });
+
+  test('a three-row ramp: row one loads and two stay outstanding; logging it loads the second', () => {
+    expect(ramp).toHaveLength(3);
+    const loaded = loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 0, resume });
+    expect(loaded.entry).toEqual({ weight: ramp[0].weight, reps: ramp[0].reps });
+    expect(loaded.queue.rows).toHaveLength(2);
+    const step = advanceWarmupQueue(loaded.queue, 'sq');
+    expect(step.handled).toBe(true);
+    expect(step.next).toEqual({ weight: ramp[1].weight, reps: ramp[1].reps });
+    expect(step.queue.rows).toEqual([{ weight: ramp[2].weight, reps: ramp[2].reps }]);
+  });
+
+  test('a row picked from the sheet queues the rows after it and skips the ones before it', () => {
+    const second = loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 1, resume });
+    expect(second.entry.weight).toBe(ramp[1].weight);
+    expect(second.skipped).toBe(1);
+    expect(second.queue.rows).toEqual([{ weight: ramp[2].weight, reps: ramp[2].reps }]);
+    const last = loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 2, resume });
+    expect(last.queue.rows).toEqual([]);
+    expect(advanceWarmupQueue(last.queue, 'sq')).toMatchObject({ handled: true, next: null, resume });
+  });
+
+  test('the whole ramp is walked in order and the working entry comes back at the end', () => {
+    let { queue } = loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 0, resume });
+    const seen = [];
+    for (;;) {
+      const step = advanceWarmupQueue(queue, 'sq');
+      if (!step.next) { expect(step.resume).toEqual(resume); break; }
+      seen.push(step.next.weight);
+      queue = step.queue;
+    }
+    expect(seen).toEqual([ramp[1].weight, ramp[2].weight]);
+  });
+
+  test('without a working entry to hand back nothing is queued (the logger switches itself)', () => {
+    expect(loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 0, resume: null }).queue).toBeNull();
+    expect(loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 9, resume })).toBeNull();
+    expect(loadWarmupRamp({ exerciseId: 'sq', rows: [], resume })).toBeNull();
+  });
+
+  test('source: the card and the sheet both load through loadWarmupRows, and the sheet no longer sets a lone warm-up', () => {
+    expect(SCREEN).toMatch(/function loadWarmupRows\(/);
+    expect(SCREEN).toMatch(/loadWarmupRows\(rows, 0\)/);
+    expect(SHEETS).toMatch(/loadWarmupRows\(rows, rowIndex\)/);
+    expect(/setType: 'warmup'/.test(SHEETS)).toBe(false);
+  });
+});
+
+describe('warm-ups stay out of volume, progression and personal-best inputs', () => {
+  const session = [
+    { setType: 'warmup', weight: 45, actualReps: 5 },
+    { setType: 'warmup', weight: 67.5, actualReps: 3 },
+    { setType: 'straight', weight: 112.5, actualReps: 8 },
+  ];
+
+  test('working-set count and volume credit ignore them', () => {
+    expect(countProgressSets(session)).toBe(1);
+    const exerciseMap = { sq: { id: 'sq', primaryMuscle: 'Quads' } };
+    for (const s of session.slice(0, 2)) {
+      expect(creditedMuscles({ ...s, exerciseId: 'sq' }, exerciseMap, new Map())).toHaveLength(0);
+    }
+  });
+
+  test('progression never picks a warm-up (livePrescription eligibility)', () => {
+    const src = read('lib', 'livePrescription.js');
+    expect(src).toMatch(/NEVER_ELIGIBLE_TYPES = new Set\(\['warmup'/);
+  });
+
+  test('the screen compares a new set only with working sets and never runs the check for a warm-up', () => {
+    expect(SCREEN).toMatch(/\.\.\.priorSets\.filter\(isWorkingSetRow\)/);
+    expect(SCREEN).toMatch(/\.\.\.loggedSets\.filter\(isWorkingSetRow\)/);
+    expect(SCREEN).toMatch(/isWeightReps && !isWarmupSet && prHistory\.length > 0/);
+  });
+});
+
+describe('F-180: a suggestion is never logged without the lifter', () => {
+  const lastWorking = { weight: 100, actualReps: 8, setType: 'straight' };
+
+  test('an untouched suggestion that is not the lifter\'s own last set needs confirming', () => {
+    expect(suggestionNeedsConfirmation({ entry: { weight: 100, reps: 8, isGhost: true }, lastWorking: null })).toBe(true);
+    expect(suggestionNeedsConfirmation({ entry: { weight: 102.5, reps: 8, isGhost: true }, lastWorking })).toBe(true);
+    expect(suggestionNeedsConfirmation({ entry: { weight: 100, reps: 9, isGhost: true }, lastWorking })).toBe(true);
+  });
+
+  test('typed or confirmed numbers log at once, and so does a repeat of the lifter\'s own last set', () => {
+    expect(suggestionNeedsConfirmation({ entry: { weight: 102.5, reps: 8, isGhost: false }, lastWorking })).toBe(false);
+    expect(suggestionNeedsConfirmation({ entry: { weight: '100', reps: '8', isGhost: true }, lastWorking })).toBe(false);
+    expect(suggestionNeedsConfirmation({ entry: null, lastWorking })).toBe(false);
+  });
+
+  test('a prescribed range is refused as reps or weight, never read as its first number', () => {
+    const exercise = { exerciseType: 'weight_reps', equipment: 'Barbell' };
+    expect(validateSetEntryValue({ value: { reps: '6-10', weight: '60' }, exercise })).toMatchObject({ ok: false, title: 'Reps needed' });
+    expect(validateSetEntryValue({ value: { reps: '6 – 10', weight: '60' }, exercise }).ok).toBe(false);
+    expect(validateSetEntryValue({ value: { reps: 8, weight: '60-80' }, exercise })).toMatchObject({ ok: false, title: 'Weight needed' });
+    expect(validateSetEntryValue({ value: { reps: '8', weight: '60' }, exercise })).toMatchObject({ ok: true, actualReps: 8, weight: 60 });
+  });
+
+  test('source: the tick confirms first, only the ALL tick\'s own dialog skips it, and the notification still refuses a ghost', () => {
+    expect(SCREEN).toMatch(/function completeSetPress\(confirmed\)[\s\S]{0,200}suggestionNeedsConfirmation\(/);
+    expect(SCREEN).toMatch(/return completeSetPress\(true\);/);
+    expect(SCREEN).toMatch(/if \(currentSetGhostRef\.current\) return;/);
+  });
+});
+
+describe('F-169: a prescribed RIR is never stored as the lifter\'s', () => {
+  test('a seeded target is not a logged rir; only a lifter-given one is', () => {
+    expect(loggedSetFields({ entry: { rir: 3, targetRir: 3 } }).rir).toBeNull();
+    expect(loggedSetFields({ entry: { rir: 3 } }).rir).toBeNull();
+    expect(loggedSetFields({ entry: { rir: 2, rirSource: 'lifter' } }).rir).toBe(2);
+    expect(loggedSetFields({}).rir).toBeNull();
+  });
+
+  test('source: the deload and reduction seeds go to targetRir and the save reads loggedSetFields', () => {
+    expect(/seeded\.rir\s*=/.test(SCREEN)).toBe(false);
+    expect(SCREEN).toMatch(/seeded\.targetRir = deloadRirSeed/);
+    expect(SCREEN).toMatch(/seeded\.targetRir = localAuthored\.rirTarget/);
+    expect(/rir: currentSet\.rir (!= null|\?\? null)/.test(SCREEN)).toBe(false);
+    expect(SCREEN.match(/rir: performed\.rir/g)).toHaveLength(2);
+  });
+});
+
+describe('F-171: a per-side set stores both sides', () => {
+  test('one prescribed count becomes both columns; a normal set stores neither', () => {
+    expect(loggedSetFields({ sideReps: 9 })).toMatchObject({ leftReps: 9, rightReps: 9 });
+    expect(loggedSetFields({ sideReps: null })).toMatchObject({ leftReps: null, rightReps: null });
+    expect(loggedSetFields({ sideReps: 0 })).toMatchObject({ leftReps: null, rightReps: null });
+  });
+
+  test('source: finishing the pair passes its count and both writes use it', () => {
+    expect(SCREEN).toMatch(/sideReps: perSide\.reps,/);
+    // tick-all logs a per-side row the same way, so it writes both sides too
+    expect(SCREEN).toMatch(/actualReps: reps,\s*sideReps: reps,/);
+    expect(SCREEN.match(/leftReps: performed\.leftReps/g)).toHaveLength(2);
+    expect(/leftReps: null/.test(SCREEN)).toBe(false);
+  });
+});
+
+describe('F-177: heaviest weight needs the reps to match the previous heaviest set', () => {
+  const history = [{ weight: 90, actualReps: 12 }, { weight: 80, actualReps: 12 }];
+  const types = (set) => detectPR(set, history, { id: 'e' }, 'kg').map((p) => p.type);
+
+  test('a heavier single or low-rep set is not a heaviest-weight record', () => {
+    expect(types({ weight: 100, actualReps: 1 })).not.toContain('heaviest_weight');
+    expect(types({ weight: 92.5, actualReps: 10 })).not.toContain('heaviest_weight');
+  });
+
+  test('a heavier weight at the same or more reps still is', () => {
+    expect(types({ weight: 92.5, actualReps: 12 })).toContain('heaviest_weight');
+    expect(types({ weight: 95, actualReps: 13 })).toContain('heaviest_weight');
+  });
+
+  test('the other two records are unchanged', () => {
+    expect(types({ weight: 90, actualReps: 13 })).toContain('most_reps_at_weight');
+    expect(types({ weight: 100, actualReps: 12 })).toContain('1rm_estimate');
+  });
+
+  test('with no history the engine still reports the baseline (the screen routes it to first lift)', () => {
+    expect(detectPR({ weight: 60, actualReps: 1 }, [], { id: 'e' }, 'kg').map((p) => p.type)).toContain('heaviest_weight');
+  });
+});
+
+describe('F-179: a swap keeps what was already logged', () => {
+  const bench = { id: 'bench', name: 'Bench press', exerciseType: 'weight_reps' };
+  const incline = { id: 'incline', name: 'Incline press', exerciseType: 'weight_reps' };
+  const logged = [
+    { id: 's1', weight: 60, actualReps: 8, setType: 'straight' },
+    { id: 's2', weight: 60, actualReps: 7, setType: 'straight' },
+  ];
+  const slot = { exercise: bench, routineExercise: { id: 'r1' }, sets: logged };
+
+  test('the new exercise starts empty and the old sets stay on the slot with their weights', () => {
+    const next = swapExerciseInSlot(slot, { exercise: incline, routineExercise: { id: 'r1' } });
+    expect(next.exercise).toBe(incline);
+    expect(next.sets).toEqual([]);
+    expect(next.swappedOutSets).toEqual([{ exercise: bench, sets: logged }]);
+    expect(slotAllSets(next).map((s) => s.weight)).toEqual([60, 60]);
+  });
+
+  test('a second swap keeps both earlier groups; a swap with nothing logged adds nothing', () => {
+    const once = swapExerciseInSlot(slot, { exercise: incline, routineExercise: {} });
+    const twice = swapExerciseInSlot({ ...once, sets: [{ id: 's3', weight: 50, actualReps: 10 }] }, { exercise: bench, routineExercise: {} });
+    expect(twice.swappedOutSets.map((g) => g.exercise.id)).toEqual(['bench', 'incline']);
+    expect(slotAllSets(twice)).toHaveLength(3);
+    expect(swapExerciseInSlot({ exercise: bench, sets: [] }, { exercise: incline }).swappedOutSets).toEqual([]);
+  });
+
+  test('a slot with only swapped-out sets is not empty: finish and discard counts see it', () => {
+    const next = swapExerciseInSlot(slot, { exercise: incline, routineExercise: {} });
+    expect(missedExercises([next])).toEqual([]);
+    expect(shouldConfirmBeforeFinish([next])).toBe(false);
+    expect(shouldConfirmBeforeFinish([{ exercise: incline, sets: [] }])).toBe(true);
+  });
+
+  test('source: the swap goes through swapExerciseInSlot and the kept sets show as a read-only line', () => {
+    expect(SCREEN).toMatch(/\.\.\.swapExerciseInSlot\(updatedExercises\[currentExerciseIndex\]/);
+    expect(SCREEN).toMatch(/volyume-swapped-out-line/);
+    expect(/routineExercise: carriedRoutineEx,\s*sets: \[\],/.test(SCREEN)).toBe(false);
+    // sibling in-memory readers of a slot's sets (finish, discard, time-crunch skip, ended-early; removal of a swapped slot is already excluded by _userAdded)
+    expect(SCREEN).toMatch(/slotAllSets\(updated\[i\]\)\.length === 0/);
+    expect(SCREEN).toMatch(/snapshotExercises\.filter\(\(e\) => slotAllSets\(e\)\.length > 0\)/);
+    expect(SCREEN).toMatch(/const memorySets = snapshotExercises\.flatMap\(e => slotAllSets\(e\)\)/);
+    expect(SCREEN).toMatch(/\(st\.workoutExercises \|\| \[\]\)\.reduce\(\(sum, e\) => sum \+ slotAllSets\(e\)\.length/);
+  });
+});

@@ -155,6 +155,11 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       const filledReps = Number(repsInput(tree).props.value);
       expect(filledReps).toBeGreaterThan(0);
 
+      // LOC-860 (F-180): the first tap on an untouched suggestion only asks
+      // the lifter to confirm it, so nothing is stored; the second tap logs
+      // the suggested numbers, still marked as not typed (0).
+      await tapLog(tree);
+      expect(calls).toHaveLength(0);
       await tapLog(tree);
 
       expect(calls).toHaveLength(1);

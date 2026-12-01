@@ -216,8 +216,11 @@ describe('R10: slot-keyed record wiring and the swap correction', () => {
     // reachable second serve pass substituted over the user's pick.
     const site = SRC.indexOf('const prevTemp = updatedExercises[currentExerciseIndex]?._capabilityTemp;');
     expect(site).toBeGreaterThan(-1);
-    const block = SRC.slice(site, site + 700);
-    expect(block).toContain('_userAdded: true,');
+    const block = SRC.slice(site, site + 900);
+    // LOC-860: the swap builds the slot through swapExerciseInSlot, which
+    // keeps the logged sets and still marks the row the user's own.
+    expect(block).toContain('...swapExerciseInSlot(updatedExercises[currentExerciseIndex], {');
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'workoutHelpers.js'), 'utf8')).toContain('    _userAdded: true,');
     expect(block).toContain('...(prevTemp ? { _capabilityTemp: undefined } : {}),');
     expect(block).not.toMatch(/prevTemp \? \{[^}]*_userAdded/);
     expect(SRC).toContain("amendSessionConstraintSubstitution(user.id, activeWorkout.id, {");

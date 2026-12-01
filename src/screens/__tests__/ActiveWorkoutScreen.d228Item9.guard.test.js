@@ -105,9 +105,14 @@ describe('tick-all for a per-side exercise', () => {
     expect(step).toContain('return handleCompleteSet({');
     expect(step).toContain('actualReps: reps,');
     expect(step).toContain("perSideCompound: exercise?.compoundIsolation === 'compound',");
-    // The one-row invariant: no left/right reps are ever written.
+    // The one-row invariant: one row, whose both sides carry the one count
+    // (LOC-860, F-171: the columns are written by loggedSetFields from
+    // sideReps, the same as finishPerSide, never typed separately).
+    expect(step).toContain('sideReps: reps,');
     expect(step).not.toMatch(/leftReps|rightReps|left_reps|right_reps/);
-    expect(step).toContain('return handleCompleteSetPress();');
+    // The ALL tick's own confirmation dialog stands for the suggestion
+    // confirm (LOC-860, F-180), so the ordinary tap skips its first step.
+    expect(step).toContain('return completeSetPress(true);');
   });
 
   test('both tick-all call sites go through the step', () => {

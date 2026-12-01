@@ -145,9 +145,15 @@ describe('storage invariant, rewritten: one workout_sets row, actual_reps = the 
     expect(ACTIVE_WORKOUT).not.toContain('perSideReps');
   });
 
-  test('the createWorkoutSet call still hard-codes leftReps/rightReps null — migration 054 columns stay unwritten for every new set', () => {
-    expect(ACTIVE_WORKOUT).toContain('leftReps: null,');
-    expect(ACTIVE_WORKOUT).toContain('rightReps: null,');
+  test('the createWorkoutSet call writes both sides from the one prescribed count (LOC-860, F-171 reverses the old "unwritten" pin)', () => {
+    // Reason for the rewrite: the register (F-171) found the columns and the
+    // flow disagreed (columns always null, the flow logging two sides). The
+    // flow still takes ONE count and stores ONE row; the columns now carry
+    // that same count, through loggedSetFields, on the save and the echoed set.
+    expect(ACTIVE_WORKOUT).toContain('leftReps: performed.leftReps,');
+    expect(ACTIVE_WORKOUT).toContain('rightReps: performed.rightReps,');
+    expect(ACTIVE_WORKOUT).toContain('sideReps: perSide.reps,');
+    expect(ACTIVE_WORKOUT).not.toContain('leftReps: null,');
   });
 
   test('formatPerSide is no longer imported by the screen (new sets never produce a left/right breakdown) but stays the READ path for legacy rows elsewhere (LoggedSetRow.js)', () => {

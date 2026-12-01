@@ -65,11 +65,51 @@ export function renumberSetsByKind(sets) {
  * @param {Array} workoutExercises  session entries ({ exercise, sets, _timeCrunchSkipped })
  * @returns {Array<{ index: number, id: *, name: string }>}
  */
+/**
+ * Every set logged in a session slot, including the sets logged on an
+ * exercise that was swapped out of it (LOC-860, F-179). A swap starts the new
+ * exercise on an empty `sets` list; what was already logged stays on the slot
+ * as `swappedOutSets: [{ exercise, sets }]`, so it is still shown, still
+ * counted and never silently discarded.
+ *
+ * @param {?{sets?: Array, swappedOutSets?: Array<{sets?: Array}>}} slot
+ * @returns {Array} swapped-out sets first, then the current exercise's
+ */
+export function slotAllSets(slot) {
+  const before = Array.isArray(slot?.swappedOutSets)
+    ? slot.swappedOutSets.flatMap((g) => (Array.isArray(g?.sets) ? g.sets : []))
+    : [];
+  return [...before, ...(Array.isArray(slot?.sets) ? slot.sets : [])];
+}
+
+/**
+ * The slot after a mid-session swap: the new exercise with an empty set list,
+ * and the sets already logged kept, with their weights, beside it.
+ *
+ * @param {object} slot  the session entry being swapped
+ * @param {{exercise: object, routineExercise?: object, loggedSets?: Array}} swap
+ * @returns {object} the replacement entry
+ */
+export function swapExerciseInSlot(slot, { exercise, routineExercise, loggedSets = [] }) {
+  const sets = Array.isArray(slot?.sets) && slot.sets.length ? slot.sets : (loggedSets || []);
+  const previous = Array.isArray(slot?.swappedOutSets) ? slot.swappedOutSets : [];
+  return {
+    ...slot,
+    exercise,
+    routineExercise,
+    sets: [],
+    swappedOutSets: sets.length && slot?.exercise
+      ? [...previous, { exercise: slot.exercise, sets }]
+      : previous,
+    _userAdded: true,
+  };
+}
+
 export function missedExercises(workoutExercises) {
   const out = [];
   (workoutExercises ?? []).forEach((e, index) => {
     if (!e || e._timeCrunchSkipped) return;
-    if ((e.sets?.length ?? 0) > 0) return;
+    if (slotAllSets(e).length > 0) return;
     out.push({ index, id: e.exercise?.id ?? null, name: e.exercise?.name ?? 'an exercise' });
   });
   return out;
@@ -82,7 +122,7 @@ export function missedExercises(workoutExercises) {
  */
 export function everyExerciseHasWorkingSet(workoutExercises) {
   const planned = (workoutExercises ?? []).filter((e) => e && !e._timeCrunchSkipped);
-  return planned.length > 0 && planned.every((e) => (e.sets ?? []).some(
+  return planned.length > 0 && planned.every((e) => slotAllSets(e).some(
     (s) => (s.setType ?? s.set_type ?? 'straight') !== 'warmup',
   ));
 }
@@ -142,10 +182,10 @@ export function canRemovePendingSet(targetSets, workingLogged) {
  */
 export function shouldConfirmBeforeFinish(workoutExercises) {
   const entries = workoutExercises ?? [];
-  const totalLoggedSets = entries.reduce((sum, e) => sum + (e.sets?.length ?? 0), 0);
+  const totalLoggedSets = entries.reduce((sum, e) => sum + slotAllSets(e).length, 0);
   if (totalLoggedSets === 0) return true; // zero sets logged: warn accurately
   const planned = entries.filter(e => !e._timeCrunchSkipped);
-  const everyPlannedExerciseLogged = planned.length > 0 && planned.every(e => (e.sets?.length ?? 0) > 0);
+  const everyPlannedExerciseLogged = planned.length > 0 && planned.every(e => slotAllSets(e).length > 0);
   return !everyPlannedExerciseLogged; // true = a planned exercise would be silently abandoned
 }
 
@@ -182,6 +222,12 @@ export function parseTimeToSeconds(text) {
   return Number.isNaN(n) ? '' : n;
 }
 
+// A prescribed range ("6-10", "6 - 10", "6–10") typed or pasted into a number
+// field. Ranges belong to pending rows and the plan, never to a logged set.
+function looksLikeRange(raw) {
+  return typeof raw === 'string' && /\d\s*[-\u2013\u2014]\s*\d/.test(raw);
+}
+
 export function validateSetEntryValue({
   value,
   exercise,
@@ -193,6 +239,16 @@ export function validateSetEntryValue({
   const isTimed = exerciseType === 'duration' || exerciseType === 'distance';
   const isWeightReps = exerciseType === 'weight_reps' || exerciseType === 'weighted_bodyweight';
   const repsRaw = actualRepsOverride != null ? actualRepsOverride : value?.reps;
+  // LOC-860 (F-180): "6-10" is the plan's range, not what was lifted. parseInt
+  // would read it as 6 and log a number the lifter never typed, so a range (or
+  // any text with a dash between numbers) in reps or weight is refused.
+  if (looksLikeRange(repsRaw) || (!isTimed && looksLikeRange(value?.weight))) {
+    return {
+      ok: false,
+      title: looksLikeRange(repsRaw) ? (isTimed ? 'Time needed' : 'Reps needed') : 'Weight needed',
+      message: 'A range such as 6-10 is the plan, not what you lifted. Type the single number you did, then log the set.',
+    };
+  }
   const actualReps = typeof repsRaw === 'number' ? repsRaw : parseInt(repsRaw, 10);
 
   if (!Number.isFinite(actualReps) || actualReps < 1) {
@@ -345,4 +401,25 @@ export function deriveEntryTyped({ entry, seed, loggedReps = null } = {}) {
   const sameReps = _sameReps(entry.reps, seed.reps)
     && (loggedReps == null || _sameReps(loggedReps, entry.reps));
   return sameWeight && sameReps ? 0 : 1;
+}
+
+/**
+ * Whether the tick on the entry must first ask the lifter to confirm it
+ * (LOC-860, F-180). An entry the screen filled in as a suggestion (the plan's
+ * or the resolver's numbers, flagged `isGhost`, cleared the moment anything is
+ * typed, stepped or chosen from history) is not something the lifter did. If
+ * it is the lifter's own last working set repeated, the tick is the input and
+ * it logs at once, so repeated sets stay one tap. If it differs (the plan's
+ * first load, a back-off or an adjusted weight) the first tap only confirms
+ * it, so an accidental tap can never log a number nobody entered.
+ *
+ * @param {{entry: ?{weight: *, reps: *, isGhost?: boolean}, lastWorking: ?{weight: *, actualReps?: *, reps?: *}}} input
+ * @returns {boolean}
+ */
+export function suggestionNeedsConfirmation({ entry, lastWorking = null } = {}) {
+  if (!entry || !entry.isGhost) return false;
+  if (!lastWorking) return true;
+  const lastReps = lastWorking.actualReps ?? lastWorking.reps ?? null;
+  const sameWeight = Number(entry.weight) === Number(lastWorking.weight) && !_blankEntry(entry.weight);
+  return !(sameWeight && _sameReps(entry.reps, lastReps));
 }
