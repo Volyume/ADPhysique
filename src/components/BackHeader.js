@@ -29,6 +29,7 @@ import { useNavigation } from '@react-navigation/native';
 import { spacing, hitSlop } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
+import { designRole } from '../styles/designRole';
 
 // The platform minimum touch target, so the back chevron and the balancing
 // spacer track it rather than a magic number (they must match ModalHeader's
@@ -51,6 +52,36 @@ export default function BackHeader({ title, onBack, right }) {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   try { navigation = useNavigation(); } catch (_) { navigation = null; }
   const goBack = onBack ?? (() => navigation?.goBack?.());
+  if (t.redesign) {
+    // LOC-742 Step 10 (kit BackHeader): the back control on its own row with
+    // the caller's trailing control, then the page title in its own role under
+    // them, left aligned. The title wraps to as many lines as it needs, so a
+    // long one is read whole and never cut (review items 37 and 61).
+    const title_ = designRole('pageTitle', t.colors.textPrimary);
+    return (
+      <View style={styles.designHeader}>
+        <View style={styles.designRow}>
+          <TouchableOpacity
+            onPress={goBack}
+            hitSlop={hitSlop}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={24} color={t.colors.textPrimary} />
+          </TouchableOpacity>
+          <View style={styles.right}>{right ?? null}</View>
+        </View>
+        <Text
+          style={[title_.style, styles.designTitle]}
+          maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
+          accessibilityRole="header"
+        >
+          {title}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={[styles.header, { borderBottomColor: t.colors.borderSubtle }]}>
       <TouchableOpacity
@@ -97,6 +128,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginHorizontal: spacing.sm,
   },
+  designHeader: { paddingHorizontal: spacing.lg, paddingTop: 2, paddingBottom: spacing.sm },
+  designRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: SIDE_WIDTH },
+  designTitle: { marginTop: 2 },
   // Matches the 24px back chevron so the title sits optically centred.
   right: { minWidth: SIDE_WIDTH, alignItems: 'flex-end', justifyContent: 'center' },
 });

@@ -115,8 +115,18 @@ describe('the Coach tab no longer carries a "Volume targets" row', () => {
       expect(YOU).toContain(label);
     }
     expect(YOU).not.toContain('label="Coaching reminders"');
-    expect(YOU).not.toContain('label="Community"');
-    expect(YOU).not.toContain('navigateCrossTab');
+    // The coaching setup group itself, from its heading to the next group, has
+    // no Community row and no cross-tab helper. Step 8's one flag-gated Community
+    // row lives in its own group (LOC-847 combine, CEO ruling 1 Dec).
+    const setupAt = YOU.indexOf('<SectionLabel>Your coaching setup</SectionLabel>');
+    const nextAt = YOU.indexOf('<SectionLabel>Safety checks</SectionLabel>', setupAt);
+    expect(setupAt).toBeGreaterThan(-1);
+    expect(nextAt).toBeGreaterThan(setupAt);
+    const SETUP_GROUP = YOU.slice(setupAt, nextAt);
+    expect(SETUP_GROUP).not.toContain('label="Community"');
+    expect(SETUP_GROUP).not.toContain('navigateCrossTab');
+    // And no leftover row can come back: exactly one Community row in the screen.
+    expect(YOU.split('label="Community"')).toHaveLength(2);
   });
 });
 

@@ -146,6 +146,7 @@ import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, motion, letterSpacing, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { displayWeekLabel } from '../lib/coachGoalLabel';
 import { touchTarget } from '../styles/layout';
 // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): NO haptics
 // import here. coachOutputApplyMorph.guard.test.js pins this screen as
@@ -2957,7 +2958,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   const decisionAge = decisionAgeNote(weekStart, localWeekStartMs());
   const decisionEyebrow = (
     <View style={styles.decisionEyebrow}>
-      <SectionLabel tone="muted" numberOfLines={2}>{`${weekLabel} · ${weekRangeLabel(weekStart)}`}</SectionLabel>
+      {/* LOC-742 Step 8 (item 47): the engine's phase word ("Lean bulk") is shown as the
+          goal's own name ("Build muscle (lean gain)") on the redesigned path, at display
+          only. weeklyCoach.js and the saved output keep the engine's word. */}
+      <SectionLabel tone="muted" numberOfLines={2}>{`${t.redesign ? displayWeekLabel(weekLabel, userProfile?.trainingPhase) : weekLabel} · ${weekRangeLabel(weekStart)}`}</SectionLabel>
       {/* C6 RB6-9 (D97-25): a decision older than its own week says so.
           The Apply buttons stay live - resuming is the user's tap. */}
       {decisionAge ? <Text style={[styles.decisionMeta, live.decisionMeta]}>{decisionAge}</Text> : null}

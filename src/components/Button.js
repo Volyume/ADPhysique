@@ -276,7 +276,7 @@ export default function Button({
           key={phase}
           entering={FadeIn.duration(motion.state)}
           exiting={FadeOut.duration(motion.state)}
-          style={[styles.contentRow, { gap: s.gap }]}
+          style={[styles.contentRow, { gap: s.gap }, redesign && { flexShrink: 1, minWidth: 0 }]}
         >
           {content}
         </Reanimated.View>
@@ -318,6 +318,10 @@ export default function Button({
         style={[
           styles.contentRow,
           { gap: s.gap },
+          // Redesign: the row may shrink to the button's width, so a label too long for it
+          // wraps whole inside (LOC-742 clip check, 360 wide at 2.0x: "See this week's coaching"
+          // ran 17 px past the page). Without it the row keeps its one-line width.
+          redesign && { flexShrink: 1, minWidth: 0 },
           phase !== 'idle' && idleSize
             ? { minWidth: idleSize.width, minHeight: idleSize.height }
             : null,

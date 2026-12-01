@@ -118,10 +118,16 @@ function SectionLabel({ children, hint }) {
 }
 
 function ChipRow({ options, selected, onSelect }) {
+  const t = useTheme();
   return (
     <View style={styles.chipRow}>
       {options.map((opt) => {
         const isSelected = selected === opt.value;
+        // LOC-742 Step 8 (2b trace defect, `Yes yes` / `No no`): the number
+        // line and "of 5" belong to the 1-to-5 scales only. A word-valued
+        // answer (yes / no / untracked) drew its own stored key under the
+        // word. On the redesigned path only the word is drawn and spoken.
+        const wordOnly = t.redesign && typeof opt.value !== 'number';
         return (
           <Chip
             key={opt.value}
@@ -129,10 +135,10 @@ function ChipRow({ options, selected, onSelect }) {
             // with the digit made the first check-in read as a clinical
             // intake form rather than coaching. The stored value is
             // unchanged, and the screen reader already spoke the word.
-            label={`${opt.label}\n${opt.value}`}
+            label={wordOnly ? opt.label : `${opt.label}\n${opt.value}`}
             selected={isSelected}
             onPress={() => onSelect(isSelected ? null : opt.value)}
-            accessibilityLabel={`${opt.label}, ${opt.value} of 5`}
+            accessibilityLabel={wordOnly ? opt.label : `${opt.label}, ${opt.value} of 5`}
             style={styles.ratingChip}
             labelStyle={styles.ratingChipLabel}
             numberOfLines={3}

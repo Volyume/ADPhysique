@@ -46,6 +46,16 @@ describe('clearAuthStateForSignOut', () => {
     expect(rec.isPasswordRecoveryPending()).toBe(false);
   });
 
+  // LOC-847 / LOC-809 (CEO ruling LOC-848): the Community badge count Step 4 added
+  // is cleared with the dot, so one account's count never shows for the next.
+  test('clears the Community badge count with the dot', async () => {
+    const useAppStore = require('../../store/useAppStore').default;
+    useAppStore.getState().setCommunityUnseenCount(3);
+    expect(useAppStore.getState().community).toEqual({ unseen: true, count: 3 });
+    await useAppStore.getState().clearAuthStateForSignOut();
+    expect(useAppStore.getState().community).toEqual({ unseen: false, count: 0 });
+  });
+
   test('wipes every AsyncStorage key, sign-out leaves nothing on the device', async () => {
     // Policy 2026-05-24 (founder direction): sign-out wipes
     // everything from the device for this user. Same hammer as

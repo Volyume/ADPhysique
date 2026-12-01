@@ -32,10 +32,11 @@ describe('the two doors open the Community ROOT through the cross-tab helper', (
     expect(home).toContain('right={REDESIGN_ENABLED ? <CommunityHeaderButton navigation={navigation} /> : undefined}');
   });
 
-  test("Coach's row: the same call, inside the one marked redesign block", () => {
-    const { redesignShellBlocks } = require('../../__tests__/redesignSource');
-    const [block] = redesignShellBlocks(read('screens/YouScreen.js'));
-    expect(block).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community')");
+  test("Coach's row: the same destination, through Step 8's COMMUNITY_TARGET", () => {
+    expect(read('screens/YouScreen.js'))
+      .toContain('navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)');
+    const { COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
+    expect(COMMUNITY_TARGET).toEqual({ tab: 'CommunityTab', screen: 'Community' });
   });
 
   test('both land on a screen that is the Community stack\'s root, named Community', () => {

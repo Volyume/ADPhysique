@@ -69,6 +69,14 @@ import WeeklyCheckInScreen from '../WeeklyCheckInScreen';
 
 const database = require('../../lib/database');
 
+// The async-storage mock's own getItem implementation. `jest.spyOn` on that
+// jest.fn replaces its implementation IN PLACE and `restoreAllMocks` does not
+// put it back, so the failed-read case below passes every other key to this
+// original and afterEach puts it back (LOC-813: before, the stub answered null
+// for the check-in day too, the check-in never rendered, the fail-closed case
+// asserted nothing, and the three tests after it read null for every key).
+const REAL_GET_ITEM = AsyncStorage.getItem.getMockImplementation();
+
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 const PROMPT_TITLE = 'Daily weight reminders';
 const nav = { navigate: jest.fn(), goBack: jest.fn() };
@@ -132,6 +140,7 @@ afterEach(async () => {
     _mountedTree = null;
   }
   jest.restoreAllMocks();
+  AsyncStorage.getItem.mockImplementation(REAL_GET_ITEM);
   jest.clearAllMocks();
   jest.useRealTimers();
 });
@@ -174,9 +183,13 @@ describe('WeeklyCheckInScreen daily weight reminder ask (LOC-787)', () => {
   test('a failed wellbeing read fails closed: the ask is hidden', async () => {
     jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key) => {
       if (key === WELLBEING_KEY) throw new Error('storage unavailable');
-      return null;
+      return REAL_GET_ITEM(key);
     });
     await submitCheckIn();
+    // The check-in really rendered and was submitted (the stub no longer hides the check-in day),
+    // so the ask is hidden BECAUSE the wellbeing read failed, not because nothing ran.
+    expect(database.saveWeeklyCheckin).toHaveBeenCalledTimes(1);
+    expect(AsyncStorage.getItem.mock.calls.some((c) => c[0] === WELLBEING_KEY)).toBe(true);
     expect(promptShown()).toBe(false);
     expect(wentToCoach()).toBe(true);
   });

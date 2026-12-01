@@ -25,6 +25,10 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('../../components/coach/CoachProgress', () => ({ __esModule: true, default: () => null }));
+// Step 6's flag-on branch (LOC-847 combine): never drawn here, so its native-module
+// import chain (ProgressHome -> Button -> expo-haptics) and its data hook are mocked.
+jest.mock('../../components/progress/ProgressHome', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../hooks/useProgressTab', () => ({ __esModule: true, default: () => ({}) }));
 
 import ProgressScreen from '../ProgressScreen';
 import CoachProgress from '../../components/coach/CoachProgress';

@@ -98,11 +98,15 @@ describe('checkTier bootstrap contract (unchanged)', () => {
   });
 
   test('tierChecked is set on the read-failure path too, and nothing throws', async () => {
+    // spyOn on the async-storage mock's own jest.fn replaces its implementation in
+    // place and mockRestore does not bring it back: keep it and put it back (LOC-813 sweep).
+    const realGetItem = AsyncStorage.getItem.getMockImplementation();
     const spy = jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('boom'));
     await expect(useAppStore.getState().checkTier()).resolves.toBeUndefined();
     expect(useAppStore.getState().tierChecked).toBe(true);
     // A failed read must not strand the user on a free shell either.
     expect(useAppStore.getState().tier).toBe('pro');
     spy.mockRestore();
+    AsyncStorage.getItem.mockImplementation(realGetItem);
   });
 });

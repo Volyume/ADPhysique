@@ -7,6 +7,7 @@
  * only. Two columns, one at large text sizes. Nothing is pre-selected; the
  * caller decides whether a choice is required.
  */
+import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import PressableCard from './PressableCard';
@@ -14,19 +15,44 @@ import BodyDiagramHeatmap from './BodyDiagramHeatmap';
 import { spacing, radius, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { ARCHETYPE_OPTIONS, archetypeEmphasis, archetypeEmphasisLabel } from '../lib/trainingArchetypes';
+import { textWidth } from '../lib/textWidth';
 
 // The text size at which the cards stack to one column.
 const ONE_COLUMN_FONT_SCALE = 1.3;
+// Redesigned path (LOC-742 Step 8, review item 62): the half-width card's own
+// padding and border, in dp, taken off its width to find the room a title has.
+const HALF_CARD_SHARE = 0.48;
+const CARD_CHROME = 2 * (spacing.sm + 1);
+
+/**
+ * True when the longest style title, drawn at the size and text scale in
+ * force, is wider than the inside of a half-width card, so a word would be cut
+ * ("Powerbuilder" at 360 wide). Pure; the width is the grid's own.
+ * @param {number} gridWidth
+ * @param {number} titleSize the title's drawn size at scale 1
+ * @param {number} fontScale
+ */
+export function titlesNeedOneColumn(gridWidth, titleSize, fontScale) {
+  const room = gridWidth * HALF_CARD_SHARE - CARD_CHROME;
+  const size = titleSize * Math.max(1, fontScale || 1);
+  return ARCHETYPE_OPTIONS.some((o) => textWidth(o.label, size) > room);
+}
 
 export default function ArchetypePicker({ value = null, onChange, error = null }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const { fontScale } = useWindowDimensions();
-  const oneColumn = (fontScale || 1) >= ONE_COLUMN_FONT_SCALE;
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const [gridWidth, setGridWidth] = useState(null);
+  // Redesigned path: one card per row as soon as a whole title no longer fits
+  // a half-width card, at any text size, not only from 1.3x.
+  const titleCut = t.redesign
+    ? titlesNeedOneColumn(gridWidth ?? (windowWidth - 2 * (t.screenPadding ?? spacing.lg)), t.type.bodyStrong.fontSize, fontScale)
+    : false;
+  const oneColumn = (fontScale || 1) >= ONE_COLUMN_FONT_SCALE || titleCut;
 
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup">
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={t.redesign ? (e) => setGridWidth(e.nativeEvent.layout.width) : undefined}>
         {ARCHETYPE_OPTIONS.map((opt) => {
           const selected = value === opt.value;
           const emphasis = archetypeEmphasis(opt.value);

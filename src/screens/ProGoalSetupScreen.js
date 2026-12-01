@@ -61,10 +61,11 @@ export default function ProGoalSetupScreen({ navigation }) {
   const coachingSetUp = useCoachingSetUp();
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, userProfile, saveLocalProfile } = useAppStore(useShallow(s => ({
+  const { user, userProfile, saveLocalProfile, bodyWeightUnits } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
     saveLocalProfile: s.saveLocalProfile,
+    bodyWeightUnits: s.bodyWeightUnits,
   })));
 
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
@@ -559,7 +560,10 @@ export default function ProGoalSetupScreen({ navigation }) {
                 />
               </View>
               <View style={styles.phaseBody}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xxs }}>
+                {/* Redesigned path (clip check, 360 wide at 2.0x): name, range and the
+                    Suggested tag are whole pieces that wrap to the next line together,
+                    never a tag pushed past the card. */}
+                <View style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xxs }, t.redesign && styles.approachHeadWrap]}>
                   <Text style={[styles.phaseLabel, live.phaseLabel, active && [styles.phaseLabelActive, live.phaseLabelActive]]}>{ap.label}</Text>
                   <Text style={[styles.approachRange, live.approachRange, active && [styles.approachRangeActive, live.approachRangeActive]]}>{ap.range}</Text>
                   {isSuggested && (
@@ -584,7 +588,10 @@ export default function ProGoalSetupScreen({ navigation }) {
                 "Last logged weight" is true at any age, like "last block".
                 Copy only; the value and the calculation are untouched. */}
             <Text style={[styles.footerNoteText, live.footerNoteText]}>
-              Targets use your last logged weight, {formatBodyWeightShort(displayWeightKg, userProfile?.bodyWeightUnits ?? 'st')}. Log a new weigh-in on Today.
+              {/* LOC-742 Step 8 (2b trace defect, stones on one Coach screen): the redesigned
+                  path reads the person's body-weight unit from the store, the source every
+                  other Coach screen uses, before the profile copy. Text only. */}
+              Targets use your last logged weight, {formatBodyWeightShort(displayWeightKg, t.redesign ? (bodyWeightUnits || userProfile?.bodyWeightUnits || 'st') : (userProfile?.bodyWeightUnits ?? 'st'))}. Log a new weigh-in on Today.
             </Text>
           </View>
         ) : null}
@@ -673,6 +680,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs, color: colors.textMuted, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
   },
   approachRangeActive: { color: colors.primaryDim },
+  approachHeadWrap: { flexWrap: 'wrap', rowGap: spacing.xxs },
   suggestedBadge: {
     backgroundColor: withAlpha(colors.primary, alpha.tint), borderRadius: radius.full,
     paddingHorizontal: spacing.sm, paddingVertical: 1,

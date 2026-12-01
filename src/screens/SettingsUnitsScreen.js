@@ -15,10 +15,15 @@ import * as haptics from '../lib/haptics';
 // (Profile always takes feet and inches, SettingsProfileScreen.js:82-130;
 // the metric/imperial switch in onboarding is form-local state only), so no
 // height row. Gym weights stay in kg by design.
-const BODY_WEIGHT_UNIT_OPTIONS = [
+//
+// LOC-742 Step 10 (review items 41 and 44): the unit is written in lower case
+// everywhere else in the app ("204 lb", "kg"), so the labels are "Stone",
+// "kg" and "lb". Display labels only: the stored values ('st', 'kg', 'lbs')
+// and every conversion are exactly as they were.
+export const BODY_WEIGHT_UNIT_OPTIONS = [
   { value: 'st', label: 'Stone' },
-  { value: 'kg', label: 'Kg' },
-  { value: 'lbs', label: 'Lbs' },
+  { value: 'kg', label: 'kg' },
+  { value: 'lbs', label: 'lb' },
 ];
 const ENERGY_OPTIONS = [
   { value: 'kcal', label: 'kcal' },
