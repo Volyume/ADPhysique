@@ -67,6 +67,7 @@ import { capabilityPreflight, offerCapabilityPreflightChoice } from '../lib/capa
 // uses, so the app's one first-plan route behaves identically everywhere).
 import { prepareStartWithPlan, commitStartWithPlan } from '../lib/startWithPlan';
 import { prepareStartWithPlanOption, saveChosenProfile } from '../lib/startWithPlan';
+import { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import { beforeStructureBlockStart, afterStructureBlockStart } from '../lib/structurePlanChange';
 import PlanPreviewSheet from '../components/PlanPreviewSheet';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
@@ -604,6 +605,12 @@ export default function PlansScreen({ navigation }) {
     try {
       const prep = await prepareStartWithPlan(user.id, userProfile, { mode: 'first' });
       if (!prep.ok) {
+        // B-J2-3: no training goal (a quick-start person): a retry cannot work,
+        // so the button leads to the setup that asks for it.
+        if (prep.reason === 'profile_incomplete') {
+          openCoachingSetup(navigation, { reason: 'start_with_plan' });
+          return;
+        }
         // A hold at the pre-flight leaves the empty state in place to try
         // again, and says nothing extra: the choice was the athlete's.
         if (prep.reason === 'dry_run_failed') {

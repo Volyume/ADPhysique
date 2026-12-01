@@ -27,8 +27,8 @@ describe('the layout never moves during generation', () => {
   });
   test('only status treatments animate: opacity on the tick and the text, nothing on the box', () => {
     expect(SRC).toMatch(/function StageRow\(\{ label, state, reduceMotion, t, live \}\)/);
-    expect(SRC).toMatch(/Animated\.timing\(textOpacity, \{ toValue: textTo, duration: motion\.fast, useNativeDriver: true \}\)/);
-    expect(SRC).toMatch(/Animated\.timing\(tickOpacity, \{ toValue: tickTo, duration: motion\.fast, useNativeDriver: true \}\)/);
+    expect(SRC).toMatch(/Animated\.timing\(textOpacity, \{ toValue: textTo, duration: motion\.state, useNativeDriver: true \}\)/);
+    expect(SRC).toMatch(/Animated\.timing\(tickOpacity, \{ toValue: tickTo, duration: motion\.state, useNativeDriver: true \}\)/);
     expect(SRC).toMatch(/seqIcon: \{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' \}/);
     expect(SRC).toMatch(/seqRow: \{[\s\S]{0,120}minHeight: 34/);
   });
@@ -48,8 +48,8 @@ describe('the layout never moves during generation', () => {
 describe('completion is a payoff in place, from real plan state', () => {
   test('the last tick holds briefly, then the content crossfades', () => {
     expect(SRC).toMatch(/const PAYOFF_HOLD_MS = 500;/);
-    expect(SRC).toMatch(/Animated\.timing\(stageContentOpacity, \{ toValue: 0, duration: motion\.fast, useNativeDriver: true \}\)/);
-    expect(SRC).toMatch(/Animated\.timing\(payoffOpacity, \{ toValue: 1, duration: motion\.fast, delay: 80, useNativeDriver: true \}\)/);
+    expect(SRC).toMatch(/Animated\.timing\(stageContentOpacity, \{ toValue: 0, duration: motion\.exit, useNativeDriver: true \}\)/);
+    expect(SRC).toMatch(/Animated\.timing\(payoffOpacity, \{ toValue: 1, duration: motion\.exit, delay: 80, useNativeDriver: true \}\)/);
     expect(SRC).toMatch(/haptics\.planReady\(\);/);
   });
   test('the payoff reads the written plan, and leaves out anything it cannot read', () => {

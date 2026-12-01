@@ -27,10 +27,14 @@ const SETUP = read('ProGoalSetupScreen.js');
 
 describe('word answers carry no number line (the chips "Yes yes" and "No no")', () => {
   const chipRow = CHECKIN.slice(CHECKIN.indexOf('function ChipRow('), CHECKIN.indexOf('function ChipRow(') + 1800);
-  test('the number line and "of 5" are dropped only for a non-number value, on the redesigned path', () => {
-    expect(chipRow).toMatch(/const wordOnly = t\.redesign && typeof opt\.value !== 'number';/);
-    expect(chipRow).toMatch(/label=\{wordOnly \? opt\.label : `\$\{opt\.label\}\\n\$\{opt\.value\}`\}/);
-    expect(chipRow).toMatch(/accessibilityLabel=\{wordOnly \? opt\.label : `\$\{opt\.label\}, \$\{opt\.value\} of 5`\}/);
+  // F-354 port: the same rule now lives in one pure producer (chipRowOptionText,
+  // pinned in checkInChipText.test.js) used on the redesigned and the legacy path,
+  // so this guard checks that the row prints through it and never composes the label.
+  test('the number line and "of 5" are dropped only for a non-number value, through the one producer', () => {
+    expect(chipRow).toMatch(/const text = chipRowOptionText\(opt\);/);
+    expect(chipRow).toMatch(/label=\{text\.label\}/);
+    expect(chipRow).toMatch(/accessibilityLabel=\{text\.accessibilityLabel\}/);
+    expect(chipRow).not.toMatch(/wordOnly/);
   });
   test('the stored values and onSelect are untouched', () => {
     expect(chipRow).toMatch(/onPress=\{\(\) => onSelect\(isSelected \? null : opt\.value\)\}/);

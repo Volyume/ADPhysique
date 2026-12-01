@@ -61,6 +61,9 @@ export const COACHING_SETUP_COPY = Object.freeze({
   compact: "Coaching isn't set up yet.",
   compactAction: 'Set up',
   notNow: 'Not now',
+  // F-452: said on the first setup step when "Start with a plan" sent the
+  // person here because no training goal is saved yet.
+  startWithPlanReason: 'A plan is built around your training goal, and we do not have one yet. Set up coaching to add it, then start your plan.',
 });
 
 // ── Repeat control (founder 2026-10-20). Display only; coachingDeferred is

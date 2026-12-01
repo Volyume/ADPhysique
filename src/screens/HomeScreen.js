@@ -1619,6 +1619,12 @@ export default function HomeScreen({ navigation, route }) {
     try {
       const prep = await prepareStartWithPlan(user.id, userProfile, { mode: 'first' });
       if (!prep.ok) {
+        // B-J2-3: no training goal (a quick-start person): a retry cannot work,
+        // so the button leads to the setup that asks for it.
+        if (prep.reason === 'profile_incomplete') {
+          openCoachingSetup(navigation, { reason: 'start_with_plan' });
+          return;
+        }
         // A hold at the pre-flight leaves the empty state in place to try
         // again, and says nothing extra: the choice was the athlete's.
         if (prep.reason === 'dry_run_failed') {

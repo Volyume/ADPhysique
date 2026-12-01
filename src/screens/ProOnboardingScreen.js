@@ -15,7 +15,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import Chip from '../components/Chip';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { archetypeApplies, normaliseArchetype } from '../lib/trainingArchetypes';
-import { canFinishCoachingSetup } from '../lib/coachingSetup';
+import { canFinishCoachingSetup, COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import FieldError from '../components/FieldError';
@@ -424,8 +424,8 @@ function StageRow({ label, state, reduceMotion, t, live }) {
       return;
     }
     Animated.parallel([
-      Animated.timing(textOpacity, { toValue: textTo, duration: motion.fast, useNativeDriver: true }),
-      Animated.timing(tickOpacity, { toValue: tickTo, duration: motion.fast, useNativeDriver: true }),
+      Animated.timing(textOpacity, { toValue: textTo, duration: motion.state, useNativeDriver: true }),
+      Animated.timing(tickOpacity, { toValue: tickTo, duration: motion.state, useNativeDriver: true }),
     ]).start();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, reduceMotion]);
@@ -1602,8 +1602,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
     } else {
       await new Promise((resolve) => {
         Animated.parallel([
-          Animated.timing(stageContentOpacity, { toValue: 0, duration: motion.fast, useNativeDriver: true }),
-          Animated.timing(payoffOpacity, { toValue: 1, duration: motion.fast, delay: 80, useNativeDriver: true }),
+          Animated.timing(stageContentOpacity, { toValue: 0, duration: motion.exit, useNativeDriver: true }),
+          Animated.timing(payoffOpacity, { toValue: 1, duration: motion.exit, delay: 80, useNativeDriver: true }),
         ]).start(() => resolve());
       });
     }
@@ -2580,6 +2580,13 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                             title="Set your starting baseline"
               sub="These details let the app set a safe starting baseline without guessing."
             />
+            {/* F-452: "Start with a plan" opened this setup because no training
+                goal is saved; one calm line says why. */}
+            {coachingMode && route?.params?.reason === 'start_with_plan' ? (
+              <Text style={[styles.stepSub, live.stepSub]} testID="coaching-setup-start-with-plan-reason">
+                {COACHING_SETUP_COPY.startWithPlanReason}
+              </Text>
+            ) : null}
 
             {/* C5-P36-01 (D96): every wizard step stated its purpose twice
                 before the first field - a header title and sub, then a group
@@ -2841,7 +2848,6 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   value={bodyFat}
                   onChangeText={setBodyFat}
                   placeholder="e.g. 15"
-                  placeholderTextColor={t.colors.textDisabled}
                   keyboardType="decimal-pad"
                   maxLength={4}
                   autoComplete="off"

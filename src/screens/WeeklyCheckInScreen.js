@@ -72,6 +72,7 @@ import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { touchTarget } from '../styles/layout';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import { chipRowOptionText } from '../lib/checkInChipText';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -118,27 +119,21 @@ function SectionLabel({ children, hint }) {
 }
 
 function ChipRow({ options, selected, onSelect }) {
-  const t = useTheme();
   return (
     <View style={styles.chipRow}>
       {options.map((opt) => {
         const isSelected = selected === opt.value;
         // LOC-742 Step 8 (2b trace defect, `Yes yes` / `No no`): the number
-        // line and "of 5" belong to the 1-to-5 scales only. A word-valued
-        // answer (yes / no / untracked) drew its own stored key under the
-        // word. On the redesigned path only the word is drawn and spoken.
-        const wordOnly = t.redesign && typeof opt.value !== 'number';
+        // line and "of 5" belong to the 1-to-5 scales only. chipRowOptionText
+        // is the one producer for both the redesigned and the legacy path.
+        const text = chipRowOptionText(opt);
         return (
           <Chip
             key={opt.value}
-            // C5-P20-04 (D96): the word leads, the number follows. Leading
-            // with the digit made the first check-in read as a clinical
-            // intake form rather than coaching. The stored value is
-            // unchanged, and the screen reader already spoke the word.
-            label={wordOnly ? opt.label : `${opt.label}\n${opt.value}`}
+            label={text.label}
             selected={isSelected}
             onPress={() => onSelect(isSelected ? null : opt.value)}
-            accessibilityLabel={wordOnly ? opt.label : `${opt.label}, ${opt.value} of 5`}
+            accessibilityLabel={text.accessibilityLabel}
             style={styles.ratingChip}
             labelStyle={styles.ratingChipLabel}
             numberOfLines={3}

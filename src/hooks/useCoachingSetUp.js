@@ -13,7 +13,12 @@ export default function useCoachingSetUp() {
   return isCoachingSetUp(userProfile);
 }
 
-/** From other tabs; inside ProfileStack a plain navigate('CoachingSetup') also works. */
-export function openCoachingSetup(navigation) {
-  navigateCrossTab(navigation, 'ProfileTab', 'CoachingSetup');
+/**
+ * From other tabs; inside ProfileStack a plain navigate('CoachingSetup') also works.
+ * `reason: 'start_with_plan'` (F-452) tells the setup screen to say why it opened;
+ * the route keeps mode 'coaching' beside it.
+ */
+export function openCoachingSetup(navigation, { reason } = {}) {
+  if (reason) navigateCrossTab(navigation, 'ProfileTab', 'CoachingSetup', { mode: 'coaching', reason });
+  else navigateCrossTab(navigation, 'ProfileTab', 'CoachingSetup');
 }

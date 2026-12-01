@@ -8,17 +8,13 @@
  * and the actual feedback type lives here, where it's easy to refine.
  *
  * Honours the separate Haptics switch (accessibility.hapticsEnabled, default
- * on): when off, all haptics no-op. Reduce motion no longer touches haptics.
- *
- * AX-09 (launch accessibility audit, 2026-07-12): `accessibility.reduceMotion`
- * is now the EFFECTIVE value (systemReduceMotion || the user's own in-app
- * toggle) - see useAppStore.js's accessibility slice. This function is
- * unchanged, but as a side effect it now also silences haptics whenever the
- * OS-level Reduce Motion / Remove Animations setting is on, even if the user
- * never touched Volyume's own toggle. Whether haptics SHOULD follow motion at
- * all, or track a separate tactile preference, is an open founder/lead
- * decision (flagged in the AX-09 change, not decided here) - this file was
- * deliberately left untouched pending that call.
+ * on): when off, all haptics no-op. Reduce motion, the app's own or the
+ * phone's, does not touch haptics (Stage 2 item 11, owner answer). AX-09
+ * (launch accessibility audit, 2026-07-12) made `accessibility.reduceMotion`
+ * the effective value (systemReduceMotion || the user's own in-app toggle);
+ * the question of whether haptics should follow it was answered by giving
+ * haptics their own switch, so the only setting read here is hapticsEnabled
+ * (the local helper still called reduceMotion() keeps its historical name).
  *
  * All helpers are safe to await OR fire-and-forget. They never throw.
  */
