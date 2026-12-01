@@ -11,3 +11,9 @@
 'use strict';
 
 exports.REDESIGN_ENABLED = true;
+
+// The one place that says which imports the stand-in replaces: every relative
+// import that resolves to src/lib/redesign.js, from outside lib (`../lib/redesign`)
+// and from inside it (`../redesign`, as src/lib/notifications/ does). Read by
+// jest.config.js here and by scripts/redesign-sweep/jest.redesign-on.config.js.
+exports.IMPORT_PATTERN = '^(?:\\.{1,2}/)+(?:.*/)?(?:lib/)?redesign$';

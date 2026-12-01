@@ -44,7 +44,7 @@ const transformIgnorePatterns = base.transformIgnorePatterns.map((p) => `^(?!.*$
 
 // LOC-742: the one test-only way to draw the redesign. The real constant is never edited and no second flag exists.
 const redesignMapper = process.env.PAPER_RENDER_REDESIGN === '1'
-  ? { '^(?:\\.{1,2}/)+(?:.*/)?lib/redesign$': path.join(__dirname, 'redesignOn.js') }
+  ? { [require('./redesignOn.js').IMPORT_PATTERN]: path.join(__dirname, 'redesignOn.js') }
   : {};
 
 module.exports = {

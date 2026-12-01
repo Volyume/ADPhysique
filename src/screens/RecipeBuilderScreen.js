@@ -537,7 +537,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         </View>
 
         <View style={[styles.section, live.section]}>
-          <View style={styles.ingHeader}>
+          <View style={[styles.ingHeader, t.redesign && styles.ingHeaderRedesign]}>
             <Text style={[styles.label, live.label]}>Ingredients</Text>
             <Button
               title="Add ingredient"
@@ -640,6 +640,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     marginBottom: spacing.sm,
   },
+  // LOC-742 Step 11 (S2): the redesign never shrinks a button label, so at the
+  // largest text size "Ingredients" and "Add ingredient" no longer fit side by
+  // side; the button drops under the label instead of leaving the page.
+  ingHeaderRedesign: { flexWrap: 'wrap', rowGap: spacing.sm },
   addIngredientBtn: {
     minHeight: 40,
     flexDirection: 'row',

@@ -65,6 +65,9 @@ const MEASURE_SCRIPT = `
     var hits = [];
     var byDesign = [];
     var texts = 0;
+    // Visible text that took no room on the page (Chromium has no font to lay it out with). Counted so a run that
+    // measured nothing cannot pass as a run that found nothing (LOC-816: no FONTCONFIG_FILE gave 0 runs and exit 0).
+    var unlaid = 0;
     // The phone's width, set by withScript from the stage's record; the body's own box when it is not set.
     var vw = window.__prPageWidth || document.body.getBoundingClientRect().width;
     var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -82,7 +85,7 @@ const MEASURE_SCRIPT = `
       Array.prototype.forEach.call(range.getClientRects(), function (r) {
         if (r.width > 0) { left = Math.min(left, r.left); right = Math.max(right, r.right); }
       });
-      if (left === Infinity) continue;
+      if (left === Infinity) { unlaid += 1; continue; }
       texts += 1;
       var block = blockOf(el);
       var found = [];
@@ -105,7 +108,7 @@ const MEASURE_SCRIPT = `
       var top = found.reduce(function (m, f) { return f.over > m.over ? f : m; }, found[0]);
       hits.push({ text: raw.slice(0, 70), kind: found.map(function (f) { return f.kind; }).join('+'), over: top.over, tag: block.tagName.toLowerCase() });
     }
-    document.documentElement.setAttribute('data-pr-clips', encodeURIComponent(JSON.stringify({ texts: texts, byDesign: byDesign, hits: hits })));
+    document.documentElement.setAttribute('data-pr-clips', encodeURIComponent(JSON.stringify({ texts: texts, unlaid: unlaid, byDesign: byDesign, hits: hits })));
   }
   window.addEventListener('load', function () {
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure); else measure();
@@ -158,6 +161,52 @@ async function measureFile(htmlPath, width) {
   }
 }
 
+/**
+ * A frame that has visible text but not one run laid out was not measured: the browser could not lay the text out, so
+ * "no hits" would say nothing. Reported as NOT MEASURED, which fails the run (exit 1).
+ * @param {{texts?: number, unlaid?: number, error?: string}} r one frame's result
+ * @returns {string|null} the reason, or null when the frame was measured
+ */
+function unmeasuredReason(r) {
+  if (r.error) return r.error;
+  if (!r.texts && r.unlaid > 0) {
+    return `${r.unlaid} text runs took no room on the page: Chromium has no fonts to lay them out with (set FONTCONFIG_FILE as in the README, "Running Chromium without root")`;
+  }
+  return null;
+}
+
+const frameLabel = (s) => (s.pngHint || '').replace(/\.png$/, '') || `${s.n}-${s.name}`;
+
+/**
+ * Which frames a run measures. A wanted screen that did not mount, or whose HTML file is gone, is reported (not
+ * dropped), so the run fails on it; a run that selects nothing at all is a `problem`, never a clean pass (LOC-816 review: a misspelled
+ * PAPER_RENDER_CLIP_ONLY, or a report-data.json left over from a moved HTML folder, read "0 frames, 0 hits", exit 0).
+ * @param {Array<{mounted?: boolean, htmlPath?: string, pngHint?: string, n?: number|string, name?: string}>} screens report.screens
+ * @param {string[]} only PAPER_RENDER_CLIP_ONLY, split; empty = every frame
+ * @param {(p: string) => boolean} exists
+ * @returns {{frames: object[], missing: Array<{frame: string, error: string}>, problem: string|null}}
+ */
+function selectFrames(screens, only, exists) {
+  const all = screens || [];
+  const wanted = all.filter((s) => !only.length || only.some((o) => frameLabel(s).includes(o)));
+  const frames = [];
+  const missing = [];
+  for (const s of wanted) {
+    if (!s.mounted) {
+      const why = String(s.error || 'no error recorded').split('\n')[0].slice(0, 200);
+      missing.push({ frame: frameLabel(s), error: `did not mount: ${why}` });
+    } else if (s.htmlPath && exists(s.htmlPath)) frames.push(s);
+    else missing.push({ frame: frameLabel(s), error: `html file missing: ${s.htmlPath || '(no htmlPath in the report)'}` });
+  }
+  let problem = null;
+  if (!wanted.length) {
+    problem = only.length
+      ? `PAPER_RENDER_CLIP_ONLY=${only.join(',')} matches none of the ${all.length} frames in the report (nothing was measured; the label is the frame's file name without .png, for example 011-WorkoutSummaryScreen-fs2-w360).`
+      : 'report-data.json has no frame (nothing was measured): run the Jest stage first.';
+  }
+  return { frames, missing, problem };
+}
+
 async function main() {
   const reportJson = path.join(WORK_DIR, 'report-data.json');
   if (!fs.existsSync(reportJson)) {
@@ -175,10 +224,12 @@ async function main() {
     return;
   }
   const only = (process.env.PAPER_RENDER_CLIP_ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const label = (s) => (s.pngHint || '').replace(/\.png$/, '') || `${s.n}-${s.name}`;
-  const frames = report.screens
-    .filter((s) => s.mounted && s.htmlPath && fs.existsSync(s.htmlPath))
-    .filter((s) => !only.length || only.some((o) => label(s).includes(o)));
+  const { frames, missing, problem } = selectFrames(report.screens, only, fs.existsSync);
+  if (problem) {
+    console.error(`[clip-check] ${problem}`);
+    process.exitCode = 2;
+    return;
+  }
   const results = new Array(frames.length);
   let next = 0;
   async function worker() {
@@ -186,11 +237,13 @@ async function main() {
       const i = next; next += 1;
       if (i >= frames.length) return;
       // eslint-disable-next-line no-await-in-loop
-      results[i] = { frame: label(frames[i]), ...(await measureFile(frames[i].htmlPath, CSS_WIDTH)) };
+      results[i] = { frame: frameLabel(frames[i]), ...(await measureFile(frames[i].htmlPath, CSS_WIDTH)) };
     }
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, frames.length) }, worker));
 
+  for (const r of results) { if (!r.error) { const why = unmeasuredReason(r); if (why) r.error = why; } }
+  results.push(...missing);
   const failed = results.filter((r) => r.error);
   const flagged = results.filter((r) => r.hits && r.hits.length);
   for (const r of flagged) for (const h of r.hits) console.log(`[clip-check] HIT ${r.frame}: "${h.text}" (${h.kind}, ${h.over}px past, in <${h.tag}>)`);
@@ -205,6 +258,6 @@ async function main() {
   if (hitCount || failed.length) process.exitCode = 1;
 }
 
-module.exports = { MEASURE_SCRIPT, TOLERANCE_PX, withScript, measureFile };
+module.exports = { MEASURE_SCRIPT, TOLERANCE_PX, withScript, measureFile, unmeasuredReason, selectFrames };
 
 if (require.main === module) main();
