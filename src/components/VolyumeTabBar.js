@@ -58,7 +58,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
 import ActiveSessionMiniBar from './ActiveSessionMiniBar';
-import { colors, radius, spacing, motion, type, fontScaleCaps, redesignTokens } from '../styles/theme';
+import { colors, radius, spacing, motion, type, fontScaleCaps, redesignTokens, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 import { getShellTabs } from '../navigation/shellTabs';
@@ -109,6 +109,12 @@ function TabIcon({ focused, reduceMotion, children }) {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
+// LOC-861 (F-308): the stock content zone is 49 dp, one point over the 48 dp
+// target, so a tab was only just reachable. The redesigned bar's zone is 56 dp
+// (every tab cell at least 48 high with room to spare, five across at 360 wide);
+// the legacy bar keeps the stock 49. Exported for the test.
+export const TAB_ZONE = REDESIGN_ENABLED ? 56 : 49;
+
 export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
   // as batch 1. `styles` stays frozen; `live` carries the colour-bearing
@@ -120,7 +126,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
     bar: { backgroundColor: t.colors.surfaceElevated, borderTopColor: t.colors.borderSubtle },
     pill: { backgroundColor: t.colors.primaryBg },
     badgeDot: { backgroundColor: t.colors.primaryFill, borderColor: t.colors.surfaceElevated },
-    label: { ...t.type.caption, fontFamily: t.type.label.fontFamily },
+    label: { ...t.type.bodySm, fontFamily: t.type.label.fontFamily },
     marker: { backgroundColor: t.colors.marker },
   };
   const insets = useSafeAreaInsets();
@@ -178,7 +184,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
         // edge -- barely visible over Android's tiny inset, glaring over the
         // iPhone's 34pt home indicator. minHeight (not height) so large
         // system text can still grow the bar rather than clip.
-        style={[styles.bar, live.bar, { minHeight: 49 + insets.bottom, paddingBottom: insets.bottom }]}
+        style={[styles.bar, live.bar, { minHeight: TAB_ZONE + insets.bottom, paddingBottom: insets.bottom }]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
         {barWidth > 0 && !REDESIGN_ENABLED ? (
@@ -267,7 +273,7 @@ const styles = StyleSheet.create({
   // Centred in the 49pt content zone, matching the stock BottomTabBar the
   // founder's "sat perfectly" build used (the E15 bar top-aligned this,
   // which is what pooled the dead band below the labels on iOS).
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  item: { flex: 1, minHeight: TAB_ZONE, alignItems: 'center', justifyContent: 'center', gap: 2 },
   iconWrap: { position: 'relative' },
   // D232: the active tab's amber marker, centred over the icon.
   marker: {
@@ -276,7 +282,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: MARKER_WIDTH,
     height: MARKER_HEIGHT,
-    borderRadius: radius.full,
+    borderRadius: MARKER_HEIGHT / 2,
   },
   // T2: a calm amber dot, not an alarm-red one (the theme defines no such
   // treatment). It matches the coach-update colour; the hairline border cuts
@@ -287,10 +293,10 @@ const styles = StyleSheet.create({
     right: -spacing.xxs,
     width: spacing.sm,
     height: spacing.sm,
-    borderRadius: radius.full,
+    borderRadius: circle(spacing.sm),
     backgroundColor: colors.primaryFill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.surfaceElevated,
   },
-  label: { ...type.caption, fontFamily: type.label.fontFamily },
+  label: { ...type.bodySm, fontFamily: type.label.fontFamily },
 });

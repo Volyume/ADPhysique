@@ -4,13 +4,20 @@
  * fire the right value on press.
  */
 import { create, act } from 'react-test-renderer';
-import { TouchableOpacity } from 'react-native';
 import OptionCard from '../OptionCard';
 import SegmentedControl from '../SegmentedControl';
 
 function press(node) {
   act(() => node.props.onPress());
 }
+
+// LOC-861 (F-331): the segments and the card are the shared `Press` now, not TouchableOpacity, so they are
+// found by what they are (a named control with a handler), not by the component they happen to be built on.
+const isControl = (n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel && n.props.accessibilityRole && n.props.accessibilityState != null;
+// The shared press is built from nested components that all carry the same props; take the outermost of each.
+const controls = (tree) => tree.root.findAll((n) => typeof n.type !== 'string' && isControl(n) && !(n.parent && isControl(n.parent)));
+const segments = (tree) => controls(tree).filter((n) => n.props.accessibilityRole === 'radio');
+const card = (tree) => segments(tree)[0];
 
 describe('SegmentedControl', () => {
   const options = [
@@ -21,23 +28,19 @@ describe('SegmentedControl', () => {
 
   test('renders one segment per option', () => {
     const tree = create(<SegmentedControl options={options} value={60} onChange={() => {}} />);
-    const segments = tree.root.findAllByType(TouchableOpacity);
-    expect(segments).toHaveLength(3);
+    expect(segments(tree)).toHaveLength(3);
   });
 
   test('pressing a segment reports its value', () => {
     const onChange = jest.fn();
     const tree = create(<SegmentedControl options={options} value={60} onChange={onChange} />);
-    const segments = tree.root.findAllByType(TouchableOpacity);
-    press(segments[2]);
+    press(segments(tree)[2]);
     expect(onChange).toHaveBeenCalledWith(75);
   });
 
   test('the selected segment is flagged for accessibility', () => {
     const tree = create(<SegmentedControl options={options} value={60} onChange={() => {}} />);
-    const selected = tree.root
-      .findAllByType(TouchableOpacity)
-      .filter(n => n.props.accessibilityState?.checked === true);
+    const selected = segments(tree).filter(n => n.props.accessibilityState?.checked === true);
     expect(selected).toHaveLength(1);
     expect(selected[0].props.accessibilityLabel).toBe('60 min');
     expect(selected[0].props.accessibilityState.selected).toBeUndefined();
@@ -50,7 +53,7 @@ describe('OptionCard', () => {
     const tree = create(
       <OptionCard icon="trophy-outline" label="Advanced" detail="3 to 5 years" active={false} onPress={onPress} />,
     );
-    press(tree.root.findByType(TouchableOpacity));
+    press(card(tree));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -58,7 +61,6 @@ describe('OptionCard', () => {
     const tree = create(
       <OptionCard icon="trophy-outline" label="Advanced" detail="3 to 5 years" active onPress={() => {}} />,
     );
-    const card = tree.root.findByType(TouchableOpacity);
-    expect(card.props.accessibilityState.selected).toBe(true);
+    expect(card(tree).props.accessibilityState.selected).toBe(true);
   });
 });

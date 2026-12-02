@@ -25,11 +25,12 @@
 //     read).
 
 import { createContext, useContext, useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated, Easing, AccessibilityInfo } from 'react-native';
+import { View, StyleSheet, Animated, Easing, AccessibilityInfo } from 'react-native';
 import Text from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { fontWeight, spacing, radius, motion, letterSpacing, fontFamily, redesignTokens } from '../styles/theme';
+import Icon from './Icon';
+import Press from './Press';
+import { spacing, radius, motion, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
@@ -296,67 +297,64 @@ export function ToastProvider({ children }) {
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
           >
-            <TouchableOpacity accessibilityRole="button"
-              activeOpacity={0.85}
+            <Press
+              label={dismissLabel}
               onPress={dismiss}
-              accessibilityLabel={dismissLabel}
               accessibilityHint={dismissHint}
               style={current.secondaryAction ? styles.messageRowStacked : styles.messageRow}
             >
-              {design ? null : <Ionicons name={current.icon} size={18} color={current.tint} />}
+              {design ? null : <Icon name={current.icon} role="row" color={current.tint} />}
               <Text
                 maxFontSizeMultiplier={design ? msg_.maxFontSizeMultiplier : undefined}
-                style={design ? [msg_.style, styles.text] : [styles.text, { ...t.type.bodySm, color: t.colors.textPrimary, fontWeight: fontWeight.medium }]}
+                style={design ? [msg_.style, styles.text] : [styles.text, { ...t.type.label, color: t.colors.textPrimary }]}
                 // The redesign never cuts a message (item 61): every line is drawn.
                 numberOfLines={design ? undefined : (current.secondaryAction ? 5 : 3)}
               >
                 {current.message}
               </Text>
-            </TouchableOpacity>
+            </Press>
             <View style={current.secondaryAction ? styles.actionsRowStacked : styles.actionsRow}>
             {current.secondaryAction && (
-              <TouchableOpacity
+              <Press
+                label={current.secondaryAction.label}
                 onPress={() => {
                   try { current.secondaryAction.onPress?.(); } catch (_) {}
                   // The ordinary dismiss: an undo toast's commit still runs.
                   dismiss();
                 }}
-                style={styles.actionBtn}
-                accessibilityRole="button"
-                accessibilityLabel={current.secondaryAction.label}
+                style={styles.actionTarget}
                 accessibilityHint="Runs this action and closes this notification."
                 testID="toast-secondary-action"
               >
                 <Text
                   maxFontSizeMultiplier={design ? act_.maxFontSizeMultiplier : undefined}
-                  style={design ? act_.style : [styles.actionText, { fontSize: t.fontSize.sm, color: t.colors.textPrimary }]}
+                  style={design ? act_.style : { ...t.type.label, color: t.colors.textPrimary }}
                 >
                   {current.secondaryAction.label}
                 </Text>
-              </TouchableOpacity>
+              </Press>
             )}
             {current.action && (
-              <TouchableOpacity
+              <Press
+                label={current.action.label}
                 onPress={() => {
                   try { current.action.onPress?.(); } catch (_) {}
                   // Action-tap dismisses without firing onTimeout, the
                   // action replaced the destructive commit.
                   dismiss({ skipTimeout: true });
                 }}
-                style={styles.actionBtn}
-                accessibilityRole="button"
-                accessibilityLabel={current.action.label}
+                style={styles.actionTarget}
                 accessibilityHint={current.variant === 'undo'
                   ? 'Restores the change and closes this notification.'
                   : 'Runs this action and closes this notification.'}
               >
                 <Text
                   maxFontSizeMultiplier={design ? act_.maxFontSizeMultiplier : undefined}
-                  style={design ? act_.style : [styles.actionText, { fontSize: t.fontSize.sm, color: current.tint }]}
+                  style={design ? act_.style : { ...t.type.label, color: current.tint }}
                 >
                   {current.action.label}
                 </Text>
-              </TouchableOpacity>
+              </Press>
             )}
             </View>
           </View>
@@ -386,8 +384,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    // The old look's status accent: a 4 px left edge (no all-round border, F-008).
     borderRadius: radius.md,
-    borderWidth: 1,
     borderLeftWidth: 4,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
@@ -407,14 +405,10 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
   },
-  actionBtn: {
+  // The tap target around a toast action's text: padding only, the label carries the look.
+  actionTarget: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     marginLeft: spacing.xs,
-  },
-  actionText: {
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    letterSpacing: letterSpacing.overline,
-    textTransform: 'uppercase',
   },
 });

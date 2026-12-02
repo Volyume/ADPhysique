@@ -160,15 +160,15 @@ export function Dot() {
 
 const styles = StyleSheet.create({
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
-  barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden' },
+  barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: pv.round.track, overflow: 'hidden' },
   barValue: { textAlign: 'right' },
-  macro: { marginTop: 11 },
+  macro: { marginTop: pv.space.md },
   macroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 6 },
   macroLabel: { flexShrink: 1 },
   macroFigures: { flexShrink: 1, flexGrow: 1, textAlign: 'right' },
-  track: { height: 5, backgroundColor: pv.color.track, borderRadius: 3, overflow: 'hidden', marginTop: 5 },
+  track: { height: 5, backgroundColor: pv.color.track, borderRadius: pv.round.track, overflow: 'hidden', marginTop: pv.space.fine },
   fill: { height: '100%', backgroundColor: pv.color.amber },
-  badge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  badge: { minWidth: 18, height: 18, borderRadius: pv.round.badge, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pv.space.fine },
   badgeText: { fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.ink },
 });

@@ -85,14 +85,14 @@ describe('InfoTooltip accessibility (AX-01)', () => {
     expect(style.height).toBe(touchTarget.minimum);
   });
 
-  test('the trigger is unchanged: labelled "More information" with a 44dp hit region', async () => {
+  test('the trigger is unchanged: labelled "More information" with a 48dp hit region', async () => {
     let tree;
     await act(async () => { tree = create(<InfoTooltip text={EXPLANATION} />); });
     const trigger = findByLabel(tree, 'More information')[0];
     expect(trigger).toBeTruthy();
     expect(trigger.props.accessibilityRole).toBe('button');
-    // hitSlop of 15 on each side around the glyph reaches the >=44px target.
-    expect(trigger.props.hitSlop).toEqual({ top: 15, bottom: 15, left: 15, right: 15 });
+    // LOC-861 (F-410): the glyph is the 16 dp inline icon role, so its hitSlop reaches the 48 dp target (16 each side).
+    expect(trigger.props.hitSlop).toEqual({ top: 16, bottom: 16, left: 16, right: 16 });
   });
 
   test('tapping the Close button closes the modal', async () => {

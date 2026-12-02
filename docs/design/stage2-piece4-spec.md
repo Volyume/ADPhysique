@@ -1,0 +1,7 @@
+# Piece 4 build spec (LOC-861, part of LOC-855)
+
+Requirements copied from the task description of LOC-861, which is the authority for this piece.
+
+Port `src/preview/kit` (tag loc742-samples) into `src/components/` as the production kit: rows, figure-with-unit lockup, ring with start tick, week/block bar, labelled macro bar, sheet, states, press feedback, formatters. Reconcile with the Step 2 restyled components so there is exactly one of each (the legacy twin is removed or made a thin alias with a deprecation comment; piece 17 deletes leftovers). Add: the shared Icon component with role sizes (F-325); the single numeral lockup (F-326); headline and small-role type tiers (F-327); a shared ScalePicker (F-222); one header family (F-128, F-129); one selected state (F-322); one press feedback (F-331); spacing and padding from tokens (F-324, F-008, F-321); 48 dp targets for shared controls (F-160, F-410, F-012, F-365); one disabled-button-with-reason pattern (F-448, F-353 pattern); text scaling rules (F-310 within the approved caps); colour rules (F-314 to F-316, F-320, F-368 as the approved palette allows).
+
+Extend `scripts/redesign-sweep` to report design-system violations per file (off-token padding, spacing, colour, local button styles, literal icon sizes, non-role type) so every later piece can run it on its changed files; document its usage in `docs/design/stage2-design-system.md`. Port the kit tests. No screen changes in this piece: screens adopt the kit in pieces 6 to 14.

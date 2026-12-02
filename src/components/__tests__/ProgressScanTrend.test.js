@@ -141,8 +141,9 @@ describe('ProgressScanTrend', () => {
     usePhotoSuppression.mockReturnValue(false);
     const onClose = jest.fn();
     const tree = await render([scan('a', 1)], { onClose });
-    const closeBtn = tree.root.findAllByType(TouchableOpacity)
-      .find((n) => n.props.accessibilityLabel === 'Close');
+    // LOC-861 (F-331): the shared sheet header's close is the one `Press`, no longer a
+    // TouchableOpacity, so the control is found by its label and its handler, not its type.
+    const closeBtn = tree.root.findAll((n) => n.props.accessibilityLabel === 'Close' && typeof n.props.onPress === 'function')[0];
     await act(async () => { closeBtn.props.onPress(); });
     expect(onClose).toHaveBeenCalled();
   });

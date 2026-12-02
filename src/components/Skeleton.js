@@ -84,7 +84,7 @@ export function SkeletonCard({ height = 92, style }) {
       ]}
     >
       <Skeleton width={120} height={12} />
-      <Skeleton width="78%" height={20} style={{ marginTop: 10 }} />
+      <Skeleton width="78%" height={20} style={{ marginTop: redesignTokens.space.snug }} />
       <Skeleton width="46%" height={12} style={{ marginTop: spacing.sm }} />
     </View>
   );
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   base: {},
   cardWrap: {
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
   },
   rowWrap: {

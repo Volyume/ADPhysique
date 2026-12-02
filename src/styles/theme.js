@@ -413,6 +413,14 @@ const redesignColors = Object.freeze({
   macroFat: designColor.ink,
   macroFibre: designColor.muted,
   scrim: designColor.scrim,
+  // LOC-861 (F-315): the warning ink moves away from the trophy ink (`gold`,
+  // #8A6D00). With the amber ink retired from text, those two olive-yellow inks
+  // were the pair a colour-blind user could not tell apart (6.5 apart under
+  // protanopia, CIE76). This darker olive is at least 13 from gold, error and
+  // success under normal, protan and deutan vision (pinned in
+  // designSystemRules.test.js), and clears 7:1 on white. A warning is still
+  // carried by its words and a glyph, never by this colour alone.
+  warning: '#574D00',
 });
 
 // Inter at the three weights the design uses: 600 headings, values and
@@ -1007,15 +1015,37 @@ export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral:
  * old token names while the flag is on.
  */
 export const redesignTokens = Object.freeze({
+  // LOC-861 (piece 4): the shared rules every later piece reads, written once.
+  // Icon roles: the only four sizes an icon may be drawn at (F-325). `row` is
+  // the approved kit's own default (22).
+  iconRole: Object.freeze({ inline: 16, row: 22, control: 24, feature: 32 }),
+  // Type tiers (F-327): which roles are headlines, which carry reading copy,
+  // which are small. `detail`, `detailSmall`, `link` and `tab` are the small
+  // tier: captions, links and chrome, never a paragraph (F-320).
+  typeTiers: Object.freeze({
+    headline: Object.freeze(['screenTitle', 'pageTitle', 'subject', 'sheetTitle', 'section', 'big', 'bigCompact', 'stat']),
+    body: Object.freeze(['value', 'valueSmall', 'label', 'labelStrong', 'body', 'eyebrow', 'sub', 'action', 'button', 'switchLabel', 'switchLabelActive']),
+    small: Object.freeze(['detail', 'detailSmall', 'link', 'tab', 'tabActive', 'axisLabel']),
+  }),
+  // One press feedback (F-331): the PressableCard spring, written as numbers
+  // so Press, PressableCard and any future surface read the same ones.
+  press: Object.freeze({ scale: 0.97, dim: 0.92 }),
   color: designColor,
   face: designFace,
   text: buildDesignText(fontScaleCaps),
   space: Object.freeze({
     hair: 1, xs: 4, sm: 8, md: 12, lg: 16, xl: 24,
+    // The approved kit's own insets that are not on the scale (LOC-861 review, finding 2):
+    // `panel` is the food panel's inset, `snug` the gap between a figure and its caption,
+    // `fine` the gap from a bar to its label and the padding inside a count badge, `row`
+    // the padding that makes a 52 high row. Named here so a component reads a token and the
+    // sweep still holds every other file to the scale.
+    panel: 14, snug: 10, fine: 5, row: 9,
     // 24 on the approved 414 screens, 16 at 360 or less.
     pageSide: (width) => (width <= 360 ? 16 : 24),
   }),
-  round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999 }),
+  // `track` rounds a 5 high bar, `badge` a count badge (the kit's own two off-scale radii).
+  round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),
   hit: designHit,
   cap: fontScaleCaps,
 });

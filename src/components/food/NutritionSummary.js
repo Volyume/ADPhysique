@@ -31,7 +31,7 @@
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../Icon';
 import Text from '../Text';
 import DisplayFigure from '../DisplayFigure';
 import Button from '../Button';
@@ -252,7 +252,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
             <DisplayFigure role="bigCompact" testID="summary-hero">{hero.figure}</DisplayFigure>
             <Label role="label" muted style={styles.heroWord}>{hero.word}</Label>
           </View>
-          <Ionicons name="chevron-down" size={17} color={pv.color.muted} />
+          <Icon name="chevron-down" role="inline" color={pv.color.muted} />
         </View>
         {plannedLine ? <Label muted style={styles.plannedCompact}>{plannedLine}</Label> : null}
         {stacked ? (
@@ -277,9 +277,9 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12 },
+  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.panel, paddingTop: pv.space.panel, paddingBottom: pv.space.md },
   dayType: { marginBottom: 6 },
-  fullTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 13 },
+  fullTop: { flexDirection: 'row', alignItems: 'center', gap: pv.space.panel, paddingBottom: pv.space.md },
   fullCopy: { flex: 1, minWidth: 0 },
   fullRule: { borderTopWidth: 1, borderTopColor: pv.color.lineInPanel, paddingTop: 2 },
   fullActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 4 },
@@ -288,12 +288,12 @@ const styles = StyleSheet.create({
   split: { marginTop: 8 },
   plannedCompact: { marginTop: 6 },
   compactPress: { minHeight: 48 },
-  compactTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  compactTop: { flexDirection: 'row', alignItems: 'center', gap: pv.space.snug },
   compactHero: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6, minWidth: 0 },
   heroWord: { flexShrink: 1 },
-  cells: { flexDirection: 'row', gap: 12, marginTop: 10 },
+  cells: { flexDirection: 'row', gap: 12, marginTop: pv.space.snug },
   cell: { flex: 1, minWidth: 0 },
   cellValue: { marginTop: 1 },
-  track: { height: 4, backgroundColor: pv.color.track, borderRadius: 2, overflow: 'hidden', marginTop: 5 },
+  track: { height: 4, backgroundColor: pv.color.track, borderRadius: 2, overflow: 'hidden', marginTop: pv.space.fine },
   fill: { height: '100%', backgroundColor: pv.color.amber },
 });

@@ -19,8 +19,8 @@
 import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
+import Icon from './Icon';
+import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
@@ -57,12 +57,12 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
         onPress={handlePress}
         accessibilityLabel={sub ? `${label}. ${sub}` : label}
       >
-        <Ionicons name={icon} size={22} color={t.colors.textMuted} />
+        <Icon name={icon} role="row" color={t.colors.textMuted} />
         <View style={styles.navRowText}>
           <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
-        <Ionicons name="chevron-forward" size={17} color={t.colors.textMuted} />
+        <Icon name="chevron" role="inline" color={t.colors.textMuted} />
       </PressableCard>
     );
   }
@@ -73,7 +73,7 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
       accessibilityLabel={sub ? `${label}. ${sub}` : label}
     >
       <View style={[styles.navRowIcon, live.navRowIcon]}>
-        <Ionicons name={icon} size={18} color={t.colors.textSecondary} />
+        <Icon name={icon} role="row" color={t.colors.textSecondary} />
       </View>
       <View style={styles.navRowText}>
         <View style={styles.navRowLabelRow}>
@@ -81,7 +81,7 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
         </View>
         {sub ? <Text style={[styles.navRowSub, live.navRowSub]}>{sub}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>
   );
 }
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   navGroup: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle,
     overflow: 'hidden',
   },
@@ -143,13 +143,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: redesignTokens.space.md - 1,
     minHeight: 52,
-    paddingVertical: 9,
+    paddingVertical: redesignTokens.space.row,
     borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
   designDetail: { marginTop: 2 },
   navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   navRowLabel: { ...type.bodyStrong, color: colors.textPrimary },
-  navRowSub: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
+  navRowSub: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
 });
 
 // The frozen `styles` block above stays byte-identical to the one YouScreen
@@ -161,6 +161,6 @@ function buildLiveStyles(t) {
     navRow: { borderBottomColor: t.colors.borderSubtle },
     navRowIcon: { backgroundColor: t.colors.surface2 },
     navRowLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    navRowSub: { ...t.type.caption, color: t.colors.textSecondary },
+    navRowSub: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

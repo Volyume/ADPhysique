@@ -104,7 +104,8 @@ describe('shared chrome polish', () => {
     // which role; h3 had left the five tab roots with no typographic anchor
     // (the page title rendered smaller than the card titles under it).
     expect(SCREEN_HEADER).toContain('...t.type.h1');
-    expect(TAB_BAR).toContain('label: { ...type.caption, fontFamily: type.label.fontFamily }');
+    // LOC-861: the deprecated `type.caption` role is no longer used; the label is a bundled body role.
+    expect(TAB_BAR).toContain('label: { ...type.bodySm, fontFamily: type.label.fontFamily }');
   });
 
   test('tab-screen chrome uses the clean compact V, not the splash flare asset', () => {

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Modal, AccessibilityInfo, findNodeHandle,
+  View, StyleSheet, Pressable, Modal, AccessibilityInfo, findNodeHandle,
 } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from './Icon';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 import { reportHelpOpened } from '../lib/telemetry/helpTopic';
+import Press from './Press';
 
-export default function InfoTooltip({ text, size = 14, topic }) {
+export default function InfoTooltip({ text, topic }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -52,18 +53,21 @@ export default function InfoTooltip({ text, size = 14, topic }) {
 
   return (
     <>
-      <TouchableOpacity
+      <Press
         ref={triggerRef}
+        label="More information"
         onPress={() => { setVisible(true); reportHelpOpened(text, topic); }}
         // U-F-2/U-F-5 (M1): reach the ≥44px WCAG/iOS target via hitSlop so the
         // touch region grows invisibly (no layout reflow) around the small glyph.
-        hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+        // LOC-861 (F-410, F-325): the glyph is drawn at the inline icon role and the touch area is
+        // the 48 dp minimum: `Press` works the slop out from the drawn size, so the layout beside
+        // each of the 41 call sites does not change. `size` is kept as a prop for those call
+        // sites; it no longer changes the drawn glyph (one role size).
+        visual={redesignTokens.iconRole.inline}
         style={styles.trigger}
-        accessibilityRole="button"
-        accessibilityLabel="More information"
       >
-        <Ionicons name="information-circle-outline" size={size} color={t.colors.textMuted} />
-      </TouchableOpacity>
+        <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
+      </Press>
       <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={close}>
         {/* AX-01: the backdrop and the dialog are SIBLINGS inside this plain
             (non-accessible) layout container, never parent/child. An accessible
@@ -74,23 +78,21 @@ export default function InfoTooltip({ text, size = 14, topic }) {
             the Close control as independently reachable nodes. Mirrors the
             proven AppAlert.js semantics. */}
         <View style={styles.overlay}>
-          <TouchableOpacity
+          <Pressable
             style={[styles.backdrop, live.backdrop]}
-            activeOpacity={1}
             onPress={close}
             accessibilityRole="button"
             accessibilityLabel="Close explanation"
           />
           <View style={[styles.box, live.box]} accessibilityViewIsModal>
-            <TouchableOpacity
+            <Press
+              label="Close"
               onPress={close}
               style={styles.close}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
             >
-              <Ionicons name="close" size={20} color={t.colors.textMuted} />
-            </TouchableOpacity>
+              <Icon name="close" role="control" color={t.colors.textMuted} />
+            </Press>
             <Text ref={contentRef} style={[styles.text, live.text]}>{text}</Text>
           </View>
         </View>
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.xl,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     maxWidth: 320,
   },

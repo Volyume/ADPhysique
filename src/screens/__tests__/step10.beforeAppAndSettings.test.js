@@ -127,7 +127,9 @@ describe('SettingRow with the redesign on', () => {
     expect(st.marginTop).toBe(-st.borderTopWidth);
     expect(st.borderBottomWidth).toBeUndefined();
     const icons = r.root.findAll((n) => n.type === 'Icon');
-    expect(icons.map((n) => n.props.name)).toEqual(['barbell-outline', 'chevron-forward']);
+    // LOC-861: the row glyph is an Ionicons name through the shared Icon; the chevron is the kit's own glyph.
+    expect(icons.map((n) => n.props.name)).toEqual(['barbell-outline']);
+    expect(r.root.findAll((n) => typeof n.type !== 'string' && n.props.name === 'chevron')).toHaveLength(1);
     // no tinted icon chip (the old 34 dp rounded square)
     expect(r.root.findAll((n) => flat(n).width === 34 && flat(n).height === 34)).toHaveLength(0);
     expect(btn.props.accessibilityLabel).toBe('Coaching');

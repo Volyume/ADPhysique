@@ -184,8 +184,12 @@ describe('lane 2B: the form screens follow V1, V2, V8, V9, V10', () => {
     const field = read(path.join(ROOT, 'src/components/TextField.js'));
     expect(field).toMatch(/well = false/);
     expect(field).toMatch(/t\.colors\.background/);
-    expect(field).toMatch(/borderColor: t\.colors\.borderSubtle/);
-    expect(field).toMatch(/WELL_HEIGHT = 44/);
+    // LOC-861 (piece 4): the well's edge is the control outline (3:1 on the page, F-365), not
+    // the 1.2:1 hairline, and the well is the full 48 dp touch target high (F-012). The rest of
+    // this law (a house input, background fill, radius.md) is unchanged.
+    expect(field).toMatch(/borderColor: t\.colors\.border,/);
+    expect(field).not.toMatch(/borderColor: t\.colors\.borderSubtle, borderWidth: 1/);
+    expect(field).toMatch(/WELL_HEIGHT = touchTarget\.minimum/);
     expect(read(path.join(COMPONENTS_DIR, 'ComposerInput.js'))).toMatch(/well = false/);
   });
 });

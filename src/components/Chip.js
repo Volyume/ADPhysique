@@ -10,11 +10,13 @@
  * tap and open the portion editor on a hold); absent, the chip is unchanged.
  */
 
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from './PressableCard';
-import { spacing, radius, fontScaleCaps } from '../styles/theme';
+import Icon from './Icon';
+import { selectedChoice } from '../styles/selected';
+import { fontFamily } from '../styles/fontFamily';
+import { spacing, fontScaleCaps, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 export default function Chip({
@@ -61,6 +63,11 @@ export default function Chip({
   const accessibilityState = (accessibilityRole === 'radio' || accessibilityRole === 'checkbox')
     ? { checked: selected, disabled }
     : { selected, disabled };
+  // LOC-861 (F-322, F-323): under the redesign a chip is a rounded rectangle
+  // (the 10 button radius, not a pill) and "selected" is the one shared
+  // grammar: SemiBold ink label, a tick that is not a colour, an ink edge
+  // (`styles/selected.js`). The legacy look below stays as it was.
+  const choice = t.redesign ? selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.sm }) : null;
 
   return (
     <PressableCard
@@ -73,27 +80,27 @@ export default function Chip({
       accessibilityState={accessibilityState}
       style={[
         styles.chip,
-        { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-        selected && { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
+        choice ? choice.box : { backgroundColor: t.colors.surface2, borderColor: t.colors.border, borderRadius: redesignTokens.round.button },
+        !choice && selected && { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
         disabled && styles.chipDisabled,
         style,
       ]}
       testID={testID}
     >
-      {icon ? (
-        <Ionicons
-          name={icon}
-          size={14}
-          color={selected ? t.colors.primary : t.colors.textMuted}
-          style={styles.icon}
-        />
+      {choice && selected ? (
+        <View style={styles.icon}><Icon name="check" role="inline" color={t.colors.textPrimary} /></View>
+      ) : icon ? (
+        <View style={styles.icon}>
+          <Icon name={icon} role="inline" color={!choice && selected ? t.colors.primary : t.colors.textMuted} />
+        </View>
       ) : null}
       <Text
         style={[
           styles.label,
           { ...t.type.label, color: t.colors.textSecondary },
           labelStyle,
-          selected && { color: t.colors.primary },
+          choice && { color: t.colors.textPrimary, fontFamily: selected ? fontFamily.semibold : t.type.label.fontFamily },
+          !choice && selected && { color: t.colors.primary },
           selected && selectedLabelStyle,
         ]}
         numberOfLines={numberOfLines}
@@ -113,7 +120,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: radius.full,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

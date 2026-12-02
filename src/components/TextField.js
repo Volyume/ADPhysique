@@ -1,10 +1,12 @@
 import { forwardRef, useState, useContext, useId } from 'react';
-import { View, StyleSheet, TouchableOpacity, Keyboard, InputAccessoryView, Platform } from 'react-native';
+import { View, StyleSheet, Keyboard, InputAccessoryView, Platform } from 'react-native';
 import Text from './Text';
 import TextInput from './TextInput';
 import { spacing, radius, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import FieldError from './FieldError';
+import Press from './Press';
+import Type from './Type';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { InsideBottomSheetContext } from './BottomSheet';
 import { touchTarget } from '../styles/layout';
@@ -41,7 +43,8 @@ function doneFeedback() {
   } catch (_) { /* haptics are best-effort */ }
 }
 
-const WELL_HEIGHT = 44;
+// LOC-861 (F-012): the well is the full touch target high like every other field (it was 44).
+const WELL_HEIGHT = touchTarget.minimum;
 
 const TextField = forwardRef(function TextField({
   label,
@@ -139,7 +142,7 @@ const TextField = forwardRef(function TextField({
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? (
-        <Text style={[styles.label, { ...t.type.captionStrong, color: t.colors.textSecondary }, labelStyle]} numberOfLines={labelNumberOfLines}>
+        <Text style={[styles.label, { ...t.type.label, color: t.colors.textSecondary }, labelStyle]} numberOfLines={labelNumberOfLines}>
           {label}
         </Text>
       ) : null}
@@ -151,7 +154,9 @@ const TextField = forwardRef(function TextField({
             backgroundColor: surfaceColor,
             borderColor: t.colors.border,
           },
-          well && { minHeight: WELL_HEIGHT, backgroundColor: t.colors.background, borderColor: t.colors.borderSubtle, borderWidth: 1, borderRadius: radius.md },
+          // F-365: the well's edge is the control outline (3:1 on the page), never the hairline (1.2:1).
+          // sweep-allow container-border: an input's own outline (F-365), not a container edge
+          well && { minHeight: WELL_HEIGHT, backgroundColor: t.colors.background, borderColor: t.colors.border, borderWidth: 1, borderRadius: radius.md },
           multiline && styles.fieldMultiline,
           focused && (well ? { borderColor: t.colors.primary } : { borderColor: withAlpha(t.colors.primary, alpha.strong) }),
           error ? { borderColor: t.colors.error } : null,
@@ -200,23 +205,13 @@ const TextField = forwardRef(function TextField({
         <InputAccessoryView nativeID={accessoryID}>
           <View style={[styles.keyboardDoneBar, { backgroundColor: t.colors.surface2, borderTopColor: t.colors.border }]}>
             {onAccessoryNext ? (
-              <TouchableOpacity
-                onPress={() => { doneFeedback(); onAccessoryNext(); }}
-                style={styles.keyboardDoneBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Next field"
-              >
-                <Text style={[styles.keyboardDoneText, { ...t.type.bodyStrong, color: t.colors.primary }]}>Next</Text>
-              </TouchableOpacity>
+              <Press label="Next field" onPress={() => { doneFeedback(); onAccessoryNext(); }} style={styles.accessoryAction}>
+                <Type role="action">Next</Type>
+              </Press>
             ) : null}
-            <TouchableOpacity
-              onPress={() => { doneFeedback(); Keyboard.dismiss(); }}
-              style={styles.keyboardDoneBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Done, close keyboard"
-            >
-              <Text style={[styles.keyboardDoneText, { ...t.type.bodyStrong, color: t.colors.primary }]}>Done</Text>
-            </TouchableOpacity>
+            <Press label="Done, close keyboard" onPress={() => { doneFeedback(); Keyboard.dismiss(); }} style={styles.accessoryAction}>
+              <Type role="action">Done</Type>
+            </Press>
           </View>
         </InputAccessoryView>
       )}
@@ -233,6 +228,7 @@ export default TextField;
 const styles = StyleSheet.create({
   container: { gap: spacing.sm },
   label: {},
+  // sweep-allow container-border: an input's own outline (the standard field), not a container edge
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -269,11 +265,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderTopWidth: 1,
   },
-  keyboardDoneBtn: {
+  // Padding only: the 48 dp tap target around an accessory action's text. The look is the `action` type role.
+  accessoryAction: {
     minHeight: touchTarget.minimum,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyboardDoneText: {},
 });

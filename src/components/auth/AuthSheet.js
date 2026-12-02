@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import DismissButton from '../DismissButton';
+import Icon from '../Icon';
+import Press from '../Press';
 import { colors, fontSize, radius, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
@@ -326,16 +328,15 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
         {/* Inside the email form, a way back to the provider choice, so the
             sheet never has to be dismissed to change one's mind. */}
         {emailMode === 'signup' && emailFormOpen ? (
-          <TouchableOpacity
+          <Press
+            label="Back to sign-up options"
             onPress={() => setEmailFormOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Back to sign-up options"
             style={styles.backRow}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="chevron-back" size={18} color={t.colors.textSecondary} />
+            <Icon name="chevron-back" role="inline" color={t.colors.textSecondary} />
             <Text style={[styles.backText, live.backText]}>Back</Text>
-          </TouchableOpacity>
+          </Press>
         ) : null}
 
         {/* Compact heading: materially smaller than Welcome's headline, one
@@ -387,16 +388,9 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
             the app for the inbox and coming back, which a toast cannot. */}
         {notice ? (
           <View style={[styles.notice, live.notice]} accessibilityLiveRegion="polite">
-            <Ionicons name="mail-outline" size={16} color={t.colors.textSecondary} />
+            <Icon name="mail-outline" role="inline" color={t.colors.textSecondary} />
             <Text style={[styles.noticeText, live.noticeText]}>{notice.text}</Text>
-            <TouchableOpacity
-              onPress={() => setNotice(null)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss this message"
-            >
-              <Ionicons name="close" size={16} color={t.colors.textMuted} />
-            </TouchableOpacity>
+            <DismissButton onPress={() => setNotice(null)} label="Dismiss this message" />
           </View>
         ) : null}
 
@@ -437,52 +431,46 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
                 onSubmitEditing={handleEmailAuth}
                 editable={!emailSubmitting}
                 trailing={(
-                  <TouchableOpacity
-                    style={styles.eyeBtn}
+                  <Press
+                    label={showPassword ? 'Hide password' : 'Show password'}
+                    style={styles.eyeTarget}
                     onPress={() => setShowPassword(v => !v)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={t.colors.textMuted} />
-                  </TouchableOpacity>
+                    <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} role="row" color={t.colors.textMuted} />
+                  </Press>
                 )}
               />
-              <Button variant="emphatic"
-                title={emailMode === 'signup' ? 'Create account' : 'Sign in'}
-                onPress={handleEmailAuth}
-                loading={emailSubmitting}
-                disabled={loading || emailSubmitting}
-                accessibilityLabel={emailMode === 'signup' ? 'Create account with email' : 'Sign in with email'}
-              />
             </>
-          ) : (
-            <Button variant="emphatic"
-              title="Continue with email"
-              onPress={() => setEmailFormOpen(true)}
-              accessibilityLabel="Continue with email"
-            />
-          )}
+          ) : null}
+          {/* The one main button of the sheet (F-449): it opens the fields in create-account
+              mode and submits them once they are open, so the sheet never shows two. */}
+          <Button variant="emphatic"
+            title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}
+            onPress={fieldsOpen ? handleEmailAuth : () => setEmailFormOpen(true)}
+            loading={fieldsOpen && emailSubmitting}
+            disabled={fieldsOpen && (loading || emailSubmitting)}
+            disabledReason={fieldsOpen && loading ? 'Finishing your sign-in' : undefined}
+            accessibilityLabel={fieldsOpen ? (emailMode === 'signup' ? 'Create account with email' : 'Sign in with email') : 'Continue with email'}
+          />
           {/* E-3: sign-in mode only. Creating an account has no password to
               recover yet, so the link would be noise there. */}
           {emailMode === 'signin' ? (
-            <TouchableOpacity
+            <Press
+              label="Send a link to get back into your account"
               onPress={handleForgotPassword}
               disabled={resetSubmitting || emailSubmitting}
-              accessibilityRole="button"
-              accessibilityLabel="Send a link to get back into your account"
               accessibilityState={{ disabled: resetSubmitting || emailSubmitting, busy: resetSubmitting }}
               style={styles.textAction}
             >
               <Text style={[styles.textActionAccent, live.textActionAccent]}>
                 {resetSubmitting ? 'Sending…' : 'Forgot your password?'}
               </Text>
-            </TouchableOpacity>
+            </Press>
           ) : null}
-          <TouchableOpacity
+          <Press
+            label={emailMode === 'signup' ? 'Switch to signing in' : 'Switch to creating an account'}
             onPress={() => switchEmailMode(emailMode === 'signup' ? 'signin' : 'signup')}
-            accessibilityRole="button"
-            accessibilityLabel={emailMode === 'signup' ? 'Switch to signing in' : 'Switch to creating an account'}
             style={styles.textAction}
           >
             <Text style={[styles.textActionLabel, live.textActionLabel]}>
@@ -491,7 +479,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
                 {emailMode === 'signup' ? ' Sign in' : ' Create an account'}
               </Text>
             </Text>
-          </TouchableOpacity>
+          </Press>
         </View>
 
         {/* Member email notice (founder 2026-10-17): information at account
@@ -507,14 +495,9 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
 
         {/* The one legal document the app carries in-app. Terms of use has
             no page of its own yet, so it is not linked. */}
-        <TouchableOpacity
-          onPress={openPolicy}
-          accessibilityRole="link"
-          accessibilityLabel="Privacy policy"
-          style={styles.legal}
-        >
+        <Press label="Privacy policy" accessibilityRole="link" onPress={openPolicy} style={styles.legal}>
           <Text style={[styles.legalText, live.legalText]}>Privacy policy</Text>
-        </TouchableOpacity>
+        </Press>
 
         {/* "Continue without an account" removed per
             IDENTITY_AND_OWNERSHIP_LOCKED.md decision 1 (no anonymous mode). */}
@@ -530,10 +513,10 @@ const styles = StyleSheet.create({
   headingBlock: { gap: spacing.xs, paddingBottom: spacing.xs },
   heading: { ...type.h2, fontSize: fontSize.xl, lineHeight: Math.round(fontSize.xl * 1.35), color: colors.textPrimary },
   support: { ...type.bodySm, color: colors.textSecondary },
-  oauthWaiting: { ...type.caption, color: colors.textSecondary, textAlign: 'center' },
+  oauthWaiting: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
   notice: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    padding: spacing.md, borderRadius: radius.lg, borderWidth: 1,
+    padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle, backgroundColor: colors.surface2,
   },
   noticeText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
@@ -542,10 +525,10 @@ const styles = StyleSheet.create({
   textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   textActionLabel: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
   textActionAccent: { ...type.bodyStrong, fontSize: fontSize.sm, color: colors.primary },
-  emailNotice: { ...type.caption, color: colors.textMuted, textAlign: 'center' },
+  emailNotice: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
   legal: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  legalText: { ...type.caption, color: colors.textMuted },
-  eyeBtn: {
+  legalText: { ...type.bodySm, color: colors.textMuted },
+  eyeTarget: {
     minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
   },
@@ -557,12 +540,12 @@ function buildLiveStyles(t) {
     backText: { ...t.type.label, color: t.colors.textSecondary },
     heading: { ...t.type.h2, fontSize: t.fontSize.xl, lineHeight: Math.round(t.fontSize.xl * 1.35), color: t.colors.textPrimary },
     support: { ...t.type.bodySm, color: t.colors.textSecondary },
-    oauthWaiting: { ...t.type.caption, color: t.colors.textSecondary },
+    oauthWaiting: { ...t.type.bodySm, color: t.colors.textSecondary },
     notice: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
     noticeText: { ...t.type.bodySm, color: t.colors.textSecondary },
     textActionLabel: { ...t.type.bodySm, color: t.colors.textSecondary },
     textActionAccent: { ...t.type.bodyStrong, fontSize: t.fontSize.sm, color: t.colors.primary },
-    emailNotice: { ...t.type.caption, color: t.colors.textMuted },
-    legalText: { ...t.type.caption, color: t.colors.textMuted },
+    emailNotice: { ...t.type.bodySm, color: t.colors.textMuted },
+    legalText: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 }

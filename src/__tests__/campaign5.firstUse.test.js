@@ -179,7 +179,8 @@ describe('ACCOUNT: a duplicate email is told the truth (E-2 / E-8, D96)', () => 
     // returns to the provider choice; and when the Login route was pushed
     // from elsewhere, closing the sheet goes back there.
     const sheet = read('components/auth/AuthSheet.js');
-    expect(sheet).toMatch(/accessibilityLabel="Back to sign-up options"/);
+    // LOC-861: the control is the shared `Press`, whose `label` prop is its spoken name.
+    expect(sheet).toMatch(/label="Back to sign-up options"/);
     const welcome = read('screens/WelcomeScreen.js');
     expect(welcome).toMatch(/navigation\?\.canGoBack\?\.\(\)\) navigation\.goBack\(\)/);
   });

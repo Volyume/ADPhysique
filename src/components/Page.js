@@ -1,0 +1,70 @@
+/**
+ * Page and Divider: the page and hairline of the approved layout (LOC-861
+ * piece 4, F-324, F-321).
+ *
+ * Page takes its side padding from the token only (`pageSide`: 24, or 16 at
+ * 360 wide and under) so no screen types its own. `usePageSide()` is the same
+ * number for a screen that lays out its own scroller. Divider is the hairline
+ * of a row list (`borderSubtle`; in a grey panel `lineInPanel`), the only line
+ * the design draws between rows.
+ */
+import { createContext, useContext } from 'react';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import useTheme from '../hooks/useTheme';
+import { redesignTokens } from '../styles/theme';
+
+/**
+ * The side a `Page` gives its content, offered to anything inside it (the header in its `header`
+ * prop). A header outside a Page has no value and keeps the fixed side it always drew (16), so
+ * adopting the token is per screen, when the screen adopts Page (pieces 6 to 14), and no screen
+ * is moved by this piece (LOC-861 review round 3).
+ */
+export const PageSideContext = createContext(null);
+
+/** The side a header should use: the surrounding Page's, else the `fallback` the header always drew. */
+export function useHeaderSide(fallback) {
+  const fromPage = useContext(PageSideContext);
+  return fromPage != null ? fromPage : fallback;
+}
+
+/** The page's side padding at the current width. */
+export function usePageSide() {
+  const { width } = useWindowDimensions();
+  return redesignTokens.space.pageSide(width);
+}
+
+/**
+ * Scrolling page on the page colour with the approved side padding.
+ * @param {{ children?: any, header?: any, footer?: any, testID?: string }} props
+ */
+export default function Page({ children, header, footer, testID }) {
+  const t = useTheme();
+  const side = usePageSide();
+  return (
+    <PageSideContext.Provider value={side}>
+      <View style={[styles.page, { backgroundColor: t.colors.background }]} testID={testID}>
+        {header}
+        <ScrollView
+          style={footer ? styles.scroll : undefined}
+          contentContainerStyle={[styles.content, { paddingHorizontal: side }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+        {footer}
+      </View>
+    </PageSideContext.Provider>
+  );
+}
+
+/** @param {{ inPanel?: boolean }} props */
+export function Divider({ inPanel }) {
+  return <View style={[styles.divider, { backgroundColor: inPanel ? redesignTokens.color.lineInPanel : redesignTokens.color.line }]} />;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  scroll: { flexGrow: 1, flexShrink: 1 },
+  content: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.xl },
+  divider: { height: StyleSheet.hairlineWidth * 2 },
+});

@@ -1,8 +1,11 @@
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from './Icon';
+import Press from './Press';
 import { colors, radius, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { selectedChoice } from '../styles/selected';
+import { fontFamily } from '../styles/fontFamily';
 
 // A full-width selectable card: an icon, a label, a one-line detail, and a
 // checkmark when selected. Shared by the onboarding wizard and the coached
@@ -17,24 +20,27 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // LOC-861 (F-322): under the redesign the chosen card uses the one shared
+  // selected grammar (ink edge, SemiBold label, tick); the legacy tint stays
+  // for the legacy look.
+  const choice = t.redesign ? selectedChoice(t, !!active, { horizontal: spacing.lg, vertical: spacing.lg }) : null;
   return (
-    <TouchableOpacity
-      style={[styles.card, live.card, active && [styles.cardActive, live.cardActive]]}
+    <Press
+      label={label}
+      style={[styles.card, live.card, active && [styles.cardActive, live.cardActive], choice && choice.box]}
       onPress={onPress}
-      activeOpacity={0.75}
       accessibilityRole={accessibilityRole}
       accessibilityState={accessibilityRole === 'checkbox' ? { checked: !!active } : { selected: !!active }}
-      accessibilityLabel={label}
     >
       <View style={[styles.iconWrap, live.iconWrap]}>
-        <Ionicons name={icon} size={iconSize} color={active ? t.colors.primary : t.colors.textSecondary} />
+        <Icon name={icon} role={iconSize > 20 ? 'control' : 'row'} color={active ? t.colors.primary : t.colors.textSecondary} />
       </View>
       <View style={styles.body}>
-        <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive]]}>{label}</Text>
+        <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive], choice && active && { fontFamily: fontFamily.semibold }]}>{label}</Text>
         {detail ? <Text style={[styles.detail, live.detail]}>{detail}</Text> : null}
       </View>
-      {active ? <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} /> : null}
-    </TouchableOpacity>
+      {active ? <Icon name="checkmark-circle" role="row" color={t.colors.primary} /> : null}
+    </Press>
   );
 }
 
@@ -42,7 +48,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
     backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
     padding: spacing.lg, marginBottom: spacing.sm,
   },
   cardActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },

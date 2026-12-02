@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, spacing, radius, withAlpha, alpha, type } from '../styles/theme';
+import DismissButton from './DismissButton';
+import Icon from './Icon';
+import { colors, spacing, radius, withAlpha, alpha, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 // ── Coach Brief Card ──────────────────────────────────────────────────────────
@@ -46,24 +47,18 @@ function CoachBriefCard({ brief, onDismiss }) {
   const iconName    = BRIEF_ICON[brief.type] ?? BRIEF_ICON.go;
   const live = {
     coachBriefCard: { backgroundColor: t.colors.surface },
-    coachBriefHeadline: { ...t.type.bodySm, fontWeight: fontWeight.bold, color: t.colors.textPrimary },
-    coachBriefBody: { ...t.type.captionTight, color: t.colors.textSecondary },
+    coachBriefHeadline: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    coachBriefBody: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 
   return (
     <View style={[styles.coachBriefCard, live.coachBriefCard, { borderColor }]}>
-      <Ionicons name={iconName} size={18} color={iconColor} style={{ marginTop: spacing.xxs }} />
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ marginTop: spacing.xxs }}><Icon name={iconName} role="row" color={iconColor} /></View>
+      <View style={{ flex: 1, gap: spacing.xs }}>
         <Text style={[styles.coachBriefHeadline, live.coachBriefHeadline]}>{brief.headline}</Text>
         <Text style={[styles.coachBriefBody, live.coachBriefBody]}>{brief.body}</Text>
       </View>
-      <TouchableOpacity
-        onPress={onDismiss}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityLabel="Dismiss coaching brief"
-      >
-        <Ionicons name="close" size={14} color={t.colors.textMuted} />
-      </TouchableOpacity>
+      <DismissButton onPress={onDismiss} label="Dismiss coaching brief" />
     </View>
   );
 }
@@ -78,16 +73,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
   },
   coachBriefHeadline: {
-    ...type.bodySm,
-    fontWeight: fontWeight.bold,
+    ...type.bodyStrong,
     color: colors.textPrimary,
   },
   coachBriefBody: {
-    ...type.captionTight,
+    ...type.bodySm,
     color: colors.textSecondary,
   },
 });

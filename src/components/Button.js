@@ -147,6 +147,11 @@ export default function Button({
   // paired buttons always match height. Off by default so no existing
   // button changes.
   singleLine = false,
+  // LOC-861 (F-448): a main button that cannot be pressed yet says why, on a
+  // line directly under it ("Add a name to continue"). The reason is also the
+  // button's accessibility hint, so a screen reader hears it with the button.
+  // Drawn only while the button is disabled, and never for loading/success.
+  disabledReason,
   children,
 }) {
   const t = useTheme();
@@ -286,13 +291,14 @@ export default function Button({
     }
   }
 
-  return (
+  const reasonShown = !!disabledReason && disabled && phase === 'idle';
+  const button = (
     <PressableCard
       onPress={handlePress}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
-      accessibilityHint={accessibilityHint}
+      accessibilityHint={reasonShown ? disabledReason : accessibilityHint}
       accessibilityState={mergedAccessibilityState}
       testID={testID}
       hitSlop={effectiveHitSlop}
@@ -331,7 +337,29 @@ export default function Button({
       </View>
     </PressableCard>
   );
+  if (!reasonShown) return button;
+  const reasonRole = designRole('detail', t.colors.textMuted);
+  return (
+    <View style={fullWidth ? styles.reasonWrap : styles.reasonWrapFit}>
+      {button}
+      <Text
+        testID="button-disabled-reason"
+        maxFontSizeMultiplier={reasonRole.maxFontSizeMultiplier}
+        style={[reasonRole.style, styles.reason]}
+      >
+        {disabledReason}
+      </Text>
+    </View>
+  );
 }
+
+// LOC-861 (piece 4): the approved kit's four button names, as the one Button.
+// They are not second components: each fixes the variant and nothing else, so a
+// screen reading "PrimaryButton" gets the 52 high solid ink button, "Secondary"
+// the outlined one and "TextAction" the quiet text one. `label` is the title.
+export function PrimaryButton({ label, ...rest }) { return <Button variant="primary" title={label} {...rest} />; }
+export function SecondaryButton({ label, ...rest }) { return <Button variant="secondary" title={label} {...rest} />; }
+export function TextAction({ label, ...rest }) { return <Button variant="tertiary" size="sm" fullWidth={false} title={label} {...rest} />; }
 
 const styles = StyleSheet.create({
   base: {
@@ -355,4 +383,8 @@ const styles = StyleSheet.create({
   // Redesign: a label longer than the button wraps whole (never clipped) and
   // centres; the button grows to hold it.
   redesignLabel: { flexShrink: 1, textAlign: 'center' },
+  // F-448: the reason sits straight under the button, in the button's own width.
+  reasonWrap: { alignSelf: 'stretch', gap: spacing.xs },
+  reasonWrapFit: { alignSelf: 'flex-start', gap: spacing.xs },
+  reason: { textAlign: 'center' },
 });
