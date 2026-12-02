@@ -21,13 +21,13 @@
 import fs from 'fs';
 import path from 'path';
 import {
-  warmupRamp, advanceWarmupQueue, loadWarmupRamp,
+  warmupRamp, advanceWarmupQueue, loadWarmupRamp, restoreWarmupQueue,
 } from '../warmupRamp';
 import {
   validateSetEntryValue, suggestionNeedsConfirmation, slotAllSets, swapExerciseInSlot,
-  shouldConfirmBeforeFinish, missedExercises, countProgressSets,
+  shouldConfirmBeforeFinish, missedExercises, countProgressSets, swapCarryWeight,
 } from '../workoutHelpers';
-import { loggedSetFields } from '../loggedSetFields';
+import { loggedSetFields, editedSetFields } from '../loggedSetFields';
 import { detectPR } from '../algorithms';
 import { creditedMuscles } from '../volumeLogged';
 
@@ -72,10 +72,26 @@ describe('warm-ups: the ramp stays lined up whichever way it is started', () => 
     expect(seen).toEqual([ramp[1].weight, ramp[2].weight]);
   });
 
-  test('without a working entry to hand back nothing is queued (the logger switches itself)', () => {
-    expect(loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 0, resume: null }).queue).toBeNull();
+  test('without a working entry to hand back the later rows are still queued, and after the last the logger switches itself', () => {
+    // The entry was set to Warm-up by the lifter, so there is no working entry
+    // to hand back. Picking row one must still keep rows two and three.
+    const loaded = loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 0, resume: null });
+    expect(loaded.queue.rows).toHaveLength(2);
+    expect(loaded.queue.resume).toBeNull();
+    const second = advanceWarmupQueue(loaded.queue, 'sq');
+    expect(second).toMatchObject({ handled: true, next: { weight: ramp[1].weight } });
+    const third = advanceWarmupQueue(second.queue, 'sq');
+    expect(third).toMatchObject({ handled: true, next: { weight: ramp[2].weight } });
+    // spent, nothing to hand back: unhandled, so the logger's own switch runs
+    expect(advanceWarmupQueue(third.queue, 'sq')).toEqual({ handled: false, queueSpent: true });
     expect(loadWarmupRamp({ exerciseId: 'sq', rows: ramp, index: 9, resume })).toBeNull();
     expect(loadWarmupRamp({ exerciseId: 'sq', rows: [], resume })).toBeNull();
+  });
+
+  test('a saved draft with no working entry to hand back restores its ramp', () => {
+    const draft = { setType: 'warmup', warmupQueue: { rows: [{ weight: 60, reps: 5 }], resume: null } };
+    expect(restoreWarmupQueue(draft, 'sq')).toEqual({ exerciseId: 'sq', rows: [{ weight: 60, reps: 5 }], resume: null });
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [], resume: 'x' } }, 'sq')).toBeNull();
   });
 
   test('source: the card and the sheet both load through loadWarmupRows, and the sheet no longer sets a lone warm-up', () => {
@@ -167,6 +183,22 @@ describe('F-171: a per-side set stores both sides', () => {
     expect(loggedSetFields({ sideReps: 0 })).toMatchObject({ leftReps: null, rightReps: null });
   });
 
+  test('editing a per-side set moves both sides with the edited count; a normal set gains none', () => {
+    expect(editedSetFields({ set: { leftReps: 10, rightReps: 10 }, weight: 40, actualReps: 8 }))
+      .toEqual({ weight: 40, actualReps: 8, leftReps: 8, rightReps: 8 });
+    expect(editedSetFields({ set: { left_reps: 10, right_reps: 10 }, weight: 40, actualReps: '7' }))
+      .toMatchObject({ leftReps: 7, rightReps: 7 });
+    expect(editedSetFields({ set: { leftReps: null, rightReps: null }, weight: 40, actualReps: 8 }))
+      .toEqual({ weight: 40, actualReps: 8 });
+    expect(editedSetFields({ set: { id: 's' }, weight: 40, actualReps: 8 })).toEqual({ weight: 40, actualReps: 8 });
+  });
+
+  test('source: the edit save writes the helper\'s fields to the database, the store and the screen', () => {
+    expect(SCREEN).toMatch(/const editedFields = editedSetFields\(\{ set: editingSet, weight, actualReps \}\);/);
+    expect(SCREEN).toMatch(/updateWorkoutSet\(editingSet\.id, editedFields\)/);
+    expect(SCREEN).toMatch(/updateSetInCurrentExercise\(editingSet\.id, editedFields\)/);
+  });
+
   test('source: finishing the pair passes its count and both writes use it', () => {
     expect(SCREEN).toMatch(/sideReps: perSide\.reps,/);
     // tick-all logs a per-side row the same way, so it writes both sides too
@@ -230,6 +262,13 @@ describe('F-179: a swap keeps what was already logged', () => {
     expect(missedExercises([next])).toEqual([]);
     expect(shouldConfirmBeforeFinish([next])).toBe(false);
     expect(shouldConfirmBeforeFinish([{ exercise: incline, sets: [] }])).toBe(true);
+  });
+
+  test('the weight carries over: the last working set, else the entry, never a warm-up', () => {
+    expect(swapCarryWeight({ loggedSets: [...logged, { weight: 20, setType: 'warmup' }], entry: { weight: 70 } })).toBe(60);
+    expect(swapCarryWeight({ loggedSets: [{ weight: 20, setType: 'warmup' }], entry: { weight: '72.5' } })).toBe(72.5);
+    expect(swapCarryWeight({ loggedSets: [], entry: { weight: '' } })).toBeNull();
+    expect(swapCarryWeight({})).toBeNull();
   });
 
   test('source: the swap goes through swapExerciseInSlot and the kept sets show as a read-only line', () => {

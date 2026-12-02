@@ -33,3 +33,23 @@ export function loggedSetFields({ entry = null, sideReps = null } = {}) {
     rightReps: bothSides,
   };
 }
+
+/**
+ * The fields an edit of a logged set writes (LOC-860, F-171). Editing the rep
+ * count of a set that carries per-side counts must move those counts with it,
+ * or `actual_reps` and `left_reps`/`right_reps` disagree and sync pushes the
+ * stale pair. A set that carries no sides gets none: an edit never invents
+ * them. The edited count is a whole number, as the logger's own rules make it.
+ *
+ * @param {{set?: ?object, weight: *, actualReps: *}} input
+ * @returns {{weight: *, actualReps: *, leftReps?: number, rightReps?: number}}
+ */
+export function editedSetFields({ set = null, weight, actualReps } = {}) {
+  const has = (v) => v !== null && v !== undefined && v !== '';
+  const carriesSides = !!set && (
+    has(set.leftReps) || has(set.rightReps) || has(set.left_reps) || has(set.right_reps)
+  );
+  const count = parseInt(actualReps, 10);
+  if (!carriesSides || !Number.isInteger(count) || count <= 0) return { weight, actualReps };
+  return { weight, actualReps, leftReps: count, rightReps: count };
+}

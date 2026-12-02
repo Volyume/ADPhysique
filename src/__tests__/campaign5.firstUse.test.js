@@ -1442,7 +1442,10 @@ describe('LOGGER: the first session states its effort target and its own words (
     // bottom of the band, still feeding seededEntryRef.
     expect(src).toContain('reps: newRepMin || DEFAULT_SET.reps');
     expect(src).not.toContain('reps: newRepMax');
-    expect(src).toContain('seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps }');
+    // LOC-860 (F-179): the swap now carries the slot's weight as a suggestion
+    // (carriedStart, null when there is none, so the weight falls back to the
+    // default as before); the reps law above is unchanged.
+    expect(src).toContain('seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps }');
     // Campaign 20 Phase 2 (live set prescription resolver, commit d9f8d105
     // onward): the zero-history loader branch now seeds through
     // resolveSetPrescription (src/lib/livePrescription.js), which pins the

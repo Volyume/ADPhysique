@@ -98,7 +98,7 @@ export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg =
  *
  * @param {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null} queue
  * @param {*} exerciseId the exercise the warm-up was logged on
- * @returns {{handled: false}
+ * @returns {{handled: false, queueSpent?: boolean}
  *   | {handled: true, next: {weight: *, reps: *}, queue: object}
  *   | {handled: true, next: null, resume: object, queue: null}}
  */
@@ -112,6 +112,10 @@ export function advanceWarmupQueue(queue, exerciseId) {
       queue: { ...queue, rows: rest },
     };
   }
+  // The ramp is spent. With no working entry to hand back (the lifter turned
+  // the entry into a warm-up themselves), the logger's own switch to the
+  // first working set applies, so it is left unhandled.
+  if (!queue.resume) return { handled: false, queueSpent: true };
   return { handled: true, next: null, resume: queue.resume, queue: null };
 }
 
@@ -130,14 +134,17 @@ export function restoreWarmupQueue(draft, exerciseId) {
   // An empty `rows` is valid: the entry is the last (or only) warm-up, and the
   // queue still owns handing the working entry back after it is logged.
   if (!saved || !Array.isArray(saved.rows)) return null;
+  // A ramp started from an entry the lifter had already set to Warm-up has no
+  // working entry to hand back: `resume` is saved as an explicit null, and is
+  // still valid. A draft with no `resume` key at all is a broken ramp.
   const resume = saved.resume;
-  if (!resume || typeof resume !== 'object') return null;
+  if (resume === undefined || (resume !== null && typeof resume !== 'object')) return null;
   const rows = saved.rows.filter((r) => r && Number(r.weight) > 0 && Number(r.reps) > 0);
   if (rows.length !== saved.rows.length) return null;
   return {
     exerciseId,
     rows: rows.map((r) => ({ weight: r.weight, reps: r.reps })),
-    resume: { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost },
+    resume: resume ? { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost } : null,
   };
 }
 
@@ -152,13 +159,14 @@ export function restoreWarmupQueue(draft, exerciseId) {
  * ramp and the logger went straight to working sets.
  *
  * `resume` is the working entry to hand back once the last warm-up is logged.
- * Without one (an entry that is already a warm-up with no queue) nothing is
- * queued, and the logger's own switch to the first working set applies.
+ * Without one (an entry that is already a warm-up with no queue) the later
+ * rows are still queued, with a null `resume`: they stay outstanding, and
+ * after the last the logger's own switch to the first working set applies.
  *
  * @param {{exerciseId: *, rows: {weight: *, reps: *}[], index?: number,
  *   resume?: ?{weight: *, reps: *, isGhost?: boolean}}} input
  * @returns {?{entry: {weight: *, reps: *}, skipped: number,
- *   queue: ?{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}}}
+ *   queue: {exerciseId: *, rows: {weight: *, reps: *}[], resume: ?object}}}
  *   null when `index` names no row
  */
 export function loadWarmupRamp({ exerciseId, rows, index = 0, resume = null } = {}) {
@@ -171,12 +179,10 @@ export function loadWarmupRamp({ exerciseId, rows, index = 0, resume = null } = 
   return {
     entry: { weight: picked.weight, reps: picked.reps },
     skipped: index,
-    queue: safeResume
-      ? {
-        exerciseId,
-        rows: list.slice(index + 1).map((r) => ({ weight: r.weight, reps: r.reps })),
-        resume: safeResume,
-      }
-      : null,
+    queue: {
+      exerciseId,
+      rows: list.slice(index + 1).map((r) => ({ weight: r.weight, reps: r.reps })),
+      resume: safeResume,
+    },
   };
 }

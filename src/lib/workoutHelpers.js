@@ -105,6 +105,28 @@ export function swapExerciseInSlot(slot, { exercise, routineExercise, loggedSets
   };
 }
 
+/**
+ * The weight a swapped-in exercise starts from (LOC-860, F-179). A swap used
+ * to leave the new exercise's weight empty, so the lifter retyped it. The
+ * slot's weight carries instead: the last working set logged on the outgoing
+ * exercise, or, before anything was logged, the weight the entry showed. It is
+ * only ever a suggestion: the screen marks it as one (`isGhost`), so the
+ * F-180 confirmation applies and it is never saved without the lifter. The
+ * replacement's own last session, when there is one, wins over it.
+ *
+ * @param {{loggedSets?: Array, entry?: ?{weight?: *}}} input
+ * @returns {?number} a positive weight, or null when there is none to carry
+ */
+export function swapCarryWeight({ loggedSets = [], entry = null } = {}) {
+  const working = (Array.isArray(loggedSets) ? loggedSets : [])
+    .filter((s) => (s?.setType ?? s?.set_type ?? 'straight') !== 'warmup');
+  const last = working.length ? working[working.length - 1] : null;
+  const fromLogged = last ? Number(last.weight) : NaN;
+  if (Number.isFinite(fromLogged) && fromLogged > 0) return fromLogged;
+  const fromEntry = entry ? Number(entry.weight) : NaN;
+  return Number.isFinite(fromEntry) && fromEntry > 0 ? fromEntry : null;
+}
+
 export function missedExercises(workoutExercises) {
   const out = [];
   (workoutExercises ?? []).forEach((e, index) => {

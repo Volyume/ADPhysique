@@ -169,8 +169,10 @@ describe('the live screen applies the rule at the tap and hands it to the one cr
     expect(perSide).not.toMatch(/entryTyped|entry_typed/);
   });
 
-  test('an edit after logging goes through updateWorkoutSet with the weight and reps only; the edit rule is the database layer\'s', () => {
-    expect(SRC).toMatch(/await updateWorkoutSet\(editingSet\.id, \{ weight, actualReps \}\);/);
+  test('an edit after logging goes through updateWorkoutSet with the weight and reps only (plus the side counts of a per-side set, LOC-860 F-171); the edit rule is the database layer\'s', () => {
+    // The fields come from editedSetFields: weight and actualReps for every set,
+    // and the same count on both sides only for a set that carries sides.
+    expect(SRC).toMatch(/const editedFields = editedSetFields\(\{ set: editingSet, weight, actualReps \}\);\s*await updateWorkoutSet\(editingSet\.id, editedFields\);/);
     const edit = SRC.match(/async function handleSaveEditedSet\(\) \{[\s\S]*?\n  \}\n/)?.[0] ?? '';
     expect(edit).not.toMatch(/entryTyped|entry_typed/);
   });
