@@ -53,7 +53,7 @@ import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import HistorySheet from '../components/workout/session/HistorySheet';
 import RecordLine, { recordText, celebrateRecord } from '../components/workout/session/RecordLine';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
-import { loggedSetFields } from '../lib/loggedSetFields';
+import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
 import Chip from '../components/Chip';
 import { trackNow } from '../lib/telemetry/growth';
@@ -127,6 +127,7 @@ import {
   formatLoggedSet,
   slotAllSets,
   swapExerciseInSlot,
+  swapCarryWeight,
   formatSeconds,
   parseTimeToSeconds,
 } from '../lib/workoutHelpers';
@@ -710,6 +711,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [swapScope, setSwapScope] = useState(SWAP_SCOPE.SESSION);
   const [swapScopeOffered, setSwapScopeOffered] = useState(false);
   const swapScopeRef = useRef(SWAP_SCOPE.SESSION);
+  // LOC-860 (F-179): the weight a swapped-in exercise starts from when it has
+  // no history of its own: { exerciseId, weight }.
+  const swapCarryRef = useRef(null);
   const swapScopeOfferedRef = useRef(false);
   const swapPlanFactsRef = useRef(null);
   // D222 phase 7 (R75): the open swap sheet's structure-plan filter, or null.
@@ -2179,6 +2183,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // LOC-860 (F-179): the sets already logged on the outgoing exercise stay
     // on the slot (swappedOutSets), shown read-only and still counted; only
     // the new exercise's own list starts empty.
+    const carryWeight = swapCarryWeight({ loggedSets, entry: currentSet });
+    swapCarryRef.current = carryWeight != null && newExercise?.id && newExercise.id !== exercise?.id
+      ? { exerciseId: newExercise.id, weight: carryWeight }
+      : null;
     updatedExercises[currentExerciseIndex] = {
       ...swapExerciseInSlot(updatedExercises[currentExerciseIndex], {
         exercise: newExercise,
@@ -2305,11 +2313,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // set (handleConfirmSwap deliberately clears prevSets/allTimeSets and
     // nulls startingWeight), so it seeds from the same end of the band as the
     // zero-history branch in the exercise loader. seededEntryRef follows.
+    const carriedStart = swapCarryRef.current && swapCarryRef.current.exerciseId === newExercise?.id
+      ? swapCarryRef.current.weight : null;
     setCurrentSet({
       ...DEFAULT_SET,
       reps: newRepMin || DEFAULT_SET.reps,
+      ...(carriedStart != null ? { weight: carriedStart, isGhost: true } : {}),
     });
-    seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps };
+    seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps };
     setGhostSet(null);
     setCluster(null);
     setClusterReps('');
@@ -3248,6 +3259,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         reps: seededReps,
         isGhost: seedPrescription.prefill && seedPrescription.weight != null,
       };
+      // LOC-860 (F-179): a swapped-in exercise with no history of its own
+      // starts from the weight the slot had, as a suggestion (isGhost), so the
+      // lifter does not retype it and F-180's confirmation still applies.
+      const swapCarry = swapCarryRef.current && swapCarryRef.current.exerciseId === exercise.id
+        ? swapCarryRef.current.weight : null;
+      if (swapCarry != null && (seeded.weight === '' || seeded.weight == null)) {
+        seeded.weight = swapCarry;
+        seeded.isGhost = true;
+      }
       // LOC-860 (F-169): the deload and reduction weeks prescribe an effort
       // (the senior-hold deload's fixed RIR; the authored reduction week's
       // compound 3, isolation 2 to 3 reps in reserve). It is a TARGET, kept
@@ -3300,7 +3320,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             const restoredQueue = restoreWarmupQueue(draft, exercise.id);
             if (restoredQueue) {
               setWarmupQueue(restoredQueue);
-              const anchor = parseDecimalInput(restoredQueue.resume.weight);
+              const anchor = restoredQueue.resume ? parseDecimalInput(restoredQueue.resume.weight) : NaN;
               if (Number.isFinite(anchor) && anchor > 0) rampAnchorRef.current = anchor;
             }
           }
@@ -3970,6 +3990,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // prefillRepsForTarget (design section 19) - `packet` already carries
       // today's readiness/senior context reactively (see the useMemo above).
       if (currentSet.setType === 'warmup' && !warmupAdvance.handled) {
+        // A ramp with no working entry to hand back is spent: drop it so the
+        // switch below owns the entry.
+        if (warmupAdvance.queueSpent) setWarmupQueue(null);
         // EL-10: see the seedPrescription comment above.
         const firstPrescription = packet ? resolveSetPrescription(packet, { index: 1, setType: 'straight', evidenceClass: currentEvidenceClass }) : null;
         if (firstPrescription) {
@@ -4096,10 +4119,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setSaving(true);
     savingEditRef.current = true;
     try {
-      await updateWorkoutSet(editingSet.id, { weight, actualReps });
+      // LOC-860 (F-171): a per-side set keeps its side counts in step with
+      // the edited count; any other set writes just the two it always did.
+      const editedFields = editedSetFields({ set: editingSet, weight, actualReps });
+      await updateWorkoutSet(editingSet.id, editedFields);
       bumpSessionCount('edits', activeWorkout?.id);
-      updateSetInCurrentExercise(editingSet.id, { weight, actualReps });
-      setLoggedSets(prev => prev.map(s => (s.id === editingSet.id ? { ...s, weight, actualReps } : s)));
+      updateSetInCurrentExercise(editingSet.id, editedFields);
+      setLoggedSets(prev => prev.map(s => (s.id === editingSet.id ? { ...s, ...editedFields } : s)));
 
       // L07-F2: re-run PR detection so an edited-up set can still trigger the
       // celebration, and an edited-DOWN set clears its own now-stale badge.
@@ -5460,7 +5486,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // The same fallback as the seed (D220 addendum 28): a re-seed never
     // blanks a well the last working set can fill.
     const lastWorking = [...loggedSets].reverse().find(isWorkingSetRow) || null;
-    const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : null;
+    const swapCarried = swapCarryRef.current && swapCarryRef.current.exerciseId === (exercise?.id ?? null)
+      ? swapCarryRef.current.weight : null;
+    const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : swapCarried;
     const w = live.prefill ? (live.weight ?? carriedWeight ?? '') : (carriedWeight ?? '');
     const carriedReps = lastWorking ? (lastWorking.actualReps ?? lastWorking.reps ?? null) : null;
     const r = live.repsTarget != null ? live.repsTarget : (carriedReps ?? DEFAULT_SET.reps);

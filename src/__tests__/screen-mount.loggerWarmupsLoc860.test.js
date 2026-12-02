@@ -1,0 +1,308 @@
+/**
+ * Screen mount harness: "LOC-860 warm-ups: every outstanding warm-up stays until it is logged".
+ *
+ * The real ActiveWorkoutScreen is mounted, a ramp of three warm-ups is
+ * started each way the lifter can start one, and the first warm-up is logged
+ * through the real "Log set" control (volyume-btn-complete-set). What reaches
+ * createWorkoutSet is captured, and the entry that loads next is read from the
+ * set row's wells. The shared mocks, store reset and mount helpers are
+ * src/__tests__/screenMountHarness.js.
+ *
+ * Why this suite exists (LOC-860, review of 05a05e2aa): the first pins for the
+ * warm-up fault tested a new pure function, so they failed on main only
+ * because the function did not exist. These fail on main by behaviour:
+ *  - the overflow "Warm-up sets" sheet loaded the picked row alone, so logging
+ *    it dropped the other two and the entry jumped to a working set;
+ *  - the same happened when the lifter set the entry's type to Warm-up first
+ *    (no working entry to hand back), which the loader used to queue nothing
+ *    for.
+ * The card's "Add warm-up sets" already kept the ramp on main (LOC-832); its
+ * case here is a guard that the shared loader did not break it, and is
+ * expected to pass on main too.
+ *
+ * The last two cases mount the same screen and swap the exercise through the
+ * real handleConfirmSwap (F-179): the sets already logged stay on the slot, and
+ * the weight carries to a replacement with no history as a suggestion that
+ * still needs the F-180 confirming tap. The last two edit a logged set through
+ * the real row editor (F-171): a per-side set's side counts follow the edited
+ * count, and an ordinary set writes weight and reps only.
+ */
+const {
+  TestRenderer,
+  useAppStore,
+  mountScreen,
+  unmountTree,
+  preloadScreens,
+} = require('./screenMountHarness');
+const { warmupRamp } = require('../lib/warmupRamp');
+
+preloadScreens(['ActiveWorkoutScreen']);
+
+describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () => {
+  async function actFlush(fn) {
+    await TestRenderer.act(async () => {
+      if (fn) await fn();
+      for (let i = 0; i < 15; i++) await Promise.resolve();
+      await new Promise(r => setImmediate(r));
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    });
+  }
+
+  const host = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
+  const pressable = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  // A control found by its spoken label (the sheets' rows carry no test ids).
+  const pressableByLabel = (tree, test) => tree.root.findAll(
+    (n) => n.props && typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string' && test(n.props.accessibilityLabel),
+  )[0];
+  function wellValue(tree, field) {
+    const well = host(tree, `volyume-well-${field}`);
+    if (!well) throw new Error(`no ${field} well on screen`);
+    const spoken = well.props.accessibilityValue?.text;
+    return spoken === 'empty' || spoken == null ? '' : spoken;
+  }
+  const tapLog = (tree) => actFlush(() => pressable(tree, 'volyume-btn-complete-set').props.onPress());
+
+  function mkEntry(exerciseId, sets = []) {
+    return {
+      exercise: { id: exerciseId, name: 'Bench Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' },
+      routineExercise: { id: `re-${exerciseId}`, recommendedSets: 4, recommendedRepsMin: 8, recommendedRepsMax: 12 },
+      sets,
+    };
+  }
+
+  const extraHistory = {};
+  // One comparable history session at 80 so the entry opens at 80 kg.
+  function mockHistory(database, exerciseId) {
+    const at = Date.now() - 3 * 86400000;
+    const histSets = [
+      { id: 'h1', exerciseId, workoutId: 'histW1', setNumber: 1, setType: 'straight', actualReps: 10, weight: 80, createdAt: at, targetRepsMin: 8, targetRepsMax: 12 },
+      { id: 'h2', exerciseId, workoutId: 'histW1', setNumber: 2, setType: 'straight', actualReps: 10, weight: 80, createdAt: at, targetRepsMin: 8, targetRepsMax: 12 },
+    ];
+    // Only the first exercise has history; others (a swapped-in one) have none
+    // unless a test gives them some.
+    database.getLastNWorkoutSets = async (id) => {
+      if (id === exerciseId) return [histSets];
+      if (extraHistory[id]) return [extraHistory[id]];
+      return [];
+    };
+    database.getWorkoutById = async (id) => ({ id, startedAt: at, sessionDifficulty: 2 });
+    database.getAllCompletedSetsForExercise = async () => [];
+    database.getCurrentMesocycleWeek = async () => null;
+  }
+
+  function recordWrites(database) {
+    const calls = [];
+    database.createWorkoutSet = jest.fn(async (data) => {
+      calls.push(data);
+      return { id: `set-w860-${calls.length}`, ...data, createdAt: Date.now(), updatedAt: Date.now() };
+    });
+    return calls;
+  }
+
+  function baseState(entry) {
+    return {
+      user: { id: 'u-w860', isLocal: false },
+      session: { user: { id: 'u-w860' } },
+      tier: 'pro',
+      firstRunComplete: true,
+      userProfile: { firstName: 'C', goal: 'lean_gain', units: 'metric' },
+      activeWorkout: { id: 'w-w860', userId: 'u-w860', routineId: 'r-w860', startedAt: Date.now(), isCompleted: false },
+      workoutStartTime: Date.now(),
+      workoutExercises: [entry],
+      currentExerciseIndex: 0,
+      restTimerActive: false,
+      accessibility: { reduceMotion: false },
+    };
+  }
+
+  async function withMountedLogger(exerciseId, run, { sets = [] } = {}) {
+    const database = require('../lib/database');
+    const orig = { ...database };
+    mockHistory(database, exerciseId);
+    const calls = recordWrites(database);
+    let tree = null;
+    try {
+      useAppStore.setState(baseState(mkEntry(exerciseId, sets)));
+      const Screen = require('../screens/ActiveWorkoutScreen').default;
+      const result = await mountScreen(Screen);
+      tree = result.tree;
+      expect(tree).not.toBeNull();
+      await run({ tree, calls });
+    } finally {
+      unmountTree(tree);
+      Object.assign(database, orig);
+    }
+  }
+
+  const openWarmupSheet = async (tree) => {
+    await actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
+    await actFlush(() => pressableByLabel(tree, (l) => l === 'Warm-up sets').props.onPress());
+  };
+  const pickSheetRow = (tree, index) => actFlush(() => {
+    const rows = tree.root.findAll(
+      (n) => n.props && typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string'
+        && /Load as a warm-up set\.$/.test(n.props.accessibilityLabel),
+    );
+    return rows[index].props.onPress();
+  });
+
+  // The ramp the screen offers for an 80 kg entry on a machine lift: three rows.
+  const RAMP = warmupRamp(80, { isBarbell: false });
+
+  // Log three warm-ups in a row and check each one, then what comes after.
+  async function logRampInOrder(tree, calls) {
+    expect(RAMP).toHaveLength(3);
+    // The first warm-up is loaded.
+    expect(wellValue(tree, 'weight')).toBe(String(RAMP[0].weight));
+    await tapLog(tree);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].setType).toBe('warmup');
+    expect(calls[0].weight).toBe(RAMP[0].weight);
+    // Two stay outstanding: the entry is the SECOND warm-up, still a warm-up.
+    expect(wellValue(tree, 'weight')).toBe(String(RAMP[1].weight));
+    expect(wellValue(tree, 'reps')).toBe(String(RAMP[1].reps));
+    await tapLog(tree);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].setType).toBe('warmup');
+    expect(calls[1].weight).toBe(RAMP[1].weight);
+    expect(wellValue(tree, 'weight')).toBe(String(RAMP[2].weight));
+    await tapLog(tree);
+    expect(calls).toHaveLength(3);
+    expect(calls.map((c) => c.setType)).toEqual(['warmup', 'warmup', 'warmup']);
+    expect(calls.map((c) => c.weight)).toEqual(RAMP.map((r) => r.weight));
+  }
+
+  test('the overflow sheet: pick row one, log it: two warm-ups remain and the entry is the second', async () => {
+    await withMountedLogger('exW1', async ({ tree, calls }) => {
+      await openWarmupSheet(tree);
+      await pickSheetRow(tree, 0);
+      await logRampInOrder(tree, calls);
+      // After the last warm-up the working entry comes back at 80.
+      expect(wellValue(tree, 'weight')).toBe('80');
+    });
+  });
+
+  test('the card chip "Add warm-up sets": the same ramp, the same result (passes on main too, LOC-832)', async () => {
+    await withMountedLogger('exW2', async ({ tree, calls }) => {
+      await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
+      await logRampInOrder(tree, calls);
+      expect(wellValue(tree, 'weight')).toBe('80');
+    });
+  });
+
+  test('an entry the lifter set to Warm-up first, then row one from the sheet: rows two and three still follow', async () => {
+    await withMountedLogger('exW3', async ({ tree, calls }) => {
+      // Open the sheet once as a working entry so the ramp anchor is set, then close it.
+      await openWarmupSheet(tree);
+      await actFlush(() => {
+        const modal = tree.root.findAll((n) => n.props && typeof n.props.onRequestClose === 'function'
+          && n.props.visible === true)[0];
+        if (modal) modal.props.onRequestClose();
+      });
+      // The lifter changes the entry's type to Warm-up themselves.
+      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
+      // Then picks row one from the sheet: there is no working entry to hand back.
+      await openWarmupSheet(tree);
+      await pickSheetRow(tree, 0);
+      await logRampInOrder(tree, calls);
+    });
+  });
+
+  // F-179 (LOC-860): a swap keeps the sets already logged and carries the
+  // slot's weight onto the new exercise as a suggestion.
+  const incline = { id: 'exW-incline', name: 'Incline Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' };
+  const swapIn = (tree, exercise) => actFlush(() => tree.root.findAll(
+    (n) => n.props && typeof n.props.handleConfirmSwap === 'function',
+  )[0].props.handleConfirmSwap(exercise));
+
+  test('F-179: after a swap the first set stays logged and the new exercise starts at the same weight as a suggestion', async () => {
+    await withMountedLogger('exS1', async ({ tree, calls }) => {
+      // Log one working set on the first exercise (a suggestion: confirm, then log).
+      await tapLog(tree);
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].weight).toBe(80);
+
+      await swapIn(tree, incline);
+      // What was logged stays on the slot, with its weight.
+      const slot = useAppStore.getState().workoutExercises[0];
+      expect(slot.exercise.id).toBe('exW-incline');
+      expect(slot.swappedOutSets.map((g) => g.sets.map((x) => x.weight))).toEqual([[80]]);
+      expect(host(tree, 'volyume-swapped-out-line')).toBeTruthy();
+      // The weight is not retyped: it carries over as a suggestion...
+      expect(wellValue(tree, 'weight')).toBe('80');
+      // ...and it is only a suggestion: the first tap logs nothing (F-180).
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      await tapLog(tree);
+      expect(calls).toHaveLength(2);
+      expect(calls[1].exerciseId).toBe('exW-incline');
+      expect(calls[1].weight).toBe(80);
+      expect(calls[1].entryTyped).toBe(0);
+    });
+  });
+
+  test('F-179: a replacement with its own last session starts from that, not the carried weight', async () => {
+    await withMountedLogger('exS2', async ({ tree }) => {
+      const at = Date.now() - 4 * 86400000;
+      extraHistory['exW-incline'] = [
+        { id: 'i1', exerciseId: 'exW-incline', workoutId: 'histW2', setNumber: 1, setType: 'straight', actualReps: 10, weight: 50, createdAt: at, targetRepsMin: 8, targetRepsMax: 12 },
+        { id: 'i2', exerciseId: 'exW-incline', workoutId: 'histW2', setNumber: 2, setType: 'straight', actualReps: 10, weight: 50, createdAt: at, targetRepsMin: 8, targetRepsMax: 12 },
+      ];
+      try {
+        await tapLog(tree);
+        await tapLog(tree);
+        await swapIn(tree, incline);
+        expect(wellValue(tree, 'weight')).toBe('50');
+      } finally {
+        delete extraHistory['exW-incline'];
+      }
+    });
+  });
+
+  // F-171 (LOC-860): editing the reps of a per-side set moves both side counts.
+  const textInput = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onChangeText === 'function')[0];
+
+  test('F-171: editing a logged per-side set from 10 to 8 writes 8 to actual, left and right reps', async () => {
+    const database = require('../lib/database');
+    const origUpdate = database.updateWorkoutSet;
+    const updates = [];
+    database.updateWorkoutSet = jest.fn(async (id, fields) => { updates.push({ id, fields }); return true; });
+    try {
+      const perSide = { id: 'p1', exerciseId: 'exF1', workoutId: 'w-w860', setNumber: 1, setType: 'straight', weight: 20, actualReps: 10, leftReps: 10, rightReps: 10 };
+      await withMountedLogger('exF1', async ({ tree }) => {
+        await actFlush(() => pressable(tree, 'volyume-well-reps-0').props.onPress());
+        await actFlush(() => textInput(tree, 'volyume-reps-input').props.onChangeText('8'));
+        await actFlush(() => pressable(tree, 'volyume-bar-done').props.onPress());
+        expect(updates).toHaveLength(1);
+        expect(updates[0].id).toBe('p1');
+        expect(updates[0].fields).toEqual({ weight: 20, actualReps: 8, leftReps: 8, rightReps: 8 });
+        // the in-memory set the sync push reads agrees too
+        const stored = useAppStore.getState().workoutExercises[0].sets.find((x) => x.id === 'p1');
+        expect([stored.actualReps, stored.leftReps, stored.rightReps]).toEqual([8, 8, 8]);
+      }, { sets: [perSide] });
+    } finally {
+      database.updateWorkoutSet = origUpdate;
+    }
+  });
+
+  test('F-171: editing an ordinary set writes weight and reps only', async () => {
+    const database = require('../lib/database');
+    const origUpdate = database.updateWorkoutSet;
+    const updates = [];
+    database.updateWorkoutSet = jest.fn(async (id, fields) => { updates.push({ id, fields }); return true; });
+    try {
+      const plain = { id: 'p2', exerciseId: 'exF2', workoutId: 'w-w860', setNumber: 1, setType: 'straight', weight: 60, actualReps: 10 };
+      await withMountedLogger('exF2', async ({ tree }) => {
+        await actFlush(() => pressable(tree, 'volyume-well-reps-0').props.onPress());
+        await actFlush(() => textInput(tree, 'volyume-reps-input').props.onChangeText('8'));
+        await actFlush(() => pressable(tree, 'volyume-bar-done').props.onPress());
+        expect(updates).toHaveLength(1);
+        expect(updates[0].fields).toEqual({ weight: 60, actualReps: 8 });
+      }, { sets: [plain] });
+    } finally {
+      database.updateWorkoutSet = origUpdate;
+    }
+  });
+});
