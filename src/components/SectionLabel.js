@@ -15,6 +15,10 @@ export default function SectionLabel({
   tone = 'default',
   variant = 'overline',
   heading = false,
+  // LOC-861 (F-208): the placement rule. A label OUTSIDE a panel is an overline
+  // (an eyebrow); a label INSIDE a panel is a title. `inPanel` makes the title form
+  // the only one, so a caller cannot draw an uppercase overline inside a card.
+  inPanel = false,
   ...textProps
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
@@ -27,7 +31,7 @@ export default function SectionLabel({
     // design. A `title` is the section heading (18 semibold); an overline is
     // the muted eyebrow line (14 medium). Tone `muted`/`primary` both resolve
     // to ink or muted: amber is never a text colour.
-    const isTitle = variant === 'title';
+    const isTitle = variant === 'title' || inPanel;
     const r = designRole(isTitle ? 'section' : 'eyebrow', isTitle && tone !== 'muted' ? t.colors.textPrimary : t.colors.textMuted);
     return (
       <Text

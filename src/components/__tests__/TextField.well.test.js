@@ -25,15 +25,16 @@ function render(el) {
 const flat = (style) => [].concat(style).flat(3).filter(Boolean).reduce((a, s) => ({ ...a, ...s }), {});
 
 describe('the well', () => {
-  test('is background fill, a 1 dp subtle edge, radius.md and 44 dp tall', () => {
+  test('is background fill, a 1 dp control-outline edge (3:1, F-365), radius.md and 48 dp tall (F-012)', () => {
     const tree = render(<TextField well value="" onChangeText={() => {}} accessibilityLabel="x" />);
     const style = flat(tree.root.findByType(TextInput).parent.props.style);
     expect(style.backgroundColor).toBe(colors.background);
     expect(style.backgroundColor).toBe('#FFFFFF');
-    expect(style.borderColor).toBe(colors.borderSubtle);
+    // LOC-861: the well's edge is the control outline, not the 1.2:1 hairline (F-365).
+    expect(style.borderColor).toBe(colors.border);
     expect(style.borderWidth).toBe(1);
     expect(style.borderRadius).toBe(radius.md);
-    expect(style.minHeight).toBe(44);
+    expect(style.minHeight).toBe(48);
   });
 
   test('shows a 1 dp primary ring while focused', () => {

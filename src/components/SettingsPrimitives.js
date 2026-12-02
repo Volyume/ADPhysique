@@ -2,8 +2,8 @@ import { cloneElement, isValidElement } from 'react';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
+import Icon from './Icon';
+import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import PressableCard from './PressableCard';
@@ -54,7 +54,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
         accessibilityLabel={accessibilityLabel ?? (value ? `${label}: ${value}` : label)}
       >
         <View style={[styles.designHead, stacked && styles.designHeadStacked]}>
-          {icon ? <Ionicons name={icon} size={22} color={t.colors.textMuted} /> : null}
+          {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
           <View style={styles.designText}>
             <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
             {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
@@ -66,7 +66,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
             ? cloneElement(rightElement, { accessibilityLabel: label })
             : rightElement}
           {showArrow && onPress && !rightElement ? (
-            <Ionicons name="chevron-forward" size={17} color={t.colors.textMuted} />
+            <Icon name="chevron" role="inline" color={t.colors.textMuted} />
           ) : null}
         </View>
       </Wrapper>
@@ -90,7 +90,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
           destructive && { backgroundColor: t.colors.errorBg },
         ]}
       >
-        <Ionicons name={icon} size={18} color={destructive ? t.colors.error : t.colors.primary} />
+        <Icon name={icon} role="row" color={destructive ? t.colors.error : t.colors.primary} />
       </View>
       {/* Campaign 27 Pillar A (D104): minWidth: 0 added so the label column
           uses the codebase's safe flex:1 + minWidth:0 wrapping idiom. */}
@@ -105,7 +105,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
           {label}
         </Text>
         {sub ? (
-          <Text style={[styles.settingSub, { ...t.type.captionTight, color: t.colors.textMuted }]}>{sub}</Text>
+          <Text style={[styles.settingSub, { ...t.type.bodySm, color: t.colors.textMuted }]}>{sub}</Text>
         ) : null}
       </View>
       <View style={styles.settingRight}>
@@ -120,7 +120,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
           ? cloneElement(rightElement, { accessibilityLabel: label })
           : rightElement}
         {showArrow && onPress && !rightElement ? (
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
         ) : null}
       </View>
     </Wrapper>
@@ -210,9 +210,9 @@ export function useSettingsStyles() {
     settingRow: { borderBottomColor: t.colors.borderSubtle },
     settingIcon: { backgroundColor: t.colors.primaryBg },
     settingLabel: { ...t.type.body, color: t.colors.textPrimary },
-    settingSub: { ...t.type.captionTight, color: t.colors.textMuted },
-    dataPrivacyNote: { ...t.type.captionTight, color: t.colors.textMuted },
-    a11yNote: { ...t.type.captionTight, color: t.colors.textMuted },
+    settingSub: { ...t.type.bodySm, color: t.colors.textMuted },
+    dataPrivacyNote: { ...t.type.bodySm, color: t.colors.textMuted },
+    a11yNote: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 }
 
@@ -237,7 +237,7 @@ export const settingsStyles = StyleSheet.create({
   section: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle,
     overflow: 'hidden',
   },
@@ -273,7 +273,7 @@ export const settingsStyles = StyleSheet.create({
     alignItems: 'center',
     gap: redesignTokens.space.md,
     minHeight: DESIGN_ROW_MIN_HEIGHT,
-    paddingVertical: 9,
+    paddingVertical: redesignTokens.space.row,
     paddingHorizontal: redesignTokens.space.lg,
     borderTopWidth: StyleSheet.hairlineWidth * 2,
     marginTop: -StyleSheet.hairlineWidth * 2,
@@ -286,7 +286,7 @@ export const settingsStyles = StyleSheet.create({
   designSub: { marginTop: 2 },
   designValue: { flexShrink: 1, textAlign: 'right' },
   settingLabel: { ...type.body, color: colors.textPrimary },
-  settingSub: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
+  settingSub: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xxs },
   settingLabelDestructive: { color: colors.error },
   settingRight: {
     flexDirection: 'row',
@@ -295,13 +295,13 @@ export const settingsStyles = StyleSheet.create({
   },
   settingValue: { fontSize: fontSize.sm, color: colors.textSecondary },
   dataPrivacyNote: {
-    ...type.captionTight,
+    ...type.bodySm,
     color: colors.textMuted,
     paddingHorizontal: spacing.xs,
     paddingBottom: spacing.sm,
   },
   a11yNote: {
-    ...type.captionTight,
+    ...type.bodySm,
     color: colors.textMuted,
     fontStyle: 'italic',
     paddingHorizontal: spacing.md,

@@ -38,12 +38,12 @@ import {
   useImperativeHandle, useRef, useState, useEffect, useCallback, forwardRef, createContext, useContext,
 } from 'react';
 import {
-  View, StyleSheet, Keyboard, TouchableWithoutFeedback, Platform,
+  View, StyleSheet, Keyboard, Platform,
 } from 'react-native';
-import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Type from './Type';
+import Icon from './Icon';
 import * as haptics from '../lib/haptics';
-import { colors, fontSize, fontWeight, spacing, type, fontFamily } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import { submitFeedback, markPromptShown } from '../lib/feedback';
@@ -138,7 +138,6 @@ export function FeedbackProvider({ children }) {
 const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const userId = useAppStore(s => s.user?.id);
 
   const [visible, setVisible] = useState(false);
@@ -237,20 +236,20 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
     >
       {!config ? null : done ? (
         <View style={styles.doneBlock}>
-          <Ionicons name="checkmark-circle" size={36} color={t.colors.success} />
-          <Text style={[styles.doneTitle, live.doneTitle]}>Thanks</Text>
-          <Text style={[styles.doneSub, live.doneSub]}>Your feedback's on its way.</Text>
+          <Icon name="checkmark-circle" role="feature" color={t.colors.success} />
+          <Type role="section">Thanks</Type>
+          <Type role="sub" tone="muted">Your feedback's on its way.</Type>
         </View>
       ) : (
         <>
-          <Text style={[styles.title, live.title]}>
+          <Type role="section" style={styles.title}>
             {config.trigger === 'shake' ? "What's wrong?" : 'How was that?'}
-          </Text>
-          <Text style={[styles.sub, live.sub]}>
+          </Type>
+          <Type role="sub" tone="muted" style={styles.sub}>
             {config.trigger === 'shake'
               ? "Tell us what just happened. We attach the rest automatically."
               : "Pick the closest match. One tap is plenty."}
-          </Text>
+          </Type>
 
           <View style={styles.chipRow}>
             {SENTIMENTS.map(s => (
@@ -267,13 +266,12 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
                 accessibilityRole="radio"
                 accessibilityLabel={`${s.label} sentiment`}
                 style={styles.sentimentChip}
-                labelStyle={[styles.sentimentChipText, live.sentimentChipText]}
-                selectedLabelStyle={[styles.sentimentChipTextSelected, live.sentimentChipTextSelected]}
               />
             ))}
           </View>
 
-          <TouchableWithoutFeedback accessibilityRole="button" onPress={() => scheduleAutoDismiss()}>
+          {/* LOC-861 (F-311): this wrapper only restarts the auto-dismiss timer when the sheet is touched. It is not a control (no touchable, so nothing is announced as an unnamed button); a touch start reaches it without taking the touch from the field inside. */}
+          <View onTouchStart={() => scheduleAutoDismiss()}>
             <View>
               <TextField
                 placeholder="Anything specific? (optional)"
@@ -290,34 +288,33 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
                 inputStyle={styles.inputText}
               />
             </View>
-          </TouchableWithoutFeedback>
-
-          <View style={styles.actions}>
-            <Button
-              title="Cancel"
-              onPress={() => closeSheet()}
-              variant="secondary"
-              fullWidth={false}
-              style={styles.cancelBtn}
-              textStyle={[styles.cancelText, live.cancelText]}
-              accessibilityLabel="Cancel feedback"
-            />
-            <Button
-              title="Send"
-              onPress={handleSubmit}
-              disabled={!sentiment || submitting}
-              loading={submitting}
-              fullWidth={false}
-              style={styles.submitBtn}
-              textStyle={[styles.submitText, live.submitText]}
-              accessibilityLabel="Send feedback"
-            />
           </View>
 
-          <Text style={[styles.privacy, live.privacy]}>
+          <View style={styles.actions}>
+            <View style={styles.actionCancel}>
+              <Button
+                title="Cancel"
+                onPress={() => closeSheet()}
+                variant="secondary"
+                accessibilityLabel="Cancel feedback"
+              />
+            </View>
+            <View style={styles.actionSend}>
+              <Button
+                title="Send"
+                onPress={handleSubmit}
+                disabled={!sentiment || submitting}
+                disabledReason={sentiment ? undefined : 'Pick one of the options to send'}
+                loading={submitting}
+                accessibilityLabel="Send feedback"
+              />
+            </View>
+          </View>
+
+          <Type role="detail" tone="muted" style={styles.privacy}>
             Sent with build info, your last few actions, and a recent error if any.
             Body measurements and names are stripped before sending.
-          </Text>
+          </Type>
         </>
       )}
     </BottomSheet>
@@ -325,17 +322,8 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
 });
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xxs,
-  },
-  sub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginBottom: spacing.lg,
-  },
+  title: { marginBottom: spacing.xxs },
+  sub: { marginBottom: spacing.lg },
 
   chipRow: {
     flexDirection: 'row',
@@ -345,15 +333,6 @@ const styles = StyleSheet.create({
   },
   sentimentChip: {
     paddingVertical: spacing.sm,
-  },
-  sentimentChipText: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textSecondary,
-  },
-  sentimentChipTextSelected: {
-    color: colors.textPrimary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
   },
 
   inputContainer: {
@@ -367,73 +346,30 @@ const styles = StyleSheet.create({
   inputText: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    fontSize: fontSize.sm,
     minHeight: 80,
     textAlignVertical: 'top',
   },
 
   actions: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  cancelBtn: {
-    flex: 1,
-  },
-  cancelText: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-  },
-  submitBtn: {
-    flex: 1.5,
-  },
-  submitText: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
+  // The two shared Buttons share the row 1 to 1.5; the buttons carry no local style.
+  actionCancel: { flex: 1 },
+  actionSend: { flex: 1.5 },
 
-  privacy: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
+  privacy: { textAlign: 'center' },
 
   doneBlock: {
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.xl,
   },
-  doneTitle: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  doneSub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
 });
 
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. chipRow/sentimentChip/inputContainer/
-// inputField/inputText/actions/cancelBtn/submitBtn/doneBlock have no colour
-// tokens. D36b (2026-07-10): backdrop/sheet/handle entries removed, that
-// chrome now lives in BottomSheet.js's own buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    sub: { color: t.colors.textMuted },
-    sentimentChipText: { color: t.colors.textSecondary },
-    sentimentChipTextSelected: { color: t.colors.textPrimary },
-    cancelText: { color: t.colors.textSecondary },
-    submitText: { color: t.colors.textPrimary },
-    privacy: { ...t.type.captionTight, color: t.colors.textMuted },
-    doneTitle: { color: t.colors.textPrimary },
-    doneSub: { color: t.colors.textMuted },
-  };
-}
+// LOC-861 (piece 4): the sheet's text is the shared `Type` roles and its buttons the shared
+// Button, so there is no second set of colour overrides to keep in step with the theme.
 
 export default FeedbackSheet;

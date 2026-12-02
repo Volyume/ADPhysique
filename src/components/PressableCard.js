@@ -47,7 +47,7 @@ import Reanimated, {
   interpolate,
 } from 'react-native-reanimated';
 import useAppStore from '../store/useAppStore';
-import { motion } from '../styles/theme';
+import { motion, redesignTokens } from '../styles/theme';
 
 const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 
@@ -76,9 +76,12 @@ export default function PressableCard({
   accessible,
   testID,
   hitSlop,
+  // LOC-861 (F-331): a caller that needs the native node (InfoTooltip returns screen-reader
+  // focus to its trigger) passes `ref`; it is merged with the card's own measuring ref.
+  ref,
   // Subtle by default. Pass scale={0.94} for a more pronounced press
   // on hero CTAs; anything below 0.92 looks heavy and slow.
-  scale = 0.97,
+  scale = redesignTokens.press.scale,
 }) {
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   const pressed = useSharedValue(0); // 0 = at rest, 1 = fully pressed
@@ -134,13 +137,17 @@ export default function PressableCard({
       // The release spring's small undershoot past 0 extrapolates scale a
       // touch above 1, the deliberate settle beat the old bounciness gave.
       transform: [{ scale: interpolate(pressed.value, [0, 1], [1, scale]) }],
-      opacity: interpolate(pressed.value, [0, 1], [1, 0.92]),
+      opacity: interpolate(pressed.value, [0, 1], [1, redesignTokens.press.dim]),
     };
   }, [reduceMotion, scale]);
 
   return (
     <AnimatedPressable
-      ref={viewRef}
+      ref={(node) => {
+        viewRef.current = node;
+        if (typeof ref === 'function') ref(node);
+        else if (ref) ref.current = node;
+      }}
       onPress={onPressWithLayout ? handlePressWithLayout : onPress}
       onLongPress={onLongPressWithLayout ? handleLongPressWithLayout : onLongPress}
       delayLongPress={delayLongPress}

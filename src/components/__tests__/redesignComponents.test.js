@@ -166,7 +166,8 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
     expect(flat(row).minHeight).toBe(52);
     expect(flat(row).borderTopWidth).toBeGreaterThan(0);
     expect(allText(r)).toMatch(/Settings.*Units and reminders/);
-    expect(r.root.findAll((n) => n.props.name === 'chevron-forward' && typeof n.type !== 'string').length).toBe(1);
+    // LOC-861: the chevron is the kit's own glyph through the shared Icon (it was an Ionicons name).
+    expect(r.root.findAll((n) => n.props.name === 'chevron' && typeof n.type !== 'string').length).toBe(1);
   });
 
   test('the screen header is the screen title role, capped at 1.3x, wraps, and has no brand chip', () => {

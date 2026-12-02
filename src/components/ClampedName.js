@@ -215,7 +215,7 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
       ) : null}
       {showControl ? (
         // The same toggle as the name itself, drawn so a sighted person can see the name is reachable in full.
-        <Pressable testID="full-name-control" accessibilityRole="button" accessibilityElementsHidden importantForAccessibility="no" hitSlop={redesignTokens.hit.slop(44)} onPress={toggle} style={styles.control}>
+        <Pressable testID="full-name-control" accessibilityRole="button" accessibilityLabel={open ? 'Show fewer lines' : 'Show full name'} accessibilityElementsHidden importantForAccessibility="no" hitSlop={redesignTokens.hit.slop(44)} onPress={toggle} style={styles.control}>
           <Text maxFontSizeMultiplier={link.maxFontSizeMultiplier} style={link.style}>{open ? 'Show fewer lines' : 'Show full name'}</Text>
         </Pressable>
       ) : null}

@@ -16,8 +16,8 @@
  *                      own multiline minimum when omitted
  *   accessibilityLabel spoken label
  *   autoFocus          optional, focuses the field on mount
- *   well               D221 V9: render as a well (`background` fill, hairline
- *                      `borderSubtle`, focused `primary` ring); additive
+ *   well               D221 V9: render as a well (`background` fill, control
+ *                      outline (3:1, F-365), focused `primary` ring); additive
  *
  * Any other native TextInput prop a caller still needs (an existing
  * `editable`, say) passes straight through to `TextField` unchanged.
@@ -43,7 +43,8 @@ export default function ComposerInput({
       onChangeText={onChangeText}
       placeholder={placeholder}
       maxLength={maxLength}
-      accessibilityLabel={accessibilityLabel}
+      // LOC-861 (F-311): a field never ships unnamed; the placeholder is the fallback name.
+      accessibilityLabel={accessibilityLabel ?? placeholder ?? 'Write here'}
       autoFocus={autoFocus}
       multiline
       surface="surface2"

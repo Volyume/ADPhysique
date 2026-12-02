@@ -1,9 +1,11 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Press from '../Press';
 import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import DismissButton from '../DismissButton';
+import Icon from '../Icon';
 import {
-  colors, spacing, radius, type, iconSize,
+  colors, spacing, radius, type, circle,
 } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { TodayAttentionRow, ATTENTION_ACTION } from './TodayDesign';
@@ -61,12 +63,10 @@ function TodayLine({ item, testID }) {
   };
 
   return (
-    <TouchableOpacity
+    <Press
+      label={accessibilityLabel || text}
       style={[styles.row, live.row]}
       onPress={onPress}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || text}
       testID={testID}
     >
       {/* The single accent: one dot, one colour. No per-occupant icon set —
@@ -75,19 +75,15 @@ function TodayLine({ item, testID }) {
       <View style={[styles.accent, live.accent]} />
       <Text style={[styles.text, live.text]} numberOfLines={wrap ? undefined : 2}>{text}</Text>
       {onDismiss ? (
-        <TouchableOpacity
+        <DismissButton
           onPress={onDismiss}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel={`Dismiss: ${accessibilityLabel || text}`}
+          label={`Dismiss: ${accessibilityLabel || text}`}
           testID={testID ? `${testID}-dismiss` : undefined}
-        >
-          <Ionicons name="close" size={16} color={t.colors.textMuted} />
-        </TouchableOpacity>
+        />
       ) : (
-        <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.primary} />
+        <Icon name="chevron" role="inline" color={t.colors.primary} />
       )}
-    </TouchableOpacity>
+    </Press>
   );
 }
 
@@ -106,7 +102,7 @@ const styles = StyleSheet.create({
   accent: {
     width: 6,
     height: 6,
-    borderRadius: radius.full,
+    borderRadius: circle(6),
     backgroundColor: colors.primary,
   },
   text: { ...type.bodySm, flex: 1, color: colors.textPrimary },

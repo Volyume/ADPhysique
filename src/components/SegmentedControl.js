@@ -1,5 +1,6 @@
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
+import Press from './Press';
 import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
@@ -37,18 +38,17 @@ export default function SegmentedControl({ options, value, onChange, accessibili
           const active = opt.value === value;
           const r = designRole(active ? 'switchLabelActive' : 'switchLabel', active ? t.colors.textPrimary : t.colors.textMuted);
           return (
-            <TouchableOpacity
+            <Press
               key={String(opt.value)}
+              label={opt.label}
               style={equalWidth ? styles.designSegment : styles.designSegmentFit}
               onPress={() => onChange(opt.value)}
-              activeOpacity={0.7}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
-              accessibilityLabel={opt.label}
             >
               <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, styles.designText]}>{opt.label}</Text>
               {active ? <View testID="segment-underline" style={[styles.designUnderline, { backgroundColor: t.colors.marker }]} /> : null}
-            </TouchableOpacity>
+            </Press>
           );
         })}
       </View>
@@ -59,30 +59,34 @@ export default function SegmentedControl({ options, value, onChange, accessibili
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <TouchableOpacity
+          <Press
             key={String(opt.value)}
+            label={opt.label}
             style={[equalWidth ? styles.segment : styles.segmentFit, active && [styles.segmentActive, live.segmentActive]]}
             onPress={() => onChange(opt.value)}
-            activeOpacity={0.85}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
-            accessibilityLabel={opt.label}
           >
             <Text
               style={[styles.segmentText, live.segmentText, active && [styles.segmentTextActive, live.segmentTextActive]]}
               numberOfLines={1}
             >{opt.label}</Text>
-          </TouchableOpacity>
+          </Press>
         );
       })}
     </View>
   );
 }
 
+// The gap the redesigned row leaves between segments. One constant, read by HubSegments to place the
+// new-activity dot, so the dot cannot drift off its label when the gap changes.
+export const SEGMENT_GAP = spacing.xs;
+
 const styles = StyleSheet.create({
+  // sweep-allow container-border: the old-look switch track is a control, its outline is the control outline
   row: {
     flexDirection: 'row', backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, padding: 3,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, padding: spacing.xs,
   },
   segment: {
     flex: 1, paddingVertical: spacing.sm + 2,
@@ -96,7 +100,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md,
     alignItems: 'center', borderRadius: radius.sm - 2,
   },
-  designRow: { flexDirection: 'row', borderBottomWidth: 1, gap: 3 },
+  designRow: { flexDirection: 'row', borderBottomWidth: 1, gap: SEGMENT_GAP },
   designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   designText: { textAlign: 'center' },

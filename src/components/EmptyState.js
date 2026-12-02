@@ -1,8 +1,9 @@
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from './Icon';
+import Press from './Press';
 import Button from './Button';
-import { colors, spacing, radius, type, withAlpha, alpha, redesignTokens } from '../styles/theme';
+import { colors, spacing, radius, type, withAlpha, alpha, redesignTokens, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
 
@@ -32,6 +33,26 @@ import { designRole } from '../styles/designRole';
  *                is left enabled -- ruling: "Browse plans" never conflicts
  *                with an in-flight "Start with a plan" preview.
  */
+// The one pair of calls to action, shared by the redesign and the old look: the main button (the
+// screen's one charcoal button) and, when given, the outlined secondary. `size` is the old look's
+// "md"; the redesign takes the Button default.
+function EmptyActions({
+  containerStyle, size, actionLabel, onAction, actionAccessibilityLabel, busy,
+  secondaryLabel, onSecondary, secondaryAccessibilityLabel,
+}) {
+  if (!actionLabel && !secondaryLabel) return null;
+  return (
+    <View style={containerStyle}>
+      {actionLabel && onAction && (
+        <Button title={actionLabel} onPress={onAction} size={size} fullWidth={false} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
+      )}
+      {secondaryLabel && onSecondary && (
+        <Button title={secondaryLabel} onPress={onSecondary} variant="secondary" size={size} fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
+      )}
+    </View>
+  );
+}
+
 export default function EmptyState({
   icon = 'information-circle-outline',
   title,
@@ -63,22 +84,17 @@ export default function EmptyState({
     return (
       <View style={[styles.designWrap, compact && styles.designWrapCompact]}>
         {ghost && onDismiss ? (
-          <TouchableOpacity style={styles.designDismiss} onPress={onDismiss} hitSlop={redesignTokens.hit.slop(44)} accessibilityRole="button" accessibilityLabel="Dismiss">
-            <Ionicons name="close" size={20} color={t.colors.textMuted} />
-          </TouchableOpacity>
+          <Press label="Dismiss" style={styles.designDismiss} onPress={onDismiss} hitSlop={redesignTokens.hit.slop(44)}>
+            <Icon name="close" role="control" color={t.colors.textMuted} />
+          </Press>
         ) : null}
         {!!title && <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text>}
         {!!text && <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, styles.designText]}>{text}</Text>}
-        {(actionLabel || secondaryLabel) && (
-          <View style={styles.designActions}>
-            {actionLabel && onAction && (
-              <Button title={actionLabel} onPress={onAction} fullWidth={false} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
-            )}
-            {secondaryLabel && onSecondary && (
-              <Button title={secondaryLabel} onPress={onSecondary} variant="secondary" fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
-            )}
-          </View>
-        )}
+        <EmptyActions
+          containerStyle={styles.designActions}
+          actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
+          secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
+        />
       </View>
     );
   }
@@ -92,22 +108,18 @@ export default function EmptyState({
       ]}
     >
       {ghost && onDismiss && (
-        <TouchableOpacity
+        <Press
+          label="Dismiss"
           style={styles.dismiss}
           onPress={onDismiss}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel="Dismiss"
         >
-          <Ionicons name="close" size={16} color={t.colors.textMuted} />
-        </TouchableOpacity>
+          <Icon name="close" role="inline" color={t.colors.textMuted} />
+        </Press>
       )}
 
       <View style={[styles.iconWrap, live.iconWrap, compact && styles.iconWrapCompact, ghost && [styles.iconWrapGhost, live.iconWrapGhost]]}>
-        <Ionicons
-          name={icon}
-          size={compact ? 24 : 28}
-          color={ghost ? t.colors.textMuted : t.colors.primary}
-        />
+        <Icon name={icon} role={compact ? 'control' : 'feature'} color={ghost ? t.colors.textMuted : t.colors.primary} />
       </View>
 
       {!!title && (
@@ -120,30 +132,12 @@ export default function EmptyState({
       {/* D1 sweep (f): the CTAs are the shared Button primitive, so empty
           states carry the app's one press model / disabled treatment instead
           of the last two hand-rolled primaryBtn blocks. */}
-      {(actionLabel || secondaryLabel) && (
-        <View style={styles.actions}>
-          {actionLabel && onAction && (
-            <Button
-              title={actionLabel}
-              onPress={onAction}
-              size="md"
-              fullWidth={false}
-              accessibilityLabel={actionAccessibilityLabel}
-              loading={busy}
-            />
-          )}
-          {secondaryLabel && onSecondary && (
-            <Button
-              title={secondaryLabel}
-              onPress={onSecondary}
-              variant="secondary"
-              size="md"
-              fullWidth={false}
-              accessibilityLabel={secondaryAccessibilityLabel}
-            />
-          )}
-        </View>
-      )}
+      <EmptyActions
+        containerStyle={styles.actions}
+        size="md"
+        actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
+        secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
+      />
     </View>
   );
 }
@@ -158,7 +152,7 @@ const styles = StyleSheet.create({
     // a Card the two boxes had visibly different corners.
     borderRadius: radius.lg,
     padding: spacing.xxl,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle,
     alignItems: 'center',
     gap: spacing.md,
@@ -174,11 +168,11 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 52,
     height: 52,
-    borderRadius: radius.full,
+    borderRadius: circle(52),
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primaryBg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: withAlpha(colors.primary, alpha.edge),
   },
   iconWrapCompact: { width: 44, height: 44 },
@@ -198,10 +192,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap', justifyContent: 'center' },
-  designWrap: { paddingTop: 13, alignItems: 'flex-start' },
+  designWrap: { paddingTop: spacing.md, alignItems: 'flex-start' },
   designWrapCompact: { paddingTop: spacing.sm },
   designText: { marginTop: 8 },
-  designActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 18 },
+  designActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.lg },
   designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 

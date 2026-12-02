@@ -22,8 +22,12 @@ import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { spacing, circle, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { touchTarget } from '../styles/layout';
+import { redesignTokens } from '../styles/theme';
 
-const MIN_HEIGHT = 44;
+// LOC-861 (F-160): the full 48 dp target (it was 44), and under the redesign a
+// rounded rectangle like every other button, not a pill (F-323).
+const MIN_HEIGHT = touchTarget.minimum;
 const GLYPH = 18;
 
 export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false }) {
@@ -37,6 +41,7 @@ export default function HeaderAction({ icon, label, onPress, accessibilityLabel,
       style={[
         styles.box,
         { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+        t.redesign && { borderRadius: redesignTokens.round.button },
       ]}
     >
       <Ionicons name={icon} size={GLYPH} color={ink ? t.colors.textSecondary : t.colors.primary} />
@@ -57,6 +62,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   label: {
-    ...type.captionStrong,
+    ...type.label,
   },
 });

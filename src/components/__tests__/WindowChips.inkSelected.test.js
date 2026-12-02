@@ -58,11 +58,15 @@ const live = resolveTheme({}).colors;
 const AMBER = [colors.primary, colors.primaryBg];
 
 describe('the default is unchanged: the selected chip is the Chip\'s own primary look', () => {
-  test('selected: primary label, primaryBg fill, primary border (live theme; ink with the redesign on)', () => {
+  // LOC-861 (F-322): with the redesign on the Chip's selected look is the ONE shared grammar
+  // (styles/selected.js): ink label in SemiBold, a tick, a 2 px ink edge on the panel fill. The
+  // old tint-plus-primary-border pin is replaced; "never amber" below is unchanged.
+  test('selected: ink label, panel fill, 2 px ink edge (live theme)', () => {
     const selected = chips(render({}))[1];
     expect(labelStyle(selected).color).toBe(live.primary);
-    expect(chipStyle(selected).backgroundColor).toBe(live.primaryBg);
+    expect(chipStyle(selected).backgroundColor).toBe(live.surface);
     expect(chipStyle(selected).borderColor).toBe(live.primary);
+    expect(chipStyle(selected).borderWidth).toBe(2);
     // Flag on: that primary is ink, and the retired amber is nowhere on the chip.
     expect(live.primary).toBe(live.textPrimary);
     expect(labelStyle(selected).color).not.toBe(colors.primary);

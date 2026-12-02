@@ -32,7 +32,11 @@
 
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { spacing, circle } from '../styles/theme';
+import { spacing, circle, hitSlop } from '../styles/theme';
+import Icon from './Icon';
+import Press from './Press';
+import { useHeaderSide } from './Page';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from './BrandMark';
 import { designRole } from '../styles/designRole';
@@ -48,10 +52,81 @@ function HeaderBrandMark({ backgroundColor }) {
   );
 }
 
-export default function ScreenHeader({ title, subtitle, right, date }) {
+/**
+ * LOC-861 (piece 4, F-128, F-129): ONE header family. `variant` picks the
+ * member; the title is printed once, here, as the screen's heading, and a body
+ * heading that says the same words is the duplicate F-129 counted.
+ *   tab    (default) a tab root: large title, optional date and trailing node.
+ *   stack  a pushed screen: back chevron row, then the title (BackHeader).
+ *   sheet  a modal or sheet: centred title with a 48 dp close (ModalHeader).
+ * BackHeader and ModalHeader are thin wrappers over `stack` and `sheet`; they
+ * keep their props so their many call sites do not change. The stack and sheet
+ * headers pad their sides by one rule: inside a `Page` (its `header` prop) the
+ * page-side token (24, or 16 at 360 and under), so a header and the content
+ * under it share one edge; outside a `Page` a fixed 16 (`spacing.lg`) at every
+ * width, exactly what the headers drew before this piece. Outside a Page the
+ * header does NOT follow `t.screenPadding`: that value is width-dependent (12
+ * under 390) and the screens under these headers do not all pad with it (many
+ * pad a fixed 16), so following it would move the misalignment, not remove it.
+ * A screen whose content pads with `t.screenPadding` keeps the offset it has
+ * today at narrow widths until it adopts `Page` (pieces 6 to 14). The old look
+ * keeps its 16.
+ * A tab header has no
+ * settings gear or other trailing control of its own (F-337): Settings has the
+ * one door, a row on Coach.
+ */
+export function StackHeader({ title, onBack, right }) {
+  const t = useTheme();
+  const side = useHeaderSide(spacing.lg);
+  const title_ = designRole('pageTitle', t.colors.textPrimary);
+  return (
+    <View style={[styles.stackHeader, { paddingHorizontal: side }]}>
+      <View style={styles.stackRow}>
+        <Press label="Go back" onPress={onBack} hitSlop={hitSlop} style={styles.backTarget}>
+          <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
+        </Press>
+        <View style={styles.stackRight}>{right ?? null}</View>
+      </View>
+      <Text
+        style={[title_.style, styles.stackTitle]}
+        maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
+        accessibilityRole="header"
+      >
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null }) {
+  const t = useTheme();
+  const side = useHeaderSide(spacing.lg);
+  // The redesign never shrinks a label: a text action in the slot ("Save") at the
+  // largest text size is wider than the fixed slot, so the slot is a floor, not a width.
+  const sideStyle = t.redesign ? [styles.side, styles.sideGrows] : styles.side;
+  const closeButton = (
+    <Press label="Close" onPress={onClose} hitSlop={hitSlop} style={styles.side}>
+      <Icon name="close" role="control" color={t.colors.textPrimary} />
+    </Press>
+  );
+  const rightSlot = rightAccessory ? <View style={sideStyle}>{rightAccessory}</View> : <View style={styles.side} />;
+  return (
+    <View style={[styles.sheetHeader, { borderBottomColor: t.colors.borderSubtle, paddingHorizontal: side }]}>
+      {closePosition === 'left' ? closeButton : <View style={styles.side} />}
+      <Text style={[styles.sheetTitle, { ...t.type.title, color: t.colors.textPrimary }]} numberOfLines={2}>
+        {title}
+      </Text>
+      {closePosition === 'left' ? rightSlot : closeButton}
+    </View>
+  );
+}
+
+export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory }) {
   // CP-10 stage 1: live theme instead of the static colors/type imports, so
   // this shared tab-screen header re-renders correctly on a theme change.
   const t = useTheme();
+  if (variant === 'stack') return <StackHeader title={title} onBack={onBack} right={right} />;
+  if (variant === 'sheet') return <SheetHeader title={title} onClose={onClose} closePosition={closePosition} rightAccessory={rightAccessory} />;
   if (t.redesign) {
     // LOC-742 Step 2 (kit ScreenHeader): the screen title in its own role
     // (25 semibold, capped at 1.3x so it never crowds the date), an optional
@@ -137,4 +212,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   subtitle: {},
+  stackHeader: { paddingTop: 2, paddingBottom: spacing.sm },
+  stackRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touchTarget.minimum },
+  stackTitle: { marginTop: 2 },
+  stackRight: { minWidth: touchTarget.minimum, alignItems: 'flex-end', justifyContent: 'center' },
+  backTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'flex-start', justifyContent: 'center' },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  side: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  sideGrows: { width: undefined, minWidth: touchTarget.minimum },
+  sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: spacing.sm },
 });

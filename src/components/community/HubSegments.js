@@ -16,18 +16,14 @@
  */
 import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
-import SegmentedControl from '../SegmentedControl';
+import SegmentedControl, { SEGMENT_GAP } from '../SegmentedControl';
 import { Dot } from '../Indicators';
 import { designRoleSize } from '../../styles/designRole';
 import { redesignTokens } from '../../styles/theme';
 import { textWidth } from '../../lib/textWidth';
 
-/**
- * The gap SegmentedControl's redesigned row leaves between segments. It copies
- * that file's own `designRow.gap`; HubInboxRows.test.js reads both and fails if
- * they drift, so the dot cannot silently slip off its label.
- */
-const SEGMENT_GAP = 3;
+// The gap SegmentedControl's redesigned row leaves between segments is its own exported
+// `SEGMENT_GAP`, so the dot cannot slip off its label when that gap changes.
 const DOT = 8;
 const DOT_AFTER_LABEL = 4;
 

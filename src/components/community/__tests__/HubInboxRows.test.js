@@ -111,8 +111,10 @@ describe('HubSegments: the dot follows the switch it sits on', () => {
     const fs = require('fs');
     const path = require('path');
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'SegmentedControl.js'), 'utf8');
-    const drawn = Number(/designRow:\s*\{[^}]*\bgap:\s*(\d+)/.exec(src)[1]);
-    expect(require('../HubSegments').SEGMENT_GAP).toBe(drawn);
+    // LOC-861: the row draws its gap from the one exported constant HubSegments re-exports, so the
+    // two cannot differ; the row must still read that constant, not a number of its own.
+    expect(/designRow:\s*\{[^}]*\bgap:\s*SEGMENT_GAP\b/.test(src)).toBe(true);
+    expect(require('../HubSegments').SEGMENT_GAP).toBe(require('../../SegmentedControl').SEGMENT_GAP);
   });
 });
 

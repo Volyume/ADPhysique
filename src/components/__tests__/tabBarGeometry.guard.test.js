@@ -8,7 +8,8 @@
  * never clips), items CENTRED, the system inset as padding below.
  *
  * Pins that geometry so it cannot silently drift back:
- *   - minHeight (not height) of 49 + insets.bottom;
+ *   - minHeight (not height) of the content zone + insets.bottom (LOC-861, F-308:
+ *     the zone is TAB_ZONE, 56 with the redesign on, the stock 49 off);
  *   - paddingBottom is exactly the inset (no extra slack under labels);
  *   - the item cell is centred, never flex-start;
  *   - no fixed `height:` sizing on the bar.
@@ -23,7 +24,8 @@ const src = fs.readFileSync(
 
 describe('VolyumeTabBar stock geometry (founder defect 2026-07-12)', () => {
   test('bar sizes by minHeight 49 + inset with the inset as bottom padding', () => {
-    expect(src).toMatch(/minHeight: 49 \+ insets\.bottom, paddingBottom: insets\.bottom/);
+    expect(src).toMatch(/minHeight: TAB_ZONE \+ insets\.bottom, paddingBottom: insets\.bottom/);
+    expect(src).toMatch(/TAB_ZONE = REDESIGN_ENABLED \? 56 : 49/);
   });
 
   test('bar has no fixed height sizing', () => {
@@ -31,7 +33,7 @@ describe('VolyumeTabBar stock geometry (founder defect 2026-07-12)', () => {
   });
 
   test('tab items are centred in the content zone, not top-aligned', () => {
-    expect(src).toMatch(/item: \{ flex: 1, alignItems: 'center', justifyContent: 'center'/);
+    expect(src).toMatch(/item: \{ flex: 1, minHeight: TAB_ZONE, alignItems: 'center', justifyContent: 'center'/);
     expect(src).not.toMatch(/justifyContent: 'flex-start'/);
   });
 });

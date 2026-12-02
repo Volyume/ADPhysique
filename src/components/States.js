@@ -1,0 +1,92 @@
+/**
+ * Calm states of the approved kit that had no production twin (LOC-861 piece 4):
+ * SkeletonPage, OfflineNotice and AttentionLine. Same parts as the rest of the
+ * kit, no shimmer, no alarm colour: the design has none and the app's voice is
+ * calm and plain. Copy is passed in; screens take it from the app's own
+ * strings. Toast, EmptyState and the withheld-figure CalmNote already exist
+ * (`Toast.js`, `EmptyState.js`, `progress/ProgressHome.js`).
+ *
+ * AttentionLine is the approved replacement for a warning-yellow banner
+ * (F-316): the words carry the meaning, the action sits at the right with a
+ * chevron, two hairlines set the row off, and no colour is the only carrier.
+ */
+import { StyleSheet, View } from 'react-native';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
+import { Skeleton } from './Skeleton';
+import useTheme from '../hooks/useTheme';
+import { redesignTokens } from '../styles/theme';
+
+const S = redesignTokens.space;
+
+/** Skeleton for a title, a panel and rows, announced once as "Loading". */
+export function SkeletonPage() {
+  const t = useTheme();
+  return (
+    <View accessible accessibilityLabel="Loading" accessibilityRole="progressbar" testID="skeleton-page" style={styles.page}>
+      <Skeleton width="55%" height={14} />
+      <Skeleton width="80%" height={26} />
+      <Skeleton height={52} />
+      <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+        <Skeleton height={14} width="60%" />
+        <Skeleton height={14} />
+        <Skeleton height={14} width="75%" />
+      </View>
+      {[0, 1, 2].map((i) => <Skeleton key={i} height={44} />)}
+    </View>
+  );
+}
+
+/** One muted line under the header: "Offline. Changes are saved on this phone." */
+export function OfflineNotice({ children }) {
+  return (
+    <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.notice} testID="offline-notice">
+      <Type role="detailSmall" tone="muted">{children}</Type>
+    </View>
+  );
+}
+
+/**
+ * "Check-in due", "Your plan can be updated": a plain row with an optional action.
+ * @param {{ children: string, actionLabel?: string, onAction?: () => void }} props
+ */
+export function AttentionLine({ children, actionLabel, onAction }) {
+  const t = useTheme();
+  return (
+    <Press
+      label={actionLabel ? `${children}. ${actionLabel}` : String(children)}
+      onPress={onAction}
+      disabled={!onAction}
+      testID="attention-line"
+      style={[styles.attention, { borderColor: t.colors.borderSubtle }]}
+    >
+      <Type role="sub" style={styles.attentionText}>{children}</Type>
+      {actionLabel ? (
+        <View style={styles.attentionAction}>
+          <Type role="action">{actionLabel}</Type>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </View>
+      ) : null}
+    </Press>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { gap: S.md },
+  panel: { borderRadius: redesignTokens.round.panel, padding: S.md, gap: S.sm },
+  notice: { paddingVertical: S.sm },
+  attention: {
+    minHeight: 52,
+    paddingVertical: S.sm,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: S.md,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+  },
+  attentionText: { flexShrink: 1 },
+  attentionAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: S.xs },
+});
