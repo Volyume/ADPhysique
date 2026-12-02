@@ -24,7 +24,7 @@ import {
   warmupRamp, advanceWarmupQueue, loadWarmupRamp, restoreWarmupQueue,
 } from '../warmupRamp';
 import {
-  validateSetEntryValue, suggestionNeedsConfirmation, slotAllSets, swapExerciseInSlot,
+  validateSetEntryValue, suggestionNeedsConfirmation, entryIsLifterInput, slotAllSets, swapExerciseInSlot,
   shouldConfirmBeforeFinish, missedExercises, countProgressSets, swapCarryWeight,
 } from '../workoutHelpers';
 import { loggedSetFields, editedSetFields } from '../loggedSetFields';
@@ -144,6 +144,26 @@ describe('F-180: a suggestion is never logged without the lifter', () => {
     expect(suggestionNeedsConfirmation({ entry: null, lastWorking })).toBe(false);
   });
 
+  test('an entry still equal to the seed needs confirming however its producer flagged it (seed-based, not isGhost)', () => {
+    const seed = { weight: 40, reps: 8 };
+    // the generic warm-up to working-set switch: isGhost false, warm-up weight, prescribed reps
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 8, setType: 'straight', isGhost: false }, seed, lastWorking: null })).toBe(true);
+    // a carried weight with prescribed reps (circuit station, ballistic, first exposure): flag unset
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 8 }, seed, lastWorking: { weight: 30, actualReps: 8 } })).toBe(true);
+    // changed by the lifter: no longer the seed
+    expect(suggestionNeedsConfirmation({ entry: { weight: 42.5, reps: 8 }, seed, lastWorking: null })).toBe(false);
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 7 }, seed, lastWorking: null })).toBe(false);
+  });
+
+  test('the ruled one-tap cases stay one tap: an exact repeat, a warm-up row, numbers already confirmed', () => {
+    const seed = { weight: 100, reps: 8 };
+    expect(suggestionNeedsConfirmation({ entry: { weight: 100, reps: 8 }, seed, lastWorking })).toBe(false);
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 5, setType: 'warmup' }, seed: { weight: 40, reps: 5 }, lastWorking: null })).toBe(false);
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 8 }, seed: { weight: 40, reps: 8 }, lastWorking: null, confirmed: { weight: 40, reps: 8 } })).toBe(false);
+    // a confirmation for other numbers does not carry over
+    expect(suggestionNeedsConfirmation({ entry: { weight: 40, reps: 8 }, seed: { weight: 40, reps: 8 }, lastWorking: null, confirmed: { weight: 40, reps: 9 } })).toBe(true);
+  });
+
   test('a prescribed range is refused as reps or weight, never read as its first number', () => {
     const exercise = { exerciseType: 'weight_reps', equipment: 'Barbell' };
     expect(validateSetEntryValue({ value: { reps: '6-10', weight: '60' }, exercise })).toMatchObject({ ok: false, title: 'Reps needed' });
@@ -152,8 +172,34 @@ describe('F-180: a suggestion is never logged without the lifter', () => {
     expect(validateSetEntryValue({ value: { reps: '8', weight: '60' }, exercise })).toMatchObject({ ok: true, actualReps: 8, weight: 60 });
   });
 
+  test('one answer to "is this the lifter\'s input": differs from the seed, or confirmed; the ghost flag alone never makes it theirs', () => {
+    const seed = { weight: 40, reps: 8 };
+    // An untouched seed is not input whatever the flag says (flag false, unset, true).
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 8, isGhost: false }, seed })).toBe(false);
+    expect(entryIsLifterInput({ entry: { weight: '40', reps: 8 }, seed })).toBe(false);
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 8, isGhost: true }, seed })).toBe(false);
+    // Changed from the seed is input, unless it is still flagged as the app's ghost.
+    expect(entryIsLifterInput({ entry: { weight: 42.5, reps: 8, isGhost: false }, seed })).toBe(true);
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 9 }, seed })).toBe(true);
+    expect(entryIsLifterInput({ entry: { weight: 42.5, reps: 8, isGhost: true }, seed })).toBe(false);
+    // Confirmed or typed exactly these numbers is input, for other numbers it is not.
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 8 }, seed, confirmed: { weight: 40, reps: 8 } })).toBe(true);
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 8 }, seed, confirmed: { weight: 40, reps: 9 } })).toBe(false);
+    // No seed to compare with is unknown, which counts as theirs (as entry_typed's null does).
+    expect(entryIsLifterInput({ entry: { weight: 40, reps: 8 } })).toBe(true);
+    expect(entryIsLifterInput({ entry: null, seed })).toBe(false);
+  });
+
+  test('source: the set draft asks the same question as the confirming tap, and a warm-up row keeps its ramp draft', () => {
+    expect(SCREEN).toMatch(/const lifterInput = currentSet\?\.setType === 'warmup' \|\| entryIsLifterInput\(\{/);
+    expect(SCREEN).toMatch(/const hasValue = lifterInput && \(noWeight/);
+    expect(SCREEN).not.toMatch(/const hasValue = !currentSet\?\.isGhost/);
+  });
+
   test('source: the tick confirms first, only the ALL tick\'s own dialog skips it, and the notification still refuses a ghost', () => {
-    expect(SCREEN).toMatch(/function completeSetPress\(confirmed\)[\s\S]{0,200}suggestionNeedsConfirmation\(/);
+    expect(SCREEN).toMatch(/function completeSetPress\(confirmed\)[\s\S]{0,200}entryNeedsConfirmation\(\)/);
+    expect(SCREEN).toMatch(/seed: seededEntryRef\.current,\s*lastWorking:/);
+    expect(SCREEN).toMatch(/currentSetGhostRef\.current = !!currentSet\?\.isGhost \|\| entryNeedsConfirmation\(\);/);
     expect(SCREEN).toMatch(/return completeSetPress\(true\);/);
     expect(SCREEN).toMatch(/if \(currentSetGhostRef\.current\) return;/);
   });
@@ -269,6 +315,11 @@ describe('F-179: a swap keeps what was already logged', () => {
     expect(swapCarryWeight({ loggedSets: [{ weight: 20, setType: 'warmup' }], entry: { weight: '72.5' } })).toBe(72.5);
     expect(swapCarryWeight({ loggedSets: [], entry: { weight: '' } })).toBeNull();
     expect(swapCarryWeight({})).toBeNull();
+  });
+
+  test('source: the carried weight is dropped once a set is logged, and when another exercise loads', () => {
+    expect(SCREEN).toMatch(/setPersisted = true;\s*\/\/ The swap's carried weight has done its job once a set is logged, and\s*\/\/ so has the confirmation of the numbers that were just logged\.\s*swapCarryRef\.current = null;\s*confirmedSuggestionRef\.current = null;/);
+    expect(SCREEN).toMatch(/swapCarryRef\.current\.exerciseId !== exercise\.id\) swapCarryRef\.current = null;/);
   });
 
   test('source: the swap goes through swapExerciseInSlot and the kept sets show as a read-only line', () => {

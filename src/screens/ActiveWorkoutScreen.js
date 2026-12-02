@@ -124,6 +124,7 @@ import {
   renumberSetsByKind,
   deriveEntryTyped,
   suggestionNeedsConfirmation,
+  entryIsLifterInput,
   formatLoggedSet,
   slotAllSets,
   swapExerciseInSlot,
@@ -714,6 +715,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // LOC-860 (F-179): the weight a swapped-in exercise starts from when it has
   // no history of its own: { exerciseId, weight }.
   const swapCarryRef = useRef(null);
+  // F-180 (LOC-860): the numbers the lifter confirmed with the first tap, and where.
+  const confirmedSuggestionRef = useRef(null);
   const swapScopeOfferedRef = useRef(false);
   const swapPlanFactsRef = useRef(null);
   // D222 phase 7 (R75): the open swap sheet's structure-plan filter, or null.
@@ -3262,6 +3265,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // LOC-860 (F-179): a swapped-in exercise with no history of its own
       // starts from the weight the slot had, as a suggestion (isGhost), so the
       // lifter does not retype it and F-180's confirmation still applies.
+      // A carry meant for another exercise is stale: the slot has changed.
+      if (swapCarryRef.current && swapCarryRef.current.exerciseId !== exercise.id) swapCarryRef.current = null;
       const swapCarry = swapCarryRef.current && swapCarryRef.current.exerciseId === exercise.id
         ? swapCarryRef.current.weight : null;
       if (swapCarry != null && (seeded.weight === '' || seeded.weight == null)) {
@@ -3387,7 +3392,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Only typed work is a draft (audit D1a): the app's own untouched seed
     // saved as a draft came back on every revisit as if it were typed, in
     // primary ink, and the ghost re-seed stopped following edits.
-    const hasValue = !currentSet?.isGhost && (noWeight ? (r !== '' && r != null) : (w !== '' && w != null));
+    // "Typed" is the same answer the confirming tap uses (LOC-860, F-180):
+    // numbers that differ from the seed, or that the lifter confirmed or
+    // typed. An untouched seed written with the ghost flag false (the
+    // hand-over from a warm-up, a carried weight) is not a draft: restored,
+    // it would differ from the fresh seed and log on one tap as typed. A
+    // warm-up row is kept as a draft because its lined-up ramp rides with it.
+    const savedConfirm = confirmedSuggestionRef.current;
+    const lifterInput = currentSet?.setType === 'warmup' || entryIsLifterInput({
+      entry: currentSet,
+      seed: seededEntryRef.current,
+      confirmed: savedConfirm && savedConfirm.key === `${exercise.id}|${loggedSets.length}` ? savedConfirm : null,
+    });
+    const hasValue = lifterInput && (noWeight ? (r !== '' && r != null) : (w !== '' && w != null));
     const payload = !hasValue ? null
       : {
         workingCount,
@@ -3534,6 +3551,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       });
 
       setPersisted = true;
+      // The swap's carried weight has done its job once a set is logged, and
+      // so has the confirmation of the numbers that were just logged.
+      swapCarryRef.current = null;
+      confirmedSuggestionRef.current = null;
       // A1: a delete still inside its Undo window is hidden on screen but
       // stored. Commit it now the new set is stored (never before the save:
       // nothing may be awaited between the tap and createWorkoutSet), so an
@@ -4496,13 +4517,33 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // `confirmed` is true only for a run the lifter already confirmed as a whole
   // (the ALL tick's own dialog); every other tap on a suggestion confirms it
   // first (LOC-860, F-180).
+  // F-180 (LOC-860): the entry is still what the screen filled in, it is not
+  // an exact repeat of the lifter's last working set, and it has not been
+  // confirmed. A tap on it only confirms. Entries the logger would refuse
+  // anyway are left to its own refusal message.
+  // The key is the exercise and how many sets it has. Every logged set also
+  // clears the confirmation (handleCompleteSet), so an older one cannot match
+  // a later position when deleting a set inside its Undo window brings the
+  // count back to a value it had before.
+  function confirmationKey() { return `${exercise?.id ?? ''}|${loggedSets.length}`; }
+  function entryNeedsConfirmation() {
+    const saved = confirmedSuggestionRef.current;
+    return suggestionNeedsConfirmation({
+      entry: currentSet,
+      seed: seededEntryRef.current,
+      lastWorking: [...loggedSets].reverse().find(isWorkingSetRow) || null,
+      confirmed: saved && saved.key === confirmationKey() ? saved : null,
+    }) && validateSetEntryValue({ value: currentSet, exercise, units }).ok;
+  }
   function completeSetPress(confirmed) {
     if (saving) return;
-    if (!confirmed && suggestionNeedsConfirmation({
-      entry: currentSet,
-      lastWorking: [...loggedSets].reverse().find(isWorkingSetRow) || null,
-    })) {
+    if (!confirmed && entryNeedsConfirmation()) {
       hapticsVocab.selection();
+      // Remember what was confirmed, for this exercise at this point in the
+      // session, so the next tap on the same numbers logs them.
+      confirmedSuggestionRef.current = {
+        key: confirmationKey(), weight: currentSet.weight, reps: currentSet.reps,
+      };
       setCurrentSet((cs) => ({ ...cs, isGhost: false }));
       toast.show('These numbers are a suggestion. Tap again to log them, or change them first.', { variant: 'info' });
       return;
@@ -4529,7 +4570,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // unsure 2): handleCompleteSetPress would start the cluster over.
   handleCompleteSetPressRef.current = cluster ? finishCluster : handleCompleteSetPress;
   // Mirror the current set's ghost flag for that same listener's guard.
-  currentSetGhostRef.current = !!currentSet?.isGhost;
+  currentSetGhostRef.current = !!currentSet?.isGhost || entryNeedsConfirmation();
 
   function addMiniSet() {
     const n = parseInt(clusterReps, 10);
@@ -5556,8 +5597,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   const handleCurrentSetChange = useCallback((next) => {
     if (!next.isGhost && currentSet.isGhost) setGhostSet(null);
+    // F-180 (LOC-860): numbers the lifter typed or stepped are theirs, even if
+    // they equal what the screen had filled in, so they log on one tap.
+    if (!next.isGhost) {
+      confirmedSuggestionRef.current = {
+        key: `${exercise?.id ?? ''}|${loggedSets.length}`, weight: next.weight, reps: next.reps,
+      };
+    }
     setCurrentSet(next);
-  }, [currentSet.isGhost]);
+  }, [currentSet.isGhost, exercise?.id, loggedSets.length]);
 
   // ── Stages B and C (D220, 12-BUILD-SPEC sections 1.4, 1.5, 2a, 4) ────────
   // The set table's rows and the keypad. Every number here is display plus a
@@ -5925,7 +5973,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // No weight for reps-only or timed work (audit P8), as History's Use.
   function applyLastSetToEntry(lc) {
     const lastNoWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
-    setCurrentSet((cs) => ({ ...cs, weight: lastNoWeight ? '' : String(lc.set.weight ?? 0), reps: lc.set.actualReps ?? lc.set.reps ?? cs.reps, isGhost: false }));
+    setCurrentSet((cs) => {
+      const next = { ...cs, weight: lastNoWeight ? '' : String(lc.set.weight ?? 0), reps: lc.set.actualReps ?? lc.set.reps ?? cs.reps, isGhost: false };
+      confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
+      return next;
+    });
   }
   function handleUseLastSession() {
     hapticsVocab.setLogged();
@@ -5995,7 +6047,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (targetComplete && !extraSetArmed) { cancelAutoAdvance(); setExtraSetArmed(true); }
     // A reps-only or timed set has no weight to use (D220 addendum 34).
     const noWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
-    setCurrentSet((cs) => ({ ...cs, weight: noWeight ? '' : String(weight ?? 0), reps: reps ?? cs.reps, isGhost: false }));
+    setCurrentSet((cs) => {
+      const next = { ...cs, weight: noWeight ? '' : String(weight ?? 0), reps: reps ?? cs.reps, isGhost: false };
+      confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
+      return next;
+    });
     setShowHistory(false);
   }
   function openHistorySheet() {

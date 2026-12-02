@@ -62,9 +62,9 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   }
   const tapLog = (tree) => actFlush(() => pressable(tree, 'volyume-btn-complete-set').props.onPress());
 
-  function mkEntry(exerciseId, sets = []) {
+  function mkEntry(exerciseId, sets = [], over = {}) {
     return {
-      exercise: { id: exerciseId, name: 'Bench Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' },
+      exercise: { ...over, id: exerciseId, name: 'Bench Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' },
       routineExercise: { id: `re-${exerciseId}`, recommendedSets: 4, recommendedRepsMin: 8, recommendedRepsMax: 12 },
       sets,
     };
@@ -115,14 +115,14 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     };
   }
 
-  async function withMountedLogger(exerciseId, run, { sets = [] } = {}) {
+  async function withMountedLogger(exerciseId, run, { sets = [], history = true, exercise: exerciseOver = {} } = {}) {
     const database = require('../lib/database');
     const orig = { ...database };
-    mockHistory(database, exerciseId);
+    mockHistory(database, history ? exerciseId : '__no_history__');
     const calls = recordWrites(database);
     let tree = null;
     try {
-      useAppStore.setState(baseState(mkEntry(exerciseId, sets)));
+      useAppStore.setState(baseState(mkEntry(exerciseId, sets, exerciseOver)));
       const Screen = require('../screens/ActiveWorkoutScreen').default;
       const result = await mountScreen(Screen);
       tree = result.tree;
@@ -304,5 +304,128 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     } finally {
       database.updateWorkoutSet = origUpdate;
     }
+  });
+
+  // F-180 (LOC-860, review round 2): the confirming tap follows what the screen
+  // filled in (the seeded entry), not a flag each producer sets its own way.
+  async function typeField(tree, field, value) {
+    if (!textInput(tree, `volyume-${field}-input`)) {
+      await actFlush(() => pressable(tree, `volyume-well-${field}`).props.onPress());
+    }
+    await actFlush(() => textInput(tree, `volyume-${field}-input`).props.onChangeText(String(value)));
+    if (field === 'weight') await actFlush(() => pressable(tree, 'volyume-bar-next').props.onPress());
+  }
+
+  test('F-180: a warm-up typed at 40 x 5 then logged: the working entry it hands over (40, prescribed reps) needs a confirming tap', async () => {
+    await withMountedLogger('exC1', async ({ tree, calls }) => {
+      // The lifter sets the entry to Warm-up and types the warm-up themselves.
+      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
+      await typeField(tree, 'weight', 40);
+      await typeField(tree, 'reps', 5);
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].setType).toBe('warmup');
+      expect(calls[0].weight).toBe(40);
+      // The entry switched to a working set carrying the warm-up's weight.
+      expect(wellValue(tree, 'weight')).toBe('40');
+      // One tap on numbers nobody entered stores nothing (fails on ab6c7706c).
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      // The second tap logs them, marked as not typed.
+      await tapLog(tree);
+      expect(calls).toHaveLength(2);
+      expect(calls[1].setType).toBe('straight');
+      expect(calls[1].weight).toBe(40);
+      expect(calls[1].entryTyped).toBe(0);
+    }, { history: false });
+  });
+
+  test('F-180: the working entry a finished warm-up ramp hands back is a suggestion too: one tap stores nothing, the second logs it unmarked', async () => {
+    await withMountedLogger('exC2', async ({ tree, calls }) => {
+      await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
+      await logRampInOrder(tree, calls);
+      expect(calls).toHaveLength(3);
+      expect(wellValue(tree, 'weight')).toBe('80');
+      await tapLog(tree);
+      expect(calls).toHaveLength(3);
+      await tapLog(tree);
+      expect(calls).toHaveLength(4);
+      expect(calls[3].setType).toBe('straight');
+      expect(calls[3].weight).toBe(80);
+      expect(calls[3].entryTyped).toBe(0);
+    });
+  });
+
+  test('F-180: the ruled one-tap cases stay one tap: typed numbers, then an exact repeat of the last working set', async () => {
+    await withMountedLogger('exC3', async ({ tree, calls }) => {
+      await typeField(tree, 'weight', 60);
+      await typeField(tree, 'reps', 10);
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].entryTyped).toBe(1);
+      // The next entry is the lifter's own last set repeated: one tap logs it.
+      await tapLog(tree);
+      expect(calls).toHaveLength(2);
+      expect([calls[1].weight, calls[1].actualReps, calls[1].entryTyped]).toEqual([60, 10, 0]);
+      await tapLog(tree);
+      expect(calls).toHaveLength(3);
+    }, { history: false });
+  });
+
+  // The set draft (audit D1a) and the confirming tap answer "is this the
+  // lifter's input" the same way (LOC-860, round 3): a seed written with the
+  // ghost flag false, like the working entry a warm-up hands over, is not a
+  // draft, so a relaunch cannot bring it back as if it were typed.
+  async function relaunch(tree) {
+    unmountTree(tree);
+    const Screen = require('../screens/ActiveWorkoutScreen').default;
+    const result = await mountScreen(Screen);
+    expect(result.tree).not.toBeNull();
+    await actFlush();
+    return result.tree;
+  }
+
+  test('F-180: the untouched hand-over (40 x prescribed reps) is not saved as a draft: a relaunch does not bring it back and no tap logs it', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    const store = AsyncStorage.default || AsyncStorage;
+    await withMountedLogger('exD1', async ({ tree, calls }) => {
+      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
+      await typeField(tree, 'weight', 40);
+      await typeField(tree, 'reps', 5);
+      await tapLog(tree);
+      expect(calls).toHaveLength(1);
+      expect(wellValue(tree, 'weight')).toBe('40');
+      // Let the debounced draft write run, then look at what was stored.
+      await actFlush(() => new Promise((r) => setTimeout(r, 400)));
+      expect(await store.getItem('@volyume_setdraft_w-w860_exD1')).toBeNull();
+      const again = await relaunch(tree);
+      // The fresh seed for an exercise with no history and no starting weight
+      // is empty: the hand-over is not brought back as the lifter's numbers.
+      // (On c2a6ed8bd it came back as 40 and one tap logged it as typed.)
+      expect(wellValue(again, 'weight')).toBe('');
+      await tapLog(again);
+      await tapLog(again);
+      expect(calls).toHaveLength(1);
+      unmountTree(again);
+    }, { history: false });
+  });
+
+  test('audit D1a stays: numbers the lifter typed are a draft, come back after a relaunch and log on one tap as typed', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    const store = AsyncStorage.default || AsyncStorage;
+    await withMountedLogger('exD2', async ({ tree, calls }) => {
+      await typeField(tree, 'weight', 62.5);
+      await typeField(tree, 'reps', 7);
+      await actFlush(() => new Promise((r) => setTimeout(r, 400)));
+      expect(JSON.parse(await store.getItem('@volyume_setdraft_w-w860_exD2'))).toMatchObject({ weight: '62.5' });
+      const again = await relaunch(tree);
+      expect(wellValue(again, 'weight')).toBe('62.5');
+      await tapLog(again);
+      expect(calls).toHaveLength(1);
+      expect([calls[0].weight, calls[0].actualReps, calls[0].entryTyped]).toEqual([62.5, 7, 1]);
+      unmountTree(again);
+    }, { history: false });
   });
 });
