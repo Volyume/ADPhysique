@@ -426,20 +426,59 @@ export function deriveEntryTyped({ entry, seed, loggedReps = null } = {}) {
 }
 
 /**
- * Whether the tick on the entry must first ask the lifter to confirm it
- * (LOC-860, F-180). An entry the screen filled in as a suggestion (the plan's
- * or the resolver's numbers, flagged `isGhost`, cleared the moment anything is
- * typed, stepped or chosen from history) is not something the lifter did. If
- * it is the lifter's own last working set repeated, the tick is the input and
- * it logs at once, so repeated sets stay one tap. If it differs (the plan's
- * first load, a back-off or an adjusted weight) the first tap only confirms
- * it, so an accidental tap can never log a number nobody entered.
+ * Whether the numbers in the entry are the lifter's own (LOC-860, F-180): the
+ * one answer behind both the confirming tap (`suggestionNeedsConfirmation`)
+ * and the set draft (a draft is only ever lifter input, audit D1a). They are
+ * the lifter's when they differ from `seed` (what the screen filled in, the
+ * record `deriveEntryTyped` reads), or when the lifter confirmed or typed
+ * exactly these numbers (`confirmed`). The `isGhost` flag alone never makes
+ * numbers the lifter's: a seed written with the flag false is still a seed.
+ * No seed to compare with counts as the lifter's, as `deriveEntryTyped`'s
+ * unknown does.
  *
- * @param {{entry: ?{weight: *, reps: *, isGhost?: boolean}, lastWorking: ?{weight: *, actualReps?: *, reps?: *}}} input
+ * @param {{entry: ?{weight: *, reps: *, isGhost?: boolean}, seed?: ?{weight: *, reps: *},
+ *   confirmed?: ?{weight: *, reps: *}}} input
  * @returns {boolean}
  */
-export function suggestionNeedsConfirmation({ entry, lastWorking = null } = {}) {
-  if (!entry || !entry.isGhost) return false;
+export function entryIsLifterInput({ entry, seed = null, confirmed = null } = {}) {
+  if (!entry) return false;
+  if (confirmed
+    && String(confirmed.weight ?? '') === String(entry.weight ?? '')
+    && _sameReps(confirmed.reps, entry.reps)) return true;
+  if (entry.isGhost) return false;
+  return deriveEntryTyped({ entry, seed }) !== 0;
+}
+
+/**
+ * Whether the tick on the entry must first ask the lifter to confirm it
+ * (LOC-860, F-180). An entry is a suggestion when it is still exactly what the
+ * screen filled in: the same weight and reps as `seed`, the record the screen
+ * writes at every programmatic fill (`seededEntryRef`, which `deriveEntryTyped`
+ * reads for `entry_typed`). Nothing here depends on how a seed site chose to
+ * flag its entry, so a new way of filling the entry cannot reopen the hole: a
+ * suggestion carried from a warm-up, a circuit station's weight with the
+ * prescribed reps, a swap's carried weight and the plan's own numbers all
+ * count. The `isGhost` flag still counts as well.
+ *
+ * Not asked to confirm:
+ *  - a warm-up entry: the lifter picked that row from the ramp;
+ *  - an entry the lifter typed, stepped or chose from history (it no longer
+ *    equals the seed);
+ *  - an exact repeat of the lifter's own last working set (ruling A of
+ *    LOC-860: the tick is the input, so repeated sets stay one tap);
+ *  - numbers the lifter already confirmed (`confirmed`, the same weight and
+ *    reps as the first tap), so the second tap logs.
+ *
+ * @param {{entry: ?{weight: *, reps: *, setType?: string, isGhost?: boolean},
+ *   seed?: ?{weight: *, reps: *}, lastWorking?: ?{weight: *, actualReps?: *, reps?: *},
+ *   confirmed?: ?{weight: *, reps: *}}} input
+ * @returns {boolean}
+ */
+export function suggestionNeedsConfirmation({
+  entry, seed = null, lastWorking = null, confirmed = null,
+} = {}) {
+  if (!entry || (entry.setType ?? 'straight') === 'warmup') return false;
+  if (entryIsLifterInput({ entry, seed, confirmed })) return false;
   if (!lastWorking) return true;
   const lastReps = lastWorking.actualReps ?? lastWorking.reps ?? null;
   const sameWeight = Number(entry.weight) === Number(lastWorking.weight) && !_blankEntry(entry.weight);

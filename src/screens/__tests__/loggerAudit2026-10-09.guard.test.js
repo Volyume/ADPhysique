@@ -39,7 +39,11 @@ describe('the second logger audit stays fixed', () => {
 
   test('D1: the draft saves typed work only, after the load', () => {
     expect(SRC).toContain('if (!draftArmedRef.current) return undefined;');
-    expect(SRC).toContain('const hasValue = !currentSet?.isGhost && (noWeight');
+    // LOC-860: "typed" is no longer the ghost flag alone (a seed written with
+    // the flag false was saved and came back as typed); it is the seed-based
+    // entryIsLifterInput, the same question the confirming tap asks.
+    expect(SRC).toContain('const hasValue = lifterInput && (noWeight');
+    expect(SRC).toMatch(/entryIsLifterInput\(\{\s*entry: currentSet,\s*seed: seededEntryRef\.current,/);
     expect(SRC).toContain('if (!cancelled) draftArmedRef.current = true;');
     expect(SRC).toContain('draftArmedRef.current = false;\n    loadHistory();');
   });
