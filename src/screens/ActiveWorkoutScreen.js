@@ -1,34 +1,37 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as hapticsVocab from '../lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, spacing, radius, withAlpha, alpha, type, circle, iconSize } from '../styles/theme';
+import { colors, spacing, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
-import { workoutLoggerSize } from '../styles/layout';
 import RestTimer from '../components/RestTimer';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
-import Button from '../components/Button';
+import { PrimaryButton, TextAction } from '../components/Button';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
+import { joinSep } from '../lib/displayFormat';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
 // imports of it from this screen working.
 import EmptyExerciseView from '../components/workout/EmptyExerciseView';
-import StatusStrip from '../components/workout/StatusStrip';
+import StatusStrip, { Notice } from '../components/workout/StatusStrip';
 // R3 (founder order 2026-07-12, full logger rebuild): the page composes from
 // dedicated workout components; the old inline chrome is deleted. Contract:
 // docs/logger-rebuild-2026-07-12/BEHAVIOURAL-CONTRACT.md.
-import SessionToolbar from '../components/workout/session/SessionToolbar';
-import SessionHeader from '../components/workout/session/SessionHeader';
-import ExerciseSection from '../components/workout/session/ExerciseSection';
+import LoggerTopBar from '../components/workout/session/LoggerTopBar';
+import ExerciseHeader from '../components/workout/session/ExerciseHeader';
+import CountdownLine from '../components/workout/session/CountdownLine';
+import { LeaveSheet, ExercisesSheet, ExerciseMenu } from '../components/workout/session/LoggerSheets';
 import RestSheet from '../components/workout/session/RestSheet';
 import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
 // Logger phase 2B (physical-device corrective redesign): the whole session
@@ -55,7 +58,6 @@ import RecordLine, { recordText, celebrateRecord } from '../components/workout/s
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
-import Chip from '../components/Chip';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
@@ -168,6 +170,7 @@ import { joinDot, kg, kgByReps } from '../lib/format';
 // unknown unless genuinely known; the progression engine now reads the
 // SESSION-level difficulty rating instead (livePrescription.js's
 // prevSessionDifficulty evidence input, ex-computeSetTargets').
+const pv = redesignTokens;
 const DEFAULT_SET = { weight: '', reps: 8, setType: 'straight', notes: '', rir: null };
 
 // C5-P15-01 (D96): a warm-up is not a record attempt, and must not be one
@@ -407,6 +410,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // file, after the frozen `styles` block -- see the comment there for why).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const pageSide = usePageSide();
   // D107-2/D109-2: the one visible surface this screen needs for a
   // constraints-read failure (the quiet avoided-pattern notice itself
   // degrades silently by simply not showing, which is correct - only the
@@ -632,6 +636,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // row on mount so a restored session shows the note it already has.
   const [showRestSheet, setShowRestSheet] = useState(false);
   const [showNotesSheet, setShowNotesSheet] = useState(false);
+  // LOC-863: the three sheets that hold what the approved layout takes off the main table.
+  const [showLeaveSheet, setShowLeaveSheet] = useState(false);
+  const [showExercisesSheet, setShowExercisesSheet] = useState(false);
+  const [showExerciseMenu, setShowExerciseMenu] = useState(false);
   const [sessionNote, setSessionNote] = useState('');
   // The session title follows the summary's own rule (shareSessionName): the
   // routine's name, else the first exercises. A workout row carries no name
@@ -1560,6 +1568,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     retireInfoTipPulse();
     audit('workout.overflow.open', { exerciseId: exercise?.id });
     setShowOverflow(true);
+  }
+  // LOC-863: the exercise menu holds the secondary actions the old card footer
+  // drew as four equal verbs (Swap, Film, Add set, Remove set) plus the tools
+  // the old toolbar drew as caption-less glyphs (rest, session note). "More
+  // options" opens the full overflow sheet, unchanged.
+  function handleOpenExerciseMenu() {
+    retireInfoTipPulse();
+    Keyboard.dismiss();
+    setShowExerciseMenu(true);
+  }
+  // Minimise: leave the logger without ending the session. The workout stays in
+  // the store, the mini bar above the tabs returns to it (ActiveSessionMiniBar),
+  // and the stale-session check offers it again after a restart.
+  function handleMinimise() {
+    if (navigation?.canGoBack?.()) navigation.goBack();
   }
 
   // Stage A (D220): the toolbar's Notes tool and the note line under the
@@ -6156,6 +6179,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const progressNum = countProgressSets(loggedSets.slice(0, i + 1));
     const warmNum = loggedSets.slice(0, i + 1).filter((x) => !isWorkingSetRow(x)).length;
     const editingThis = editingSet != null && editingSet.id === s.id;
+    const openLoggedRowSheet = () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
     const values = editingThis && editValue ? editValue : { weight: s.weight, reps: s.actualReps ?? s.reps };
     const lc = warm ? lastWarmupCellFor(warmNum - 1) : lastCellFor(progressNum - 1);
     setTableRows.push({
@@ -6178,8 +6202,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // whole time"). Opening it is the person staying on this exercise: it
       // cancels a pending auto-advance (audit D4). The title names a typed
       // set by its type (audit P7: a drop set after set 2 was titled "Set 2").
-      onCheck: () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); },
+      onCheck: openLoggedRowSheet,
       checkLabel: `${rowSheetTitleFor(s, warm, progressNum)} options`,
+      // F-181: the set number is a visible button for the same sheet (note,
+      // edit, delete with its Undo), so deleting or correcting a set is never
+      // only a hold. The hold on the row stays as a second route.
+      onPressMarker: openLoggedRowSheet,
+      markerLabel: `${rowSheetTitleFor(s, warm, progressNum)} options`,
       testIDs: { row: `volyume-set-row-${i}`, weight: `volyume-well-weight-${i}`, reps: `volyume-well-reps-${i}`, check: `volyume-set-check-${i}` },
     });
   });
@@ -6405,37 +6434,62 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : { ...item, total: weeklyAllocation?.[workoutExercises[i]?.exercise?.id] || item.total }))
     : outlineItems;
 
-  // Logger rebuild stage A (D220, 12-BUILD-SPEC section 1.3): the session
-  // sheet. Every exercise but the active one is a single collapsed header;
-  // tapping one is the SAME jump the outline strip made (handleJumpToExercise:
-  // jump only, never skip, reorder or programme state). The header facts come
-  // from the outline derivation above, unchanged.
-  // The sheet scrolls so the ACTIVE section's top is in view after a jump or
-  // an advance: the wrapper below measures its own y in the sheet, and a jump
-  // flags a pending scroll that the next layout honours (the old scroll to
-  // y 0 would show the title and the sections above instead).
-  const collapsedSectionsBefore = [];
-  const collapsedSectionsAfter = [];
-  workoutExercises.forEach((entry, i) => {
-    if (i === currentExerciseIndex) return;
-    const item = outlineItemsShown[i];
-    if (!item) return;
-    const complete = !item.skipped && item.total > 0 && item.done >= item.total;
-    const node = (
-      <ExerciseSection
-        key={item.key}
-        index={i + 1}
-        name={item.name}
-        state={complete ? 'done' : 'upcoming'}
-        doneSetCount={item.done}
-        totalSetCount={item.total}
-        groupLabel={item.groupLabel}
-        skipped={item.skipped}
-        onPressHeader={() => handleJumpToExercise(i)}
-      />
-    );
-    (i < currentExerciseIndex ? collapsedSectionsBefore : collapsedSectionsAfter).push(node);
-  });
+  // LOC-863 (piece 6 of LOC-855): the facts the approved header and its sheets
+  // read, all from state the screen already holds.
+  // The prescription line ("3 sets · 8-10 reps"): the sets served today and the
+  // rep range the coach prescribes, for the kinds that count reps.
+  const prescribedBand = bandFor(0);
+  const prescriptionText = joinSep(
+    targetSets ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
+    (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand ? `${rangeText(prescribedBand)} reps` : null,
+  ) || null;
+  // "Best set": the best set on record for this exercise, today's logged sets included.
+  const bestSetText = (() => {
+    const life = recordsHistory?.records?.lifetime;
+    if (!life) return null;
+    const one = (n) => String(Math.round(Number(n) * 10) / 10);
+    if (setTableKind === 'reps_only') return life.mostReps ? `${life.mostReps.reps} ${Number(life.mostReps.reps) === 1 ? 'rep' : 'reps'}` : null;
+    if (setTableKind === 'duration') return life.longestSet ? formatSeconds(life.longestSet.reps) : null;
+    if (setTableKind === 'distance') return null;
+    return life.heaviest ? `${one(life.heaviest.weight)} ${units} × ${life.heaviest.reps}` : null;
+  })();
+  // The Exercises sheet: every exercise with its state; the next one that is
+  // not left out names the Skip row and the Next exercise button.
+  const exerciseSheetItems = outlineItemsShown.map((item, i) => ({
+    key: item.key,
+    index: i,
+    name: item.name,
+    done: item.done,
+    total: item.total,
+    skipped: item.skipped,
+    groupLabel: item.groupLabel,
+    current: i === currentExerciseIndex,
+    complete: !item.skipped && item.total > 0 && item.done >= item.total,
+  }));
+  let nextExerciseIndex = currentExerciseIndex + 1;
+  while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
+  const nextExerciseName = nextExerciseIndex < workoutExercises.length ? (workoutExercises[nextExerciseIndex]?.exercise?.name ?? null) : null;
+  // The exercise menu: only what can act on this exercise right now.
+  const exerciseMenuRows = [
+    { key: 'swap', label: 'Swap exercise', icon: 'swap-horizontal', onPress: handleOpenSwap, testID: 'volyume-menu-swap' },
+    clipsSuppressed === false
+      ? { key: 'film', label: 'Film a set', detail: 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
+      : null,
+    { key: 'add-set', label: 'Add set', icon: 'add', onPress: armExtraSet, testID: 'volyume-menu-add-set' },
+    canRemovePendingSet(targetSets, workingLogged)
+      ? { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}` }
+      : null,
+    canAddWarmups
+      ? { key: 'warmups', label: 'Add warm-up sets', icon: 'flame-outline', onPress: handleAddWarmups, testID: 'volyume-menu-warmups', a11y: `Add warm-up sets before ${exercise?.name ?? 'this exercise'}` }
+      : null,
+    { key: 'info', label: 'Exercise info', icon: 'information-circle-outline', onPress: handleOpenExerciseDetails, testID: 'volyume-menu-info' },
+    { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
+    { key: 'note', label: 'Session note', icon: 'create-outline', onPress: () => setShowNotesSheet(true), testID: 'volyume-tool-notes' },
+    currentExerciseIndex > 0
+      ? { key: 'previous', label: 'Previous exercise', icon: 'arrow-back', onPress: () => handleJumpToExercise(currentExerciseIndex - 1), testID: 'volyume-menu-previous' }
+      : null,
+    { key: 'more', label: 'More options', detail: 'Reorder, rest length, per side, shorten the session, remove the exercise.', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-menu-more' },
+  ].filter(Boolean);
 
   if (!exercise) {
     return (
@@ -6463,17 +6517,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        {/* Logger rebuild stage A (D220, 12-BUILD-SPEC section 4): the
-            toolbar replaces WorkoutHeader. Cancel and Finish keep their
-            handlers and test ids; the clock ticks inside SessionClock; Finish
-            is the ONE finish control on the screen, always present, so the
-            bottom bar no longer offers it (two finish affordances never
-            co-exist, the R3 law, now kept by construction). */}
-        <SessionToolbar
-          onClose={handleCancelWorkout}
-          onRest={() => setShowRestSheet(true)}
-          onNotes={() => setShowNotesSheet(true)}
-          onHistory={openHistorySheet}
+        {/* LOC-863 (piece 6 of LOC-855): the approved logger. The top bar is
+            the exercise position, a segment bar and a labelled Finish; the
+            close control opens the leave sheet (Skip, Minimise, Finish now,
+            Discard). Finish stays the ONE finish control in the bar, always
+            present; the cancel and finish handlers and their test ids are
+            the ones the toolbar had. */}
+        <LoggerTopBar
+          index={currentExerciseIndex}
+          count={workoutExercises.length}
+          startTime={workoutStartTime}
+          onClose={() => { Keyboard.dismiss(); setShowLeaveSheet(true); }}
+          onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}
           onFinish={handleFinishWorkout}
           finishBusy={finishing}
         />
@@ -6483,23 +6538,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             the top of the outline area (never per-exercise, unlike the
             capability strip notice below). */}
         {omittedSessionCount > 0 ? (
-          <Text style={[styles.omittedSessionNote, live.omittedSessionNote]}>
+          <Type role="detail" tone="muted" style={[styles.omittedSessionNote, { paddingHorizontal: pageSide }]}>
             {omittedSessionCount === 1
               ? 'One exercise is left out of this session while your change lasts.'
               : `${omittedSessionCount} exercises are left out of this session while your change lasts.`}
-          </Text>
+          </Type>
         ) : null}
 
-        {/* COMP-013 starter-session banner moved into the collapsed "N notes"
-            rail above the set-entry card (U-A-1). */}
-
-        {/* Stage A: the outline strip is retired from the render. The session
-            sheet below carries every exercise as a section header, so each
-            is still one tap away; reorder stays on the overflow sheet. */}
+        {/* One focused exercise (the approved layout): the heading, the notes,
+            the set table, the actions under it and Next exercise. Every other
+            exercise is one tap away in the Exercises sheet (the position in
+            the top bar), never a card on this page. */}
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={[styles.sessionScrollContent, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null]}
+          contentContainerStyle={[styles.sessionScrollContent, { paddingHorizontal: pageSide }, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null]}
           onLayout={(e) => {
             scrollViewportRef.current = e?.nativeEvent?.layout?.height ?? 0;
             // The keyboard resizes this view after the bar has laid out, so
@@ -6545,43 +6598,28 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onScrollBeginDrag={() => { userDraggingRef.current = true; }}
           onScrollEndDrag={() => { userDraggingRef.current = false; }}
         >
-          {/* Stage A (D220): the session title and its note, then the
-              session sheet: collapsed headers above, the active exercise as
-              a full section, collapsed headers below. The active section's
-              header carries the name (tapping the header opens the exercise
-              guide; an information glyph in its right-hand slot says so) and
-              its footer carries Add set, Swap and the overflow that the title
-              row used to hold. */}
-          <SessionHeader name={sessionTitle} startTime={workoutStartTime} />
-          {collapsedSectionsBefore}
           {/* Keyed by the slot and its exercise, never the entry object: the
               store replaces that object on every log, edit and delete, which
               remounted the whole section each time (the fold re-collapsed,
               every row and input remounted; 2026-10-09 audit C3). A swap
               keeps the slot id and changes the exercise, so it still resets. */}
-          <View key={`${currentEntry?.routineExercise?.id ?? currentExerciseIndex}-${exercise?.id ?? 'none'}`} onLayout={handleActiveSectionLayout}>
-          <ExerciseSection
-            index={currentExerciseIndex + 1}
+          <View key={`${currentEntry?.routineExercise?.id ?? currentExerciseIndex}-${exercise?.id ?? 'none'}`} onLayout={handleActiveSectionLayout} style={styles.focus}>
+          <ExerciseHeader
             name={exercise.name}
-            state="active"
-            groupLabel={null}
-            onPressHeader={handleOpenExerciseDetails}
-            onAddSet={armExtraSet}
-            onRemoveSet={canRemovePendingSet(targetSets, workingLogged) ? handleRemoveSet : null}
-            onSwap={handleOpenSwap}
-            onMore={handleOpenOverflow}
-            onFilm={clipsSuppressed === false ? handleRecordClip : null}
-            moreHint={showInfoTipPulse ? 'More' : null}
-            countdown={{ active: !!(autoAdvanceArmed && targetComplete && !extraSetArmed), ms: 1800, reduceMotion: !!reduceMotion }}
-          >
-          <View style={styles.activeBody}>
+            prescription={prescriptionText}
+            bestText={bestSetText}
+            skipped={!!currentEntry?._timeCrunchSkipped}
+            onHistory={openHistorySheet}
+            onPressName={handleOpenExerciseDetails}
+            onMenu={handleOpenExerciseMenu}
+            menuHint={showInfoTipPulse ? 'More' : null}
+          />
 
           {/* D43 S2: the "N notes" accordion is retired. Content-labelled
               chips (StatusStrip) replace it -- Deload, Superset, Coach note,
               Starter session, Target met -- named by WHAT they are, never
               hidden behind a count. Same underlying content/handlers as
-              before, only the collapsed shell changed. Re-pinned in
-              ActiveWorkoutScreen.usability.guard.test.js (D43 S2). */}
+              before; the notices are the shared Notice panel (LOC-863). */}
           {(() => {
             const items = [];
             if (starterActive) {
@@ -6590,19 +6628,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 label: 'Starter session',
                 icon: 'flash-outline',
                 content: (
-                  <View key="starter" style={[styles.starterBanner, live.starterBanner]}>
-                    <Ionicons name="flash-outline" size={16} color={t.colors.textSecondary} />
-                    <Text style={[styles.starterBannerText, live.starterBannerText]}>{timeCrunchMsg}</Text>
-                    <TouchableOpacity
-                      style={[styles.inlineActionPill, live.inlineActionPill]}
-                      onPress={handleRevertTimeCrunch}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Do the full session instead"
-                    >
-                      <Text style={[styles.inlineActionPillText, live.inlineActionPillText]}>Full session</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Notice
+                    key="starter"
+                    icon="flash-outline"
+                    text={timeCrunchMsg}
+                    actions={[{ label: 'Full session', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full session instead' }]}
+                  />
                 ),
               });
             }
@@ -6620,19 +6651,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 label: 'Circuit',
                 icon: 'repeat',
                 content: (
-                  <React.Fragment key="circuit">
-                    <View style={[styles.supersetChip, live.supersetChip]}>
-                      <Ionicons name="repeat" size={iconSize.sm} color={t.colors.textSecondary} />
-                      <Text style={[styles.supersetChipText, live.supersetChipText]}>
-                        Circuit · Round {roundNum} of {targetSets} · with {partnerNamesText}
-                      </Text>
-                    </View>
+                  <Notice key="circuit" icon="repeat">
+                    <Type role="sub" paragraph>
+                      Circuit · Round {roundNum} of {targetSets} · with {partnerNamesText}
+                    </Type>
                     {circuitRound?.missedRound ? (
-                      <Text style={[styles.circuitMissedLine, live.circuitMissedLine]}>
+                      <Type role="sub" tone="muted" paragraph>
                         {CIRCUIT_MISSED_ROUND_LINE}
-                      </Text>
+                      </Type>
                     ) : null}
-                  </React.Fragment>
+                  </Notice>
                 ),
               });
             } else if (currentSGI != null && !!pairedExerciseName) {
@@ -6641,12 +6669,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 label: 'Superset',
                 icon: 'link',
                 content: (
-                  <View key="superset" style={[styles.supersetChip, live.supersetChip]}>
-                    <Ionicons name="link" size={iconSize.sm} color={t.colors.textSecondary} />
-                    <Text style={[styles.supersetChipText, live.supersetChipText]}>
+                  <Notice key="superset" icon="link">
+                    <Type role="sub" paragraph>
                       Superset: alternates with {partnerNamesText}
-                    </Text>
-                  </View>
+                    </Type>
+                  </Notice>
                 ),
               });
             }
@@ -6659,25 +6686,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 key: 'pattern-avoid',
                 label: 'Avoided pattern',
                 icon: 'shield-outline',
-                iconColor: t.colors.warning,
                 content: (
-                  <View key="pattern-avoid" style={[styles.nextTimeBanner, live.nextTimeBanner]}>
-                    <Ionicons name="shield-outline" size={16} color={t.colors.warning} style={{ marginTop: spacing.hair }} />
-                    <View style={styles.nextTimeBannerBody}>
-                      <Text style={[styles.nextTimeBannerText, live.nextTimeBannerText]}>
-                        {patternAvoidCopy}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.inlineActionPill, live.inlineActionPill]}
-                      onPress={handleOpenSwap}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Swap ${exercise?.name ?? 'this exercise'}`}
-                    >
-                      <Text style={[styles.inlineActionPillText, live.inlineActionPillText]}>Swap</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Notice
+                    key="pattern-avoid"
+                    icon="shield-outline"
+                    text={patternAvoidCopy}
+                    actions={[{ label: 'Swap', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
+                  />
                 ),
               });
             }
@@ -6691,76 +6706,58 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 label: (constraintNotice?.kind === 'baseline' || constraintNotice?.kind === 'unknown')
                   ? 'Limitation' : 'Temporary change',
                 icon: 'body-outline',
-                iconColor: t.colors.warning,
                 content: (
-                  <View key="capability-constraint" style={[styles.nextTimeBanner, live.nextTimeBanner]}>
-                    <Ionicons name="body-outline" size={16} color={t.colors.warning} style={{ marginTop: spacing.hair }} />
-                    <View style={styles.nextTimeBannerBody}>
-                      <Text style={[styles.nextTimeBannerText, live.nextTimeBannerText]}>
-                        {constraintNoticeCopy}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.inlineActionPill, live.inlineActionPill]}
-                      onPress={handleOpenSwap}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Swap ${exercise?.name ?? 'this exercise'}`}
-                    >
-                      <Text style={[styles.inlineActionPillText, live.inlineActionPillText]}>Swap</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Notice
+                    key="capability-constraint"
+                    icon="body-outline"
+                    text={constraintNoticeCopy}
+                    actions={[{ label: 'Swap', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
+                  />
                 ),
               });
             }
             nextTimeNotes.forEach(note => {
               // EP-15/UI-06: the note text itself may run past 4 lines. Clamp
               // by default (numberOfLines) but offer a More/Less toggle so the
-              // full note stays reachable rather than being silently cut.
+              // full note stays reachable rather than being silently cut. The
+              // toggle is a 48 dp control (F-196).
               const isNoteExpanded = expandedNoteIds.has(note.id);
               items.push({
                 key: `note-${note.id}`,
                 label: 'Coach note',
                 icon: 'bulb-outline',
                 content: (
-                  <View key={`note-${note.id}`} style={[styles.nextTimeBanner, live.nextTimeBanner]}>
-                    <Ionicons name="bulb-outline" size={16} color={t.colors.textSecondary} style={{ marginTop: spacing.hair }} />
-                    <View style={styles.nextTimeBannerBody}>
-                      <Text
-                        style={[styles.nextTimeBannerText, live.nextTimeBannerText]}
-                        numberOfLines={isNoteExpanded ? undefined : 4}
-                      >
-                        {note.note}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => setExpandedNoteIds(prev => {
-                          const next = new Set(prev);
-                          if (isNoteExpanded) next.delete(note.id); else next.add(note.id);
-                          return next;
-                        })}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: isNoteExpanded }}
-                        accessibilityLabel={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}
-                      >
-                        <Text style={[styles.nextTimeMoreToggleText, live.nextTimeMoreToggleText]}>
-                          {isNoteExpanded ? 'Less' : 'More'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.inlineActionPill, live.inlineActionPill]}
-                      onPress={async () => {
+                  <Notice
+                    key={`note-${note.id}`}
+                    icon="bulb-outline"
+                    actions={[{
+                      label: 'Got it',
+                      accessibilityLabel: 'Dismiss note',
+                      onPress: async () => {
                         try { await markNoteShown(note.id); } catch (_e) {}
                         setNextTimeNotes(prev => prev.filter(n => n.id !== note.id));
-                      }}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Dismiss note"
+                      },
+                    }]}
+                  >
+                    <Type role="sub" paragraph numberOfLines={isNoteExpanded ? undefined : 4}>
+                      {note.note}
+                    </Type>
+                    <Press
+                      label={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}
+                      accessibilityState={{ expanded: isNoteExpanded }}
+                      visual={24}
+                      style={styles.noteToggle}
+                      onPress={() => setExpandedNoteIds(prev => {
+                        const next = new Set(prev);
+                        if (isNoteExpanded) next.delete(note.id); else next.add(note.id);
+                        return next;
+                      })}
                     >
-                      <Text style={[styles.inlineActionPillText, live.inlineActionPillText]}>Got it</Text>
-                    </TouchableOpacity>
-                  </View>
+                      <Type role="link" tone="muted">
+                        {isNoteExpanded ? 'Less' : 'More'}
+                      </Type>
+                    </Press>
+                  </Notice>
                 ),
               });
             });
@@ -6769,45 +6766,30 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 key: 'deload',
                 label: 'Recovery',
                 icon: 'battery-charging-outline',
-                iconColor: t.colors.warning,
                 content: (
-                  <View key="deload" style={[styles.deloadBanner, live.deloadBanner]}>
-                    <View style={styles.deloadBannerLeft}>
-                      <Ionicons name="battery-charging-outline" size={iconSize.sm} color={t.colors.warning} />
-                      <View style={{ flex: 1 }}>
-                        {/* C18: the title comes from the RESOLVED state, so a
-                            mid-block recovery adjustment is never announced as
-                            the block's recovery week, and the sub-line
-                            describes what this session genuinely changed. */}
-                        <Text style={[styles.deloadBannerTitle, live.deloadBannerTitle]}>
-                          {blockFinished
-                            ? 'Block finished'
-                            : (nextWorkoutRecoveryLabel(recoveryState) === 'Recovery-adjusted'
-                              ? 'Recovery-adjusted session'
-                              : 'Recovery week')}
-                        </Text>
-                        <Text style={[styles.deloadBannerSub, live.deloadBannerSub]}>
-                          {blockFinished
-                            ? 'Holding at recovery-week volume until you choose your next block'
-                            : (trainRecoveryDetail(recoveryState, recoveryDifferences)
-                              ?? 'Lighter on purpose. Full recovery, no PRs.')}
-                        </Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.inlineActionPill, live.inlineActionPill]}
-                      onPress={() => setDeloadDismissed(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Dismiss recovery week banner"
-                    >
-                      {/* FB-05 (D96): "Skip" on the one banner telling the
-                          user this week is deliberately lighter reads as
-                          "skip the recovery week". Every sibling in this
-                          strip already says "Got it"; behaviour unchanged
-                          (it still just dismisses the banner). */}
-                      <Text style={[styles.inlineActionPillText, live.inlineActionPillText]}>Got it</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Notice
+                    key="deload"
+                    icon="battery-charging-outline"
+                    /* C18: the title comes from the RESOLVED state, so a
+                       mid-block recovery adjustment is never announced as
+                       the block's recovery week, and the sub-line
+                       describes what this session genuinely changed. */
+                    title={blockFinished
+                      ? 'Block finished'
+                      : (nextWorkoutRecoveryLabel(recoveryState) === 'Recovery-adjusted'
+                        ? 'Recovery-adjusted session'
+                        : 'Recovery week')}
+                    text={blockFinished
+                      ? 'Holding at recovery-week volume until you choose your next block'
+                      : (trainRecoveryDetail(recoveryState, recoveryDifferences)
+                        ?? 'Lighter on purpose. Full recovery, no PRs.')}
+                    /* FB-05 (D96): "Skip" on the one banner telling the
+                       user this week is deliberately lighter reads as
+                       "skip the recovery week". Every sibling in this
+                       strip already says "Got it"; behaviour unchanged
+                       (it still just dismisses the banner). */
+                    actions={[{ label: 'Got it', onPress: () => setDeloadDismissed(true), accessibilityLabel: 'Dismiss recovery week banner' }]}
+                  />
                 ),
               });
             }
@@ -6816,14 +6798,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 key: 'target-reached',
                 label: 'Target met',
                 icon: 'checkmark-circle',
-                iconColor: t.colors.success,
                 content: (
-                  <View key="target-reached" style={[styles.targetBanner, live.targetBanner]}>
-                    <Ionicons name="checkmark-circle" size={16} color={t.colors.success} />
-                    <Text style={[styles.targetBannerText, live.targetBannerText]}>
-                      Target reached: {targetSets} working set{targetSets !== 1 ? 's' : ''} done
-                    </Text>
-                  </View>
+                  <Notice
+                    key="target-reached"
+                    icon="checkmark-circle"
+                    text={`Target reached: ${targetSets} working set${targetSets !== 1 ? 's' : ''} done`}
+                  />
                 ),
               });
             }
@@ -6844,56 +6824,55 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               of truth this file's lane cannot introduce. Always visible
               (quiet text, not a tap-to-expand chip): no action to take. */}
           {carvedForOneSide ? (
-            <Text style={[styles.sideCarveNote, live.sideCarveNote]}>
+            <Type role="detail" tone="muted" style={styles.sideCarveNote}>
               Volyume counts this one side at a time, matching the side you set.
-            </Text>
+            </Type>
           ) : null}
 
           {/* D44: the group-focus cue is hidden from the accessibility tree
               (the spoken announcement already covers screen readers, so this
               avoids double narration); the warm-up line is read. */}
           {entryContextLine ? (
-            <Text
-              style={[styles.sideCarveNote, live.sideCarveNote]}
+            <Type
+              role="detail"
+              tone="muted"
+              style={styles.sideCarveNote}
               accessibilityElementsHidden={!!groupFocusMessage}
               importantForAccessibility={groupFocusMessage ? 'no-hide-descendants' : 'auto'}
             >
               {entryContextLine}
-            </Text>
+            </Type>
           ) : null}
           {firstTimeLine ? (
-            <Text style={[styles.sideCarveNote, live.sideCarveNote]}>{firstTimeLine}</Text>
+            <Type role="detail" tone="muted" style={styles.sideCarveNote}>{firstTimeLine}</Type>
           ) : null}
           {swappedOutLine ? (
-            <Text testID="volyume-swapped-out-line" style={[styles.sideCarveNote, live.sideCarveNote]}>{swappedOutLine}</Text>
+            <Type role="detail" tone="muted" testID="volyume-swapped-out-line" style={styles.sideCarveNote}>{swappedOutLine}</Type>
           ) : null}
-          </View>
 
-          {/* Stages B and C (D220, 12-BUILD-SPEC sections 1.4 and 4): ONE
-              set table for the active exercise: logged rows, the next row,
+          {/* One set table for the active exercise: logged rows, the next row,
               pending rows. The next row's check is the only control that logs
               a straight set (handleCompleteSetPress: validation, the SQLite
               insert, the store, PR detection, the rest timer, auto-advance and
               the per-side and cluster routes are unchanged behind it). A well
               opens the docked keypad; a logged row's well edits it in place;
-              the logged row's check opens the row sheet (note, edit, delete). The fold
-              of three or more logged rows lives inside the table.
-              Warm-ups are no longer auto-suggested (recorded decision, B8):
-              a warm-up is chosen on the next row's marker or pulled from
-              exercise options. Founder decision 2026-10-19 overturns B8 for
-              compound exercises only: the "Add warm-up sets" chip below lines
-              up the ramp, and still logs nothing until the user ticks. */}
+              the logged row's check or set number opens the row sheet (note,
+              edit, delete). The fold of three or more logged rows lives inside
+              the table. Warm-ups are no longer auto-suggested (recorded
+              decision, B8): a warm-up is chosen on the next row's marker or
+              pulled from exercise options. Founder decision 2026-10-19
+              overturns B8 for compound exercises only: "Add warm-up sets"
+              lines up the ramp, and still logs nothing until the user ticks. */}
           {canAddWarmups ? (
-            <>
-            <FeatureSeen feature="warmup_chip" />
-            <Chip
-              label="Add warm-up sets"
-              icon="flame-outline"
-              onPress={handleAddWarmups}
-              style={styles.warmupChip}
-              accessibilityLabel={`Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
-            />
-            </>
+            <View style={styles.warmupAction}>
+              <FeatureSeen feature="warmup_chip" />
+              <TextAction
+                label="Add warm-up sets"
+                icon="flame-outline"
+                onPress={handleAddWarmups}
+                accessibilityLabel={`Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
+              />
+            </View>
           ) : null}
           <View onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; }}>
           <SetTable
@@ -6902,12 +6881,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             units={units}
             columnsLabel={{ weight: units }}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
+            remainingCount={tickAllCount}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           </View>
-          {/* D220 addendum 36: the record, as a row of the table under the
-              rows it belongs to, centred in its band. No floating surface;
-              the card grows by the row and nothing is covered. */}
+          {/* D220 addendum 36: the record, as a row under the rows it belongs
+              to, left aligned. No floating surface; nothing is covered. */}
           {/* D229 addendum 9: the same row carries the PR moment's video
               actions ("A PR if you hit it" with Record it before the set,
               Share after it), hidden under calm mode or an open ED flag. */}
@@ -6915,50 +6894,52 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             <RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />
           ) : null}
 
-          <View style={styles.activeBody}>
+          {/* Add set is the one under-table verb the loop uses often; Remove
+              set, Swap and Film live in the exercise menu, so the four are no
+              longer drawn with the same weight. */}
+          <View style={styles.underTable}>
+            <TextAction
+              label="Add set"
+              icon="add"
+              onPress={armExtraSet}
+              testID="volyume-btn-extra-set"
+              accessibilityLabel="Add set"
+            />
+          </View>
+
           {/* R4 (D64): the between-sides banner. Appears only mid-pair
               (side one logged via the primary, side two pending on the same
-              relabelled primary below). Cluster-banner visual class: bordered
-              primaryBg card, proper gap rhythm - nothing touches. The rest
-              timer above runs the between-sides pause for compounds;
-              isolation gets the plain switch-sides prompt here instead. */}
+              relabelled primary below). The rest timer below runs the
+              between-sides pause for compounds; isolation gets the plain
+              switch-sides prompt here instead. */}
           {perSide ? (
-            <View style={[styles.clusterBanner, live.clusterBanner]}>
-              <Text style={[styles.clusterTitle, live.clusterTitle]}>
-                Side one logged
-              </Text>
-              <Text style={[styles.clusterReps, live.clusterReps]}>
+            <Notice
+              title="Side one logged"
+              actions={[{ label: 'Cancel set', onPress: cancelPerSide, accessibilityLabel: 'Cancel this per-side set, nothing is logged' }]}
+            >
+              <Type role="sub" paragraph>
                 {`${kgByReps(perSide.weight, perSide.reps, { units }) || `${perSide.reps} reps`}. Same on your other side`}
-              </Text>
-              <Text style={[styles.sheetOptionDesc, live.sheetOptionDesc]}>
+              </Type>
+              <Type role="sub" tone="muted" paragraph>
                 {exercise?.compoundIsolation === 'compound'
                   ? 'Rest, switch sides, then tap the check to log the other side.'
                   : 'Switch sides when you are ready, then tap the check to log the other side.'}
-              </Text>
-              <TouchableOpacity
-                onPress={cancelPerSide}
-                style={[styles.clusterCancel, live.clusterCancel]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel this per-side set, nothing is logged"
-              >
-                <Text style={[styles.clusterCancelText, live.clusterCancelText]}>Cancel set</Text>
-              </TouchableOpacity>
-            </View>
+              </Type>
+            </Notice>
           ) : null}
 
           {/* Cluster banner: drives myo-rep / rest-pause mini-sets. */}
           {cluster ? (
-            <View style={[styles.clusterBanner, live.clusterBanner]}>
-              <Text style={[styles.clusterTitle, live.clusterTitle]}>
-                {clusterLabel(cluster.setType)} cluster
-              </Text>
-              <Text style={[styles.clusterReps, live.clusterReps]}>
+            <Notice
+              title={`${clusterLabel(cluster.setType)} cluster`}
+              actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}
+            >
+              <Type role="valueSmall">
                 {cluster.reps.join(' + ')} = {kgByReps(cluster.weight, cluster.reps.reduce((a, n) => a + n, 0), { units, noLoad: null }) || `${cluster.reps.reduce((a, n) => a + n, 0)} reps`}
-              </Text>
+              </Type>
               <View style={styles.clusterInputRow}>
                 <TextInput
-                  style={[styles.clusterInput, live.clusterInput]}
+                  style={styles.clusterInput}
                   value={clusterReps}
                   onChangeText={setClusterReps}
                   placeholder="Mini-set reps"
@@ -6971,70 +6952,45 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                   returnKeyType={Platform.OS === 'ios' ? undefined : 'done'}
                   onSubmitEditing={addMiniSet}
                 />
-                <Button
-                  variant="tertiary"
-                  fullWidth={false}
-                  style={[styles.clusterAddBtn, live.clusterAddBtn]}
-                  onPress={addMiniSet}
-                  accessibilityLabel="Add mini-set"
-                >
-                  <Ionicons name="add" size={20} color={t.colors.textPrimary} />
-                  <Text style={[styles.clusterAddBtnText, live.clusterAddBtnText]}>Mini-set</Text>
-                </Button>
+                <TextAction label="Mini-set" icon="add" onPress={addMiniSet} accessibilityLabel="Add mini-set" />
               </View>
               {/* D220 ruling (1): the row's check is the one confirm; mid-cluster
                   it reads "Finish cluster" and finishes it. */}
-              <Text style={[styles.sheetOptionDesc, live.sheetOptionDesc]}>
+              <Type role="sub" tone="muted" paragraph>
                 Tap the check when the cluster is done.
-              </Text>
-              <TouchableOpacity onPress={cancelCluster} style={[styles.clusterCancel, live.clusterCancel]} accessibilityRole="button" accessibilityLabel="Cancel cluster">
-                <Text style={[styles.clusterCancelText, live.clusterCancelText]}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
+              </Type>
+            </Notice>
           ) : null}
 
-          {/* Stage B (D220): the upcoming previews are the table's pending rows. */}
-
-          {/* Phase 2B: the rest strip + CTA live OUTSIDE this scroll and the
-              bar already absorbs safeBottom - counting it here too created
-              the dead gap on the founder's S22 shots. A step of breathing
-              room is all the scroll needs: the content's own paddingBottom,
-              with no extra spacer after it (D220 addendum 27, audit D12). */}
+          {/* Next exercise: the prominent advance of the approved layout. One
+              press moves on (the same handler the auto-advance runs, whose
+              first act cancels its timer), so the 1.8 s countdown is only a
+              ceiling. The countdown is a 2 dp line on top of the button, never
+              a second control. On the last exercise there is nothing to move
+              on to and Finish is the top bar's, so no second finish control is
+              drawn (the R3 law). */}
+          {!isLastExercise ? (
+            <View style={styles.advance}>
+              {autoAdvanceArmed && targetComplete && !extraSetArmed ? (
+                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />
+              ) : null}
+              <PrimaryButton
+                label="Next exercise"
+                onPress={handleNextExercise}
+                testID="volyume-btn-next-exercise"
+                accessibilityLabel={`Next exercise${nextExerciseName ? `, ${nextExerciseName}` : ''}`}
+              />
+            </View>
+          ) : null}
           </View>
-          </ExerciseSection>
-          </View>
-          {collapsedSectionsAfter}
         </ScrollView>
 
-        {/* A2 (audit CL-4): the primary action lives in a bottom-pinned bar,
-            the one-handed thumb zone, at a stable position, instead of
-            floating mid-scroll and swapping identity in the same pixels.
-            Cluster flows (and the per-side flow, D9) keep their own
-            in-card controls, so no bar then.
-            insets.bottom IS required here: E15's VolyumeTabBar returns null
-            while ActiveWorkout is focused (VolyumeTabBar.js), so nothing else
-            absorbs the system inset and a flat spacing.md left Log set half
-            behind the Android gesture pill (founder screenshot 2026-07-03).
-            The earlier "no insets here" note (2026-07-02) described the stock
-            always-visible tab bar and no longer holds. Math.max keeps the
-            old padding on devices that report no bottom inset. */}
-        {/* R3 rebuild: the stable-identity bar is its own component. Same
-            pinned contract as before (nextExerciseButton.guard): the primary
-            testID/onPress render first and unconditionally; the advance
-            action is the additive sibling gated by the unchanged
-            `targetComplete && !extraSetArmed` condition; the whole bar hides
-            only mid-cluster (the cluster banner carries its own controls). */}
-        {/* D87 gave the primary a trophy while a record was dialled in;
-            D150 retires it. The record callout directly above the bar is
-            the one place that says a PR is on, and Log set is an action,
-            not an achievement. The label and its spoken twin are unchanged
-            (R4/D64 same-string rule). */}
-        {/* Phase 2B: the compact rest strip docks HERE, above the bottom
-            bar and outside the workspace scroll - rest state is glanceable
-            by the thumb without ever pushing the active set down the page
-            (screenshot failure 2). RestTimer self-hides when idle.
-            Nothing measures this chrome any more (D220 addendum 36: the
-            record is a line of the exercise card, not a docked toast). */}
+        {/* A2 (audit CL-4): the rest strip docks HERE, under the sets and
+            outside the workspace scroll, at a stable position, so rest state is
+            glanceable by the thumb without ever pushing the active set down the
+            page. insets.bottom IS required below: E15's VolyumeTabBar returns
+            null while ActiveWorkout is focused (VolyumeTabBar.js), so nothing
+            else absorbs the system inset. RestTimer self-hides when idle. */}
         <View>
         {/* Activation ruling (first-run coherence pass): the once-ever rest
             introduction sits directly above the strip it explains, inside the
@@ -7049,11 +7005,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <RestTimer controlsHidden={inputOpen} />
 
         {/* Stage B (D220): the bottom bar is retired. Its jobs: Log set is the
-            next row's check; Next exercise is the next section's header or the
-            1.8 s auto-advance (its track is the active section's footer line);
-            Finish is the toolbar's; Log another set is the footer's Add set.
-            The safe-area inset the bar absorbed is a spacer here while no
-            well is open; the keyboard's step bar carries it while one is. */}
+            next row's check; Next exercise is the button under the table or the
+            1.8 s auto-advance; Finish is the top bar's; Log another set is Add
+            set under the table. The safe-area inset the bar absorbed is a
+            spacer here while no well is open; the keyboard's step bar carries
+            it while one is. */}
         </View>
         {inputOpen ? null : <View style={{ height: safeBottom }} />}
         {/* D220 addendum 23: on iOS the bar rides the keyboard as the open
@@ -7112,6 +7068,29 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           value={sessionNote}
           onSave={handleSaveSessionNote}
           onClose={() => setShowNotesSheet(false)}
+        />
+        {/* LOC-863: what the approved layout takes off the main table. */}
+        <LeaveSheet
+          visible={showLeaveSheet}
+          onClose={() => setShowLeaveSheet(false)}
+          nextName={nextExerciseName}
+          onSkip={handleNextExercise}
+          onMinimise={handleMinimise}
+          onFinish={handleFinishWorkout}
+          onDiscard={handleCancelWorkout}
+        />
+        <ExercisesSheet
+          visible={showExercisesSheet}
+          onClose={() => setShowExercisesSheet(false)}
+          sessionName={sessionTitle}
+          items={exerciseSheetItems}
+          onJump={handleJumpToExercise}
+        />
+        <ExerciseMenu
+          visible={showExerciseMenu}
+          onClose={() => setShowExerciseMenu(false)}
+          name={exercise?.name ?? ''}
+          rows={exerciseMenuRows}
         />
         {/* Stages B and C (D220, 12-BUILD-SPEC section 4): the row's overflow.
             The next row's note is the one the next logged set carries
@@ -7289,388 +7268,45 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 // exported from this screen (a private in-file component), so there is no
 // re-export to keep here -- the import above is the only call site.
 
-const styles = StyleSheet.create({
-  warmupChip: { alignSelf: 'flex-start', marginBottom: spacing.sm },
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
-  },
-  headerSide: { width: workoutLoggerSize.headerSide, alignItems: 'flex-start', justifyContent: 'center' },
-  // CL-6.2: a real 44pt frame under the top-corner controls (plus hitSlop);
-  // purely transparent, no visual change.
-  headerTapTarget: { minWidth: workoutLoggerSize.headerButtonMin, minHeight: workoutLoggerSize.headerButtonMin, alignItems: 'center', justifyContent: 'center' },
-  headerSideRight: { width: workoutLoggerSize.headerSide, alignItems: 'flex-end', justifyContent: 'center' },
-  // R2-2 (2026-07-11): the contained quiet icon-button chrome shared by the
-  // header X and (by convergence) the "..." options button - 44dp square,
-  // surface fill, subtle border, the logger's one small-surface radius.md.
-  // The X, elapsed block and Finish now bookend the bar as one family.
-  // R5 (D66): Button variant="secondary" owns the fill/ink. R2-2: the
-  // radius and height now match the X chrome (headerIconBtn) so left and
-  // right bookend the bar as one family; only the width floor stays local.
-  headerCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  // R2-2: the elapsed timer is a designed stat block - overline micro-label
-  // (RestTimer's REST label grammar) above the type.num tabular numerals.
-  headerTimerBlock: { alignItems: 'center' },
-  headerTimerValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // R5 (D66): the elapsed timer is DATA, not brand decoration - Food's
-  // rule is textPrimary for the value that is the content, tabular via
-  // type.num; brand amber in the header competed with the single filled
-  // Log set CTA for attention.
-  // T2-06/T2-20 (D112 R5): quiet standalone lines (swapNote's exact register
-  // - caption + textMuted), never a banner. Own horizontal padding since,
-  // unlike starterBanner/nextTimeBanner, these have no bordered container
-  // of their own to inset them.
-  omittedSessionNote: { ...type.caption, color: colors.textMuted, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxs },
-  // No side padding of its own: every quiet line sits inside the padded
-  // active body (a second gutter indented it past the table's labels).
-  sideCarveNote: { ...type.caption, color: colors.textMuted, paddingTop: spacing.xs, paddingBottom: spacing.xxs },
-  starterBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-    backgroundColor: withAlpha(colors.primary, alpha.ghost),
-    borderBottomWidth: 1, borderBottomColor: colors.border,
-  },
-  starterBannerText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  inlineActionPill: {
-    // D43 S5: was a hand-rolled 44; workoutLoggerSize.primaryActionMinHeight
-    // is the same value from the token table (touchTarget.minimum), no
-    // visual change.
-    minHeight: workoutLoggerSize.primaryActionMinHeight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    // Amber is for the set you are on, a record, Finish and the drain line
-    // (addendum 30); a quiet-line action wears the border, at the label role
-    // (audit P2, P3: the 11 sp caption on a button is the class addendum 26
-    // retired).
-    borderColor: colors.border,
-  },
-  inlineActionPillText: { ...type.w(type.label, 'semibold'), color: colors.textPrimary },
-  exerciseNav: { borderBottomWidth: 1, borderBottomColor: colors.border, maxHeight: workoutLoggerSize.exerciseNavMaxHeight },
-  exerciseNavContent: { paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, gap: spacing.sm, alignItems: 'center' },
-  navTab: { minHeight: workoutLoggerSize.exerciseTabMinHeight, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.full, backgroundColor: colors.surface2 },
-  navTabActive: { backgroundColor: colors.primaryBg },
-  navTabText: { ...type.label, color: colors.textSecondary },
-  navTabTextActive: { color: colors.primary },
-  navTabBadge: { width: workoutLoggerSize.exerciseTabBadge, height: workoutLoggerSize.exerciseTabBadge, borderRadius: circle(workoutLoggerSize.exerciseTabBadge), backgroundColor: colors.primaryFill, alignItems: 'center', justifyContent: 'center' },
-  navTabBadgeText: { ...type.caption, color: colors.onPrimary, fontSize: fontSize.micro },
-  scroll: { flex: 1 },
-  // R5 (D66): paddingHorizontal md -> lg so the working content shares the
-  // same 16px edge as the header, exercise nav and the Food standard
-  // (FOOD-DESIGN-STANDARD.md section 1); the tighter vertical rhythm
-  // (sm gaps) is a deliberate density property of the logger and stays.
-  scrollContent: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, paddingTop: spacing.sm, gap: spacing.sm },
-  // Stage A (D220): the session sheet is full-bleed (sections carry their own
-  // margins and band); the active section's body keeps the old scroll
-  // content's padding and gap so the rows inside it lay out as before until
-  // stage B replaces them.
-  // The page: padding lg and gap md, the stack every other screen uses
-  // (AnalyticsScreen, RecoveryScreen); the exercises are house cards on it.
-  sessionScrollContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
-  // No top padding: the header above is 56 dp and centred, so an empty
-  // body adds only its bottom gap (D220 addendum 10, the page fit).
-  // The card grid (12/8), so the strip, the banners and the lines start on
-  // the set numbers' edge (2026-10-09 audit D1: 16 left them 4 dp out).
-  activeBody: { paddingLeft: spacing.md, paddingRight: spacing.sm, paddingBottom: spacing.sm, gap: spacing.sm },
-  // D43 S2: setEntryCard now sits on the house Card (radius lg, padding lg,
-  // set via the Card props at the call site) instead of the old bespoke
-  // radius.md/6px-padding card. This style only carries the gap between the
-  // card's internal rows plus the warm-up/flash colour states below.
-  setEntryCard: { gap: spacing.xs },
-  setEntryCardWarmup: { borderColor: colors.warning, backgroundColor: colors.warningBg || colors.surface },
-  // Short amber flash on the card border to ack a successful Log set tap.
-  // Border width stays at 1 so the card doesn't shift its 2px layout for the
-  // 700 ms flash, just the colour swaps.
-  setEntryCardFlash: { borderColor: colors.primary },
-  // D43 S2: the note-pencil corner affordance (blueprint 3.4).
-  // R2-3 (2026-07-11): now sits in the shared contained icon-button family
-  // (surface fill, subtle border, small-surface radius.md) with a proper
-  // >=44dp hit target via hitSlop, so the card's right rail reads
-  // intentionally instead of a bare glyph clashing with the rest bar above.
-  // orientationRow gains paddingRight below to clear this corner button.
-  noteCornerBtn: {
-    position: 'absolute', top: spacing.sm, right: spacing.sm, zIndex: 1,
-    alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xs,
-    backgroundColor: colors.surface2,
-    // radius.md, not lg: this is the note pencil, an icon-only corner button
-    // sized by its 4px padding. It belongs to the logger's icon-button family
-    // (pinned in loggerHeaderCohesion.guard), and at ~26dp the card radius
-    // would read as a circle.
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  warmupBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  warmupBannerText: { ...type.caption, color: colors.warning },
-  // COMP-001 card header: three lines replace the old chip stack.
-  // D43 S5: paddingVertical was a hand-rolled 2px; spacing.xxs is the exact
-  // same value from the token table (no visual change).
-  // R2-3: paddingRight reserves the top-right corner for noteCornerBtn so the
-  // set-type chevron never sits under the contained note button.
-  orientationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xxs, paddingRight: spacing.xl },
-  orientationText: { ...type.label, color: colors.textSecondary },
-  // D43 S2: the target reps range folded into orientationText's own Text
-  // node (was a separate targetRow/targetText line, retired).
-  orientationTarget: { ...type.label, color: colors.textMuted },
-  beatLine: { alignSelf: 'stretch', minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingVertical: 0 },
-  // R5 (D66): raw fontSize+lineHeight pair moved onto the house bodySm role
-  // (the token that absorbs exactly this hand-rolled combination, theme.js).
-  beatLineLabel: { flex: 1, minWidth: 0, ...type.bodySm, color: colors.textSecondary },
-  beatLineValue: { ...type.bodyStrong, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  beatLineGlyph: { ...type.bodyStrong, color: colors.primary },
-  beatLineCue: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.xs,
-    minHeight: 26,
-    // R5 (D66): radius.sm -> radius.md, the logger's one small-surface
-    // radius (RestTimer container, noteInput, completeBtn, inlineActionPill
-    // all sit on md; pills stay radius.full, cards radius.lg).
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  beatLineCueText: { ...type.caption, color: colors.textSecondary },
-  coachLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs2 },
-  coachLineText: { ...type.bodySm, flex: 1, color: colors.primary },
-  noteInput: { backgroundColor: colors.surface2, borderRadius: radius.md, padding: spacing.md, fontSize: fontSize.sm, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border, minHeight: 60 },
-  // Log set is the primary action on this screen, so it reads as a filled
-  // amber button with a clear label rather than a tinted outline. Dark label
-  // for contrast on amber (white on amber fails WCAG). Warm-ups stay visually
-  // secondary via the tinted-outline override below.
-  completeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radius.lg, minHeight: workoutLoggerSize.primaryActionMinHeight, paddingVertical: spacing.xs, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
-  btnDisabled: { opacity: 0.5 },
-  completeBtnText: { ...type.bodyStrong, color: colors.textPrimary },
-  completeBtnWarmup: { backgroundColor: colors.warningBg || colors.surface, borderWidth: 1, borderColor: colors.warning },
-  completeBtnTextWarmup: { color: colors.warning },
-  // Text button below the primary CTA (COMP-001): quiet, 44pt target.
-  extraSetBtn: { alignItems: 'center', justifyContent: 'center', minHeight: workoutLoggerSize.primaryActionMinHeight },
-  extraSetBtnText: { ...type.label, color: colors.textSecondary },
-  // A2: originally "Log another set" promoted into the old primary slot as
-  // an OUTLINE button, not filled, keeping the CTA the single filled-amber
-  // object on screen. D43 S3: that scroll button retired; this outline
-  // treatment (name kept -- still exactly the style it was) is now reused
-  // for the bottom bar's secondary advance action (Next exercise / Finish
-  // workout), which sits BESIDE the still-filled primary for the same
-  // "one filled object" contrast.
-  // C3: quiet inline row for the auto-advance countdown, sits under the
-  // "Log another set" button so it reads as one calm sentence with a
-  // tappable ending, not another banner competing for attention.
-  autoAdvanceRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: spacing.xs,
-  },
-  autoAdvanceRowText: { ...type.caption, color: colors.textMuted },
-  autoAdvanceRowDot: { ...type.caption, color: colors.textMuted },
-  autoAdvanceRowActionBtn: {
-    minHeight: workoutLoggerSize.primaryActionMinHeight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-  },
-  autoAdvanceRowAction: { ...type.captionStrong, color: colors.textPrimary },
-  // A2: the pinned action bar. Sits above the home indicator; the scroll's
-  // bottom spacer keeps content clear of it.
-  bottomBar: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-  },
-  // D43 S3: the row that lets the logging primary and the (conditional)
-  // advance action sit side by side, each taking half the bar via flex: 1
-  // set at the call site (so a lone primary, the common case, still fills
-  // the whole width exactly as it did before this row wrapper existed).
-  bottomBarRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-  clusterBanner: {
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg,
-    backgroundColor: colors.surface2, padding: spacing.md, gap: spacing.sm, marginBottom: spacing.sm,
-  },
-  clusterTitle: { ...type.label, color: colors.textPrimary },
-  // R2 numerals sweep: the cluster rep tally is data -> tabular figures.
-  clusterReps: { ...type.num('bodyStrong'), color: colors.textPrimary },
-  clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  clusterInput: {
-    flex: 1, backgroundColor: colors.background, color: colors.textPrimary,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...type.body,
-  },
-  clusterAddBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    // Explicit transparent: the Button `tertiary` variant this now renders
-    // as (components/Button.js) fills with colors.primaryBg by default;
-    // this outlined-only look (border, no fill) is a deliberate quieter
-    // treatment for the mini-set add action, so it must override that.
-    backgroundColor: 'transparent',
-  },
-  clusterAddBtnText: { ...type.label, color: colors.textPrimary },
-  // R2 compliance (2026-07-11): control -> the logger's one small-surface radius.md.
-  clusterCancel: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', minHeight: workoutLoggerSize.primaryActionMinHeight, paddingHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
-  clusterCancelText: { ...type.label, color: colors.textPrimary },
-  supersetChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-    // R2 compliance: chip container -> radius.md (standard section 4).
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    marginTop: spacing.xs,
-  },
-  supersetChipText: { ...type.captionStrong, color: colors.textSecondary },
-  // F-13 (evidence A8): the one short line under the circuit chip when
-  // this station is more than a round behind the circuit.
-  circuitMissedLine: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  loggedTitle: { ...type.captionStrong, color: colors.textMuted },
-  sheetOptionDesc: { ...type.caption, color: colors.textMuted },
-  targetBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.successBg, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderWidth: 1, borderColor: colors.success },
-  // AY-2/D7: onSuccessBg is the text-on-tint ink (the flat `success` mark
-  // fails 4.5:1 composited on successBg in light theme at every elevation).
-  targetBannerText: { ...type.w(type.label, 'semibold'), color: colors.onSuccessBg, flex: 1 },
-  // D44: transient banner naming the destination exercise after a
-  // superset/giant-set group-driven focus change (forward jump or
-  // round-return). Same shape as targetBanner above, primary tint instead of
-  // success (this isn't a completion, just a navigation notice), and the
-  // primary-on-primaryBg combination already used by navTabActive/
-  // navTabTextActive elsewhere in this file.
-  groupFocusBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface2, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.sm },
-  groupFocusBannerText: { ...type.w(type.label, 'semibold'), color: colors.textPrimary, flex: 1 },
+// The approved logger's layout (LOC-863, piece 6 of LOC-855) is drawn by the
+// shared kit parts (Type, Press, Button, Notice, the session components), so
+// this screen keeps only the few layout keys the page itself needs: the old
+// card, toolbar, banner and button styles are gone with the layout they drew.
+const detailFace = StyleSheet.flatten(designRole('detail').style);
+const valueFace = StyleSheet.flatten(designRole('valueSmall').style);
 
-  // D43 S4: the "edit set" modal's own style block (keyboard wrapper,
-  // overlay, sheet, save/cancel/delete rows) is removed -- that modal is
-  // gone, replaced by LoggedSetRow's inline editor (src/components/workout/
-  // LoggedSetRow.js, editingWrap/editingTitle/editingActions/etc.), which
-  // carries its own equivalent house-idiom styles local to the row.
-  nextTimeBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  // T2-06/T2-20 (D112 R5): quiet standalone lines, never a banner.
+  omittedSessionNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
+  sideCarveNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
+  scroll: { flex: 1 },
+  // The page: one focused exercise on the page padding the token gives (set
+  // inline from usePageSide), at the logger's own vertical rhythm.
+  sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  focus: { gap: spacing.md },
+  warmupAction: { alignSelf: 'flex-start' },
+  underTable: { alignSelf: 'flex-start' },
+  advance: { marginTop: spacing.sm },
+  noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+  clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // sweep-allow container-border: the mini-set field's outline is the control outline (3:1), design system rule 9
+  clusterInput: {
+    flex: 1, minHeight: 44, backgroundColor: pv.color.paper, color: pv.color.ink,
+    borderRadius: pv.round.secondary, borderWidth: 1, borderColor: pv.color.outline,
+    paddingHorizontal: spacing.md, ...valueFace,
   },
-  nextTimeBannerText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textPrimary,
-  },
-  // EP-15/UI-06: wraps the note text + its More/Less toggle so the toggle
-  // sits directly under the (possibly clamped) note, not full-width against
-  // the icon/dismiss-pill row.
-  nextTimeBannerBody: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  nextTimeMoreToggleText: {
-    ...type.label,
-    color: colors.primary,
-  },
-  deloadBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.warningBg,
-    borderRadius: radius.md, marginHorizontal: spacing.lg, marginBottom: spacing.sm,
-    padding: spacing.md, borderWidth: 1, borderColor: colors.warning,
-  },
-  deloadBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
-  deloadBannerTitle: { ...type.w(type.label, 'bold'), color: colors.warning },
-  deloadBannerSub: { ...type.caption, color: colors.textMuted },
+  sheetOptionDesc: { ...detailFace, color: colors.textMuted },
 });
 
 // CP-10 stage 3 (theming FINAL batch, 2026-07-10): buildLiveStyles is the
-// shared "frozen base + live override" map for this screen's three
-// function-component scopes (LoggedSetRow, ActiveWorkoutScreen,
-// EmptyExerciseView) -- each calls `const t = useTheme(); const live =
-// buildLiveStyles(t);` and appends `live.KEY` after `styles.KEY` in every
-// style array, same pattern as batch 1/2 (Card.js/CoachBriefCard.js's
-// buildBriefIconColor). Extracted to one function (rather than inlined
-// three times) so the three scopes can never drift out of step with each
-// other or with the frozen `styles` block above -- every key here mirrors
-// only the colour/fontSize/type-bearing sub-properties of the matching
-// frozen style, at identical rest values; pure layout keys (flex/gap/
-// padding/width, no token) are correctly omitted, there is nothing to
-// unfreeze for them.
+// shared "frozen base + live override" map for this screen's function-component
+// scopes -- each calls `const t = useTheme(); const live = buildLiveStyles(t);`
+// and appends `live.KEY` after `styles.KEY`. Only the keys that still carry a
+// colour are mirrored here.
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    header: { borderBottomColor: t.colors.border },
-    // R2-2: contained icon-button chrome for the header X, live-mirrored.
-    // R5 (D66): headerFinishButton no longer carries colour keys (Button's
-    // secondary variant owns them live), so it needs no live override.
-    omittedSessionNote: { ...t.type.caption, color: t.colors.textMuted },
-    sideCarveNote: { ...t.type.caption, color: t.colors.textMuted },
-    starterBanner: { backgroundColor: withAlpha(t.colors.primary, alpha.ghost), borderBottomColor: t.colors.border },
-    starterBannerText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    inlineActionPill: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    inlineActionPillText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.textPrimary },
-    exerciseNav: { borderBottomColor: t.colors.border },
-    navTab: { backgroundColor: t.colors.surface2 },
-    navTabActive: { backgroundColor: t.colors.primaryBg },
-    navTabText: { ...t.type.label, color: t.colors.textSecondary },
-    navTabTextActive: { color: t.colors.primary },
-    navTabBadge: { backgroundColor: t.colors.primaryFill },
-    navTabBadgeText: { ...t.type.caption, color: t.colors.onPrimary, fontSize: t.fontSize.micro },
-    setEntryCardWarmup: { borderColor: t.colors.warning, backgroundColor: t.colors.warningBg || t.colors.surface },
-    setEntryCardFlash: { borderColor: t.colors.primary },
-    warmupBannerText: { ...t.type.caption, color: t.colors.warning },
-    orientationText: { ...t.type.label, color: t.colors.textSecondary },
-    orientationTarget: { ...t.type.label, color: t.colors.textMuted },
-    beatLineLabel: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    beatLineValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    beatLineGlyph: { ...t.type.bodyStrong, color: t.colors.primary },
-    beatLineCue: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    beatLineCueText: { ...t.type.caption, color: t.colors.textSecondary },
-    coachLineText: { ...t.type.bodySm, color: t.colors.primary },
-    noteInput: { backgroundColor: t.colors.surface2, fontSize: t.fontSize.sm, color: t.colors.textPrimary, borderColor: t.colors.border },
-    completeBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    completeBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    completeBtnWarmup: { backgroundColor: t.colors.warningBg || t.colors.surface, borderColor: t.colors.warning },
-    completeBtnTextWarmup: { color: t.colors.warning },
-    extraSetBtnText: { ...t.type.label, color: t.colors.textSecondary },
-    autoAdvanceRowText: { ...t.type.caption, color: t.colors.textMuted },
-    autoAdvanceRowDot: { ...t.type.caption, color: t.colors.textMuted },
-    autoAdvanceRowActionBtn: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    autoAdvanceRowAction: { ...t.type.captionStrong, color: t.colors.textPrimary },
-    bottomBar: { backgroundColor: t.colors.background, borderTopColor: t.colors.borderSubtle },
-    clusterBanner: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    clusterTitle: { ...t.type.label, color: t.colors.textPrimary },
-    clusterReps: { ...t.type.num('bodyStrong'), color: t.colors.textPrimary },
-    clusterInput: { backgroundColor: t.colors.background, color: t.colors.textPrimary, borderColor: t.colors.border, ...t.type.body },
-    clusterAddBtn: { borderColor: t.colors.border },
-    clusterAddBtnText: { ...t.type.label, color: t.colors.textPrimary },
-    clusterCancel: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    clusterCancelText: { ...t.type.label, color: t.colors.textPrimary },
-    // R2-3: contained note-corner button chrome, live-mirrored.
-    noteCornerBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    // Amber is for the set you are on, a record, Finish and the drain line
-    // (D220 addendum 30, audit D2): the group chips and the banners sit on
-    // surface2 in the text inks.
-    supersetChip: { backgroundColor: t.colors.surface2 },
-    supersetChipText: { ...t.type.captionStrong, color: t.colors.textSecondary },
-    circuitMissedLine: { ...t.type.caption, color: t.colors.textSecondary },
-    loggedTitle: { ...t.type.captionStrong, color: t.colors.textMuted },
-    sheetOptionDesc: { ...t.type.caption, color: t.colors.textMuted },
-    targetBanner: { backgroundColor: t.colors.successBg, borderColor: t.colors.success },
-    targetBannerText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.onSuccessBg },
-    groupFocusBanner: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    groupFocusBannerText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.textPrimary },
-    nextTimeBanner: { backgroundColor: t.colors.surface2, borderColor: t.colors.borderSubtle },
-    nextTimeBannerText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    nextTimeMoreToggleText: { ...t.type.label, color: t.colors.textSecondary },
-    deloadBanner: { backgroundColor: t.colors.warningBg, borderColor: t.colors.warning },
-    deloadBannerTitle: { ...t.type.w(t.type.label, 'bold'), color: t.colors.warning },
-    deloadBannerSub: { ...t.type.caption, color: t.colors.textMuted },
+    sheetOptionDesc: { color: t.colors.textMuted },
   };
 }

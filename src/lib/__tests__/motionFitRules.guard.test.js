@@ -86,10 +86,12 @@ describe('fit rule 4: the JS-thread Animated API is a frozen allowlist', () => {
     'components/RestTimer.js',
     'components/Skeleton.js',
     'components/Toast.js',
-    // Logger rebuild stage B (D220): the same one-shot 1.8 s auto-advance
-    // track, now the active section's 2 dp footer line (the bottom bar is
-    // retired from the render). Static under reduce-motion.
-    'components/workout/session/ExerciseSection.js',
+    // RE-PINNED (LOC-863, piece 6): ExerciseSection.js is deleted (the page is
+    // one focused exercise). Its one-shot 1.8 s auto-advance track moved, as
+    // the same single Animated.timing (a 2 dp line, static under reduce-motion),
+    // into CountdownLine.js, drawn on top of the Next exercise button. A move of
+    // the same surface, so the list does not grow (one file out, one in).
+    'components/workout/session/CountdownLine.js',
     // D220 addendum 36: the record line of the exercise card enters once
     // with a native-driver fade and a 4 dp settle (fade only under
     // reduce-motion); the floating record toast it replaces is gone.

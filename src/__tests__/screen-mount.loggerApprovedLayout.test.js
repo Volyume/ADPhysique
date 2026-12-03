@@ -1,0 +1,219 @@
+/**
+ * Screen mount harness: the approved logger layout (LOC-863, piece 6 of LOC-855).
+ *
+ * Mounts the REAL ActiveWorkoutScreen (the shared mocks, store reset and mount
+ * helpers are src/__tests__/screenMountHarness.js) with a three-exercise session
+ * and pins what the owner asked for in section 4 of the brief, at the level a
+ * person meets it:
+ *   - ONE focused exercise: "Exercise 1 of 3" with a segment bar and a labelled
+ *     Finish; the other exercises are not cards on the page, and "ALL" is gone;
+ *   - a prominent Next exercise button that moves on, and none on the last one;
+ *   - an earlier exercise is revisited from the Exercises sheet;
+ *   - the secondary actions are in the exercise menu and the leave sheet, each
+ *     one a row the screen offers only when it can act (Previous exercise only
+ *     after the first);
+ *   - the three set states are three different controls (logged, the one you are
+ *     on, still to come), and a logged set's number is a visible button for its
+ *     options (F-181);
+ *   - the rest timer is the ink strip with +15 s, -15 s and Skip.
+ * The component-level look is pinned in the session component suites.
+ */
+const {
+  TestRenderer,
+  useAppStore,
+  mountScreen,
+  unmountTree,
+  preloadScreens,
+} = require('./screenMountHarness');
+
+preloadScreens(['ActiveWorkoutScreen']);
+
+const norm = (s) => String(s).replace(/ /g, ' ');
+function collectText(node, out = []) {
+  if (node == null) return out;
+  if (typeof node === 'string' || typeof node === 'number') { out.push(norm(node)); return out; }
+  if (Array.isArray(node)) { node.forEach((n) => collectText(n, out)); return out; }
+  if (node.children) collectText(node.children, out);
+  return out;
+}
+const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
+const byId = (tree, id) => hosts(tree, (p) => p.testID === id && typeof p.onPress === 'function')[0];
+const anyId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
+const pageText = (tree) => collectText(tree.toJSON()).join('  ');
+async function flush(fn) {
+  await TestRenderer.act(async () => {
+    if (fn) await fn();
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 15));
+  });
+}
+
+function state(over = {}) {
+  const ex = (id, name, sets = []) => ({
+    exercise: { id, name, equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps' },
+    routineExercise: { id: `re-${id}`, recommendedSets: 3, recommendedRepsMin: 8, recommendedRepsMax: 10, startingWeight: 60 },
+    sets,
+  });
+  return {
+    user: { id: 'u-approved', isLocal: false },
+    session: { user: { id: 'u-approved' } },
+    tier: 'pro',
+    firstRunComplete: true,
+    userProfile: { firstName: 'A', goal: 'lean_gain', units: 'metric' },
+    activeWorkout: { id: 'w-approved', userId: 'u-approved', routineId: 'r-approved', startedAt: Date.now(), isCompleted: false },
+    workoutStartTime: Date.now(),
+    workoutExercises: [
+      ex('exA', 'Incline Machine Press', [{ id: 'sA1', exerciseId: 'exA', workoutId: 'w-approved', setNumber: 1, setType: 'straight', actualReps: 10, weight: 60, rir: 2, rpe: null }]),
+      ex('exB', 'Seated Leg Curl'),
+      ex('exC', 'Hack Squat Machine'),
+    ],
+    currentExerciseIndex: 0,
+    restTimerActive: false,
+    restTimerDuration: 0,
+    restTimerRemaining: 0,
+    accessibility: { reduceMotion: true },
+    ...over,
+  };
+}
+
+async function withScreen(over, run) {
+  useAppStore.setState(state(over));
+  const Screen = require('../screens/ActiveWorkoutScreen').default;
+  let tree = null;
+  try {
+    const result = await mountScreen(Screen);
+    tree = result.tree;
+    expect(tree).not.toBeNull();
+    await run(tree);
+  } finally {
+    unmountTree(tree);
+  }
+}
+
+describe('the approved logger: one focused exercise', () => {
+  test('"Exercise 1 of 3", a labelled Finish, the prescription, no accordion cards and no "ALL"', async () => {
+    await withScreen({}, async (tree) => {
+      const text = pageText(tree);
+      expect(text).toMatch(/Exercise 1 of 3/);
+      expect(text).toMatch(/\bFinish\b/);
+      expect(anyId(tree, 'volyume-workout-finish').props.accessibilityLabel).toBe('Finish workout');
+      expect(text).toMatch(/3\s+sets\s+·\s+8-10\s+reps/);
+      // The other exercises are not cards on this page (they are in the Exercises sheet).
+      expect(text).not.toMatch(/Seated Leg Curl/);
+      expect(text).not.toMatch(/Hack Squat Machine/);
+      expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /^Exercise 2,/.test(n.props.accessibilityLabel)).length).toBe(0);
+      // "ALL" is gone: the tick-all is a labelled row (shown only when there are sets to log as shown).
+      expect(collectText(tree.toJSON()).filter((t) => t === 'ALL')).toHaveLength(0);
+    });
+  });
+
+  test('Next exercise moves on and the position follows; the last exercise draws no Next exercise button', async () => {
+    await withScreen({}, async (tree) => {
+      expect(byId(tree, 'volyume-btn-next-exercise')).toBeTruthy();
+      await flush(() => byId(tree, 'volyume-btn-next-exercise').props.onPress());
+      expect(useAppStore.getState().currentExerciseIndex).toBe(1);
+      expect(pageText(tree)).toMatch(/Exercise 2 of 3/);
+      expect(pageText(tree)).toMatch(/Seated Leg Curl/);
+      await flush(() => useAppStore.setState({ currentExerciseIndex: 2 }));
+      expect(pageText(tree)).toMatch(/Exercise 3 of 3/);
+      expect(byId(tree, 'volyume-btn-next-exercise')).toBeUndefined();
+    });
+  });
+
+  test('an earlier exercise is revisited from the Exercises sheet', async () => {
+    await withScreen({ currentExerciseIndex: 2 }, async (tree) => {
+      await flush(() => byId(tree, 'volyume-exercise-position').props.onPress());
+      expect(anyId(tree, 'volyume-exercises-sheet')).toBeTruthy();
+      expect([0, 1, 2].every((i) => anyId(tree, `volyume-exercise-row-${i}`))).toBe(true);
+      await flush(() => byId(tree, 'volyume-exercise-row-0').props.onPress());
+      expect(useAppStore.getState().currentExerciseIndex).toBe(0);
+    });
+  });
+});
+
+describe('the approved logger: secondary actions are organised, not crowded', () => {
+  test('the exercise menu offers Swap, Add set, Exercise info, Rest timer, Session note and More options; Previous only after the first exercise', async () => {
+    await withScreen({}, async (tree) => {
+      await flush(() => byId(tree, 'volyume-section-more').props.onPress());
+      for (const id of ['volyume-menu-swap', 'volyume-menu-add-set', 'volyume-menu-info', 'volyume-tool-rest', 'volyume-tool-notes', 'volyume-menu-more']) {
+        expect(anyId(tree, id)).toBeTruthy();
+      }
+      expect(anyId(tree, 'volyume-menu-previous')).toBeUndefined();
+    });
+    await withScreen({ currentExerciseIndex: 1 }, async (tree) => {
+      await flush(() => byId(tree, 'volyume-section-more').props.onPress());
+      expect(anyId(tree, 'volyume-menu-previous')).toBeTruthy();
+      await flush(async () => { byId(tree, 'volyume-menu-previous').props.onPress(); });
+      expect(useAppStore.getState().currentExerciseIndex).toBe(0);
+    });
+  });
+
+  test('Add set stays one tap under the table, with its test id', async () => {
+    await withScreen({}, async (tree) => {
+      expect(byId(tree, 'volyume-btn-extra-set')).toBeTruthy();
+    });
+  });
+
+  test('the close control opens the leave sheet: Skip, Minimise, Finish now, Discard', async () => {
+    await withScreen({}, async (tree) => {
+      await flush(() => byId(tree, 'volyume-workout-close').props.onPress());
+      for (const id of ['volyume-leave-skip', 'volyume-leave-minimise', 'volyume-leave-finish', 'volyume-leave-discard']) {
+        expect(anyId(tree, id)).toBeTruthy();
+      }
+      expect(pageText(tree)).toMatch(/Move on to Seated Leg Curl\./);
+    });
+  });
+});
+
+describe('the approved logger: the set table', () => {
+  test('logged, the set you are on and a set still to come are three different controls with three different names', async () => {
+    await withScreen({}, async (tree) => {
+      const logged = anyId(tree, 'volyume-set-check-0');
+      const next = anyId(tree, 'volyume-btn-complete-set');
+      const pending = hosts(tree, (p) => p.accessibilityLabel === 'Set 3 not logged yet')[0];
+      expect(logged.props.accessibilityLabel).toBe('Set 1 options');
+      expect(next.props.accessibilityLabel).toBe('Log set 2');
+      expect(pending).toBeTruthy();
+      expect(pending.props.onPress || pending.props.accessibilityState?.disabled).toBeTruthy();
+    });
+  });
+
+  test('a logged set\'s number is a visible button for its options (F-181), not only a hold', async () => {
+    await withScreen({}, async (tree) => {
+      const marker = hosts(tree, (p) => p.accessibilityLabel === 'Set 1 options' && p.testID === undefined && typeof p.onPress === 'function')[0];
+      expect(marker).toBeTruthy();
+      await flush(() => marker.props.onPress());
+      expect(pageText(tree)).toMatch(/Delete set/);
+    });
+  });
+});
+
+describe('the approved logger: the rest timer is the ink strip', () => {
+  test('a readout with +15 s, -15 s and Skip as straightforward controls', async () => {
+    await withScreen({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92 }, async (tree) => {
+      expect(anyId(tree, 'volyume-rest-strip')).toBeTruthy();
+      const text = pageText(tree);
+      expect(text).toMatch(/1:32/);
+      expect(text).toMatch(/\+15 s/);
+      expect(text).toMatch(/15 s/);
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer').length).toBeGreaterThan(0);
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds').length).toBeGreaterThan(0);
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Remove 15 seconds').length).toBeGreaterThan(0);
+    });
+  });
+
+  test('a screen reader can adjust by a minute without holding: an accessibility action on +15 s and -15 s (F-200)', async () => {
+    await withScreen({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92, restTimerEndsAt: Date.now() + 92000 }, async (tree) => {
+      const add = hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds')[0];
+      const remove = hosts(tree, (p) => p.accessibilityLabel === 'Remove 15 seconds')[0];
+      expect(add.props.accessibilityActions).toEqual([{ name: 'adjustMore', label: 'Add 1 minute' }]);
+      expect(remove.props.accessibilityActions).toEqual([{ name: 'adjustMore', label: 'Remove 1 minute' }]);
+      // The rest runs to an end time: +1 minute moves it 60 s later, -1 minute 60 s back.
+      const before = useAppStore.getState().restTimerEndsAt;
+      await flush(() => add.props.onAccessibilityAction({ nativeEvent: { actionName: 'adjustMore' } }));
+      expect(useAppStore.getState().restTimerEndsAt - before).toBe(60000);
+      await flush(() => remove.props.onAccessibilityAction({ nativeEvent: { actionName: 'adjustMore' } }));
+      expect(useAppStore.getState().restTimerEndsAt - before).toBe(0);
+    });
+  });
+});

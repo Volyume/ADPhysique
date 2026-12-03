@@ -12,9 +12,11 @@
  *      points (row long-press and the overflow row, both opening the
  *      existing block-aware reorder sheet), and skipping remains exclusive
  *      to the time-crunch machinery.
- *   2. Every exercise stays visible/reachable on ONE vertical surface:
- *      compact rows before the current exercise, the current one expanded
- *      inline, compact rows after - the horizontal ExerciseNav strip is
+ *   2. Every exercise stays reachable from the ONE focused exercise page.
+ *      RE-PINNED (LOC-863, piece 6): the collapsed section headers above and
+ *      below the active exercise are retired; the position control in the top
+ *      bar ("Exercise n of m") opens the Exercises sheet, whose rows jump
+ *      through handleJumpToExercise. The horizontal ExerciseNav strip stays
  *      retired.
  *   3. The continuous set sequence: completed sets (LoggedSetRow) render
  *      ABOVE the active entry (NowCard), upcoming prescribed sets render
@@ -37,7 +39,14 @@ const SHEETS = fs.readFileSync(
   path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'SessionSheets.js'),
   'utf8',
 );
-
+const LOGGER_SHEETS = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'LoggerSheets.js'),
+  'utf8',
+);
+const TOP_BAR = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'LoggerTopBar.js'),
+  'utf8',
+);
 
 describe('jump is jump: tapping another exercise never skips, reorders or advances programme state', () => {
   test('handleJumpToExercise only audits and moves focus', () => {
@@ -56,13 +65,19 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     expect(fn).not.toContain('handleNextExercise');
   });
 
-  test('the section headers tap into handleJumpToExercise; the overflow sheet opens the existing reorder sheet', () => {
-    // RE-PINNED for the logger rebuild stage A (D220): the navigator is the
-    // session sheet's collapsed ExerciseSection headers; their tap is the
-    // jump handler, and the one order-changing path is the overflow sheet's
-    // Reorder exercises row.
-    expect(SRC).toContain('onPressHeader={() => handleJumpToExercise(i)}');
+  test('the Exercises sheet rows tap into handleJumpToExercise; the exercise menu and overflow sheet reach the existing reorder sheet', () => {
+    // RE-PINNED (LOC-863, piece 6): the navigator is now the Exercises sheet
+    // (opened from the position control in the top bar); its row tap is the
+    // jump handler. The one order-changing path is still the overflow sheet's
+    // Reorder exercises row, now reached through the exercise menu's "More
+    // options" row (handleOpenOverflow).
+    expect(SRC).toContain('onJump={handleJumpToExercise}');
+    expect(SRC).toContain('onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}');
+    expect(LOGGER_SHEETS).toContain('onPress: it.current ? undefined : () => onJump(it.index),');
+    expect(SRC).toMatch(/\{ key: 'more', label: 'More options'[^}]*onPress: handleOpenOverflow/);
     expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
+    // Jumping is the only thing the sheet does with a row: it never reorders.
+    expect(LOGGER_SHEETS).not.toMatch(/setWorkoutExercises|handleReorder|_timeCrunchSkipped/);
     expect(SRC).not.toContain('<WorkoutOutline');
   });
 
@@ -80,21 +95,23 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
 });
 
 describe('one workout surface: the outline navigator keeps every exercise reachable (phase 2B)', () => {
-  test('every exercise is a section of the one session sheet: collapsed headers above and below the active one', () => {
-    // RE-PINNED for the logger rebuild stage A (D220): the outline strip is
-    // retired; the session sheet renders every exercise as an
-    // ExerciseSection, collapsed to its 56 dp header unless active, so each
-    // is one tap away without a separate navigator.
-    expect(SRC).toContain("import ExerciseSection from '../components/workout/session/ExerciseSection';");
+  test('every exercise is a row of the Exercises sheet, one tap from the top bar', () => {
+    // RE-PINNED (LOC-863, piece 6): the collapsed ExerciseSection headers
+    // above and below the active exercise are retired (the page is one
+    // focused exercise). Every exercise stays reachable: the top bar's
+    // "Exercise n of m" control opens the Exercises sheet, which lists every
+    // exercise built from outlineItems, and a tap jumps to it.
+    expect(SRC).toContain("import { LeaveSheet, ExercisesSheet, ExerciseMenu } from '../components/workout/session/LoggerSheets';");
     expect(SRC).not.toContain("import WorkoutOutline from");
-    const scrollIdx = SRC.indexOf('<ScrollView\n          ref={scrollRef}');
-    const beforeIdx = SRC.indexOf('{collapsedSectionsBefore}');
-    const activeIdx = SRC.indexOf('<ExerciseSection\n            index={currentExerciseIndex + 1}');
-    const afterIdx = SRC.indexOf('{collapsedSectionsAfter}');
-    expect(scrollIdx).toBeGreaterThan(-1);
-    expect(beforeIdx).toBeGreaterThan(scrollIdx);
-    expect(activeIdx).toBeGreaterThan(beforeIdx);
-    expect(afterIdx).toBeGreaterThan(activeIdx);
+    expect(SRC).not.toContain('ExerciseSection');
+    expect(SRC).not.toContain('collapsedSectionsBefore');
+    expect(SRC).not.toContain('collapsedSectionsAfter');
+    expect(SRC).toContain('const exerciseSheetItems = outlineItemsShown.map((item, i) => ({');
+    expect(SRC).toMatch(/<ExercisesSheet[\s\S]*?items=\{exerciseSheetItems\}\s*onJump=\{handleJumpToExercise\}/);
+    expect(LOGGER_SHEETS).toContain('const rows = items.map((it) => {');
+    // The top bar's position control is the way in.
+    expect(TOP_BAR).toContain('testID="volyume-exercise-position"');
+    expect(TOP_BAR).toMatch(/onPress=\{onExercises\}/);
     // The horizontal pill strip stays retired, and so does the phase-2
     // card-per-exercise list.
     expect(SRC).not.toContain('<ExerciseNav');

@@ -17,7 +17,9 @@
  *   - no "Set 4 of 3" past the target (D10);
  *   - Time Crunch's rest cut reaches the timer (D13);
  *   - Use past the target arms the extra set (D14);
- *   - amber is off the quiet-line buttons and glyphs (P2), at the label role (P3);
+ *   - amber is off the quiet-line buttons and glyphs (P2), at the label role (P3)
+ *     (RE-PINNED, LOC-863 piece 6: they are the shared TextAction and Icon,
+ *     ink in the approved palette, the action role at the small size);
  *   - a delete is spoken (P5); the re-seed carries the last reps (P6);
  *   - a refused set keeps the keyboard (P10); tick-all never counts drop sets (P12);
  *   - the lock-screen Log finishes a cluster (unsure 2).
@@ -30,6 +32,8 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SRC = read('screens/ActiveWorkoutScreen.js');
 const ROW = read('components/workout/session/SetRow.js');
 const TABLE = read('components/workout/session/SetTable.js');
+const BUTTON = read('components/Button.js');
+const STRIP = read('components/workout/StatusStrip.js');
 
 describe('the second logger audit stays fixed', () => {
   test('blocker 1: the hardware back listener is focus-scoped', () => {
@@ -69,7 +73,14 @@ describe('the second logger audit stays fixed', () => {
     // (Add set / Remove set are kept per exercise in a map and survive a
     // change); it still closes the sheet on every exercise change.
     expect(SRC).toMatch(/setEditValue\(null\);\s*setRowSheet\(null\);\s*\/\/ eslint-disable-next-line react-hooks\/exhaustive-deps\s*\}, \[currentExerciseIndex, exercise\?\.id\]\);/);
-    expect(SRC).toContain("onCheck: () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged'");
+    // RE-PINNED (LOC-863, piece 6): the opener is one named function,
+    // openLoggedRowSheet, which dismisses the keyboard, cancels the pending
+    // auto-advance and opens the logged row's sheet. The tick is still the
+    // button for the set's sheet (onCheck), and the set number is now a second
+    // button for the same sheet (onPressMarker, F-181); both use that function.
+    expect(SRC).toContain("const openLoggedRowSheet = () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged'");
+    expect(SRC).toContain('onCheck: openLoggedRowSheet,');
+    expect(SRC).toContain('onPressMarker: openLoggedRowSheet,');
     expect(SRC).not.toContain('onLongPressRow:');
   });
 
@@ -124,16 +135,32 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).toContain('applyLastSetToEntry(nextLast);');
   });
 
-  test('P2, P3: the quiet-line buttons wear the border at the label role; the glyphs are ink', () => {
-    expect(SRC).not.toMatch(/inlineActionPill: \{[^}]*withAlpha\(t\.colors\.primary/);
-    expect(SRC).toContain("inlineActionPillText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.textPrimary },");
-    expect(SRC).toContain('<Ionicons name="flash-outline" size={16} color={t.colors.textSecondary} />');
-    expect(SRC).toContain('<Ionicons name="bulb-outline" size={16} color={t.colors.textSecondary}');
-    expect(SRC).toContain('<Ionicons name="add" size={20} color={t.colors.textPrimary} />');
+  test('P2, P3: the quiet-line buttons are the shared text action at the action role; the glyphs are ink, never amber', () => {
+    // RE-PINNED (LOC-863, piece 6): inlineActionPill and its text style are
+    // deleted, and the screen no longer draws raw Ionicons. The quiet-line
+    // buttons (Add set, Cancel, Mini-set, Full session, Got it) are the
+    // shared TextAction; in the approved palette it is transparent with ink
+    // label and ink glyph (no amber tint), at the small action role. The
+    // glyphs on the chips and notices are the shared Icon, whose colour is
+    // ink unless a caller passes one, and none of these callers does.
+    expect(SRC).not.toMatch(/inlineActionPill/);
+    expect(SRC).not.toMatch(/withAlpha\(t\.colors\.primary/);
+    expect(SRC).not.toContain("from '@expo/vector-icons'");
+    expect(BUTTON).toContain("tertiary: { bg: 'transparent', fg: c.textPrimary, border: 'transparent', iconFg: c.textPrimary },");
+    expect(BUTTON).toContain("designRole(size === 'sm' ? 'action' : 'button', v.fg)");
+    expect(BUTTON).toContain('export function TextAction({ label, ...rest }) { return <Button variant="tertiary" size="sm"');
+    expect(SRC).toContain('<TextAction\n              label="Add set"\n              icon="add"');
+    expect(SRC).toMatch(/<Notice\s+key="starter"\s+icon="flash-outline"/);
+    expect(SRC).toMatch(/<Notice\s+key=\{`note-\$\{note\.id\}`\}\s+icon="bulb-outline"/);
+    expect(STRIP).toContain('<Icon name={icon} role="row" />');
+    expect(STRIP).not.toMatch(/<Icon[^>]*color=\{pv\.color\.(marker|amber|primary)/);
   });
 
   test('P4, P5, P6, P10, P12, unsure 2', () => {
-    expect(SRC).toContain('accessibilityRole="button" accessibilityLabel="Cancel cluster"');
+    // RE-PINNED (LOC-863, piece 6): the cluster's Cancel is a Notice action
+    // (a TextAction, so its button role is the shared Button's), named for the
+    // screen reader.
+    expect(SRC).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
     expect(SRC).toContain("AccessibilityInfo.announceForAccessibility('Set deleted')");
     expect(SRC).toContain('const r = live.repsTarget != null ? live.repsTarget : (carriedReps ?? DEFAULT_SET.reps);');
     expect(SRC).toMatch(/function handleInputLog\(\) \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!cluster && !perSide && !validateSetEntryValue\(\{ value: currentSet, exercise, units \}\)\.ok\) \{/);
@@ -141,10 +168,26 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).toContain('handleCompleteSetPressRef.current = cluster ? finishCluster : handleCompleteSetPress;');
   });
 
-  test('D9, unsure 4: the open well and the column labels keep the numeral cap', () => {
-    expect(ROW).toMatch(/submitBehavior="submit"[\s\S]{0,400}?maxFontSizeMultiplier=\{fontScaleCaps\.numeral\}\s*\/>/);
-    const columns = TABLE.slice(TABLE.indexOf('<View style={[styles.columns, live.columns]}>'), TABLE.indexOf('<View style={styles.colCheck}>'));
-    expect((columns.match(/fontScaleCaps\.numeral/g) || []).length).toBe(3);
-    expect(columns).not.toContain('fontScaleCaps.chrome');
+  // RE-PINNED (LOC-863, piece 6): the old `fontScaleCaps.numeral` (1.15) cap is
+  // gone from the logger BY DESIGN (F-191): the numerals use the type roles
+  // (valueSmall, detailSmall), whose cap is the reading cap (2.0), so a
+  // large-text user can read what they typed. What D9 protected still holds and
+  // is pinned against the new code: the OPEN well's input and the column labels
+  // are both capped by their role (never uncapped, never free-sizing), the
+  // column labels take the role's cap through Type rather than a local number,
+  // and the capped sizes stay within the fixed row geometry.
+  test('D9, unsure 4: the open well and the column labels keep a cap (the roles\' own, 2.0, not an uncapped size)', () => {
+    const { redesignTokens } = require('../../styles/theme');
+    expect(ROW).toContain("const INPUT_ROLE = designRole('valueSmall', pv.color.ink);");
+    expect(ROW).toMatch(/submitBehavior="submit"[\s\S]{0,400}?maxFontSizeMultiplier=\{INPUT_ROLE\.maxFontSizeMultiplier\}\s*\/>/);
+    expect(redesignTokens.text.valueSmall.cap).toBe(2.0);
+    expect(redesignTokens.text.detailSmall.cap).toBe(2.0);
+    const columns = TABLE.slice(TABLE.indexOf('<View style={styles.columns}'), TABLE.indexOf('<View style={styles.colCheck} />'));
+    expect(columns.length).toBeGreaterThan(100);
+    // Three label slots (Set, Last, and the field labels), all through Type's role cap.
+    expect((columns.match(/<Type [^>]*role="detailSmall"/g) || []).length).toBe(3);
+    expect(columns).not.toContain('fontScaleCaps');
+    expect(columns).not.toContain('allowFontScaling={false}');
+    expect(ROW).not.toContain('allowFontScaling={false}');
   });
 });

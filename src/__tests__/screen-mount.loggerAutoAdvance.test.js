@@ -133,18 +133,19 @@ describe('C3: auto-advance countdown is visible and cancellable', () => {
           for (let i = 0; i < 20; i++) await Promise.resolve();
         });
 
-        // Stage B (D220): the countdown is visible as the active section's
-        // footer line; the retired floating row and the retired bar's
-        // advance button are both absent; the check stays the one primary.
+        // RE-PINNED (LOC-863, piece 6): the approved layout always carries the
+        // prominent Next exercise button (the one primary, under the table), and
+        // the countdown is its own 2 dp line on top of it. The retired floating
+        // row ("Next exercise in a moment", "Stay here") stays absent.
         const afterLog = collectText(tree.toJSON()).join('  ');
         expect(afterLog).not.toMatch(/Next exercise in a moment/);
         expect(afterLog).not.toMatch(/Stay here/);
-        expect(findByTestID(tree, 'volyume-btn-next-exercise').length).toBe(0);
+        expect(findByTestID(tree, 'volyume-btn-next-exercise').length).toBe(1);
         expect(findAnyByTestID(tree, 'volyume-countdown-line').length).toBeGreaterThan(0);
         // Past the target the next row waits for Add set: no check to tap.
         expect(findByTestID(tree, 'volyume-btn-complete-set').length).toBe(0);
 
-        // The footer's Add set is the explicit extra-set action; choosing it
+        // Add set (under the table) is the explicit extra-set action; choosing it
         // cancels the pending advance (the line goes) and arms set 3.
         const extraButtons = findByTestID(tree, 'volyume-btn-extra-set');
         expect(extraButtons.length).toBeGreaterThan(0);
@@ -189,12 +190,11 @@ describe('C3: auto-advance countdown is visible and cancellable', () => {
           for (let i = 0; i < 20; i++) await Promise.resolve();
         });
 
-        // Stage B (D220): the tap that moves on is the next section's header.
-        const nextHeader = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
-          && n.props.accessibilityLabel.startsWith('Exercise 2,') && typeof n.props.onPress === 'function')[0];
-        expect(nextHeader).toBeTruthy();
+        // RE-PINNED (LOC-863): the tap that moves on is the Next exercise button.
+        const nextButton = findByTestID(tree, 'volyume-btn-next-exercise')[0];
+        expect(nextButton).toBeTruthy();
         await TestRenderer.act(async () => {
-          nextHeader.props.onPress();
+          nextButton.props.onPress();
           for (let i = 0; i < 10; i++) await Promise.resolve();
         });
         expect(useAppStore.getState().currentExerciseIndex).toBe(1);

@@ -1,25 +1,56 @@
 /**
- * SetTable (12-BUILD-SPEC sections 2, 3, 4 and 6, register D220, the row grid
- * redrawn on the founder's render verdict, addendum 8). Pins: the column labels
- * over the same grid as the rows (SET, LAST, then one label per well box, no
- * TARGET column and no joined label), the weight label and its fallback, the
- * table-level callbacks and their arguments, row-level callbacks
- * flowing through, the tick-all control, the fold of three or more logged rows
- * (copy, rules, toggle, an editing row never hidden), and the token-only
- * source guard.
+ * SetTable, the active exercise's compact table as the approved logger draws it
+ * (LOC-863, piece 6 of LOC-855). The suite pins, against the REAL SetTable and
+ * SetRow:
+ *
+ *   - the column labels: "Set", "Last" (gone from 1.3x text, where each row
+ *     carries its own Last line), then one label per field, in the sentence
+ *     case the design uses (never uppercase), laid on the row's own grid, and
+ *     hidden from the accessibility tree because every row already speaks;
+ *   - the labels per exercise kind and unit: kg or lb over Reps, Reps, Time,
+ *     m or yd over Time;
+ *   - the "Log remaining sets" row under the rows (F-193): it replaces the old
+ *     bare "ALL" column label, names how many sets it logs, has a 48 dp reach,
+ *     and is drawn only when the screen gives it a handler;
+ *   - the table-level callbacks and their arguments, and that they win over a
+ *     row's own, with a row's own used when the table gives none;
+ *   - the fold of three or more logged rows behind "{n} earlier sets logged"
+ *     (and "Hide earlier sets"), a row being edited never hidden;
+ *   - onRowLayout, and kind and units reaching every row.
+ *
+ * The old uppercase overline labels, the "ALL" label and the pixel assertions of
+ * the previous table are gone with the design they described.
  */
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { resolveTheme, type } from '../../../../styles/theme';
-import SetRow, { SET_COLUMNS } from '../SetRow';
-import SetTable from '../SetTable';
+import { Dimensions } from 'react-native';
 
-// Flag on: the table reads the LIVE light palette (secondary ink #5C6269, hairline
-// #E7E8E9), so expected colours come from the same live resolver, not the static dark export.
-const { colors } = resolveTheme({});
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 
-const DOT = String.fromCharCode(0x00b7);
+jest.mock('../../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => {
+    const theme = require('../../../../styles/theme');
+    const { width } = require('react-native').Dimensions.get('window');
+    return theme.resolveTheme({ redesign: true, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
+  },
+}));
+
+const SetRowModule = require('../SetRow');
+const SetRow = SetRowModule.default;
+const { SET_COLUMNS } = SetRowModule;
+const SetTable = require('../SetTable').default;
+const Icon = require('../../../Icon').default;
+const Press = require('../../../Press').default;
+const { hitSlopFor } = require('../../../Press');
+const { redesignTokens } = require('../../../../styles/theme');
+
+const pv = redesignTokens;
 
 function row(id, marker, check, extra = {}) {
   return {
@@ -39,105 +70,197 @@ const THREE_LOGGED = [
   row('e', 4, 'pending'),
 ];
 
-function render(props) {
+// RN's Jest window reports a font scale of 2, so every render states its own.
+function withWindow(width, fontScale, fn) {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
+  try { return fn(); } finally { Dimensions.get = orig; }
+}
+function render(props, { width = 390, fontScale = 1 } = {}) {
   let tree;
-  act(() => { tree = create(<SetTable rows={[]} columnsLabel={{ weight: 'kg' }} {...props} />); });
+  withWindow(width, fontScale, () => {
+    act(() => { tree = create(<SetTable rows={[]} columnsLabel={{ weight: 'kg' }} {...props} />); });
+  });
   return tree;
 }
+// StyleSheet.flatten is a shallow stub under Jest, so styles are flattened here.
+const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean).map((s) => (Array.isArray(s) ? flat(s) : s)));
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byLabel = (tree, label) => hosts(tree, (p) => p.accessibilityLabel === label);
+const byId = (tree, id) => hosts(tree, (p) => p.testID === id);
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };
-const press = (node, ...args) => act(() => { node.props.onPress(...args); });
-const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean).map((s) => (Array.isArray(s) ? flat(s) : s)));
+const pressOf = (tree, label) => tree.root.findAll((n) => n.type === Press && n.props.label === label);
+// A press or an update re-renders at the same window the table was drawn at.
+const press = (node, ...args) => withWindow(390, 1, () => { act(() => { node.props.onPress(...args); }); });
+// Text keeps a figure with its unit by a no-break space; it reads as a space here.
 function words(node) {
   if (node == null) return [];
-  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node).replace(/\u00a0/g, ' ')];
   if (Array.isArray(node)) return node.flatMap(words);
   return words(node.children);
 }
 const rowsShown = (tree) => tree.root.findAllByType(SetRow);
 const markersShown = (tree) => rowsShown(tree).map((r) => r.props.marker);
-const wellsLabelRow = (tree) => one(hosts(tree, (p) => {
-  const s = flat(p.style);
-  return s.flex === 1 && s.minWidth === 0 && s.flexDirection === 'row' && s.gap === 8;
-}));
-// The well labels in order, as drawn (uppercased), read from the label row.
-const wellLabelsOf = (tree) => wellsLabelRow(tree).findAll((n) => n.type === 'Text').map((n) => words(n).join(''));
-const textHost = (tree, content) => one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === content));
+const textsIn = (node) => node.findAll((n) => n.type === 'Text');
+// The column-label bar: the one view hidden from the accessibility tree.
+const header = (tree) => one(hosts(tree, (p) => p.accessibilityElementsHidden === true && p.importantForAccessibility === 'no-hide-descendants'));
+const headerLabels = (tree) => textsIn(header(tree)).map((n) => words(n).join(''));
+// The labels over the fields, in order (everything between Last and the check).
+const wellLabelsOf = (tree) => {
+  const bar = header(tree);
+  const wells = bar.findAll((n) => typeof n.type === 'string' && flat(n.props.style).flex === 1 && flat(n.props.style).flexDirection === 'row');
+  return textsIn(one(wells)).map((n) => words(n).join(''));
+};
+const labelText = (tree, content) => one(textsIn(header(tree)).filter((n) => words(n).join('') === content));
 
 describe('SetTable column labels', () => {
-  test('SET, LAST and one label per well (KG, REPS), uppercase at the overline role in secondary ink, centred', () => {
+  test('Set, Last and one label per field (kg, Reps), in muted ink at the small detail role', () => {
     const tree = render({});
-    ['SET', 'LAST', 'KG', 'REPS'].forEach((label) => {
-      const s = flat(textHost(tree, label).props.style);
-      expect(s.color).toBe(colors.textSecondary);
-      expect(s.fontSize).toBe(type.overline.fontSize);
-      expect(s.fontFamily).toBe(type.overline.fontFamily);
-      expect(s.textTransform).toBe('uppercase');
-      expect(s.textAlign).toBe('center');
+    expect(headerLabels(tree)).toEqual(['Set', 'Last', 'kg', 'Reps']);
+    ['Set', 'Last', 'kg', 'Reps'].forEach((label) => {
+      const s = flat(labelText(tree, label).props.style);
+      expect(s.color).toBe(pv.color.muted);
+      expect(s.fontSize).toBe(pv.text.detailSmall.fontSize);
+      expect(s.fontFamily).toBe(pv.text.detailSmall.fontFamily);
     });
   });
 
-  test('there is no TARGET label and no joined "KG . REPS" label', () => {
-    const shown = words(render({}).toJSON());
+  test('the labels are written in sentence case, never uppercase', () => {
+    const tree = render({ columnsLabel: { weight: 'lb' } });
+    textsIn(header(tree)).forEach((n) => {
+      expect(flat(n.props.style).textTransform).toBeUndefined();
+    });
+    const shown = headerLabels(tree);
+    shown.forEach((label) => expect(label).not.toBe(label.toUpperCase()));
+    expect(shown).not.toContain('SET');
+    expect(shown).not.toContain('LAST');
+    expect(shown).not.toContain('KG');
+    expect(shown).not.toContain('REPS');
+  });
+
+  test('the header is hidden from the accessibility tree', () => {
+    const bar = header(render({}));
+    expect(bar.props.accessibilityElementsHidden).toBe(true);
+    expect(bar.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  test('there is no TARGET label, no joined "kg . Reps" label and no ALL label', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 3 });
+    const shown = words(tree.toJSON());
     expect(shown).not.toContain('TARGET');
-    expect(shown).not.toContain(`KG ${DOT} REPS`);
-    expect(shown).not.toContain(`LB ${DOT} REPS`);
+    expect(shown).not.toContain('Target');
+    expect(shown).not.toContain('ALL');
+    expect(shown).not.toContain('All');
+    expect(shown.join(' ')).not.toMatch(/kg\s*[·.]\s*Reps/i);
   });
 
-  test('the labels follow the unit, and fall back to kg over REPS without one', () => {
-    expect(wellLabelsOf(render({ columnsLabel: { weight: 'lb' } }))).toEqual(['LB', 'REPS']);
-    expect(wellLabelsOf(render({ columnsLabel: {} }))).toEqual(['KG', 'REPS']);
-    expect(wellLabelsOf(render({ columnsLabel: undefined }))).toEqual(['KG', 'REPS']);
+  test('the labels follow the unit, and fall back to kg over Reps without one', () => {
+    expect(wellLabelsOf(render({ columnsLabel: { weight: 'lb' } }))).toEqual(['lb', 'Reps']);
+    expect(wellLabelsOf(render({ columnsLabel: {} }))).toEqual(['kg', 'Reps']);
+    expect(wellLabelsOf(render({ columnsLabel: undefined }))).toEqual(['kg', 'Reps']);
   });
 
-  test('the labels sit on the row grid: same widths, an 8 dp gap, the same padding, a hairline below', () => {
+  test('the labels sit on the row grid: the same widths, an 8 dp gap, a set label 44 wide, a Last label 80 wide, a 48 dp check column', () => {
     const tree = render({});
-    expect(flat(textHost(tree, 'SET').props.style).width).toBe(SET_COLUMNS.marker);
-    expect(flat(textHost(tree, 'LAST').props.style).width).toBe(SET_COLUMNS.last);
-    const wells = flat(wellsLabelRow(tree).props.style);
-    expect(wells.flex).toBe(1);
-    expect(wells.minWidth).toBe(0);
-    expect(wells.flexDirection).toBe('row');
-    expect(wells.gap).toBe(8);
-    ['KG', 'REPS'].forEach((label) => {
-      const s = flat(textHost(tree, label).props.style);
+    expect(flat(labelText(tree, 'Set').props.style).width).toBe(SET_COLUMNS.marker);
+    expect(flat(labelText(tree, 'Last').props.style).width).toBe(SET_COLUMNS.last);
+    expect(SET_COLUMNS).toEqual({ marker: 44, last: 80, check: 48 });
+    const bar = flat(header(tree).props.style);
+    expect(bar.flexDirection).toBe('row');
+    expect(bar.gap).toBe(8);
+    const check = header(tree).findAll((n) => typeof n.type === 'string' && flat(n.props.style).width === SET_COLUMNS.check);
+    expect(check).toHaveLength(1);
+    const wells = one(header(tree).findAll((n) => typeof n.type === 'string' && flat(n.props.style).flex === 1 && flat(n.props.style).flexDirection === 'row'));
+    expect(flat(wells.props.style).gap).toBe(8);
+    expect(flat(wells.props.style).minWidth).toBe(0);
+    ['kg', 'Reps'].forEach((label) => {
+      const s = flat(labelText(tree, label).props.style);
       expect(s.flex).toBe(1);
       expect(s.minWidth).toBe(0);
     });
-    const bar = one(hosts(tree, (p) => flat(p.style).minHeight === 36 && flat(p.style).borderBottomWidth === 1));
-    const s = flat(bar.props.style);
-    expect(s.gap).toBe(8);
-    expect(s.paddingLeft).toBe(12);
-    expect(s.paddingRight).toBe(8);
-    expect(s.borderBottomColor).toBe(colors.borderSubtle);
+  });
+
+  // RE-PINNED (LOC-863, piece 6; found by the clip check at 360 wide and 2.0x text): the field labels
+  // (kg, Reps) are no longer cut to one line, so a label is drawn whole at any text size; they never
+  // fit-scale. Only the short fixed labels (Set, Last) stay one line.
+  test('a label is never fit-scaled; the field labels may wrap and so are never cut', () => {
+    const tree = render({});
+    textsIn(header(tree)).forEach((n) => {
+      expect(n.props.adjustsFontSizeToFit).toBeUndefined();
+    });
+    // The last two labels are the field labels (kg, Reps).
+    textsIn(header(tree)).slice(-2).forEach((n) => expect(n.props.numberOfLines).toBeUndefined());
+  });
+
+  test('from 1.3x text the Last label goes (each row carries its own Last line); below it, it stays', () => {
+    expect(headerLabels(render({}, { fontScale: 1.29 }))).toEqual(['Set', 'Last', 'kg', 'Reps']);
+    [1.3, 2.0].forEach((fontScale) => {
+      expect(headerLabels(render({}, { width: 360, fontScale }))).toEqual(['Set', 'kg', 'Reps']);
+    });
   });
 });
 
-describe('SetTable tick-all', () => {
-  test('without onLogRemaining the check column is empty: no glyph, no word, no control', () => {
-    const tree = render({});
-    expect(byLabel(tree, 'Log remaining sets')).toHaveLength(0);
-    expect(tree.root.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
-    expect(words(tree.toJSON())).not.toContain('ALL');
+describe('SetTable log remaining sets (F-193)', () => {
+  test('without onLogRemaining nothing is drawn: no row, no glyph, no word, no control', () => {
+    const tree = render({ rows: [row('a', 1, 'next')], remainingCount: 3 });
+    expect(byId(tree, 'volyume-btn-log-remaining')).toHaveLength(0);
+    expect(words(tree.toJSON()).join(' ')).not.toMatch(/remaining/i);
+    expect(tree.root.findAllByType(Icon).filter((n) => n.props.name === 'check')).toHaveLength(0);
   });
 
-  test('with onLogRemaining it is the word ALL in the column label style, a button that calls it with no arguments', () => {
-    const onLogRemaining = jest.fn();
-    const tree = render({ onLogRemaining });
-    const button = one(byLabel(tree, 'Log remaining sets'));
+  test('with onLogRemaining and a count it reads "Log remaining N sets" and is spoken "Log the remaining N sets as shown"', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 3, rows: [row('a', 1, 'next')] });
+    const button = one(byId(tree, 'volyume-btn-log-remaining'));
+    expect(button.props.accessibilityLabel).toBe('Log the remaining 3 sets as shown');
     expect(button.props.accessibilityRole).toBe('button');
-    expect(button.props.hitSlop).toEqual({ top: 6, bottom: 6, left: 6, right: 6 });
-    expect(tree.root.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
-    const all = flat(textHost(tree, 'ALL').props.style);
-    expect(all.color).toBe(colors.textSecondary);
-    expect(all.fontSize).toBe(type.overline.fontSize);
-    expect(all.fontFamily).toBe(type.overline.fontFamily);
-    expect(all.textTransform).toBe('uppercase');
-    expect(all.textAlign).toBe('center');
-    press(button);
+    expect(words(button).join('')).toBe('Log remaining 3 sets');
+    expect(words(tree.toJSON())).toContain('Log remaining 3 sets');
+  });
+
+  test('with no count (or one) it reads "Log remaining sets"', () => {
+    [0, 1, undefined].forEach((remainingCount) => {
+      const tree = render({ onLogRemaining: () => {}, remainingCount });
+      const button = one(byId(tree, 'volyume-btn-log-remaining'));
+      expect(words(button).join('')).toBe('Log remaining sets');
+      expect(button.props.accessibilityLabel).toBe('Log the remaining sets as shown');
+    });
+  });
+
+  test('the old ALL column label is gone', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 4, rows: THREE_LOGGED });
+    expect(words(tree.toJSON())).not.toContain('ALL');
+    expect(headerLabels(tree)).not.toContain('ALL');
+  });
+
+  test('a hit area of at least 48 dp: a 48 dp row and a 32 dp visual that grows through its slop', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 3 });
+    const button = one(byId(tree, 'volyume-btn-log-remaining'));
+    expect(flat(button.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(one(pressOf(tree, 'Log the remaining 3 sets as shown')).props.visual).toBe(32);
+    expect(button.props.hitSlop).toEqual(hitSlopFor(32));
+    expect(32 + button.props.hitSlop.top + button.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+  });
+
+  test('pressing it calls onLogRemaining with no arguments', () => {
+    const onLogRemaining = jest.fn();
+    const tree = render({ onLogRemaining, remainingCount: 2 });
+    press(one(pressOf(tree, 'Log the remaining 2 sets as shown')), { nativeEvent: {} });
     expect(onLogRemaining).toHaveBeenCalledTimes(1);
     expect(onLogRemaining).toHaveBeenCalledWith();
+  });
+
+  test('it sits under the rows, after the last one', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 2, rows: [row('a', 1, 'next'), row('b', 2, 'pending'), row('c', 3, 'pending')] });
+    const shown = words(tree.toJSON());
+    expect(shown.indexOf('Log remaining 2 sets')).toBeGreaterThan(shown.lastIndexOf('3'));
+  });
+
+  test('it carries a check glyph and a hairline above it', () => {
+    const tree = render({ onLogRemaining: () => {}, remainingCount: 2 });
+    const button = one(byId(tree, 'volyume-btn-log-remaining'));
+    expect(button.findAll((n) => n.type === Icon).map((n) => n.props.name)).toEqual(['check']);
+    const bar = hosts(tree, (p) => flat(p.style).borderTopWidth === 1 && flat(p.style).borderTopColor === pv.color.line);
+    expect(bar.length).toBeGreaterThan(0);
   });
 });
 
@@ -150,22 +273,23 @@ describe('SetTable rows and callbacks', () => {
   test('empty or missing rows render only the labels', () => {
     expect(markersShown(render({ rows: [] }))).toEqual([]);
     expect(markersShown(render({ rows: undefined }))).toEqual([]);
+    expect(headerLabels(render({ rows: undefined }))).toEqual(['Set', 'Last', 'kg', 'Reps']);
   });
 
   test('table-level onCheck gets the row id; onPressWell gets the id and the field', () => {
     const onCheck = jest.fn();
     const onPressWell = jest.fn();
     const tree = render({ rows: [row('r1', 1, 'logged'), row('r2', 2, 'next')], onCheck, onPressWell });
-    press(one(byLabel(tree, 'Log set 2')));
-    press(one(byLabel(tree, 'Set 1 weight')));
-    press(one(byLabel(tree, 'Set 2 reps')));
+    press(one(pressOf(tree, 'Log set 2')));
+    press(one(pressOf(tree, 'Set 1 weight')));
+    press(one(pressOf(tree, 'Set 2 reps')));
     expect(onCheck.mock.calls).toEqual([['r2']]);
     expect(onPressWell.mock.calls).toEqual([['r1', 'weight'], ['r2', 'reps']]);
   });
 
   test('the next row keeps volyume-btn-complete-set through the table', () => {
     const tree = render({ rows: [row('r1', 1, 'logged'), row('r2', 2, 'next')], onCheck: () => {} });
-    expect(hosts(tree, (p) => p.testID === 'volyume-btn-complete-set')).toHaveLength(1);
+    expect(byId(tree, 'volyume-btn-complete-set')).toHaveLength(1);
   });
 
   test('row-level callbacks are used when the table gives none, and onPressLast always flows through', () => {
@@ -173,21 +297,44 @@ describe('SetTable rows and callbacks', () => {
     const rowWell = jest.fn();
     const onPressLast = jest.fn();
     const tree = render({ rows: [row('r2', 2, 'next', { onCheck: rowCheck, onPressWell: rowWell, onPressLast })] });
-    press(one(byLabel(tree, 'Log set 2')));
-    press(one(byLabel(tree, 'Set 2 weight')));
-    press(one(byLabel(tree, "Use last session's set")));
+    press(one(pressOf(tree, 'Log set 2')));
+    press(one(pressOf(tree, 'Set 2 weight')));
+    press(one(pressOf(tree, "Use last session's set")));
     expect(rowCheck).toHaveBeenCalledTimes(1);
+    expect(rowCheck).toHaveBeenCalledWith();
     expect(rowWell).toHaveBeenCalledWith('weight');
     expect(onPressLast).toHaveBeenCalledTimes(1);
   });
 
   test('a table-level callback wins over the row\'s own', () => {
     const rowCheck = jest.fn();
+    const rowWell = jest.fn();
     const onCheck = jest.fn();
-    const tree = render({ rows: [row('r2', 2, 'next', { onCheck: rowCheck })], onCheck });
-    press(one(byLabel(tree, 'Log set 2')));
+    const onPressWell = jest.fn();
+    const tree = render({ rows: [row('r2', 2, 'next', { onCheck: rowCheck, onPressWell: rowWell })], onCheck, onPressWell });
+    press(one(pressOf(tree, 'Log set 2')));
+    press(one(pressOf(tree, 'Set 2 reps')));
     expect(onCheck).toHaveBeenCalledWith('r2');
+    expect(onPressWell).toHaveBeenCalledWith('r2', 'reps');
     expect(rowCheck).not.toHaveBeenCalled();
+    expect(rowWell).not.toHaveBeenCalled();
+  });
+
+  test('onRowLayout is called with the row id and its y inside the table', () => {
+    const onRowLayout = jest.fn();
+    const tree = render({
+      rows: [row('r1', 1, 'logged', { testIDs: { row: 'row-1' } }), row('r2', 2, 'next', { testIDs: { row: 'row-2' } })],
+      onRowLayout,
+    });
+    act(() => { one(byId(tree, 'row-2')).props.onLayout({ nativeEvent: { layout: { x: 0, y: 120, width: 300, height: 56 } } }); });
+    act(() => { one(byId(tree, 'row-1')).props.onLayout({}); });
+    expect(onRowLayout.mock.calls).toEqual([['r2', 120], ['r1', 0]]);
+  });
+
+  test('without onRowLayout a row\'s own onLayout still reaches its view', () => {
+    const own = jest.fn();
+    const tree = render({ rows: [row('r1', 1, 'next', { onLayout: own, testIDs: { row: 'row-1' } })] });
+    expect(one(byId(tree, 'row-1')).props.onLayout).toBe(own);
   });
 });
 
@@ -205,31 +352,27 @@ describe('SetTable fold', () => {
     const toggle = one(byLabel(tree, 'Show 2 earlier logged sets'));
     expect(toggle.props.accessibilityRole).toBe('button');
     expect(toggle.props.accessibilityState).toEqual({ expanded: false });
-    const s = flat(textHost(tree, '2 earlier sets logged').props.style);
-    expect(s.color).toBe(colors.textSecondary);
-    expect(s.fontSize).toBe(type.label.fontSize);
+    const text = one(textsIn(toggle));
+    expect(words(text).join('')).toBe('2 earlier sets logged');
+    expect(flat(text.props.style).color).toBe(pv.color.muted);
   });
 
   test('the toggle opens and closes the fold', () => {
     const tree = render({ rows: THREE_LOGGED });
-    press(one(byLabel(tree, 'Show 2 earlier logged sets')));
+    press(one(pressOf(tree, 'Show 2 earlier logged sets')));
     expect(markersShown(tree)).toEqual(['W', 1, 2, 3, 4]);
     expect(words(tree.toJSON())).toContain('Hide earlier sets');
     const open = one(byLabel(tree, 'Hide earlier logged sets'));
     expect(open.props.accessibilityState).toEqual({ expanded: true });
-    press(open);
+    press(one(pressOf(tree, 'Hide earlier logged sets')));
     expect(markersShown(tree)).toEqual([2, 3, 4]);
   });
 
-  test('the fold line has a 48 dp reach: 36 dp tall plus a 6 dp slop top and bottom', () => {
+  test('the fold line has a 48 dp reach: 32 dp tall plus a slop top and bottom', () => {
     const toggle = one(byLabel(render({ rows: THREE_LOGGED }), 'Show 2 earlier logged sets'));
-    expect(flat(toggle.props.style).minHeight).toBe(36);
-    expect(toggle.props.hitSlop).toEqual({ top: 6, bottom: 6, left: 0, right: 0 });
-  });
-
-  test('the fold line pads 12 dp each side', () => {
-    const toggle = one(byLabel(render({ rows: THREE_LOGGED }), 'Show 2 earlier logged sets'));
-    expect(flat(toggle.props.style).paddingHorizontal).toBe(12);
+    expect(flat(toggle.props.style).minHeight).toBe(32);
+    expect(toggle.props.hitSlop).toEqual(hitSlopFor(32));
+    expect(32 + toggle.props.hitSlop.top + toggle.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
   });
 
   test('a row being edited is never hidden, and the count is singular when one hides', () => {
@@ -245,39 +388,47 @@ describe('SetTable fold', () => {
     expect(byLabel(tree, 'Show 1 earlier logged set')).toHaveLength(1);
   });
 
+  test('rows that are not logged are never folded', () => {
+    const tree = render({ rows: [row('a', 1, 'logged'), row('b', 2, 'logged'), row('c', 3, 'logged'), row('d', 4, 'next'), row('e', 5, 'pending'), row('f', 6, 'pending')] });
+    expect(markersShown(tree)).toEqual([3, 4, 5, 6]);
+  });
+
   test('the fold appears as the third set is logged, and an opened fold stays open as more are logged', () => {
-    let tree;
     const props = { columnsLabel: { weight: 'kg' } };
-    act(() => { tree = create(<SetTable {...props} rows={THREE_LOGGED.slice(0, 2)} />); });
+    let tree;
+    withWindow(390, 1, () => { act(() => { tree = create(<SetTable {...props} rows={THREE_LOGGED.slice(0, 2)} />); }); });
     expect(markersShown(tree)).toEqual(['W', 1]);
-    act(() => { tree.update(<SetTable {...props} rows={THREE_LOGGED} />); });
+    withWindow(390, 1, () => { act(() => { tree.update(<SetTable {...props} rows={THREE_LOGGED} />); }); });
     expect(markersShown(tree)).toEqual([2, 3, 4]);
-    press(one(byLabel(tree, 'Show 2 earlier logged sets')));
+    press(one(pressOf(tree, 'Show 2 earlier logged sets')));
     const more = [...THREE_LOGGED.slice(0, 3), row('d', 3, 'logged'), row('e', 4, 'next')];
-    act(() => { tree.update(<SetTable {...props} rows={more} />); });
+    withWindow(390, 1, () => { act(() => { tree.update(<SetTable {...props} rows={more} />); }); });
     expect(markersShown(tree)).toEqual(['W', 1, 2, 3, 4]);
   });
 });
 
 describe('SetTable kinds (column labels and row pass-through)', () => {
   test.each([
-    ['weight_reps', { weight: 'kg' }, 'kg', ['KG', 'REPS']],
-    [undefined, { weight: 'lb' }, 'lb', ['LB', 'REPS']],
-    ['reps_only', { weight: 'kg' }, 'kg', ['REPS']],
-    ['duration', { weight: 'kg' }, 'kg', ['TIME']],
-    ['distance', { weight: 'kg' }, 'kg', ['M', 'TIME']],
-    ['distance', { weight: 'lb' }, 'lb', ['YD', 'TIME']],
-  ])('kind %s with %j and units %s labels the wells %j, one label per box', (kind, columnsLabel, units, expected) => {
+    ['weight_reps', { weight: 'kg' }, 'kg', ['kg', 'Reps']],
+    [undefined, { weight: 'lb' }, 'lb', ['lb', 'Reps']],
+    ['reps_only', { weight: 'kg' }, 'kg', ['Reps']],
+    ['duration', { weight: 'kg' }, 'kg', ['Time']],
+    ['distance', { weight: 'kg' }, 'kg', ['m', 'Time']],
+    ['distance', { weight: 'lb' }, 'lb', ['yd', 'Time']],
+  ])('kind %s with %j and units %s labels the fields %j, one label per field', (kind, columnsLabel, units, expected) => {
     const tree = render({ kind, columnsLabel, units });
     expect(wellLabelsOf(tree)).toEqual(expected);
+    expect(headerLabels(tree)).toEqual(['Set', 'Last', ...expected]);
     expect(words(tree.toJSON())).not.toContain('TARGET');
-    wellsLabelRow(tree).findAll((n) => n.type === 'Text').forEach((n) => {
+    const wells = header(tree).findAll((n) => typeof n.type === 'string' && flat(n.props.style).flex === 1 && flat(n.props.style).flexDirection === 'row');
+    textsIn(one(wells)).forEach((n) => {
       expect(flat(n.props.style).flex).toBe(1);
+      expect(n.props.style).toBeDefined();
     });
   });
 
-  test('units default to kg for the distance label', () => {
-    expect(wellLabelsOf(render({ kind: 'distance' }))).toEqual(['M', 'TIME']);
+  test('units default to kg for the distance label (metres)', () => {
+    expect(wellLabelsOf(render({ kind: 'distance' }))).toEqual(['m', 'Time']);
   });
 
   test('kind, units, inputField, onLongPressRow and checkLabel reach every SetRow', () => {
@@ -298,33 +449,52 @@ describe('SetTable kinds (column labels and row pass-through)', () => {
     const tree = render({
       kind: 'duration',
       units: 'lb',
-      rows: [row('a', 1, 'next'), row('b', 2, 'pending', { kind: 'reps_only' })],
+      rows: [row('a', 1, 'next'), row('b', 2, 'pending', { kind: 'reps_only', units: 'kg' })],
     });
     const [a, b] = rowsShown(tree).map((r) => r.props);
     expect(a.kind).toBe('duration');
-    expect(b.kind).toBe('reps_only');
     expect(a.units).toBe('lb');
+    expect(b.kind).toBe('reps_only');
+    expect(b.units).toBe('kg');
   });
 
-  test('the tick-all control carries volyume-btn-log-remaining', () => {
-    const tree = render({ onLogRemaining: () => {} });
-    expect(one(byLabel(tree, 'Log remaining sets')).props.testID).toBe('volyume-btn-log-remaining');
+  test('a kind reaches the rows\' fields: a duration table draws one time field per row', () => {
+    const tree = render({ kind: 'duration', rows: [row('a', 1, 'next', { wells: { reps: 90, state: 'next' } })] });
+    expect(byLabel(tree, 'Set 1 time')).toHaveLength(1);
+    expect(byLabel(tree, 'Set 1 weight')).toHaveLength(0);
+    expect(words(one(byLabel(tree, 'Set 1 time'))).join('')).toBe('1:30');
+  });
+
+  test('the table\'s rows lay out at large text without the Last column', () => {
+    const tree = render({ rows: [row('a', 1, 'next')] }, { width: 360, fontScale: 2.0 });
+    expect(headerLabels(tree)).toEqual(['Set', 'kg', 'Reps']);
+    expect(words(tree.toJSON())).toContain('Last');
+    expect(rowsShown(tree)).toHaveLength(1);
   });
 });
 
-describe('SetTable source guard (tokens only)', () => {
+describe('SetTable source guard', () => {
   const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'SetTable.js'), 'utf8');
-  test('no hex or rgb literal', () => {
+
+  test('no hex or rgb literal: colours come from the tokens', () => {
     expect(SRC).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(SRC).not.toMatch(/rgba?\(/);
   });
-  test('no fontSize or fontWeight literal', () => {
+
+  test('no fontSize or fontWeight literal: type comes from the roles', () => {
     expect(SRC).not.toMatch(/fontSize\s*:/);
     expect(SRC).not.toMatch(/fontWeight\s*:/);
   });
+
+  test('no uppercase transform and no ALL label', () => {
+    expect(SRC).not.toMatch(/textTransform/);
+    expect(SRC).not.toMatch(/>\s*ALL\s*</);
+  });
+
   test('no em dash', () => {
     expect(SRC).not.toContain(String.fromCharCode(0x2014));
   });
+
   test('no estimated max, plate readout, RPE or RIR', () => {
     expect(SRC).not.toMatch(/\b(e1rm|1rm|est\.? ?max|plate|rpe|rir)\b/i);
   });

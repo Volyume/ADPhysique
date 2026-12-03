@@ -1,30 +1,65 @@
 /**
- * SetRow (12-BUILD-SPEC sections 2, 2a and 3, register D220, the row redrawn on
- * the founder's render verdict, addendum 8). Pins: the three row states and the
- * editing state (wells and check), the markers, the Last cell (plain, stale,
- * pressable), the record mark (a plain "PR" under the set number, no Target
- * column, no pill), the wells as separate flex 1 boxes with an 8 dp gap and no
- * divider, the 28 dp check, every callback and its argument, the test ids, the
- * sizes, the accessibility labels and the token-only source guard.
+ * SetRow, as the approved logger draws it (LOC-863, piece 6 of LOC-855; the row
+ * was rebuilt on the kit's Type, Icon and Press parts). The suite pins, against
+ * the REAL component:
+ *
+ *   - the grid: set 44, Last 80, check 48, a 56 dp row with a hairline above it
+ *     and an 8 dp gap, fields as outlined boxes (1 dp outline, 2 dp ink while
+ *     one is being edited);
+ *   - THREE distinct set states, told apart by shape and weight so none depends
+ *     on hue (F-188, F-189): logged is a filled ink box with a white tick; next
+ *     is an empty box with a heavy ink outline, NO tick, on a row with the
+ *     surface tint; pending is an empty box with the quiet outline (3:1 on
+ *     white), no tick, not pressable;
+ *   - a prescribed value (pending, or a ghost on the next set) is drawn muted
+ *     and spoken as "prescribed, not logged"; only an entered or logged value is
+ *     in ink. A range such as "12-15" is shown as written and is never a number;
+ *   - the spoken forms: a weight in words (F-197), the Last figure in words
+ *     (F-199), the typing field's name, the set names, a personal best that
+ *     says so in words, a filmed clip, the marker as plain text (no badge, F-209);
+ *   - every callback and its arguments, the test ids, the four exercise kinds,
+ *     the phone-keyboard path, the row hold and holdOff, and the large-text
+ *     rule (from 1.3x the Last figure leaves the row for a line under it).
+ *
+ * Old pixel assertions (a surface2 fill, a 28 dp ring, a W pill, an amber "PR",
+ * 64 dp rows, Ionicons glyph names) are gone with the design they described.
+ *
+ * Spoken values: SetRow hands accessibilityValue to Press, and Press hands it on
+ * to PressableCard, which does not forward it to the native view today. The
+ * spoken-value assertions therefore read it from the Press element, which is
+ * what SetRow decides; see the report with this change.
  */
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { redesignTokens, resolveTheme, radius, spacing, type } from '../../../../styles/theme';
-import SetRow, { SET_COLUMNS } from '../SetRow';
+import { Dimensions } from 'react-native';
 
-// Flag on: the row reads the LIVE light palette, so expected colours come from the
-// same live resolver rather than the static dark export.
-const { colors } = resolveTheme({});
-// Flag on (review item 13): the box being typed into wears a heavier full-ink
-// (primary) 2 dp outline instead of the old 40% amber edge. The quiet boxes keep
-// the 1.5 dp border.
-const EDITING_BORDER = 2;
-const expectEditingEdge = (box) => {
-  expect(box.borderColor).toBe(colors.primary);
-  expect(box.borderWidth).toBe(EDITING_BORDER);
-};
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 
+// The kit parts read the live theme; this is the real resolver on the redesign
+// palette (the same mock the kit's own suite uses).
+jest.mock('../../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => {
+    const theme = require('../../../../styles/theme');
+    const { width } = require('react-native').Dimensions.get('window');
+    return theme.resolveTheme({ redesign: true, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
+  },
+}));
+
+const SetRowModule = require('../SetRow');
+const SetRow = SetRowModule.default;
+const { SET_COLUMNS, LARGE_TEXT, spokenWeight, spokenLast } = SetRowModule;
+const Icon = require('../../../Icon').default;
+const Press = require('../../../Press').default;
+const { hitSlopFor } = require('../../../Press');
+const { redesignTokens } = require('../../../../styles/theme');
+
+const pv = redesignTokens;
 const DOT = String.fromCharCode(0x00b7);
 const TIMES = String.fromCharCode(0x00d7);
 
@@ -35,332 +70,500 @@ const BASE = {
   check: 'next',
 };
 
-function render(props) {
+// RN's Jest window reports a font scale of 2, so every render states its own.
+function withWindow(width, fontScale, fn) {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
+  try { return fn(); } finally { Dimensions.get = orig; }
+}
+function render(props, { width = 390, fontScale = 1 } = {}) {
   let tree;
-  act(() => { tree = create(<SetRow {...BASE} {...props} />); });
+  withWindow(width, fontScale, () => { act(() => { tree = create(<SetRow {...BASE} {...props} />); }); });
   return tree;
 }
+// StyleSheet.flatten is a shallow stub under Jest, so styles are flattened here.
+const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean).map((s) => (Array.isArray(s) ? flat(s) : s)));
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byLabel = (tree, label) => hosts(tree, (p) => p.accessibilityLabel === label);
 const byId = (tree, id) => hosts(tree, (p) => p.testID === id);
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };
+// The Press element of a control (what SetRow decided), found by its spoken name.
+const pressOf = (tree, label) => tree.root.findAll((n) => n.type === Press && n.props.label === label);
 const press = (node) => act(() => { node.props.onPress(); });
-const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean).map((s) => (Array.isArray(s) ? flat(s) : s)));
 function words(node) {
   if (node == null) return [];
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (Array.isArray(node)) return node.flatMap(words);
   return words(node.children);
 }
-const textIn = (node) => node.findAll((n) => n.type === 'Text')[0];
-const wellText = (tree, label) => flat(textIn(one(byLabel(tree, label))).props.style);
+const textsIn = (node) => node.findAll((n) => n.type === 'Text');
+const textNode = (tree, content) => one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === content));
+const wellColour = (tree, label) => flat(textsIn(one(byLabel(tree, label)))[0].props.style).color;
+const wellValue = (tree, label) => one(pressOf(tree, label)).props.accessibilityValue;
 const wellsRow = (tree) => one(hosts(tree, (p) => {
   const s = flat(p.style);
-  return s.flex === 1 && s.flexDirection === 'row' && s.gap === 8;
+  return s.flex === 1 && s.minWidth === 0 && s.flexDirection === 'row' && s.gap === 8;
 }));
-const boxOf = (tree, label) => flat(one(byLabel(tree, label)).props.style);
-const circleOf = (touchable) => touchable.findAll((n) => n.type === 'View')[0];
-const tickOf = (touchable) => touchable.findAll((n) => n.type === 'Ionicons')[0];
+const lineRow = (tree) => one(hosts(tree, (p) => {
+  const s = flat(p.style);
+  return s.flexDirection === 'row' && s.minHeight === 56 && s.gap === 8;
+}));
+// The drawn check box (the 48 by 40 view inside the check's button).
+const checkBox = (tree, id = 'c') => one(one(byId(tree, id)).findAll((n) => typeof n.type === 'string' && flat(n.props.style).height === 40));
+const glyphsIn = (host) => host.findAll((n) => n.type === Icon);
+const withCheck = (props) => render({ testIDs: { check: 'c', row: 'r' }, ...props });
 
-describe('SetRow wells', () => {
-  test('the wells container shares the remaining width: flex 1, row, an 8 dp gap between the boxes', () => {
-    const s = flat(wellsRow(render({})).props.style);
-    expect(s.flex).toBe(1);
-    expect(s.minWidth).toBe(0);
-    expect(s.flexDirection).toBe('row');
-    expect(s.gap).toBe(spacing.sm);
+describe('SetRow grid', () => {
+  test('the columns are set 44, Last 80, check 48', () => {
+    expect(SET_COLUMNS).toEqual({ marker: 44, last: 80, check: 48 });
   });
 
-  test.each([['logged'], ['next']])('%s: two separate boxes in the house field (surface2, 1.5 border, radius md, 44 dp, flex 1), primary-ink values at the regular numeric face', (state) => {
-    const tree = render({ wells: { weight: 70, reps: 8, state }, check: state });
+  test('the row is 56 dp tall with a hairline above it and an 8 dp gap between the columns', () => {
+    const tree = render({ testIDs: { row: 'r' } });
+    const row = flat(one(byId(tree, 'r')).props.style);
+    expect(row.minHeight).toBe(56);
+    expect(row.borderTopWidth).toBe(1);
+    expect(row.borderBottomWidth).toBeUndefined();
+    const line = flat(lineRow(tree).props.style);
+    expect(line.flexDirection).toBe('row');
+    expect(line.alignItems).toBe('center');
+    expect(line.gap).toBe(pv.space.sm);
+    expect(pv.space.sm).toBe(8);
+  });
+
+  test('the hairline above a resting row is the line colour', () => {
+    const tree = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' }, testIDs: { row: 'r' } });
+    expect(flat(one(byId(tree, 'r')).props.style).borderTopColor).toBe(pv.color.line);
+  });
+
+  test('the wells share the rest of the width, 8 dp apart, with two equal boxes', () => {
+    const tree = render({});
+    const s = flat(wellsRow(tree).props.style);
+    expect(s.flex).toBe(1);
+    expect(s.gap).toBe(8);
     ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
       const box = flat(one(byLabel(tree, label)).props.style);
-      expect(box.backgroundColor).toBe(colors.surface2);
-      expect(box.borderColor).toBe(colors.border);
-      expect(box.borderWidth).toBe(1.5);
-      expect(box.borderRadius).toBe(radius.md);
-      expect(box.height).toBe(44);
       expect(box.flex).toBe(1);
       expect(box.minWidth).toBe(0);
       expect(box.width).toBeUndefined();
     });
-    const s = wellText(tree, 'Set 2 weight');
-    expect(s.color).toBe(colors.textPrimary);
-    expect(s.fontFamily).toBe(type.num('bodyStrong').fontFamily);
-    expect(s.fontFamily).not.toBe(type.w(type.num('bodyStrong'), 'semibold').fontFamily);
-    expect(s.fontSize).toBe(type.bodyStrong.fontSize);
-    expect(s.fontVariant).toEqual(['tabular-nums']);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textPrimary);
   });
 
-  test('the two wells are separate boxes with no divider between them', () => {
-    const tree = render({});
-    const weight = flat(one(byLabel(tree, 'Set 2 weight')).props.style);
-    const reps = flat(one(byLabel(tree, 'Set 2 reps')).props.style);
-    [weight, reps].forEach((s) => {
-      expect(s.borderLeftWidth).toBeUndefined();
-      expect(s.borderLeftColor).toBeUndefined();
-      expect(s.borderWidth).toBe(1.5);
+  test.each([['logged'], ['next'], ['pending']])('%s: fields are outlined boxes (1 dp outline colour, secondary radius, paper, 44 dp)', (state) => {
+    const tree = render({ check: state, wells: { weight: 70, reps: 8, state } });
+    ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
+      const box = flat(one(byLabel(tree, label)).props.style);
+      expect(box.borderWidth).toBe(1);
+      expect(box.borderColor).toBe(pv.color.outline);
+      expect(box.borderRadius).toBe(pv.round.secondary);
+      expect(box.backgroundColor).toBe(pv.color.paper);
+      expect(box.minHeight).toBe(44);
     });
-    expect(one(byLabel(tree, 'Set 2 weight'))).not.toBe(one(byLabel(tree, 'Set 2 reps')));
   });
 
-  test('pending: placeholder ink, the regular numeric face', () => {
-    const tree = render({ wells: { weight: 70, reps: 8, state: 'pending' }, check: 'pending' });
-    const s = wellText(tree, 'Set 2 weight');
-    expect(s.color).toBe(colors.textMuted);
-    expect(s.fontFamily).toBe(type.bodyStrong.fontFamily);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textMuted);
+  test('a field is 44 dp with a hit area that reaches 48 dp, never fit-scaled and never cut (a range such as 6-10 is drawn whole)', () => {
+    const tree = render({});
+    const cell = one(byLabel(tree, 'Set 2 weight'));
+    expect(one(pressOf(tree, 'Set 2 weight')).props.visual).toBe(44);
+    expect(cell.props.hitSlop).toEqual(hitSlopFor(44));
+    expect(44 + cell.props.hitSlop.top + cell.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    // RE-PINNED (LOC-863, piece 6; found by the clip check at 360 wide and 2.0x text): the value was cut
+    // to "6-..." by a one-line limit; it now wraps rather than being cut, and the box tightens its padding
+    // from 1.3x text.
+    const text = textsIn(cell)[0];
+    expect(text.props.numberOfLines).toBeUndefined();
+    expect(text.props.adjustsFontSizeToFit).toBeUndefined();
+    expect(text.props.minimumFontScale).toBeUndefined();
   });
 
-  test('editing weight: only the weight box takes the full-ink edge, both values stay primary ink', () => {
+  test('editing weight: only the weight field takes the 2 dp ink outline and is selected', () => {
     const tree = render({ wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
-    expectEditingEdge(boxOf(tree, 'Set 2 weight'));
-    expect(boxOf(tree, 'Set 2 reps').borderColor).toBe(colors.border);
-    expect(boxOf(tree, 'Set 2 reps').borderWidth).toBe(1.5);
-    expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textPrimary);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textPrimary);
+    const weight = flat(one(byLabel(tree, 'Set 2 weight')).props.style);
+    expect(weight.borderWidth).toBe(2);
+    expect(weight.borderColor).toBe(pv.color.ink);
+    const reps = flat(one(byLabel(tree, 'Set 2 reps')).props.style);
+    expect(reps.borderWidth).toBe(1);
+    expect(reps.borderColor).toBe(pv.color.outline);
     expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityState.selected).toBe(true);
     expect(one(byLabel(tree, 'Set 2 reps')).props.accessibilityState.selected).toBe(false);
   });
 
-  test('editing reps: only the reps box takes the edge, the reverse selection, no amber text on either value', () => {
+  test('editing reps: the reverse', () => {
     const tree = render({ wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'reps' } });
-    expectEditingEdge(boxOf(tree, 'Set 2 reps'));
-    expect(boxOf(tree, 'Set 2 weight').borderColor).toBe(colors.border);
-    expect(boxOf(tree, 'Set 2 weight').borderWidth).toBe(1.5);
-    expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textPrimary);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textPrimary);
+    expect(flat(one(byLabel(tree, 'Set 2 reps')).props.style).borderWidth).toBe(2);
+    expect(flat(one(byLabel(tree, 'Set 2 reps')).props.style).borderColor).toBe(pv.color.ink);
+    expect(flat(one(byLabel(tree, 'Set 2 weight')).props.style).borderWidth).toBe(1);
     expect(one(byLabel(tree, 'Set 2 reps')).props.accessibilityState.selected).toBe(true);
     expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityState.selected).toBe(false);
-  });
-
-  test('outside editing every box edge is the border colour', () => {
-    const tree = render({});
-    expect(boxOf(tree, 'Set 2 weight').borderColor).toBe(colors.border);
-    expect(boxOf(tree, 'Set 2 reps').borderColor).toBe(colors.border);
-  });
-
-  test('values are read out; zero is a value, empty is empty', () => {
-    const tree = render({ wells: { weight: 0, reps: '', state: 'next' } });
-    expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityValue).toEqual({ text: '0' });
-    expect(one(byLabel(tree, 'Set 2 reps')).props.accessibilityValue).toEqual({ text: 'empty' });
-  });
-
-  test('each box is 44 dp tall with a 2 dp slop for a 48 dp reach, one line, never fit-scaled', () => {
-    // D220 addendum 22: on the founder's iPhone every fit-scaled text on the
-    // row being typed into collapsed far below its declared floor, so no text
-    // on the row carries adjustsFontSizeToFit; the columns fit their content.
-    // Sideways each box reaches half the gap to the other (founder report
-    // 2026-10-11, pinned in the hold block below).
-    const cell = one(byLabel(render({}), 'Set 2 weight'));
-    expect(cell.props.hitSlop).toEqual({ top: 2, bottom: 2, left: spacing.sm / 2, right: spacing.sm / 2 });
-    expect(flat(cell.props.style).height).toBe(44);
-    const text = textIn(cell);
-    expect(text.props.numberOfLines).toBe(1);
-    expect(text.props.adjustsFontSizeToFit).toBeUndefined();
-    expect(text.props.minimumFontScale).toBeUndefined();
   });
 
   test('onPressWell is called with the field', () => {
     const onPressWell = jest.fn();
     const tree = render({ onPressWell });
-    press(one(byLabel(tree, 'Set 2 weight')));
-    press(one(byLabel(tree, 'Set 2 reps')));
+    press(one(pressOf(tree, 'Set 2 weight')));
+    press(one(pressOf(tree, 'Set 2 reps')));
     expect(onPressWell.mock.calls).toEqual([['weight'], ['reps']]);
   });
 
   test('without onPressWell the wells are disabled, not dead buttons', () => {
-    const cell = one(byLabel(render({}), 'Set 2 weight'));
-    expect(cell.props.disabled).toBe(true);
+    const tree = render({});
+    const cell = one(byLabel(tree, 'Set 2 weight'));
+    expect(one(pressOf(tree, 'Set 2 weight')).props.onPress).toBeUndefined();
     expect(cell.props.accessibilityState.disabled).toBe(true);
   });
 });
 
-describe('SetRow check', () => {
-  test('logged: the shared done mark, a 28 dp filled ink circle with a tick, no ring view and no checkmark-circle glyph', () => {
-    const tree = render({ check: 'logged' });
-    const touch = one(byLabel(tree, 'Set 2 logged'));
-    // Flag on (review item 9): the same StatusMark "done" that Train and Today use.
-    const mark = one(touch.findAll((n) => n.props && n.props.testID === 'status-mark-done' && typeof n.type === 'string'));
-    const ms = flat(mark.props.style);
-    expect(ms.width).toBe(28);
-    expect(ms.height).toBe(28);
-    expect(ms.borderRadius).toBe(14);
-    expect(ms.backgroundColor).toBe(redesignTokens.color.ink);
-    expect(ms.borderWidth).toBeUndefined();
-    const icons = touch.findAll((n) => n.type === 'Ionicons');
-    expect(icons).toHaveLength(1);
-    expect(icons[0].props.name).toBe('checkmark');
-    expect(icons[0].props.color).toBe(redesignTokens.color.onInk);
-    // The mark is hidden from the reader; the button's own label still speaks.
-    expect(mark.props.accessibilityElementsHidden).toBe(true);
-    expect(touch.props.accessibilityLabel).toBe('Set 2 logged');
+describe('SetRow set states (F-188, F-189)', () => {
+  test('logged: a filled ink box with a white check glyph', () => {
+    const tree = withCheck({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } });
+    const box = flat(checkBox(tree).props.style);
+    expect(box.backgroundColor).toBe(pv.color.ink);
+    const glyphs = glyphsIn(one(byId(tree, 'c')));
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0].props.name).toBe('check');
+    expect(glyphs[0].props.color).toBe(pv.color.onInk);
+    expect(pv.color.onInk.toUpperCase()).toBe('#FFFFFF');
   });
 
-  test('next: a 28 dp ring (1.5 dp) in primary with no fill, and a 16 dp primary checkmark', () => {
-    const tree = render({ check: 'next' });
-    const touch = one(byLabel(tree, 'Log set 2'));
-    const s = flat(circleOf(touch).props.style);
-    expect(s.width).toBe(28);
-    expect(s.borderWidth).toBe(1.5);
-    expect(s.borderColor).toBe(colors.primary);
-    expect(s.backgroundColor).toBeUndefined();
-    expect(tickOf(touch).props.name).toBe('checkmark');
-    expect(tickOf(touch).props.size).toBe(16);
-    expect(tickOf(touch).props.color).toBe(colors.primary);
+  test('next: no fill, a 2 dp ink outline and NO glyph (the active set shows no tick, F-189)', () => {
+    const tree = withCheck({ check: 'next' });
+    const box = flat(checkBox(tree).props.style);
+    expect(box.backgroundColor).not.toBe(pv.color.ink);
+    expect(box.backgroundColor).toBe(pv.color.paper);
+    expect(box.borderWidth).toBe(2);
+    expect(box.borderColor).toBe(pv.color.ink);
+    expect(glyphsIn(one(byId(tree, 'c')))).toHaveLength(0);
+    expect(one(byId(tree, 'c')).findAll((n) => n.type === 'Svg')).toHaveLength(0);
   });
 
-  test('pending: the same 28 dp ring (1.5 dp) in borderSubtle with no glyph and no fill', () => {
-    const tree = render({ check: 'pending' });
-    const touch = one(byLabel(tree, 'Set 2 not logged yet'));
-    const s = flat(circleOf(touch).props.style);
-    expect(s.width).toBe(28);
-    expect(s.borderWidth).toBe(1.5);
-    expect(s.borderColor).toBe(colors.borderSubtle);
-    expect(s.backgroundColor).toBeUndefined();
-    expect(tickOf(touch)).toBeUndefined();
+  test('next: the row itself sits on the surface tint; logged and pending rows do not', () => {
+    const next = flat(one(byId(withCheck({ check: 'next' }), 'r')).props.style);
+    expect(next.backgroundColor).toBe(pv.color.surface);
+    ['logged', 'pending'].forEach((check) => {
+      const s = flat(one(byId(withCheck({ check, wells: { weight: 70, reps: 8, state: check } }), 'r')).props.style);
+      expect(s.backgroundColor).toBeUndefined();
+    });
   });
 
-  test('a 28 dp circle in a 36 by 48 target with a 6 dp side slop (48 dp reach)', () => {
-    const touch = one(byLabel(render({}), 'Log set 2'));
-    const s = flat(circleOf(touch).props.style);
-    expect(s.width).toBe(28);
-    expect(s.height).toBe(28);
-    expect(s.borderRadius).toBe(14);
-    const box = flat(touch.props.style);
-    expect(box.width).toBe(SET_COLUMNS.check);
-    expect(box.height).toBe(48);
-    expect(touch.props.hitSlop).toEqual({ top: 0, bottom: 0, left: 6, right: 6 });
+  test('pending: no fill, a 1.5 dp outline in the quiet outline colour, no glyph, not pressable', () => {
+    const tree = withCheck({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
+    const box = flat(checkBox(tree).props.style);
+    expect(box.backgroundColor).not.toBe(pv.color.ink);
+    expect(box.borderWidth).toBe(1.5);
+    expect(box.borderColor).toBe(pv.color.outline);
+    expect(glyphsIn(one(byId(tree, 'c')))).toHaveLength(0);
+    // Not pressable: with no onCheck there is nothing to call, and it says so.
+    const check = one(byId(tree, 'c'));
+    expect(check.props.accessibilityState.disabled).toBe(true);
+    expect(one(pressOf(tree, 'Set 2 not logged yet')).props.onPress).toBeUndefined();
+  });
+
+  test('all three states differ pairwise in style, and only logged has a glyph', () => {
+    const make = (check) => {
+      const tree = withCheck({ check, wells: { weight: 70, reps: 8, state: check } });
+      const s = flat(checkBox(tree).props.style);
+      return {
+        fill: s.backgroundColor,
+        width: s.borderWidth,
+        colour: s.borderColor,
+        glyph: glyphsIn(one(byId(tree, 'c'))).length,
+      };
+    };
+    const logged = make('logged');
+    const next = make('next');
+    const pending = make('pending');
+    const key = (s) => JSON.stringify(s);
+    expect(key(logged)).not.toBe(key(next));
+    expect(key(logged)).not.toBe(key(pending));
+    expect(key(next)).not.toBe(key(pending));
+    expect([logged.glyph, next.glyph, pending.glyph]).toEqual([1, 0, 0]);
+    // Next and pending differ by weight and by ink, not by hue alone.
+    expect(next.width).toBeGreaterThan(pending.width);
+    expect(next.colour).not.toBe(pending.colour);
+  });
+
+  // F-188: the quiet outline is the one the design system sets at 3:1 on white.
+  test('the pending outline (#858B91) is at least 3:1 against white', () => {
+    const channel = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+    };
+    const contrast = (a, b) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    expect(pv.color.outline.toUpperCase()).toBe('#858B91');
+    expect(contrast(pv.color.outline, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+  });
+
+  test('the check has a 48 dp reach: a 40 dp box in a 48 dp column with a slop', () => {
+    const tree = withCheck({});
+    const col = flat(one(byId(tree, 'c')).props.style);
+    expect(col.width).toBe(SET_COLUMNS.check);
+    expect(col.minHeight).toBe(48);
+    const box = flat(checkBox(tree).props.style);
+    expect(box.height).toBe(40);
+    expect(one(byId(tree, 'c')).props.hitSlop).toEqual(hitSlopFor(40));
   });
 
   test('onCheck is called with no arguments', () => {
     const onCheck = jest.fn();
     const tree = render({ onCheck });
-    press(one(byLabel(tree, 'Log set 2')));
+    press(one(pressOf(tree, 'Log set 2')));
     expect(onCheck).toHaveBeenCalledTimes(1);
     expect(onCheck).toHaveBeenCalledWith();
+  });
+
+  test('busy: the check is disabled and says it is busy', () => {
+    const onCheck = jest.fn();
+    const tree = render({ onCheck, busy: true });
+    const state = one(byLabel(tree, 'Log set 2')).props.accessibilityState;
+    expect(state.disabled).toBe(true);
+    expect(state.busy).toBe(true);
+    expect(one(pressOf(tree, 'Log set 2')).props.onPress).toBeUndefined();
+  });
+
+  test('the check names its set in every state', () => {
+    expect(byLabel(render({ check: 'next' }), 'Log set 2')).toHaveLength(1);
+    expect(byLabel(render({ check: 'logged' }), 'Set 2 logged')).toHaveLength(1);
+    expect(byLabel(render({ check: 'pending' }), 'Set 2 not logged yet')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'W', check: 'logged' }), 'Warm-up logged')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'F', check: 'pending' }), 'Failure set not logged yet')).toHaveLength(1);
   });
 
   test('labels name the set kind', () => {
     expect(byLabel(render({ marker: 'W' }), 'Log warm-up')).toHaveLength(1);
     expect(byLabel(render({ marker: 'F' }), 'Log failure set')).toHaveLength(1);
-    // D220 addendum 28: the typed sets' letters are named.
     expect(byLabel(render({ marker: 'D' }), 'Log drop set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'M' }), 'Log myo-reps set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'R' }), 'Log rest-pause set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'A' }), 'Log AMRAP set')).toHaveLength(1);
   });
+
+  test('checkLabel replaces the check\'s spoken name in every state', () => {
+    ['logged', 'next', 'pending'].forEach((check) => {
+      const tree = render({ check, checkLabel: 'Log other side' });
+      expect(byLabel(tree, 'Log other side')).toHaveLength(1);
+      expect(byLabel(tree, 'Log set 2')).toHaveLength(0);
+    });
+  });
 });
 
-describe('SetRow test ids', () => {
-  test('the next row carries volyume-btn-complete-set on its check by default', () => {
-    const tree = render({ check: 'next' });
-    expect(one(byId(tree, 'volyume-btn-complete-set')).props.accessibilityLabel).toBe('Log set 2');
+describe('SetRow prescribed against logged values', () => {
+  test('a pending row draws both values muted; the muted ink is not the ink', () => {
+    const tree = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
+    expect(wellColour(tree, 'Set 2 weight')).toBe(pv.color.muted);
+    expect(wellColour(tree, 'Set 2 reps')).toBe(pv.color.muted);
+    expect(pv.color.muted).not.toBe(pv.color.ink);
   });
-  test('logged and pending rows do not', () => {
-    expect(byId(render({ check: 'logged' }), 'volyume-btn-complete-set')).toHaveLength(0);
-    expect(byId(render({ check: 'pending' }), 'volyume-btn-complete-set')).toHaveLength(0);
+
+  test('the next row and a logged row draw entered values in ink', () => {
+    const next = render({});
+    expect(wellColour(next, 'Set 2 weight')).toBe(pv.color.ink);
+    expect(wellColour(next, 'Set 2 reps')).toBe(pv.color.ink);
+    const logged = render({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } });
+    expect(wellColour(logged, 'Set 2 weight')).toBe(pv.color.ink);
   });
-  test('testIDs map onto the row parts and override the default', () => {
-    const testIDs = { row: 'r', marker: 'm', last: 'l', weight: 'w', reps: 'p', check: 'c' };
-    const tree = render({ testIDs, onPressMarker: () => {}, onPressLast: () => {} });
-    Object.values(testIDs).forEach((id) => one(byId(tree, id)));
-    expect(byId(tree, 'volyume-btn-complete-set')).toHaveLength(0);
-    expect(one(byId(tree, 'w')).props.accessibilityLabel).toBe('Set 2 weight');
-    expect(one(byId(tree, 'p')).props.accessibilityLabel).toBe('Set 2 reps');
+
+  test('a ghost (prescribed) value on the next set is muted, every kind', () => {
+    const tree = render({ wells: { weight: 70, reps: 8, state: 'next', ghost: true } });
+    expect(wellColour(tree, 'Set 2 weight')).toBe(pv.color.muted);
+    expect(wellColour(tree, 'Set 2 reps')).toBe(pv.color.muted);
+    const timed = render({ kind: 'duration', wells: { reps: 60, state: 'next', ghost: true } });
+    expect(wellColour(timed, 'Set 2 time')).toBe(pv.color.muted);
+  });
+
+  test('without ghost, or with ghost false, the values stay in ink', () => {
+    expect(wellColour(render({}), 'Set 2 weight')).toBe(pv.color.ink);
+    expect(wellColour(render({ wells: { weight: 70, reps: 8, state: 'next', ghost: false } }), 'Set 2 weight')).toBe(pv.color.ink);
+  });
+
+  test('once the set is being edited, a ghost no longer marks the other value as prescribed', () => {
+    const tree = render({ wells: { weight: 70, reps: 8, state: 'editing', editingField: 'weight', ghost: true } });
+    expect(wellColour(tree, 'Set 2 weight')).toBe(pv.color.ink);
+    expect(wellColour(tree, 'Set 2 reps')).toBe(pv.color.ink);
+  });
+
+  test('an un-logged prescribed well is spoken as "prescribed, not logged"', () => {
+    const pending = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
+    expect(wellValue(pending, 'Set 2 weight').text).toBe('70 kilograms, prescribed, not logged');
+    expect(wellValue(pending, 'Set 2 reps').text).toContain('prescribed, not logged');
+    const ghost = render({ wells: { weight: 70, reps: 8, state: 'next', ghost: true } });
+    expect(wellValue(ghost, 'Set 2 weight').text).toContain('prescribed, not logged');
+  });
+
+  test('an entered or logged value is not called prescribed', () => {
+    expect(wellValue(render({}), 'Set 2 weight').text).toBe('70 kilograms');
+    expect(wellValue(render({}), 'Set 2 reps').text).toBe('8');
+    const logged = render({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } });
+    expect(wellValue(logged, 'Set 2 weight').text).not.toContain('prescribed');
+  });
+
+  test('a pending rep range "12-15" is shown as written and is never a logged number', () => {
+    const tree = render({ check: 'pending', wells: { weight: 60, reps: '12-15', state: 'pending' } });
+    expect(words(one(byLabel(tree, 'Set 2 reps'))).join('')).toBe('12-15');
+    expect(wellColour(tree, 'Set 2 reps')).toBe(pv.color.muted);
+    expect(wellValue(tree, 'Set 2 reps').text).toBe('12-15, prescribed, not logged');
+    expect(Number.isNaN(Number('12-15'))).toBe(true);
+  });
+
+  test('zero is a value, empty is empty', () => {
+    const tree = render({ wells: { weight: 0, reps: '', state: 'next' } });
+    expect(wellValue(tree, 'Set 2 weight').text).toBe('0 kilograms');
+    expect(wellValue(tree, 'Set 2 reps')).toEqual({ text: 'empty' });
+  });
+});
+
+describe('SetRow spoken forms', () => {
+  test('spokenWeight: kilograms by default, pounds for lb and lbs, singular at one', () => {
+    expect(spokenWeight(72.5, 'kg')).toBe('72.5 kilograms');
+    expect(spokenWeight('72.5', 'kg')).toBe('72.5 kilograms');
+    expect(spokenWeight(1, 'kg')).toBe('1 kilogram');
+    expect(spokenWeight(100, 'lb')).toBe('100 pounds');
+    expect(spokenWeight(45, 'lbs')).toBe('45 pounds');
+    expect(spokenWeight(1, 'lb')).toBe('1 pound');
+    expect(spokenWeight(0, 'kg')).toBe('0 kilograms');
+    expect(spokenWeight('', 'kg')).toBe('');
+    expect(spokenWeight(null, 'kg')).toBe('');
+  });
+
+  test('spokenLast: weight by reps is read in words, never as a multiplication sign (F-199)', () => {
+    expect(spokenLast(`72.5 ${TIMES} 8`)).toBe('72.5 kilograms for 8 reps');
+    expect(spokenLast('72.5 x 8')).toBe('72.5 kilograms for 8 reps');
+    expect(spokenLast(`135 lb ${TIMES} 5`, 'weight_reps', 'lb')).toBe('135 pounds for 5 reps');
+    expect(spokenLast(`60 ${TIMES} 10`, 'weighted_bodyweight', 'lb')).toBe('60 pounds for 10 reps');
+    expect(spokenLast(`72.5 ${TIMES} 8`)).not.toContain(TIMES);
+  });
+
+  // KNOWN COMPONENT BUG, left failing on purpose (not weakened): countWord in
+  // SetRow.js compares the rep count, a string cut from the Last text, with
+  // `=== 1`, so one rep is spoken as "1 reps".
+  test('spokenLast: one rep is singular', () => {
+    expect(spokenLast(`80 ${TIMES} 1`)).toBe('80 kilograms for 1 rep');
+    expect(spokenLast('80 x 1')).toBe('80 kilograms for 1 rep');
+  });
+
+  test('spokenLast: any other shape keeps its words and loses the sign', () => {
+    expect(spokenLast(`1:30 ${TIMES} 2`, 'duration')).toBe('1:30 by 2');
+    expect(spokenLast('BW')).toBe('BW');
+  });
+
+  test('the Last cell is spoken in words, with the stale flag', () => {
+    const plain = render({ testIDs: { last: 'l' } });
+    expect(one(byId(plain, 'l')).props.accessibilityLabel).toBe('Last time, 72.5 kilograms for 8 reps');
+    const stale = render({ testIDs: { last: 'l' }, last: { text: `40 ${TIMES} 10`, stale: true } });
+    expect(one(byId(stale, 'l')).props.accessibilityLabel).toBe('Last time, 40 kilograms for 10 reps, from an earlier session');
+  });
+
+  test('pounds are spoken for lb units, kilograms for kg', () => {
+    expect(wellValue(render({ units: 'lb' }), 'Set 2 weight').text).toBe('70 pounds');
+    expect(wellValue(render({ units: 'lbs' }), 'Set 2 weight').text).toBe('70 pounds');
+    expect(wellValue(render({ units: 'kg' }), 'Set 2 weight').text).toBe('70 kilograms');
+    expect(wellValue(render({ wells: { weight: 1, reps: 8, state: 'next' } }), 'Set 2 weight').text).toBe('1 kilogram');
+  });
+
+  test('the Last text itself is shown in the muted tone, a stale one with a leading dot', () => {
+    const plain = render({});
+    expect(flat(textNode(plain, `72.5 ${TIMES} 8`).props.style).color).toBe(pv.color.muted);
+    const stale = render({ last: { text: `40 ${TIMES} 10`, stale: true } });
+    expect(flat(textNode(stale, `${DOT} 40 ${TIMES} 10`).props.style).color).toBe(pv.color.muted);
   });
 });
 
 describe('SetRow marker', () => {
-  test('a number is secondary ink at the numeric label role', () => {
-    const tree = render({ marker: 3 });
-    const text = one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === '3'));
-    const s = flat(text.props.style);
-    expect(s.color).toBe(colors.textSecondary);
-    expect(s.fontSize).toBe(type.label.fontSize);
-    expect(s.fontVariant).toEqual(['tabular-nums']);
+  test('the marker is plain text at the value role, in ink, and a number and a letter read alike', () => {
+    const num = flat(textNode(render({ marker: 3 }), '3').props.style);
+    const letter = flat(textNode(render({ marker: 'W' }), 'W').props.style);
+    expect(num.color).toBe(pv.color.ink);
+    expect(num.fontSize).toBe(pv.text.valueSmall.fontSize);
+    expect(num.fontFamily).toBe(pv.text.valueSmall.fontFamily);
+    expect(letter).toEqual(num);
   });
 
-  test('W is a 24 dp pill badge: primary tint, primary glyph, caption strong', () => {
-    const tree = render({ marker: 'W' });
-    const text = one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === 'W'));
-    const s = flat(text.props.style);
-    // D220 addendum 30 (audit D2): no amber on a warm-up; the W sits on the
-    // quiet badge in secondary ink.
-    expect(s.color).toBe(colors.textSecondary);
-    expect(s.fontSize).toBe(type.captionStrong.fontSize);
-    // The badge, not the 24 dp marker column it sits in: the one with a height.
-    const badge = one(hosts(tree, (p) => flat(p.style).width === 24 && flat(p.style).height === 24));
-    const b = flat(badge.props.style);
-    expect(b.height).toBe(24);
-    expect(b.backgroundColor).toBe(colors.surface2);
-    expect(b.borderRadius).toBe(radius.full);
+  test('W has no badge: no filled view anywhere in the marker column (F-209)', () => {
+    const tree = render({ marker: 'W', testIDs: { marker: 'm' } });
+    const column = one(byId(tree, 'm'));
+    expect(flat(column.props.style).backgroundColor).toBeUndefined();
+    expect(flat(column.props.style).borderRadius).toBeUndefined();
+    const filled = column.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor !== undefined);
+    expect(filled).toHaveLength(0);
+    expect(hosts(tree, (p) => flat(p.style).width === 24 && flat(p.style).height === 24)).toHaveLength(0);
   });
 
-  test('F is a pill in the error tint with the error glyph', () => {
-    const tree = render({ marker: 'F' });
-    const text = one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === 'F'));
-    expect(flat(text.props.style).color).toBe(colors.error);
-    const badge = flat(one(hosts(tree, (p) => flat(p.style).width === 24 && flat(p.style).height === 24)).props.style);
-    expect(badge.backgroundColor).toBe(colors.errorBg);
-    expect(badge.borderRadius).toBe(radius.full);
+  test('F is plain text too', () => {
+    const tree = render({ marker: 'F', testIDs: { marker: 'm' } });
+    expect(flat(textNode(tree, 'F').props.style).color).toBe(pv.color.ink);
+    expect(one(byId(tree, 'm')).findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor !== undefined)).toHaveLength(0);
   });
 
-  test('not a control without onPressMarker; a button with it, called with no arguments', () => {
+  test('not a control without onPressMarker', () => {
+    expect(pressOf(render({}), 'Set type for set 2')).toHaveLength(0);
     expect(byLabel(render({}), 'Set type for set 2')).toHaveLength(0);
+  });
+
+  test('with onPressMarker it is a button named for the set, called with no arguments', () => {
     const onPressMarker = jest.fn();
     const tree = render({ onPressMarker });
     const button = one(byLabel(tree, 'Set type for set 2'));
     expect(button.props.accessibilityRole).toBe('button');
-    press(button);
+    press(one(pressOf(tree, 'Set type for set 2')));
     expect(onPressMarker).toHaveBeenCalledTimes(1);
+    expect(onPressMarker).toHaveBeenCalledWith();
+  });
+
+  test('the spoken names: warm-up, failure set, drop set and the rest', () => {
+    expect(byLabel(render({ marker: 'W', onPressMarker: () => {} }), 'Set type for warm-up')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'F', onPressMarker: () => {} }), 'Set type for failure set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'D', onPressMarker: () => {} }), 'Set type for drop set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'M', onPressMarker: () => {} }), 'Set type for myo-reps set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'R', onPressMarker: () => {} }), 'Set type for rest-pause set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'A', onPressMarker: () => {} }), 'Set type for AMRAP set')).toHaveLength(1);
+  });
+
+  test('markerLabel replaces the button\'s spoken name', () => {
+    const tree = render({ onPressMarker: () => {}, markerLabel: 'Options for set 2' });
+    expect(byLabel(tree, 'Options for set 2')).toHaveLength(1);
+    expect(byLabel(tree, 'Set type for set 2')).toHaveLength(0);
   });
 });
 
-describe('SetRow Last cell (2a)', () => {
-  const lastText = (tree, text) => flat(one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === text)).props.style);
-
-  test('plain: the set in secondary ink (history, not the live number), one line', () => {
-    // Founder device verdict 2026-10-08: a bold white Last value read as the
-    // live number beside the wells; history is quiet.
-    const text = `72.5 ${TIMES} 8`;
-    const tree = render({});
-    const s = lastText(tree, text);
-    expect(s.color).toBe(colors.textSecondary);
-    expect(s.fontSize).toBe(type.bodySm.fontSize);
-    expect(s.fontFamily).toBe(type.num('bodySm').fontFamily);
-    expect(s.fontVariant).toEqual(['tabular-nums']);
-    expect(one(tree.root.findAll((n) => n.type === 'Text' && words(n).join('') === text)).props.numberOfLines).toBe(1);
+describe('SetRow Last cell', () => {
+  test('in the row it is 80 dp wide and shows the set as written', () => {
+    const tree = render({ testIDs: { last: 'l' } });
+    expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
+    expect(words(one(byId(tree, 'l')))).toEqual([`72.5 ${TIMES} 8`]);
   });
 
-  test('stale: muted ink with a leading middle dot', () => {
-    const tree = render({ last: { text: `40 ${TIMES} 10`, stale: true } });
-    const shown = `${DOT} 40 ${TIMES} 10`;
-    expect(lastText(tree, shown).color).toBe(colors.textMuted);
+  test('a stale set carries a leading middle dot', () => {
+    const tree = render({ testIDs: { last: 'l' }, last: { text: `40 ${TIMES} 10`, stale: true } });
+    expect(words(one(byId(tree, 'l')))).toEqual([`${DOT} 40 ${TIMES} 10`]);
   });
 
   test('without onPressLast it is not a control', () => {
     expect(byLabel(render({}), "Use last session's set")).toHaveLength(0);
   });
 
-  test("with onPressLast it is a 48 dp button, \"Use last session's set\", and the press has no arguments", () => {
+  test('with onPressLast it is a button, "Use last session\'s set", at least 48 dp, called with no arguments', () => {
     const onPressLast = jest.fn();
     const tree = render({ onPressLast });
     const button = one(byLabel(tree, "Use last session's set"));
     expect(button.props.accessibilityRole).toBe('button');
     expect(flat(button.props.style).minHeight).toBe(48);
     expect(flat(button.props.style).width).toBe(SET_COLUMNS.last);
-    expect(button.props.accessibilityValue).toEqual({ text: `72.5 ${TIMES} 8` });
-    press(button);
+    expect(one(pressOf(tree, "Use last session's set")).props.accessibilityValue).toEqual({ text: '72.5 kilograms for 8 reps' });
+    press(one(pressOf(tree, "Use last session's set")));
     expect(onPressLast).toHaveBeenCalledTimes(1);
     expect(onPressLast).toHaveBeenCalledWith();
   });
 
   test('a stale value says so when spoken', () => {
     const tree = render({ onPressLast: () => {}, last: { text: `40 ${TIMES} 10`, stale: true } });
-    expect(one(byLabel(tree, "Use last session's set")).props.accessibilityValue.text)
-      .toBe(`40 ${TIMES} 10, from an earlier session`);
+    expect(one(pressOf(tree, "Use last session's set")).props.accessibilityValue.text)
+      .toBe('40 kilograms for 10 reps, from an earlier session');
   });
 
   test('no last: an empty cell that keeps its width and is not a control', () => {
@@ -368,31 +571,43 @@ describe('SetRow Last cell (2a)', () => {
     expect(byLabel(tree, "Use last session's set")).toHaveLength(0);
     expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
   });
+
+  test('the Last cell is one of two lines at most and never fit-scaled', () => {
+    const tree = render({ last: { text: `1000.25 ${TIMES} 100`, stale: false } });
+    const text = textNode(tree, `1000.25 ${TIMES} 100`);
+    expect(text.props.numberOfLines).toBe(2);
+    expect(text.props.adjustsFontSizeToFit).toBeUndefined();
+    expect(text.props.minimumFontScale).toBeUndefined();
+  });
 });
 
-describe('SetRow record mark', () => {
+describe('SetRow personal best and clip', () => {
   test('no mark unless record is set', () => {
-    expect(byLabel(render({}), 'Personal record')).toHaveLength(0);
-    expect(words(render({}).toJSON())).not.toContain('PR');
+    const tree = render({});
+    expect(byId(tree, 'volyume-record-flag')).toHaveLength(0);
+    expect(words(tree.toJSON())).not.toContain('Personal best');
   });
 
-  test('record: a plain amber "PR" under the set number inside the marker column, no pill', () => {
-    const tree = render({ record: true, testIDs: { marker: 'm' } });
-    const tag = one(byLabel(tree, 'Personal record'));
-    expect(tag.props.accessible).toBe(true);
-    expect(words(tag).join('')).toBe('PR');
-    const s = flat(tag.props.style);
-    expect(s.color).toBe(colors.primary);
-    expect(s.fontSize).toBe(type.captionStrong.fontSize);
-    expect(s.fontFamily).toBe(type.captionStrong.fontFamily);
-    expect(s.backgroundColor).toBeUndefined();
-    expect(s.minHeight).toBeUndefined();
-    expect(s.borderRadius).toBeUndefined();
-    // Inside the marker column, after the set number (document order).
-    const texts = one(byId(tree, 'm')).findAll((n) => n.type === 'Text').map((n) => words(n).join(''));
-    expect(texts.indexOf('2')).toBeGreaterThanOrEqual(0);
-    expect(texts.indexOf('PR')).toBeGreaterThan(texts.indexOf('2'));
-    expect(tree.root.findAll((n) => flat(n.props.style).backgroundColor === colors.primaryBg)).toHaveLength(0);
+  test('record: a row with an amber dot and the words "Personal best" in ink, named for the set', () => {
+    const tree = render({ record: true });
+    const flag = one(byId(tree, 'volyume-record-flag'));
+    expect(flag.props.accessible).toBe(true);
+    expect(flag.props.accessibilityLabel).toBe('Set 2 is a personal best');
+    const dot = one(flag.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === pv.color.amber));
+    expect(flat(dot.props.style).borderRadius).toBeGreaterThan(0);
+    const label = one(flag.findAll((n) => n.type === 'Text'));
+    expect(words(label).join('')).toBe('Personal best');
+    expect(flat(label.props.style).color).toBe(pv.color.ink);
+  });
+
+  test('the personal best names a warm-up or a drop set by its own name', () => {
+    expect(byLabel(render({ record: true, marker: 'D' }), 'Drop set is a personal best')).toHaveLength(1);
+  });
+
+  test('amber is a dot only, never a text colour', () => {
+    const tree = render({ record: true });
+    const amberText = tree.root.findAll((n) => n.type === 'Text' && flat(n.props.style).color === pv.color.amber);
+    expect(amberText).toHaveLength(0);
   });
 
   test('record leaves the entry area alone: Last and the wells read the same', () => {
@@ -401,82 +616,80 @@ describe('SetRow record mark', () => {
     expect(words(one(byLabel(tree, 'Set 2 weight'))).join('')).toBe('70');
     expect(words(one(byLabel(tree, 'Set 2 reps'))).join('')).toBe('8');
   });
+
+  test('clip: a camera glyph in a view named Filmed', () => {
+    const tree = render({ clip: true });
+    const clip = one(byId(tree, 'volyume-set-clip'));
+    expect(clip.props.accessibilityLabel).toBe('Filmed');
+    expect(clip.props.accessible).toBe(true);
+    const glyphs = glyphsIn(clip);
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0].props.name).toBe('camera');
+  });
+
+  test('without clip there is no camera', () => {
+    expect(byId(render({}), 'volyume-set-clip')).toHaveLength(0);
+    expect(byId(render({ clip: false }), 'volyume-set-clip')).toHaveLength(0);
+  });
 });
 
-describe('SetRow frame', () => {
-  test('64 dp minimum, hairline below, a row gap of 8 between every column, the drawing\'s column grid', () => {
-    const root = render({ testIDs: { row: 'r' } });
-    const row = one(byId(root, 'r'));
-    const s = flat(row.props.style);
-    expect(s.minHeight).toBe(64);
-    expect(s.flexDirection).toBe('row');
-    expect(s.alignItems).toBe('center');
-    expect(s.borderBottomWidth).toBe(1);
-    expect(s.borderBottomColor).toBe(colors.borderSubtle);
-    // The card grid (D220 addendum 8): 12/8 dp padding and an 8 dp gap between
-    // marker, Last, the wells and the check, so nothing touches.
-    expect(s.paddingLeft).toBe(12);
-    expect(s.paddingRight).toBe(8);
-    expect(s.gap).toBe(8);
-    expect(spacing.sm).toBe(8);
-    expect(spacing.md).toBe(12);
-    // Last is 80 so "· 137.5 × 15" (76.7 dp at bodySm in Inter) fits with no
-    // font fitting (D220 addendum 22).
-    expect(SET_COLUMNS).toEqual({ marker: 24, last: 80, check: 36 });
+describe('SetRow test ids', () => {
+  test('the next row carries volyume-btn-complete-set on its check by default', () => {
+    const tree = render({ check: 'next' });
+    expect(one(byId(tree, 'volyume-btn-complete-set')).props.accessibilityLabel).toBe('Log set 2');
   });
 
-  test('cell text never widens a column: the Last cell is one line and never fit-scaled', () => {
-    const longText = `1000.25 ${TIMES} 100`;
-    const t2 = render({ last: { text: longText, stale: false } });
-    const text = one(t2.root.findAll((n) => n.type === 'Text' && words(n).join('') === longText));
-    expect(text.props.numberOfLines).toBe(1);
-    expect(text.props.adjustsFontSizeToFit).toBeUndefined();
-    expect(text.props.minimumFontScale).toBeUndefined();
+  test('logged and pending rows do not', () => {
+    expect(byId(render({ check: 'logged' }), 'volyume-btn-complete-set')).toHaveLength(0);
+    expect(byId(render({ check: 'pending' }), 'volyume-btn-complete-set')).toHaveLength(0);
   });
 
-  test('no text on the row fit-scales at runtime (source guard, D220 addendum 22)', () => {
-    const src = require('fs').readFileSync(require.resolve('../SetRow.js'), 'utf8');
-    expect(src).not.toMatch(/^\s*adjustsFontSizeToFit/m);
-    expect(src).not.toMatch(/minimumFontScale=/);
+  test('testIDs map onto the row parts and override the default', () => {
+    const testIDs = { row: 'r', marker: 'm', last: 'l', weight: 'w', reps: 'p', check: 'c' };
+    const tree = render({ testIDs, onPressMarker: () => {}, onPressLast: () => {} });
+    Object.values(testIDs).forEach((id) => one(byId(tree, id)));
+    expect(byId(tree, 'volyume-btn-complete-set')).toHaveLength(0);
+    expect(one(byId(tree, 'w')).props.accessibilityLabel).toBe('Set 2 weight');
+    expect(one(byId(tree, 'p')).props.accessibilityLabel).toBe('Set 2 reps');
+  });
+
+  test('onLayout reaches the row\'s root view', () => {
+    const onLayout = jest.fn();
+    const tree = render({ onLayout, testIDs: { row: 'r' } });
+    expect(one(byId(tree, 'r')).props.onLayout).toBe(onLayout);
   });
 });
 
 describe('SetRow exercise kinds', () => {
-  const wellButtons = (tree) => wellsRow(tree).findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button');
+  const wellLabels = (tree) => tree.root.findAll((n) => n.type === Press && /^Set 2 (weight|reps|time|distance)$/.test(n.props.label || '')).map((n) => n.props.label);
   const shown = (tree, label) => words(one(byLabel(tree, label))).join('');
 
-  test('weight_reps and weighted_bodyweight render two separate boxes, weight then reps', () => {
+  test('weight_reps and weighted_bodyweight render two fields, weight then reps', () => {
     ['weight_reps', 'weighted_bodyweight', undefined].forEach((kind) => {
       const tree = render({ kind });
-      expect(wellButtons(tree)).toHaveLength(2);
-      expect(wellButtons(tree).map((b) => b.props.accessibilityLabel)).toEqual(['Set 2 weight', 'Set 2 reps']);
+      expect(wellLabels(tree)).toEqual(['Set 2 weight', 'Set 2 reps']);
       expect(shown(tree, 'Set 2 weight')).toBe('70');
       expect(shown(tree, 'Set 2 reps')).toBe('8');
     });
   });
 
-  test('reps_only: one reps box, flex 1 of the wells width, spoken as reps', () => {
+  test('reps_only: one reps field, spoken as reps, the weight never drawn', () => {
     const onPressWell = jest.fn();
     const tree = render({ kind: 'reps_only', onPressWell, wells: { weight: 99, reps: 8, state: 'next' } });
-    const buttons = wellButtons(tree);
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0].props.accessibilityLabel).toBe('Set 2 reps');
-    expect(buttons[0].props.accessibilityValue).toEqual({ text: '8' });
+    expect(wellLabels(tree)).toEqual(['Set 2 reps']);
+    expect(wellValue(tree, 'Set 2 reps')).toEqual({ text: '8' });
     expect(words(tree.toJSON())).not.toContain('99');
-    expect(flat(buttons[0].props.style).flex).toBe(1);
-    press(buttons[0]);
+    press(one(pressOf(tree, 'Set 2 reps')));
     expect(onPressWell).toHaveBeenCalledWith('reps');
   });
 
-  test('duration: one box of m:ss over the reps field, spoken in minutes and seconds', () => {
+  test('duration: one field of m:ss over the reps value, spoken in minutes and seconds', () => {
     const onPressWell = jest.fn();
     const tree = render({ kind: 'duration', onPressWell, wells: { weight: '', reps: 90, state: 'next' } });
-    const buttons = wellButtons(tree);
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0].props.accessibilityLabel).toBe('Set 2 time');
-    expect(words(buttons[0]).join('')).toBe('1:30');
-    expect(buttons[0].props.accessibilityValue).toEqual({ text: '1 minute 30 seconds' });
-    press(buttons[0]);
+    expect(wellLabels(tree)).toEqual(['Set 2 time']);
+    expect(shown(tree, 'Set 2 time')).toBe('1:30');
+    expect(wellValue(tree, 'Set 2 time')).toEqual({ text: '1 minute 30 seconds' });
+    press(one(pressOf(tree, 'Set 2 time')));
     expect(onPressWell).toHaveBeenCalledWith('reps');
   });
 
@@ -484,92 +697,121 @@ describe('SetRow exercise kinds', () => {
     'duration %s seconds reads %s and is spoken as %s',
     (seconds, shownText, spoken) => {
       const tree = render({ kind: 'duration', wells: { reps: seconds, state: 'next' } });
-      expect(words(one(byLabel(tree, 'Set 2 time'))).join('')).toBe(shownText);
-      expect(one(byLabel(tree, 'Set 2 time')).props.accessibilityValue.text).toBe(spoken);
+      expect(shown(tree, 'Set 2 time')).toBe(shownText);
+      expect(wellValue(tree, 'Set 2 time').text).toBe(spoken);
     },
   );
 
-  test('an empty time well shows nothing, not 0:00, and is spoken as empty', () => {
+  test('an empty time shows nothing, never 0:00, and is spoken as empty', () => {
     ['', null, undefined, 0].forEach((reps) => {
       const tree = render({ kind: 'duration', wells: { reps, state: 'next' } });
-      expect(words(one(byLabel(tree, 'Set 2 time'))).join('')).toBe('');
-      expect(one(byLabel(tree, 'Set 2 time')).props.accessibilityValue).toEqual({ text: 'empty' });
+      expect(shown(tree, 'Set 2 time')).toBe('');
+      expect(words(tree.toJSON())).not.toContain('0:00');
+      expect(wellValue(tree, 'Set 2 time')).toEqual({ text: 'empty' });
     });
   });
 
-  test('distance: two separate boxes, the distance then the time, field keys weight and reps', () => {
+  test('distance: two fields, the distance then the time, field keys weight and reps', () => {
     const onPressWell = jest.fn();
     const tree = render({ kind: 'distance', onPressWell, wells: { weight: 400, reps: 95, state: 'next' } });
-    expect(wellButtons(tree)).toHaveLength(2);
-    expect(words(one(byLabel(tree, 'Set 2 distance'))).join('')).toBe('400');
-    expect(words(one(byLabel(tree, 'Set 2 time'))).join('')).toBe('1:35');
-    expect(one(byLabel(tree, 'Set 2 distance')).props.accessibilityValue).toEqual({ text: '400 metres' });
-    expect(one(byLabel(tree, 'Set 2 time')).props.accessibilityValue).toEqual({ text: '1 minute 35 seconds' });
-    press(one(byLabel(tree, 'Set 2 distance')));
-    press(one(byLabel(tree, 'Set 2 time')));
+    expect(wellLabels(tree)).toEqual(['Set 2 distance', 'Set 2 time']);
+    expect(shown(tree, 'Set 2 distance')).toBe('400');
+    expect(shown(tree, 'Set 2 time')).toBe('1:35');
+    expect(wellValue(tree, 'Set 2 distance')).toEqual({ text: '400 metres' });
+    expect(wellValue(tree, 'Set 2 time')).toEqual({ text: '1 minute 35 seconds' });
+    press(one(pressOf(tree, 'Set 2 distance')));
+    press(one(pressOf(tree, 'Set 2 time')));
     expect(onPressWell.mock.calls).toEqual([['weight'], ['reps']]);
   });
 
-  test('distance is spoken in yards unless the units are kg', () => {
-    const tree = render({ kind: 'distance', units: 'lb', wells: { weight: 440, reps: 60, state: 'next' } });
-    expect(one(byLabel(tree, 'Set 2 distance')).props.accessibilityValue).toEqual({ text: '440 yards' });
-    const one1 = render({ kind: 'distance', units: 'kg', wells: { weight: 1, reps: 60, state: 'next' } });
-    expect(one(byLabel(one1, 'Set 2 distance')).props.accessibilityValue).toEqual({ text: '1 metre' });
+  test('distance is spoken in yards unless the units are kg, and one is singular', () => {
+    const yards = render({ kind: 'distance', units: 'lb', wells: { weight: 440, reps: 60, state: 'next' } });
+    expect(wellValue(yards, 'Set 2 distance')).toEqual({ text: '440 yards' });
+    const metre = render({ kind: 'distance', units: 'kg', wells: { weight: 1, reps: 60, state: 'next' } });
+    expect(wellValue(metre, 'Set 2 distance')).toEqual({ text: '1 metre' });
+    const yard = render({ kind: 'distance', units: 'lb', wells: { weight: 1, reps: 60, state: 'next' } });
+    expect(wellValue(yard, 'Set 2 distance')).toEqual({ text: '1 yard' });
   });
 
   test('an empty distance is empty; kg is the default units', () => {
     const tree = render({ kind: 'distance', wells: { weight: '', reps: '', state: 'next' } });
-    expect(one(byLabel(tree, 'Set 2 distance')).props.accessibilityValue).toEqual({ text: 'empty' });
-    expect(one(byLabel(tree, 'Set 2 time')).props.accessibilityValue).toEqual({ text: 'empty' });
+    expect(wellValue(tree, 'Set 2 distance')).toEqual({ text: 'empty' });
+    expect(wellValue(tree, 'Set 2 time')).toEqual({ text: 'empty' });
     const full = render({ kind: 'distance', wells: { weight: 200, reps: 60, state: 'next' } });
-    expect(one(byLabel(full, 'Set 2 distance')).props.accessibilityValue.text).toBe('200 metres');
+    expect(wellValue(full, 'Set 2 distance').text).toBe('200 metres');
   });
 
   test.each([['reps_only', 'reps'], ['duration', 'time'], ['distance', 'time']])(
-    '%s: placeholder ink while pending; primary ink and the full-ink edge while editing',
+    '%s: muted while pending; ink and the 2 dp ink outline while editing',
     (kind, label) => {
       const pending = render({ kind, wells: { weight: 10, reps: 60, state: 'pending' }, check: 'pending' });
-      expect(wellText(pending, `Set 2 ${label}`).color).toBe(colors.textMuted);
+      expect(wellColour(pending, `Set 2 ${label}`)).toBe(pv.color.muted);
       const editing = render({ kind, wells: { weight: 10, reps: 60, state: 'editing', editingField: 'reps' } });
-      expect(wellText(editing, `Set 2 ${label}`).color).toBe(colors.textPrimary);
-      expectEditingEdge(flat(one(byLabel(editing, `Set 2 ${label}`)).props.style));
+      expect(wellColour(editing, `Set 2 ${label}`)).toBe(pv.color.ink);
+      const box = flat(one(byLabel(editing, `Set 2 ${label}`)).props.style);
+      expect(box.borderWidth).toBe(2);
+      expect(box.borderColor).toBe(pv.color.ink);
     },
   );
 });
 
-describe('SetRow ghost seed', () => {
-  test('ghost values read in secondary ink, not primary', () => {
-    const tree = render({ wells: { weight: 70, reps: 8, state: 'next', ghost: true } });
-    expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textSecondary);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textSecondary);
-    expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityValue).toEqual({ text: '70' });
+describe('SetRow large text (F-192)', () => {
+  const figure = `72.5 ${TIMES} 8`;
+
+  test('the rule starts at 1.3x', () => {
+    expect(LARGE_TEXT).toBe(1.3);
   });
 
-  test('without ghost, or with ghost false, the values stay primary', () => {
-    expect(wellText(render({}), 'Set 2 weight').color).toBe(colors.textPrimary);
-    expect(wellText(render({ wells: { weight: 70, reps: 8, state: 'next', ghost: false } }), 'Set 2 weight').color)
-      .toBe(colors.textPrimary);
+  test('below 1.3x the Last column is in the row at 80 dp and there is no second line', () => {
+    const tree = render({ testIDs: { last: 'l' } }, { fontScale: 1.29 });
+    expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
+    expect(textsIn(lineRow(tree)).map((n) => words(n).join(''))).toContain(figure);
+    expect(words(tree.toJSON())).not.toContain('Last');
   });
 
-  test('primary editing ink wins over ghost on the field being edited only', () => {
-    const tree = render({ wells: { weight: 70, reps: 8, state: 'editing', editingField: 'weight', ghost: true } });
-    expect(wellText(tree, 'Set 2 weight').color).toBe(colors.textPrimary);
-    expect(wellText(tree, 'Set 2 reps').color).toBe(colors.textSecondary);
+  test.each([1.3, 1.5, 2.0])('at %fx the Last column leaves the row; a "Last" line with the figure sits under the set number', (fontScale) => {
+    const tree = render({ testIDs: { last: 'l' } }, { width: 360, fontScale });
+    // Out of the row...
+    expect(textsIn(lineRow(tree)).map((n) => words(n).join(''))).not.toContain(figure);
+    expect(hosts(tree, (p) => flat(p.style).width === SET_COLUMNS.last)).toHaveLength(0);
+    // ...onto its own line, in words, and the marker column keeps its place.
+    expect(words(tree.toJSON())).toContain('Last');
+    expect(words(tree.toJSON())).toContain(figure);
+    expect(flat(one(byId(tree, 'l')).props.style).width).toBeUndefined();
+    const marker = hosts(tree, (p) => flat(p.style).width === SET_COLUMNS.marker);
+    expect(marker.length).toBeGreaterThan(0);
   });
 
-  test('ghost applies to every kind', () => {
-    const tree = render({ kind: 'duration', wells: { reps: 60, state: 'next', ghost: true } });
-    expect(wellText(tree, 'Set 2 time').color).toBe(colors.textSecondary);
+  test('stacked, the figure is still spoken in words and a press still uses the last set', () => {
+    const onPressLast = jest.fn();
+    const tree = render({ onPressLast, testIDs: { last: 'l' } }, { width: 360, fontScale: 2.0 });
+    expect(one(pressOf(tree, "Use last session's set")).props.accessibilityValue.text).toBe('72.5 kilograms for 8 reps');
+    press(one(pressOf(tree, "Use last session's set")));
+    expect(onPressLast).toHaveBeenCalledWith();
+  });
+
+  test('stacked with no last figure, no "Last" line is drawn', () => {
+    const tree = render({ last: null }, { width: 360, fontScale: 2.0 });
+    expect(words(tree.toJSON())).not.toContain('Last');
+  });
+
+  test('stacked, the wells keep the whole row between the set number and the check', () => {
+    const tree = render({}, { width: 360, fontScale: 2.0 });
+    const s = flat(wellsRow(tree).props.style);
+    expect(s.flex).toBe(1);
+    expect(byLabel(tree, 'Set 2 weight')).toHaveLength(1);
+    expect(byLabel(tree, 'Set 2 reps')).toHaveLength(1);
   });
 });
 
-describe('SetRow long press and check name', () => {
+describe('SetRow long press and the row hold', () => {
   const rowPressable = (tree) => tree.root.findAll((n) => typeof n.type !== 'string' && n.props.onLongPress && n.props.delayLongPress)[0];
 
   test('without onLongPressRow the row has no long press and no hint', () => {
     const tree = render({ onPressMarker: () => {} });
     expect(rowPressable(tree)).toBeUndefined();
     expect(one(byLabel(tree, 'Set type for set 2')).props.accessibilityHint).toBeUndefined();
+    expect(one(pressOf(tree, 'Log set 2')).props.accessibilityActions).toBeUndefined();
   });
 
   test('with it, a 300 ms hold on the row calls it with no arguments', () => {
@@ -585,36 +827,44 @@ describe('SetRow long press and check name', () => {
     expect(onLongPressRow).toHaveBeenCalledWith();
   });
 
-  // Founder report 2026-10-11: "It's when I click a blank area to get the
-  // keyboard down ... stop Notes pop up when clicking blank area." A
-  // Pressable claims every touch on it, so the row's blank space never let
-  // the scroll view put the keyboard away, and a rested finger opened the
-  // sheet. While the keyboard is up the row is disabled: it claims nothing.
+  // The hold must not claim touches while the keyboard is up (founder report
+  // 2026-10-11): the row stays mounted but is disabled, and its controls keep
+  // their own presses.
   test('holdOff: the row claims no touch while the keyboard is up, stays mounted, and its controls keep their presses', () => {
     const onLongPressRow = jest.fn();
     const onPressWell = jest.fn();
     const off = render({ onLongPressRow, onPressWell, holdOff: true });
     const row = rowPressable(off);
-    expect(row).toBeTruthy(); // same element: the field being typed into is never remounted
+    expect(row).toBeTruthy();
     expect(row.props.disabled).toBe(true);
-    press(one(byLabel(off, 'Set 2 reps')));
+    press(one(pressOf(off, 'Set 2 reps')));
     expect(onPressWell).toHaveBeenCalledWith('reps');
     const on = render({ onLongPressRow });
     expect(rowPressable(on).props.disabled).toBe(false);
   });
 
-  test('the hold hint sits on the check (and on a marker that is not a button); a screen reader reaches the overflow as an action on the check', () => {
+  test('a screen reader reaches the row\'s options as a "longpress" action on the check, with a hint', () => {
     const onLongPressRow = jest.fn();
-    const withButton = render({ onLongPressRow, onPressMarker: () => {} });
+    const tree = render({ onLongPressRow, onPressMarker: () => {} });
     // A marker that opens the set-type sheet must not promise a hold.
-    expect(one(byLabel(withButton, 'Set type for set 2')).props.accessibilityHint).toBeUndefined();
-    const check = one(byLabel(withButton, 'Log set 2'));
+    expect(one(byLabel(tree, 'Set type for set 2')).props.accessibilityHint).toBeUndefined();
+    const check = one(pressOf(tree, 'Log set 2'));
     expect(check.props.accessibilityHint).toBe('Hold for more options');
     expect(check.props.accessibilityActions).toEqual([{ name: 'longpress', label: 'More options' }]);
     act(() => { check.props.onAccessibilityAction({ nativeEvent: { actionName: 'longpress' } }); });
     expect(onLongPressRow).toHaveBeenCalledTimes(1);
-    const without = render({ onLongPressRow: () => {} });
-    expect(one(byLabel(without, 'Set 2')).props.accessibilityHint).toBe('Hold for more options');
+    act(() => { check.props.onAccessibilityAction({ nativeEvent: { actionName: 'other' } }); });
+    expect(onLongPressRow).toHaveBeenCalledTimes(1);
+  });
+
+  test('a marker that is not a button carries the hold hint itself', () => {
+    const tree = render({ onLongPressRow: () => {} });
+    expect(one(byLabel(tree, 'Set 2')).props.accessibilityHint).toBe('Hold for more options');
+  });
+
+  test('with the hold available but no onCheck, the check can still be reached for its action', () => {
+    const tree = render({ onLongPressRow: () => {}, check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
+    expect(one(pressOf(tree, 'Set 2 not logged yet')).props.accessibilityActions).toEqual([{ name: 'longpress', label: 'More options' }]);
   });
 
   test('a plain press on a well or the check still reaches its own handler', () => {
@@ -622,23 +872,11 @@ describe('SetRow long press and check name', () => {
     const onCheck = jest.fn();
     const onLongPressRow = jest.fn();
     const tree = render({ onLongPressRow, onPressWell, onCheck });
-    press(one(byLabel(tree, 'Set 2 reps')));
-    press(one(byLabel(tree, 'Log set 2')));
+    press(one(pressOf(tree, 'Set 2 reps')));
+    press(one(pressOf(tree, 'Log set 2')));
     expect(onPressWell).toHaveBeenCalledWith('reps');
     expect(onCheck).toHaveBeenCalledTimes(1);
     expect(onLongPressRow).not.toHaveBeenCalled();
-  });
-
-  test('checkLabel replaces the check\'s spoken name in every state', () => {
-    ['logged', 'next', 'pending'].forEach((check) => {
-      const tree = render({ check, checkLabel: 'Log other side' });
-      expect(byLabel(tree, 'Log other side')).toHaveLength(1);
-      expect(byLabel(tree, 'Log set 2')).toHaveLength(0);
-    });
-  });
-
-  test('the default check name stays "Log set n"', () => {
-    expect(byLabel(render({}), 'Log set 2')).toHaveLength(1);
   });
 });
 
@@ -646,89 +884,50 @@ describe('SetRow phone-keyboard path', () => {
   const field = (extra = {}) => ({
     field: 'weight', value: '72.5', onChangeText: jest.fn(), keyboardType: 'decimal-pad', testID: 'volyume-input-weight', onSubmitEditing: jest.fn(), ...extra,
   });
+  const editingWeight = { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' };
   const inputs = (tree) => tree.root.findAll((n) => n.type === 'TextInput');
+  const boxAround = (input) => {
+    let n = input.parent;
+    while (n && !(typeof n.type === 'string' && flat(n.props.style).borderWidth !== undefined)) n = n.parent;
+    return n;
+  };
 
-  test('the return key and the accessory id pass through as given, undefined included (D220 addendum 23)', () => {
-    // An iOS number pad has no return key; the screen leaves returnKeyType
-    // unset there so the system draws no return-key capsule, and names the
-    // keyboard bar as the input's accessory. The row must not substitute a
-    // default of its own.
+  test('the return key and the accessory id pass through as given, undefined included', () => {
     const bare = { ...field(), returnKeyType: undefined, inputAccessoryViewID: undefined };
-    const t1 = render({ inputField: bare, wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
+    const t1 = render({ inputField: bare, wells: editingWeight });
     expect(one(inputs(t1)).props.returnKeyType).toBeUndefined();
     expect(one(inputs(t1)).props.inputAccessoryViewID).toBeUndefined();
     const named = { ...field(), returnKeyType: 'next', inputAccessoryViewID: 'volyume-logger-keyboard-bar' };
-    const t2 = render({ inputField: named, wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
+    const t2 = render({ inputField: named, wells: editingWeight });
     expect(one(inputs(t2)).props.returnKeyType).toBe('next');
     expect(one(inputs(t2)).props.inputAccessoryViewID).toBe('volyume-logger-keyboard-bar');
   });
 
-  test('while editing, the named well is a TextInput with the house props', () => {
+  test('while editing, the named well is a TextInput with the props passed via inputField', () => {
     const input = field();
-    const tree = render({ inputField: input, wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
+    const tree = render({ inputField: input, wells: editingWeight });
     const box = one(inputs(tree));
     expect(box.props.testID).toBe('volyume-input-weight');
-    expect(box.props.accessibilityLabel).toBe('Set 2 weight');
     expect(box.props.value).toBe('72.5');
     expect(box.props.keyboardType).toBe('decimal-pad');
-    expect(box.props.returnKeyType).toBe(input.returnKeyType);
     expect(box.props.selectTextOnFocus).toBe(true);
-    // Focus goes through the input's focus method on mount, never autoFocus
-    // (2026-10-09 audit E1: autoFocus skips selectTextOnFocus on Fabric);
-    // the return key submits without blurring, so Next never drops the keyboard.
+    // Focus goes through the input's focus method, never autoFocus (2026-10-09
+    // audit E1); the return key submits without blurring.
     expect(box.props.autoFocus).toBeUndefined();
     expect(box.props.submitBehavior).toBe('submit');
     expect(box.props.onSubmitEditing).toBe(input.onSubmitEditing);
-    // The box around the field is a plain View (not a button) carrying the editing edge.
-    const wrap = one(hosts(tree, (p) => flat(p.style).borderWidth === EDITING_BORDER && flat(p.style).borderColor === colors.primary));
-    expectEditingEdge(flat(wrap.props.style));
-    expect(flat(wrap.props.style).flex).toBe(1);
-    expect(wrap.props.accessibilityRole).toBeUndefined();
     act(() => { box.props.onChangeText('80'); });
     expect(input.onChangeText).toHaveBeenCalledWith('80');
-    const s = flat(box.props.style);
-    expect(s.color).toBe(colors.textPrimary);
-    expect(s.fontFamily).toBe(type.num('bodyStrong').fontFamily);
-    expect(s.fontSize).toBe(type.bodyStrong.fontSize);
-    expect(s.fontVariant).toEqual(['tabular-nums']);
   });
 
-  // Founder report 2026-10-11: "This note thing keeps popping up when I
-  // select a box to enter weight or rep not when pressing note button." The
-  // field was sized to its one line of text inside the 44 dp box, so a touch
-  // on the box's top or bottom band, or in the gap between the two boxes,
-  // reached the row, whose 300 ms hold opens the set sheet. Every point of
-  // both boxes, and the gap between them, must belong to a box.
-  test('while editing, the field fills its whole box and keeps the box reach, so the row hold never takes a tap on it', () => {
-    const tree = render({ onLongPressRow: jest.fn(), inputField: field(), wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
-    const input = one(inputs(tree));
-    const s = flat(input.props.style);
-    expect(s.flex).toBe(1);
-    expect(s.alignSelf).toBe('stretch');
-    expect(s.textAlignVertical).toBe('center');
-    expect(input.props.hitSlop).toEqual(one(byLabel(tree, 'Set 2 reps')).props.hitSlop);
+  test('the field is named in words, with its unit: "Set 2 weight, in kilograms" (F-197)', () => {
+    const tree = render({ inputField: field(), wells: editingWeight });
+    expect(one(inputs(tree)).props.accessibilityLabel).toBe('Set 2 weight, in kilograms');
+    const pounds = render({ inputField: field(), wells: editingWeight, units: 'lb' });
+    expect(one(inputs(pounds)).props.accessibilityLabel).toBe('Set 2 weight, in pounds');
   });
 
-  test('the two boxes meet in the middle of the gap between them, at rest and while editing', () => {
-    const resting = render({ onLongPressRow: jest.fn() });
-    const gap = flat(hosts(resting, (p) => flat(p.style).flexDirection === 'row' && flat(p.style).gap === spacing.sm && flat(p.style).flex === 1)[0].props.style).gap;
-    const w = one(byLabel(resting, 'Set 2 weight')).props.hitSlop;
-    const r = one(byLabel(resting, 'Set 2 reps')).props.hitSlop;
-    expect(w.right + r.left).toBe(gap);
-    const editing = render({ onLongPressRow: jest.fn(), inputField: field(), wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
-    expect(one(inputs(editing)).props.hitSlop.right + one(byLabel(editing, 'Set 2 reps')).props.hitSlop.left).toBe(gap);
-  });
-
-  test('the other well stays a pressable value', () => {
-    const onPressWell = jest.fn();
-    const tree = render({ onPressWell, inputField: field(), wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
-    // The field is its own element, not a button wrapping the input.
-    expect(byLabel(tree, 'Set 2 weight').filter((n) => n.props.accessibilityRole === 'button')).toHaveLength(0);
-    press(one(byLabel(tree, 'Set 2 reps')));
-    expect(onPressWell).toHaveBeenCalledWith('reps');
-  });
-
-  test('the reps field takes the input in the reps well', () => {
+  test('the reps field takes the input in the reps well, and the weight stays a button', () => {
     const tree = render({ inputField: field({ field: 'reps', value: '8', testID: 'volyume-input-reps' }), wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'reps' } });
     expect(one(inputs(tree)).props.accessibilityLabel).toBe('Set 2 reps');
     expect(one(byLabel(tree, 'Set 2 weight')).props.accessibilityRole).toBe('button');
@@ -737,6 +936,48 @@ describe('SetRow phone-keyboard path', () => {
   test('kinds name the field in their own words', () => {
     const tree = render({ kind: 'duration', inputField: field({ field: 'reps', value: '90' }), wells: { reps: 90, state: 'editing', editingField: 'reps' } });
     expect(one(inputs(tree)).props.accessibilityLabel).toBe('Set 2 time');
+    const distance = render({ kind: 'distance', inputField: field({ field: 'weight', value: '400' }), wells: { weight: 400, reps: 90, state: 'editing', editingField: 'weight' } });
+    expect(one(inputs(distance)).props.accessibilityLabel).toBe('Set 2 distance');
+  });
+
+  test('the field sits in a 2 dp ink box that fills the well, and is not itself a button', () => {
+    const tree = render({ inputField: field(), wells: editingWeight });
+    const wrap = boxAround(one(inputs(tree)));
+    const s = flat(wrap.props.style);
+    expect(s.borderWidth).toBe(2);
+    expect(s.borderColor).toBe(pv.color.ink);
+    expect(s.flex).toBe(1);
+    expect(wrap.props.accessibilityRole).toBeUndefined();
+  });
+
+  // Founder report 2026-10-11: a touch on the box's edge reached the row, whose
+  // 300 ms hold opens the set sheet. The field fills its box and keeps its reach.
+  test('the field fills its whole box and keeps the box reach, so the row hold never takes a tap on it', () => {
+    const tree = render({ onLongPressRow: jest.fn(), inputField: field(), wells: editingWeight });
+    const input = one(inputs(tree));
+    const s = flat(input.props.style);
+    expect(s.flex).toBe(1);
+    expect(s.alignSelf).toBe('stretch');
+    expect(s.textAlignVertical).toBe('center');
+    expect(input.props.hitSlop).toEqual({ top: 2, bottom: 2, left: 4, right: 4 });
+  });
+
+  test('the typed value is drawn in ink at the value role', () => {
+    const tree = render({ inputField: field(), wells: editingWeight });
+    const s = flat(one(inputs(tree)).props.style);
+    expect(s.color).toBe(pv.color.ink);
+    expect(s.fontSize).toBe(pv.text.valueSmall.fontSize);
+    expect(s.fontFamily).toBe(pv.text.valueSmall.fontFamily);
+  });
+
+  test('the other well stays a pressable value', () => {
+    const onPressWell = jest.fn();
+    const tree = render({ onPressWell, inputField: field(), wells: editingWeight });
+    // The field is its own element, not a button wrapping the input.
+    expect(pressOf(tree, 'Set 2 weight')).toHaveLength(0);
+    expect(pressOf(tree, 'Set 2 weight, in kilograms')).toHaveLength(0);
+    press(one(pressOf(tree, 'Set 2 reps')));
+    expect(onPressWell).toHaveBeenCalledWith('reps');
   });
 
   test.each(['next', 'logged', 'pending'])('no TextInput while the row is %s', (state) => {
@@ -745,25 +986,33 @@ describe('SetRow phone-keyboard path', () => {
   });
 
   test('no TextInput without inputField, or when it is null', () => {
-    const wells = { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' };
-    expect(inputs(render({ wells }))).toHaveLength(0);
-    expect(inputs(render({ wells, inputField: null }))).toHaveLength(0);
+    expect(inputs(render({ wells: editingWeight }))).toHaveLength(0);
+    expect(inputs(render({ wells: editingWeight, inputField: null }))).toHaveLength(0);
   });
 });
 
-describe('SetRow source guard (tokens only)', () => {
+describe('SetRow source guard', () => {
   const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'SetRow.js'), 'utf8');
-  test('no hex or rgb literal', () => {
+
+  test('no hex or rgb literal: colours come from the tokens', () => {
     expect(SRC).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(SRC).not.toMatch(/rgba?\(/);
   });
-  test('no fontSize or fontWeight literal', () => {
+
+  test('no fontSize or fontWeight literal: type comes from the roles', () => {
     expect(SRC).not.toMatch(/fontSize\s*:/);
     expect(SRC).not.toMatch(/fontWeight\s*:/);
   });
+
+  test('no text on the row fit-scales', () => {
+    expect(SRC).not.toMatch(/^\s*adjustsFontSizeToFit/m);
+    expect(SRC).not.toMatch(/minimumFontScale=/);
+  });
+
   test('no em dash', () => {
     expect(SRC).not.toContain(String.fromCharCode(0x2014));
   });
+
   test('no estimated max, plate readout, RPE, RIR or trophy', () => {
     expect(SRC).not.toMatch(/\b(e1rm|1rm|est\.? ?max|plate|rpe|rir|trophy)\b/i);
   });

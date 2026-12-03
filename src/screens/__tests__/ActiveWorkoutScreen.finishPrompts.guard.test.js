@@ -120,7 +120,12 @@ describe('Remove set (item 3)', () => {
     const fn = between('function handleRemoveSet()', 'function armExtraSet()');
     expect(fn).toContain('if (!canRemovePendingSet(targetSets, workingLogged)) return;');
     expect(fn).toContain('adjustTargetSets(-1);');
-    expect(SRC).toContain('onRemoveSet={canRemovePendingSet(targetSets, workingLogged) ? handleRemoveSet : null}');
+    // RE-PINNED (LOC-863, piece 6): the table no longer takes an onRemoveSet
+    // prop; Remove set is a row in the exercise menu (exerciseMenuRows), and
+    // that row exists only while canRemovePendingSet allows it, wired to the
+    // same handleRemoveSet.
+    expect(SRC).toContain('canRemovePendingSet(targetSets, workingLogged)\n      ? { key: \'remove-set\', label: \'Remove set\', icon: \'remove\', onPress: handleRemoveSet,');
+    expect(SRC).not.toContain('onRemoveSet=');
   });
 
   test('Add set before the target still adds a row, by the same map', () => {

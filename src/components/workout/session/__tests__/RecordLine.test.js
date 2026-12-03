@@ -17,7 +17,10 @@
  *     remount never celebrates twice);
  *   - the enter animation's easing is a FUNCTION (the theme's control-point
  *     array threw on the native driver; pre-build review 2026-10-09);
- *   - the glyph is gold for a record and muted for a first lift.
+ *   - the approved look (LOC-863, F-204, F-422): a left aligned row with an
+ *     amber dot and the words in ink for an earned record; a first lift is
+ *     quiet (muted words, no dot); no gold, no warning yellow, no glyph, so the
+ *     words alone carry it and it reads in greyscale.
  */
 import { create, act } from 'react-test-renderer';
 
@@ -30,6 +33,11 @@ jest.mock('@expo/vector-icons/Ionicons', () => (props) => {
   const React = require('react');
   return React.createElement('Ionicons', props);
 });
+// The shared Type reads the live theme; one light palette under the redesign.
+jest.mock('../../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../../../styles/theme').resolveTheme({}),
+}));
 
 const ReactNative = require('react-native');
 const announce = jest.fn();
@@ -42,13 +50,15 @@ ReactNative.AccessibilityInfo = {
 
 const haptics = require('../../../../lib/haptics');
 const wellbeing = require('../../../../lib/wellbeing');
-const { resolveTheme } = require('../../../../styles/theme');
-// LOC-852: RecordLine reads the LIVE palette; with the redesign on that is the
-// one light palette (trophy gold #8A6D00), not the boot-frozen static `colors`.
+const { resolveTheme, redesignTokens } = require('../../../../styles/theme');
+// The tones Type draws: ink is the live textPrimary, muted the live textMuted.
 const colors = resolveTheme({}).colors;
 const RecordLine = require('../RecordLine').default;
 const { celebrateRecord } = require('../RecordLine');
 
+const flat = (style) => flattenStyle(style);
+// The house Text keeps a figure with its unit by a no-break space; read it as the plain space.
+const plain = (c) => (typeof c === 'string' ? c.replace(/\u00A0/g, ' ') : c);
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
 function flattenStyle(style) {
@@ -70,7 +80,7 @@ beforeEach(() => {
 });
 
 describe('the record is a line of the card, not a floating surface', () => {
-  test('renders the record label in flow, never positioned', () => {
+  test('renders the record label in flow, left aligned, never positioned', () => {
     let tree;
     act(() => { tree = create(<RecordLine record={RECORD} celebrate={false} />); });
     const line = tree.root.findByProps({ testID: 'volyume-record-line' });
@@ -78,18 +88,50 @@ describe('the record is a line of the card, not a floating surface', () => {
     expect(style.position).toBeUndefined();
     expect(style.top).toBeUndefined();
     expect(style.bottom).toBeUndefined();
+    // A left aligned row that wraps under the largest text, not a centred, ruled band.
     expect(style.flexDirection).toBe('row');
-    // Centred in its band, both ways, as a row of the table.
-    expect(style.alignItems).toBe('center');
-    expect(style.justifyContent).toBe('center');
-    expect(style.borderBottomWidth).toBe(1);
+    expect(style.flexWrap).toBe('wrap');
+    expect(style.justifyContent).toBeUndefined();
+    expect(style.borderBottomWidth).toBeUndefined();
     // The logger's own grammar ("72.5 kg × 8"), never detectPR's summary label.
-    const texts = tree.root.findAll((n) => typeof n.props.children === 'string' && n.props.children === RECORD_TEXT);
+    const texts = tree.root.findAll((n) => plain(n.props.children) === RECORD_TEXT);
     expect(texts.length).toBeGreaterThan(0);
     expect(tree.root.findAll((n) => n.props.children === RECORD.label)).toHaveLength(0);
-    const glyph = tree.root.findByType('Ionicons');
-    expect(glyph.props.name).toBe('barbell');
-    expect(glyph.props.color).toBe(colors.gold);
+    act(() => { tree.unmount(); });
+  });
+
+  test('an earned record: an 8 dp amber dot and the words in ink, no glyph, no gold, no warning yellow', () => {
+    let tree;
+    act(() => { tree = create(<RecordLine record={RECORD} celebrate={false} />); });
+    // No icon of any kind (the words carry it, so it reads in greyscale).
+    expect(tree.root.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
+    const dots = tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === redesignTokens.color.amber);
+    expect(dots).toHaveLength(1);
+    const dot = flat(dots[0].props.style);
+    expect(dot.width).toBe(8);
+    expect(dot.height).toBe(8);
+    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === RECORD_TEXT)[0];
+    const w = flat(word.props.style);
+    expect(w.color).toBe(colors.textPrimary);
+    // The 'sub' role at ink, from the shared Type.
+    const { cap, tabular, ...face } = redesignTokens.text.sub;
+    expect(w.fontSize).toBe(face.fontSize);
+    expect(w.fontFamily).toBe(face.fontFamily);
+    expect(word.props.maxFontSizeMultiplier).toBe(cap);
+    // Nothing in the tree is gold or the warning yellow.
+    const drawn = JSON.stringify(tree.toJSON());
+    expect(drawn).not.toContain(colors.gold);
+    expect(drawn).not.toContain(colors.warning);
+    act(() => { tree.unmount(); });
+  });
+
+  test('the row is one accessible text with the record spoken as a record, when it has no action', () => {
+    let tree;
+    act(() => { tree = create(<RecordLine record={RECORD} celebrate={false} />); });
+    const line = tree.root.findByProps({ testID: 'volyume-record-line' });
+    expect(line.props.accessible).toBe(true);
+    expect(line.props.accessibilityRole).toBe('text');
+    expect(line.props.accessibilityLabel).toBe(`Personal record. ${RECORD_TEXT}`);
     act(() => { tree.unmount(); });
   });
 
@@ -154,7 +196,7 @@ describe('the record is a line of the card, not a floating surface', () => {
     act(() => { tree.unmount(); });
   });
 
-  test('a first lift is the honest first: muted glyph, light tick, no record wording', async () => {
+  test('a first lift is the honest first: quiet muted words, no dot, light tick, no record wording', async () => {
     celebrateRecord(FIRST, { reduceMotion: false });
     await flush();
     expect(announce).toHaveBeenCalledWith(`First lift logged. ${FIRST_TEXT}.`);
@@ -163,9 +205,11 @@ describe('the record is a line of the card, not a floating surface', () => {
     expect(haptics.prAchieved).not.toHaveBeenCalled();
     let tree;
     act(() => { tree = create(<RecordLine record={FIRST} celebrate />); });
-    const glyph = tree.root.findByType('Ionicons');
-    expect(glyph.props.name).toBe('barbell-outline');
-    expect(glyph.props.color).not.toBe(colors.gold);
+    expect(tree.root.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
+    // No amber dot: a first lift is not a record.
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === redesignTokens.color.amber)).toHaveLength(0);
+    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === FIRST_TEXT)[0];
+    expect(flat(word.props.style).color).toBe(colors.textMuted);
     const line = tree.root.findByProps({ testID: 'volyume-record-line' });
     expect(line.props.accessibilityLabel).toBe(FIRST_TEXT);
     act(() => { tree.unmount(); });
@@ -185,5 +229,15 @@ describe('the record is a line of the card, not a floating surface', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(1);
     expect(haptics.prAchieved).not.toHaveBeenCalled();
     expect(wellbeing.getWellbeingMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('exports the screen relies on', () => {
+  test('recordGlyph keeps its mapping (the screen and the share card still read it)', () => {
+    const { recordGlyph } = require('../RecordLine');
+    expect(recordGlyph('first_lift')).toBe('barbell-outline');
+    expect(recordGlyph('1rm_estimate')).toBe('trophy');
+    expect(recordGlyph('heaviest_weight')).toBe('barbell');
+    expect(recordGlyph('most_reps_at_weight')).toBe('flash');
   });
 });

@@ -21,7 +21,8 @@
  *     is never threaded back to the caller. This suite pins BOTH halves of
  *     that evidence: the mechanism's real shape in resolve.js, and the
  *     screen's honest choice not to invent a side it cannot honestly know.
- *  3. Always visible (plain quiet Text), not folded into the StatusStrip's
+ *  3. Always visible (plain quiet <Type role="detail" tone="muted"> line;
+ *     re-pinned for the LOC-863 logger rebuild), not folded into the StatusStrip's
  *     tap-to-expand chip mechanism - there is no action to take on this
  *     note, so it must not require a tap to discover.
  *  4. Positioned near the same strip area the constraint notices use.
@@ -140,18 +141,26 @@ describe('the rendered note: generic line, always visible, positioned near the c
   });
 
   test('plain <Text>, not routed through the StatusStrip items array (always visible, no tap required)', () => {
-    expect(noteBlock).toContain('<Text style={[styles.sideCarveNote, live.sideCarveNote]}>');
+    // RE-PINNED (LOC-863, piece 6): the quiet line is now the shared <Type>
+    // detail role in the muted tone (no local Text + live-style pair); the
+    // intent (a plain always-visible line, never an items.push chip) holds.
+    expect(noteBlock).toContain('<Type role="detail" tone="muted" style={styles.sideCarveNote}>');
+    expect(noteBlock).not.toContain('<Text');
     expect(noteBlock).not.toContain('items.push');
   });
 });
 
-describe('style: quiet caption + textMuted (swapNote\'s register), never a banner', () => {
+describe('style: quiet detail line in the muted tone (swapNote\'s register), never a banner', () => {
   test('sideCarveNote carries no background/border - it is text, not a chip or a banner', () => {
+    // RE-PINNED (LOC-863, piece 6): the type size and the muted colour now
+    // come from <Type role="detail" tone="muted">, so the style key keeps only
+    // the vertical rhythm. The intent (text, never a chip or a banner, so no
+    // background or border) is asserted on the style line itself.
     expect(SRC).toContain(
-      "sideCarveNote: { ...type.caption, color: colors.textMuted, paddingTop: spacing.xs, paddingBottom: spacing.xxs },",
+      'sideCarveNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },',
     );
-    expect(SRC).toContain('sideCarveNote: { ...t.type.caption, color: t.colors.textMuted },');
-    const styleLine = SRC.split('\n').find((l) => l.trim().startsWith('sideCarveNote: { ...type.caption'));
+    const styleLine = SRC.split('\n').find((l) => l.trim().startsWith('sideCarveNote: {'));
+    expect(styleLine).toBeDefined();
     expect(styleLine).not.toMatch(/backgroundColor|borderColor|borderWidth/);
   });
 });

@@ -1303,9 +1303,15 @@ describe('source rules', () => {
     expect(SOURCE).not.toMatch(/restCountdown|from 'expo-haptics'|require\('expo-haptics'\)/);
   });
 
-  test('the top line is the rest timer\'s drain line colour (primaryFill), 4 dp since the founder report of 2026-10-19 (was 2 dp)', () => {
+  // RE-PINNED (LOC-863, piece 6): the rest strip is now the approved ink panel
+  // with a 2 dp white (onInk) drain line over a muted track, so the old pin of
+  // the rest timer's 4 dp primaryFill drain line (founder report 2026-10-19) no
+  // longer describes it. The camera's own top line is a separate surface and
+  // keeps its 4 dp primaryFill pin below.
+  test('the rest strip drain line is the approved 2 dp onInk line; the camera top line keeps its own 4 dp primaryFill line', () => {
     const rest = fs.readFileSync(path.join(DIR, 'components', 'RestTimer.js'), 'utf8');
-    expect(rest).toMatch(/drainFill: \{[^}]*height: 2,[^}]*backgroundColor: colors\.primaryFill/s);
+    expect(rest).toMatch(/drainTrack: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.muted/s);
+    expect(rest).toMatch(/drainFill: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.onInk/s);
     expect(PROGRESS).toMatch(/const LINE_HEIGHT = 4;/);
     expect(PROGRESS).toMatch(/lineFill: \{[^}]*height: LINE_HEIGHT,[^}]*backgroundColor: CAM\.primaryFill/s);
     expect(PROGRESS).toMatch(/lineTrack: \{[^}]*height: LINE_HEIGHT,/s);

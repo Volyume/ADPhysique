@@ -20,10 +20,9 @@
  *     workoutExercises (which would erase the count the instant after
  *     setting it - the exact bug a naive top-of-effect reset would cause).
  *  4. Rendered once, at the top of the session sheet area (between the
- *     SessionToolbar and the sheet; stage A of the logger rebuild, D220,
- *     replaced WorkoutHeader and WorkoutOutline), singular/plural copy
- *     exact, quiet text style
- *     (caption + textMuted), never a bordered banner.
+ *     top bar and the scroll area (LoggerTopBar, since LOC-863 piece 6),
+ *     singular/plural copy exact, quiet text style (<Type role="detail"
+ *     tone="muted">), never a bordered banner.
  *
  * ActiveWorkoutScreen.js is a huge screen with a live dependency surface;
  * matching this file's own existing convention
@@ -93,8 +92,9 @@ describe('the count computation sits inside the real serve-time effect, after th
 });
 
 describe('render: once per session, at the top of the outline area, quiet text (T2-06)', () => {
-  test('sits between the SessionToolbar and the session sheet', () => {
-    // RE-PINNED for the logger rebuild stage A (D220): the toolbar replaces
+  test('sits between the top bar and the session sheet', () => {
+    // RE-PINNED (LOC-863, piece 6): LoggerTopBar (same onFinish/finishBusy
+    // anchor) replaces the SessionToolbar; earlier, at stage A (D220), the toolbar replaced
     // WorkoutHeader and the session sheet (the ScrollView) replaces the
     // outline strip; the note keeps its slot between the two.
     // D220 addendum 30 (audit D10): the toolbar takes finishBusy after onFinish.
@@ -111,13 +111,23 @@ describe('render: once per session, at the top of the outline area, quiet text (
     expect(SRC).toContain('`${omittedSessionCount} exercises are left out of this session while your change lasts.`');
   });
 
-  test('quiet style: caption + textMuted, matching swapNote\'s register - not a bordered/tinted banner', () => {
-    expect(SRC).toContain(
-      "omittedSessionNote: { ...type.caption, color: colors.textMuted, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxs },",
+  test('quiet style: detail role + muted tone, matching swapNote\'s register - not a bordered/tinted banner', () => {
+    // RE-PINNED (LOC-863, piece 6): the note is now the shared <Type
+    // role="detail" tone="muted"> (size and colour come from Type, not a local
+    // caption + textMuted style), with the page-side padding passed inline and
+    // the style key keeping only the vertical rhythm. The intent (quiet text,
+    // never a bordered or tinted banner) is asserted on the element and the
+    // style line.
+    const noteIdx = SRC.indexOf('{omittedSessionCount > 0 ? (');
+    const noteBlock = SRC.slice(noteIdx, SRC.indexOf(') : null}', noteIdx));
+    expect(noteBlock).toContain(
+      '<Type role="detail" tone="muted" style={[styles.omittedSessionNote, { paddingHorizontal: pageSide }]}>',
     );
-    expect(SRC).toContain('omittedSessionNote: { ...t.type.caption, color: t.colors.textMuted },');
+    expect(noteBlock).not.toContain('<Text');
+    expect(SRC).toContain('omittedSessionNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },');
     // No backgroundColor/borderColor anywhere in that style declaration line.
-    const styleLine = SRC.split('\n').find((l) => l.trim().startsWith('omittedSessionNote: { ...type.caption'));
+    const styleLine = SRC.split('\n').find((l) => l.trim().startsWith('omittedSessionNote: {'));
+    expect(styleLine).toBeDefined();
     expect(styleLine).not.toMatch(/backgroundColor|borderColor|borderWidth/);
   });
 });
