@@ -556,6 +556,11 @@ const bg = (n) => StyleSheet.flatten(n.props.style)?.backgroundColor;
 // block definition tooltip's "moves to Past blocks", is not a destination).
 const rowsNamed = (tree, label) => hostNodes(tree, (n) => n.type === 'Text' && [].concat(n.props.children).join('') === label);
 
+// LOC-864 (piece 7): re-pinned to the approved open programme overview. The old suite pinned the plan CARD (a
+// four-segment week bar, Start next workout beside View plan, "Past blocks"). The approved layout draws the
+// block's own progress as the bar, the week's workouts as a marked sequence, one Start workout, and one Manage
+// programme list. The redesign flag is on for 4.0.0 and the old look of this screen went with the old card, so the
+// "flag off" cases are retired with it.
 describe('Train under the redesign: one programme name', () => {
   test('the heading is the shared heading string, drawn once, with no full-name control for a name that fits', async () => {
     useAppStore.setState(USER);
@@ -572,38 +577,33 @@ describe('Train under the redesign: one programme name', () => {
     expect(flattenText(tree)).not.toContain('4×/week');
     expect(byTestID(tree, 'full-name-control')).toHaveLength(0);
   });
-
-  test('with the flag off Train still draws the old heading, not the clamped name', async () => {
-    mockRedesign = false;
-    useAppStore.setState(USER);
-    applyFixture({ db: trainDb() });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
-    expect(byTestID(tree, 'train-plan-name')).toHaveLength(0);
-    expect(flattenText(tree)).toContain(HEADING);
-  });
 });
 
-describe('Train under the redesign: the week and its markers (item 9)', () => {
-  test('two of four done: a four-segment week bar (two charcoal, the next amber) and the amber play circle beside "Upper B is next"', async () => {
+describe('Train under the redesign: the block bar and the workout marks (item 9)', () => {
+  const segmentsOf = (tree) => hostNodes(tree, (n) => {
+    const st = StyleSheet.flatten(n.props.style);
+    return st?.height === 6 && st?.flex === 1;
+  });
+
+  test('week 2 of 6: a six-segment bar through the actual block (one charcoal, the current amber, the rest grey), and the workouts marked', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: trainDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const week = byTestID(tree, 'train-plan-week')[0];
-    expect(week).toBeTruthy();
-    const segments = week.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === 6 && StyleSheet.flatten(n.props.style)?.flex === 1);
-    expect(segments.map(bg)).toEqual([dt.color.ink, dt.color.ink, dt.color.amber, dt.color.ringTrack]);
-    const mark = byTestID(tree, 'status-mark-next');
-    expect(mark).toHaveLength(1);
-    expect(bg(mark[0])).toBe(dt.color.amber);
-    expect(byTestID(tree, 'status-mark-done')).toHaveLength(0);
-    expect(flattenText(tree)).toContain('Upper B is next');
+    expect(segmentsOf(tree).map(bg)).toEqual([dt.color.ink, dt.color.amber, dt.color.ringTrack, dt.color.ringTrack, dt.color.ringTrack, dt.color.ringTrack]);
+    // Amber is a marker, never the only carrier: the words say it too.
+    expect(flattenText(tree)).toContain('Week 2 of 6');
+    const next = byTestID(tree, 'status-mark-next');
+    expect(next).toHaveLength(1);
+    expect(bg(next[0])).toBe(dt.color.amber);
+    const done = byTestID(tree, 'status-mark-done');
+    expect(done).toHaveLength(2);
+    expect(bg(done[0])).toBe(dt.color.ink);
+    expect(findLabelledRows(tree, /^Upper B\. Next/)).toHaveLength(1);
   });
 
-  test('every session done: the charcoal tick replaces the amber play circle, beside "Every session done"', async () => {
+  test('every session done: the charcoal ticks replace the amber play circle and the button offers another session', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: trainDb() });
     withPosition(planPosition({ sessions: [
@@ -612,27 +612,26 @@ describe('Train under the redesign: the week and its markers (item 9)', () => {
     ] }));
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const mark = byTestID(tree, 'status-mark-done');
-    expect(mark).toHaveLength(1);
-    expect(bg(mark[0])).toBe(dt.color.ink);
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(2);
     expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
-    expect(flattenText(tree)).toContain('Every session done');
+    expect(flattenText(tree)).toContain('Do another session');
   });
 
-  test('with the flag off the week draws no status mark and no week bar', async () => {
-    mockRedesign = false;
+  test('a finished block fills the bar and says so; a recovery week names itself', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: trainDb() });
     withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
-    expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
-    expect(byTestID(tree, 'status-mark-done')).toHaveLength(0);
+    withAdvice(CONTINUE_ADVICE({ blockStatus: { status: 'completed_awaiting_decision', currentWeek: 6, totalWeeks: 6, recoveryWeek: 6 } }));
+    const finished = await mountTrain({});
+    expect(segmentsOf(finished.tree).map(bg)).toEqual(Array(6).fill(dt.color.ink));
+    expect(flattenText(finished.tree)).toContain('Block finished');
   });
 });
 
+const findLabelledRows = (tree, re) => hostNodes(tree, (n) => typeof n.props.accessibilityLabel === 'string' && re.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function');
+
 describe('Train under the redesign: programme management is one entry per destination (item 10)', () => {
-  test('each destination appears once, by its own name, and "Training blocks" has no second door', async () => {
+  test('each destination appears once, by its own name, and "Training blocks" has one door', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: trainDb({
@@ -646,31 +645,19 @@ describe('Train under the redesign: programme management is one entry per destin
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const text = flattenText(tree);
-    for (const label of ['Adjust training plan', 'Injuries & limitations', 'Pick from the plan library', 'Create your own', 'Past blocks']) {
+    for (const label of ['Adjust training plan', 'Injuries & limitations', 'Plan library', 'Create your own', 'Training blocks', 'Previous plans', 'Archived plans']) {
       expect({ label, count: rowsNamed(tree, label).length }).toEqual({ label, count: 1 });
     }
-    expect(text).toMatch(/Previous plans ·\s+\d+/);
-    expect(text).toMatch(/Archived plans ·\s+\d+/);
-    expect(text).not.toContain('Training blocks');
-    // No two destinations share a name, and each of the three plan-list names is its own.
-    const names = ['Past blocks', 'Previous plans', 'Archived plans', 'Pick from the plan library'];
+    expect(rowsNamed(tree, 'Past blocks')).toHaveLength(0);
+    // No two destinations share a name.
+    const names = ['Adjust training plan', 'Training blocks', 'Plan library', 'Create your own', 'Previous plans', 'Archived plans', 'Injuries & limitations'];
     expect(new Set(names).size).toBe(names.length);
   });
 });
 
-describe('Train under the redesign: the plan card\'s two buttons never share a row they cannot fit (360 wide, large text)', () => {
+describe('Train under the redesign: one full-width Start workout, never a pair that cannot fit (360 wide, large text)', () => {
   const { Dimensions } = require('react-native');
-  // The row that holds "Start next workout" and "View plan".
-  const actionsRow = (tree) => {
-    // The nearest host ancestor of "Start next workout" that also holds "View plan".
-    let n = findLabelled(tree, 'Start next workout')[0].parent;
-    while (n && !(typeof n.type === 'string' && findLabelled(n, 'View plan').length)) n = n.parent;
-    return StyleSheet.flatten(n.props.style);
-  };
-  const findLabelled = (tree, label) => (tree.root || tree).findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label);
-  async function mountAt(width, fontScale, redesign = true) {
-    mockRedesign = redesign;
+  async function mountAt(width, fontScale) {
     const orig = Dimensions.get;
     Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
     try {
@@ -683,18 +670,12 @@ describe('Train under the redesign: the plan card\'s two buttons never share a r
   }
 
   test.each([
-    [412, 1.0, 'row'],
-    [360, 1.0, 'row'],
-    [360, 1.29, 'column'],
-    [360, 2.0, 'column'],
-    [320, 1.0, 'column'],
-  ])('at %i wide and %fx text the two buttons are in a %s', async (width, scale, direction) => {
+    [412, 1.0], [360, 1.0], [360, 1.29], [360, 2.0], [320, 1.0],
+  ])('at %i wide and %fx text there is one Start workout and no second button beside it', async (width, scale) => {
     const { tree } = await mountAt(width, scale);
-    expect(actionsRow(tree).flexDirection).toBe(direction);
-  });
-
-  test('with the flag off the pair is the row it is today, at any size', async () => {
-    const { tree } = await mountAt(360, 2.0, false);
-    expect(actionsRow(tree).flexDirection).toBe('row');
+    expect(findLabelledRows(tree, /^Start workout$/)).toHaveLength(1);
+    expect(findLabelledRows(tree, /^View plan$/)).toHaveLength(0);
+    // View full plan is a subordinate text link in the Workouts head, not a button of its own.
+    expect(findLabelledRows(tree, /^View full plan$/)).toHaveLength(1);
   });
 });

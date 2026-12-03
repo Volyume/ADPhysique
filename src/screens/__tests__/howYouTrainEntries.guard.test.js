@@ -27,25 +27,23 @@ const card = read('components/HomeHowYouTrainOfferCard.js');
 const summary = read('lib/capability/summary.js');
 const settings = read('screens/SettingsScreen.js');
 
-describe('1. Train tab: a row in Your setup, always shown', () => {
-  // RE-POINTED (D231, app layout rework batch 2): the "Plan tools" card list is
-  // two NavRow groups now. The Injuries & limitations row is in "Your setup",
-  // after Adjust training plan (which needs an active plan), still always shown,
-  // still carrying the live line, and the three always-on lines from Today sit
-  // under it. Avoided movements has no row of its own; HowYouTrain offers it.
-  test('the row sits in Your setup and carries the live line', () => {
-    const setup = plans.slice(plans.indexOf('<SectionLabel>Your setup</SectionLabel>'));
-    const rowAt = setup.indexOf('label="Injuries & limitations"');
+describe('1. Train tab: a row in Manage programme, always shown', () => {
+  // RE-POINTED (LOC-864, piece 7): the Injuries & limitations row is the last row of the approved Manage programme
+  // list (the former "Your setup" group is one list now), always shown with or without a plan, still carrying the
+  // live line, and the three always-on lines from Today sit under it. Avoided movements has no row of its own;
+  // HowYouTrain offers it.
+  test('the row sits in Manage programme and carries the live line', () => {
+    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Manage programme' : 'Plans'}"));
+    const rowAt = manage.indexOf('label="Injuries & limitations"');
     expect(rowAt).toBeGreaterThan(-1);
-    const block = setup.slice(setup.lastIndexOf('<NavRow', rowAt), setup.indexOf('/>', rowAt) + 2);
+    const block = manage.slice(manage.lastIndexOf('<NavRow', rowAt), manage.indexOf('/>', rowAt) + 2);
     expect(block).toContain("onPress={() => navigation.navigate('HowYouTrain')}");
-    expect(block).toContain('sub={hytSummary.sub}');
+    expect(block).toContain('sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)}');
     // Always shown: no count or state condition wraps it (unlike Adjust training plan, which needs a plan).
-    const before = setup.slice(setup.indexOf('<NavGroup>'), setup.lastIndexOf('<NavRow', rowAt));
-    expect(before).not.toContain('hytSummary.empty');
-    expect(setup.slice(setup.lastIndexOf('<NavRow', rowAt) - 40, setup.lastIndexOf('<NavRow', rowAt))).not.toMatch(/&&\s*\(?\s*$/);
+    const before = manage.slice(manage.lastIndexOf('<NavRow', rowAt) - 40, manage.lastIndexOf('<NavRow', rowAt));
+    expect(before).not.toMatch(/&&\s*\(?\s*$|\?\s*\(?\s*$/);
     // The lines from Today follow the row inside the same group.
-    expect(setup.indexOf('<InjuryLines', rowAt)).toBeGreaterThan(rowAt);
+    expect(manage.indexOf('<InjuryLines', rowAt)).toBeGreaterThan(rowAt);
   });
   test('Avoided movements has no row on Train; HowYouTrain offers it', () => {
     expect(plans).not.toContain('avoidedMovementsCount');

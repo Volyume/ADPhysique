@@ -70,7 +70,10 @@ describe('share copy polish', () => {
     // non-amber control -- is unchanged and is guaranteed by Button.js's own
     // outline variant contract; re-anchored to the Button call site, and the
     // deleted seeAllButton/seeAll StyleSheet keys must stay gone.
-    expect(analytics).toMatch(/<Button\s+variant="outline"[\s\S]{0,220}?icon="list-outline"[\s\S]{0,220}?title="All sessions"/);
+    // RE-POINTED (LOC-864, piece 7): the approved Train draws "All sessions" as the subordinate text link at the
+    // end of the Recent sessions head (SectionHead), not an outlined button; it stays neutral and non-amber.
+    expect(analytics).toMatch(/<SectionHead\s+title="Recent sessions"\s+linkLabel="All sessions"/);
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'train', 'TrainParts.js'), 'utf8')).toMatch(/<Type role="link" tone="muted">\{linkLabel\}<\/Type>/);
     expect(analytics).not.toMatch(/seeAllButton:\s*\{/);
     expect(analytics).not.toMatch(/seeAll:\s*\{/);
   });

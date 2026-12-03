@@ -25,6 +25,7 @@ import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import PressableCard from './PressableCard';
+import Press from './Press';
 
 // CP-10 batch G (2026-07-11): sibling function-component scope (not
 // prop-drilled `live`/`t` from YouScreen, matching NutritionTargetsScreen's
@@ -33,7 +34,14 @@ import PressableCard from './PressableCard';
 // FOUNDER DECISION (fully free, no tier split): the `pro` flag (ProBadge +
 // "Part of Pro" accessibility suffix) is retired -- no row on this screen
 // gates on tier any more.
-export function NavRow({ icon, label, sub, onPress, haptic = true }) {
+export function NavRow({
+  icon, label, sub, onPress, haptic = true,
+  // LOC-864 (Train, the approved RowLink): `leading` draws a status mark where the glyph sits, `action` is a subdued
+  // text action on the row's own end (a SIBLING of the pressable body, never nested: AX-11), `chevron={false}` drops
+  // the chevron, `first` drops the top hairline of the first row in a list or panel, `inPanel` reads the panel's
+  // hairline, `expanded` marks a row that opens a list in place. An absent `icon` draws no glyph, as the approved Manage programme rows do.
+  leading, action, onAction, chevron = true, first = false, inPanel = false, expanded,
+}) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   // R9 (D70): the house selection() beat on every nav-row tap, added once
@@ -51,18 +59,45 @@ export function NavRow({ icon, label, sub, onPress, haptic = true }) {
     // the row reflows (text wraps whole) instead of cutting at large text.
     const label_ = designRole('label', t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
-    return (
-      <PressableCard
-        style={[styles.designRow, { borderTopColor: t.colors.borderSubtle }]}
-        onPress={handlePress}
-        accessibilityLabel={sub ? `${label}. ${sub}` : label}
-      >
-        <Icon name={icon} role="row" color={t.colors.textMuted} />
+    const action_ = designRole('link', t.colors.textMuted);
+    const ruleColour = inPanel ? redesignTokens.color.lineInPanel : t.colors.borderSubtle;
+    const body = (
+      <>
+        {leading || (icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null)}
         <View style={styles.navRowText}>
           <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
-        <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        {chevron && !action ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
+      </>
+    );
+    const rowStyle = [styles.designRow, first ? styles.designRowFirst : { borderTopColor: ruleColour }];
+    if (action) {
+      // The action is the row's own sibling control: the body opens the row, the action does the one thing named.
+      return (
+        <View style={rowStyle}>
+          <PressableCard
+            style={styles.designBody}
+            onPress={handlePress}
+            accessibilityLabel={sub ? `${label}. ${sub}` : label}
+            accessibilityState={expanded == null ? undefined : { expanded }}
+          >
+            {body}
+          </PressableCard>
+          <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={styles.designAction}>
+            <Text maxFontSizeMultiplier={action_.maxFontSizeMultiplier} style={action_.style}>{action}</Text>
+          </Press>
+        </View>
+      );
+    }
+    return (
+      <PressableCard
+        style={rowStyle}
+        onPress={handlePress}
+        accessibilityLabel={sub ? `${label}. ${sub}` : label}
+        accessibilityState={expanded == null ? undefined : { expanded }}
+      >
+        {body}
       </PressableCard>
     );
   }
@@ -146,6 +181,9 @@ const styles = StyleSheet.create({
     paddingVertical: redesignTokens.space.row,
     borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
+  designRowFirst: { borderTopWidth: 0 },
+  designBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
+  designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
   designDetail: { marginTop: 2 },
   navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   navRowLabel: { ...type.bodyStrong, color: colors.textPrimary },

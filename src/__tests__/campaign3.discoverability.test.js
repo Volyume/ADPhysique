@@ -120,7 +120,9 @@ describe('TIER routing honesty', () => {
     // funnel telemetry first, so the onPress body is a block, not a bare
     // arrow expression - the pin now matches the handler shape, not just
     // the one-line call.
-    expect(src).toMatch(/onPress=\{\(\) => \{[\s\S]{0,300}navigation\.navigate\('PlanUpdate'\);/);
+    // RE-POINTED (LOC-864, piece 7): the block decision is the compact BlockDecisionPanel, which is handed the
+    // handler as `onChange`; the handler is the same block (telemetry, then PlanUpdate).
+    expect(src).toMatch(/onChange=\{\(\) => \{[\s\S]{0,400}navigation\.navigate\('PlanUpdate'\);/);
     expect(src).not.toMatch(/recommendation === 'consider_rebuild'/);
     expect(src).not.toContain("navigate('ProUpgrade'");
   });

@@ -67,15 +67,18 @@ function functionSource(src, name) {
 
 describe('1. Your plan week: the shared card, from the one view-model (moved to Train, D231)', () => {
   const HOOK_CODE = CODE_OF(TRAIN_HOOK);
-  test('PlanWeekCard is consumed with the view-model on Train, inside the active plan card, before the start buttons', () => {
+  // RE-POINTED (LOC-864, piece 7): the weekday-cell card (PlanWeekCard) left Train with the old plan card (owner brief,
+  // section 3: no weekday cells implying fixed days). The view-model is still read once, in the hook, and Train draws the
+  // week as the ordered workout sequence under the block week line and before the one Start workout.
+  test('the plan week view-model is read once in the hook; Train draws the sequence under the week line, before Start workout', () => {
     expect(TRAIN_HOOK).toContain("import { buildPlanWeekSummary } from '../lib/progress/planWeek';");
     // RE-ANCHORED D214 addendum 6 (lane 4 review S2): the finished flag rides along.
     // RE-ANCHORED addendum 9 (census 6.13): so do the grid's own days
     // (`completedDays`, calValues' dates), which the seven cells light on.
     expect(TRAIN_HOOK).toMatch(/buildPlanWeekSummary\(\{ position: planContext\.position, sets: allSets, completedDays, finished: !!currentMesoWeek\?\.awaitingDecision \}\)/);
     expect(TRAIN_HOOK).toContain('const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);');
-    const card = PLANS.indexOf('<PlanWeekCard summary={trainWeek.planWeekSummary} embedded');
-    const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start next workout'}");
+    const card = PLANS.indexOf('<WorkoutSequence items={sequence}');
+    const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");
     const weekLine = PLANS.indexOf('<InfoTooltip text={BLOCK_DEFINITION}');
     expect(weekLine).toBeGreaterThan(-1);
     expect(card).toBeGreaterThan(weekLine);
@@ -119,7 +122,9 @@ describe('2. The strip: the pure model, one tap target, one legend (moved to Tra
 
   test('a tap opens the Volume heatmap on "This week"', () => {
     expect(PLANS).toContain("navigation.navigate('VolumeHeatmap', { windowWeeks: 1 })");
-    expect(PLANS).toMatch(/<VolumeStrip\s+strip=\{trainWeek\.strip\}\s+legendItems=\{trainWeek\.legendItems\}/);
+    // RE-POINTED (LOC-864): the strip and its legend left Train (owner brief: one compact Volume row); the one tap
+    // is that row, to the same one-week view.
+    expect(PLANS).toMatch(/label="Volume"\s+sub="Weekly sets per muscle"\s+onPress=\{\(\) => navigation\.navigate\('VolumeHeatmap', \{ windowWeeks: 1 \}\)\}/);
   });
 
   test('every colour is named through the shared LegendRow, built from the strip\'s one tone table', () => {

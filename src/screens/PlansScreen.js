@@ -1,32 +1,33 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions,
+  View, StyleSheet, ScrollView, RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { planHeadingName } from '../lib/planDisplay';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, alpha, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
-import { SkeletonCard } from '../components/Skeleton';
+import { SkeletonPage, AttentionLine } from '../components/States';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
+import { SegmentBar } from '../components/WorkoutMarks';
+import { SectionHead, ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
+import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
+import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
 import Button from '../components/Button';
-import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import TextField from '../components/TextField';
-import SectionLabel from '../components/SectionLabel';
 import ClampedName from '../components/ClampedName';
-import PressableCard from '../components/PressableCard';
 // D231 (app layout rework, batch 2): the week section Train took over from
 // Progress, the Your setup / Plans lists, and the Repeat on the newest session.
 import { NavRow, NavGroup } from '../components/NavRow';
-import PlanWeekCard from '../components/PlanWeekCard';
-import VolumeStrip from '../components/VolumeStrip';
-import RecentSessionCard from '../components/RecentSessionCard';
 import InjuryLines from '../components/InjuryLines';
 import SessionIntentSheet from '../components/SessionIntentSheet';
 import useTrainWeek from '../hooks/useTrainWeek';
@@ -49,11 +50,9 @@ import { planTrainingStyleLabel } from '../lib/trainingArchetypes';
 // read the same module), so a block boundary cannot disagree with them.
 import { styleLockFromTags } from '../lib/exercise/styleLock';
 import { getBlockAdvice, buildNextBlockOptions, applyAdjustEvidence } from '../lib/blockAdvisor';
-import { adjustPreviewLines } from '../lib/nextBlockPreview';
 import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
-import { BLOCK_START_SENTENCE, ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt, BLOCK_DEFINITION } from '../lib/blockExplain';
+import { ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt, BLOCK_DEFINITION } from '../lib/blockExplain';
 import InfoTooltip from '../components/InfoTooltip';
-import { GLOSSARY } from '../lib/coachGlossary';
 import { generateAndSavePlan } from '../lib/planAutoGen';
 // D219 lane C1b: the first open of an active plan the new planner did not build rebuilds it.
 import { ensureActivePlanRebuilt } from '../lib/planRebuild';
@@ -74,6 +73,8 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 // D134 (founder 2026-09-03): the Injuries & limitations row's live line.
 import { loadCapabilityState } from '../lib/capability/store';
 import { howYouTrainSummary } from '../lib/capability/summary';
+import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
+import { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
@@ -85,9 +86,6 @@ import { DOT_JOIN } from '../lib/format';
 
 // C6 F8 (D97): per-user, matching every sibling dismissal key - a second
 // account on the same device must not inherit the first account's snooze.
-// LOC-742 Step 5: the redesigned plan card stacks its two buttons from this text scale, or on a phone narrower than this width.
-const STACK_BUTTONS_FROM_TEXT_SCALE = 1.05;
-const STACK_BUTTONS_BELOW_WIDTH = 360;
 const BLOCK_SNOOZE_KEY_FOR = (uid) => `@volyume_block_snooze_${uid ?? 'anon'}`;
 
 
@@ -98,58 +96,22 @@ const BLOCK_SNOOZE_KEY_FOR = (uid) => `@volyume_block_snooze_${uid ?? 'anon'}`;
 // Nutrition targets), so the Adjust training plan flow (training-only PlanUpdate)
 // never touches nutrition targets.
 
-const BLOCK_ICON = {
-  heads_up: 'alert-circle-outline',
-  early_deload: 'battery-charging-outline',
-  in_recovery: 'moon-outline',
-  post_recovery: 'checkmark-circle-outline',
-};
 
-// Campaign 25 (PLANS-SCREEN-SPEC.md §2/§3): the single-line-height plan row
-// that replaces the retired renderPlanCard (and its duplicated archived
-// copy) everywhere a non-hero plan is listed -- folder bodies, the unfiled
-// list and the archived list. Sibling function-component scope, own
-// useTheme(), matching YouScreen's NavRow precedent (CP-10 batch G).
-//
-// AX-11 LAW (unnest the options button, launch accessibility audit): the
-// options button is a SIBLING of the row's pressable, never nested inside
-// it -- the same law renderPlanCard enforced with an absolutely-positioned
-// overlay button. A compact row has no card padding to overlay against, so
-// the row itself lays every action out as true flex siblings under one
-// plain, non-interactive View: the PressableCard (row press = View plan,
-// long-press = options), the previous-only "Set active" button, then the
-// options button. None nests inside another.
-//
-// Props: plan, meta (workout-count string or null), onPress, onLongPress,
-// onOptions, onSetActive (null for archived rows -- activation stays
-// inside the archived options sheet, unchanged), archived (muted name
-// styling variant, matching the old archivedPlanCardName treatment),
-// isLast (drops the row's own hairline divider on the final row of its
-// section body).
+// A plan row in Previous plans, Archived plans and a folder (LOC-864: hairline rows, the approved list grammar).
+// AX-11 LAW: the options control and "Set active" are SIBLINGS of the row's pressable body, never nested in it.
+// Props: plan, meta (workout-count string or null), onPress, onLongPress, onOptions, onSetActive (null for archived
+// rows: restoring stays inside the archived options sheet), archived (muted name), first (drops the top hairline).
 function CompactPlanRow({
-  plan, meta, onPress, onLongPress, onOptions, onSetActive, archived = false, isLast = false,
+  plan, meta, onPress, onLongPress, onOptions, onSetActive, archived = false, first = false,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const name = planHeadingName(plan.name);
   return (
-    <View style={[styles.compactRow, live.compactRow, isLast && styles.compactRowLast]}>
-      <PressableCard
-        style={styles.compactRowPress}
-        onPress={onPress}
-        onLongPress={onLongPress}
-        accessibilityLabel={name}
-      >
-        <Text
-          style={[styles.compactRowName, live.compactRowName, archived && [styles.compactRowNameArchived, live.compactRowNameArchived]]}
-          numberOfLines={1}
-        >
-          {name}
-        </Text>
-        {meta ? (
-          <Text style={[styles.compactRowMeta, live.compactRowMeta]} numberOfLines={1}>{meta}</Text>
-        ) : null}
-      </PressableCard>
+    <View style={[styles.compactRow, first ? styles.compactRowFirst : { borderTopColor: t.colors.borderSubtle }]}>
+      <Press label={name} onPress={onPress} onLongPress={onLongPress} style={styles.compactRowPress}>
+        <Type role="label" tone={archived ? 'muted' : 'ink'} numberOfLines={1} style={styles.compactRowName}>{name}</Type>
+        {meta ? <Type role="detail" tone="muted" numberOfLines={1}>{meta}</Type> : null}
+      </Press>
       {onSetActive ? (
         <Button
           variant="tertiary"
@@ -160,15 +122,9 @@ function CompactPlanRow({
           accessibilityLabel={`Set ${name} as active plan`}
         />
       ) : null}
-      <TouchableOpacity
-        style={styles.moreBtn}
-        onPress={onOptions}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        accessibilityRole="button"
-        accessibilityLabel={archived ? 'Archived plan options' : 'Plan options'}
-      >
-        <Ionicons name="ellipsis-vertical" size={18} color={t.colors.textSecondary} />
-      </TouchableOpacity>
+      <Press label={archived ? 'Archived plan options' : 'Plan options'} onPress={onOptions} visual={24} style={styles.moreControl}>
+        <Icon name="more" role="control" color={t.colors.textMuted} />
+      </Press>
     </View>
   );
 }
@@ -202,11 +158,9 @@ export default function PlansScreen({ navigation }) {
   // because this screen renders plan/folder/template lists via .map.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  // LOC-742 Step 5: the plan card's two buttons stack as soon as text is enlarged at all or the phone is narrower than 360
-  // wide: at 360 and 1.0x the pair only just fits, and from 1.29x the primary's label was cut (the redesign's Button never
-  // shrinks a label, so a pair that cannot fit must stack).
-  const { fontScale: phoneTextScale, width: phoneWidth } = useWindowDimensions();
-  const stackPlanButtons = !!t.redesign && (phoneTextScale >= STACK_BUTTONS_FROM_TEXT_SCALE || phoneWidth < STACK_BUTTONS_BELOW_WIDTH);
+  const pageSide = usePageSide();
+  // The y of the Manage programme section, so "Switch plan" in the programme options can bring the list into view.
+  const manageYRef = useRef(0);
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
@@ -614,6 +568,13 @@ export default function PlansScreen({ navigation }) {
         }
         // A hold at the pre-flight leaves the empty state in place to try
         // again, and says nothing extra: the choice was the athlete's.
+        if (prep.reason === 'profile_incomplete') {
+          // F-089, F-452: a quick start has no goal or body details yet, so the plan cannot be built. Say why and
+          // open the existing coaching set-up; never the generic failure, never a way round the set-up.
+          toast.show(COACHING_SETUP_COPY.planNeedsSetup, { variant: 'info', duration: 6000 });
+          openCoachingSetup(navigation);
+          return;
+        }
         if (prep.reason === 'dry_run_failed') {
           logError('PlansScreen.startWithPlanPreview', new Error(prep.error ?? 'plan_generation_failed'), { userId: user?.id });
           toast.show("Could not start your plan. Please try again.", { variant: 'error', duration: 5000 });
@@ -1255,20 +1216,39 @@ export default function PlansScreen({ navigation }) {
     const items = [
       {
         icon: 'eye-outline',
-        label: 'View plan',
+        label: isActiveForUser ? 'View full plan' : 'View plan',
         onPress: () => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false }),
       },
-      {
+    ];
+    if (isActiveForUser) {
+      items.push({
+        icon: 'options-outline',
+        label: 'Adjust training plan',
+        onPress: () => navigation.navigate('PlanUpdate'),
+      });
+      // F-153: switching back to a previous plan was buried three collapsed groups down. It is one tap from the
+      // programme's own menu now: it opens the previous plans in place, or the library when there are none.
+      items.push({
+        icon: 'swap-horizontal-outline',
+        label: 'Switch plan',
+        onPress: () => {
+          if (myPlans.length === 0) { navigation.navigate('PlanLibrary'); return; }
+          setPreviousExpanded(true);
+          setTimeout(() => scrollRef.current?.scrollTo({ y: manageYRef.current, animated: true }), 0);
+        },
+      });
+    } else {
+      items.push({
         icon: 'play-circle-outline',
         label: 'Set active',
         onPress: () => handleSetActive(plan),
-      },
-      {
-        icon: 'folder-outline',
-        label: plan.folderId ? 'Move to another folder' : 'Move to folder',
-        onPress: () => handleMovePlanOptions(plan),
-      },
-    ];
+      });
+    }
+    items.push({
+      icon: 'folder-outline',
+      label: plan.folderId ? 'Move to another folder' : 'Move to folder',
+      onPress: () => handleMovePlanOptions(plan),
+    });
     if (isActiveForUser) {
       items.push({
         icon: 'refresh-outline',
@@ -1281,9 +1261,8 @@ export default function PlansScreen({ navigation }) {
         icon: 'archive-outline',
         label: 'Archive plan',
         destructive: true,
-        // R9 (D70): archiving is reversible by its own copy (the Archived
-        // section restores it), so per the house rule it commits
-        // immediately with an undo toast instead of a blocking confirm.
+        // R9 (D70): archiving is reversible by its own copy (the Archived section restores it), so per the house
+        // rule it commits immediately with an undo toast instead of a blocking confirm.
         onPress: async () => {
           await archivePlan(plan.id);
           await loadData();
@@ -1326,6 +1305,7 @@ export default function PlansScreen({ navigation }) {
     // appAlert rather than the shared PeekMenu.
     haptics.selection();
     appAlert(routine.name, undefined, [
+      { text: 'Start', onPress: () => handleStartTemplate(routine) },
       { text: 'Edit', onPress: () => navigation.navigate('RoutineDetail', { routineId: routine.id }) },
       {
         text: 'Delete',
@@ -1379,16 +1359,6 @@ export default function PlansScreen({ navigation }) {
     }
   }
 
-  // CP-10 batch G (2026-07-11): defined inside the component body (not
-  // module scope), so it already closes over `t` from the render above --
-  // wording/logic byte-identical, only the token SOURCE moved from the
-  // frozen import to the live theme.
-  function blockIconColor(action) {
-    if (action === 'in_recovery') return t.colors.primary;
-    if (action === 'post_recovery') return t.colors.success;
-    return t.colors.warning;
-  }
-
   // D231 (batch 2): when the plans could not be read and there is no plan on
   // screen, nothing here can say whether a plan week exists, so the week items
   // (the no-plan count, the strip) wait for the retry like the rest.
@@ -1428,16 +1398,6 @@ export default function PlansScreen({ navigation }) {
       })
     : [];
   const reachableOptions = nextBlockOptions.filter((o) => !o.locked);
-  const anyRecommended = nextBlockOptions.some((o) => o.recommended);
-  function optionVariant(opt) {
-    if (opt.recommended) return 'primary';
-    // With nothing recommended and only one option reachable, that option
-    // carries the card. Two reachable options stay visually equal unless the
-    // advisor has actually suggested one.
-    if (!anyRecommended && reachableOptions.length === 1) return 'primary';
-    return 'secondary';
-  }
-
   // Group the non-active plans by folder. Plans whose folder_id is null (or
   // points at a now-deleted folder) fall through to the unfiled "My plans"
   // list, so a plan can never become unreachable.
@@ -1452,39 +1412,50 @@ export default function PlansScreen({ navigation }) {
     }
   }
 
+  const progress = blockProgress(blockAdvice?.blockStatus);
+  const perWeek = activePlan ? planWorkoutCounts[activePlan.id] : 0;
+  const sequence = buildWorkoutSequence(trainWeek.position, exerciseCounts);
+  const showVolumeRow = !planUnknown && (!!activePlan || trainWeek.hasData);
+  const noPlanWeekText = !activePlan && trainWeek.showPlanWeek ? noPlanWeekLine(trainWeek.planWeekSummary) : null;
+  const hasPrevious = myPlans.length > 0;
+  const hasArchived = archivedPlans.length > 0;
+  const planCountText = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const openPlan = (plan) => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false });
+  const planMeta = (plan) => (planWorkoutCounts[plan.id] ? `${planWorkoutCounts[plan.id]} workout${planWorkoutCounts[plan.id] !== 1 ? 's' : ''}` : null);
+
+  // One list of plan rows (previous, archived, or one folder's). Same handlers as before.
+  const renderPlanRows = (plans, { archived = false, optionsFor = handlePlanOptions } = {}) => plans.map((plan, i) => (
+    <CompactPlanRow
+      key={plan.id}
+      plan={plan}
+      meta={planMeta(plan)}
+      onPress={() => openPlan(plan)}
+      onLongPress={() => optionsFor(plan)}
+      onOptions={() => optionsFor(plan)}
+      onSetActive={archived ? null : () => handleSetActive(plan)}
+      archived={archived}
+      first={i === 0}
+    />
+  ));
+
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, live.content]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
       >
         <ScreenHeader title="Train" />
 
-        {/* First-load skeleton: mirror the active-plan hero + a couple of
-            plan cards so the screen doesn't flash empty states before data
-            arrives. Refreshes (pull-to-refresh, focus) keep the real
-            content, since `loaded` stays true after the first pass. */}
-        {!loaded ? (
-          <View style={styles.skeletonWrap}>
-            <SkeletonCard height={120} />
-            <SkeletonCard height={72} />
-            <SkeletonCard height={72} />
-          </View>
-        ) : null}
+        {/* First-load skeleton, so the screen does not flash an empty state before data arrives. Refreshes (pull to
+            refresh, focus) keep the real content, since `loaded` stays true after the first pass. */}
+        {!loaded ? <SkeletonPage /> : null}
 
         {loaded ? (
           <>
-        {/* Active Plan. Campaign 25 (PLANS-SCREEN-SPEC.md §2 item 1): the
-            hero renders FIRST -- content and the three branches below are
-            byte-identical to before, only their position (now ahead of the
-            block-advice card) moved. */}
         {loadError && !activePlan ? (
-          // EP-09/P-06: only shown when there is genuinely nothing to fall
-          // back on (a refresh failure with an already-loaded active plan
-          // keeps showing that plan card instead, per loadError being gated
-          // on !activePlan here). A load failure must never be mistaken for
-          // a confirmed "no active plan" account state.
+          // EP-09/P-06: only shown when there is genuinely nothing to fall back on. A load failure must never be
+          // mistaken for a confirmed "no active plan" account state.
           <EmptyState
             icon="cloud-offline-outline"
             title="Could not load your plans"
@@ -1495,795 +1466,227 @@ export default function PlansScreen({ navigation }) {
           />
         ) : activePlan ? (
           <View style={styles.section}>
-            <Card style={[styles.activePlanCard, live.activePlanCard]}>
-              <View style={styles.activePlanHeader}>
-                <View style={[styles.activeBadge, live.activeBadge]}>
-                  <Text style={[styles.activeBadgeText, live.activeBadgeText]}>Active</Text>
-                </View>
-                <TouchableOpacity onPress={() => handlePlanOptions(activePlan)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Plan options">
-                  <Ionicons name="ellipsis-vertical" size={18} color={t.colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-              {/* Must-fix 3 (2026-07-11): this is the card heading, so it drops the
-                  "N×/Week" frequency baked into activePlan.name (see planDisplay.js);
-                  the raw name is unchanged everywhere else it is read. */}
-              {t.redesign ? (
-                // LOC-742 Step 5 (review items 11, 43, 47): the programme name
-                // is clamped at two lines (four at large text), a look-alike
-                // sibling is told apart on its own line, and "Show full name"
-                // appears only when the name is actually cut. It is the same
-                // heading string every other screen draws (planHeadingName).
-                <ClampedName
-                  testID="train-plan-name"
-                  name={planHeadingName(activePlan.name)}
-                  siblings={[...myPlans, ...archivedPlans].map((p) => planHeadingName(p.name))}
-                  role="subject"
-                />
-              ) : (
-                <Text style={[styles.activePlanName, live.activePlanName]}>{planHeadingName(activePlan.name)}</Text>
-              )}
-              {planWorkoutCounts[activePlan.id] ? (
-                <Text style={[styles.activePlanMeta, live.activePlanMeta]}>
-                  {planWorkoutCounts[activePlan.id]} workout{planWorkoutCounts[activePlan.id] !== 1 ? 's' : ''}
-                </Text>
-              ) : null}
-              {/* D231 (batch 2): the training style is a plain line now, not its own
-                  tappable row (Adjust training plan below is the one door). Same
-                  rules as before: from the plan's own facts, hidden for library,
-                  authored, style-locked and competing-category plans. */}
-              {activePlanStyle ? (
-                <Text testID="active-plan-style" style={[styles.activePlanMeta, live.activePlanMeta]}>
-                  Training style: {activePlanStyle}
-                </Text>
-              ) : null}
-              {/* D139 (finding: "the one good block definition sat behind a
-                  tooltip on a secondary screen while 'Week N of M' hid
-                  whenever the advisor was not on 'continue'"): the block
-                  position now renders whenever a block exists, on every
-                  advisor branch, not only 'continue' -- with a state-aware
-                  label (recovery week; block finished, awaiting a decision)
-                  and the same block definition MesocycleBuilderScreen's own
-                  tooltip carries, from the one shared constant. */}
-              {blockAdvice?.blockStatus && (
-                <View style={styles.activePlanWeekRow}>
-                  <Text style={[styles.activePlanWeek, live.activePlanWeek]}>
-                    {blockAdvice.blockStatus.status === 'recovery'
-                      ? `Recovery week, week ${blockAdvice.blockStatus.currentWeek} of ${blockAdvice.blockStatus.totalWeeks}`
-                      : blockAdvice.blockStatus.status === 'completed_awaiting_decision'
-                        ? 'Block finished'
-                        : `Week ${blockAdvice.blockStatus.currentWeek} of ${blockAdvice.blockStatus.totalWeeks}`}
-                  </Text>
+            {/* The approved open programme overview: no card, no Active badge, no weekday cells. */}
+            <ProgrammeOptionsRow label="Active programme" onOptions={() => handlePlanOptions(activePlan)} />
+            <ClampedName
+              testID="train-plan-name"
+              name={planHeadingName(activePlan.name)}
+              siblings={[...myPlans, ...archivedPlans].map((p) => planHeadingName(p.name))}
+              role="subject"
+            />
+            <View style={styles.weekRow}>
+              {progress ? (
+                <View style={styles.weekLabel}>
+                  <Type role="label" testID="train-block-week">{progress.label}</Type>
                   <InfoTooltip text={BLOCK_DEFINITION} size={13} />
                 </View>
-              )}
-              {/* FB-04 (D96): the only forward warning in the product --
-                  "One more week before your recovery week. Push hard this
-                  week. It's your peak." -- was composed by the advisor's
-                  'continue' branch and then never rendered, because the
-                  block card is hidden on 'continue'. It is surfaced here in
-                  the week it is true, so a first-time user meets the
-                  recovery week having been told it is coming. The other
-                  'continue' bodies ("Training is going well. Stay on plan.")
-                  stay unrendered: they add nothing this card does not say. */}
-              {blockAdvice?.action === 'continue' && showPeakWeekNote && (
-                <Text style={[styles.proCoachNote, live.proCoachNote]}>{blockAdvice.body}</Text>
-              )}
-              {/* D231 (batch 2): this week's days, moved from Progress: the plan
-                  week's count and the seven day cells from the one view-model
-                  (planWeek.js), drawn by the same PlanWeekCard. They show the
-                  week, so the "Your coach reviews this plan each week..."
-                  paragraph and the separate "Week complete. Your next session is
-                  on Monday." line are gone. */}
-              {trainWeek.showPlanWeek ? (
-                <PlanWeekCard summary={trainWeek.planWeekSummary} embedded testID="train-plan-week" />
               ) : null}
-              {/* B-1 (F-18): once every required session this week is
-                  resolved there is no "next workout" to start, and the row
-                  used to start session 1 again. Its action becomes the
-                  choice, mirroring Today's own week-complete hero. */}
-              <View style={[styles.activePlanActions, stackPlanButtons && styles.activePlanActionsStacked]}>
-                {/* R9 (D70): startNextBtn -> shared Button primary (fires its
-                    own selection() tick on press). */}
-                <Button
-                  variant="primary"
-                  icon={weekComplete ? 'list-outline' : 'play'}
-                  title={weekComplete ? 'Do another session' : 'Start next workout'}
-                  onPress={() => (weekComplete
-                    ? navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })
-                    : handleStartNextWorkout(activePlan))}
-                  accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start next workout'}
-                  style={stackPlanButtons ? undefined : styles.startNextBtnWrap}
-                />
-                {/* B-1 (F-18): in the week-complete state the primary above
-                    already opens the plan (to choose an extra session), so a
-                    second button to the same screen would be noise. Nothing
-                    is lost: the destination is identical. */}
-                {weekComplete ? null : (
-                  <Button
-                    variant="secondary"
-                    title="View plan"
-                    onPress={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
-                    accessibilityLabel="View plan"
-                  />
-                )}
-              </View>
-            </Card>
+              {perWeek ? <Type role="sub" tone="muted">{`${perWeek} workout${perWeek !== 1 ? 's' : ''} per week`}</Type> : null}
+            </View>
+            {activePlanStyle ? <Type role="sub" tone="muted" testID="active-plan-style">{`Training style: ${activePlanStyle}`}</Type> : null}
+            {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
+            {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
+
+            <SectionHead
+              title="Workouts"
+              linkLabel="View full plan"
+              onLink={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
+            />
+            <WorkoutSequence items={sequence} onOpen={(it) => navigation.navigate('RoutineDetail', { routineId: it.routineId })} />
+            {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
+                the button becomes the choice, as Today's week-complete hero does. One name, the same as Today's. */}
+            <Button
+              variant="primary"
+              icon={weekComplete ? 'list-outline' : 'play'}
+              title={weekComplete ? 'Do another session' : 'Start workout'}
+              onPress={() => (weekComplete
+                ? navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })
+                : handleStartNextWorkout(activePlan))}
+              accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start workout'}
+            />
           </View>
         ) : (
-          <>
-          {/* FOUNDER DECISION (fully free, no tier split): the Free no-plan
-             branch (FreeStarter quiz) is retired -- this is the only
-             no-plan state now.
-             C5-P10-09 (D96): the Pro no-plan state used to be an inert Card
-             naming an action it did not offer ("Start with a plan" is the
-             FREE path's route to the starter quiz; there was no Pro
-             affordance with that name, no onPress and no button). It gets
-             the same real two-CTA EmptyState shape the free branch had,
-             with the coach-built plan Home's Pro branch already offers, so
-             the verb and the action finally agree. */
-          /* D141 item 10a: unified with HomeScreen's own no-plan copy.
-             Voice rule applied: COACHING_VOICE_SYNTHESIS_LOCKED.md addendum
-             "actor-naming rule (two registers)" (line ~836) -- "Volyume"
-             names the app only (saving, syncing, reminders), never the
-             coaching decider; building the plan is Precision Coaching's
-             call, so the actor is "your coach", the locked informal actor
-             for running prose (line ~829-830), not collaborative "we".
-             Noun unified to "setup" (was "profile" here). Plans' own extra
-             clause (the library) is kept. */}
-          <EmptyState
-            icon="barbell-outline"
-            title="No active plan yet"
-            text={`Start with a plan and your coach builds one from your setup, or browse the library and pick one yourself. ${BLOCK_START_SENTENCE}`}
-            actionLabel="Start with a plan"
-            onAction={handleStartWithPlanPress}
-            actionAccessibilityLabel="Start with a plan built from your setup"
-            busy={preparingPlan}
-            secondaryLabel="Browse plans"
-            onSecondary={() => navigation.navigate('PlanLibrary')}
-            secondaryAccessibilityLabel="Browse the plan library"
-          />
-          {/* D231 (batch 2): with no active plan the week's count ("2 sessions so
-              far this week", planWeek.js's no-plan variant) shows here, as it did
-              on Progress. */}
-          {trainWeek.showPlanWeek ? (
-            <PlanWeekCard summary={trainWeek.planWeekSummary} testID="train-plan-week" />
-          ) : null}
-          </>
+          <View style={styles.section}>
+            {/* No active plan: the one approved empty block, then Plans and Your setup below. */}
+            <EmptyState
+              icon="barbell-outline"
+              title="Choose your programme"
+              text="Build a plan from your setup or pick one from the library."
+              actionLabel="Start with a plan"
+              onAction={handleStartWithPlanPress}
+              actionAccessibilityLabel="Start with a plan built from your setup"
+              busy={preparingPlan}
+            />
+            {noPlanWeekText ? <Type role="sub" tone="muted" testID="train-plan-week">{noPlanWeekText}</Type> : null}
+          </View>
         )}
 
-        {/* D231 (batch 2): this week's training volume strip, moved from Progress
-            with its logic and its tap (the one-week volume view). Its own card
-            now, under the plan card, instead of inside the plan-week card. */}
-        {!planUnknown && trainWeek.showPlanWeek && trainWeek.hasData ? (
-          <Card testID="train-volume-strip">
-            <VolumeStrip
-              strip={trainWeek.strip}
-              legendItems={trainWeek.legendItems}
-              onOpen={() => navigation.navigate('VolumeHeatmap', { windowWeeks: 1 })}
-            />
-          </Card>
+        {/* The coach's block decision, compact: one headline, the choices, "See why". */}
+        {showBlockCard ? (
+          <BlockDecisionPanel
+            advice={blockAdvice}
+            decided={nextBlockDecided}
+            options={nextBlockOptions}
+            reachableCount={reachableOptions.length}
+            ledgerStory={ledgerStory}
+            adjustPreview={adjustPreview}
+            canShowSummary={!!activeBlockId}
+            preparing={preparingReview}
+            onChoose={(intent) => handleRestartPlan(intent)}
+            onChange={() => {
+              // D139 item 9: funnel telemetry, the block decision by intent ('change' is "Change my training setup").
+              if (user?.id) track(user.id, 'block_decision', { intent: 'change' }).catch(() => {});
+              navigation.navigate('PlanUpdate');
+            }}
+            onSummary={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId })}
+            onSnooze={handleSnoozeBlock}
+          />
         ) : null}
 
-        {/* Block advisor card */}
-        {showBlockCard && (
-          <Card style={[
-            styles.blockCard,
-            blockAdvice.action === 'heads_up' && [styles.blockCardHeadsUp, live.blockCardHeadsUp],
-            blockAdvice.action === 'early_deload' && [styles.blockCardWarning, live.blockCardWarning],
-            blockAdvice.action === 'in_recovery' && [styles.blockCardRecovery, live.blockCardRecovery],
-            blockAdvice.action === 'post_recovery' && [styles.blockCardComplete, live.blockCardComplete],
-          ]}>
-            <View style={styles.blockCardHeader}>
-              <View style={[styles.blockCardIconWrap, live.blockCardIconWrap]}>
-                <Ionicons
-                  name={BLOCK_ICON[blockAdvice.action] || 'information-circle-outline'}
-                  size={20}
-                  color={blockIconColor(blockAdvice.action)}
-                />
-              </View>
-              <Text style={[styles.blockCardTitle, live.blockCardTitle]}>{blockAdvice.headline}</Text>
-            </View>
+        {/* Volume: one navigation row. The week's sets per muscle and their reading live on the volume screen. */}
+        {showVolumeRow ? (
+          <NavGroup>
+            <NavRow
+              first
+              label="Volume"
+              sub="Weekly sets per muscle"
+              onPress={() => navigation.navigate('VolumeHeatmap', { windowWeeks: 1 })}
+            />
+          </NavGroup>
+        ) : null}
 
-            <Text style={[styles.blockCardBody, live.blockCardBody]}>{blockAdvice.body}</Text>
-
-            {/* C16 phase C: the recovery-week heads-up. It says a review is
-                coming and what it will consider. It promises no changes,
-                because none have been decided yet. */}
-            {blockAdvice.reviewHeadsUp && (
-              <Text style={[styles.blockReviewHeadsUp, live.blockReviewHeadsUp]}>
-                {blockAdvice.reviewHeadsUp}
-              </Text>
-            )}
-
-            {/* C16 phase C: the programme verdict, in user language, on the
-                persistent decision surface. Shown beside the volume
-                recommendation, never instead of it: a block boundary always
-                evaluates volume, and structure only when there is history
-                for it. Nothing here has happened yet. */}
-            {blockAdvice.programmeReview?.copy && (
-              <View style={[styles.programmeVerdict, live.programmeVerdict]}>
-                <Text style={[styles.programmeVerdictTitle, live.programmeVerdictTitle]}>
-                  {blockAdvice.programmeReview.copy.title}
-                </Text>
-                <Text style={[styles.programmeVerdictBody, live.programmeVerdictBody]}>
-                  {blockAdvice.programmeReview.copy.body}
-                </Text>
-              </View>
-            )}
-
-            {/* Signal chips, shown for early_deload and heads_up */}
-            {blockAdvice.signals?.filter(s => s.severity !== 'info').length > 0 && (
-              <View style={styles.signalRow}>
-                {blockAdvice.signals.filter(s => s.severity !== 'info').map((sig, i) => (
-                  <View key={i} style={[styles.signalChip, live.signalChip, sig.severity === 'high' && [styles.signalChipHigh, live.signalChipHigh]]}>
-                    <Text style={[styles.signalChipText, live.signalChipText, sig.severity === 'high' && [styles.signalChipTextHigh, live.signalChipTextHigh]]}>
-                      {sig.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {/* Next block recommendation */}
-            {blockAdvice.nextBlock && (
-              <View style={[styles.nextBlockSection, live.nextBlockSection]}>
-                {blockAdvice.action === 'in_recovery' && (
-                  <Text style={[styles.nextBlockPreLabel, live.nextBlockPreLabel]}>After your recovery week</Text>
-                )}
-                {/* C8 Work 1: recommendation and explanation come from ONE
-                    source - the same seed evidence the lines below show. */}
-                <Text style={[styles.nextBlockHeadline, live.nextBlockHeadline]}>{nextBlockDecided.headline}</Text>
-                <Text style={[styles.nextBlockBody, live.nextBlockBody]}>{nextBlockDecided.body}</Text>
-
-                {/* Stage 8 (§3.6): the block-end story, muscle by muscle,
-                    each line the ledger's own delta-composed rationale.
-                    FQ-2 (D96): the rows render with the decision whatever
-                    the advisor favours -- a well-run block never silently
-                    discards its own ledger again (FB-19) -- gated only on
-                    the Pro entitlement in loadData, since they are the
-                    coaching decision's evidence. The framing line below
-                    keeps the forward claims honest now that both options
-                    are on the card. The recovery proposal line is a
-                    user-call statement and renders for any post_recovery
-                    card. */}
-                {blockAdvice.action === 'post_recovery'
-                  && (ledgerStory?.rows?.length || ledgerStory?.recoveryLine) ? (
-                    <View style={styles.ledgerStory}>
-                      {ledgerStory.rows?.length ? (
-                        <Text style={[styles.ledgerStoryLabel, live.ledgerStoryLabel]}>
-                          What this block showed
-                        </Text>
-                      ) : null}
-                      {(ledgerStory.rows || []).map((row) => (
-                        <Text key={row.muscle} style={[styles.ledgerStoryLine, live.nextBlockBody]}>
-                          {row.rationale}
-                        </Text>
-                      ))}
-                      {/* C8 Work 1 (RA6-8/RA6-9): the REAL difference between
-                          the two options, computed from the seed ranges the
-                          adjust intent would actually use. When there is no
-                          meaningful difference the preview says so plainly
-                          rather than implying adaptation. Falls back to the
-                          previous framing line only when the preview could
-                          not be built. */}
-                      {ledgerStory.rows?.length ? (
-                        adjustPreview ? (
-                          <>
-                            <Text style={[styles.ledgerStoryLabel, live.ledgerStoryLabel]}>
-                              {adjustPreview.meaningful
-                                ? 'What continuing with adjustments would change'
-                                : 'What continuing with adjustments would change: nothing'}
-                            </Text>
-                            {adjustPreviewLines(adjustPreview).map((line, i) => (
-                              <Text key={String(i)} style={[styles.ledgerStoryLine, live.nextBlockBody]}>
-                                {line}
-                              </Text>
-                            ))}
-                            <Text style={[styles.ledgerStoryLine, live.nextBlockBody]}>
-                              {adjustPreview.meaningful
-                                ? 'Running the plan again keeps the same targets as last time.'
-                                : 'Either option gives you the same training week.'}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text style={[styles.ledgerStoryLine, live.nextBlockBody]}>
-                            {ledgerStory.allUnjudged
-                              ? 'This block did not log enough recovery feedback to judge these, so this time both options start the next block from the same targets.'
-                              : 'These apply if you continue with adjustments. Running the plan again keeps the same targets as last time.'}
-                          </Text>
-                        )
-                      ) : null}
-                      {ledgerStory.recoveryLine ? (
-                        <Text style={[styles.ledgerStoryLine, live.nextBlockBody]}>
-                          {ledgerStory.recoveryLine}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                {/* FB-15 (D96): the block summary, reachable AT the decision
-                    it exists to inform. A finished block keeps is_active = 1
-                    until the next one is created, so it appeared in neither
-                    "Past blocks" nor MesocycleBuilder's "View block summary"
-                    button for the entire awaiting-decision window -- the one
-                    screen that answers "what did this block show" was
-                    reachable only after the decision had been made. */}
-                {blockAdvice.action === 'post_recovery' && activeBlockId && (
-                  <Button
-                    variant="tertiary"
-                    size="sm"
-                    fullWidth={false}
-                    icon="document-text-outline"
-                    title="See what this block showed"
-                    onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId })}
-                    accessibilityLabel="See what this block showed"
+        {/* Recent sessions: compact rows (date, minutes, sets), the newest with a subdued Repeat. */}
+        {trainWeek.recentSessions.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHead
+              title="Recent sessions"
+              linkLabel="All sessions"
+              linkAccessibilityLabel="See all sessions"
+              onLink={() => navigation.navigate('WorkoutHistory')}
+            />
+            <NavGroup>
+              {trainWeek.recentSessions.map((w, i) => {
+                // L04-1 / D218: the rows open the read-only Workout Summary with the shared session report's params.
+                const mySets = trainWeek.allSets.filter((set) => set.workoutId === w.id);
+                const params = sessionSummaryParams(w, mySets, trainWeek.exerciseLookup);
+                return (
+                  <NavRow
+                    key={w.id}
+                    first={i === 0}
+                    label={w.routineName || w.name || 'Session'}
+                    sub={recentSessionDetail(w, params.workingSetCount) || undefined}
+                    onPress={() => navigation.navigate('WorkoutSummary', {
+                      ...params,
+                      // Founder device report 2026-08-24: without the routine the summary has nothing to title the
+                      // session with and its share card falls back to a join of the first two exercise names.
+                      routineId: w.routineId ?? null,
+                      routineName: w.routineName ?? null,
+                    })}
+                    action={i === 0 ? 'Repeat' : undefined}
+                    onAction={i === 0 ? () => handleRepeatSession(w) : undefined}
                   />
-                )}
+                );
+              })}
+            </NavGroup>
+          </View>
+        ) : null}
 
-                {/* CTAs only shown when block is complete and recovery is done.
-                    FQ-2 (D96): BOTH next-block options render, side by side as
-                    equally reachable choices. Before this, the advisor returned
-                    ONE object and the screen rendered ONE primary button, so
-                    the other path was unreachable from the only decision
-                    surface in the app (FB-31) and which one you got turned on
-                    weekly check-in readiness (FB-19/FB-36). The advisor is now
-                    advice: it may mark one option "Suggested" and explains why
-                    in the headline/body above, and it can neither hide nor
-                    pre-select away the other. Every option still goes through
-                    handleRestartPlan's explicit confirm (FB-34/35 unchanged:
-                    nothing transitions on its own). */}
-                {blockAdvice.action === 'post_recovery' && (
-                  <View style={styles.blockDecision}>
-                    {reachableOptions.length > 1 ? (
-                      // RA-6 (D96, Review A): the entire difference between
-                      // the two options rests on "weekly set targets", a
-                      // term unglossed at the most consequential decision
-                      // in the app. GLOSSARY.volume defines it plainly.
-                      <Text style={[styles.nextBlockBody, live.nextBlockBody]}>
-                        Both options are open. Whichever you choose, the new block starts today.{' '}
-                        <InfoTooltip text={GLOSSARY.volume} size={13} />
-                      </Text>
-                    ) : null}
+        {/* Saved workouts: the row opens its options (Start, Edit, Delete); Start is also on the row. */}
+        {templates.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHead title="Saved workouts" />
+            <NavGroup>
+              {templates.map((routine, i) => (
+                <NavRow
+                  key={routine.id}
+                  first={i === 0}
+                  label={routine.name}
+                  sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
+                  onPress={() => handleTemplateOptions(routine)}
+                  action="Start"
+                  onAction={() => handleStartTemplate(routine)}
+                />
+              ))}
+            </NavGroup>
+          </View>
+        ) : null}
 
-                    {nextBlockOptions.map((opt) => (
-                      <View key={opt.intent} style={styles.blockOption}>
-                        {/* R9 (D70): the shared Button primitive. Primary
-                            fires its own selection() tick, so no manual
-                            haptic here. */}
-                        {/* FOUNDER DECISION (fully free, no tier split):
-                            nextBlockOptions is built with isPro: true now,
-                            so no option is ever locked -- the ProUpgrade
-                            route and the ProBadge/"Part of Pro" tag below
-                            are retired. */}
-                        <Button
-                          variant={optionVariant(opt)}
-                          icon={opt.intent === 'repeat' ? 'refresh-outline' : 'trending-up-outline'}
-                          title={opt.label}
-                          onPress={() => handleRestartPlan(opt.intent)}
-                          // The adjusted route reads the plan and dry-runs the
-                          // generator before it can show the review, so the
-                          // button reports that rather than sitting inert.
-                          loading={preparingReview && opt.intent === 'adjust'}
-                          disabled={preparingReview}
-                          accessibilityLabel={opt.label}
-                        />
-                        {opt.recommended ? (
-                          <View style={styles.blockOptionTags}>
-                            <Text style={[styles.blockOptionFlag, live.blockOptionFlag]}>Suggested</Text>
-                          </View>
+        {/* Programme management: one entry per destination, each under a name of its own. */}
+        {!planUnknown ? (
+          <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
+            <SectionHead title={activePlan ? 'Manage programme' : 'Plans'} />
+            <NavGroup>
+              {activePlan ? (
+                <NavRow first label="Adjust training plan" sub="Schedule, equipment and focus" onPress={() => navigation.navigate('PlanUpdate')} />
+              ) : null}
+              {activePlan ? (
+                <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
+              ) : null}
+              <NavRow first={!activePlan} label="Plan library" sub={activePlan ? 'Ready-made plans to start' : undefined} onPress={() => navigation.navigate('PlanLibrary')} />
+              <NavRow label="Create your own" sub="Build a plan from scratch" onPress={() => navigation.navigate('ManualBuilder')} />
+              {!activePlan ? (
+                <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
+              ) : null}
+              {hasPrevious ? (
+                <NavRow
+                  label="Previous plans"
+                  sub={`${planCountText(myPlans.length, 'plan')} you have used before`}
+                  onPress={() => setPreviousExpanded((v) => !v)}
+                  expanded={previousExpanded}
+                />
+              ) : null}
+              {hasPrevious && previousExpanded ? (
+                <View style={styles.planList}>
+                  {/* Folders are only shown when they already exist. A plan is never hidden: filed or not, it is listed. */}
+                  {folders.map((folder) => {
+                    const filed = plansByFolder[folder.id] || [];
+                    const collapsed = !!collapsedFolders[folder.id];
+                    return (
+                      <View key={folder.id}>
+                        <View style={styles.folderHeader}>
+                          <Press
+                            label={`${folder.name}, ${filed.length} plan${filed.length !== 1 ? 's' : ''}`}
+                            onPress={() => toggleFolder(folder.id)}
+                            onLongPress={() => handleFolderOptions(folder)}
+                            accessibilityState={{ expanded: !collapsed }}
+                            style={styles.folderPress}
+                          >
+                            <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+                            <Type role="label" numberOfLines={1} style={styles.folderName}>{folder.name}</Type>
+                            <Type role="detail" tone="muted">{String(filed.length)}</Type>
+                          </Press>
+                          <Press label={`${folder.name} folder options`} onPress={() => handleFolderOptions(folder)} visual={24} style={styles.moreControl}>
+                            <Icon name="more" role="control" color={t.colors.textMuted} />
+                          </Press>
+                        </View>
+                        {!collapsed ? (
+                          filed.length > 0
+                            ? renderPlanRows(filed)
+                            : <Type role="detail" tone="muted" style={styles.folderEmpty}>No plans in here yet. Use a plan&apos;s options to move it in.</Type>
                         ) : null}
-                        <Text style={[styles.blockOptionDetail, live.blockOptionDetail]}>
-                          {opt.detail}
-                        </Text>
                       </View>
-                    ))}
-
-                    {/* FOUNDER DECISION (fully free, no tier split): this
-                        always opens PlanUpdate now -- the Free route to
-                        PlanLibrary/ProUpgrade (D94, Campaign 3, F1) is
-                        retired. */}
-                    <Button
-                      variant="secondary"
-                      title={blockAdvice.nextBlock.secondaryLabel}
-                      onPress={() => {
-                        // D139 item 9: funnel telemetry, the block decision
-                        // by intent -- 'change' for the "Change my training
-                        // setup" route.
-                        if (user?.id) track(user.id, 'block_decision', { intent: 'change' }).catch(() => {});
-                        navigation.navigate('PlanUpdate');
-                      }}
-                      accessibilityLabel={blockAdvice.nextBlock.secondaryLabel}
-                    />
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Early deload dismiss options */}
-            {blockAdvice.action === 'early_deload' && (
-              <View style={styles.blockCardActions}>
-                {/* D204 addendum 3 (lead ruling, 2026-09-26): one honest action.
-                    The card describes signs of fatigue and says the plan sets
-                    the sessions; the old pair ("Got it, ease off this week" and
-                    "Keep going") both only snoozed it, and the first told the
-                    athlete to ease off beside a body saying it is not an
-                    instruction. R9 (D70): Button primary fires its own
-                    selection() tick, so handleSnoozeBlock gets no manual one. */}
-                <Button
-                  variant="primary"
-                  title="Got it"
-                  onPress={handleSnoozeBlock}
-                  accessibilityLabel="Got it"
-                  style={styles.blockCtaButton}
-                />
-              </View>
-            )}
-
-            {/* Snooze links for recovery states */}
-            {(blockAdvice.action === 'in_recovery' || blockAdvice.action === 'post_recovery') && (
-              <TouchableOpacity
-                onPress={() => { haptics.selection(); handleSnoozeBlock(); }}
-                style={styles.blockSnooze}
-                accessibilityRole="button"
-                accessibilityLabel={blockAdvice.action === 'in_recovery'
-                  ? 'Remind me after recovery week'
-                  : 'Not quite ready. Remind me later.'}
-              >
-                <Text style={[styles.blockSnoozeText, live.blockSnoozeText]}>
-                  {blockAdvice.action === 'in_recovery'
-                    ? 'Remind me after recovery week'
-                    : 'Not quite ready. Remind me later.'}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Heads-up acknowledge: lets the user close the banner once
-                they've read it. Reuses the same 7-day snooze used by the
-                recovery states; the next weekly check-in (or fresh signals)
-                will surface the banner again if conditions still apply. */}
-            {blockAdvice.action === 'heads_up' && (
-              <TouchableOpacity onPress={() => { haptics.selection(); handleSnoozeBlock(); }} style={styles.blockSnooze} accessibilityRole="button" accessibilityLabel="Got it">
-                <Text style={[styles.blockSnoozeText, live.blockSnoozeText]}>Got it</Text>
-              </TouchableOpacity>
-            )}
-          </Card>
-        )}
-
-        {/* Founder correction 2026-09-08: this card ("Programmes from the
-            community", linking to Community's discover segment focused on
-            "programmes") was removed. The shared-programme layer it pointed
-            at was retired by the 2026-09-07 community product audit
-            (migrate_164 gap closure) - Community was rebuilt around
-            connecting with other people who train, not sharing programmes,
-            so the destination this card promised no longer exists. */}
-
-        {/* Recent sessions (D231, batch 2: moved from Progress, same cards and the
-            same tap to the read-only Workout Summary), with the All sessions door.
-            The newest card carries Repeat, moved from Today's last-session row. */}
-        {trainWeek.recentSessions.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.rowBetween}>
-              <SectionLabel>Recent sessions</SectionLabel>
-              {/* R9 (D70): seeAllButton -> shared Button outline sm. */}
-              <Button
-                variant="outline"
-                size="sm"
-                fullWidth={false}
-                icon="list-outline"
-                title="All sessions"
-                onPress={() => navigation.navigate('WorkoutHistory')}
-                accessibilityLabel="See all sessions"
-              />
-            </View>
-            {trainWeek.recentSessions.map((w, i) => {
-              // L04-1 (design audit 2026-07-09): the cards open WorkoutSummary
-              // (read-only). D218 (founder order 2026-10-03, audit F-2): the params
-              // are the shared session report's (src/lib/sessionReport.js), the
-              // very object History's "View summary" and "Rate your last session"
-              // carry, over the unfiltered, survivor-aware exercise lookup the
-              // hook returns (null until loaded, which the helper accepts).
-              const mySets = trainWeek.allSets.filter(set => set.workoutId === w.id);
-              return (
-                <RecentSessionCard
-                  key={w.id}
-                  workout={w}
-                  onPress={() => navigation.navigate('WorkoutSummary', {
-                    ...sessionSummaryParams(w, mySets, trainWeek.exerciseLookup),
-                    // Founder device report 2026-08-24: without the routine the
-                    // summary has nothing to title the session with and its share
-                    // card falls back to a join of the first two exercise names,
-                    // which then moves whenever an exercise is swapped.
-                    routineId: w.routineId ?? null,
-                    routineName: w.routineName ?? null,
+                    );
                   })}
-                  onRepeat={i === 0 ? () => handleRepeatSession(w) : null}
+                  {renderPlanRows(unfiledPlans)}
+                </View>
+              ) : null}
+              {hasArchived ? (
+                <NavRow
+                  label="Archived plans"
+                  sub={`${planCountText(archivedPlans.length, 'plan')} you have put away`}
+                  onPress={() => setArchivedExpanded((v) => !v)}
+                  expanded={archivedExpanded}
                 />
-              );
-            })}
+              ) : null}
+              {hasArchived && archivedExpanded ? (
+                <View style={styles.planList}>{renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })}</View>
+              ) : null}
+              <NavRow label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+              {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
+              <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
+            </NavGroup>
           </View>
-        )}
-
-        {/* Your setup (D231, batch 2): the two ways to change what the plan is
-            built from. Avoided movements is reached inside Injuries & limitations
-            ("Movements you would rather not do"), and the Training style row is
-            the plain line on the plan card, so neither has a row of its own. */}
-        <View style={styles.section}>
-          <SectionLabel>Your setup</SectionLabel>
-          <NavGroup>
-            {/* D139 (finding: "'Adjust training plan' rendered with no plan to
-                adjust"): with no active plan there is nothing for it to adjust. */}
-            {activePlan ? (
-              <NavRow
-                icon="flag-outline"
-                label="Adjust training plan"
-                sub="Change days, equipment or focus areas"
-                onPress={() => navigation.navigate('PlanUpdate')}
-              />
-            ) : null}
-            {/* D134 (founder 2026-09-03): always shown - the thing every plan is
-                built from lives where plans are built. The live line is its one
-                sub line. */}
-            <NavRow
-              icon="body-outline"
-              label="Injuries & limitations"
-              sub={hytSummary.sub}
-              onPress={() => navigation.navigate('HowYouTrain')}
-            />
-            {/* The always-on lines from Today (works around an injury, the build-
-                back line, could-not-check), plain text under the row with the
-                conditions they had. */}
-            <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
-          </NavGroup>
-        </View>
-
-        {/* Plans (D231, batch 2): the plan library (only with an active plan, as
-            before: with none, the empty state above already offers "Browse
-            plans"), Create your own, and Past blocks (the training blocks
-            screen, today's "Training blocks" row). */}
-        <View style={styles.section}>
-          <SectionLabel>Plans</SectionLabel>
-          <NavGroup>
-            {activePlan ? (
-              <NavRow
-                icon="library-outline"
-                label="Pick from the plan library"
-                sub="Choose a ready-made plan"
-                onPress={() => navigation.navigate('PlanLibrary')}
-              />
-            ) : null}
-            <NavRow
-              icon="create-outline"
-              label="Create your own"
-              sub="Choose every exercise yourself"
-              onPress={() => navigation.navigate('ManualBuilder')}
-            />
-            <NavRow
-              icon="layers-outline"
-              label="Past blocks"
-              sub="Completed blocks and long-term progress"
-              onPress={() => navigation.navigate('MesocycleBuilder')}
-            />
-          </NavGroup>
-        </View>
-
-        {/* Previous plans. Campaign 25 (PLANS-SCREEN-SPEC.md §2 item 4): the
-            NEW collapsed section replacing the previously always-open
-            Folders + "My plans" stacks. Collapsed by default on every mount
-            (session-scoped, archivedExpanded's own precedent); renders
-            nothing at all when there are no non-active plans (no empty
-            shell -- §4 edge case). N = myPlans.length (filed + unfiled). */}
-        {myPlans.length > 0 && (
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.archivedHeader}
-              onPress={() => setPreviousExpanded(v => !v)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: previousExpanded }}
-              accessibilityLabel={`Previous plans, ${myPlans.length}`}
-            >
-              <Text style={[styles.archivedHeaderText, live.archivedHeaderText]}>
-                Previous plans · {myPlans.length}
-              </Text>
-              <Ionicons
-                name={previousExpanded ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={t.colors.textSecondary}
-              />
-            </TouchableOpacity>
-            {previousExpanded && (
-              <>
-                {/* Folders are only shown when they already exist. Folder
-                    creation is intentionally hidden from the main Train
-                    surface to keep the core coaching flow clean. Toggle,
-                    options and a11y semantics, and the empty-folder copy,
-                    are byte-identical to before this campaign; only each
-                    folder's body content (compact rows, not renderPlanCard)
-                    changed. */}
-                {folders.length > 0 && folders.map(folder => {
-                  const filed = plansByFolder[folder.id] || [];
-                  const collapsed = !!collapsedFolders[folder.id];
-                  return (
-                    <View key={folder.id} style={[styles.folderBlock, live.folderBlock]}>
-                      {/* AX-11 (launch accessibility audit): the folder-options
-                          button used to be a TouchableOpacity nested inside this
-                          header TouchableOpacity, so an accessible iOS parent
-                          grouped it and it was never a separate VoiceOver focus
-                          stop. folderHeader (row/gap/padding, unchanged) now
-                          wraps a plain View instead of being touchable itself;
-                          its two children -- folderHeaderPress (the toggle,
-                          flex:1) and the options button -- are true siblings, and
-                          folderHeaderPress's own row+gap reproduces the same
-                          uniform gap:sm the five items used to share, so the
-                          pixel layout is unchanged (verified in
-                          PlansScreen.optionsButtonSiblings.guard.test.js). */}
-                      <View style={styles.folderHeader}>
-                        <TouchableOpacity
-                          style={styles.folderHeaderPress}
-                          onPress={() => toggleFolder(folder.id)}
-                          onLongPress={() => handleFolderOptions(folder)}
-                          accessibilityRole="button"
-                          accessibilityState={{ expanded: !collapsed }}
-                          accessibilityLabel={`${folder.name}, ${filed.length} plan${filed.length !== 1 ? 's' : ''}`}
-                        >
-                          <Ionicons
-                            name={collapsed ? 'chevron-forward' : 'chevron-down'}
-                            size={16}
-                            color={t.colors.textSecondary}
-                          />
-                          <Ionicons name="folder-outline" size={16} color={t.colors.textSecondary} />
-                          <Text style={[styles.folderName, live.folderName]} numberOfLines={1}>{folder.name}</Text>
-                          <Text style={[styles.folderCount, live.folderCount]}>{filed.length}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.moreBtn}
-                          onPress={() => handleFolderOptions(folder)}
-                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${folder.name} folder options`}
-                        >
-                          <Ionicons name="ellipsis-vertical" size={18} color={t.colors.textSecondary} />
-                        </TouchableOpacity>
-                      </View>
-                      {!collapsed && (
-                        filed.length > 0
-                          ? (
-                            <View style={[styles.folderBody, live.folderBody]}>
-                              {filed.map((plan, i) => (
-                                <CompactPlanRow
-                                  key={plan.id}
-                                  plan={plan}
-                                  meta={planWorkoutCounts[plan.id] ? `${planWorkoutCounts[plan.id]} workout${planWorkoutCounts[plan.id] !== 1 ? 's' : ''}` : null}
-                                  onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false })}
-                                  onLongPress={() => handlePlanOptions(plan)}
-                                  onOptions={() => handlePlanOptions(plan)}
-                                  onSetActive={() => handleSetActive(plan)}
-                                  isLast={i === filed.length - 1}
-                                />
-                              ))}
-                            </View>
-                          )
-                          : <Text style={[styles.folderEmpty, live.folderEmpty]}>No plans in here yet. Use a plan&apos;s options to move it in.</Text>
-                      )}
-                    </View>
-                  );
-                })}
-
-                {/* Unfiled plans. Plans not in any folder, or whose folder was
-                    deleted, always live here so a plan is never hidden (§4
-                    deleted-folder fallthrough). No "My plans" sub-label --
-                    the section header above already covers them. */}
-                {unfiledPlans.length > 0 && (
-                  <View style={[styles.compactListBody, live.compactListBody]}>
-                    {unfiledPlans.map((plan, i) => (
-                      <CompactPlanRow
-                        key={plan.id}
-                        plan={plan}
-                        meta={planWorkoutCounts[plan.id] ? `${planWorkoutCounts[plan.id]} workout${planWorkoutCounts[plan.id] !== 1 ? 's' : ''}` : null}
-                        onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false })}
-                        onLongPress={() => handlePlanOptions(plan)}
-                        onOptions={() => handlePlanOptions(plan)}
-                        onSetActive={() => handleSetActive(plan)}
-                        isLast={i === unfiledPlans.length - 1}
-                      />
-                    ))}
-                  </View>
-                )}
-              </>
-            )}
-          </View>
-        )}
-
-        {/* Archived Plans. Campaign 25 (PLANS-SCREEN-SPEC.md §2 item 5, §5):
-            kept as its own section (a deliberate "I am done with this" user
-            act, distinct from Previous plans), same header idiom, same
-            position (last), same collapsed-by-default behaviour. The
-            duplicated full-card JSX is retired: expanded content is now the
-            SAME compact row component the Previous section uses, with the
-            archived name-style variant and no inline Set-active -- restoring
-            activation stays inside handleArchivedPlanOptions's sheet exactly
-            as before. */}
-        {archivedPlans.length > 0 && (
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.archivedHeader}
-              onPress={() => setArchivedExpanded(v => !v)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: archivedExpanded }}
-              accessibilityLabel={`Archived plans, ${archivedPlans.length}`}
-            >
-              <Text style={[styles.archivedHeaderText, live.archivedHeaderText]}>
-                Archived plans · {archivedPlans.length}
-              </Text>
-              <Ionicons
-                name={archivedExpanded ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={t.colors.textSecondary}
-              />
-            </TouchableOpacity>
-            {archivedExpanded && (
-              <View style={[styles.compactListBody, live.compactListBody]}>
-                {archivedPlans.map((plan, i) => (
-                  <CompactPlanRow
-                    key={plan.id}
-                    plan={plan}
-                    meta={planWorkoutCounts[plan.id] ? `${planWorkoutCounts[plan.id]} workout${planWorkoutCounts[plan.id] !== 1 ? 's' : ''}` : null}
-                    onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false })}
-                    onLongPress={() => handleArchivedPlanOptions(plan)}
-                    onOptions={() => handleArchivedPlanOptions(plan)}
-                    onSetActive={null}
-                    archived
-                    isLast={i === archivedPlans.length - 1}
-                  />
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Workout Templates. Not part of the spec's five-section target
-            architecture (spec silent on it); left in its existing relative
-            position -- immediately after Archived, which it already
-            followed -- since only the Training-blocks row and action cards
-            that used to sit after it were named for relocation. */}
-        {templates.length > 0 && (
-          <View style={styles.section}>
-            <SectionLabel>Saved workouts</SectionLabel>
-            <Text style={[styles.sectionSubtitle, live.sectionSubtitle]}>Saved workouts you can start directly.</Text>
-            {templates.map(routine => (
-              <Card key={routine.id} style={styles.templateCard}>
-                <View style={styles.templateMain}>
-                  <Text style={[styles.templateName, live.templateName]} numberOfLines={2}>{routine.name}</Text>
-                  {exerciseCounts[routine.id] ? (
-                    <Text style={[styles.templateMeta, live.templateMeta]}>{exerciseCounts[routine.id]} exercises</Text>
-                  ) : null}
-                </View>
-                <View style={styles.templateActions}>
-                  {/* R9 (D70): startTemplateBtn -> shared Button secondary sm. */}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    icon="play"
-                    title="Start"
-                    onPress={() => handleStartTemplate(routine)}
-                    accessibilityLabel={`Start ${routine.name}`}
-                  />
-                  <TouchableOpacity
-                    style={styles.moreBtn}
-                    onPress={() => handleTemplateOptions(routine)}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Routine options"
-                  >
-                    <Ionicons name="ellipsis-vertical" size={18} color={t.colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
-              </Card>
-            ))}
-          </View>
-        )}
+        ) : null}
           </>
         ) : null}
 
@@ -2355,11 +1758,10 @@ export default function PlansScreen({ navigation }) {
           <Text style={[styles.receiptRowBody, live.receiptRowBody]}>{seedReceipt.heldLine}</Text>
         ) : null}
         <Button
-          variant="primary"
+          variant="secondary"
           title="Got it"
           onPress={() => setSeedReceipt(null)}
           accessibilityLabel="Got it"
-          style={styles.receiptBtn}
         />
       </BottomSheet>
 
@@ -2483,12 +1885,12 @@ export default function PlansScreen({ navigation }) {
             </Text>
           ) : null}
 
+        {/* sweep-allow competing-primary: the next-block review is its own sheet; this is that surface's one main action, not a second one on the Train page. */}
         <Button
           variant="emphatic"
           title="Start next block"
           onPress={confirmNextBlockReview}
           accessibilityLabel="Start next block"
-          style={styles.receiptBtn}
         />
         <Button
           variant="tertiary"
@@ -2539,8 +1941,6 @@ export default function PlansScreen({ navigation }) {
             variant="secondary"
             size="sm"
             fullWidth={false}
-            style={styles.folderSheetCancelButton}
-            textStyle={[styles.folderSheetCancel, live.folderSheetCancel]}
             onPress={() => { if (!savingFolder) setFolderPrompt(null); }}
             disabled={savingFolder}
             accessibilityLabel="Cancel"
@@ -2549,10 +1949,9 @@ export default function PlansScreen({ navigation }) {
             title="Save"
             size="sm"
             fullWidth={false}
-            style={styles.folderSheetSaveButton}
-            textStyle={[styles.folderSheetSave, live.folderSheetSave]}
             onPress={handleSaveFolder}
             disabled={!folderName.trim() || savingFolder}
+            disabledReason={!folderName.trim() && !savingFolder ? 'Enter a name to save.' : undefined}
             loading={savingFolder}
             accessibilityLabel="Save folder name"
             accessibilityState={{ disabled: !folderName.trim() || savingFolder }}
@@ -2565,55 +1964,34 @@ export default function PlansScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  skeletonWrap: { gap: spacing.lg },
+  // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
+  content: { paddingTop: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.md },
-  sectionSubtitle: { ...type.caption, color: colors.textMuted, marginTop: -spacing.sm },
+  weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
+  weekLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 
-  // Folders (Hevy teardown R1)
-  foldersHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).
+  planList: { paddingLeft: spacing.lg },
+  folderHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
+  folderPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
+  folderName: { flex: 1 },
+  folderEmpty: { paddingVertical: spacing.sm },
+  moreControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  compactRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
-  folderBlock: {
-    borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: radius.lg,
-    backgroundColor: colors.surface, overflow: 'hidden',
-  },
-  folderHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-  },
-  // AX-11: the toggle-pressable's own row, sibling to moreBtn inside
-  // folderHeader. flex: 1 takes the same remaining width the whole row used
-  // to give folderName, and its own gap: sm reproduces the uniform spacing
-  // the five original children shared.
-  folderHeaderPress: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1,
-  },
-  folderName: { flex: 1, ...type.bodyStrong, color: colors.textPrimary },
-  folderCount: { ...type.num('caption'), color: colors.textMuted },
-  // Campaign 25: folderBody now holds CompactPlanRow children directly (no
-  // per-row Card, so no gap/padding of its own -- each row self-pads and
-  // draws its own hairline divider); only the separator from the header
-  // above survives from the pre-campaign style.
-  folderBody: {
-    borderTopWidth: 1, borderTopColor: colors.border,
-  },
-  folderEmpty: {
-    ...type.caption, color: colors.textMuted,
-    paddingHorizontal: spacing.md, paddingBottom: spacing.md,
-  },
+  compactRowFirst: { borderTopWidth: 0 },
+  compactRowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
+  compactRowName: { flex: 1 },
 
-  // Folder name prompt
-  // R9 (D70): folderModalFill/backdrop/folderSheet deleted - the shared
-  // BottomSheet owns scrim and panel chrome now.
+  // The sheets that open from Train (receipt, next-block review, folder name).
   folderSheetTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  // FB-24 (D96): the next-block receipt sheet.
   receiptTitle: { ...type.h3, color: colors.textPrimary, marginBottom: spacing.xs },
   receiptSub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.lg },
   receiptRow: { marginBottom: spacing.md, gap: spacing.xs },
   receiptRowTitle: { ...type.bodyStrong, color: colors.textPrimary },
   receiptRowBody: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
-  receiptBtn: { marginTop: spacing.md },
   folderInputField: { borderRadius: radius.md },
   folderInput: {
     paddingHorizontal: spacing.md,
@@ -2623,277 +2001,21 @@ const styles = StyleSheet.create({
   folderSheetActions: {
     flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing.sm,
   },
-  folderSheetCancelButton: { borderRadius: radius.md },
-  folderSheetCancel: { ...type.label, color: colors.textSecondary },
-  folderSheetSaveButton: { borderRadius: radius.md },
-  folderSheetSave: { ...type.label },
-
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  proCoachNote: {
-    fontSize: fontSize.xs, color: colors.textMuted, lineHeight: 18,
-    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm,
-  },
-
-  noActivePlanRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-  },
-  noActivePlanText: { ...type.bodySm, flex: 1, color: colors.textMuted },
-
-  activePlanCard: {
-    borderColor: withAlpha(colors.primary, alpha.edge), gap: spacing.md,
-  },
-  activePlanHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  activeBadge: {
-    backgroundColor: colors.primaryBg, borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.strong),
-  },
-  activeBadgeText: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black },
-  activePlanName: { fontSize: fontSize.xl, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  activePlanMeta: { fontSize: fontSize.sm, color: colors.textSecondary },
-  activePlanWeek: { ...type.num('caption'), color: colors.textMuted },
-  // D139: the block-position line plus its InfoTooltip, as true row
-  // siblings (AX-11 law: never nest a touchable inside another).
-  activePlanWeekRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  activePlanActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
-  activePlanActionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  // R9 (D70): startNextBtn/startNextBtnText/viewPlanBtn/viewPlanBtnText
-  // deleted - converted to the shared Button primitive (primary/secondary).
-  // startNextBtnWrap carries only the pure layout key (flex: 1) the old
-  // startNextBtn used to fill the row; Button owns the rest of the chrome.
-  startNextBtnWrap: { flex: 1 },
-
-  archivedHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-  },
-  archivedHeaderText: {
-    ...type.label, color: colors.textSecondary,
-  },
-  moreBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-
-  // Campaign 25 (PLANS-SCREEN-SPEC.md §2/§3): the compact plan row that
-  // replaced renderPlanCard and the archived section's duplicated card JSX.
-  // compactListBody is the standalone bordered section body (the folderBody
-  // idiom, without a header above it) used by the unfiled list and the
-  // archived list; folder bodies reuse the existing folderBlock/folderBody
-  // pair instead, since they already carry a header.
-  compactListBody: {
-    borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: radius.lg,
-    backgroundColor: colors.surface, overflow: 'hidden',
-  },
-  compactRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle,
-  },
-  // The last row in any section body drops its own divider so the body's
-  // own bottom edge is the only line there.
-  compactRowLast: { borderBottomWidth: 0 },
-  compactRowPress: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-  },
-  compactRowName: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  compactRowNameArchived: { color: colors.textSecondary },
-  compactRowMeta: { ...type.num('caption'), color: colors.textSecondary },
-
-  templateCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-  },
-  templateMain: { flex: 1, gap: spacing.xs },
-  templateName: { ...type.bodyStrong, color: colors.textPrimary },
-  templateMeta: { ...type.num('caption'), color: colors.textSecondary },
-  templateActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // R9 (D70): startTemplateBtn/startTemplateBtnText deleted - converted to
-  // the shared Button primitive (secondary sm).
-
-  // Block advisor card
-  blockCard: {
-    gap: spacing.md,
-  },
-  blockCardHeadsUp: {
-    backgroundColor: colors.surface,
-    borderColor: withAlpha(colors.warning, alpha.mid),
-  },
-  blockCardWarning: {
-    backgroundColor: colors.surface,
-    borderColor: withAlpha(colors.warning, alpha.strong),
-  },
-  blockCardRecovery: {
-    backgroundColor: colors.surface,
-    borderColor: withAlpha(colors.primary, alpha.mid),
-  },
-  blockCardComplete: {
-    backgroundColor: colors.surface,
-    borderColor: withAlpha(colors.success, alpha.mid),
-  },
-  blockCardHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-  },
-  blockCardIconWrap: {
-    width: 36, height: 36, borderRadius: circle(36),
-    backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
-  blockCardTitle: {
-    flex: 1, ...type.bodyStrong, color: colors.textPrimary,
-  },
-  blockCardBody: {
-    ...type.bodySm, color: colors.textSecondary,
-  },
-
-  // C16 phase C: block-boundary review surfaces.
-  blockReviewHeadsUp: {
-    ...type.bodySm, color: colors.textSecondary, marginTop: spacing.sm,
-  },
-  programmeVerdict: {
-    marginTop: spacing.md, paddingTop: spacing.md,
-    borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.xxs,
-  },
-  programmeVerdictTitle: { ...type.w('bodySm', 'semibold'), color: colors.textPrimary },
-  programmeVerdictBody: { ...type.bodySm, color: colors.textSecondary },
-
-  // Signal chips
-  signalRow: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs,
-  },
-  signalChip: {
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
-    backgroundColor: colors.surface2, borderRadius: radius.full,
-    borderWidth: 1, borderColor: withAlpha(colors.warning, alpha.mid),
-  },
-  signalChipHigh: {
-    borderColor: withAlpha(colors.error, alpha.strong),
-    backgroundColor: withAlpha(colors.error, alpha.ghost),
-  },
-  signalChipText: {
-    fontSize: fontSize.xs, color: colors.warning, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  signalChipTextHigh: {
-    color: colors.error,
-  },
-
-  // Next block section
-  nextBlockSection: {
-    borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-    paddingTop: spacing.md, gap: spacing.sm,
-  },
-  nextBlockPreLabel: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
-  },
-  nextBlockHeadline: {
-    ...type.bodyStrong, color: colors.textPrimary,
-  },
-  nextBlockBody: {
-    ...type.bodySm, color: colors.textSecondary,
-  },
-  // Stage 8: the block-end ledger story under the decision body.
-  ledgerStory: { marginTop: spacing.sm, gap: spacing.xs },
-  ledgerStoryLabel: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textMuted,
-  },
-  ledgerStoryLine: { ...type.bodySm, color: colors.textSecondary },
-
-  // FQ-2 (D96): the two next-block options, stacked so each carries its own
-  // one-line description (and, where it applies, its Pro mark or the
-  // advisor's "Suggested" flag) instead of two bare side-by-side buttons.
-  blockDecision: { marginTop: spacing.xs, gap: spacing.md },
-  blockOption: { gap: spacing.xs },
-  blockOptionTags: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  blockOptionFlag: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.primary,
-  },
-  blockOptionDetail: { ...type.caption, color: colors.textSecondary },
-
-  // Block card action buttons
-  blockCardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xs },
-  // R9 (D70): blockRestartBtn/blockRestartBtnText/blockNewBtn/blockNewBtnText
-  // deleted - converted to the shared Button primitive (primary/secondary).
-  // blockCtaButton carries only the pure layout keys the two old styles
-  // shared (flex: 1, minWidth: 144); Button owns the rest of the chrome.
-  blockCtaButton: { flex: 1, minWidth: 144 },
-  blockSnooze: { alignItems: 'center', paddingTop: spacing.xs },
-  blockSnoozeText: { ...type.caption, color: colors.textMuted },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/borderWidth, no token) are correctly omitted
-// -- there is nothing to unfreeze for them. Same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles.
+// CP-10 batch G (2026-07-11): the frozen `styles` block above carries layout and tokens at rest. This mirrors ONLY
+// the colour/type-bearing sub-properties of the matching frozen style (the sheets that open from Train), so the
+// screen carries no static island under a live theme toggle. LOC-864 retired the plan card, advisor card, volume
+// strip and recent-session card styles with the layouts they drew; the rows now take their type and colour from
+// the shared roles.
 function buildLiveStyles(t) {
   return {
-    content: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    sectionSubtitle: { ...t.type.caption, color: t.colors.textMuted },
-    folderBlock: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
-    folderName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    folderCount: { ...t.type.num('caption'), color: t.colors.textMuted },
-    folderBody: { borderTopColor: t.colors.border },
-    folderEmpty: { ...t.type.caption, color: t.colors.textMuted },
     folderSheetTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     receiptTitle: { ...t.type.h3, color: t.colors.textPrimary },
     receiptSub: { ...t.type.bodySm, color: t.colors.textMuted },
     receiptRowTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     receiptRowBody: { ...t.type.bodySm, color: t.colors.textSecondary },
     folderInput: { fontSize: t.fontSize.md },
-    folderSheetCancel: { ...t.type.label, color: t.colors.textSecondary },
-    folderSheetSave: { ...t.type.label },
-    proCoachNote: { fontSize: t.fontSize.xs, color: t.colors.textMuted, borderTopColor: t.colors.border },
-    noActivePlanText: { ...t.type.bodySm, color: t.colors.textMuted },
-    activePlanCard: { borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    activeBadge: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.strong) },
-    activeBadgeText: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    activePlanName: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
-    activePlanMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    activePlanWeek: { ...t.type.num('caption'), color: t.colors.textMuted },
-    // R9 (D70): startNextBtn/startNextBtnText/viewPlanBtn/viewPlanBtnText/
-    // planCardFooterGhost/planCardFooterPrimary/startTemplateBtn/
-    // startTemplateBtnText live twins deleted alongside their frozen styles -
-    // the shared Button primitive resolves its own live theme internally.
-    archivedHeaderText: { ...t.type.label, color: t.colors.textSecondary },
-    // Campaign 25: renderPlanCard's live twins (planCardName/planCardMeta/
-    // planCardFooter/archivedPlanCardName) are retired alongside their
-    // frozen styles. CompactPlanRow calls this SAME buildLiveStyles(t) from
-    // its own useTheme() (sibling scope, matching NavRow's precedent), so
-    // its tokens live here once and both callers (this screen and the row
-    // component) read the identical entries.
-    compactListBody: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
-    compactRow: { borderBottomColor: t.colors.borderSubtle },
-    compactRowName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    compactRowNameArchived: { color: t.colors.textSecondary },
-    compactRowMeta: { ...t.type.num('caption'), color: t.colors.textSecondary },
-    templateName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    templateMeta: { ...t.type.num('caption'), color: t.colors.textSecondary },
-    blockCardHeadsUp: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.warning, alpha.mid) },
-    blockCardWarning: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.warning, alpha.strong) },
-    blockCardRecovery: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, alpha.mid) },
-    blockCardComplete: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.success, alpha.mid) },
-    blockCardIconWrap: { backgroundColor: t.colors.surface2 },
-    blockCardTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    blockCardBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockReviewHeadsUp: { ...t.type.bodySm, color: t.colors.textSecondary },
-    programmeVerdict: { borderTopColor: t.colors.border },
-    programmeVerdictTitle: { ...t.type.w('bodySm', 'semibold'), color: t.colors.textPrimary },
-    programmeVerdictBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    signalChip: { backgroundColor: t.colors.surface2, borderColor: withAlpha(t.colors.warning, alpha.mid) },
-    signalChipHigh: { borderColor: withAlpha(t.colors.error, alpha.strong), backgroundColor: withAlpha(t.colors.error, alpha.ghost) },
-    signalChipText: { fontSize: t.fontSize.xs, color: t.colors.warning },
-    signalChipTextHigh: { color: t.colors.error },
-    nextBlockSection: { borderTopColor: t.colors.borderSubtle },
-    nextBlockPreLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    nextBlockHeadline: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    nextBlockBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    ledgerStoryLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    // FQ-2 (D96): the two next-block options' flag and description lines.
-    blockOptionFlag: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    blockOptionDetail: { ...t.type.caption, color: t.colors.textSecondary },
-    // R9 (D70): blockRestartBtn/blockRestartBtnText/blockNewBtn/
-    // blockNewBtnText live twins deleted alongside their frozen styles - the
-    // shared Button primitive resolves its own live theme internally.
-    blockSnoozeText: { ...t.type.caption, color: t.colors.textMuted },
   };
 }

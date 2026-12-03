@@ -61,10 +61,13 @@ describe('no-plan / start-plan copy', () => {
   test('PlansScreen no-plan state uses the shared verb and offers a real action', () => {
     const start = PLANS.indexOf('icon="barbell-outline"');
     expect(start).toBeGreaterThan(-1);
-    const block = PLANS.slice(start, PLANS.indexOf('{/* Folders'));
-    expect(block).toContain('No active plan yet');
+    const block = PLANS.slice(start, PLANS.indexOf("{/* The coach's block decision"));
+    // RE-POINTED (LOC-864, piece 7; F-156, F-155): the approved empty state is "Choose your programme" (one block,
+    // not the same "No active plan yet" paragraph Today carries), with the one action; the library is the Plan
+    // library row below it in both states, so there is no second "Browse plans" door.
+    expect(block).toContain('Choose your programme');
     expect(block).toContain('Start with a plan');
-    expect(block).toContain('Browse plans');
+    expect(block).not.toContain('No active plan yet');
     // RE-ANCHORED (D139): the action may reach the generator directly or
     // through the shared prepare/commit helper that previews first
     // (lib/startWithPlan.js). Either way the CTA must actually generate a
@@ -87,8 +90,9 @@ describe('no-plan / start-plan copy', () => {
     // RE-POINTED (D231, app layout rework batch 2): the one "Plan tools" label is
     // two labels now, "Your setup" and "Plans" (NavRow groups). The verb guarantee
     // is unchanged.
-    expect(PLANS).toContain('<SectionLabel>Your setup</SectionLabel>');
-    expect(PLANS).toContain('<SectionLabel>Plans</SectionLabel>');
+    // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage programme" (or "Plans" with no
+    // plan), drawn by SectionHead.
+    expect(PLANS).toContain("title={activePlan ? 'Manage programme' : 'Plans'}");
     expect(PLANS).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
     expect(PLANS).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);
     expect(PLANS).not.toContain('Start or build a plan');

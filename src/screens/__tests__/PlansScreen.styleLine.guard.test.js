@@ -19,16 +19,15 @@ describe('PlansScreen training style line', () => {
     expect(plans).toMatch(/getProgrammePlanFacts\(active\.id\)/);
     expect(plans).toMatch(/planTrainingStyleLabel\(styleFacts, \{ styleLocked: !!styleLockFromTags\(active\?\.tags\) \}\)/);
   });
-  // RE-POINTED (D231, app layout rework batch 2; owner decision 2026-10-20 keeps
-  // the rules above): the line is plain text now, no longer its own tappable row
-  // (rule 3, one door per screen: Adjust training plan below is the door). It
-  // renders only when a label exists, directly after the workouts meta line.
-  test('renders only when a label exists, directly after the workouts meta line, as plain text', () => {
-    const i = plans.indexOf('{activePlanStyle ? (');
-    expect(i).toBeGreaterThan(plans.indexOf("workout{planWorkoutCounts[activePlan.id] !== 1 ? 's' : ''}") - 1);
-    const block = plans.slice(i, i + 400);
-    expect(block).toMatch(/<Text testID="active-plan-style"/);
-    expect(block).toMatch(/Training style: \{activePlanStyle\}/);
+  // RE-POINTED (LOC-864, piece 7; the owner's rules above are unchanged): the line is plain muted text under the
+  // week row of the open programme overview, never a tappable row (rule 3, one door per screen: Adjust training
+  // plan in Manage programme is the door). It renders only when a label exists.
+  test('renders only when a label exists, after the block week row, as plain text', () => {
+    const i = plans.indexOf('{activePlanStyle ? <Type');
+    expect(i).toBeGreaterThan(plans.indexOf('styles.weekRow'));
+    const block = plans.slice(i, i + 260);
+    expect(block).toMatch(/testID="active-plan-style"/);
+    expect(block).toMatch(/Training style: \$\{activePlanStyle\}/);
     expect(block).not.toMatch(/accessibilityRole="button"|onPress|TouchableOpacity|chevron-forward|navigate\(/);
     expect(plans).not.toMatch(/activePlanStyleRow/);
   });

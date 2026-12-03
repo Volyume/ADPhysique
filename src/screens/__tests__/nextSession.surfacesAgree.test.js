@@ -4,7 +4,7 @@
  * optimally from The start").
  *
  * WHAT THIS PINS AND WHY. Three surfaces name or start "the next session":
- * Home's Start button, Plans' "Start next workout" and the home-screen
+ * Home's Start button, Plans' "Start workout" and the home-screen
  * widget. Before D219 they could each name a different session: Home
  * switched its Start target to a recovered session (the recovery override)
  * while Plans started the programme's next, and the widget always named the
@@ -18,7 +18,7 @@
  *
  * Each plan state below is mounted three ways over the SAME patched database
  * and the SAME programme position: Home (the hero's Start button and the
- * routine its action loads), Plans (the routine "Start next workout" creates
+ * routine its action loads), Plans (the routine "Start workout" creates
  * a workout for) and the widget writer (the name it publishes). The states
  * that fail on the pre-D219 code are the ones where the next session is not
  * the first routine, and the one where a recovered session is on offer.
@@ -528,12 +528,12 @@ async function homeStarts() {
   return { routineId: named[0] ?? null, loaded, weekComplete, tree };
 }
 
-/** Plans: the routine "Start next workout" creates a workout for. */
+/** Plans: the routine "Start workout" creates a workout for. */
 async function plansStarts() {
   const { tree, errors } = await mountScreen('PlansScreen');
   expect(errors).toEqual([]);
   const weekComplete = findByLabel(tree, 'Do another session from your plan').length > 0;
-  const button = findByLabel(tree, 'Start next workout').find((n) => typeof n.props.onPress === 'function');
+  const button = findByLabel(tree, 'Start workout').find((n) => typeof n.props.onPress === 'function');
   let routineId = null;
   if (button) {
     spies.createWorkout.mockClear();

@@ -153,13 +153,15 @@ describe('B-2 — an active plan with no sessions', () => {
 });
 
 describe('Train mirrors the week-complete state (B-1)', () => {
-  test('the week is shown by the day cells and its action becomes the choice, not session 1', () => {
+  test('the week is shown by the ordered workout sequence and its action becomes the choice, not session 1', () => {
     // RE-POINTED (D231, app layout rework batch 2): the separate "Week complete.
     // Your next session is on Monday." line is cut; the plan card's seven day
     // cells (PlanWeekCard) show the week. The button still becomes the choice.
     expect(plans).not.toContain('Week complete. Your next session is on Monday.');
-    expect(plans).toContain('<PlanWeekCard summary={trainWeek.planWeekSummary} embedded');
-    expect(plans).toMatch(/title=\{weekComplete \? 'Do another session' : 'Start next workout'\}/);
+    // RE-POINTED (LOC-864, piece 7): the seven day cells went with the plan card (no fixed weekdays); the marked
+    // sequence shows the week, and the one button is named as Today names it.
+    expect(plans).toContain('<WorkoutSequence items={sequence}');
+    expect(plans).toMatch(/title=\{weekComplete \? 'Do another session' : 'Start workout'\}/);
     expect(plans).toMatch(/weekComplete\s*\n?\s*\? navigation\.navigate\('PlanDetail'/);
   });
 

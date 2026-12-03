@@ -65,8 +65,16 @@ describe('one programme name on every screen (items 11, 43, 47)', () => {
     expect(planHeadingName("Men's Physique Off Season")).toBe("Men's Physique Off Season");
   });
 
+  // LOC-864 (piece 7): Train draws the open programme overview with the clamped name unconditionally (the flag is on
+  // for 4.0.0 and the old heading went with the old card), so it has no `t.redesign ?` branch to pin.
+  test('Train draws the programme name as a ClampedName of the shared heading string', () => {
+    const src = read('screens/PlansScreen.js');
+    expect(src).toMatch(/import ClampedName from '\.\.\/components\/ClampedName';/);
+    expect(src).toMatch(/name=\{planHeadingName\(activePlan\.name\)\}/);
+    expect(src).not.toMatch(/styles\.activePlanName/);
+  });
+
   test.each([
-    ['screens/PlansScreen.js', /name=\{planHeadingName\(activePlan\.name\)\}/],
     ['screens/PlanDetailScreen.js', /name=\{planHeadingName\(plan\.name\)\}/],
     ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(activePlan\.name\)\}/],
     ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(active\.name\)\}/],

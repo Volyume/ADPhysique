@@ -30,10 +30,12 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
   test('the no-plan EmptyState wires onAction to the preview step, not a direct generate', () => {
     const emptyStateIdx = source.indexOf('icon="barbell-outline"');
     expect(emptyStateIdx).toBeGreaterThan(-1);
-    const block = source.slice(emptyStateIdx, source.indexOf('{/* Folders'));
+    const block = source.slice(emptyStateIdx, source.indexOf("{/* The coach's block decision"));
     expect(block).toContain('onAction={handleStartWithPlanPress}');
     expect(block).toContain('actionLabel="Start with a plan"');
-    expect(block).toContain('secondaryLabel="Browse plans"');
+    // LOC-864 (F-155): the library is one door, the "Plan library" row, with or without a plan; the empty state
+    // no longer carries a second "Browse plans" door to it.
+    expect(block).not.toContain('secondaryLabel="Browse plans"');
   });
 
   test('handleStartWithPlanPress guards against a double tap and previews via prepareStartWithPlan', () => {
@@ -72,33 +74,31 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
 });
 
 describe('D139 item 2: "Adjust training plan" only with an active plan', () => {
-  // RE-POINTED (D231, app layout rework batch 2): the actionCards table is gone;
-  // "Adjust training plan" and the plan library are NavRows in the Your setup and
-  // Plans groups, each rendered only with an active plan, and "Create your own"
-  // is always there. The rule pinned is unchanged: with no plan there is nothing
-  // for Adjust to adjust, and the empty state already offers "Browse plans".
-  test('Adjust training plan and the library row render only with an active plan; Create your own always', () => {
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow\s+icon="flag-outline"\s+label="Adjust training plan"/);
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow\s+icon="library-outline"\s+label="Pick from the plan library"/);
-    expect(source).toMatch(/<NavRow\s+icon="create-outline"\s+label="Create your own"/);
+  // RE-POINTED (LOC-864, piece 7): the rows are the approved Manage programme list. "Adjust training plan" renders
+  // only with an active plan (with none there is nothing for it to adjust), the plan library and "Create your own"
+  // are doors in both states (F-155: the library used to be a different door, "Browse plans", with no plan).
+  test('Adjust training plan renders only with an active plan; the library and Create your own always', () => {
+    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow first label="Adjust training plan"/);
+    expect(source).toMatch(/<NavRow first=\{!activePlan\} label="Plan library"/);
+    expect(source).toMatch(/<NavRow label="Create your own"/);
     expect(source).not.toMatch(/ACTION_CARDS_PRO_SWITCH|const actionCards/);
   });
 });
 
 describe('D139 item 3: the block position always states, state-aware, with the shared definition', () => {
-  test('the active-plan card renders the block line whenever blockStatus exists, not only on \'continue\'', () => {
+  test('the programme overview renders the block line whenever blockStatus exists, not only on \'continue\'', () => {
     expect(source).not.toMatch(/blockAdvice\?\.action === 'continue' && blockAdvice\.blockStatus/);
-    expect(source).toContain('{blockAdvice?.blockStatus && (');
+    expect(source).toContain('const progress = blockProgress(blockAdvice?.blockStatus);');
+    expect(source).toContain('{progress ? (');
   });
 
-  test('the three block-position states are named plainly', () => {
-    const idx = source.indexOf('activePlanWeekRow');
-    const block = source.slice(idx, idx + 700);
-    expect(block).toContain("status === 'recovery'");
-    expect(block).toMatch(/Recovery week, week \$\{blockAdvice\.blockStatus\.currentWeek\} of \$\{blockAdvice\.blockStatus\.totalWeeks\}/);
-    expect(block).toContain("status === 'completed_awaiting_decision'");
-    expect(block).toContain("'Block finished'");
-    expect(block).toMatch(/Week \$\{blockAdvice\.blockStatus\.currentWeek\} of \$\{blockAdvice\.blockStatus\.totalWeeks\}/);
+  test('the three block-position states are named plainly (trainDisplay.blockProgress)', () => {
+    const lib = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'trainDisplay.js'), 'utf8');
+    expect(lib).toContain("status === 'recovery'");
+    expect(lib).toMatch(/Recovery week, week \$\{week\} of \$\{total\}/);
+    expect(lib).toContain("status === 'completed_awaiting_decision'");
+    expect(lib).toContain("'Block finished'");
+    expect(lib).toMatch(/Week \$\{week\} of \$\{total\}/);
   });
 
   test('the tooltip carries the shared BLOCK_DEFINITION constant', () => {
@@ -109,9 +109,9 @@ describe('D139 item 3: the block position always states, state-aware, with the s
 
 describe('D139 item 5: one word for a workout', () => {
   test('the saved-workouts section and its delete confirm say "workout", not "template"', () => {
-    expect(source).toContain('<SectionLabel>Saved workouts</SectionLabel>');
+    expect(source).toContain('<SectionHead title="Saved workouts" />');
     expect(source).toContain("'Delete saved workout?'");
-    expect(source).not.toContain('<SectionLabel>Workout templates</SectionLabel>');
+    expect(source).not.toContain('Workout templates');
     expect(source).not.toContain("'Delete template?'");
   });
 });
