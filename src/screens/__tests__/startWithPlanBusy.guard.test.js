@@ -52,15 +52,17 @@ describe('PlansScreen "Start with a plan" shows it is working', () => {
   checkScreen('PlansScreen', PLANS);
 });
 
-describe('the secondary action stays enabled while preparingPlan is true', () => {
-  test('neither screen guards "Browse plans" onSecondary behind preparingPlan (ruling: keep it enabled)', () => {
-    // The onSecondary handlers must not reference preparingPlan at all --
-    // guarding them would disable the one exit a stuck preview attempt has.
+describe('the exits stay enabled while preparingPlan is true', () => {
+  test('Today\'s "Browse plans" onSecondary never references preparingPlan; Train has no second button to guard (the Plan library row is always a door)', () => {
+    // The onSecondary handler must not reference preparingPlan at all -- guarding it would disable the one exit a
+    // stuck preview attempt has. RE-POINTED (LOC-864, piece 7; F-155): Train's empty state is one action and the
+    // library is the Plan library row below it, which is never gated on preparingPlan.
     const homeSecondary = HOME.match(/onSecondary=\{[^}]*\}/);
-    const plansSecondary = PLANS.match(/onSecondary=\{[^}]*\}/);
     expect(homeSecondary).not.toBeNull();
-    expect(plansSecondary).not.toBeNull();
     expect(homeSecondary[0]).not.toMatch(/preparingPlan/);
-    expect(plansSecondary[0]).not.toMatch(/preparingPlan/);
+    expect(PLANS).not.toMatch(/onSecondary=/);
+    const at = PLANS.indexOf('label="Plan library"');
+    expect(at).toBeGreaterThan(-1);
+    expect(PLANS.slice(at - 80, at + 220)).not.toMatch(/preparingPlan|disabled/);
   });
 });

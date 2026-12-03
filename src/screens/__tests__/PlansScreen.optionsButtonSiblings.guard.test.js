@@ -30,6 +30,10 @@
  *   - the folder header's own AX-11 sibling shape (folderHeaderPress /
  *     options button), untouched by this campaign, stays pinned as before.
  *
+ * RE-PINNED AGAIN (LOC-864, piece 7): the rows are hairline rows on the open Train overview (Press and Icon, no
+ * TouchableOpacity, no row box), and the three lists are built by one `renderPlanRows`. The AX-11 shape pinned is
+ * the same: open plan, Set active and options are SIBLINGS under one plain View, never nested in one another.
+ *
  * PlansScreen has no existing real-render test harness (only source guards
  * -- see PlansScreen.loadErrorState.guard.test.js), so this follows the same
  * fs.readFileSync + regex convention.
@@ -39,9 +43,8 @@ const path = require('path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'PlansScreen.js'), 'utf8');
 
-// Returns the substring spanning a JSX element's own open tag through its
-// matching close tag, found by counting nested open/close occurrences of the
-// same tag name starting from `openIndex` (the index of the first `<`).
+// Returns the substring spanning a JSX element's own open tag through its matching close tag, found by counting
+// nested open/close occurrences of the same tag name starting from `openIndex` (the index of the first `<`).
 function spanOf(tagName, openIndex) {
   const openRe = new RegExp(`<${tagName}[\\s>]`, 'g');
   const closeTag = `</${tagName}>`;
@@ -65,8 +68,6 @@ function spanOf(tagName, openIndex) {
 }
 
 describe('CompactPlanRow AX-11: the row pressable and its options button are siblings', () => {
-  // CompactPlanRow's own function body, isolated so every assertion below
-  // reads the row component and nothing else in the file.
   const fnStart = source.indexOf('function CompactPlanRow(');
   const fnEnd = source.indexOf('\nexport default function PlansScreen');
   const rowFn = source.slice(fnStart, fnEnd);
@@ -76,102 +77,91 @@ describe('CompactPlanRow AX-11: the row pressable and its options button are sib
     expect(fnEnd).toBeGreaterThan(fnStart);
   });
 
-  const openIdx = rowFn.indexOf('<PressableCard\n        style={styles.compactRowPress}');
-  const pressableSpan = spanOf('PressableCard', fnStart + openIdx);
+  const openIdx = rowFn.indexOf('<Press label={name}');
+  const pressableSpan = spanOf('Press', fnStart + openIdx);
 
-  test('the row PressableCard is found and does not contain the options button', () => {
+  test('the row Press is found and does not contain the options control', () => {
     expect(openIdx).toBeGreaterThan(-1);
-    expect(pressableSpan).not.toMatch(/accessibilityRole="button"\s*\n\s*accessibilityLabel=\{archived/);
     expect(pressableSpan).not.toMatch(/onPress=\{onOptions\}/);
+    expect(pressableSpan).not.toMatch(/plan options/i);
   });
 
-  test('the options button is a sibling that follows the PressableCard (and the conditional Set-active button), never nested inside it', () => {
+  test('Set active and the options control are siblings that follow the Press, never nested inside it', () => {
     const afterPressableIdx = fnStart + openIdx + pressableSpan.length;
-    const afterPressable = source.slice(afterPressableIdx, afterPressableIdx + 700);
-    // The optional "Set active" button, when it renders, sits between the
-    // row pressable and the options button -- also a sibling, also outside
-    // the PressableCard's own span (proven above).
+    const afterPressable = source.slice(afterPressableIdx, afterPressableIdx + 800);
     expect(afterPressable).toMatch(/\{onSetActive \? \(/);
     expect(afterPressable).toMatch(/title="Set active"/);
     expect(afterPressable).toMatch(/onPress=\{onSetActive\}/);
-    expect(afterPressable).toMatch(/<TouchableOpacity\s*\n\s*style=\{styles\.moreBtn\}\s*\n\s*onPress=\{onOptions\}[\s\S]*accessibilityLabel=\{archived \? 'Archived plan options' : 'Plan options'\}/);
+    expect(afterPressable).toMatch(/<Press label=\{archived \? 'Archived plan options' : 'Plan options'\} onPress=\{onOptions\} visual=\{24\}/);
   });
 
   test('the row press and long-press stay generic props, wired per call site, independent of the options action', () => {
     expect(pressableSpan).toMatch(/onPress=\{onPress\}/);
     expect(pressableSpan).toMatch(/onLongPress=\{onLongPress\}/);
-    expect(pressableSpan).toMatch(/accessibilityLabel=\{name\}/);
+    expect(pressableSpan).toMatch(/label=\{name\}/);
   });
 
   test('the whole row sits under one plain, non-interactive View (no onPress/onLongPress of its own)', () => {
-    const wrapOpenIdx = rowFn.indexOf('<View style={[styles.compactRow, live.compactRow, isLast && styles.compactRowLast]}>');
+    const wrapOpenIdx = rowFn.indexOf('<View style={[styles.compactRow,');
     expect(wrapOpenIdx).toBeGreaterThan(-1);
     expect(wrapOpenIdx).toBeLessThan(openIdx);
     const wrapOwnOpenTag = rowFn.slice(wrapOpenIdx, rowFn.indexOf('>', wrapOpenIdx) + 1);
     expect(wrapOwnOpenTag).not.toMatch(/onPress|onLongPress|accessibilityRole|accessibilityLabel/);
   });
+
+  test('the options control has a hit area of at least 48 dp (F-311 and the 48 dp rule)', () => {
+    expect(source).toMatch(/moreControl: \{ minWidth: 48, minHeight: 48/);
+  });
 });
 
 describe('CompactPlanRow call sites: every retired capability is still wired', () => {
-  test('folder-body rows: View plan, options and Set active all reach the same handlers renderPlanCard used', () => {
-    const folderRowIdx = source.indexOf('{filed.map((plan, i) => (');
-    expect(folderRowIdx).toBeGreaterThan(-1);
-    const block = source.slice(folderRowIdx, folderRowIdx + 700);
-    expect(block).toMatch(/onPress=\{\(\) => navigation\.navigate\('PlanDetail', \{ planId: plan\.id, isLibrary: false \}\)\}/);
-    expect(block).toMatch(/onLongPress=\{\(\) => handlePlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onOptions=\{\(\) => handlePlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onSetActive=\{\(\) => handleSetActive\(plan\)\}/);
-    expect(block).not.toMatch(/archived\n/);
+  const at = source.indexOf('const renderPlanRows =');
+  const builder = source.slice(at, at + 800);
+
+  test('the one row builder wires View plan, options and Set active to the same handlers the cards used', () => {
+    expect(at).toBeGreaterThan(-1);
+    expect(builder).toMatch(/onPress=\{\(\) => openPlan\(plan\)\}/);
+    expect(source).toMatch(/const openPlan = \(plan\) => navigation\.navigate\('PlanDetail', \{ planId: plan\.id, isLibrary: false \}\);/);
+    expect(builder).toMatch(/onLongPress=\{\(\) => optionsFor\(plan\)\}/);
+    expect(builder).toMatch(/onOptions=\{\(\) => optionsFor\(plan\)\}/);
+    expect(builder).toMatch(/onSetActive=\{archived \? null : \(\) => handleSetActive\(plan\)\}/);
+    expect(builder).toMatch(/archived=\{archived\}/);
+    // The default options sheet is the live-plan one.
+    expect(builder).toMatch(/optionsFor = handlePlanOptions/);
   });
 
-  test('unfiled rows: the same four handlers, inside the compactListBody section wrapper', () => {
-    const unfiledRowIdx = source.indexOf('{unfiledPlans.map((plan, i) => (');
-    expect(unfiledRowIdx).toBeGreaterThan(-1);
-    const block = source.slice(unfiledRowIdx, unfiledRowIdx + 700);
-    expect(block).toMatch(/onPress=\{\(\) => navigation\.navigate\('PlanDetail', \{ planId: plan\.id, isLibrary: false \}\)\}/);
-    expect(block).toMatch(/onLongPress=\{\(\) => handlePlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onOptions=\{\(\) => handlePlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onSetActive=\{\(\) => handleSetActive\(plan\)\}/);
+  test('folder-body and unfiled rows are built with the live options sheet and Set active', () => {
+    expect(source).toContain('? renderPlanRows(filed)');
+    expect(source).toContain('renderPlanRows(unfiledPlans)');
   });
 
-  test('archived rows: View plan and options reach handleArchivedPlanOptions; Set active is explicitly null, not inline', () => {
-    const archivedRowIdx = source.indexOf('{archivedPlans.map((plan, i) => (');
-    expect(archivedRowIdx).toBeGreaterThan(-1);
-    const block = source.slice(archivedRowIdx, archivedRowIdx + 700);
-    expect(block).toMatch(/onPress=\{\(\) => navigation\.navigate\('PlanDetail', \{ planId: plan\.id, isLibrary: false \}\)\}/);
-    expect(block).toMatch(/onLongPress=\{\(\) => handleArchivedPlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onOptions=\{\(\) => handleArchivedPlanOptions\(plan\)\}/);
-    expect(block).toMatch(/onSetActive=\{null\}/);
-    expect(block).toMatch(/\barchived\b/);
-    // No inline reactivation ever reaches an archived row -- unarchivePlan
-    // stays reachable only through handleArchivedPlanOptions's own sheet.
-    expect(block).not.toMatch(/unarchivePlan/);
+  test('archived rows reach handleArchivedPlanOptions; Set active is null, never inline', () => {
+    expect(source).toContain('renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })');
+    expect(builder).not.toMatch(/unarchivePlan/);
   });
 });
 
-describe('PlansScreen AX-11: folder header toggle and folder options are siblings (unchanged by Campaign 25)', () => {
-  const openIdx = source.indexOf('<TouchableOpacity\n                          style={styles.folderHeaderPress}');
-  const toggleSpan = spanOf('TouchableOpacity', openIdx);
+describe('PlansScreen AX-11: folder header toggle and folder options are siblings', () => {
+  const openIdx = source.indexOf('<Press\n                            label={`${folder.name}, ${filed.length} plan');
+  const toggleSpan = spanOf('Press', openIdx);
 
   test('folderHeader itself is a plain, non-interactive View (no onPress of its own)', () => {
     const headerOpenIdx = source.indexOf('<View style={styles.folderHeader}>');
     expect(headerOpenIdx).toBeGreaterThan(-1);
     expect(headerOpenIdx).toBeLessThan(openIdx);
     const headerSpan = spanOf('View', headerOpenIdx);
-    // The header View wraps both actions but declares no press handler or
-    // accessibility role/label of its own -- those live on its two children.
     const headerOwnOpenTag = headerSpan.slice(0, headerSpan.indexOf('>') + 1);
     expect(headerOwnOpenTag).not.toMatch(/onPress|onLongPress|accessibilityRole|accessibilityLabel/);
   });
 
-  test('the toggle pressable does not contain the folder-options button', () => {
+  test('the toggle does not contain the folder-options control', () => {
     expect(openIdx).toBeGreaterThan(-1);
     expect(toggleSpan).not.toMatch(/folder options/);
   });
 
-  test('the folder-options button is a sibling immediately after the toggle pressable closes', () => {
+  test('the folder-options control is a sibling immediately after the toggle closes', () => {
     const afterToggle = source.slice(openIdx + toggleSpan.length, openIdx + toggleSpan.length + 400);
-    expect(afterToggle).toMatch(/^\s*<TouchableOpacity\s*\n\s*style=\{styles\.moreBtn\}\s*\n\s*onPress=\{\(\) => handleFolderOptions\(folder\)\}[\s\S]*accessibilityLabel=\{`\$\{folder\.name\} folder options`\}/);
+    expect(afterToggle).toMatch(/^\s*<Press label=\{`\$\{folder\.name\} folder options`\} onPress=\{\(\) => handleFolderOptions\(folder\)\}/);
   });
 
   test('both actions keep their original handlers, unchanged and independent of each other', () => {

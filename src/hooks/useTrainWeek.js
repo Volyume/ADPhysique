@@ -142,6 +142,9 @@ export default function useTrainWeek() {
   return {
     loading, refreshing, loadError,
     planWeekSummary, showPlanWeek,
+    // LOC-864: the programme position itself (this week's required workouts, in order, and which is next), the
+    // one read the sequence list on Train draws; null with no plan or an unread position.
+    position: planContext?.position ?? null,
     strip, legendItems, hasData,
     recentSessions, allSets, exerciseLookup,
     refresh,

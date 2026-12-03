@@ -209,7 +209,9 @@ describe('PHASES 9 + 44: plan lifecycle laws (D97-11..17)', () => {
 
   test('P9-04: PlanDetail holds the RB-3 synchronous guard on both activation paths', () => {
     const src = read('screens/PlanDetailScreen.js');
-    expect((src.match(/if \(activatingRef\.current\) return;/g) || []).length).toBe(2);
+    // RE-POINTED (LOC-864, F-148): the add-a-library-plan path is the one hook's addingRef guard; Set active keeps its own.
+    expect((src.match(/if \(activatingRef\.current\) return;/g) || []).length).toBe(1);
+    expect(read('hooks/useAddLibraryPlan.js')).toMatch(/if \(!pending \|\| addingRef\.current\) return;/);
   });
 
   test('P44-05: an abandoned block ends the day the user switches away', () => {

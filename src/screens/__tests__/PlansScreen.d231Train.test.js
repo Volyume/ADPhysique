@@ -447,6 +447,12 @@ async function pressAsync(tree, label) {
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
 }
+// A row's spoken label is "Name. detail" (NavRow), so a recent session is found by its name.
+function pressByLabelMatch(tree, re) {
+  const nodes = findByLabel(tree, re).filter((n) => typeof n.props.onPress === 'function');
+  expect(nodes.length).toBeGreaterThan(0);
+  TestRenderer.act(() => { nodes[0].props.onPress({ stopPropagation: () => {} }); });
+}
 async function settle() {
   await TestRenderer.act(async () => {
     for (let i = 0; i < 25; i++) await Promise.resolve();
@@ -478,11 +484,9 @@ function exercise(id, { name, primaryMuscle = 'chest', type = 'weight_reps', equ
 const database = require('../../lib/database');
 const { buildExerciseLookup } = require('../../lib/exercise/lookup');
 const programmePosition = require('../../lib/programmePosition');
-const effectiveLandmarks = require('../../lib/effectiveLandmarks');
 const blockAdvisor = require('../../lib/blockAdvisor');
 const { SESSION_STATE } = require('../../lib/blockProgression');
 const { RECOVERY_STATE } = require('../../lib/recoveryState');
-const { resolveTheme } = require('../../styles/theme');
 const { StyleSheet, ScrollView } = require('react-native');
 
 let dbOriginals = null;
@@ -623,8 +627,13 @@ preloadModuleGraph(require.resolve('../PlansScreen'));
 
 
 // ═══ 1. The order, top to bottom ═══════════════════════════════════════════
+// LOC-864 (piece 7): the Train tab is the approved open programme overview. These suites were written against the
+// plan CARD (an Active badge, the seven weekday cells, a Start next workout / View plan pair, a multicoloured
+// volume strip and the long advisor card); the owner's brief (section 3) replaced that layout, so each test below
+// is the same claim about what the person sees, re-pinned to the new layout. Behaviour (the programme position,
+// the block advisor's decision, the retry state, the Repeat flow, every destination) is unchanged and still pinned.
 describe('D231 Train: the order and the cut text', () => {
-  test('plan card (name, style line, week, days, start, view), volume strip, block card, Recent sessions, Your setup, Plans, Saved workouts', async () => {
+  test('active programme, name, week, workouts, Start workout, block card, Volume, Recent sessions, Saved workouts, Manage programme', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: planDb({
@@ -645,26 +654,28 @@ describe('D231 Train: the order and the cut text', () => {
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
     const text = flattenText(tree);
-    // Each label is found after the one before it (some words also occur in
-    // hidden tooltip copy earlier in the tree, so the search moves forward only).
+    // Each label is found after the one before it (the search moves forward only).
     const labels = [
+      'Active programme',
       'Upper Lower Split',          // plan name
       'Week 2 of 6',                // block position
-      '2 of 4',                     // this week's days
-      'Start next workout',
-      'View plan',
-      'This week so far',           // the volume strip
-      'Heads up for next week',     // the block advisor card
+      '4 workouts per week',
+      'Workouts',
+      'View full plan',
+      'Upper A',                    // the sequence
+      'Start workout',
+      'Heads up for next week',     // the block advisor, compact
+      'Volume',
+      'Weekly sets per muscle',
       'Recent sessions',
-      'Your setup',
-      'Adjust training plan',
-      'Injuries & limitations',
-      'Plans',                      // the section label
-      'Pick from the plan library',
-      'Create your own',
-      'Past blocks',
       'Saved workouts',
       'My pull day',
+      'Manage programme',
+      'Adjust training plan',
+      'Training blocks',
+      'Plan library',
+      'Create your own',
+      'Injuries & limitations',
     ];
     let cursor = 0;
     for (const label of labels) {
@@ -674,7 +685,7 @@ describe('D231 Train: the order and the cut text', () => {
     }
   });
 
-  test('the cut text and the cut rows are gone', async () => {
+  test('the cut text and the cut rows are gone: no Active badge, no weekday cells, no competing second button', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition({ sessions: [
@@ -684,13 +695,18 @@ describe('D231 Train: the order and the cut text', () => {
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
-    // Week complete: the day cells show the week, no separate line.
+    // Week complete: the button becomes the choice, as Today's hero does.
     expect(text).toContain('Do another session');
     expect(text).not.toContain('Week complete. Your next session is on Monday.');
     expect(text).not.toContain('Your coach reviews this plan each week');
     expect(text).not.toContain('Plan tools');
-    expect(text).not.toContain('Training blocks');
-    expect(text).not.toContain('View completed blocks and long-term progress');
+    expect(findByLabel(tree, /^Past blocks/)).toHaveLength(0);
+    expect(findByLabel(tree, /^Pick from the plan library/)).toHaveLength(0);
+    expect(text).not.toContain('Start next workout');
+    expect(text).not.toContain('M T W T F S S');
+    // The only "Active" on the page is the eyebrow "Active programme": no badge.
+    expect(text.match(/Active/g)).toHaveLength(1);
+    expect(findByLabel(tree, 'View plan')).toHaveLength(0);
     expect(findByLabel(tree, /^Avoided movements/)).toHaveLength(0);
     expect(findByLabel(tree, /^Training style/)).toHaveLength(0);
   });
@@ -719,7 +735,7 @@ describe('D231 Train: the order and the cut text', () => {
     expect(flattenText(second.tree)).not.toContain('Training style');
   });
 
-  test('"Week N of M" keeps its info button; the peak-week note stays', async () => {
+  test('"Week N of M" keeps its info button and a segment bar; the peak-week note stays', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
@@ -734,15 +750,17 @@ describe('D231 Train: the order and the cut text', () => {
     expect(findByLabel(tree, /block|what is a block/i).length).toBeGreaterThan(0);
   });
 
-  test('Start next workout and View plan keep their destinations', async () => {
+  test('View full plan and Start workout keep their destinations; Programme options opens the plan menu', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'View plan');
+    pressByLabel(tree, 'View full plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanDetail', { planId: 'p1', isLibrary: false });
+    expect(findByLabel(tree, 'Start workout').length).toBeGreaterThan(0);
+    expect(findByLabel(tree, 'Programme options').length).toBeGreaterThan(0);
   });
 });
 
@@ -753,33 +771,59 @@ function restoreAll() {
   moduleOriginals = [];
 }
 
-// ═══ 2. This week's days and the volume strip (moved from Progress) ════════
-describe('D231 Train: this week\'s days (the plan-week card, moved from Progress)', () => {
-  test('the shared PlanWeekCard draws the count and the seven cells inside the plan card, from the programme position', async () => {
+// ═══ 2. This week's workouts in order, and Volume as one row ════════════════
+describe('D231 Train: this week\'s workouts, in programme order (the sequence)', () => {
+  test('each required workout in order, done and next marked by a mark and by words, from the programme position', async () => {
     useAppStore.setState(USER);
-    applyFixture({ db: planDb() });
+    applyFixture({ db: planDb({ getAllRoutineExerciseCounts: async () => ({ r1: 5, r3: 6 }) }) });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
-    const card = byTestID(tree, 'train-plan-week');
-    expect(card).toHaveLength(1);
-    const group = byTestID(tree, 'plan-week-summary');
-    expect(group).toHaveLength(1);
-    expect(group[0].props.accessibilityLabel).toBe('2 of 4 sessions in week 2 of your plan. Upper B is next.');
+    expect(byTestID(tree, 'train-workout-sequence')).toHaveLength(1);
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(2);
+    expect(byTestID(tree, 'status-mark-next')).toHaveLength(1);
+    expect(byTestID(tree, 'status-mark-todo')).toHaveLength(1);
     const text = flattenText(tree);
-    expect(text).toContain('2 of 4');
-    expect(text).toContain('Upper B is next');
-    // The week's position is said once on the card, not twice.
-    expect(text).not.toContain('in week 2 of your plan');
-    // The seven cells, with their initials.
-    expect(text).toContain('M T W T F S S');
-    // The days sit inside the plan card: after the week line, before Start next workout.
-    expect(text.indexOf('Week 2 of 6')).toBeLessThan(text.indexOf('2 of 4'));
-    expect(text.indexOf('2 of 4')).toBeLessThan(text.indexOf('Start next workout'));
+    ['Upper A', 'Lower A', 'Upper B', 'Lower B'].reduce((from, name) => {
+      const at = text.indexOf(name, from);
+      expect({ name, found: at > -1 }).toEqual({ name, found: true });
+      return at;
+    }, 0);
+    // The state is in words too: amber is never the only carrier.
+    expect(findByLabel(tree, 'Upper A. Done · 5 exercises')).toHaveLength(1);
+    expect(findByLabel(tree, 'Upper B. Next · 6 exercises')).toHaveLength(1);
+    // Flexible and sequence-based: no weekday cells and no fixed days.
+    expect(text).not.toContain('M T W T F S S');
+    expect(findByLabel(tree, /^Trained so far this week/)).toHaveLength(0);
   });
 
-  test('a resolved week reads "Every session done" under the count', async () => {
+  test('a workout opens its own routine', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const nav = makeNav();
+    const { tree } = await mountTrain({ navigation: nav });
+    pressByLabel(tree, 'Upper B. Next');
+    expect(nav.navigate).toHaveBeenCalledWith('RoutineDetail', { routineId: 'r3' });
+  });
+
+  test('a skipped workout is resolved but never reads as done', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb() });
+    withPosition(planPosition({ sessions: [
+      planSession('Upper A', 1, SESSION_STATE.SKIPPED_BY_USER),
+      planSession('Lower A', 2, SESSION_STATE.COMPLETED),
+      planSession('Upper B', 3, SESSION_STATE.OUTSTANDING),
+    ] }));
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(1);
+    expect(findByLabel(tree, 'Upper A. Skipped')).toHaveLength(1);
+  });
+
+  test('a resolved week: every mark done and the button is "Do another session"', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition({ sessions: [
@@ -788,47 +832,38 @@ describe('D231 Train: this week\'s days (the plan-week card, moved from Progress
     ] }));
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    expect(flattenText(tree)).toContain('2 of 2');
-    expect(flattenText(tree)).toContain('Every session done');
+    expect(byTestID(tree, 'status-mark-done')).toHaveLength(2);
+    expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
+    expect(flattenText(tree)).toContain('Do another session');
+    expect(flattenText(tree)).not.toContain('Start workout');
   });
 
-  test('the seven cells light on the day a completed workout started, with or without sets', async () => {
-    useAppStore.setState(USER);
-    applyFixture({
-      db: planDb({
-        getAllWorkouts: () => Promise.resolve([workout('w1', { daysAgoN: 0 })]),
-        getCompletedWorkoutSets: () => Promise.resolve([]),
-      }),
-    });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree, errors } = await mountTrain({});
-    expect(errors).toEqual([]);
-    const today = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(NOW).getDay()];
-    expect(findByLabel(tree, `Trained so far this week: ${today}`).length).toBeGreaterThan(0);
-    expect(findByLabel(tree, 'Not trained yet this week').length).toBe(0);
-  });
-
-  test('with no active plan the count shows as it did on Progress: "N sessions so far this week"', async () => {
+  test('with no active plan: one empty block, and the count only above zero (no "0 sessions")', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
-    expect(flattenText(tree)).toContain('No active plan yet');
-    expect(findByLabel(tree, /^\d+ sessions? so far this week\./)).toHaveLength(1);
+    expect(flattenText(tree)).toContain('Choose your programme');
+    expect(flattenText(tree)).not.toContain('No active plan yet');
+    expect(findByLabel(tree, 'Start with a plan built from your setup')).toHaveLength(1);
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
-    // The standalone card, not the embedded one: it carries its own surface.
-    expect(flattenText(tree)).not.toMatch(/\d+ sessions? this week/);
+    expect(flattenText(tree)).toMatch(/1 session so far this week/);
+    restoreAll();
+    applyFixture({ db: { ...richDb(), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    const empty = await mountTrain({});
+    expect(byTestID(empty.tree, 'train-plan-week')).toHaveLength(0);
+    expect(flattenText(empty.tree)).not.toMatch(/so far this week/);
   });
 
-  test('a position that cannot be read fails to the no-plan reading, never a crash', async () => {
+  test('a position that cannot be read draws no sequence and no false claim, never a crash', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withAdvice(CONTINUE_ADVICE());
     patchModule(programmePosition, 'resolveProgrammePosition', jest.fn(() => Promise.reject(new Error('read failed'))));
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
-    expect(findByLabel(tree, /^\d+ sessions? so far this week\./)).toHaveLength(1);
+    expect(byTestID(tree, 'train-workout-sequence')).toHaveLength(0);
+    expect(flattenText(tree)).toContain('Start workout');
   });
 
   test('the position is read on focus and again on pull-to-refresh', async () => {
@@ -845,17 +880,16 @@ describe('D231 Train: this week\'s days (the plan-week card, moved from Progress
     expect(read.mock.calls.length).toBeGreaterThan(afterFocus);
   });
 
-  test('a failed progress load shows no plan-week card and no strip (a card built from nothing would claim 0 sessions)', async () => {
+  test('a failed progress load shows no count line (a line built from nothing would claim 0 sessions)', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb({ getAllWorkouts: () => Promise.reject(new Error('db down')) }) });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(0);
-    expect(byTestID(tree, 'plan-week-summary')).toHaveLength(0);
-    expect(findByLabel(tree, STRIP_LABEL)).toHaveLength(0);
+    expect(flattenText(tree)).not.toMatch(/so far this week/);
     // The rest of Train is still there.
-    expect(flattenText(tree)).toContain('Start next workout');
+    expect(flattenText(tree)).toContain('Start workout');
   });
 
   test('plans that could not be read (and no plan on screen): the retry speaks and the week items wait', async () => {
@@ -864,135 +898,35 @@ describe('D231 Train: this week\'s days (the plan-week card, moved from Progress
     const { tree } = await mountTrain({});
     expect(flattenText(tree)).toContain('Could not load your plans');
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(0);
-    expect(findByLabel(tree, STRIP_LABEL)).toHaveLength(0);
+    expect(findByLabel(tree, 'Volume. Weekly sets per muscle')).toHaveLength(0);
   });
 });
 
-describe('D231 Train: this week\'s training volume strip (moved from Progress)', () => {
-  test('its own card under the plan card; the line counts logged sets, says so far, and a tap opens the Volume heatmap on "This week"', async () => {
+describe('D231 Train: Volume is one navigation row (the strip and its legend moved to the Volume screen)', () => {
+  test('one row opens the one-week volume view; the strip, its legend and its verdict line are not on Train', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
-    const { tree } = await mountTrain({ navigation: nav });
-    const label = 'This week so far: 2 sets logged across 2 muscles, 2 muscles with too few sets';
-    expect(findByLabel(tree, STRIP_LABEL).map((n) => n.props.accessibilityLabel)).toEqual([label]);
-    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 2 muscles with too few sets');
-    expect(byTestID(tree, 'train-volume-strip')).toHaveLength(1);
-    const text = plainText(tree);
-    expect(text.indexOf('View plan')).toBeLessThan(text.indexOf('This week so far'));
-    pressByLabel(tree, label);
+    const { tree, errors } = await mountTrain({ navigation: nav });
+    expect(errors).toEqual([]);
+    pressByLabel(tree, 'Volume. Weekly sets per muscle');
     expect(nav.navigate).toHaveBeenCalledWith('VolumeHeatmap', { windowWeeks: 1 });
-  });
-
-  test('a compound set with a secondary muscle counts once (VH-16)', async () => {
-    useAppStore.setState(USER);
-    applyFixture({
-      db: planDb({
-        getAllWorkouts: threeWorkouts,
-        getCompletedWorkoutSets: () => Promise.resolve([
-          completedSet({ id: 'p1', workoutId: 'w3', exerciseId: 'ep', weight: 60, reps: 8, daysAgoN: 0 }),
-          completedSet({ id: 'p2', workoutId: 'w3', exerciseId: 'ep', weight: 60, reps: 8, daysAgoN: 0 }),
-        ]),
-        getAllExercises: () => Promise.resolve([
-          { id: 'ep', name: 'Incline press', primaryMuscle: 'chest', secondaryMuscles: ['triceps', 'front_delts'], type: 'weight_reps', exerciseType: 'weight_reps' },
-        ]),
-      }),
-    });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
-    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 3 muscles');
-    expect(plainText(tree)).not.toContain('4 sets logged');
-  });
-
-  test('the under count is the plan-trained one: a muscle the plan programmes with no sets yet counts', async () => {
-    useAppStore.setState(USER);
-    applyFixture({ db: planDb() });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    patchModule(effectiveLandmarks, 'getPlanLandmarks', jest.fn(() => Promise.resolve({
-      table: {}, source: { quads: 'plan', chest: 'plan', hamstrings: 'profile' },
-    })));
-    const { tree } = await mountTrain({});
-    // chest (trained, programmed) + hamstrings (trained, not programmed) + quads (programmed, no sets) = 3.
-    expect(plainText(tree)).toContain('This week so far: 2 sets logged across 2 muscles · 3 muscles with too few sets');
-  });
-
-  test('every colour on the strip is named in the shared LegendRow, and the bar draws only those colours', async () => {
-    useAppStore.setState(USER);
-    applyFixture({ db: planDb() });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
     const text = plainText(tree);
-    ['Low', 'Steady', 'Growing', 'Very high'].forEach((w) => expect(text).toContain(w));
-    expect(text).not.toMatch(/Enough sets|Too much|Under the range|Inside the range/);
-    const c = resolveTheme({}).colors;
-    const fills = swatchFills(tree);
-    expect(fills).toEqual([c.textMuted, c.volumeMinimum, c.success, c.volumeBeyond]);
-    const bar = hostNodes(tree, (n) => n.props.testID === 'volume-strip-bar')[0];
-    const segmentColours = bar.children.map((child) => StyleSheet.flatten(child.props.style).backgroundColor);
-    expect(segmentColours.length).toBe(2);
-    for (const colour of segmentColours) expect(fills).toContain(colour);
-  });
-
-  test('nothing logged this week: the line says so, no bar, no legend', async () => {
-    useAppStore.setState(USER);
-    applyFixture({
-      db: planDb({
-        getAllWorkouts: threeWorkouts,
-        getCompletedWorkoutSets: () => Promise.resolve([
-          completedSet({ id: 'o1', workoutId: 'w1', exerciseId: 'e1', weight: 80, reps: 5, daysAgoN: 25 }),
-        ]),
-      }),
-    });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
-    expect(plainText(tree)).toContain('This week so far: no sets logged');
-    expect(byTestID(tree, 'volume-strip-bar')).toHaveLength(0);
-    expect(swatchFills(tree)).toEqual([]);
-  });
-
-  test('no sets ever: no strip at all, the plan-week card still draws', async () => {
-    useAppStore.setState(USER);
-    applyFixture({ db: planDb({ getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [] }) });
-    withPosition(planPosition());
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
     expect(findByLabel(tree, STRIP_LABEL)).toHaveLength(0);
     expect(byTestID(tree, 'train-volume-strip')).toHaveLength(0);
-    expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
+    expect(byTestID(tree, 'volume-strip-bar')).toHaveLength(0);
+    expect(swatchFills(tree)).toEqual([]);
+    expect(text).not.toMatch(/\b(Low|Steady|Growing|Very high)\b/);
+    expect(text).not.toMatch(/muscles? with too few sets|This week so far/);
   });
 
-  test('the planned recovery week (the position\'s GATED state): the sentence, no under count, one neutral legend entry', async () => {
+  test('with no plan and nothing logged there is no Volume row', async () => {
     useAppStore.setState(USER);
-    applyFixture({ db: planDb() });
-    withPosition(planPosition({ recoveryState: { state: RECOVERY_STATE.PLANNED_BLOCK_RECOVERY } }));
-    withAdvice(CONTINUE_ADVICE());
+    applyFixture({ db: { ...richDb(), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
-    const text = plainText(tree);
-    expect(text).toContain('Recovery week: sets are planned lower this week');
-    expect(text).toContain('This week so far: 2 sets logged across 2 muscles');
-    expect(text).not.toMatch(/· \d+ muscles with too few sets/);
-    expect(text).toContain('Trained');
-    expect(text).not.toContain('Below maintenance');
-    expect(swatchFills(tree)).toEqual([resolveTheme({}).colors.surface3]);
-  });
-
-  test('the calendar flag never names the week while a position is readable (an adaptive adjustment is never a recovery week)', async () => {
-    useAppStore.setState(USER);
-    applyFixture({
-      db: planDb({ getCurrentMesocycleWeek: () => Promise.resolve({ id: 'mw1', weekIndex: 6, plannedWeeks: 6, isDeload: true }) }),
-    });
-    withPosition(planPosition({ recoveryState: { state: RECOVERY_STATE.ADAPTIVE_RECOVERY_ADJUSTMENT } }));
-    withAdvice(CONTINUE_ADVICE());
-    const { tree } = await mountTrain({});
-    const text = plainText(tree);
-    expect(text).not.toContain('Recovery week:');
-    expect(text).toMatch(/· \d+ muscles with too few sets/);
+    expect(findByLabel(tree, 'Volume. Weekly sets per muscle')).toHaveLength(0);
   });
 });
 
@@ -1019,17 +953,13 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
     expect(flattenText(tree)).toContain('Recent sessions');
-    const labels = findByLabel(tree, /^View summary for /).map((n) => n.props.accessibilityLabel);
-    expect(labels).toEqual([
-      'View summary for Upper A',
-      'View summary for Chest & Triceps',
-      'View summary for Session',
-    ]);
+    const names = findByLabel(tree, (l) => /· \d+ min/.test(l)).map((n) => n.props.accessibilityLabel.split('. ')[0]);
+    expect(names).toEqual(['Upper A', 'Chest & Triceps', 'Session']);
     pressByLabel(tree, 'See all sessions');
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutHistory');
   });
 
-  test('the chip prints "Hard" with "4 of 5" spoken, never "/10"', async () => {
+  test('the compact row carries date, minutes and sets and no effort chip (the summary carries the rating)', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: sessionsDb([
@@ -1042,27 +972,23 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
-    expect(text).toContain('Hard');
-    expect(text).toContain('Easy');
-    expect(text).not.toMatch(/\/10/);
-    expect(findByLabel(tree, 'View summary for Upper A, difficulty Hard, 4 of 5')).toHaveLength(1);
-    expect(findByLabel(tree, 'View summary for Lower A, difficulty Easy, 2 of 5')).toHaveLength(1);
-    expect(findByLabel(tree, 'View summary for Upper B')).toHaveLength(1);
-    expect(byTestID(tree, 'session-difficulty-chip')).toHaveLength(2);
+    expect(text).not.toMatch(/\bHard\b|\bEasy\b|\/10/);
+    expect(byTestID(tree, 'session-difficulty-chip')).toHaveLength(0);
+    expect(findByLabel(tree, /^Upper A\. .* · 45 min · 2 sets$/)).toHaveLength(1);
   });
 
-  // Flag on: the figure and its unit are joined by U+00A0 ("45\u00a0min").
-  test('a recent session reads "Tue 16 Sep · 45 min", with the unit in words and a middle dot', async () => {
+  test('a recent session reads "Tue 16 Sep · 45 min · 2 sets", the unit in words and a middle dot', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
-    const joined = (n) => [].concat(n.props.children).flat(Infinity).filter((c) => typeof c === 'string').join('');
-    const metas = tree.root.findAll((n) => n.type === 'Text' && /· 45\u00a0min$/.test(joined(n)));
+    // The shared Text joins a figure to its unit with U+00A0 ("45\u00a0min"); the words and figures are what is pinned.
+    const joined = (n) => [].concat(n.props.children).flat(Infinity).filter((c) => typeof c === 'string').join('').replace(/\u00a0/g, ' ');
+    const metas = tree.root.findAll((n) => n.type === 'Text' && /· 45 min/.test(joined(n)));
     expect(metas.length).toBeGreaterThan(0);
-    for (const m of metas) expect(joined(m)).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 45\u00a0min$/);
+    for (const m of metas) expect(joined(m)).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 45 min · \d+ sets?$/);
   });
 
   test('a card opens WorkoutSummary with tonnage that excludes a distance exercise\'s metres (S6-2)', async () => {
@@ -1085,7 +1011,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const nav = makeNav();
     const { tree, errors } = await mountTrain({ navigation: nav });
     expect(errors).toEqual([]);
-    pressByLabel(tree, 'View summary for Session w1');
+    pressByLabelMatch(tree, /^Session w1\. /);
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ tonnage: 1000 }));
   });
 
@@ -1127,7 +1053,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const nav = makeNav();
     const { tree, errors } = await mountTrain({ navigation: nav });
     expect(errors).toEqual([]);
-    pressByLabel(tree, 'View summary for Session w1');
+    pressByLabelMatch(tree, /^Session w1\. /);
     const expected = sessionSummaryParams(w1, dbOrder, lookup);
     expect(expected.exerciseCount).toBe(5);
     expect(expected.exerciseNames).toEqual(['Exercise', 'Landmine Press', 'Machine Lateral Raise', 'Cable Crunch Pro']);
@@ -1161,39 +1087,34 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     });
   }
 
-  test('only the newest card carries Repeat', async () => {
+  test('only the newest row carries Repeat, a subdued text action', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: repeatDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    expect(findByLabel(tree, 'Repeat last session').filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
-    const holders = byTestID(tree, 'recent-session-newest');
-    expect(holders).toHaveLength(1);
-    // The Repeat control sits inside the newest card, which is the first in the list.
-    const inside = holders[0].findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Repeat last session');
-    expect(inside.length).toBeGreaterThan(0);
-    const labels = findByLabel(tree, /^View summary for /).map((n) => n.props.accessibilityLabel);
-    expect(labels[0]).toBe('View summary for Upper A');
-    expect(flattenText(tree)).toContain('Repeat');
+    expect(findByLabel(tree, /^Repeat /).filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
+    expect(findByLabel(tree, 'Repeat Upper A').filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
+    const names = findByLabel(tree, (l) => /· \d+ min/.test(l)).map((n) => n.props.accessibilityLabel.split('. ')[0]);
+    expect(names[0]).toBe('Upper A');
     expect((flattenText(tree).match(/Repeat/g) || []).length).toBe(1);
   });
 
-  test('Repeat is a sibling of the card\'s tap, never nested inside it, and the target is at least 48 dp tall', async () => {
+  test('Repeat is a sibling of the row\'s tap, never nested inside it, and the target is at least 48 dp tall', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: repeatDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    const summary = findByLabel(tree, 'View summary for Upper A').find((n) => typeof n.props.onPress === 'function');
+    const summary = findByLabel(tree, /^Upper A\. /).find((n) => typeof n.props.onPress === 'function');
     expect(summary).toBeTruthy();
-    expect(summary.findAll((n) => n.props?.accessibilityLabel === 'Repeat last session')).toHaveLength(0);
+    expect(summary.findAll((n) => n.props?.accessibilityLabel === 'Repeat Upper A')).toHaveLength(0);
     const { touchTarget } = require('../../styles/layout');
-    const repeat = findByLabel(tree, 'Repeat last session').find((n) => typeof n.props.onPress === 'function');
-    // A size="sm" button's drawn box is under the minimum, so the shortfall is on its hit slop.
+    const repeat = findByLabel(tree, 'Repeat Upper A').find((n) => typeof n.props.onPress === 'function');
+    // The text action is 20 dp drawn; the rest of the 48 dp is its hit slop.
     const slop = repeat.props.hitSlop;
     const extra = typeof slop === 'number' ? slop * 2 : ((slop?.top ?? 0) + (slop?.bottom ?? 0));
-    expect(33 + extra).toBeGreaterThanOrEqual(touchTarget.minimum);
+    expect(20 + extra).toBeGreaterThanOrEqual(touchTarget.minimum);
   });
 
   test('Repeat asks the same readiness question as Today\'s Start workout; Skip then starts the routine\'s full exercises', async () => {
@@ -1206,7 +1127,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     const { tree, errors } = await mountTrain({ navigation: nav });
     expect(errors).toEqual([]);
     expect(flattenText(tree)).not.toContain('How are you feeling today?');
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Upper A');
     const text = flattenText(tree);
     expect(text).toContain('How are you feeling today?');
     expect(text).toContain('Readiness (optional)');
@@ -1237,7 +1158,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Upper A');
     expect(flattenText(tree)).not.toContain('How are you feeling today?');
     expect(createWorkout).toHaveBeenCalledWith('u1', 'r-upper', expect.objectContaining({
       intent: null, soreness24hBefore: null, sleepQuality: null, energyScore: null,
@@ -1253,7 +1174,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Upper A');
     await pressAsync(tree, 'Sleep last night: Poor');
     await pressAsync(tree, 'Sharp. Energised and ready. Starts the workout.');
     expect(createWorkout).toHaveBeenCalledWith('u1', 'r-upper', expect.objectContaining({
@@ -1278,7 +1199,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Session w9');
     expect(mockToastShow).toHaveBeenCalledWith(
       'One exercise from that session is not on this device, so it was left out.',
       expect.objectContaining({ variant: 'info' }),
@@ -1293,7 +1214,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Upper A');
     expect(mockToastShow).toHaveBeenCalledWith('Could not load your last session. Please try again.', expect.objectContaining({ variant: 'error' }));
     expect(flattenText(tree)).not.toContain('How are you feeling today?');
     expect(mockStartWorkout).not.toHaveBeenCalled();
@@ -1305,7 +1226,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    await pressAsync(tree, 'Repeat last session');
+    await pressAsync(tree, 'Repeat Upper A');
     const SessionIntentSheet = require('../../components/SessionIntentSheet').default;
     const sheet = tree.root.findByType(SessionIntentSheet);
     await TestRenderer.act(async () => { sheet.props.onClose(); });
@@ -1335,9 +1256,10 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Adjust training plan. Change days, equipment or focus areas');
+    pressByLabel(tree, 'Adjust training plan. Schedule, equipment and focus');
     expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
-    const hyt = findByLabel(tree, /^Injuries & limitations\. /).filter((n) => typeof n.props.onPress === 'function');
+    // The generic offer line is not drawn when nothing is set (the row is self-explanatory); a live summary is.
+    const hyt = findByLabel(tree, /^Injuries & limitations$/).filter((n) => typeof n.props.onPress === 'function');
     expect(hyt).toHaveLength(1);
     TestRenderer.act(() => { hyt[0].props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
@@ -1381,7 +1303,7 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     expect(line[0].props.onPress).toBeUndefined();
     const text = flattenText(tree);
     expect(text.indexOf('Injuries & limitations')).toBeLessThan(text.indexOf(WORKS_AROUND));
-    expect(text.indexOf(WORKS_AROUND)).toBeLessThan(text.indexOf('Plans Pick from the plan library'));
+    expect(text.indexOf(WORKS_AROUND)).toBeGreaterThan(text.indexOf('Manage programme'));
   });
 
   test('the works-around line names nothing when the rule has no nameable subject', async () => {
@@ -1488,34 +1410,40 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
 });
 
 // ═══ 5. Plans ═════════════════════════════════════════════════════════════
-describe('D231 Train: Plans', () => {
-  test('the library, Create your own and Past blocks are one group, each with one short sub line and its destination', async () => {
+describe('D231 Train: Manage programme (the approved list: one entry per destination, a name of its own each)', () => {
+  test('Plan library, Create your own and Training blocks keep their destinations, each with one short line', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Pick from the plan library. Choose a ready-made plan');
+    pressByLabel(tree, 'Plan library. Ready-made plans to start');
     expect(nav.navigate).toHaveBeenLastCalledWith('PlanLibrary');
-    pressByLabel(tree, 'Create your own. Choose every exercise yourself');
+    pressByLabel(tree, 'Create your own. Build a plan from scratch');
     expect(nav.navigate).toHaveBeenLastCalledWith('ManualBuilder');
-    pressByLabel(tree, 'Past blocks. Completed blocks and long-term progress');
+    pressByLabel(tree, 'Training blocks. This block and past blocks');
     expect(nav.navigate).toHaveBeenLastCalledWith('MesocycleBuilder');
+    // F-152: the row carries the name of the screen it opens, and the old name is gone.
+    expect(findByLabel(tree, /^Past blocks/)).toHaveLength(0);
   });
 
-  test('with no active plan the library row waits for a plan (the empty state offers Browse plans)', async () => {
+  test('with no active plan: the library is still a door (F-155), no Adjust training plan, and no second library door', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
-    const { tree } = await mountTrain({});
+    const nav = makeNav();
+    const { tree } = await mountTrain({ navigation: nav });
     const text = flattenText(tree);
-    expect(text).not.toContain('Pick from the plan library');
+    expect(text).toContain('Plan library');
     expect(text).toContain('Create your own');
-    expect(text).toContain('Past blocks');
-    expect(text).toContain('Browse plans');
+    expect(text).toContain('Training blocks');
+    expect(text).not.toContain('Browse plans');
+    expect(text).not.toContain('Adjust training plan');
+    pressByLabel(tree, 'Plan library');
+    expect(nav.navigate).toHaveBeenLastCalledWith('PlanLibrary');
   });
 
-  test('Previous plans and Archived plans stay collapsed with their counts, below the group', async () => {
+  test('Previous plans and Archived plans are rows with their counts; their lists open in place and stay collapsed until asked', async () => {
     useAppStore.setState(USER);
     const other = { id: 'p2', name: 'Push Pull Legs', isActive: 0, tags: [] };
     const old = { id: 'p3', name: 'Old plan', isActive: 0, tags: [] };
@@ -1529,18 +1457,33 @@ describe('D231 Train: Plans', () => {
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
-    expect(text).toMatch(/Previous plans ·\s+1/);
-    expect(text).toMatch(/Archived plans ·\s+1/);
-    expect(findByLabel(tree, 'Previous plans, 1')).toHaveLength(1);
-    expect(findByLabel(tree, 'Archived plans, 1')).toHaveLength(1);
-    expect(text.indexOf('Past blocks')).toBeLessThan(text.search(/Previous plans ·/));
-    expect(text.search(/Previous plans ·/)).toBeLessThan(text.search(/Archived plans ·/));
+    expect(findByLabel(tree, 'Previous plans. 1 plan you have used before')).toHaveLength(1);
+    expect(findByLabel(tree, 'Archived plans. 1 plan you have put away')).toHaveLength(1);
+    expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Previous plans'));
+    expect(text.indexOf('Previous plans')).toBeLessThan(text.indexOf('Archived plans'));
     // Collapsed: their rows are not listed.
     expect(text).not.toContain('Push Pull Legs');
     expect(text).not.toContain('Old plan');
+    pressByLabel(tree, 'Previous plans. 1 plan you have used before');
+    expect(flattenText(tree)).toContain('Push Pull Legs');
+    expect(findByLabel(tree, 'Set Push Pull Legs as active plan')).toHaveLength(1);
+    pressByLabel(tree, 'Archived plans. 1 plan you have put away');
+    expect(flattenText(tree)).toContain('Old plan');
+    // An archived plan never carries an inline Set active.
+    expect(findByLabel(tree, 'Set Old plan as active plan')).toHaveLength(0);
   });
 
-  test('Saved workouts are unchanged', async () => {
+  test('no previous or archived plans: no row for either (no empty shell)', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    expect(flattenText(tree)).not.toContain('Previous plans');
+    expect(flattenText(tree)).not.toContain('Archived plans');
+  });
+
+  test('Saved workouts: the row opens its options (Start, Edit, Delete), a subdued Start is on the row', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: planDb({
@@ -1553,9 +1496,10 @@ describe('D231 Train: Plans', () => {
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
     expect(text).toContain('Saved workouts');
-    expect(text).toContain('Saved workouts you can start directly.');
+    expect(text).not.toContain('Saved workouts you can start directly.');
     expect(text).toContain('My pull day');
     expect(text).toMatch(/6\s+exercises/);
     expect(findByLabel(tree, 'Start My pull day')).toHaveLength(1);
+    expect(findByLabel(tree, 'My pull day. 6 exercises')).toHaveLength(1);
   });
 });

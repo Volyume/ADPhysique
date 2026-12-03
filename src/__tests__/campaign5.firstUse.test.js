@@ -369,7 +369,12 @@ describe('PLAN: activating a plan says what it does, once, on every path (C5-P10
       'screens/PlansScreen.js',
       'screens/ManualBuilderScreen.js',
     ]) {
-      expect(read(f)).toContain('BLOCK_START_SENTENCE');
+      // RE-POINTED (LOC-864, piece 7): Train's first plan is previewed before it is built (PlanPreviewSheet explains
+      // the block), and its set-active path names the block with blockStartSentenceFor; the empty state no longer
+      // repeats the sentence beside a self-explanatory action.
+      // The library and the plan preview add through the one hook, which states it (F-147, F-148).
+      const file = (f === 'screens/PlanLibraryScreen.js' || f === 'screens/PlanDetailScreen.js') ? 'hooks/useAddLibraryPlan.js' : f;
+      expect(read(file)).toMatch(f === 'screens/PlansScreen.js' ? /blockStartSentenceFor/ : /BLOCK_START_SENTENCE/);
     }
   });
 
@@ -377,7 +382,8 @@ describe('PLAN: activating a plan says what it does, once, on every path (C5-P10
     // C5-P10-05: the two library paths ended in a bare goBack(), visually
     // identical to "Save for later"; a user who saw no change activated a
     // second plan and silently replaced the block created seconds earlier.
-    for (const f of ['screens/PlanLibraryScreen.js', 'screens/PlanDetailScreen.js', 'screens/PlansScreen.js']) {
+    // RE-POINTED (LOC-864): the two library paths are one, in the add hook.
+    for (const f of ['hooks/useAddLibraryPlan.js', 'screens/PlansScreen.js']) {
       expect(read(f)).toMatch(/is now your active plan`, \{ variant: 'success' \}/);
     }
   });
@@ -394,7 +400,8 @@ describe('PLAN: activating a plan says what it does, once, on every path (C5-P10
       // activates a plan; Adjust training plan owns every rebuild.
       'screens/PlanUpdateScreen.js',
     ]) {
-      expect(read(f)).toContain('confirmPlanSwitchMidBlock');
+      // RE-POINTED (LOC-864): the library and the plan preview are one path, in the add hook.
+      expect(read(f === 'screens/PlanLibraryScreen.js' || f === 'screens/PlanDetailScreen.js' ? 'hooks/useAddLibraryPlan.js' : f)).toContain('confirmPlanSwitchMidBlock');
     }
   });
 
@@ -461,7 +468,9 @@ describe('PLAN: the library answers what it is asking of you (C5-P10-02/03/04/09
     // generateAndSavePlan; the actual generation call lives in the shared
     // startWithPlan.js module the handler calls through to.
     expect(empty).toContain('onAction={handleStartWithPlanPress}');
-    expect(empty).toContain('Browse plans');
+    // RE-POINTED (LOC-864, F-155): the library is the Plan library row below the empty block, in both states.
+    expect(empty).toContain('Start with a plan');
+    expect(block).toContain('label="Plan library"');
     expect(stripComments(block)).not.toContain('No active plan · Start with a plan, browse the library');
     expect(read('lib/startWithPlan.js')).toContain('generateAndSavePlan');
   });
@@ -692,7 +701,10 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     expect(src).toMatch(/\{finished && \(\s*\n\s*<Button\s*\n\s*title="View block summary"/);
     // And at the decision itself, where the summary is what informs it.
     const plans = read('screens/PlansScreen.js');
-    expect(plans).toMatch(/blockAdvice\.action === 'post_recovery' && activeBlockId/);
+    // RE-POINTED (LOC-864, piece 7): the decision is the compact BlockDecisionPanel, which draws the link when
+    // it is handed `canShowSummary` (a block id) on a post-recovery decision.
+    expect(plans).toMatch(/canShowSummary=\{!!activeBlockId\}/);
+    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/postRecovery && canShowSummary/);
     expect(plans).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'BlockReflection', \{ mesocycleId: activeBlockId \}\)/);
   });
 
@@ -922,8 +934,11 @@ describe('BLOCK DECISION: both options, advice that cannot gate, entitlement fro
     expect(stripComments(plans)).not.toMatch(/recommendation === 'adjust'/);
     // And with both options on the card, the forward claims say which
     // option applies them.
-    expect(plans).toContain('These apply if you continue with adjustments.');
-    expect(plans).toContain('What this block showed');
+    // RE-POINTED (LOC-864, piece 7): the ledger story and its framing live in the "See why" sheet of the
+    // BlockDecisionPanel; the words are unchanged.
+    const panel = read('components/train/BlockDecisionPanel.js');
+    expect(panel).toContain('These apply if you continue with adjustments.');
+    expect(panel).toContain('What this block showed');
   });
 
   test('PRO: the adjust path consumes the ledger; the repeat path stays a true repeat', () => {
@@ -994,7 +1009,8 @@ describe('BLOCK DECISION: both options, advice that cannot gate, entitlement fro
     // FOUNDER DECISION (fully free, no tier split): every option press goes
     // straight to the confirming handler now -- the locked/ProUpgrade branch
     // of the ternary is retired, nothing activates a block directly.
-    expect(plans).toMatch(/onPress=\{\(\) => handleRestartPlan\(opt\.intent\)\}/);
+    expect(plans).toMatch(/onChoose=\{\(intent\) => handleRestartPlan\(intent\)\}/);
+    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/onPress=\{\(\) => onChoose\(opt\.intent\)\}/);
   });
 });
 
@@ -1190,7 +1206,7 @@ describe('PRO: setup hands over live features only, and no removed one (D96)', (
     // is the one surviving hand-off surface and carries the same sentence.
     expect(read('screens/ProSetupCompleteScreen.js')).toContain('BLOCK_START_SENTENCE');
     expect(read('screens/HomeScreen.js')).toContain('BLOCK_START_SENTENCE');
-    expect(read('screens/PlansScreen.js')).toContain('BLOCK_START_SENTENCE');
+    expect(read('screens/PlansScreen.js')).toContain('blockStartSentenceFor');
   });
 
   test('every hand-off destination is a registered, live route', () => {
@@ -2078,7 +2094,7 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
     // A fully unjudged ledger stops the framing line describing the two
     // options as producing different targets.
     expect(plans).toMatch(/allUnjudged:\s*allRows\.length > 0/);
-    expect(plans).toMatch(/both options start the next block from the same targets/);
+    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/both options start the next block from the same targets/);
   });
 
   // RA-1 and RA-9 removed (D137, fully free product): both pinned
@@ -2127,7 +2143,7 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
   // are gone from ProSetupCompleteScreen.js.
 
   test('RA-6: the block decision glosses the term the whole choice rests on', () => {
-    const src = read('screens/PlansScreen.js');
+    const src = read('components/train/BlockDecisionPanel.js');
     const i = src.indexOf('Both options are open.');
     expect(i).toBeGreaterThan(-1);
     expect(src.slice(i, i + 300)).toMatch(/InfoTooltip text=\{GLOSSARY\.volume\}/);
@@ -2175,7 +2191,7 @@ describe('REVIEW B: the interruption and state findings stay fixed (RB-1..RB-12,
     const setActiveTry = setActive.indexOf('try {');
     expect(setActive.slice(0, setActiveTry)).toMatch(/if \(restartingRef\.current\) return;/);
     expect(read('screens/ManualBuilderScreen.js')).toMatch(/if \(activatingRef\.current\) return;/);
-    expect(read('screens/PlanLibraryScreen.js')).toMatch(/if \(addingRef\.current\) return;/);
+    expect(read('hooks/useAddLibraryPlan.js')).toMatch(/if \(!pending \|\| addingRef\.current\) return;/);
     // And the data layer closes the two-active-blocks interleave for all.
     const db = read('lib/database.js');
     const act = db.slice(db.indexOf('export async function activatePlanWithBlock'));
@@ -2196,8 +2212,9 @@ describe('REVIEW B: the interruption and state findings stay fixed (RB-1..RB-12,
   });
 
   test('RB-5: the library activation path cannot fail silently', () => {
-    const lib = read('screens/PlanLibraryScreen.js');
-    const start = lib.slice(lib.indexOf("text: 'Add and start this plan'"));
+    // RE-POINTED (LOC-864): the add path is the hook's addAndStart, one for the library and the preview.
+    const lib = read('hooks/useAddLibraryPlan.js');
+    const start = lib.slice(lib.indexOf('async function addAndStart()'));
     const tryAt = start.indexOf('try {');
     const activateAt = start.indexOf('await activatePlanWithBlock(');
     const catchAt = start.indexOf('} catch');

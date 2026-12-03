@@ -26,12 +26,20 @@ function styleBlock(src, key) {
 }
 
 describe('every tab root leaves the same gap under ScreenHeader', () => {
-  test.each(['HomeScreen.js', 'PlansScreen.js', 'YouScreen.js'])(
+  test.each(['HomeScreen.js', 'YouScreen.js'])(
     '%s spaces its content with spacing.lg',
     (f) => {
       expect(read(f)).toMatch(/^ {2}content: \{ padding: spacing\.lg, gap: spacing\.lg,/m);
     },
   );
+
+  // LOC-864 (piece 7): Train takes its side padding from the page token (usePageSide: 24, or 16 at 360 and under),
+  // so its content style carries no side padding of its own; the gap under the header is the same spacing.lg.
+  test('PlansScreen.js spaces its content with spacing.lg and takes its sides from the page token', () => {
+    const src = read('PlansScreen.js');
+    expect(src).toMatch(/^ {2}content: \{ paddingTop: spacing\.lg, gap: spacing\.lg,/m);
+    expect(src).toMatch(/paddingHorizontal: pageSide/);
+  });
 
   test('Nutrition gives its first block the same spacing.lg under the header', () => {
     const src = read('DiaryScreen.js');

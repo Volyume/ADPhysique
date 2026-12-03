@@ -37,84 +37,79 @@ function idx(needle, from = 0) {
   return i;
 }
 
-describe('Campaign 25 / D231: section order (hero -> strip -> block card -> Recent sessions -> Your setup -> Plans -> Previous plans -> Archived)', () => {
-  test('the hero (Active Plan) renders before the volume strip and the block-advice card', () => {
-    const heroIdx = idx('{/* Active Plan. Campaign 25');
-    const stripIdx = idx('<Card testID="train-volume-strip">');
-    const blockCardIdx = idx('{/* Block advisor card */}');
-    expect(heroIdx).toBeLessThan(stripIdx);
-    expect(stripIdx).toBeLessThan(blockCardIdx);
+// RE-POINTED (LOC-864, piece 7): the Train tab is the approved open programme overview, so these source pins now
+// name the new sections (the owner's brief, section 3). The rules they hold are the same: the programme first, the
+// coach's decision next, a plan is never hidden, the previous-row Set active reaches handleSetActive, archived
+// rows never carry it inline, and no hero-weight per-plan card exists. The mounted order is pinned in
+// PlansScreen.d231Train.test.js.
+describe('LOC-864: section order (programme -> block decision -> Volume -> Recent sessions -> Saved workouts -> Manage programme)', () => {
+  test('the programme overview renders before the block decision, which renders before Volume', () => {
+    const heroIdx = idx('<ProgrammeOptionsRow');
+    const blockIdx = idx('<BlockDecisionPanel');
+    const volumeIdx = idx('label="Volume"');
+    expect(heroIdx).toBeLessThan(blockIdx);
+    expect(blockIdx).toBeLessThan(volumeIdx);
   });
 
-  test('the block-advice card renders before Recent sessions, Your setup and Plans', () => {
-    const blockCardIdx = idx('{/* Block advisor card */}');
-    const recentIdx = idx('<SectionLabel>Recent sessions</SectionLabel>');
-    const setupIdx = idx('<SectionLabel>Your setup</SectionLabel>');
-    const plansIdx = idx('<SectionLabel>Plans</SectionLabel>');
-    expect(blockCardIdx).toBeLessThan(recentIdx);
-    expect(recentIdx).toBeLessThan(setupIdx);
-    expect(setupIdx).toBeLessThan(plansIdx);
+  test('Volume, Recent sessions, Saved workouts and Manage programme follow in that order', () => {
+    const volumeIdx = idx('label="Volume"');
+    const recentIdx = idx('title="Recent sessions"');
+    const savedIdx = idx('title="Saved workouts"');
+    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Plans'}");
+    expect(volumeIdx).toBeLessThan(recentIdx);
+    expect(recentIdx).toBeLessThan(savedIdx);
+    expect(savedIdx).toBeLessThan(manageIdx);
   });
 
-  test('Plans (library, Create your own, Past blocks) renders before "Previous plans"', () => {
-    const plansIdx = idx('<SectionLabel>Plans</SectionLabel>');
-    const pastBlocksIdx = idx('label="Past blocks"', plansIdx);
-    const previousIdx = idx('{/* Previous plans. Campaign 25');
-    expect(pastBlocksIdx).toBeGreaterThan(plansIdx);
-    expect(previousIdx).toBeGreaterThan(pastBlocksIdx);
-  });
-
-  test('"Previous plans" renders before "Archived plans"', () => {
-    const previousIdx = idx('{/* Previous plans. Campaign 25');
-    const archivedIdx = idx('{/* Archived Plans. Campaign 25');
+  test('Training blocks, the library and Create your own precede Previous plans, which precede Archived plans', () => {
+    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Plans'}");
+    const blocksIdx = idx('label="Training blocks"', manageIdx);
+    const libraryIdx = idx('label="Plan library"', manageIdx);
+    const previousIdx = idx('label="Previous plans"', manageIdx);
+    const archivedIdx = idx('label="Archived plans"', manageIdx);
+    expect(blocksIdx).toBeLessThan(previousIdx);
+    expect(libraryIdx).toBeLessThan(previousIdx);
     expect(previousIdx).toBeLessThan(archivedIdx);
   });
 
-  test('the "Plan tools" label and the Training blocks / Avoided movements / Training style rows are retired', () => {
+  test('the old plan-tools labels, the Past blocks name and the second library door are retired', () => {
     expect(source).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
-    expect(source).not.toContain('accessibilityLabel="Training blocks"');
-    expect(source).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);
-    expect(source).toContain('label="Past blocks"');
-    expect(source).toContain('sub="Completed blocks and long-term progress"');
+    expect(source).not.toContain('label="Past blocks"');
+    expect(source).not.toContain('Pick from the plan library');
+    expect(source).not.toContain('secondaryLabel="Browse plans"');
+    // F-152: the row is named for the screen it opens.
+    expect(source).toContain('label="Training blocks"');
   });
 });
 
-describe('Campaign 25: "Previous plans" collapsed section', () => {
+describe('LOC-864: Previous plans and Archived plans are rows that open their list in place', () => {
   test('previousExpanded state exists, defaults false, mirrors archivedExpanded', () => {
     expect(source).toMatch(/const \[archivedExpanded, setArchivedExpanded\] = useState\(false\);/);
     expect(source).toMatch(/const \[previousExpanded, setPreviousExpanded\] = useState\(false\);/);
   });
 
-  test('the section is gated on myPlans.length > 0 -- a brand-new user with zero previous plans renders no empty shell', () => {
-    const sectionIdx = idx('{/* Previous plans. Campaign 25');
-    const gateIdx = idx('{myPlans.length > 0 && (', sectionIdx);
-    // The gate must be the very next conditional after the section's own
-    // explanatory comment -- nothing unconditional renders ahead of it.
-    expect(gateIdx - sectionIdx).toBeLessThan(600);
+  test('each row is gated on its own count -- a brand-new user with no previous plans renders no empty shell', () => {
+    expect(source).toContain('const hasPrevious = myPlans.length > 0;');
+    expect(source).toContain('{hasPrevious ? (');
+    expect(source).toContain('const hasArchived = archivedPlans.length > 0;');
+    expect(source).toContain('{hasArchived ? (');
   });
 
-  test('the header reads "Previous plans · N" where N = myPlans.length, toggled by previousExpanded, on the archivedHeader style pair', () => {
-    const sectionIdx = idx('{/* Previous plans. Campaign 25');
-    const headerBlock = source.slice(sectionIdx, sectionIdx + 1400);
-    expect(headerBlock).toMatch(/style=\{styles\.archivedHeader\}/);
-    expect(headerBlock).toMatch(/onPress=\{\(\) => setPreviousExpanded\(v => !v\)\}/);
-    expect(headerBlock).toMatch(/accessibilityState=\{\{ expanded: previousExpanded \}\}/);
-    expect(headerBlock).toMatch(/accessibilityLabel=\{`Previous plans, \$\{myPlans\.length\}`\}/);
-    expect(headerBlock).toMatch(/style=\{\[styles\.archivedHeaderText, live\.archivedHeaderText\]\}/);
-    expect(headerBlock).toContain('Previous plans · {myPlans.length}');
+  test('the row says its count, toggles previousExpanded and carries the expanded state', () => {
+    const at = idx('label="Previous plans"');
+    const row = source.slice(at, at + 400);
+    expect(row).toContain('onPress={() => setPreviousExpanded((v) => !v)}');
+    expect(row).toContain('expanded={previousExpanded}');
+    expect(row).toMatch(/\$\{planCountText\(myPlans\.length, 'plan'\)\} you have used before/);
   });
 
   test('expanded content is gated on previousExpanded and contains both the folders map and the unfiled list', () => {
-    const sectionIdx = idx('{/* Previous plans. Campaign 25');
-    const archivedIdx = idx('{/* Archived Plans. Campaign 25');
-    const body = source.slice(sectionIdx, archivedIdx);
-    expect(body).toMatch(/\{previousExpanded && \(/);
-    expect(body).toContain('folders.length > 0 && folders.map(folder => {');
-    expect(body).toContain('unfiledPlans.length > 0 && (');
-    // The folders map appears before the unfiled list, matching §2's order.
-    const foldersAt = body.indexOf('folders.length > 0 && folders.map(folder => {');
-    const unfiledAt = body.indexOf('unfiledPlans.length > 0 && (');
-    expect(foldersAt).toBeLessThan(unfiledAt);
+    const at = idx('{hasPrevious && previousExpanded ? (');
+    const body = source.slice(at, idx('{hasArchived ? (', at));
+    expect(body).toContain('folders.map((folder) => {');
+    expect(body).toContain('renderPlanRows(unfiledPlans)');
+    // The folders map appears before the unfiled list.
+    expect(body.indexOf('folders.map((folder) => {')).toBeLessThan(body.indexOf('renderPlanRows(unfiledPlans)'));
   });
 
   test('the deleted-folder fallthrough still routes dangling plans to the unfiled list (edge case, unchanged logic)', () => {
@@ -128,35 +123,31 @@ describe('Campaign 25: "Previous plans" collapsed section', () => {
   });
 });
 
-describe('Campaign 25: renderPlanCard and its archived duplicate are retired', () => {
+describe('LOC-864: no per-plan card outside the programme overview', () => {
   test('renderPlanCard no longer exists as a function', () => {
     expect(source).not.toMatch(/function renderPlanCard\(/);
   });
 
-  test('no hero-weight per-plan Card exists outside the active hero (planCard/archivedPlanCard styles gone)', () => {
+  test('no hero-weight per-plan Card exists (planCard/archivedPlanCard/activePlanCard styles gone)', () => {
     expect(source).not.toMatch(/\n\s*planCard: \{/);
     expect(source).not.toMatch(/\n\s*archivedPlanCard: \{/);
+    expect(source).not.toMatch(/\n\s*activePlanCard: \{/);
     expect(source).not.toMatch(/styles\.planCard\b/);
   });
 
-  test('the archived section no longer duplicates card JSX -- it renders CompactPlanRow like every other list', () => {
-    const archivedIdx = idx('{/* Archived Plans. Campaign 25');
-    const templatesIdx = idx('{/* Workout Templates.');
-    const archivedBlock = source.slice(archivedIdx, templatesIdx);
-    expect(archivedBlock).toContain('<CompactPlanRow');
-    expect(archivedBlock).not.toContain('<PressableCard');
-    expect(archivedBlock).not.toMatch(/padding="none" style=\{\[styles\.planCard/);
+  test('the archived list renders CompactPlanRow like every other list, never a card', () => {
+    const at = idx('{hasArchived && archivedExpanded ? (');
+    const block = source.slice(at, at + 300);
+    expect(block).toContain('renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })');
+    expect(block).not.toContain('<PressableCard');
   });
 });
 
-describe('Campaign 25: Set-active affordance (previous rows keep it, archived rows never inline it)', () => {
-  test('previous rows (folder-body and unfiled) pass a working onSetActive', () => {
-    const previousIdx = idx('{/* Previous plans. Campaign 25');
-    const archivedIdx = idx('{/* Archived Plans. Campaign 25');
-    const body = source.slice(previousIdx, archivedIdx);
-    const matches = body.match(/onSetActive=\{\(\) => handleSetActive\(plan\)\}/g) || [];
-    // One in the folder body, one in the unfiled body.
-    expect(matches.length).toBe(2);
+describe('LOC-864: Set-active affordance (previous rows keep it, archived rows never inline it)', () => {
+  test('previous rows (folder-body and unfiled) get a working onSetActive from the one row builder', () => {
+    const at = idx('const renderPlanRows =');
+    const body = source.slice(at, at + 700);
+    expect(body).toContain('onSetActive={archived ? null : () => handleSetActive(plan)}');
   });
 
   test('CompactPlanRow renders "Set active" only when onSetActive is supplied', () => {
@@ -167,13 +158,9 @@ describe('Campaign 25: Set-active affordance (previous rows keep it, archived ro
     expect(rowFn).toContain('title="Set active"');
   });
 
-  test('archived rows pass onSetActive={null} -- activation stays inside handleArchivedPlanOptions\'s sheet, never inline', () => {
-    const archivedIdx = idx('{/* Archived Plans. Campaign 25');
-    const templatesIdx = idx('{/* Workout Templates.');
-    const archivedBlock = source.slice(archivedIdx, templatesIdx);
-    expect(archivedBlock).toMatch(/onSetActive=\{null\}/);
-    expect(archivedBlock).not.toMatch(/onSetActive=\{\(\) => handleSetActive/);
-    expect(archivedBlock).toContain('handleArchivedPlanOptions(plan)');
+  test('archived rows are built with archived: true and the archived options sheet -- activation stays in that sheet', () => {
+    expect(source).toContain('renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })');
+    expect(source).toContain('function handleArchivedPlanOptions(plan)');
   });
 });
 
@@ -185,8 +172,9 @@ describe('Campaign 25: free/pro tier logic is retired (FOUNDER DECISION: fully f
   // the no-plan EmptyState's own "Browse plans"). RE-POINTED (D231, batch 2): the
   // actionCards table became NavRows in Your setup and Plans.
   test('Adjust training plan and the library row are gated on having an active plan, never on tier', () => {
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow\s+icon="flag-outline"\s+label="Adjust training plan"/);
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow\s+icon="library-outline"\s+label="Pick from the plan library"/);
+    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow first label="Adjust training plan"/);
+    // LOC-864 (F-155): the library is a door in both states, so it is no longer gated on a plan.
+    expect(source).toMatch(/<NavRow first=\{!activePlan\} label="Plan library"/);
     // Comments stripped: a retirement note may name the retired constant in
     // prose without that counting as it surviving in code.
     const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
