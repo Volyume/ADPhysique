@@ -71,9 +71,15 @@ export default function PressableCard({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  // A control that has a value (a number field, a figure) says it to a screen reader.
+  accessibilityValue,
   accessibilityActions,
   onAccessibilityAction,
   accessible,
+  // The caller's own press-in and press-out run after the card's spring (a hold-to-repeat
+  // control stops its repeat on press-out; the card used to swallow both, LOC-863).
+  onPressIn,
+  onPressOut,
   testID,
   hitSlop,
   // LOC-861 (F-331): a caller that needs the native node (InfoTooltip returns screen-reader
@@ -121,14 +127,14 @@ export default function PressableCard({
   function handlePressWithLayout() { measureThen(onPressWithLayout); }
   function handleLongPressWithLayout() { measureThen(onLongPressWithLayout); }
 
-  function pressIn() {
-    if (reduceMotion) return;
-    pressed.value = withSpring(1, motion.springs.press);
+  function pressIn(e) {
+    if (!reduceMotion) pressed.value = withSpring(1, motion.springs.press);
+    if (onPressIn) onPressIn(e);
   }
 
-  function pressOut() {
-    if (reduceMotion) return;
-    pressed.value = withSpring(0, motion.springs.release);
+  function pressOut(e) {
+    if (!reduceMotion) pressed.value = withSpring(0, motion.springs.release);
+    if (onPressOut) onPressOut(e);
   }
 
   const animatedStyle = useAnimatedStyle(() => {
@@ -160,6 +166,7 @@ export default function PressableCard({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
+      accessibilityValue={accessibilityValue}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       accessible={accessible}
