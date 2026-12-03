@@ -4,28 +4,28 @@
  * Founder ruling (2026-07-10, verbatim): "After set number of sets it should
  * give a button for next exercise not just show you to do many more sets."
  *
- * RE-PINNED (logger redesign phase 2, founder-accepted Option B): the bar is
- * now a SINGLE-primary state machine, replacing D43 S3's additive
- * primary-beside-advance layout AND the separate floating "Next exercise in
- * a moment / Stay here" row (the contradictory-CTA state the redesign was
- * ordered to eliminate). The pinned contract:
+ * RE-PINNED (LOC-863, piece 6 of LOC-855, the logger rebuilt to the approved
+ * layout). The contract is now:
  *
- *   1. Target not complete: the logging action is the one primary
- *      (volyume-btn-complete-set). No advance control renders.
- *   2. Target complete (advance non-null, same gate as ever:
- *      targetComplete && !extraSetArmed && !perSide): the SAME primary slot
- *      becomes Next exercise / Finish workout (their pinned testIDs), and
- *      the 1.8s auto-advance countdown renders as that button's own
- *      progress track (countdownActive) - never as a second control.
- *      Tapping it advances immediately (the handler is the same
- *      handleNextExercise/handleFinishWorkout, whose first act cancels the
- *      timer): the countdown is a ceiling, not a mandatory delay.
- *   3. Extra sets stay reachable as the explicit SECONDARY action
- *      ("Log another set", volyume-btn-extra-set) which arms extraSetArmed
- *      (CL-6.1 prepare-not-commit) and cancels the countdown, returning the
- *      bar to state 1 - it never competes as a second primary (D8
- *      junk-volume: extra sets are the user's call, never a wall).
- *   4. Auto-advance timing and trigger are UNCHANGED: 1800ms, armed only on
+ *   1. The page is one focused exercise. The logging action is the next row's
+ *      check (SetRow, volyume-btn-complete-set); the advance is a PrimaryButton
+ *      "Next exercise" (volyume-btn-next-exercise) under the table, present on
+ *      every exercise EXCEPT the last (`!isLastExercise`). It calls
+ *      handleNextExercise, whose first act is cancelAutoAdvance(), so one press
+ *      moves on at once: the countdown is a ceiling, not a mandatory delay.
+ *   2. On the last exercise there is nothing to move on to and no second finish
+ *      control is drawn: the top bar's Finish (LoggerTopBar, onFinish) is the
+ *      one finish control (the R3 law). The old per-section jump header, the
+ *      bottom bar and the "Finish workout" primary stay gone.
+ *   3. The 1.8 s auto-advance countdown is <CountdownLine> drawn on top of the
+ *      Next exercise button, only while autoAdvanceArmed && targetComplete &&
+ *      !extraSetArmed. It is decorative (hidden from assistive tech), static
+ *      under reduce motion, and never a second control.
+ *   4. Extra sets stay reachable as the explicit SECONDARY action: "Add set"
+ *      (a TextAction under the table, volyume-btn-extra-set) arms extraSetArmed
+ *      (CL-6.1 prepare-not-commit) and cancels the countdown (D8 junk-volume:
+ *      extra sets are the user's call, never a wall, never a second primary).
+ *   5. Auto-advance timing and trigger are UNCHANGED: 1800ms, armed only on
  *      the justHitTarget edge, cancelled by every pre-existing trigger
  *      (logging another set, exercise removal, any index change, unmount,
  *      superset pre-emption) through the single cancelAutoAdvance choke
@@ -43,15 +43,11 @@ const SRC = fs.readFileSync(
   path.join(__dirname, '..', 'ActiveWorkoutScreen.js'),
   'utf8',
 );
-// RE-PINNED for the logger rebuild stage B (D220, 12-BUILD-SPEC section
-// 4): the bottom bar is retired. The logging primary is the next row's check
-// (SetRow, volyume-btn-complete-set); the advance is the next section's
-// header or the unchanged 1.8 s auto-advance, whose countdown is the active
-// section's footer line; the extra set is the footer's Add set. The founder
-// ruling the file exists for is kept: after the set number of sets the
-// screen moves on, and extra sets stay the person's call.
-const SECTION = fs.readFileSync(
-  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'ExerciseSection.js'),
+// RE-PINNED (LOC-863, piece 6): ExerciseSection.js is deleted. The countdown
+// track now lives in CountdownLine.js; the Next exercise button and Add set are
+// drawn by the screen itself.
+const COUNTDOWN = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'CountdownLine.js'),
   'utf8',
 );
 const SET_ROW = fs.readFileSync(
@@ -59,7 +55,7 @@ const SET_ROW = fs.readFileSync(
   'utf8',
 );
 
-describe('single primary CTA: Log set until target, then Next exercise / Finish workout in the SAME slot', () => {
+describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one advance (never on the last exercise); Finish is the top bar\'s alone', () => {
   test('the advance gate is targetComplete && !extraSetArmed && !perSide, unchanged', () => {
     // D220 addendum 28 (2a): Add set before the target adds to this session's
     // target (extraTargetSets, reset on an exercise change); the fallback
@@ -67,37 +63,62 @@ describe('single primary CTA: Log set until target, then Next exercise / Finish 
     expect(SRC).toContain('const targetSets = (adjustedSetCount || routineExercise?.recommendedSets || DEFAULT_FREEFORM_TARGET_SETS) + extraTargetSets;');
     expect(SRC).toContain('const workingLogged = countProgressSets(loggedSets);');
     expect(SRC).toContain('const targetComplete = targetSets && workingLogged >= targetSets;');
-    expect(SRC).toContain('countdown={{ active: !!(autoAdvanceArmed && targetComplete && !extraSetArmed), ms: 1800, reduceMotion: !!reduceMotion }}');
+    // RE-PINNED (LOC-863, piece 6): the same gate, now the condition that mounts <CountdownLine>.
+    expect(SRC).toContain('autoAdvanceArmed && targetComplete && !extraSetArmed ? (\n                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />');
   });
 
-  test('when advance is present it IS the primary (variant primary, pinned testIDs); the logging primary does not co-render', () => {
-    // Stage B (D220): there is no advance button and no second primary; the
-    // check is the one logging control, Finish is the toolbar's alone.
+  test('Next exercise is a PrimaryButton on every exercise but the last, calling handleNextExercise; the check is still the one logging control', () => {
+    // RE-PINNED (LOC-863, piece 6): the old contract said the bar had no
+    // separate Next button. The approved layout has one: a PrimaryButton under
+    // the table, always present except on the last exercise. Same pinned
+    // testID, same handler as the auto-advance runs.
+    expect(SRC).toContain('{!isLastExercise ? (\n            <View style={styles.advance}>');
+    const advIdx = SRC.indexOf('<View style={styles.advance}>');
+    const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n          ) : null}', advIdx));
+    expect(advance).toContain('<PrimaryButton');
+    expect(advance).toContain('label="Next exercise"');
+    expect(advance).toContain('onPress={handleNextExercise}');
+    expect(advance).toContain('testID="volyume-btn-next-exercise"');
+    // No second finish control is drawn with it (R3 law): the advance block
+    // never offers Finish, and the bottom bar and the finish primary stay gone.
+    expect(advance).not.toContain('handleFinishWorkout');
+    expect(advance).not.toMatch(/Finish workout/);
     expect(SRC).not.toContain('<WorkoutBottomBar');
-    expect(SRC).not.toContain('volyume-btn-next-exercise');
     expect(SRC).not.toContain("testID: 'volyume-btn-finish-primary'");
-    expect(SRC).toContain('onFinish={handleFinishWorkout}');
+    expect(SRC).not.toContain('<ExerciseSection');
+    // The one finish control on the page is the top bar's.
+    expect(SRC).toMatch(/<LoggerTopBar[\s\S]*?onFinish=\{handleFinishWorkout\}\s*finishBusy=\{finishing\}\s*\/>/);
+    // The logging control is unchanged: the next row's check.
     expect(SRC).toContain('onCheck: cluster ? finishCluster : handleCompleteSetPress,');
     expect(SET_ROW).toContain("const COMPLETE_SET_TEST_ID = 'volyume-btn-complete-set';");
     expect(SET_ROW).toContain("testID={ids.check ?? (check === 'next' ? COMPLETE_SET_TEST_ID : undefined)}");
-    // The next section's header is the tap that moves on (the same jump the
-    // outline made), and auto-advance still goes through handleNextExercise.
-    expect(SRC).toContain('onPressHeader={() => handleJumpToExercise(i)}');
+    // Jumps to other exercises go through the Exercises sheet.
+    expect(SRC).toContain('onJump={handleJumpToExercise}');
+    expect(SRC).not.toContain('onPressHeader={() => handleJumpToExercise(i)}');
+  });
+
+  test('handleNextExercise cancels the countdown first, so one press moves on at once', () => {
+    expect(SRC).toMatch(/function handleNextExercise\(\) \{\s*cancelAutoAdvance\(\);/);
+    // The auto-advance runs the very same handler after 1800 ms.
     expect(SRC).toMatch(/autoAdvanceRef\.current = setTimeout\(\(\) => \{\s*handleNextExercise\(\);\s*\}, 1800\);/);
   });
 
-  test('the 1.8s countdown renders ON the primary CTA (countdownActive), never as a separate floating row', () => {
+  test('the 1.8s countdown renders ON the Next exercise button (CountdownLine), never as a separate floating row', () => {
     // The old contradictory state is gone: no "Stay here" control, no
     // floating countdown row anywhere in the screen's render.
     expect(SRC).not.toContain('accessibilityLabel="Stay on this exercise"');
     expect(SRC).not.toContain('styles.autoAdvanceRow}');
-    // Stage B (D220): the countdown is the active section's 2 dp footer
-    // line, armed by the same gate, 1.8 s, decorative (hidden from assistive
-    // tech), static under reduce-motion.
-    expect(SRC).toContain('countdown={{ active: !!(autoAdvanceArmed && targetComplete && !extraSetArmed), ms: 1800, reduceMotion: !!reduceMotion }}');
-    expect(SECTION).toContain('Animated.timing(progress, { toValue: 1, duration: ms, useNativeDriver: false }).start();');
-    expect(SECTION).toContain('accessibilityElementsHidden');
-    expect(SECTION).toContain('testID="volyume-countdown-line"');
+    // RE-PINNED (LOC-863, piece 6): the countdown is <CountdownLine> mounted
+    // inside the advance block, before the button, armed by the same gate and
+    // 1.8 s; decorative (hidden from assistive tech), static under reduce motion.
+    const advIdx = SRC.indexOf('<View style={styles.advance}>');
+    const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n          ) : null}', advIdx));
+    expect(advance.indexOf('<CountdownLine ms={1800} reduceMotion={!!reduceMotion} />')).toBeGreaterThan(-1);
+    expect(advance.indexOf('<CountdownLine')).toBeLessThan(advance.indexOf('<PrimaryButton'));
+    expect(COUNTDOWN).toContain('Animated.timing(progress, { toValue: 1, duration: ms, useNativeDriver: false }).start();');
+    expect(COUNTDOWN).toContain('if (reduceMotion) return undefined;');
+    expect(COUNTDOWN).toContain('accessibilityElementsHidden');
+    expect(COUNTDOWN).toContain('testID="volyume-countdown-line"');
     // Screen readers hear the arm exactly once, at the arm site.
     expect(SRC).toMatch(/setAutoAdvanceArmed\(true\);\s*try \{\s*AccessibilityInfo\.announceForAccessibility\('Next exercise in a moment'\);/);
   });
@@ -116,25 +137,32 @@ describe('single primary CTA: Log set until target, then Next exercise / Finish 
 });
 
 describe('extra sets beyond the plan stay loggable as an explicit SECONDARY action (D8: never a wall, never a second primary)', () => {
-  test('the bar exposes "Log another set" as the secondary, wired to armExtraSet', () => {
-    // Stage B (D220): the extra set is the active section's footer action
-    // "Add set" (never a second primary: a label-and-glyph footer action).
-    expect(SRC).toContain('onAddSet={armExtraSet}');
-    expect(SECTION).toContain('testID="volyume-btn-extra-set"');
-    // D220 addendum 15 (founder: no pill buttons): a glyph-and-label footer
-    // action, never a boxed Button, so it can never read as a second primary.
-    expect(SECTION).toMatch(/<FooterAction\s*testID="volyume-btn-extra-set"\s*icon="add"\s*label="Add set"/);
-    expect(SECTION).not.toContain("import Button from");
+  test('"Add set" is a TextAction under the table, wired to armExtraSet', () => {
+    // RE-PINNED (LOC-863, piece 6): the footer action of the old section is
+    // now a TextAction under the table (a quiet text action, never a boxed
+    // button), so it can never read as a second primary.
+    const i = SRC.indexOf('testID="volyume-btn-extra-set"');
+    expect(i).toBeGreaterThan(-1);
+    const open = SRC.lastIndexOf('<TextAction', i);
+    expect(open).toBeGreaterThan(SRC.lastIndexOf('<View style={styles.underTable}>', i));
+    const el = SRC.slice(open, SRC.indexOf('/>', i));
+    expect(el).toContain('label="Add set"');
+    expect(el).toContain('icon="add"');
+    expect(el).toContain('onPress={armExtraSet}');
+    expect(SRC.slice(SRC.lastIndexOf('<View style={styles.underTable}>', i), i)).not.toContain('<PrimaryButton');
+    // The menu's Add set row arms the same way.
+    expect(SRC).toContain("label: 'Add set', icon: 'add', onPress: armExtraSet, testID: 'volyume-menu-add-set'");
   });
 
-  test('arming cancels the countdown and returns the bar to Log set (prepare-not-commit, CL-6.1)', () => {
+  test('arming cancels the countdown (prepare-not-commit, CL-6.1)', () => {
     const fn = SRC.match(/function armExtraSet\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(fn).toContain('cancelAutoAdvance();');
     expect(fn).toContain('setExtraSetArmed(true);');
-    // extraSetArmed still gates the SAME advance ternary; once true only the
-    // logging primary remains, and it disarms on the next logged set or any
+    // extraSetArmed still gates the SAME countdown condition; once true the
+    // countdown line is gone, and it disarms on the next logged set or any
     // exercise change (the reset effect).
-    expect(SRC).toContain('countdown={{ active: !!(autoAdvanceArmed && targetComplete && !extraSetArmed), ms: 1800, reduceMotion: !!reduceMotion }}');
+    // RE-PINNED (LOC-863, piece 6): the same gate, now the condition that mounts <CountdownLine>.
+    expect(SRC).toContain('autoAdvanceArmed && targetComplete && !extraSetArmed ? (\n                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />');
     expect(SRC).toContain('const [extraSetArmed, setExtraSetArmed] = useState(false);');
     expect(SRC).toMatch(/setExtraSetArmed\(false\);[\s\S]{0,120}?\}, \[currentExerciseIndex, loggedSets\.length\]\);/);
   });
@@ -154,7 +182,7 @@ describe('the advance state never shows mid-exercise, and never mid a per-side p
     expect(SRC).toContain('const targetComplete = targetSets && workingLogged >= targetSets;');
   });
 
-  test('R4 (D64): the bar hides only for a cluster - mid per-side pair it STAYS, relabelled to commit side two', () => {
+  test('R4 (D64): mid per-side pair the check STAYS, relabelled to commit side two', () => {
     // Stage B (D220): the check stays through a per-side pair, relabelled to
     // commit side two; mid-cluster the check finishes the cluster.
     expect(SRC).toContain("const nextCheckLabel = cluster ? 'Finish cluster'");

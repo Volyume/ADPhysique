@@ -1,9 +1,8 @@
 /**
  * SessionClock
  *
- * The session's elapsed time as tabular title numerals in secondary ink,
- * placed by SessionHeader on the session title's line (the founder's render
- * verdicts 2026-10-09, D220 addendum 12: not in the toolbar), ticking from
+ * The session's elapsed time as small muted tabular figures, placed by the
+ * logger's top bar beside "Exercise n of m" (LOC-863), ticking from
  * `startTime`
  * (epoch ms, the store's workoutStartTime) on its OWN one-second interval, so
  * the screen that hosts it stops re-rendering once a second
@@ -24,13 +23,9 @@
  * Not a live region: a screen reader must not speak every second (the P9
  * rule, pinned for the rest timer in p9Talkback.guard.test.js).
  */
-import { useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
-import Text from '../../Text';
-import useTheme from '../../../hooks/useTheme';
-import { fontScaleCaps } from '../../../styles/theme';
-
-// The readout block is as tall as the header's glyph targets.
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet } from 'react-native';
+import Type from '../../Type';
 
 // Read when the effect runs, not at import, so a test can switch the interval
 // on to prove the tick and the cleanup.
@@ -85,26 +80,22 @@ export function useSessionClock(startTime) {
 }
 
 export default function SessionClock({ startTime }) {
-  const t = useTheme();
-  // A fact beside the session name: the numerals in primary ink, nothing
-  // drawn around them, no caption (a running clock says what it is).
-  const live = useMemo(() => ({
-    // The same role and ink as the rest strip's readout (founder, 2026-10-09):
-    // the two clocks on the page read as one thing.
-    text: { ...t.type.num('title'), color: t.colors.textPrimary },
-  }), [t]);
-
   const elapsedMs = useSessionClock(startTime);
 
+  // A fact beside the exercise position: figures in the small muted detail
+  // role (tabular where the role has it), no caption: a running clock says what it is.
   return (
-    <Text
+    <Type
+      role="detail"
+      tone="muted"
       accessibilityRole="timer"
       accessibilityLabel={`Elapsed ${spokenClock(elapsedMs)}`}
-      style={live.text}
-      numberOfLines={1}
-      maxFontSizeMultiplier={fontScaleCaps.numeral}
-      >
+      style={styles.clock}
+    >
       {formatClock(elapsedMs)}
-    </Text>
+    </Type>
   );
 }
+
+// Never cut to a fraction of the time at large text (the row wraps instead), so it does not shrink.
+const styles = StyleSheet.create({ clock: { fontVariant: ['tabular-nums'], flexShrink: 0 } });

@@ -7,7 +7,7 @@
  *   - ClipCamera is a registered route in EVERY stack that registers a screen
  *     that can open it (ActiveWorkout, WorkoutSummary, ShareCard), because
  *     React Navigation drops a navigate() to an unregistered name in silence;
- *   - ActiveWorkoutScreen reads usePhotoSuppression for the More row and only
+ *   - ActiveWorkoutScreen reads usePhotoSuppression for the Film menu row and only
  *     passes props and a handler (the camera is not imported there);
  *   - the summary row is a NavRow in the scroll body above "Save this workout
  *     to reuse", gated by the fail-closed rule, never in the footer, and its
@@ -77,22 +77,42 @@ describe('RootNavigator: the ClipCamera route', () => {
   });
 });
 
-describe('ActiveWorkoutScreen: "Film" is a footer action on the exercise card, for every set (addendum 11)', () => {
-  const CARD = read('components/workout/session/ExerciseSection.js');
+// RE-PINNED (LOC-863, piece 6): the exercise card and its footer actions are
+// gone (the logger is one focused exercise). "Film a set" is now a row of the
+// exercise menu (exerciseMenuRows in ActiveWorkoutScreen), built only when
+// clipsSuppressed === false, and the PR offer (recordOffer, drawn by RecordLine)
+// carries the same gate. The fail-closed rule is unchanged.
+describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every set (addendum 11)', () => {
   const SHEETS = read('components/workout/session/SessionSheets.js');
+  const LOGGER_SHEETS = read('components/workout/session/LoggerSheets.js');
+  const MENU_ROWS = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseMenuRows = [')));
 
-  test('the screen reads usePhotoSuppression for the signed-in user and hands the card onFilm only on an explicit false (fail closed)', () => {
+  test('the screen reads usePhotoSuppression for the signed-in user and builds the Film row only on an explicit false (fail closed)', () => {
     expect(ACTIVE).toContain("import usePhotoSuppression from '../hooks/usePhotoSuppression';");
     expect(ACTIVE).toContain('const clipsSuppressed = usePhotoSuppression(user?.id);');
-    expect(ACTIVE).toContain('onFilm={clipsSuppressed === false ? handleRecordClip : null}');
+    expect(MENU_ROWS.length).toBeGreaterThan(0);
+    expect(MENU_ROWS).toMatch(/clipsSuppressed === false\s*\?\s*\{ key: 'film'[^}]*onPress: handleRecordClip[^}]*\}\s*:\s*null/);
+    // Only the explicit false shows it: never a truthiness test on the hook.
+    expect(ACTIVE).not.toMatch(/!clipsSuppressed\b/);
+    expect(ACTIVE).not.toMatch(/clipsSuppressed \? /);
   });
 
-  test('the card draws Film beside Add set and Swap with the words from the one rule, and nothing when onFilm is withheld', () => {
-    expect(CARD).toMatch(/\{onFilm \? \(\s*<FooterAction\s+testID="volyume-btn-film-set"\s+icon="videocam-outline"\s+label=\{CLIP_STRINGS\.filmLabel\}\s+accessibilityLabel=\{CLIP_STRINGS\.rowA11y\}\s+onPress=\{onFilm\}/);
-    expect(CARD).toContain("import { CLIP_STRINGS } from '../../../lib/clips/rules';");
+  test('the Film row wears the one rule\'s accessibility words and the film testID; the exercise menu draws whatever rows it is given, so nothing shows when the row is withheld', () => {
+    expect(MENU_ROWS).toContain("testID: 'volyume-btn-film-set'");
+    expect(MENU_ROWS).toContain('a11y: CLIP_STRINGS.rowA11y');
+    expect(ACTIVE).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
+    expect(LOGGER_SHEETS).toMatch(/export function ExerciseMenu\(\{ visible, onClose, name, rows \}\)/);
+    // The menu has no clip logic of its own, so it cannot show Film by itself.
+    expect(LOGGER_SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
   });
 
-  test('the More sheet carries no record row: one quiet place to film, the footer', () => {
+  test('the PR offer (record line) is gated by the same explicit false, and needs room for another video', () => {
+    expect(ACTIVE).toMatch(/const recordOffer = \(nextSetWouldBePR && clipsSuppressed === false && !isFull\(clipFlow\.count\)\)\s*\?\s*\{[^}]*onAction: handleRecordClip \}\s*:\s*null;/);
+    expect(ACTIVE).toMatch(/<RecordLine[^>]*offer=\{recordOffer\}/);
+  });
+
+  // RE-PINNED (LOC-863, piece 6): the one quiet place to film is now the exercise menu, not a footer.
+  test('the More sheet carries no record row: one quiet place to film, the exercise menu', () => {
     expect(SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
   });
 
@@ -107,7 +127,8 @@ describe('ActiveWorkoutScreen: "Film" is a footer action on the exercise card, f
     expect(ACTIVE).toContain('onOpenClips={() => clipFlow.openClips()}');
     expect(ACTIVE).not.toContain('clipCount={clipsSuppressed');
     expect(ACTIVE).not.toContain('onOpenClips={clipsSuppressed');
-    expect(ACTIVE).toContain('onFilm={clipsSuppressed === false ? handleRecordClip : null}');
+    // RE-PINNED (LOC-863, piece 6): the Film gate now lives in exerciseMenuRows.
+    expect(ACTIVE).toMatch(/clipsSuppressed === false\s*\?\s*\{ key: 'film'/);
     expect(SHEETS).toMatch(/NEVER withheld by calm mode or an open ED flag/);
   });
 

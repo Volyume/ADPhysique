@@ -15,7 +15,17 @@
  * component. Kept as they were: the rest strip docked outside the scroll,
  * compact, one render site; no routine est-max copy; PR detection and the
  * record line present; the celebration present; no trophy on a log control
- * (D150); Android keyboardDismissMode none; icon-only Finish.
+ * (D150); Android keyboardDismissMode none; one Finish (now the labelled "Finish" in LoggerTopBar, LOC-863).
+ *
+ * RE-PINNED (LOC-863, piece 6 of LOC-855): the logger is rebuilt to the
+ * approved layout. The session sheet of collapsed exercise sections
+ * (SessionHeader, SessionToolbar, ExerciseSection) is gone: the page is ONE
+ * focused exercise (ExerciseHeader, the SetTable, the actions under it, Next
+ * exercise), the position in LoggerTopBar opens the Exercises sheet for every
+ * other exercise, and the rest strip is the approved ink panel. What the laws
+ * below protect is unchanged (one table, only the active exercise mounts rows,
+ * the strip outside the scroll, one control that logs a set, one Finish);
+ * only the source anchors moved.
  *
  * Behaviour is pinned by the logger's behaviour suites; this one pins
  * STRUCTURE, byte-level against the real source (the file's convention).
@@ -28,30 +38,38 @@ const REST = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'Res
 const SESSION_DIR = path.join(__dirname, '..', '..', 'components', 'workout', 'session');
 const SET_TABLE = fs.readFileSync(path.join(SESSION_DIR, 'SetTable.js'), 'utf8');
 const SET_ROW = fs.readFileSync(path.join(SESSION_DIR, 'SetRow.js'), 'utf8');
-const SECTION = fs.readFileSync(path.join(SESSION_DIR, 'ExerciseSection.js'), 'utf8');
-const TOOLBAR = fs.readFileSync(path.join(SESSION_DIR, 'SessionToolbar.js'), 'utf8');
+const EXERCISE_HEADER = fs.readFileSync(path.join(SESSION_DIR, 'ExerciseHeader.js'), 'utf8');
+const TOP_BAR = fs.readFileSync(path.join(SESSION_DIR, 'LoggerTopBar.js'), 'utf8');
 // Absence laws are about RENDERED copy and code; components' own comments
 // naming what they left out are history, not surface. Strip before asserting.
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-describe('the session sheet: every exercise a section, only the active one mounts rows', () => {
-  test('one ScrollView hosts the title and the sections; collapsed headers above and below the active section', () => {
+describe('the focused exercise: one table, and only the active exercise mounts rows', () => {
+  test('one ScrollView hosts the exercise header, then the one table; the top bar is above the scroll', () => {
+    // RE-PINNED (LOC-863, piece 6): the collapsed headers above and below the
+    // active section are retired; the scroll holds one focus block.
+    const topBarIdx = SRC.indexOf('<LoggerTopBar');
     const scrollIdx = SRC.indexOf('<ScrollView\n          ref={scrollRef}');
-    const headerIdx = SRC.indexOf('<SessionHeader');
-    const beforeIdx = SRC.indexOf('{collapsedSectionsBefore}');
-    const activeIdx = SRC.indexOf('<ExerciseSection\n            index={currentExerciseIndex + 1}');
+    const focusIdx = SRC.indexOf('style={styles.focus}');
+    const headerIdx = SRC.indexOf('<ExerciseHeader');
     const tableIdx = SRC.indexOf('<SetTable');
-    const afterIdx = SRC.indexOf('{collapsedSectionsAfter}');
-    expect(scrollIdx).toBeGreaterThan(-1);
-    expect(headerIdx).toBeGreaterThan(scrollIdx);
-    expect(beforeIdx).toBeGreaterThan(headerIdx);
-    expect(activeIdx).toBeGreaterThan(beforeIdx);
-    expect(tableIdx).toBeGreaterThan(activeIdx);
-    expect(afterIdx).toBeGreaterThan(tableIdx);
-    // Exactly one table: the active section's.
+    expect(topBarIdx).toBeGreaterThan(-1);
+    expect(scrollIdx).toBeGreaterThan(topBarIdx);
+    expect(focusIdx).toBeGreaterThan(scrollIdx);
+    expect(headerIdx).toBeGreaterThan(focusIdx);
+    expect(tableIdx).toBeGreaterThan(headerIdx);
+    // Exactly one table and one header: the active exercise's.
     expect(SRC.match(/<SetTable/g)?.length).toBe(1);
-    // Only the active section mounts children.
-    expect(SECTION).toContain('{isActive ? children : null}');
+    expect(SRC.match(/<ExerciseHeader/g)?.length).toBe(1);
+    // No other exercise draws rows or a card: the sections are retired. The
+    // focus block is keyed on the slot and the exercise, so a jump or a swap
+    // remounts the table (a long session's fold never greets the next
+    // exercise pre-expanded).
+    expect(SRC).not.toContain('ExerciseSection');
+    expect(SRC).not.toContain('collapsedSectionsBefore');
+    expect(SRC).not.toContain('collapsedSectionsAfter');
+    expect(SRC).not.toContain('<SessionHeader');
+    expect(SRC).toMatch(/<View key=\{`\$\{currentEntry\?\.routineExercise\?\.id \?\? currentExerciseIndex\}-\$\{exercise\?\.id \?\? 'none'\}`\}[^>]*style=\{styles\.focus\}>/);
   });
 
   test('the old navigators stay retired', () => {
@@ -101,12 +119,18 @@ describe('rest is a compact strip docked outside the workspace scroll (failure 2
     expect(SRC.match(/<RestTimer controlsHidden=\{inputOpen\} \/>/g)?.length).toBe(1);
   });
 
-  test('the compact strip IS the default and only variant: no card chrome, one 44dp row', () => {
-    expect(REST).not.toMatch(/container: \{[^}]*borderRadius/s);
+  // RE-PINNED (LOC-863, piece 6): the strip is now the approved ink panel (a
+  // rounded dark container, white readout, outlined 48 dp controls), so "no card
+  // chrome" and "one 44 dp row" are retired. What still holds: it stays compact
+  // (no tall card, no oversized readout literal), the controls are 48 dp, the
+  // drain line is the 2 dp line along the top, and the controls keep their
+  // spoken names and the held-repeat and clamp behaviour.
+  test('the strip is the one compact variant: ink panel, no tall card, 48 dp controls, a 2 dp drain line', () => {
+    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
     expect(REST).not.toMatch(/minHeight: 64/);
-    expect(REST).not.toMatch(/fontSize: 26/);
-    expect(REST).toMatch(/row: \{[\s\S]{0,360}?minHeight: touchTarget\.minimum/);
-    expect(REST).toMatch(/drainTrack: \{\s*\n?\s*height: 2,/);
+    expect(REST).not.toMatch(/fontSize: 2\d/);
+    expect(REST).toMatch(/adjust: \{\s*minHeight: 48,/);
+    expect(REST).toMatch(/drainTrack: \{\s*height: 2,/);
     for (const label of ['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']) {
       expect(REST).toContain(label);
     }
@@ -124,12 +148,16 @@ describe('the check is the one control that logs a set; the bar is gone', () => 
     expect(SET_ROW).toContain("const COMPLETE_SET_TEST_ID = 'volyume-btn-complete-set';");
   });
 
-  test('the retired bar\'s other jobs have homes: Add set in the footer, Finish in the toolbar, the countdown on the footer line', () => {
-    expect(SRC).toContain('onAddSet={armExtraSet}');
-    expect(SECTION).toContain('testID="volyume-btn-extra-set"');
+  test('the retired bar\'s other jobs have homes: Add set under the table, Finish in the top bar, the countdown on the Next exercise button', () => {
+    // RE-PINNED (LOC-863, piece 6): Add set is a TextAction under the table
+    // (the card footer is gone), Finish is the labelled control in
+    // LoggerTopBar, and the auto-advance countdown is a line on the advance
+    // button (CountdownLine), shown only while the countdown is armed.
+    expect(SRC).toMatch(/<TextAction\s+label="Add set"\s+icon="add"\s+onPress=\{armExtraSet\}\s+testID="volyume-btn-extra-set"/);
     expect(SRC).toContain('onFinish={handleFinishWorkout}');
-    expect(TOOLBAR).toContain('testID="volyume-workout-finish"');
-    expect(SRC).toContain('countdown={{ active: !!(autoAdvanceArmed && targetComplete && !extraSetArmed), ms: 1800, reduceMotion: !!reduceMotion }}');
+    expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
+    expect(SRC).toMatch(/\{autoAdvanceArmed && targetComplete && !extraSetArmed \? \(\s*<CountdownLine ms=\{1800\} reduceMotion=\{!!reduceMotion\} \/>\s*\) : null\}/);
+    expect(SRC).toMatch(/<PrimaryButton\s+label="Next exercise"\s+onPress=\{handleNextExercise\}\s+testID="volyume-btn-next-exercise"/);
   });
 
   test('a quiet row: no per-row card chrome', () => {
@@ -197,7 +225,7 @@ describe('the phone\'s keyboard is the input, with the step bar above it (D220 a
 
 describe('estimated-max/PR split (failure 7): record system intact, routine copy gone', () => {
   test('no logger surface renders routine est-max copy', () => {
-    for (const src of [SET_ROW, SET_TABLE, SECTION]) {
+    for (const src of [SET_ROW, SET_TABLE, EXERCISE_HEADER]) {
       expect(strip(src)).not.toContain('Est. max');
       expect(src).not.toContain('calculate1RM');
     }

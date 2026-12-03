@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, AppState, Platform, Animated, Easing, AccessibilityInfo } from 'react-native';
-import Text from './Text';
+import { View, StyleSheet, AppState, Platform, Animated, Easing, AccessibilityInfo } from 'react-native';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
+import { usePageSide } from './Page';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { appAlert } from './AppAlert';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
-import { colors, iconSize, spacing, type, fontScaleCaps } from '../styles/theme';
-import useTheme from '../hooks/useTheme';
+import { redesignTokens } from '../styles/theme';
 import useAppStore from '../store/useAppStore';
 // D2: all haptics ride the named vocabulary so the reduce-motion setting
 // silences them (the old raw expo-haptics calls bypassed it).
 import { restCountdown, restDone, selection as hapticSelection } from '../lib/haptics';
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
 import { clampRestDelta } from '../lib/restTimerMath';
-import { touchTarget } from '../styles/layout';
 // Live lock-screen rest-timer notification (U1 / 13-engagement R3). The old
 // "Set N of M" bug that disabled the workout notification is solved by
 // countProgressSets (workoutHelpers); this surface shows only the rest
@@ -50,13 +50,15 @@ const EXACT_ALARM_PROMPTED_KEY = '@volyume_exact_alarm_prompted';
 // fall back from.
 
 // Two deltas only (COMP-001): the −30/+30 pair added visual weight without
-// covering anything long-press-repeat can't. Holding ±15 repeats at 200 ms.
-// Drawn as the footer actions are (D220 addendum 16, option 2): a glyph and
-// the number, never a bare sign.
+// covering anything long-press-repeat can't. Holding ±15 repeats at 200 ms, and a
+// screen reader gets the same through an action (F-200), because it cannot hold.
+// Drawn as the approved strip draws them: outlined buttons that say what they do.
 const TIME_ADJUSTMENTS = [
-  { delta: -15, icon: 'remove', label: '15' },
-  { delta: 15,  icon: 'add', label: '15' },
+  { delta: -15, label: '\u221215 s', spoken: 'Remove 15 seconds', bigSpoken: 'Remove 1 minute' },
+  { delta: 15, label: '+15 s', spoken: 'Add 15 seconds', bigSpoken: 'Add 1 minute' },
 ];
+
+const pv = redesignTokens;
 
 // controlsHidden: while a well is being typed into the keyboard bar sits
 // directly under the strip, so the strip keeps its readout and its drain
@@ -80,36 +82,16 @@ export default function RestTimer({ controlsHidden = false } = {}) {
     reduceMotion: s.accessibility?.reduceMotion,
   })));
 
-  // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
-  // as batch 1. `styles` stays frozen; `live` carries the colour/fontSize-
-  // bearing keys only. Called before every early return below so hook order
-  // stays stable across renders.
-  // Phase 2B (physical-device corrective redesign): the timer's NORMAL state
-  // is a COMPACT STRIP - one quiet row plus a 2dp drain line - never the old
-  // bordered card whose ~70dp block was one of the largest elements on the
-  // founder's screenshots (failure 2). Rest is temporary supporting state;
-  // it must not compete with the active set. Every behaviour above this
-  // render (ticks, notification, foreground service, exact-alarm ask, 3-2-1
-  // escalation, catch-up, announcements) is untouched.
-  const t = useTheme();
-  const live = {
-    container: { backgroundColor: t.colors.background, borderTopColor: t.colors.borderSubtle },
-    // One language with the logger page (D220 addendum 16): the readout at
-    // the title numeral role, its label the table's overline, and the three
-    // controls the footer's glyph-and-label role in text ink; the amber on
-    // this strip is the drain line alone.
-    timeText: { ...t.type.num('title'), color: t.colors.textPrimary },
-    almostDone: { color: t.colors.warning },
-    countdownNum: { color: t.colors.warning },
-    label: { ...t.type.overline, color: t.colors.textSecondary },
-    skipText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.textPrimary },
-    adjBtnText: { ...t.type.w(t.type.num('label'), 'semibold'), color: t.colors.textPrimary },
-    drainTrack: { backgroundColor: t.colors.surface3 },
-    drainFill: { backgroundColor: t.colors.primaryFill },
-    drainFillWarm: { backgroundColor: t.colors.warning },
-    doneText: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.onSuccessBg },
-    doneContainer: { backgroundColor: t.colors.successBg },
-  };
+  // The strip is the approved ink panel (LOC-863, piece 6 of LOC-855; the
+  // approved Logger's rest frame): a charcoal block pinned under the sets, a
+  // small "Rest" caption over the readout, and outlined +15 s and Skip buttons,
+  // so rest reads at a glance and never competes with the set being logged.
+  // Every behaviour above this render (ticks, notification, foreground service,
+  // exact-alarm ask, 3-2-1 escalation, catch-up, announcements) is untouched.
+  // The end state is NOT a colour (F-205): the last ten seconds keep the white
+  // readout, the countdown digits take over for the last three, and the words
+  // "Start next set" say it is over.
+  const side = usePageSide();
 
   const intervalRef = useRef(null);
   const [showDone, setShowDone] = useState(false);
@@ -461,7 +443,6 @@ export default function RestTimer({ controlsHidden = false } = {}) {
   }, [restTimerRemaining, restTimerActive, restTimerDuration, reduceMotion]);
 
   const isCountdown = restTimerActive && restTimerRemaining <= 3 && restTimerRemaining > 0;
-  const isAlmostDone = restTimerRemaining <= 10 && restTimerActive;
 
   if (!restTimerActive && restTimerRemaining === 0 && !showDone) return null;
 
@@ -471,31 +452,24 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 
   if (showDone && !restTimerActive) {
     return (
-      <View style={[styles.doneContainer, live.doneContainer]}>
-        <Ionicons name="checkmark-circle" size={16} color={t.colors.success} />
-        <Text style={[styles.doneText, live.doneText]} maxFontSizeMultiplier={fontScaleCaps.chrome}>Start next set</Text>
+      <View style={[styles.doneContainer, { marginHorizontal: side }]} testID="volyume-rest-done">
+        <Icon name="check" role="inline" />
+        <Type role="label">Start next set</Type>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, live.container]}>
-      {/* D2 (compacted, phase 2B): the draining remaining-rest fill, now a
-          2dp line along the strip's top edge. Decorative (the readout below
-          carries the accessible announcement), so hidden from AT. */}
+    <View style={[styles.container, { marginHorizontal: side }]} testID="volyume-rest-strip">
+      {/* The draining remaining-rest fill, a 2 dp line along the strip's top
+          edge. Decorative (the readout below carries the accessible
+          announcement), so hidden from AT. */}
       <View
-        style={[styles.drainTrack, live.drainTrack]}
+        style={styles.drainTrack}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Animated.View
-          style={[
-            styles.drainFill,
-            live.drainFill,
-            { width: drainWidth },
-            isAlmostDone && [styles.drainFillWarm, live.drainFillWarm],
-          ]}
-        />
+        <Animated.View style={[styles.drainFill, { width: drainWidth }]} />
       </View>
       {/* Timer row. Deliberately NOT a live region: TalkBack announces every
           label change, so a per-second label spoke the whole rest aloud,
@@ -511,146 +485,88 @@ export default function RestTimer({ controlsHidden = false } = {}) {
             ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
             : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`}
         >
-          <Text style={[styles.label, live.label]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>Rest</Text>
-          {isCountdown ? (
-            <Text style={[styles.timeText, styles.countdownNum, live.countdownNum]} maxFontSizeMultiplier={fontScaleCaps.numeral}>{restTimerRemaining}</Text>
-          ) : (
-            <Text style={[styles.timeText, live.timeText, isAlmostDone && [styles.almostDone, live.almostDone]]} maxFontSizeMultiplier={fontScaleCaps.numeral}>{timeStr}</Text>
-          )}
+          <Type role="detail" tone="onInk" numberOfLines={1}>Rest</Type>
+          <Type role="big" tone="onInk" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
         </View>
-        {controlsHidden ? null : TIME_ADJUSTMENTS.map(({ delta, icon, label }) => {
-          const isNeg = delta < 0;
-          // One role for every control on the strip (D220 addendum 16).
-          return (
-            <TouchableOpacity
-              key={delta}
-              style={styles.adjBtn}
-              onPress={() => handleAdjust(delta)}
-              onLongPress={() => startRepeat(delta)}
-              delayLongPress={300}
-              onPressOut={stopRepeat}
-              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
-              accessibilityRole="button"
-              accessibilityLabel={isNeg ? 'Remove 15 seconds' : 'Add 15 seconds'}
-            >
-              <Ionicons name={icon} size={iconSize.md} color={t.colors.textPrimary} />
-              <Text style={[styles.adjBtnText, live.adjBtnText]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{label}</Text>
-            </TouchableOpacity>
-          );
-        })}
         {controlsHidden ? null : (
-        <TouchableOpacity
-          onPress={stopRestTimer}
-          style={styles.skipBtn}
-          hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}
-          accessibilityLabel="Skip rest timer"
-          accessibilityRole="button"
-        >
-          <Ionicons name="play-skip-forward-outline" size={iconSize.md} color={t.colors.textPrimary} />
-          <Text style={[styles.skipText, live.skipText]} maxFontSizeMultiplier={fontScaleCaps.chrome}>Skip</Text>
-        </TouchableOpacity>
+          <View style={styles.actions}>
+            {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
+              <Press
+                key={delta}
+                style={styles.adjust}
+                onPress={() => handleAdjust(delta)}
+                onLongPress={() => startRepeat(delta)}
+                delayLongPress={300}
+                onPressOut={stopRepeat}
+                visual={48}
+                label={spoken}
+                accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
+                onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
+              >
+                <Type role="action" tone="onInk">{label}</Type>
+              </Press>
+            ))}
+            <Press
+              onPress={stopRestTimer}
+              style={styles.adjust}
+              visual={48}
+              label="Skip rest timer"
+            >
+              <Type role="action" tone="onInk">Skip</Type>
+            </Press>
+          </View>
         )}
       </View>
     </View>
   );
 }
 
-// Phase 2B compact-strip styles. The card chrome (border, radius, surface
-// fill, outer margins, 64dp row, hero numeral) is deliberately gone: the
-// strip is a hairline-topped row docked above the bottom bar, so appearing/
-// disappearing never displaces the active set inputs in the workspace
-// scroll. The 44dp control height survives on the buttons themselves.
+// The approved ink strip. It sits under the sets (outside the workspace scroll),
+// so appearing and disappearing never displaces the active set inputs.
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    backgroundColor: pv.color.ink,
+    borderRadius: pv.round.button,
+    overflow: 'hidden',
+    marginTop: pv.space.sm,
+    marginBottom: pv.space.md,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: spacing.lg,
-    // 8 dp, so Skip's own 8 dp padding puts its word on the page's 16 dp
-    // right margin (D220 addendum 13, the alignment pass).
-    paddingRight: spacing.sm,
-    gap: spacing.md,
-    minHeight: touchTarget.minimum,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: pv.space.md,
+    rowGap: pv.space.sm,
+    paddingVertical: pv.space.md,
+    paddingHorizontal: pv.space.lg,
   },
-  // R2-3 (2026-07-11, founder build 2684): the readout absorbs the row's
-  // free space (flex: 1) and may shrink (minWidth: 0) so the ±15 / Skip
-  // controls sit right-aligned and ALWAYS stay on-screen.
-  timerReadout: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
+  // The readout may shrink (minWidth: 0) so the controls always stay on screen.
+  timerReadout: { minWidth: 0 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm },
+  // An outlined button on the ink: a 48 dp target that says what it does.
+  // sweep-allow container-border: the approved outlined button on the ink strip, design system rule 5
+  adjust: {
+    minHeight: 48,
+    minWidth: 64,
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  timeText: {
-    ...type.num('title'),
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-    // Stable footprint so 9:59 -> 0:03 (or the 3-2-1 single digits) never
-    // jitters the controls beside it.
-    minWidth: 44,
-  },
-  almostDone: { color: colors.warning },
-  countdownNum: { color: colors.warning },
-  // R5 (D66): the hand-rolled xs/uppercase/tracked combination IS the house
-  // overline role - named once in theme.js, used here by name.
-  label: {
-    ...type.overline,
-    color: colors.textSecondary,
-  },
-  // Quiet text controls (phase 2B): the bordered pill chrome is retired -
-  // the strip's affordances are its labels. Full 44dp tap height retained.
-  skipBtn: {
-    minHeight: touchTarget.minimum,
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: pv.space.md,
+    borderWidth: 1,
+    borderColor: pv.color.onInk,
+    borderRadius: pv.round.button,
   },
-  skipText: { ...type.w(type.label, 'semibold'), color: colors.textPrimary },
-  adjBtn: {
-    minHeight: touchTarget.minimum,
-    minWidth: touchTarget.minimum,
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  adjBtnText: {
-    ...type.w(type.num('label'), 'semibold'),
-    color: colors.textPrimary,
-  },
-  drainTrack: {
-    height: 2,
-    backgroundColor: colors.surface3,
-    overflow: 'hidden',
-  },
-  drainFill: {
-    height: 2,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primaryFill,
-  },
-  drainFillWarm: { backgroundColor: colors.warning },
+  drainTrack: { height: 2, backgroundColor: pv.color.muted, overflow: 'hidden' },
+  drainFill: { height: 2, alignSelf: 'flex-start', backgroundColor: pv.color.onInk },
   doneContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.successBg,
-    paddingHorizontal: spacing.lg,
-    minHeight: 36,
-  },
-  doneText: {
-    ...type.w(type.label, 'semibold'),
-    // AY-2/D7: onSuccessBg is the text-on-tint ink (the flat `success` mark
-    // fails 4.5:1 composited on successBg in light theme at every elevation).
-    color: colors.onSuccessBg,
+    gap: pv.space.sm,
+    backgroundColor: pv.color.surface,
+    borderRadius: pv.round.button,
+    paddingHorizontal: pv.space.lg,
+    minHeight: 48,
+    marginTop: pv.space.sm,
+    marginBottom: pv.space.md,
   },
 });

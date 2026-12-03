@@ -5,7 +5,9 @@
  * report. Presentation only: nothing here changes how a set is logged.
  *
  *  - PR indicator (15): of two logged sets, the one that only matches the best set
- *    shows NO record mark; the strictly heavier one shows it. The `record` flag is
+ *    shows NO record flag; the strictly heavier one shows it. The flag is SetRow's
+ *    own line under the row (testID volyume-record-flag: an amber dot and the words
+ *    "Personal best", LOC-863), not a "PR" under the set number. The `record` prop is
  *    derived exactly as ActiveWorkoutScreen derives it (a detected PR carries the set's
  *    id), which a source guard pins.
  *  - Journey: sets ticked in the table, the finish dialog's count line and the
@@ -78,7 +80,8 @@ function render(rows) {
   return tree;
 }
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
-const recordMarks = (node) => node.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Personal record');
+const recordMarks = (node) => node.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-flag');
+const wordsOf = (node) => (node == null ? '' : typeof node === 'string' ? node : [].concat(node.children || []).map(wordsOf).join(''));
 
 describe('the personal-best indicator (item 15)', () => {
   test('a set that only matches the best set shows no record mark; a strictly heavier one shows it', () => {
@@ -89,7 +92,13 @@ describe('the personal-best indicator (item 15)', () => {
     const tie = hosts(tree, (p) => p.testID === 'row-s1')[0];
     const better = hosts(tree, (p) => p.testID === 'row-s2')[0];
     expect(recordMarks(tie)).toHaveLength(0);
-    expect(recordMarks(better)).toHaveLength(1);
+    const flags = recordMarks(better);
+    expect(flags).toHaveLength(1);
+    // The words carry it (greyscale safe): "Personal best", with its own spoken label.
+    expect(wordsOf(flags[0])).toBe('Personal best');
+    expect(flags[0].props.accessibilityLabel).toBe('Set 2 is a personal best');
+    // The retired mark: no "PR" text under the set number on either row.
+    expect(tree.root.findAll((n) => n.type === 'Text' && n.props.children === 'PR')).toHaveLength(0);
   });
 
   test('the logger derives a row\'s record flag from the detected PR that carries the set\'s id', () => {

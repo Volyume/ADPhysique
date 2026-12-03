@@ -108,16 +108,18 @@ describe('the hand-rolled fills on the reviewed screens follow the same rule', (
   });
   test('the workout logger primaries are raised surfaces with white labels', () => {
     // D228 item 9 (monolith first cut): supPrimaryBtn and staleResume moved
-    // with the raw Modals to SessionSheets.js; completeBtn stays on the screen.
+    // with the raw Modals to SessionSheets.js.
+    // RE-PINNED (LOC-863, piece 6): completeBtn left the screen with the old
+    // layout. The logger's one main action, Next exercise, is the shared
+    // PrimaryButton (the 52 high solid ink button), so the screen carries no
+    // local button style of its own; the sheets keep theirs.
     const awScreen = read('screens/ActiveWorkoutScreen.js');
     const awSheets = read('components/workout/session/SessionSheets.js');
-    const aw = awScreen + '\n' + awSheets;
-    // keepTrainingBtn left with the hand-rolled discard modal (D220 addendum
-    // 26, 2026-10-09): the discard confirm is AppAlert's own dialog now.
-    for (const k of ['completeBtn', 'supPrimaryBtn', 'staleResume']) {
-      expect(aw).toMatch(new RegExp(`  ${k}: \\{[^\\n]*backgroundColor: colors\\.surface2, borderWidth: 1, borderColor: colors\\.border`));
+    for (const k of ['supPrimaryBtn', 'staleResume']) {
+      expect(awSheets).toMatch(new RegExp(`  ${k}: \\{[^\\n]*backgroundColor: colors\\.surface2, borderWidth: 1, borderColor: colors\\.border`));
     }
-    expect(aw).not.toMatch(/completeBtnText: \{[^}]*onPrimary/);
+    expect(awScreen).not.toMatch(/completeBtn/);
+    expect(awScreen).toMatch(/<PrimaryButton[\s\S]{0,200}testID="volyume-btn-next-exercise"/);
   });
   test('the in-app splash is still no brand moment: a bare background that, after two seconds, adds a line and a spinner (F-020)', () => {
     // F-020 (LOC-870) replaced the exact one-line body this pinned. The hold is

@@ -1,28 +1,59 @@
 /**
- * StatusStrip (D43 S2)
+ * StatusStrip (D43 S2, restyled LOC-863 piece 6 of LOC-855)
  *
- * Replaces the old collapsed "N notes" accordion (U-A-1) with a horizontal
- * row of CONTENT-LABELLED chips -- Deload, Superset, Coach note, Starter
+ * A row of CONTENT-LABELLED chips -- Deload, Superset, Coach note, Starter
  * session, Target met -- so the session's WHY is glanceable by name, never
  * hidden behind a count. Each chip tap-expands to reveal the same content
- * ActiveWorkoutScreen used to render inline in the notes rail (same copy,
- * same actions); tapping again collapses it. An empty `items` array renders
- * nothing (no strip at all), same "no notes = no rail" guarantee as before.
+ * ActiveWorkoutScreen builds for that note (same copy, same actions); tapping
+ * again collapses it. An empty `items` array renders nothing.
  *
- * `items`: [{ key, label, icon, iconColor, content }] -- `content` is the
- * existing ReactNode ActiveWorkoutScreen already builds for that note (the
- * banner/handlers are untouched; only the collapsed/expanded shell moves).
+ * The chips are the approved borderless grey panel (no edge, no pill), pressed
+ * through the shared Press, with an icon through the shared Icon. The expanded
+ * content is a `Notice`: a borderless panel with the words, and its actions as
+ * quiet text actions, the one place the logger's banners now take their look
+ * from (they used to carry local bordered banners and pill buttons).
+ *
+ * `items`: [{ key, label, icon, content }] -- `content` is a ReactNode.
  */
 import { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import Text from '../Text';
-import { Ionicons } from '@expo/vector-icons';
-import { spacing, radius, type, iconSize, fontScaleCaps } from '../../styles/theme';
-import useTheme from '../../hooks/useTheme';
-import { workoutLoggerSize } from '../../styles/layout';
+import { StyleSheet, View } from 'react-native';
+import Type from '../Type';
+import Icon from '../Icon';
+import Press from '../Press';
+import { TextAction } from '../Button';
+import { redesignTokens } from '../../styles/theme';
+
+const pv = redesignTokens;
+
+/**
+ * A note on the logger: an icon, an optional title, the words, and quiet text
+ * actions. Borderless grey panel; the actions keep the handlers the banner
+ * always had.
+ * @param {{ icon?: string, title?: string, text?: string, actions?: { label: string, onPress: Function, accessibilityLabel?: string, testID?: string }[], children?: any, testID?: string }} props
+ */
+export function Notice({ icon, title, text, actions = [], children, testID }) {
+  return (
+    <View style={styles.notice} testID={testID}>
+      <View style={styles.noticeBody}>
+        {icon ? <View style={styles.noticeIcon}><Icon name={icon} role="row" /></View> : null}
+        <View style={styles.noticeText}>
+          {title ? <Type role="labelStrong">{title}</Type> : null}
+          {text ? <Type role="sub" paragraph>{text}</Type> : null}
+          {children}
+        </View>
+      </View>
+      {actions.length > 0 ? (
+        <View style={styles.noticeActions}>
+          {actions.map((a) => (
+            <TextAction key={a.label} label={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export default function StatusStrip({ items }) {
-  const t = useTheme();
   const [expandedKeys, setExpandedKeys] = useState(() => new Set());
 
   if (!items || items.length === 0) return null;
@@ -42,19 +73,18 @@ export default function StatusStrip({ items }) {
         {items.map(item => {
           const expanded = expandedKeys.has(item.key);
           return (
-            <TouchableOpacity
+            <Press
               key={item.key}
-              style={[styles.chip, { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle }, expanded && { borderColor: t.colors.border }]}
+              style={styles.chip}
               onPress={() => toggle(item.key)}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              accessibilityRole="button"
+              visual={40}
               accessibilityState={{ expanded }}
-              accessibilityLabel={`${item.label}, tap to ${expanded ? 'collapse' : 'expand'}`}
+              label={`${item.label}, tap to ${expanded ? 'collapse' : 'expand'}`}
             >
-              {item.icon && <Ionicons name={item.icon} size={iconSize.sm} color={item.iconColor || t.colors.textSecondary} />}
-              <Text style={[styles.chipText, { color: t.colors.textPrimary }]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{item.label}</Text>
-              <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
-            </TouchableOpacity>
+              {item.icon ? <Icon name={item.icon} role="inline" /> : null}
+              <Type role="action">{item.label}</Type>
+              <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={pv.color.muted} />
+            </Press>
           );
         })}
       </View>
@@ -66,18 +96,22 @@ export default function StatusStrip({ items }) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: spacing.xs },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  container: { gap: pv.space.sm },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm },
+  // The borderless grey panel, 40 high, its target grown to 48 by Press.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    minHeight: workoutLoggerSize.primaryActionMinHeight,
+    gap: pv.space.xs,
+    paddingHorizontal: pv.space.md,
+    minHeight: 40,
+    borderRadius: pv.round.secondary,
+    backgroundColor: pv.color.surface,
   },
-  chipText: { ...type.label },
-  expandedItem: { gap: spacing.sm },
+  expandedItem: { gap: pv.space.sm },
+  notice: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: pv.space.md, gap: pv.space.xs },
+  noticeBody: { flexDirection: 'row', gap: pv.space.md, alignItems: 'flex-start' },
+  noticeIcon: { paddingTop: pv.space.hair },
+  noticeText: { flex: 1, minWidth: 0, gap: pv.space.xs },
+  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm, justifyContent: 'flex-end' },
 });

@@ -33,8 +33,12 @@ const EMPTY_EXERCISE_VIEW = fs.readFileSync(
 // rebuild): the Now card, header and bottom bar became dedicated
 // components; several pins below moved with them. Every invariant is
 // carried, none deleted - only the source anchor moved.
-const SESSION_TOOLBAR = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SessionToolbar.js'), 'utf8');
-const SECTION = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/ExerciseSection.js'), 'utf8');
+// RE-PINNED (LOC-863, piece 6): SessionToolbar, SessionHeader and
+// ExerciseSection are deleted. The page is one focused exercise: LoggerTopBar
+// (close, "Exercise n of m", segment bar, clock, labelled Finish) and
+// ExerciseHeader (name, prescription, Best set, History, the exercise menu).
+const TOP_BAR = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/LoggerTopBar.js'), 'utf8');
+const EXERCISE_HEADER = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/ExerciseHeader.js'), 'utf8');
 const STATUS_STRIP = fs.readFileSync(
   path.join(__dirname, '..', '..', 'components', 'workout', 'StatusStrip.js'),
   'utf8',
@@ -47,14 +51,20 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // control, always present, so the bottom bar never offers Finish (its
     // advance is Next exercise or nothing). WorkoutHeader is no longer
     // rendered by the logger.
-    expect(ACTIVE_WORKOUT).toContain('<SessionToolbar');
+    // RE-PINNED (LOC-863, piece 6): the labelled Finish in LoggerTopBar is the
+    // ONE finish control (the leave sheet's "Finish now" is the same handler).
+    expect(ACTIVE_WORKOUT).toContain('<LoggerTopBar');
+    expect(ACTIVE_WORKOUT).not.toContain('<SessionToolbar');
     expect(ACTIVE_WORKOUT).toContain('onFinish={handleFinishWorkout}');
     expect(ACTIVE_WORKOUT).not.toContain('<WorkoutHeader');
     expect(ACTIVE_WORKOUT).not.toContain("testID: 'volyume-btn-finish-primary'");
     // Stage B (D220): the bottom bar is retired from the render altogether.
     expect(ACTIVE_WORKOUT).not.toContain('<WorkoutBottomBar');
-    expect(SESSION_TOOLBAR).toContain('testID="volyume-workout-finish"');
-    expect(SESSION_TOOLBAR).toContain('accessibilityLabel="Finish workout"');
+    expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
+    expect(TOP_BAR).toContain('label="Finish workout"');
+    expect(TOP_BAR).toContain('<Type role="action">Finish</Type>');
+    // Exactly one Finish control in the bar: the one testID is on one control.
+    expect(TOP_BAR.match(/testID="volyume-workout-finish"/g)).toHaveLength(1);
   });
 
   test('finish-workout confirmation and retry copy use the same action name', () => {
@@ -127,7 +137,13 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).toContain('checkLabel: nextCheckLabel,');
     const SET_ROW = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SetRow.js'), 'utf8');
     expect(SET_ROW).toContain('label={checkLabel || defaultCheckLabel(check, marker)}');
-    expect(SET_ROW).toContain('accessibilityLabel={label}');
+    // RE-PINNED (LOC-863, piece 6): the check is a Press; Press maps its
+    // required `label` straight to accessibilityLabel, so the spoken name is
+    // the action's name by construction (the old inline accessibilityLabel
+    // prop is gone from SetRow).
+    expect(SET_ROW).toMatch(/function CheckButton\([^)]*\) \{[\s\S]*?<Press[\s\S]*?label=\{label\}/);
+    const PRESS = fs.readFileSync(path.resolve(__dirname, '../../components/Press.js'), 'utf8');
+    expect(PRESS).toContain('accessibilityLabel={label}');
   });
 
   test('beginner education is a named overflow row, never chrome inside the set card (founder ruling 2026-07-12)', () => {
@@ -136,11 +152,19 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // education is pull-only behind a named row.
     expect(SHEETS).toContain("'How logging works'");
     expect(SHEETS).toContain('accessibilityLabel="How logging works"');
-    expect(SHEETS).toContain('Tap the exercise name to see its info and form tips. Use exercise options for warm-ups, swaps and session settings.');
+    // RE-PINNED (LOC-863, piece 6): the glossary alert is pinned on the part
+    // of its copy that is still true. Its "Tap the exercise name to see its
+    // info" sentence is STALE (the name is no longer a tap; Exercise info is a
+    // row of the exercise menu): reported as a source defect, not pinned.
+    expect(SHEETS).toContain('Enter weight and reps, then tap the check when done.');
     expect(SHEETS).toContain('accessibilityLabel="Exercise options"');
-    // The Exercise info row is gone: form tips open from the exercise name, not from options.
     expect(SHEETS).not.toContain('Use exercise options for form tips');
-    expect(ACTIVE_WORKOUT).toContain('onPressHeader={handleOpenExerciseDetails}');
+    // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
+    // menu's "Exercise info" row (the name is no longer a tap), and the menu
+    // control wears a one-word cue until the first-use help has been opened.
+    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenExerciseMenu}');
+    expect(ACTIVE_WORKOUT).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
+    expect(ACTIVE_WORKOUT).toMatch(/\{ key: 'info', label: 'Exercise info'[^}]*onPress: handleOpenExerciseDetails/);
     expect(SHEETS).not.toContain('accessibilityLabel="More options for this exercise"');
     expect(ACTIVE_WORKOUT).not.toContain('accessibilityLabel="More options for this exercise"');
     // The hint's RENDER is gone (its frozen style entries await the queued
@@ -148,15 +172,29 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).not.toContain('styles.firstSetHint');
     // The note input moved into NowCard, same calm placeholder.
     // Re-pinned: D220 addendum 27 (audit D7), the off-scale 14 moved to iconSize.sm.
-    expect(STATUS_STRIP).toContain("item.icon && <Ionicons name={item.icon} size={iconSize.sm} color={item.iconColor || t.colors.textSecondary} />");
-    expect(STATUS_STRIP).toMatch(/chip: \{[\s\S]*borderWidth: 1,[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
+    // RE-PINNED (LOC-863, piece 6): the chip is the approved borderless grey
+    // panel pressed through the shared Press. Its icon is the shared Icon (no
+    // raw Ionicons size or colour), and the thumb-target contract is the same:
+    // drawn 40 dp, its reach grown to the 48 dp minimum by Press (`visual`).
+    expect(STATUS_STRIP).toContain('{item.icon ? <Icon name={item.icon} role="inline" /> : null}');
+    expect(STATUS_STRIP).not.toContain('Ionicons');
+    expect(STATUS_STRIP).toMatch(/<Press[\s\S]*?style=\{styles\.chip\}[\s\S]*?visual=\{40\}/);
+    expect(STATUS_STRIP).toMatch(/chip: \{[^}]*minHeight: 40,/);
+    expect(STATUS_STRIP).not.toMatch(/chip: \{[^}]*borderWidth/);
     expect(ACTIVE_WORKOUT).not.toContain('sparkles');
   });
 
   test('previous performance cues use a compact control instead of inline link copy', () => {
     expect(ACTIVE_WORKOUT).not.toContain('Tap to use');
-    expect(ACTIVE_WORKOUT).toContain('beatLineCue');
-    expect(ACTIVE_WORKOUT).toContain('beatLineCueText');
+    // RE-PINNED (LOC-863, piece 6): the beat-line chip (beatLineCue styles) is
+    // retired with the old Now card. The cue is now the row's "Last time" cell
+    // in SetRow: the previous set's figures in the small muted role, and the
+    // cell itself is the control (a labelled Press), never inline link copy.
+    const SET_ROW_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SetRow.js'), 'utf8');
+    expect(SET_ROW_SRC).not.toContain('Tap to use');
+    expect(SET_ROW_SRC).toContain('label="Use last session\'s set"');
+    expect(SET_ROW_SRC).toMatch(/<Type role="detail" tone="muted" numberOfLines=\{2\}>\s*\{text\}/);
+    expect(ACTIVE_WORKOUT).not.toContain('beatLineCue');
   });
 
   test('exercise swaps reset stale in-progress logger state', () => {
@@ -222,34 +260,18 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // Stage B (D220): the position line feeds the rest sheet's next-set line.
     // RE-POINTED under LOC-399 (P1-07): the hand-built "w units × r" is the one kgByReps lockup.
     expect(ACTIVE_WORKOUT).toContain('return joinDot(orientationLabel, kgByReps(w, r, { units }));');
-    // RE-PINNED for the logger rebuild stage A (D220): the active exercise's
-    // name is the ExerciseSection header (amber title role, one line); the
-    // old title row and its chevron are no longer rendered. The frozen
-    // styles below stay pinned until the stage D clean-up removes them.
+    // RE-PINNED (LOC-863, piece 6): the exercise name is ExerciseHeader's page
+    // title (ClampedName, pageTitle role). The old one-line shrinking name
+    // (label semibold, adjustsFontSizeToFit, NAME_MIN_SCALE, a 56 dp
+    // ExerciseSection header) is retired by design: the name wraps to two
+    // lines and is never fit-scaled (F-198), so a long library name is read
+    // in full, and a tap on a cut name shows every line (ClampedName).
     expect(ACTIVE_WORKOUT).toContain('name={exercise.name}');
-    // D220 addendum 10: the guide is behind the active header's name tap.
-    expect(ACTIVE_WORKOUT).toContain('onPressHeader={handleOpenExerciseDetails}');
-    // Re-pinned (founder orders 2026-08-17, Campaign 27/28): the exercise
-    // name stepped down one notch, title -> bodyStrong ("ever so slightly
-    // smaller"), and the tap row gained the details chevron - the name now
-    // shrinks (minWidth: 0) so the chevron hugs its end, drops Android's
-    // extra font padding for a true centre line with the dots, and the tap
-    // row centres on the same 44dp axis the dots box uses.
-    // Re-pinned 2026-08-18 (founder device order): a second step down,
-    // bodyStrong -> label + semibold, after the 16px name overpowered the
-    // outline strip on the S22 walk. Layout facts stay pinned unchanged.
-    // Clean-up (D220): the title row's frozen styles are deleted with it;
-    // the exercise name is ExerciseSection's title, one line. Re-pinned
-    // (founder device verdict 2026-10-08, D220 addendum 7): the plan
-    // detail's exercise row, bodyStrong in primary ink, not amber.
-    // Addendum 10: the name is back at the founder's 2026-08-18 size, label
-    // semibold, so every library name holds one line across the header.
-    expect(SECTION).toContain("name: { ...t.type.w(t.type.label, 'semibold'), color: t.colors.textPrimary },");
-    // D220 addendum 9 (founder render verdict): the name holds ONE line and
-    // the whole header is the tap, a 56 dp row.
-    expect(SECTION).toMatch(/style=\{\[styles\.name, live\.name, skipped && live\.nameSkipped\]\}\s*numberOfLines=\{1\}\s*adjustsFontSizeToFit\s*minimumFontScale=\{NAME_MIN_SCALE\}/);
-    expect(SECTION).toMatch(/header: \{[\s\S]{0,120}?minHeight: HEADER_MIN_HEIGHT,/);
-    expect(SECTION).toContain('const HEADER_MIN_HEIGHT = 56;');
+    expect(EXERCISE_HEADER).toContain('<ClampedName name={name} role="pageTitle" lines={2} />');
+    expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
+    // The exercise's info is one tap from the menu control at the end of the
+    // name line (see the "Exercise info" row pinned in the education test).
+    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenExerciseMenu}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');
@@ -265,22 +287,27 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // R5 (D66, 2026-07-11): the elapsed timer moved off brand amber onto
     // textPrimary - it is data, not decoration, and the header amber
     // competed with the single filled Log set CTA. Same type.num role.
-    // Clean-up (D220): the clock is SessionClock, tabular title numerals in
-    // Re-pinned (D220 addendum 12): the clock sits on the session title's
-    // line (SessionHeader), tabular title numerals in secondary ink, no pill,
-    // no caption, and the toolbar no longer hosts it.
+    // RE-PINNED (LOC-863, piece 6): the clock is SessionClock, drawn by the
+    // semantic Type role (detail, muted, tabular figures), no pill and no
+    // caption, and it sits on the top bar's position line (SessionHeader and
+    // SessionToolbar are deleted). It stays a fact, never decoration.
     const CLOCK = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SessionClock.js'), 'utf8');
-    expect(CLOCK).toContain("text: { ...t.type.num('title'), color: t.colors.textPrimary },");
-    const HEADER = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SessionHeader.js'), 'utf8');
-    expect(HEADER).toContain('{startTime ? <SessionClock startTime={startTime} /> : null}');
-    const TOOLBAR = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SessionToolbar.js'), 'utf8');
-    expect(TOOLBAR).not.toContain('SessionClock');
+    expect(CLOCK).toContain('role="detail"');
+    expect(CLOCK).toContain('tone="muted"');
+    expect(CLOCK).toContain("clock: { fontVariant: ['tabular-nums'], flexShrink: 0 }");
+    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} /> : null}');
     // letterSpacing: 0 literal removed (design campaign D3, 2026-07-09): raw
     // letterSpacing literals are swept to tokens/deleted app-wide; 0 was
     // value-identical to the RN default so the property is simply gone now.
     // D148: the logger's primary is the standard primary (raised surface,
     // white label), not an amber fill.
-    expect(ACTIVE_WORKOUT).toContain('completeBtnText: { ...type.bodyStrong, color: colors.textPrimary }');
+    // RE-PINNED (LOC-863, piece 6): completeBtn/completeBtnText are deleted;
+    // the logger's advance is the shared PrimaryButton (its type is the
+    // button system's, not a local style), and no local hard-coded
+    // size/weight style stands in for it.
+    expect(ACTIVE_WORKOUT).toContain('<PrimaryButton');
+    expect(ACTIVE_WORKOUT).toContain('testID="volyume-btn-next-exercise"');
+    expect(ACTIVE_WORKOUT).not.toContain('completeBtnText');
     expect(SHEETS).toContain('sheetTitle: { ...type.title, color: colors.textPrimary, marginBottom: spacing.sm }');
     expect(SHEETS).toContain('swapTitle: { ...type.title, color: colors.textPrimary }');
     expect(SHEETS).toContain('supTitle: { ...type.h3, color: colors.textPrimary }');
@@ -291,12 +318,20 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
 
 
   test('menu and secondary actions are plain under fatigue', () => {
-    expect(ACTIVE_WORKOUT).toContain("import { workoutLoggerSize } from '../styles/layout';");
-    // Clean-up (D220): the overflow is the section footer's 48 dp target.
-    // Addendum 13: the overflow sits in the 36 dp check column, taken to
-    // 48 dp by its slop, so its glyph shares the row checks' centre line.
-    expect(SECTION).toMatch(/more: \{\s*minWidth: SET_COLUMNS\.check,\s*height: touchTarget\.minimum,/);
-    expect(SECTION).toContain('hitSlop={MORE_HIT_SLOP}');
+    // RE-PINNED (LOC-863, piece 6): the screen no longer imports
+    // workoutLoggerSize (its local sized styles are deleted). The thumb-reach
+    // guarantee is now carried by the shared parts: Press grows any tappable
+    // to a 48 dp hit area (hitSlopFor from touchTarget.minimum), Button pads a
+    // short compact action up to the same floor, and the logger's own controls
+    // state 48 dp outright (pinned below).
+    const PRESS_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/Press.js'), 'utf8');
+    expect(PRESS_SRC).toContain('Math.ceil((touchTarget.minimum - (visual || 0)) / 2)');
+    const BUTTON_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/Button.js'), 'utf8');
+    expect(BUTTON_SRC).toContain('const shortfall = Math.max(0, touchTarget.minimum - drawnHeight);');
+    // The exercise's overflow is the menu control at the end of the name line:
+    // a 48 dp target (24 dp glyph taken to 48 dp by Press), sitting on the page margin.
+    expect(EXERCISE_HEADER).toMatch(/menu: \{ minHeight: 48, minWidth: 48,/);
+    expect(EXERCISE_HEADER).toMatch(/testID="volyume-section-more"[\s\S]*?visual=\{24\}/);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.swapBtn}');
     expect(ACTIVE_WORKOUT).not.toContain('swapBtnText');
     // R3 rebuild: the header's finish control and the bar's actions moved
@@ -322,28 +357,36 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // its test id and its full spoken name.
     // Addendum 15: one control style for all five (close, the tools and
     // Finish): a 48 dp target each, evenly spaced across the bar.
-    expect(SESSION_TOOLBAR).toMatch(/control: \{\s*width: touchTarget\.minimum,\s*height: touchTarget\.minimum/);
-    expect(SESSION_TOOLBAR).toContain("justifyContent: 'space-between',");
-    expect(SESSION_TOOLBAR).toContain('testID="volyume-workout-close"');
-    expect(SESSION_TOOLBAR).toContain('testID="volyume-workout-finish"');
-    expect(ACTIVE_WORKOUT).toContain('inlineActionPill');
+    // RE-PINNED (LOC-863, piece 6): LoggerTopBar. Close is a 48 x 48 target,
+    // Finish a labelled control at least 48 dp tall (and 56 wide), each a Press
+    // named for the screen reader. The even five-control spacing of the old
+    // toolbar is gone with the toolbar (it is now close, position, Finish).
+    expect(TOP_BAR).toMatch(/close: \{ width: 48, height: 48,/);
+    expect(TOP_BAR).toMatch(/finish: \{ minHeight: 48, minWidth: 56,/);
+    expect(TOP_BAR).toContain('testID="volyume-workout-close"');
+    expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
+    // RE-PINNED (LOC-863, piece 6): inlineActionPill, clusterCancel and
+    // autoAdvanceRowActionBtn are deleted. The under-table Add set, the
+    // between-sides and cluster Cancel and Mini-set are the shared TextAction
+    // (Button's touch-target floor above), so none is a small bare control.
+    expect(ACTIVE_WORKOUT).toMatch(/<TextAction\s+label="Add set"[\s\S]*?testID="volyume-btn-extra-set"/);
+    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
+    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel set', onPress: cancelPerSide,");
+    expect(ACTIVE_WORKOUT).toContain('<TextAction label="Mini-set" icon="add" onPress={addMiniSet}');
+    const STATUS_STRIP_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/workout/StatusStrip.js'), 'utf8');
+    expect(STATUS_STRIP_SRC).toContain('<TextAction key={a.label} label={a.label} onPress={a.onPress}');
     // Re-pinned for D43 S1 extraction: addFirstBtn/addFirstBtnText moved to
     // src/components/workout/EmptyExerciseView.js's own frozen styles.
     expect(EMPTY_EXERCISE_VIEW).toMatch(/addFirstBtn: \{[\s\S]*minHeight: workoutLoggerSize\.addExerciseMinHeight,[\s\S]*backgroundColor: colors\.surface2,[\s\S]*paddingHorizontal: spacing\.lg,[\s\S]*paddingVertical: spacing\.sm/);
     expect(EMPTY_EXERCISE_VIEW).toContain('addFirstBtnText: { ...type.label, color: colors.textPrimary }');
     expect(EMPTY_EXERCISE_VIEW).not.toContain('addFirstBtnText: { fontSize: fontSize.lg');
-    // D1 sweep (design-consistency-audit-2026-08-06, DD62/DD63): this
-    // assertion's greedy [\s\S]* previously matched past inlineActionPill's
-    // own closing brace and was satisfied by an unrelated literal
-    // `minHeight: 44` further down the file (swapBrowseBtn, now converted to
-    // the workoutLoggerSize token). inlineActionPill itself has used
-    // workoutLoggerSize.primaryActionMinHeight since D43 S5 (see the comment
-    // on that style); scope the match to its own block.
-    expect(ACTIVE_WORKOUT).toMatch(/inlineActionPill: \{[\s\S]*?minHeight: workoutLoggerSize\.primaryActionMinHeight[\s\S]*?\n  \},/);
-    // Re-pinned for D43 S2: notesChip's thumb-target contract moved to
-    // StatusStrip's chip style (see the StatusStrip assertions above).
-    expect(ACTIVE_WORKOUT).toMatch(/clusterCancel: \{[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
-    expect(ACTIVE_WORKOUT).toMatch(/autoAdvanceRowActionBtn: \{[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
+    // RE-PINNED (LOC-863, piece 6): inlineActionPill, clusterCancel and
+    // autoAdvanceRowActionBtn (and their workoutLoggerSize minHeights) are
+    // deleted with the old banners and pill buttons. The same thumb-target
+    // contract is carried by the shared TextAction (Button pads a short
+    // compact action to the 48 dp floor), which Notice draws for its actions
+    // and the screen uses for Add set and Mini-set (pinned in the test above).
+    expect(ACTIVE_WORKOUT).not.toMatch(/inlineActionPill|clusterCancel|autoAdvanceRowActionBtn/);
     expect(ACTIVE_WORKOUT).toContain('function openAddExercisePicker()');
     expect(ACTIVE_WORKOUT).toContain("setPickerMode('add');");
     expect(ACTIVE_WORKOUT).toContain('onAdd={openAddExercisePicker}');

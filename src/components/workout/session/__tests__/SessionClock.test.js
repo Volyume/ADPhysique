@@ -4,20 +4,34 @@
  * under Jest, and, with the Jest switch turned off, that the one-second tick
  * re-renders the value and that unmount clears the interval and the app-state
  * subscription. Plus the token-only source guard.
+ *
+ * The look (LOC-863, the approved logger): the clock is small muted tabular
+ * figures in the shared Type's 'detail' role at the muted tone, a timer with
+ * the spoken label, one line, and no caption (a running clock says what it
+ * is). The expected size, face and cap come from redesignTokens.text.detail
+ * through designRole, never from a literal.
  */
 import fs from 'fs';
 import path from 'path';
 import { AppState } from 'react-native';
 import { create, act } from 'react-test-renderer';
-import { resolveTheme, type } from '../../../../styles/theme';
+import { resolveTheme, redesignTokens } from '../../../../styles/theme';
+import { designRole } from '../../../../styles/designRole';
 import SessionClock, { formatClock } from '../SessionClock';
 
 const START = 1700000000000;
 const MIN = 60 * 1000;
 const SEC = 1000;
 // Redesign flag on (4.0.0): one light palette, read from the live theme (the
-// static `colors` singleton is the retired dark palette).
+// static `colors` singleton is the retired dark palette). Type reads useTheme,
+// which resolves the same light palette; the muted tone is textMuted.
 const colors = resolveTheme({ theme: 'dark' }).colors;
+// What the 'detail' role at the muted tone draws, from the same helper Type uses.
+const DETAIL = designRole('detail', colors.textMuted);
+const detailStyle = flatStyle(DETAIL.style);
+function flatStyle(style) {
+  return Object.assign({}, ...[].concat(style).filter(Boolean).map((x) => (Array.isArray(x) ? flatStyle(x) : x)));
+}
 
 function render(element) {
   let tree;
@@ -37,7 +51,7 @@ function pill(tree) {
 }
 const texts = (tree) => tree.root.findAll((n) => n.type === 'Text');
 const numerals = (tree) => textOf(pill(tree));
-const flat = (style) => Object.assign({}, ...[].concat(style).filter(Boolean));
+const flat = (style) => flatStyle(style);
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -85,20 +99,29 @@ describe('SessionClock render', () => {
     expect(numerals(tree)).toBe('0:00');
   });
 
-  test('one Text only: no Elapsed caption, primary ink at the tabular title numerals, no fill, no edge, no minHeight', () => {
+  test('one Text only: no Elapsed caption, the small muted detail role with tabular figures, no fill, no edge, no minHeight', () => {
     jest.spyOn(Date, 'now').mockReturnValue(START + 12 * MIN + 6 * SEC);
     const tree = render(<SessionClock startTime={START} />);
     expect(texts(tree)).toHaveLength(1);
     expect(tree.root.findAll((n) => n.type === 'View')).toHaveLength(0);
     expect(textOf(tree.toJSON())).not.toContain('Elapsed');
     const node = pill(tree);
-    expect(node.props.numberOfLines).toBe(1);
+    // RE-PINNED (LOC-863, piece 6; clip check at 360 wide and 2.0x text): the clock is never cut to a fraction
+    // of the time (it read "12:0"); it does not shrink, and the top bar's row wraps instead.
+    expect(node.props.numberOfLines).toBeUndefined();
+    expect(flat(node.props.style).flexShrink).toBe(0);
     const v = flat(node.props.style);
-    expect(v.color).toBe(colors.textPrimary);
-    expect(v.color).toBe('#191B1E');
-    expect(v.fontSize).toBe(type.title.fontSize);
-    expect(v.fontFamily).toBe(type.num('title').fontFamily);
+    // Muted ink, the 'detail' role's own size, line height and face.
+    expect(v.color).toBe(colors.textMuted);
+    expect(v.color).not.toBe(colors.textPrimary);
+    expect(v.color).toBe(redesignTokens.color.muted);
+    expect(v.fontSize).toBe(redesignTokens.text.detail.fontSize);
+    expect(v.fontSize).toBe(detailStyle.fontSize);
+    expect(v.lineHeight).toBe(detailStyle.lineHeight);
+    expect(v.fontFamily).toBe(detailStyle.fontFamily);
     expect(v.fontVariant).toEqual(['tabular-nums']);
+    // The role's own cap on the phone's text size.
+    expect(node.props.maxFontSizeMultiplier).toBe(DETAIL.maxFontSizeMultiplier);
     expect(v.backgroundColor).toBeUndefined();
     expect(v.borderColor).toBeUndefined();
     expect(v.borderWidth).toBeUndefined();

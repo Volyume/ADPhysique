@@ -62,12 +62,20 @@ describe('ActiveWorkoutScreen "next time" note offers a More/Less expand (EP-15/
   });
 
   test('an expand/collapse control exists with accessible labels for both states', () => {
-    expect(ACTIVE_WORKOUT).toContain("accessibilityLabel={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}");
+    // RE-PINNED (LOC-863, piece 6): the toggle is now the shared Press with a
+    // `label` prop (Press turns it into the accessibility label), so the two
+    // state labels are pinned on that prop. Same accessible labels, same words.
+    expect(ACTIVE_WORKOUT).toContain("label={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}");
+    expect(ACTIVE_WORKOUT).toContain('accessibilityState={{ expanded: isNoteExpanded }}');
     expect(ACTIVE_WORKOUT).toMatch(/\{isNoteExpanded \? 'Less' : 'More'\}/);
   });
 
   test('the existing dismiss ("Got it") action and markNoteShown write are untouched', () => {
     expect(ACTIVE_WORKOUT).toContain("try { await markNoteShown(note.id); } catch (_e) {}");
-    expect(ACTIVE_WORKOUT).toContain('accessibilityLabel="Dismiss note"');
+    // RE-PINNED (LOC-863, piece 6): the dismiss is now an action of the shared
+    // <Notice> panel (rendered as a TextAction), so the label sits in the
+    // action object rather than as a JSX attribute.
+    expect(ACTIVE_WORKOUT).toContain("accessibilityLabel: 'Dismiss note'");
+    expect(ACTIVE_WORKOUT).toContain("label: 'Got it',\n                      accessibilityLabel: 'Dismiss note',");
   });
 });

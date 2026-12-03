@@ -58,7 +58,10 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     const well = host(tree, `volyume-well-${field}`);
     if (!well) throw new Error(`no ${field} well on screen`);
     const spoken = well.props.accessibilityValue?.text;
-    return spoken === 'empty' || spoken == null ? '' : spoken;
+    if (spoken === 'empty' || spoken == null) return '';
+    // LOC-863: a well now speaks its unit and whether it is only prescribed ("80 kilograms, prescribed,
+    // not logged", F-197), so the value is the number before the unit. What the screen decides is unchanged.
+    return String(spoken).split(',')[0].replace(/ (kilograms?|pounds?)$/, '');
   }
   const tapLog = (tree) => actFlush(() => pressable(tree, 'volyume-btn-complete-set').props.onPress());
 
@@ -134,8 +137,15 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     }
   }
 
+  // RE-PINNED (LOC-863, piece 6): the exercise's menu control opens the exercise menu, whose "More
+  // options" row opens the overflow sheet that still carries "Warm-up sets". A menu row closes the
+  // menu first and runs its action on the next tick, so the test waits one.
   const openWarmupSheet = async (tree) => {
     await actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
+    await actFlush(async () => {
+      pressable(tree, 'volyume-menu-more').props.onPress();
+      await new Promise((r) => setTimeout(r, 20));
+    });
     await actFlush(() => pressableByLabel(tree, (l) => l === 'Warm-up sets').props.onPress());
   };
   const pickSheetRow = (tree, index) => actFlush(() => {

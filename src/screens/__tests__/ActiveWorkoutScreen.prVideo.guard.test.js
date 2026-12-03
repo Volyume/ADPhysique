@@ -15,7 +15,8 @@
  *     history read for another exercise (the one render after an exercise
  *     change, before the reset runs) all mean no offer;
  *   - it shows over an earned record, on a warm-up, mid-cluster or mid-pair;
- *   - either video action shows under calm mode or an open ED flag (only an
+ *   - either video action (the PR offer, Share, or the exercise menu's Film row)
+ *     shows under calm mode or an open ED flag (only an
  *     explicit false from usePhotoSuppression), or the offer shows with no
  *     room for another video;
  *   - a PR the logger makes loses its set number (all three writes), or the
@@ -32,6 +33,8 @@ import { validateSetEntryValue, countProgressSets } from '../../lib/workoutHelpe
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'ActiveWorkoutScreen.js'), 'utf8');
 const SHEETS = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'SessionSheets.js'), 'utf8');
+// RE-PINNED (LOC-863, piece 6): the exercise menu lives in LoggerSheets.js.
+const LOGGER_SHEETS = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'LoggerSheets.js'), 'utf8');
 
 function block(startMarker, endMarker) {
   const start = SRC.indexOf(startMarker);
@@ -117,14 +120,26 @@ describe('both video actions are hidden under calm mode or an open ED flag, fail
   });
 
   test('the row renders for a record or an offer, with both actions handed in', () => {
+    // RE-PINNED (LOC-863, piece 6): RecordLine now draws both actions as a
+    // TextAction (amber dot and ink words), but the screen still hands them in
+    // as the same two props, each already gated on clipsSuppressed === false.
     expect(SRC).toContain('{exerciseRecord || recordOffer ? (');
     expect(SRC).toContain('<RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />');
     expect(SRC.split('<RecordLine ').length - 1).toBe(1);
   });
 
-  test('the footer\'s Film hears the same verdict: the card gets onFilm only on an explicit false, and the sheet carries no clip prop', () => {
-    expect(SRC).toContain('onFilm={clipsSuppressed === false ? handleRecordClip : null}');
+  test('the menu\'s Film hears the same verdict: the row exists only on an explicit false, and neither sheet file carries a clip prop', () => {
+    // RE-PINNED (LOC-863, piece 6): the set card and its footer (onFilm) are
+    // gone. Film is now a row of the exercise menu, built in the screen's
+    // exerciseMenuRows, and the row is present only when clipsSuppressed is an
+    // explicit false (calm mode and an open ED flag, or an unknown verdict,
+    // draw no Film row: fail closed). The sheets receive finished rows, so
+    // they must carry no clip logic of their own.
+    expect(SRC).toContain("clipsSuppressed === false\n      ? { key: 'film', label: 'Film a set',");
+    expect(SRC).toContain("onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }\n      : null,");
+    expect(SRC).not.toContain('onFilm=');
     expect(SHEETS).not.toMatch(/nextSetWouldBePR|clipsSuppressed|handleRecordClip/);
+    expect(LOGGER_SHEETS).not.toMatch(/nextSetWouldBePR|clipsSuppressed|handleRecordClip/);
   });
 });
 

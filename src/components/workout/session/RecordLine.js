@@ -53,12 +53,10 @@
  *              only with a real record, never with the first lift.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, AccessibilityInfo, Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import Text from '../../Text';
-import useTheme from '../../../hooks/useTheme';
-import { spacing, motion, iconSize, fontScaleCaps } from '../../../styles/theme';
-import { touchTarget } from '../../../styles/layout';
+import { Animated, Easing, StyleSheet, AccessibilityInfo, View } from 'react-native';
+import Type from '../../Type';
+import { TextAction } from '../../Button';
+import { motion, redesignTokens } from '../../../styles/theme';
 import * as haptics from '../../../lib/haptics';
 import { getWellbeingMode, isCalm } from '../../../lib/wellbeing';
 import { kg, kgByReps } from '../../../lib/format';
@@ -141,7 +139,6 @@ const EASE_DECELERATE = Easing.bezier(...motion.easeDecelerate);
 export default function RecordLine({
   record, celebrate = false, reduceMotion = false, offer = null, action = null,
 }) {
-  const t = useTheme();
   const isFirstLift = record?.type === 'first_lift';
   // The pre-set form needs its words and a way to take it; it never stands
   // in for a record.
@@ -183,98 +180,50 @@ export default function RecordLine({
 
   if (!record && !offerShown) return null;
 
+  // The approved record feedback (F-204, F-422): an amber dot and the words, in
+  // ink, left aligned like every other row of the table. Never gold, never the
+  // warning yellow, never a glyph or a colour on its own: the words carry it, so
+  // the record reads the same in greyscale. A first lift and the pre-set offer
+  // are quieter (muted ink, no dot).
   const quiet = isFirstLift || !record;
-  const live = {
-    band: { borderBottomColor: t.colors.borderSubtle },
-    text: { ...t.type.bodySm, color: quiet ? t.colors.textSecondary : t.colors.textPrimary },
-    glyph: quiet ? t.colors.textMuted : t.colors.gold,
-    dot: { ...t.type.bodySm, color: t.colors.textMuted },
-    // Text ink, not amber: on the logger amber is the set you are on, a
-    // record, Finish and the drain line, nothing else (D220 addendum 30).
-    action: { ...t.type.label, color: t.colors.textPrimary },
-  };
-  const glyph = record ? recordGlyph(record.type) : 'flag-outline';
   const label = record && !isFirstLift ? `Personal record. ${text}` : text;
   const hasAction = !!rowAction;
 
   return (
     <Animated.View
-      style={[styles.band, hasAction && styles.bandWithAction, live.band, { opacity, transform: [{ translateY: shift }] }]}
+      style={[styles.band, { opacity, transform: [{ translateY: shift }] }]}
       accessible={!hasAction}
       accessibilityRole={hasAction ? undefined : 'text'}
       accessibilityLabel={hasAction ? undefined : label}
       testID="volyume-record-line"
     >
       <View
-        style={[styles.fact, hasAction && styles.factWithAction]}
+        style={styles.fact}
         accessible={hasAction}
         accessibilityRole={hasAction ? 'text' : undefined}
         accessibilityLabel={hasAction ? label : undefined}
       >
-        <Ionicons name={glyph} size={iconSize.sm} color={live.glyph} />
-        <Text style={[styles.text, live.text]} maxFontSizeMultiplier={fontScaleCaps.reading}>
-          {text}
-        </Text>
+        {quiet ? null : <View style={styles.dot} />}
+        <Type role="sub" tone={quiet ? 'muted' : 'ink'} style={styles.text}>{text}</Type>
       </View>
       {hasAction ? (
-        <View style={styles.actionGroup}>
-          <Text
-            style={live.dot}
-            maxFontSizeMultiplier={fontScaleCaps.reading}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          >
-            {MIDDLE_DOT}
-          </Text>
-          <Pressable
-            style={styles.action}
-            onPress={rowAction.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={rowAction.a11y}
-            testID="volyume-record-line-action"
-          >
-            <Text style={live.action} maxFontSizeMultiplier={fontScaleCaps.reading}>
-              {rowAction.label}
-            </Text>
-          </Pressable>
-        </View>
+        <TextAction
+          label={rowAction.label}
+          onPress={rowAction.onPress}
+          accessibilityLabel={rowAction.a11y}
+          testID="volyume-record-line-action"
+        />
       ) : null}
     </Animated.View>
   );
 }
 
-// A row of the table: taller than the column labels (36), shorter than a
-// set row (64), with the table's hairline under it so the footer's spacing
-// below is the card's normal spacing.
-const BAND_MIN_HEIGHT = 48;
+const pv = redesignTokens;
 
 const styles = StyleSheet.create({
-  band: {
-    minHeight: BAND_MIN_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
-  },
-  // With an action the band is exactly the action's 48 dp tall, and wraps:
-  // at the largest text sizes the action moves under the words, centred,
-  // rather than clipping either.
-  bandWithAction: { paddingVertical: 0, flexWrap: 'wrap', rowGap: 0 },
-  // The glyph and the words, centred as a pair.
-  fact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexShrink: 1 },
-  factWithAction: { paddingVertical: spacing.xs },
-  // Centred as a pair with the glyph; wraps when it must and never truncates.
-  text: { flexShrink: 1, textAlign: 'center' },
-  actionGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // A text action, a full thumb tall: the label sits in a 48 dp hit area.
-  action: {
-    minHeight: touchTarget.minimum,
-    minWidth: touchTarget.minimum,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // A row under the table, left aligned: the fact, then its action when there is one.
+  band: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: pv.space.md, paddingVertical: pv.space.xs },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
+  text: { flexShrink: 1 },
 });

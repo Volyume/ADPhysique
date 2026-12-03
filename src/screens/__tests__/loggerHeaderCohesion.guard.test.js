@@ -9,16 +9,18 @@
  * guard suites' headers) that pin the specific defects fixed in this wave so
  * they cannot silently regress:
  *
- *  R2-2  the header X, elapsed timer and Finish are ONE family - the X and
- *        Finish share the contained icon-button chrome (surface fill, subtle
- *        border, small-surface radius.md, 44dp height); the elapsed timer
- *        keeps its type.num('title') tabular numerals and gains the
- *        standard's overline micro-label. Applied identically to the header
- *        twin in EmptyExerciseView.js.
+ *  R2-2  the header X, elapsed timer and Finish are ONE family.
+ *        RE-PINNED (LOC-863, piece 6): the old toolbar (contained icon-button
+ *        chrome on the X and Finish) is deleted. The top bar is LoggerTopBar:
+ *        the X is a 48 dp icon control, Finish a labelled 48 dp text control,
+ *        the elapsed timer keeps tabular figures. The header twin in
+ *        EmptyExerciseView.js keeps its own contained chrome and stays pinned.
  *  R2-3  the RestTimer row can no longer overflow / clip a control off the
- *        right screen edge (readout absorbs+shrinks, the ±15/Skip controls
- *        never shrink); the set-card note pencil joins the contained
- *        icon-button family.
+ *        right screen edge. RE-PINNED (LOC-863, piece 6): the ink strip lets
+ *        its readout shrink (minWidth 0) and WRAPS its controls onto a second
+ *        line rather than shrinking or clipping them, each a 48 dp outlined
+ *        button; the set-card note pencil is gone, its replacement (the
+ *        More/Less note toggle) keeps a 48 dp reach.
  *  R2-4  the est-max readout is its own quiet caption line (not wrapped in
  *        the narrow Reps label column) and is tabular.
  *
@@ -35,6 +37,8 @@ const ACTIVE = read('../ActiveWorkoutScreen.js');
 // the raw Modals to SessionSheets.js.
 const SHEETS = read('../../components/workout/session/SessionSheets.js');
 const REST = read('../../components/RestTimer.js');
+const TOP_BAR = read('../../components/workout/session/LoggerTopBar.js');
+const CLOCK = read('../../components/workout/session/SessionClock.js');
 const EMPTY = read('../../components/workout/EmptyExerciseView.js');
 
 // Pull the body of a StyleSheet key `name: { ... }` (single level, greedy to
@@ -46,11 +50,25 @@ function styleBlock(src, name) {
   return m ? m[1] : null;
 }
 
-describe('R2-2 header: X + Finish share one chrome family', () => {
+// RE-PINNED (LOC-863, piece 6): the retired toolbar rules (X and Finish share
+// contained icon-button chrome, an overline "Elapsed" micro-label) are dropped:
+// the top bar is no longer an icon toolbar. What still applies to LoggerTopBar:
+// both controls are full thumb targets, Finish is the labelled one, and the
+// elapsed timer keeps tabular figures.
+describe('R2-2 header: the top bar controls and clock', () => {
+  test('X and Finish are 48 dp targets; Finish says what it does', () => {
+    expect(styleBlock(TOP_BAR, 'close')).toContain('width: 48, height: 48');
+    expect(styleBlock(TOP_BAR, 'finish')).toContain('minHeight: 48');
+    expect(TOP_BAR).toContain('<Type role="action">Finish</Type>');
+    expect(TOP_BAR).toContain('label="Finish workout"');
+    expect(TOP_BAR).toContain('label="Leave workout"');
+  });
 
-
+  test('the elapsed timer keeps tabular figures and sits beside the position', () => {
+    expect(CLOCK).toContain("clock: { fontVariant: ['tabular-nums'], flexShrink: 0 }");
+    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} /> : null}');
+  });
 });
-
 
 describe('R2-2 header twin (EmptyExerciseView) stays identical', () => {
   test('the twin has the same contained X chrome + overline label', () => {
@@ -68,34 +86,38 @@ describe('R2-2 header twin (EmptyExerciseView) stays identical', () => {
 });
 
 describe('R2-3 RestTimer row cannot clip a control off the right edge', () => {
-  test('the readout absorbs free space and may shrink', () => {
+  // RE-PINNED (LOC-863, piece 6): the readout no longer takes flex: 1 and the
+  // controls no longer rely on flexShrink: 0. The strip's row and its controls
+  // WRAP instead, so a control that does not fit drops to the next line and is
+  // never cut off; the readout may still shrink (minWidth: 0); the container
+  // clips only its own rounded corners.
+  test('the readout may shrink and the row and its controls wrap', () => {
     const b = styleBlock(REST, 'timerReadout');
     expect(b).toBeTruthy();
-    expect(b).toContain('flex: 1');
     expect(b).toContain('minWidth: 0');
+    expect(styleBlock(REST, 'row')).toContain("flexWrap: 'wrap'");
+    expect(styleBlock(REST, 'actions')).toContain("flexWrap: 'wrap'");
   });
 
-  test('the ±15 and Skip controls never shrink (so they stay on-screen)', () => {
-    // Phase 2B re-anchor: the compact strip keeps the R2-3 GUARANTEE (the
-    // readout flexes/shrinks, the controls never do) without the old comment
-    // markers - the frozen skipBtn/adjBtn blocks still pin flexShrink: 0,
-    // and the controls keep their full 44dp height inside the strip.
-    expect((REST.match(/flexShrink: 0/g) || []).length).toBeGreaterThanOrEqual(2);
-    expect(REST).toMatch(/timerReadout: \{\s*flex: 1,\s*minWidth: 0,/);
-    // The rule is that both controls carry a fixed thumb-sized height so they
-    // cannot shrink off the edge; the value now comes from touchTarget.minimum
-    // rather than a hard-coded 44.
-    expect((REST.match(/minHeight: touchTarget\.minimum/g) || []).length).toBeGreaterThanOrEqual(2);
+  test('the +15 s, -15 s and Skip controls keep a fixed thumb-sized box (so they stay reachable on-screen)', () => {
+    const b = styleBlock(REST, 'adjust');
+    expect(b).toContain('minHeight: 48');
+    expect(b).toContain('minWidth: 64');
+    // All three controls (two adjustments, one Skip) share the one style.
+    expect(REST).toMatch(/style=\{styles\.adjust\}[\s\S]*?visual=\{48\}[\s\S]*?label=\{spoken\}/);
+    expect(REST).toMatch(/onPress=\{stopRestTimer\}\s*style=\{styles\.adjust\}\s*visual=\{48\}\s*label="Skip rest timer"/);
   });
 });
 
-describe('R2-3 the set-card note pencil joins the icon-button family', () => {
-  test('noteCornerBtn is contained (fill + border + small-surface radius.md)', () => {
-    const b = styleBlock(ACTIVE, 'noteCornerBtn');
+describe('R2-3 the note control keeps the thumb target the pencil had', () => {
+  // The corner pencil (noteCornerBtn) was deleted in the R3 rebuild; the
+  // coach note's More/Less toggle is the note control now, a 48 dp Press.
+  test('noteToggle is a 48 dp target', () => {
+    expect(ACTIVE).not.toContain('noteCornerBtn');
+    const b = styleBlock(ACTIVE, 'noteToggle');
     expect(b).toBeTruthy();
-    expect(b).toContain('backgroundColor: colors.surface2');
-    expect(b).toContain('borderRadius: radius.md');
-    expect(b).toContain('borderColor: colors.border');
+    expect(b).toContain('minHeight: 48');
+    expect(ACTIVE).toMatch(/accessibilityState=\{\{ expanded: isNoteExpanded \}\}\s*visual=\{24\}\s*style=\{styles\.noteToggle\}/);
   });
 });
 
@@ -107,8 +129,15 @@ describe('R2-4 RETIRED (phase 2B): routine est-max copy is gone from the entry c
 });
 
 describe('compliance sweep: named data numerals are tabular', () => {
+  // RE-PINNED (LOC-863, piece 6): the clusterReps style is deleted; the tally
+  // ("8 + 6 + 5 = 19 reps @ 60kg") is drawn by a Type role. The intent, that
+  // its figures are tabular so the digits do not jitter as a mini-set is
+  // added, still applies, so it is pinned on that Type's role (a tabular
+  // role: value, valueSmall, big, bigCompact or stat) or an explicit tabular style.
   test('cluster rep tally is tabular', () => {
-    expect(ACTIVE).toContain("clusterReps: { ...type.num('bodyStrong')");
+    const tag = ACTIVE.match(/<Type[^>]*>\s*\{cluster\.reps\.join\(' \+ '\)\}/)?.[0] ?? '';
+    expect(tag).not.toBe('');
+    expect(tag).toMatch(/role="(value|valueSmall|big|bigCompact|stat)"|tabular/);
   });
   test('superset pair chip number is tabular', () => {
     expect(SHEETS).toContain("supPairChipText: { ...type.num('captionStrong')");

@@ -50,7 +50,10 @@ describe('Campaign 20 Phase 2 Stage 15: restore/replay verification', () => {
     const well = host(tree, `volyume-well-${field}`);
     if (!well) throw new Error(`no ${field} well on screen`);
     const spoken = well.props.accessibilityValue?.text;
-    return spoken === 'empty' || spoken == null ? '' : spoken;
+    if (spoken === 'empty' || spoken == null) return '';
+    // LOC-863: a well now speaks its unit and whether it is only prescribed ("80 kilograms, prescribed,
+    // not logged", F-197), so the value is the number before the unit. What the screen decides is unchanged.
+    return String(spoken).split(',')[0].replace(/ (kilograms?|pounds?)$/, '');
   }
   function weightInput(tree) { return { props: { value: wellValue(tree, 'weight') } }; }
   function repsInput(tree) { return { props: { value: wellValue(tree, 'reps') } }; }

@@ -803,8 +803,10 @@ describe('BLOCK: the first block explains itself and never advances on its own (
   test('the recovery week is not reported back as a problem, and the coach card knows which week it is in', () => {
     // FB-05 / FB-06.
     const aws = read('screens/ActiveWorkoutScreen.js');
-    const pill = aws.slice(aws.indexOf('Dismiss recovery week banner'));
-    expect(pill.slice(0, 600)).toContain('>Got it<');
+    // RE-PINNED (LOC-863, piece 6): the banner is the shared Notice; its action is a quiet text
+    // action named "Got it" (not "Skip") that dismisses it.
+    const pill = aws.slice(aws.indexOf("key: 'deload'"), aws.indexOf('Dismiss recovery week banner') + 40);
+    expect(pill).toContain("label: 'Got it'");
     const coach = read('screens/CoachOutputScreen.js');
     expect(coach).toMatch(/const upwardInRecovery = signal > 0 && currentWeekIsDeload;/);
     // RE-ANCHORED under the C18 recovery-visibility amendment, SAME MEANING.
@@ -1440,14 +1442,13 @@ describe('LOGGER: the first session states its effort target and its own words (
     const overflowTap = src.slice(src.indexOf("audit('workout.overflow.open'") - 500, src.indexOf("audit('workout.overflow.open'"));
     expect(overflowTap).toContain("AsyncStorage.setItem('@volyume_seen_workout_info', 'true')");
     // And while it is live the button says what is behind it. RE-PINNED
-    // for the logger rebuild stage A (D220): the overflow is the active
-    // ExerciseSection's footer; the screen passes the cue and the component
-    // shows the word beside the glyph and names what is behind it.
-    expect(src).toContain("moreHint={showInfoTipPulse ? 'More' : null}");
-    const section = read('components/workout/session/ExerciseSection.js');
-    expect(section).toContain("accessibilityLabel={moreHint ? 'More options for this exercise, including how logging works' : 'More options for this exercise'}");
-    // Stage 1 of D104-1 phase 2b (2026-10-09) put the chrome cap on this hint
-    expect(section).toMatch(/\{moreHint \? <Text style=\{live\.hint\} maxFontSizeMultiplier=\{fontScaleCaps\.chrome\}>\{moreHint\}<\/Text> : null\}/);
+    // (LOC-863, piece 6): the exercise's menu control is the ExerciseHeader's
+    // glyph at the end of the name line; the screen passes the cue and the
+    // component shows the word beside the glyph and names what is behind it.
+    expect(src).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
+    const header = read('components/workout/session/ExerciseHeader.js');
+    expect(header).toContain("label={menuHint ? 'Exercise menu, including how logging works' : 'Exercise menu'}");
+    expect(header).toMatch(/\{menuHint \? <Type role="link" tone="muted">\{menuHint\}<\/Type> : null\}/);
   });
 
   test('the warm-up sheet helps the user with no working weight (C5-P13-04)', () => {

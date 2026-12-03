@@ -1,0 +1,254 @@
+/**
+ * The approved logger's new parts (LOC-863, piece 6 of LOC-855), rendered against
+ * the REAL components with the redesign palette:
+ *
+ *   LoggerTopBar   "Exercise n of m" with a compact segment bar, a LABELLED
+ *                  Finish, a close control that opens the leave sheet; the old
+ *                  five caption-less glyphs are gone (F-186, F-184)
+ *   ExerciseHeader the name (wraps, never fit-scaled, F-198), the prescription
+ *                  ("3 sets · 8-10 reps"), "Best set" and History, the menu
+ *                  control and the name tap that opens the exercise guide
+ *   LoggerSheets   the leave sheet (Skip, Minimise, Finish now, Discard), the
+ *                  Exercises sheet (how an earlier exercise is revisited) and
+ *                  the exercise menu (the secondary actions off the main table)
+ *   CountdownLine  the auto-advance track on top of Next exercise
+ *
+ * The behaviours behind each callback are the screen's and are pinned by the
+ * screen suites; this file pins what each part draws and calls.
+ */
+import { create, act } from 'react-test-renderer';
+import { Dimensions } from 'react-native';
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+jest.mock('../../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
+}));
+const mockState = { accessibility: { reduceMotion: true } };
+jest.mock('../../../../store/useAppStore', () => {
+  const useAppStore = (selector) => selector(mockState);
+  useAppStore.getState = () => mockState;
+  return { __esModule: true, default: useAppStore };
+});
+jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
+
+const LoggerTopBar = require('../LoggerTopBar').default;
+const ExerciseHeader = require('../ExerciseHeader').default;
+const CountdownLine = require('../CountdownLine').default;
+const { LeaveSheet, ExercisesSheet, ExerciseMenu } = require('../LoggerSheets');
+
+const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
+const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
+const byId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
+const norm = (s) => String(s).replace(/ /g, ' ');
+const textOf = (n) => (n.children || []).map((c) => (typeof c === 'string' ? norm(c) : textOf(c))).join('');
+const allText = (tree) => hosts(tree, () => true).filter((n) => n.type === 'Text').map(textOf);
+const flat = (s) => (Array.isArray(s) ? s.reduce((a, p) => ({ ...a, ...flat(p) }), {}) : (s || {}));
+
+function withWindow(width, fontScale, fn) {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width, fontScale });
+  try { return fn(); } finally { Dimensions.get = orig; }
+}
+
+describe('LoggerTopBar: position, progress, a labelled Finish', () => {
+  const props = () => ({ index: 0, count: 7, onClose: jest.fn(), onExercises: jest.fn(), onFinish: jest.fn() });
+
+  test('says "Exercise 1 of 7" in words and draws one segment per exercise', () => {
+    const tree = render(<LoggerTopBar {...props()} />);
+    expect(allText(tree)).toContain('Exercise 1 of 7');
+    const press = byId(tree, 'volyume-exercise-position');
+    expect(press.props.accessibilityLabel).toBe('Exercise 1 of 7. Show all exercises');
+    // The bar is decorative: the words carry the position, so it is hidden from a reader.
+    const bar = hosts(tree, (p) => p.accessibilityElementsHidden && p.importantForAccessibility === 'no-hide-descendants')
+      .find((n) => (n.children || []).length === 7);
+    expect(bar).toBeTruthy();
+  });
+
+  test('the position never runs past the count', () => {
+    const tree = render(<LoggerTopBar {...props()} index={9} count={3} />);
+    expect(allText(tree)).toContain('Exercise 3 of 3');
+  });
+
+  test('Finish is a LABELLED text action, named "Finish workout", and it is the one finish control', () => {
+    const p = props();
+    const tree = render(<LoggerTopBar {...p} />);
+    const finish = byId(tree, 'volyume-workout-finish');
+    expect(finish.props.accessibilityLabel).toBe('Finish workout');
+    expect(allText(tree)).toContain('Finish');
+    act(() => finish.props.onPress());
+    expect(p.onFinish).toHaveBeenCalledTimes(1);
+    // The old toolbar's glyph-only controls are gone.
+    for (const gone of ['volyume-tool-rest', 'volyume-tool-notes', 'volyume-tool-history']) expect(byId(tree, gone)).toBeUndefined();
+  });
+
+  test('a busy finish disables the control', () => {
+    const p = props();
+    const tree = render(<LoggerTopBar {...p} finishBusy />);
+    const finish = byId(tree, 'volyume-workout-finish');
+    expect(finish.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  });
+
+  test('close opens the leave sheet (it does not discard) and the position opens the exercise list', () => {
+    const p = props();
+    const tree = render(<LoggerTopBar {...p} />);
+    expect(byId(tree, 'volyume-workout-close').props.accessibilityLabel).toBe('Leave workout');
+    act(() => byId(tree, 'volyume-workout-close').props.onPress());
+    act(() => byId(tree, 'volyume-exercise-position').props.onPress());
+    expect(p.onClose).toHaveBeenCalledTimes(1);
+    expect(p.onExercises).toHaveBeenCalledTimes(1);
+  });
+
+  test('every control has a target of at least 48 dp', () => {
+    const tree = render(<LoggerTopBar {...props()} />);
+    const close = flat(byId(tree, 'volyume-workout-close').props.style);
+    expect(close.width).toBeGreaterThanOrEqual(48);
+    expect(close.height).toBeGreaterThanOrEqual(48);
+    expect(flat(byId(tree, 'volyume-workout-finish').props.style).minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  test('the clock sits beside the position when the session has started', () => {
+    const tree = render(<LoggerTopBar {...props()} startTime={Date.now() - 65000} />);
+    expect(hosts(tree, (p) => p.accessibilityRole === 'timer').length).toBe(1);
+    expect(hosts(render(<LoggerTopBar {...props()} />), (p) => p.accessibilityRole === 'timer').length).toBe(0);
+  });
+});
+
+describe('ExerciseHeader: name, prescription, best set, history', () => {
+  const base = () => ({ name: 'Incline dumbbell press', prescription: '3 sets · 8-10 reps', bestText: '34 kg × 8', onHistory: jest.fn(), onMenu: jest.fn(), onPressName: jest.fn() });
+
+  test('draws the prescription and the best set, and History opens the history sheet', () => {
+    const p = base();
+    const tree = render(<ExerciseHeader {...p} />);
+    const text = allText(tree);
+    expect(text).toContain('3 sets · 8-10 reps');
+    expect(text).toContain('Best set');
+    expect(text).toContain('34 kg × 8');
+    expect(byId(tree, 'volyume-best-set').props.accessibilityLabel).toBe('Best set, 34 kg × 8');
+    act(() => byId(tree, 'volyume-tool-history').props.onPress());
+    expect(p.onHistory).toHaveBeenCalledTimes(1);
+  });
+
+  test('with no best set on record only History shows; with no prescription no eyebrow shows', () => {
+    const tree = render(<ExerciseHeader {...base()} bestText={null} prescription={null} />);
+    expect(byId(tree, 'volyume-best-set')).toBeUndefined();
+    expect(byId(tree, 'volyume-prescription')).toBeUndefined();
+    expect(byId(tree, 'volyume-tool-history')).toBeTruthy();
+  });
+
+  test('the name wraps in two lines and is never fit-scaled (F-198)', () => {
+    const tree = render(<ExerciseHeader {...base()} name="Single-arm cable lateral raise with a long extra name" />);
+    const heading = hosts(tree, (p) => p.accessibilityRole === 'header')[0];
+    expect(heading.props.adjustsFontSizeToFit).toBeUndefined();
+    expect(heading.props.numberOfLines).toBeGreaterThanOrEqual(2);
+  });
+
+  test('the menu control is named, 48 dp, and opens the exercise menu; the name opens the guide', () => {
+    const p = base();
+    const tree = render(<ExerciseHeader {...p} />);
+    const menu = byId(tree, 'volyume-section-more');
+    expect(menu.props.accessibilityLabel).toBe('Exercise menu');
+    expect(flat(menu.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    act(() => menu.props.onPress());
+    expect(p.onMenu).toHaveBeenCalledTimes(1);
+    const name = hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise info')[0];
+    act(() => name.props.onPress());
+    expect(p.onPressName).toHaveBeenCalledTimes(1);
+  });
+
+  test('the first-use cue names what is behind the menu', () => {
+    const tree = render(<ExerciseHeader {...base()} menuHint="More" />);
+    expect(byId(tree, 'volyume-section-more').props.accessibilityLabel).toBe('Exercise menu, including how logging works');
+    expect(allText(tree)).toContain('More');
+  });
+
+  test('a time-crunch skip says so', () => {
+    expect(allText(render(<ExerciseHeader {...base()} skipped />))).toContain('Left out for time');
+  });
+
+  test('at 2.0x text and 360 wide the heading is not cut by a fixed column', () => {
+    withWindow(360, 2, () => {
+      const tree = render(<ExerciseHeader {...base()} />);
+      expect(allText(tree)).toContain('3 sets · 8-10 reps');
+    });
+  });
+});
+
+describe('LoggerSheets', () => {
+  jest.useFakeTimers();
+  const rows = (tree) => hosts(tree, (p) => typeof p.testID === 'string' && typeof p.onPress === 'function');
+
+  test('LeaveSheet: Skip, Minimise, Finish now, Discard, each its own handler, the sheet closes first', () => {
+    const h = { onClose: jest.fn(), onSkip: jest.fn(), onMinimise: jest.fn(), onFinish: jest.fn(), onDiscard: jest.fn() };
+    const tree = render(<LeaveSheet visible nextName="Seated leg curl" {...h} />);
+    expect(allText(tree)).toEqual(expect.arrayContaining(['Skip or end early', 'Skip this exercise', 'Move on to Seated leg curl.', 'Minimise', 'Finish workout now', 'Discard workout']));
+    for (const [id, fn] of [['volyume-leave-skip', h.onSkip], ['volyume-leave-minimise', h.onMinimise], ['volyume-leave-finish', h.onFinish], ['volyume-leave-discard', h.onDiscard]]) {
+      act(() => byId(tree, id).props.onPress());
+      act(() => { jest.runAllTimers(); });
+      expect(fn).toHaveBeenCalledTimes(1);
+    }
+    expect(h.onClose).toHaveBeenCalledTimes(4);
+  });
+
+  test('LeaveSheet: no Skip row when there is no next exercise', () => {
+    const tree = render(<LeaveSheet visible nextName={null} onClose={jest.fn()} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
+    expect(byId(tree, 'volyume-leave-skip')).toBeUndefined();
+    expect(byId(tree, 'volyume-leave-discard')).toBeTruthy();
+  });
+
+  const ITEMS = [
+    { key: 'a', index: 0, name: 'Incline machine press', done: 3, total: 3, skipped: false, groupLabel: null, current: false, complete: true },
+    { key: 'b', index: 1, name: 'Seated leg curl', done: 1, total: 3, skipped: false, groupLabel: 'Superset', current: true, complete: false },
+    { key: 'c', index: 2, name: 'Hack squat', done: 0, total: 4, skipped: true, groupLabel: null, current: false, complete: false },
+    { key: 'd', index: 3, name: 'Leg extension', done: 0, total: 3, skipped: false, groupLabel: null, current: false, complete: false },
+  ];
+
+  test('ExercisesSheet: every exercise with its state, a tap jumps (earlier exercises are revisited), the current one does not', () => {
+    const onJump = jest.fn();
+    const tree = render(<ExercisesSheet visible onClose={jest.fn()} sessionName="Legs, Delts & Lats" items={ITEMS} onJump={onJump} />);
+    const text = allText(tree);
+    expect(text).toEqual(expect.arrayContaining(['Exercises', 'Legs, Delts & Lats', '1. Incline machine press', '3 sets done', 'Superset · 1 of 3 sets', 'Left out for time', '3 sets', 'Now']));
+    expect(byId(tree, 'volyume-exercise-row-0').props.accessibilityLabel).toMatch(/^Exercise 1, Incline machine press, done/);
+    expect(byId(tree, 'volyume-exercise-row-1').props.accessibilityLabel).toMatch(/current/);
+    expect(byId(tree, 'volyume-exercise-row-2').props.accessibilityLabel).toMatch(/left out/);
+    act(() => byId(tree, 'volyume-exercise-row-0').props.onPress());
+    act(() => { jest.runAllTimers(); });
+    expect(onJump).toHaveBeenCalledWith(0);
+    act(() => byId(tree, 'volyume-exercise-row-1').props.onPress());
+    act(() => { jest.runAllTimers(); });
+    expect(onJump).toHaveBeenCalledTimes(1);
+  });
+
+  test('ExerciseMenu: draws the rows the screen offers and runs each one after closing', () => {
+    const onClose = jest.fn();
+    const swap = jest.fn();
+    const film = jest.fn();
+    const tree = render(<ExerciseMenu visible onClose={onClose} name="Hack squat" rows={[
+      { key: 'swap', label: 'Swap exercise', icon: 'swap-horizontal', onPress: swap, testID: 'volyume-menu-swap' },
+      { key: 'film', label: 'Film a set', detail: 'A video of your next set.', onPress: film, testID: 'volyume-btn-film-set', a11y: 'Film this set' },
+    ]} />);
+    expect(allText(tree)).toEqual(expect.arrayContaining(['Exercise options', 'Hack squat', 'Swap exercise', 'Film a set']));
+    expect(byId(tree, 'volyume-btn-film-set').props.accessibilityLabel).toBe('Film this set');
+    expect(rows(tree).length).toBeGreaterThanOrEqual(2);
+    act(() => byId(tree, 'volyume-menu-swap').props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(swap).not.toHaveBeenCalled();
+    act(() => { jest.runAllTimers(); });
+    expect(swap).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CountdownLine', () => {
+  test('is decorative, hidden from a reader, and drawn full at once under reduce motion', () => {
+    const tree = render(<CountdownLine ms={1800} reduceMotion />);
+    const line = byId(tree, 'volyume-countdown-line');
+    expect(line.props.accessibilityElementsHidden).toBe(true);
+    expect(line.props.importantForAccessibility).toBe('no-hide-descendants');
+    const fill = line.children[0];
+    expect(flat(fill.props.style).width).toBe('100%');
+  });
+});

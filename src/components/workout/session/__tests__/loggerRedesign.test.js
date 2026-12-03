@@ -1,23 +1,29 @@
 /**
- * The logger's layout under the redesign flag (LOC-742 plan section 3, Step 5;
- * review items 9, 11, 13, 42 and 43), rendered against the REAL SetRow and
- * ExerciseSection with the redesign palette. Layout only: the live behaviour
- * (the tick logs the set, a well opens the keypad, the rest strip, the keyboard
- * row) is pinned by the existing suites, which run with the flag off.
+ * The logger's set row as the approved design draws it (LOC-863, piece 6 of
+ * LOC-855; first written under LOC-742 Step 5, review items 9, 13 and 42),
+ * rendered against the REAL SetRow. Layout only: the live behaviour (the tick
+ * logs the set, a well opens the keypad, the rest strip, the keyboard row) is
+ * pinned by the SetRow, SetTable and screen suites.
  *
  * Pins:
- *  - kg and reps are editable FIELDS: an outlined box, a name and value for a
- *    screen reader, and a heavier ink outline while one is being edited (13);
- *  - a logged set is a filled charcoal tick, not a green circle (9);
- *  - at 360 wide and 2.0x text the "Last" figure ("137.5 x 15") is one line in
- *    a fixed column, capped at the numeral scale (42);
- *  - a long exercise name wraps instead of shrinking, its full name is in the
- *    header's spoken label, and "Show full name" appears ONLY when the name is
- *    cut; a name of 24 or more characters that fits offers nothing (11, 43);
- *  - with the flag off nothing here changes.
+ *  - kg and reps are editable FIELDS: an outlined box (1 dp, the control
+ *    outline), a name and value for a screen reader, and a heavier 2 dp ink
+ *    outline on the one being edited (13);
+ *  - a logged set is a filled ink check box with a white tick, never a green
+ *    circle; the set you are on is an empty box with a heavy ink outline and no
+ *    tick; a set still to come has the quiet outline: three shapes, so none
+ *    depends on hue (9, F-188, F-189);
+ *  - the personal best is SetRow's own flagged line (an amber dot and the words
+ *    "Personal best"), not a "PR" under the number (F-422);
+ *  - the Last figure: in a fixed 80 dp column of the row up to 1.3x text; from
+ *    1.3x (LARGE_TEXT) it leaves the row and sits on its own "Last" line, so at
+ *    360 wide and 2.0x text no column is cut (42, F-192).
+ *
+ * The exercise header's long-name clamping and "Show full name" (items 11 and
+ * 43) moved with the header to ExerciseHeader, which has its own suite.
  */
 import { create, act } from 'react-test-renderer';
-import { StyleSheet, Dimensions, Text } from 'react-native';
+import { Dimensions } from 'react-native';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -27,15 +33,16 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
-let mockRedesign = true;
 jest.mock('../../../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  default: () => require('../../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
 }));
 
 const SetRow = require('../SetRow').default;
-const ExerciseSection = require('../ExerciseSection').default;
-const { redesignTokens: dt, fontScaleCaps } = require('../../../../styles/theme');
+const { SET_COLUMNS, LARGE_TEXT } = require('../SetRow');
+const Press = require('../../../Press').default;
+const { redesignTokens: dt } = require('../../../../styles/theme');
+const { designRole } = require('../../../../styles/designRole');
 
 const TIMES = String.fromCharCode(0x00d7);
 
@@ -49,7 +56,10 @@ function render(el) {
   act(() => { tree = create(el); });
   return tree;
 }
-const flat = (s) => StyleSheet.flatten(s) || {};
+// A plain 390 wide phone at 1.0x text, for the tests that do not state their own window.
+const renderPlain = (el) => withWindow(390, 1.0, () => render(el));
+// The Jest react-native mock's StyleSheet.flatten is one level deep, and a Press nests its style.
+const flat = (s) => (Array.isArray(s) ? Object.assign({}, ...s.filter(Boolean).map(flat)) : s || {});
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byLabel = (tree, label) => hosts(tree, (p) => p.accessibilityLabel === label);
 const byId = (tree, id) => hosts(tree, (p) => p.testID === id);
@@ -59,7 +69,25 @@ function boxAround(tree, id) {
   while (n && flat(n.props.style).borderWidth === undefined) n = n.parent;
   return n.props.style;
 }
+// The Press element of a control, found by its spoken name: what SetRow decided. (PressableCard
+// does not forward accessibilityValue to the native view today, so the spoken value is read here.)
+const pressOf = (tree, label) => tree.root.findAll((n) => n.type === Press && n.props.label === label);
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };
+/** The nearest host (string typed) ancestor of a node. */
+function hostParent(node) {
+  let n = node.parent;
+  while (n && typeof n.type !== 'string') n = n.parent;
+  return n;
+}
+function wordsOf(node) {
+  if (node == null) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(wordsOf).join('');
+  return wordsOf(node.children);
+}
+// The house Text keeps a figure with its unit by a no-break space; read it as the plain space.
+const plain = (s) => s.replace(/ /g, ' ');
+const textsIn = (node) => node.findAll((n) => n.type === 'Text');
 
 const ROW = {
   marker: 2,
@@ -68,24 +96,22 @@ const ROW = {
   check: 'next',
 };
 
-beforeEach(() => { mockRedesign = true; });
-
 describe('set row: editable fields (item 13)', () => {
   test('kg and reps are separate outlined boxes with a name and a value for a screen reader', () => {
-    const tree = render(<SetRow {...ROW} onPressWell={() => {}} />);
+    const tree = renderPlain(<SetRow {...ROW} onPressWell={() => {}} />);
     ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
       const box = one(byLabel(tree, label));
       expect(box.props.accessibilityRole).toBe('button');
-      expect(box.props.accessibilityValue.text).toBeTruthy();
+      expect(one(pressOf(tree, label)).props.accessibilityValue.text).toBeTruthy();
       const s = flat(box.props.style);
       expect(s.borderColor).toBe(dt.color.outline);
-      expect(s.borderWidth).toBe(1.5);
-      expect(s.height).toBe(44);
+      expect(s.borderWidth).toBe(1);
+      expect(s.minHeight).toBe(44);
     });
   });
 
-  test('the well being edited takes a heavier full-ink outline; the other keeps the quiet one', () => {
-    const tree = render(
+  test('the well being edited takes a heavier 2 dp ink outline; the other keeps the quiet one', () => {
+    const tree = renderPlain(
       <SetRow
         {...ROW}
         wells={{ weight: 70, reps: 8, state: 'editing', editingField: 'weight' }}
@@ -97,150 +123,137 @@ describe('set row: editable fields (item 13)', () => {
     expect(editing.borderWidth).toBe(2);
     const other = flat(one(byLabel(tree, 'Set 2 reps')).props.style);
     expect(other.borderColor).toBe(dt.color.outline);
-    expect(other.borderWidth).toBe(1.5);
+    expect(other.borderWidth).toBe(1);
   });
 
-  test('with the flag off the edited well keeps today\'s 1.5 amber-alpha edge', () => {
-    mockRedesign = false;
-    const tree = render(
+  test('the field being typed into is a text input with its own spoken name, and its weight names the unit', () => {
+    const tree = renderPlain(
       <SetRow
         {...ROW}
         wells={{ weight: 70, reps: 8, state: 'editing', editingField: 'weight' }}
         inputField={{ field: 'weight', value: '70', onChangeText: () => {}, keyboardType: 'decimal-pad', testID: 'weight-input' }}
       />,
     );
-    const editing = flat(boxAround(tree, 'weight-input'));
-    expect(editing.borderWidth).toBe(1.5);
-    expect(editing.borderColor).not.toBe(dt.color.ink);
+    const input = one(byId(tree, 'weight-input'));
+    expect(input.props.accessibilityLabel).toBe('Set 2 weight, in kilograms');
+    expect(input.props.keyboardType).toBe('decimal-pad');
   });
 });
 
-describe('set row: the done marker (item 9)', () => {
-  test('a logged set is a filled charcoal circle with a white tick', () => {
-    const tree = render(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'logged' }} check="logged" />);
-    const check = one(byLabel(tree, 'Set 2 logged'));
-    const mark = check.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === dt.color.ink)[0];
-    expect(mark).toBeTruthy();
-    // It is the shared status mark (the part Train and Today use), at the check's 28 dp.
-    const shared = check.findAll((n) => typeof n.type === 'string' && n.props.testID === 'status-mark-done');
-    expect(shared).toHaveLength(1);
-    expect(flat(shared[0].props.style).width).toBe(28);
-    const tick = check.findAll((n) => n.props && n.props.name === 'checkmark')[0];
-    expect(tick.props.color).toBe(dt.color.onInk);
+describe('set row: the check box, told apart by shape (item 9)', () => {
+  const checkOf = (tree, label) => one(byLabel(tree, label));
+  const viewsOf = (node) => node.findAll((n) => typeof n.type === 'string' && n.props.style != null);
+  const tickOf = (node) => node.findAll((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
+
+  test('a logged set is a filled ink box with a white tick, not a green circle', () => {
+    const tree = renderPlain(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'logged' }} check="logged" />);
+    const check = checkOf(tree, 'Set 2 logged');
+    const box = viewsOf(check).map((n) => flat(n.props.style)).find((s) => s.backgroundColor === dt.color.ink);
+    expect(box).toBeTruthy();
+    expect(box.borderWidth).toBeUndefined();
+    const tick = one(tickOf(check));
+    expect(tick.props.stroke).toBe(dt.color.onInk);
+    // No checkmark-circle glyph, no green anywhere on the check.
     expect(check.findAll((n) => n.props && n.props.name === 'checkmark-circle')).toHaveLength(0);
+    expect(check.findAll((n) => typeof n.type === 'string' && /success|green/i.test(JSON.stringify(flat(n.props.style))))).toHaveLength(0);
   });
 
-  test('with the flag off a logged set keeps the green checkmark-circle', () => {
-    mockRedesign = false;
-    const tree = render(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'logged' }} check="logged" />);
-    const check = one(byLabel(tree, 'Set 2 logged'));
-    expect(check.findAll((n) => n.props && n.props.name === 'checkmark-circle').length).toBeGreaterThan(0);
+  test('the set you are on is an empty box with a heavy ink outline and no tick', () => {
+    const tree = renderPlain(<SetRow {...ROW} />);
+    const check = checkOf(tree, 'Log set 2');
+    const styles = viewsOf(check).map((n) => flat(n.props.style));
+    const box = styles.find((s) => s.borderWidth === 2);
+    expect(box.borderColor).toBe(dt.color.ink);
+    expect(box.backgroundColor).toBe(dt.color.paper);
+    expect(tickOf(check)).toHaveLength(0);
+  });
+
+  test('a set still to come has the quiet outline, lighter than the one you are on, and no tick', () => {
+    const tree = renderPlain(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'pending' }} check="pending" />);
+    const check = checkOf(tree, 'Set 2 not logged yet');
+    const box = viewsOf(check).map((n) => flat(n.props.style)).find((s) => s.borderWidth === 1.5);
+    expect(box.borderColor).toBe(dt.color.outline);
+    expect(tickOf(check)).toHaveLength(0);
   });
 });
 
-describe('set row: the Last figure stays on one line (item 42)', () => {
-  test.each([[360, 2.0], [360, 1.0], [412, 2.0]])('at %i wide and %fx text the figure is one line in a fixed column at the numeral scale', (width, scale) => {
-    const tree = withWindow(width, scale, () => render(<SetRow {...ROW} onPressLast={() => {}} testIDs={{ last: 'last' }} />));
+describe('set row: the personal best flag', () => {
+  test('a record row draws an amber dot and the words "Personal best" on its own flagged line', () => {
+    const tree = renderPlain(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'logged' }} check="logged" record />);
+    const flag = one(byId(tree, 'volyume-record-flag'));
+    expect(flag.props.accessible).toBe(true);
+    expect(flag.props.accessibilityLabel).toBe('Set 2 is a personal best');
+    expect(wordsOf(flag)).toBe('Personal best');
+    const dot = flag.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === dt.color.amber);
+    expect(dot).toHaveLength(1);
+    expect(flat(dot[0].props.style).width).toBe(8);
+    expect(flat(dot[0].props.style).height).toBe(8);
+    // Never a "PR" under the set number any more.
+    expect(textsIn(tree.root).filter((n) => n.props.children === 'PR')).toHaveLength(0);
+  });
+
+  test('a row that is not a record has no flag', () => {
+    const tree = renderPlain(<SetRow {...ROW} />);
+    expect(byId(tree, 'volyume-record-flag')).toHaveLength(0);
+  });
+});
+
+describe('set row: the Last figure by text size (item 42)', () => {
+  const IDS = { marker: 'marker', last: 'last', weight: 'weight', reps: 'reps', check: 'check' };
+  const draw = (width, scale) => withWindow(width, scale, () => render(
+    <SetRow {...ROW} onPressLast={() => {}} onPressWell={() => {}} testIDs={IDS} />,
+  ));
+  const lastFigure = (tree) => one(byId(tree, 'last')).findAll((n) => n.type === 'Text')
+    .find((n) => plain([].concat(n.props.children).join('')).includes('137.5'));
+
+  test.each([[360, 1.0], [412, 1.0], [360, 1.29]])('at %i wide and %fx text the figure is in the fixed Last column of the row', (width, scale) => {
+    const tree = draw(width, scale);
     const cell = one(byId(tree, 'last'));
-    expect(flat(cell.props.style).width).toBe(80);
-    const figure = cell.findAll((n) => n.type === Text || (typeof n.type === 'string' && n.type === 'Text'))
-      .find((n) => String([].concat(n.props.children).join('')).includes('137.5'));
-    expect(figure.props.numberOfLines).toBe(1);
-    expect(figure.props.maxFontSizeMultiplier).toBe(fontScaleCaps.numeral);
-    expect(fontScaleCaps.numeral).toBeLessThanOrEqual(1.15);
-  });
-});
-
-const LONG = 'Incline Dumbbell Press (Neutral Grip, Seated, Paused)';
-const FITS_28 = 'Incline Dumbbell Bench Press';
-const SHORT_23 = 'Cable Lateral Raise One';
-
-describe('exercise header: long names (items 11 and 43)', () => {
-  const section = (name, extra) => (
-    <ExerciseSection index={1} name={name} state="active" onPressHeader={() => {}} {...extra}><Text>BODY</Text></ExerciseSection>
-  );
-
-  test('a cut name wraps, reads in full, and offers "Show full name"; the control toggles every line', () => {
-    const tree = withWindow(360, 2.0, () => render(section(LONG)));
-    const name = one(byId(tree, 'volyume-section-name'));
-    expect(name.props.numberOfLines).toBe(4);
-    expect(name.props.adjustsFontSizeToFit).toBeUndefined();
-    expect(one(byLabel(tree, `Exercise 1, ${LONG}`))).toBeTruthy();
-    const control = one(byId(tree, 'volyume-section-full-name'));
-    expect(control.props.accessibilityElementsHidden).toBe(true);
-    // The re-render after the press happens at the same window as the first render.
-    withWindow(360, 2.0, () => act(() => { control.props.onPress(); }));
-    expect(one(byId(tree, 'volyume-section-name')).props.numberOfLines).toBeUndefined();
-    expect(JSON.stringify(tree.toJSON())).toContain('Show fewer lines');
+    expect(flat(cell.props.style).width).toBe(SET_COLUMNS.last);
+    expect(SET_COLUMNS.last).toBe(80);
+    // Same line as the set number, the fields and the check.
+    expect(hostParent(cell)).toBe(hostParent(one(byId(tree, 'marker'))));
+    expect(hostParent(cell)).toBe(hostParent(one(byId(tree, 'check'))));
+    // No separate "Last" caption on the row: the table's column label says it.
+    expect(textsIn(tree.root).filter((n) => n.props.children === 'Last')).toHaveLength(0);
+    const figure = lastFigure(tree);
+    // The detail role's own cap on the phone's text size.
+    expect(figure.props.maxFontSizeMultiplier).toBe(designRole('detail').maxFontSizeMultiplier);
   });
 
-  // These cases reach the shared cut decision (ClampedName's useNameCut) on its estimate: the name fits,
-  // so no control and no "Show fewer lines".
-  test.each([
-    [412, 1.0, 2],
-    [360, 1.3, 4],
-    [360, 2.0, 4],
-  ])('a 28-character name that fits at %i wide and %fx text shows no control (%i lines allowed)', (width, scale, lines) => {
-    const tree = withWindow(width, scale, () => render(section(FITS_28)));
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(0);
-    expect(JSON.stringify(tree.toJSON())).not.toContain('Show fewer lines');
-    expect(one(byId(tree, 'volyume-section-name')).props.numberOfLines).toBe(lines);
+  test.each([[360, 2.0], [412, 2.0], [360, LARGE_TEXT]])('at %i wide and %fx text the figure leaves the row and sits on its own "Last" line', (width, scale) => {
+    const tree = draw(width, scale);
+    const cell = one(byId(tree, 'last'));
+    // Not in the row's line, and not in a fixed 80 dp column that would cut it.
+    const line = hostParent(one(byId(tree, 'marker')));
+    expect(hostParent(cell)).not.toBe(line);
+    expect(line.findAll((n) => n.props && n.props.testID === 'last')).toHaveLength(0);
+    expect(flat(cell.props.style).width).toBeUndefined();
+    // The caption "Last" sits beside it on the same line, under the set number.
+    const lastLine = hostParent(cell);
+    expect(textsIn(lastLine).filter((n) => n.props.children === 'Last')).toHaveLength(1);
+    // The row's own controls stay in the line: both fields and the check.
+    expect(line.findAll((n) => n.props && n.props.testID === 'weight')).not.toHaveLength(0);
+    expect(line.findAll((n) => n.props && n.props.testID === 'reps')).not.toHaveLength(0);
+    expect(line.findAll((n) => n.props && n.props.testID === 'check')).not.toHaveLength(0);
+    // The figure may wrap onto a second line rather than be cut.
+    expect(lastFigure(tree).props.numberOfLines).toBe(2);
+    expect(plain(wordsOf(cell))).toContain(`137.5 ${TIMES} 15`);
   });
 
-  test('a short name never offers the control, even at 360 and 2.0x', () => {
-    const tree = withWindow(360, 2.0, () => render(section(SHORT_23)));
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(0);
+  test('stacked or not, the Last cell is the "Use last session\'s set" button and speaks the figure in words', () => {
+    [[360, 1.0], [360, 2.0]].forEach(([width, scale]) => {
+      const tree = draw(width, scale);
+      const cell = one(byId(tree, 'last'));
+      expect(cell.props.accessibilityLabel).toBe("Use last session's set");
+      expect(one(pressOf(tree, "Use last session's set")).props.accessibilityValue.text)
+        .toBe('137.5 kilograms for 15 reps, from an earlier session');
+    });
   });
 
-  // The logger follows the layout truth, not its own estimate: the phone's laid-out line count of the
-  // invisible, unclamped measuring copy decides once it is known (the same decision ClampedName makes).
-  const laidOut = (tree, lineCount, width, scale) => {
-    const measure = one(byId(tree, 'name-measure'));
-    withWindow(width, scale, () => act(() => { measure.props.onTextLayout({ nativeEvent: { lines: Array.from({ length: lineCount }, () => ({})) } }); }));
-  };
-
-  test('the estimate says cut but the phone lays the name out in the lines it is allowed: no control', () => {
-    const tree = withWindow(360, 2.0, () => render(section(LONG)));
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(1);
-    laidOut(tree, 4, 360, 2.0);
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(0);
-    expect(JSON.stringify(tree.toJSON())).not.toContain('Show full name');
-  });
-
-  test('the estimate says it fits but the phone needs more lines than allowed: the control appears', () => {
-    const tree = withWindow(412, 1.0, () => render(section(FITS_28)));
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(0);
-    laidOut(tree, 3, 412, 1.0);
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(1);
-  });
-
-  test('the logger header draws the one measuring copy of the shared decision, hidden from a screen reader', () => {
-    const tree = withWindow(360, 1.0, () => render(section(LONG)));
-    const measure = one(byId(tree, 'name-measure'));
-    expect(measure.props.accessibilityElementsHidden).toBe(true);
-    expect(measure.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(flat(measure.props.style).opacity).toBe(0);
-  });
-
-  test('the name is not scaled down to fit: no font fitting on the redesigned header', () => {
-    const tree = withWindow(360, 1.0, () => render(section(LONG)));
-    const name = one(byId(tree, 'volyume-section-name'));
-    expect(name.props.adjustsFontSizeToFit).toBeUndefined();
-    expect(name.props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
-  });
-
-  test('a finished exercise wears the filled charcoal tick, with its set count still spoken', () => {
-    const tree = render(<ExerciseSection index={1} name="Barbell Row" state="done" doneSetCount={3} />);
-    expect(one(byId(tree, 'status-mark-done'))).toBeTruthy();
-    expect(one(byLabel(tree, '3 sets done'))).toBeTruthy();
-  });
-
-  test('with the flag off the name is the one-line, font-fitted text it is today', () => {
-    mockRedesign = false;
-    const tree = withWindow(360, 1.0, () => render(section(LONG)));
-    expect(byId(tree, 'volyume-section-name')).toHaveLength(0);
-    expect(byId(tree, 'volyume-section-full-name')).toHaveLength(0);
-    const texts = tree.root.findAll((n) => typeof n.type === 'string' && n.props.adjustsFontSizeToFit);
-    expect(texts.length).toBeGreaterThan(0);
+  test('a row with no Last figure draws no Last line when stacked', () => {
+    const tree = withWindow(360, 2.0, () => render(<SetRow {...ROW} last={null} testIDs={IDS} />));
+    expect(byId(tree, 'last')).toHaveLength(0);
+    expect(textsIn(tree.root).filter((n) => n.props.children === 'Last')).toHaveLength(0);
   });
 });
