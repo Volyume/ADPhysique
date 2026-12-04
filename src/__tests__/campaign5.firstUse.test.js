@@ -514,7 +514,7 @@ describe('HOME: zero history has one clear next action and claims no history (C5
       fatigueHistory: [],
       lastSession: { soreness24hBefore: 1, sleepQuality: 4, energyScore: 4 },
     });
-    expect(afterFirstSession.line).toBe('On track for this block.');
+    expect(afterFirstSession.line).toBe('Training block on track');
     expect(afterFirstSession.line).not.toMatch(/\d+ of \d+/);
   });
 

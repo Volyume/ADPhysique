@@ -96,6 +96,7 @@ import { resolveActivationNudge, activationBannerLine, NUDGE_STAGE, NUDGE_WINDOW
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
+import { nutritionPhaseLabel } from '../lib/nutritionEngine';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 // Campaign 22 Phase 2 Stage 1 (HOME-TODAY-UX-SPEC.md §13/§17 region R2):
 // the single unified P1 "Today line" and its pure priority arbiter.
@@ -970,7 +971,10 @@ export default function HomeScreen({ navigation, route }) {
       if (currentNutritionKey && savedNutritionKey && currentNutritionKey !== savedNutritionKey) {
         // Find the human-readable label for the saved phase
         const savedPhaseEntry = TRAINING_PHASES.find(p => p.nutritionKey === savedNutritionKey);
-        const savedPhaseLabel = savedPhaseEntry?.label ?? savedNutritionKey;
+        // F-086: a goal key with no training phase ('aggressive_cut') reads as its
+        // own plain label, never the raw key; an unknown key reads as no label and
+        // the line says so in general words (todayLineArbiter).
+        const savedPhaseLabel = savedPhaseEntry?.label ?? nutritionPhaseLabel(savedNutritionKey);
         setPhaseMismatch({ currentPhase, savedPhaseLabel });
       } else {
         setPhaseMismatch(null);
@@ -2088,6 +2092,9 @@ export default function HomeScreen({ navigation, route }) {
       // (D224: the planned recovery week only).
       gatedRecoveryState: todayRecoveryState,
       lastSession,
+      // A withheld state (calm mode, an open flag, a failed read, a positive
+      // screening score) makes no "on track" claim: Home's own formula.
+      neutral: firstReviewFacts?.edFlagOpen !== false,
     });
 
   // Banner priority (D14, DECISIONS-2026-07-09.md, Home banner cap ruling

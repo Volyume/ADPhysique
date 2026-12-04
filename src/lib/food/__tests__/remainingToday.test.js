@@ -1,0 +1,106 @@
+/**
+ * Pins Today's remaining calories (LOC-869, F-127): the figure is the Diary
+ * day card's own (stored target, moved only by the person's own bank, less the
+ * same rollup row), it reads "no figure" rather than zero when a read fails,
+ * it never raises or lowers a target, and an open flag or a failed flag read
+ * never lets a bank move it. Also guards that the Diary still builds its day
+ * target through the same two helpers this uses.
+ */
+import fs from 'fs';
+import path from 'path';
+
+const mockRollup = jest.fn();
+const mockTargets = jest.fn();
+const mockFlag = jest.fn();
+const mockWeight = jest.fn();
+const mockComp = jest.fn();
+jest.mock('../db', () => ({ getRollupForDay: (...a) => mockRollup(...a) }));
+jest.mock('../../database', () => ({
+  getNutritionTargets: (...a) => mockTargets(...a),
+  getOpenEdPatternFlag: (...a) => mockFlag(...a),
+  getLatestBodyWeight: (...a) => mockWeight(...a),
+  getLatestBodyComposition: (...a) => mockComp(...a),
+}));
+jest.mock('../../errorLog', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
+
+const { readRemainingToday, effectiveTargetsForDay } = require('../remainingToday');
+
+const TARGET = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
+const DAY = '2026-12-04';
+const BANK = { bigDayKey: DAY, appliedAt: 1, perDayDeltaKcal: { [DAY]: 300 } };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRollup.mockResolvedValue({ kcal_total: 1200 });
+  mockTargets.mockResolvedValue(TARGET);
+  mockFlag.mockResolvedValue(null);
+  mockWeight.mockResolvedValue(null);
+  mockComp.mockResolvedValue(null);
+});
+
+describe('remaining calories on Today', () => {
+  test('the stored target less today\'s rollup', async () => {
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+  });
+
+  test('past the target the figure is negative (the row words it as over)', async () => {
+    mockRollup.mockResolvedValue({ kcal_total: 2500 });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).remainingKcal).toBe(-100);
+  });
+
+  test('nothing logged is zero eaten, not a missing figure', async () => {
+    mockRollup.mockResolvedValue(undefined);
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400 });
+  });
+
+  test('no stored target: eaten only, no remaining figure', async () => {
+    mockTargets.mockResolvedValue(null);
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 1200, targetKcal: null, remainingKcal: null });
+  });
+
+  test('a failed rollup read is no figure, never zero eaten', async () => {
+    mockRollup.mockRejectedValue(new Error('db'));
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toBeNull();
+  });
+
+  test('the person\'s own bank moves the day exactly as the Diary shows it', async () => {
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2700);
+  });
+
+  test('an open flag, or a flag read that failed, shows no bank (fail closed)', async () => {
+    mockFlag.mockResolvedValue({ id: 'f' });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+    mockFlag.mockRejectedValue(new Error('read'));
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+  });
+
+  test('a bank that would put a day under the safe floor is not shown', async () => {
+    const low = { ...TARGET, targetKcal: 1450 };
+    mockTargets.mockResolvedValue(low);
+    const deep = { bigDayKey: DAY, appliedAt: 1, perDayDeltaKcal: { [DAY]: 500, '2026-12-05': -300 } };
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: deep })).targetKcal).toBe(1450);
+  });
+
+  test('a floored target never takes a bank, and is never lowered or raised here', () => {
+    const floored = { ...TARGET, floorApplied: true };
+    expect(effectiveTargetsForDay(floored, { calorieBank: BANK, edFlagOpen: false, floorKcal: 1500, dayKey: DAY })).toBe(floored);
+  });
+});
+
+describe('the one chain (source guard)', () => {
+  const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', '..', rel), 'utf8');
+  test('the Diary and Today both build the day target through displayBankedDelta then resolveEffectiveTargets', () => {
+    const diary = read('screens/DiaryScreen.js');
+    const mine = read('lib/food/remainingToday.js');
+    for (const src of [diary, mine]) {
+      expect(src).toMatch(/displayBankedDelta\(/);
+      expect(src).toMatch(/resolveEffectiveTargets\(/);
+      expect(src).toMatch(/targetWasFloored\(/);
+    }
+  });
+  test('it derives no target and writes nothing', () => {
+    const mine = read('lib/food/remainingToday.js');
+    expect(mine).not.toMatch(/Math\.max\([^)]*floor/i);
+    expect(mine).not.toMatch(/\b(insert|update|set[A-Z]\w*|save\w*)\(/);
+  });
+});

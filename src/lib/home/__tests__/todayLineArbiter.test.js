@@ -433,3 +433,34 @@ function disable(facts, key) {
   }
   return next;
 }
+
+describe('nutrition-phase line never prints a raw key (F-086)', () => {
+  const noopFn = () => {};
+  const { nutritionPhaseLabel } = require('../../nutritionEngine');
+  test('every goal key the engine can store has a plain label, none is a snake_case key', () => {
+    for (const k of ['lean_gain', 'build', 'maintain', 'recomp', 'mild_cut', 'aggressive_cut']) {
+      const label = nutritionPhaseLabel(k);
+      expect(label).toEqual(expect.any(String));
+      expect(label).not.toMatch(/_/);
+    }
+    expect(nutritionPhaseLabel('aggressive_cut')).toBe('Lose weight (fast)');
+  });
+  test('an unknown key reads as no label', () => {
+    expect(nutritionPhaseLabel('made_up_key')).toBeNull();
+    expect(nutritionPhaseLabel(undefined)).toBeNull();
+    expect(nutritionPhaseLabel('toString')).toBeNull();
+  });
+  test('with no label the line says so in general words and never shows a key or "undefined"', () => {
+    const item = resolveTodayLine({ phaseMismatch: { eligible: true, savedPhaseLabel: null, onPress: noopFn, onDismiss: noopFn } });
+    expect(item.key).toBe('phase_mismatch');
+    expect(item.text).toBe('Your nutrition targets do not match your current phase. Update them to match.');
+    expect(item.text).not.toMatch(/undefined|null|_/);
+  });
+  test('Home prints the label resolver, not the key, when no training phase matches', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const home = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'screens', 'HomeScreen.js'), 'utf8');
+    expect(home).toMatch(/savedPhaseEntry\?\.label \?\? nutritionPhaseLabel\(savedNutritionKey\)/);
+    expect(home).not.toMatch(/savedPhaseEntry\?\.label \?\? savedNutritionKey/);
+  });
+});
