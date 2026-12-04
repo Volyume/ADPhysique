@@ -1,16 +1,18 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 // E8 perf: the vertical plans list recycles via FlashList; the small
 // horizontal category chip row stays a FlatList (tiny, no gain).
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, iconSize, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha, alpha, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows } from '../lib/database';
 import { estimateWorkoutMinutes } from '../lib/planEngine';
@@ -276,7 +278,7 @@ function PlanBadge({ label, amber }) {
 
   return (
     <View style={[styles.badge, live.badge, amber && [styles.badgeAmber, live.badgeAmber]]}>
-      <Text style={[styles.badgeText, live.badgeText, amber && [styles.badgeTextAmber, live.badgeTextAmber]]}>{label}</Text>
+      <Type role="detailSmall" tone="muted" style={amber && [styles.badgeTextAmber, live.badgeTextAmber]}>{label}</Type>
     </View>
   );
 }
@@ -292,7 +294,7 @@ function DivisionGrid({ selectedDivision, onSelectDivision }) {
       <Text style={[styles.divisionIntroDesc, live.divisionIntroDesc]}>
         Plans for stage categories, or anyone training for that shape. Pick a division to narrow the library.
       </Text>
-      <Text style={[styles.divisionGroupLabel, live.divisionGroupLabel]}>Men's divisions</Text>
+      <Type role="action" tone="muted" style={styles.divisionGroupLabel}>Men's divisions</Type>
       <View style={styles.divisionChips}>
         {DIVISIONS_MEN.map(d => (
           <Chip
@@ -308,7 +310,7 @@ function DivisionGrid({ selectedDivision, onSelectDivision }) {
         ))}
       </View>
 
-      <Text style={[styles.divisionGroupLabel, live.divisionGroupLabel, { marginTop: spacing.md }]}>Women's divisions</Text>
+      <Type role="action" tone="muted" style={[styles.divisionGroupLabel, { marginTop: spacing.md }]}>Women's divisions</Type>
       <View style={styles.divisionChips}>
         {DIVISIONS_WOMEN.map(d => (
           <Chip
@@ -601,13 +603,13 @@ export default function PlanLibraryScreen({ navigation, route }) {
               accessibilityLabel="Not sure where to start? Answer two quick questions for a plan suggestion"
             >
               <View style={[styles.quizBannerIcon, live.quizBannerIcon]}>
-                <Ionicons name="help-circle-outline" size={20} color={t.colors.primary} />
+                <Icon name="help-circle-outline" role="row" color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.quizBannerTitle, live.quizBannerTitle]}>Not sure where to start?</Text>
-                <Text style={[styles.quizBannerBody, live.quizBannerBody]}>Answer two quick questions and your coach will point you to the right plan.</Text>
+                <Type role="labelStrong">Not sure where to start?</Type>
+                <Type role="detail" tone="muted" style={styles.quizBannerBody}>Answer two quick questions and your coach will point you to the right plan.</Type>
               </View>
-              <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+              <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
             </Card>
             ) : null}
           </>
@@ -669,12 +671,10 @@ export default function PlanLibraryScreen({ navigation, route }) {
 
           return (
             <Card padding="none" style={styles.planCard}>
-              <TouchableOpacity
+              <Press
                 style={styles.planCardMain}
                 onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
-                activeOpacity={0.88}
-                accessibilityRole="button"
-                accessibilityLabel={[
+                label={[
                   planHeadingName(plan.name),
                   styleLabel ? `${styleLabel} style` : null,
                   plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
@@ -688,13 +688,13 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 {/* D4: the card name is capped at two lines so cards keep a uniform rhythm in the list. */}
                 <Text style={[styles.planName, live.planName]} numberOfLines={2}>{planHeadingName(plan.name)}</Text>
                   {wc || days != null || sessionMinutes != null ? (
-                    <Text style={[styles.workoutCount, live.workoutCount]} numberOfLines={2}>
+                    <Type role="detail" tone="muted" numberOfLines={2}>
                       {days != null ? `${days} days a week` : ''}
                       {days != null && wc ? ' · ' : ''}
                       {wc ? `${wc} workout${wc !== 1 ? 's' : ''}` : ''}
                       {(days != null || wc) && sessionMinutes != null ? ' · ' : ''}
                       {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
-                    </Text>
+                    </Type>
                   ) : null}
                 {plan.description ? (
                   <Text style={[styles.planDesc, live.planDesc]} numberOfLines={3}>{plan.description}</Text>
@@ -725,7 +725,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                         answered before adding it rather than after. */}
                     <PlanBadge label={equipmentLabel} />
                   </View>
-              </TouchableOpacity>
+              </Press>
             </Card>
           );
         }}
@@ -754,7 +754,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     />
                   ))}
                 </View>
-                <Text style={[styles.quizQuestion, live.quizQuestion]}>{QUIZ_STEPS[quizStep].question}</Text>
+                <Type role="section" style={styles.quizQuestion}>{QUIZ_STEPS[quizStep].question}</Type>
                 <View style={styles.quizOptions}>
                   {QUIZ_STEPS[quizStep].options.map(opt => (
                     <Card
@@ -762,29 +762,31 @@ export default function PlanLibraryScreen({ navigation, route }) {
                       surface="surface2"
                       radius="md"
                       padding="md"
-                      style={styles.quizOptionBtn}
+                      style={styles.quizOption}
                       onPress={() => handleQuizOption(QUIZ_STEPS[quizStep].key, opt.key)}
                       accessibilityLabel={opt.label}
                     >
                       {opt.icon && (
-                        <Ionicons name={opt.icon} size={20} color={t.colors.primary} style={{ marginRight: spacing.md }} />
+                        <View style={styles.quizOptionIcon}>
+                          <Icon name={opt.icon} role="row" color={t.colors.primary} />
+                        </View>
                       )}
-                      <Text style={[styles.quizOptionText, live.quizOptionText]}>{opt.label}</Text>
-                      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+                      <Type role="label" style={styles.quizOptionText}>{opt.label}</Type>
+                      <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
                     </Card>
                   ))}
                 </View>
-                <TouchableOpacity style={styles.quizSkip} onPress={dismissQuiz} accessibilityRole="button">
-                  <Text style={[styles.quizSkipText, live.quizSkipText]}>Skip and browse all plans</Text>
-                </TouchableOpacity>
+                <Press style={styles.quizSkip} onPress={dismissQuiz} label="Skip and browse all plans">
+                  <Type role="detail" tone="muted">Skip and browse all plans</Type>
+                </Press>
               </>
             ) : quizResult ? (
               // Result step
               <>
                 <View style={styles.quizResultIcon}>
-                  <Ionicons name="checkmark-circle" size={32} color={t.colors.primary} />
+                  <Icon name="checkmark-circle" role="feature" color={t.colors.primary} />
                 </View>
-                <Text style={[styles.quizResultTitle, live.quizResultTitle]}>Here is your coach's suggestion</Text>
+                <Type role="section" style={styles.quizResultTitle}>Here is your coach's suggestion</Type>
                 <Card surface="surface2" style={styles.quizResultCard}>
                   <Text style={[styles.quizResultName, live.quizResultName]}>{quizResult.name}</Text>
                   {quizResult.description ? (
@@ -792,7 +794,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   ) : null}
                   {/* C5-P10-02/04 (D96): the suggestion states what it asks
                       of you (equipment, days a week) before it is added. */}
-                  <Text style={[styles.quizResultMeta, live.quizResultMeta]}>
+                  <Type role="detail" tone="muted">
                     {[
                       quizResult.difficulty != null
                         ? (DIFFICULTY_LABELS[quizResult.difficulty] ?? 'Intermediate')
@@ -801,29 +803,26 @@ export default function PlanLibraryScreen({ navigation, route }) {
                       getPlanDays(quizResult) != null ? `${getPlanDays(quizResult)} days a week` : null,
                       workoutCounts[quizResult.id] ? `${workoutCounts[quizResult.id]} workouts` : null,
                     ].filter(Boolean).join(' · ')}
-                  </Text>
+                  </Type>
                 </Card>
                 <Button
                   title="See this plan"
                   onPress={handleQuizOpenPlan}
-                  style={[styles.quizStartBtn, live.quizStartBtn]}
-                  textStyle={[styles.quizStartText, live.quizStartText]}
                   accessibilityLabel={`See ${quizResult.name}`}
                 />
-                <TouchableOpacity style={styles.quizSkip} onPress={handleQuizBrowse} accessibilityRole="button">
-                  <Text style={[styles.quizSkipText, live.quizSkipText]}>Browse all plans instead</Text>
-                </TouchableOpacity>
+                <Press style={styles.quizSkip} onPress={handleQuizBrowse} label="Browse all plans instead">
+                  <Type role="detail" tone="muted">Browse all plans instead</Type>
+                </Press>
               </>
             ) : (
               // No result
               <>
-                <Text style={[styles.quizResultTitle, live.quizResultTitle]}>No exact match found</Text>
+                <Type role="section" style={styles.quizResultTitle}>No exact match found</Type>
                 <Text style={[styles.quizResultDesc, live.quizResultDesc]}>Browse all the plans below to find one that suits you.</Text>
                 <Button
                   title="Browse all plans"
+                  variant="secondary"
                   onPress={handleQuizBrowse}
-                  style={[styles.quizStartBtn, live.quizStartBtn]}
-                  textStyle={[styles.quizStartText, live.quizStartText]}
                 />
               </>
             )}
@@ -857,7 +856,7 @@ const styles = StyleSheet.create({
   },
   collectionChip: { minHeight: 36, justifyContent: 'center', paddingVertical: spacing.xxs },
   collectionChipText: { ...type.label, color: colors.textSecondary },
-  collectionChipTextActive: { color: colors.primary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
+  collectionChipTextActive: { color: colors.primary },
 
   // Division grid
   divisionSection: {
@@ -866,8 +865,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
   },
   divisionGroupLabel: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
     marginBottom: spacing.sm,
   },
   divisionIntroDesc: {
@@ -880,8 +877,8 @@ const styles = StyleSheet.create({
   divisionChip: {
     paddingHorizontal: spacing.md, paddingVertical: 6,
   },
-  divisionChipText: { fontSize: fontSize.xs, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  divisionChipTextActive: { color: colors.primary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
+  divisionChipText: { fontSize: fontSize.xs, color: colors.textSecondary },
+  divisionChipTextActive: { color: colors.primary },
   // Card owns background/radius/padding/border here.
   divisionDesc: {
     marginTop: spacing.md,
@@ -908,8 +905,7 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: radius.xl,
     backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center',
   },
-  quizBannerTitle: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  quizBannerBody: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
+  quizBannerBody: { marginTop: spacing.xxs },
 
   // Plan card. Card owns background/radius/border; overflow clips the
   // footer's top border to the rounded corner.
@@ -926,12 +922,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface2, borderRadius: radius.sm,
     paddingHorizontal: 6, paddingVertical: spacing.xxs,
-    borderWidth: 1, borderColor: colors.border,
   },
-  badgeAmber: { backgroundColor: colors.surface2, borderColor: withAlpha(colors.primary, alpha.edge) },
-  badgeText: { fontSize: fontSize.micro, color: colors.textMuted, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+  // The tag is a borderless panel; the featured one is told apart by its tinted fill and its words.
+  badgeAmber: { backgroundColor: withAlpha(colors.primary, alpha.edge) },
   badgeTextAmber: { color: colors.primary },
-  workoutCount: { ...type.caption, color: colors.textMuted },
   planName: { ...type.bodyStrong, color: colors.textPrimary },
   planDesc: { ...type.bodySm, color: colors.textSecondary },
 
@@ -949,24 +943,22 @@ const styles = StyleSheet.create({
   },
   quizDotActive: { backgroundColor: colors.primary },
   quizQuestion: {
-    fontSize: fontSize.lg, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary, textAlign: 'center',
+    textAlign: 'center',
     marginBottom: spacing.xs,
   },
   quizOptions: { gap: spacing.sm },
   // Card owns background/radius/padding/border here.
-  quizOptionBtn: {
+  quizOption: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
   },
-  quizOptionText: { flex: 1, fontSize: fontSize.md, color: colors.textPrimary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
+  quizOptionIcon: { marginRight: spacing.md },
+  quizOptionText: { flex: 1 },
   quizSkip: { alignSelf: 'center', paddingVertical: spacing.sm },
-  quizSkipText: { fontSize: fontSize.sm, color: colors.textMuted },
 
   // Quiz result
   quizResultIcon: { alignSelf: 'center', marginBottom: spacing.xs },
   quizResultTitle: {
-    fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary, textAlign: 'center',
+    textAlign: 'center',
   },
   // Card owns background/radius/padding/border here.
   quizResultCard: {
@@ -974,18 +966,6 @@ const styles = StyleSheet.create({
   },
   quizResultName: { ...type.bodyStrong, color: colors.textPrimary },
   quizResultDesc: { ...type.bodySm, color: colors.textSecondary },
-  quizResultMeta: { ...type.caption, color: colors.textMuted },
-  quizStartBtn: {
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg,
-    paddingVertical: spacing.md, alignItems: 'center',
-  },
-  quizStartText: { ...type.bodyStrong, color: colors.textPrimary },
-  quizBrowseBtn: {
-    backgroundColor: colors.surface2, borderRadius: radius.lg,
-    paddingVertical: spacing.md, alignItems: 'center',
-    borderWidth: 1, borderColor: colors.border,
-  },
-  quizBrowseText: { fontSize: fontSize.md, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium, color: colors.textPrimary },
 });
 
 // CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
@@ -1004,34 +984,20 @@ function buildLiveStyles(t) {
     collectionChipText: { ...t.type.label, color: t.colors.textSecondary },
     collectionChipTextActive: { color: t.colors.primary },
     divisionSection: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.surface, borderBottomColor: t.colors.borderSubtle },
-    divisionGroupLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
     divisionIntroDesc: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
     divisionChipText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
     divisionChipTextActive: { color: t.colors.primary },
     divisionDescText: { ...t.type.bodySm, color: t.colors.textSecondary },
     listBand: { backgroundColor: t.colors.background },
     quizBannerIcon: { backgroundColor: t.colors.primaryBg },
-    quizBannerTitle: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    quizBannerBody: { ...t.type.caption, color: t.colors.textMuted },
-    badge: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    badgeAmber: { backgroundColor: t.colors.surface2, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    badgeText: { fontSize: t.fontSize.micro, color: t.colors.textMuted },
+    badge: { backgroundColor: t.colors.surface2 },
+    badgeAmber: { backgroundColor: withAlpha(t.colors.primary, alpha.edge) },
     badgeTextAmber: { color: t.colors.primary },
-    workoutCount: { ...t.type.caption, color: t.colors.textMuted },
     planName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
     quizDot: { backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },
-    quizQuestion: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    quizOptionText: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    quizSkipText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    quizResultTitle: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
     quizResultName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     quizResultDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    quizResultMeta: { ...t.type.caption, color: t.colors.textMuted },
-    quizStartBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    quizStartText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    quizBrowseBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    quizBrowseText: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
   };
 }

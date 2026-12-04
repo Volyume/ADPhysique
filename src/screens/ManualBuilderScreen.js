@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity,
+  View, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
 import Card from '../components/Card';
 import ExercisePickerModal from '../components/ExercisePickerModal';
@@ -21,7 +22,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, hitSlop, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, hitSlop } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
   createProgramme, createRoutine, addExerciseToRoutine,
@@ -206,8 +207,8 @@ function PlanBalanceCard({ days }) {
   return (
     <Card style={balanceStyles.card}>
       <View style={balanceStyles.header}>
-        <Ionicons name="pie-chart-outline" size={16} color={t.colors.textSecondary} />
-        <Text style={[balanceStyles.title, live.title]}>Plan balance</Text>
+        <Icon name="pie-chart-outline" role="inline" color={t.colors.textSecondary} />
+        <Type role="labelStrong">Plan balance</Type>
         {/* NV-1: the dot legend (full/half/hollow, green/amber/red) has no key
             anywhere else on this card, so a first-time builder can only learn
             it by triggering a warning. Reuses the volume-bands gloss already
@@ -217,9 +218,9 @@ function PlanBalanceCard({ days }) {
 
       {/* D139: how long a day takes, so this reads before someone leaves the
           screen rather than only being discovered mid-workout. */}
-      <Text style={[balanceStyles.durationLine, live.durationLine]}>
+      <Type role="detail" tone="muted">
         {`Typical session: ~${typicalMinutes} min`}
-      </Text>
+      </Type>
 
       <View style={balanceStyles.grid}>
         {rows.map(({ muscle, sets, status }) => (
@@ -229,7 +230,7 @@ function PlanBalanceCard({ days }) {
             </Text>
             <Text style={[balanceStyles.muscleName, live.muscleName]}>{MUSCLE_DISPLAY_NAMES[muscle]}</Text>
             {sets > 0 && (
-              <Text style={[balanceStyles.setCount, live.setCount]}>{sets}×</Text>
+              <Type role="detailSmall" tone="muted" style={balanceStyles.setCount}>{sets}×</Type>
             )}
           </View>
         ))}
@@ -239,16 +240,17 @@ function PlanBalanceCard({ days }) {
         <Card surface="surface2" radius="md" padding="md" style={balanceStyles.warningBox}>
           {warnings.map(({ muscle, status }) => (
             <View key={muscle} style={balanceStyles.warningRow}>
-              <Ionicons
+              <Icon
                 name={status === 'none' ? 'alert-circle-outline' : 'information-circle-outline'}
-                size={14}
+                role="inline"
                 color={status === 'none' ? t.colors.warning : t.colors.textMuted}
               />
-              <Text style={[balanceStyles.warningText, live.warningText, status === 'none' && { color: t.colors.warning }]}>
+              {/* The warning ink is the icon only; the words say it (F-316). */}
+              <Type role="detail" tone="muted" style={balanceStyles.warningText}>
                 {status === 'none'
                   ? `No ${MUSCLE_DISPLAY_NAMES[muscle]} work in this plan`
                   : `${MUSCLE_DISPLAY_NAMES[muscle]} work is low. Consider adding a set or two.`}
-              </Text>
+              </Type>
             </View>
           ))}
         </Card>
@@ -258,10 +260,10 @@ function PlanBalanceCard({ days }) {
         <Card surface="surface2" radius="md" padding="md" style={balanceStyles.warningBox}>
           {sessionNotes.map(({ muscle, dayName, direct, line }) => (
             <View key={`${muscle}-${dayName}`} style={balanceStyles.warningRow}>
-              <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-              <Text style={[balanceStyles.warningText, live.warningText]}>
+              <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
+              <Type role="detail" tone="muted" style={balanceStyles.warningText}>
                 {`${MUSCLE_DISPLAY_NAMES[muscle]}: ${direct} sets in ${dayName}. ${line}`}
-              </Text>
+              </Type>
             </View>
           ))}
         </Card>
@@ -290,14 +292,12 @@ function TargetStepper({
   max,
   step = 1,
 }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
     <View style={styles.controlGroup}>
       {/* One line only: a two-word label (Reps min/Reps max) must not wrap
           under large text, or its stepper drops below the single-line
           siblings and the four controls step out of row alignment. */}
-      <Text style={[styles.controlLabel, live.controlLabel]} numberOfLines={1}>{label}</Text>
+      <Type role="detailSmall" tone="muted" style={styles.controlLabel} numberOfLines={1}>{label}</Type>
       <Stepper
         value={value}
         min={min}
@@ -1180,9 +1180,9 @@ export default function ManualBuilderScreen({ navigation, route }) {
                 accessibilityLabel="Training days per week"
               />
               {daysPerWeek ? (
-                <Text style={[styles.hintText, live.hintText]}>
+                <Type role="detail" tone="muted">
                   This creates {daysPerWeek} empty days. You can add or remove days later.
-                </Text>
+                </Type>
               ) : null}
             </View>
 
@@ -1190,7 +1190,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               title="Create plan and add workouts"
               icon="add-circle"
               size="lg"
-              style={styles.primaryBtn}
+              style={styles.createAction}
               onPress={handleCreatePlan}
               disabled={!selectedGoal || !daysPerWeek}
               disabledReason={!selectedGoal && !daysPerWeek ? 'Choose a goal and the training days to continue.' : !selectedGoal ? 'Choose a goal to continue.' : 'Choose the training days to continue.'}
@@ -1245,13 +1245,13 @@ export default function ManualBuilderScreen({ navigation, route }) {
             {/* Day header */}
             <View style={[styles.dayHeader, live.dayHeader]}>
               <View style={styles.dayHeaderLabel}>
-                <Text style={[styles.dayNumber, live.dayNumber]}>Day {dayIdx + 1}</Text>
+                <Type role="labelStrong">Day {dayIdx + 1}</Type>
                 {/* D139: how long this day takes, before someone leaves the
                     screen -- muted, so it reads as an estimate not a target. */}
                 {day.exercises.length > 0 && (
-                  <Text style={[styles.dayDuration, live.dayDuration]}>
+                  <Type role="detail" tone="muted" style={styles.dayDuration}>
                     {`~${estimateDayMinutes(day)} min`}
-                  </Text>
+                  </Type>
                 )}
               </View>
               <TextField
@@ -1264,22 +1264,20 @@ export default function ManualBuilderScreen({ navigation, route }) {
                 placeholder="Day name"
                 placeholderTextColor={t.colors.textMuted}
               />
-              <TouchableOpacity
+              <Press
                 onPress={() => handleDuplicateDay(dayIdx)}
                 hitSlop={hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel={`Duplicate ${day.name}`}
+                label={`Duplicate ${day.name}`}
               >
-                <Ionicons name="copy-outline" size={18} color={t.colors.textSecondary} />
-              </TouchableOpacity>
-              <TouchableOpacity
+                <Icon name="copy-outline" role="row" color={t.colors.textSecondary} />
+              </Press>
+              <Press
                 onPress={() => handleRemoveDay(dayIdx)}
                 hitSlop={hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${day.name}`}
+                label={`Remove ${day.name}`}
               >
-                <Ionicons name="trash-outline" size={18} color={t.colors.error} />
-              </TouchableOpacity>
+                <Icon name="trash-outline" role="row" color={t.colors.error} />
+              </Press>
             </View>
 
             {/* Exercise list */}
@@ -1323,19 +1321,17 @@ export default function ManualBuilderScreen({ navigation, route }) {
                     const isFirstOfGroup = groupIdx >= 0
                       && day.exercises.findIndex(e => e.supersetGroupId === ex.supersetGroupId) === exIdx;
                     return (
-                      <TouchableOpacity
+                      <Press
                         style={[styles.exRow, live.exRow, isSelected && [styles.exRowSelected, live.exRowSelected]]}
                         onPress={() => toggleSupersetSelect(dayIdx, ex.localId)}
                         onLongPress={() => handleLongPressExercise(dayIdx, ex.localId, ex.name)}
                         delayLongPress={400}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
                         // F-13 (docs/final-certification-2026-09-05/
                         // 07-FINDINGS.md, evidence A5): a circuit station is
                         // spoken in rounds, and it is never offered for
                         // superset selection - a circuit is built and
                         // changed as a group, not paired row by row.
-                        accessibilityLabel={isCircuit
+                        label={isCircuit
                           ? `${ex.name}, ${ex.sets} round${ex.sets === 1 ? '' : 's'}`
                           : `${ex.name}, ${ex.sets} sets`}
                         accessibilityHint={isCircuit
@@ -1343,29 +1339,29 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           : 'Tap to select for a superset, hold to remove'}
                         accessibilityState={{ selected: isSelected }}
                       >
-                        <Ionicons
+                        <Icon
                           name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={18}
+                          role="row"
                           color={isSelected ? t.colors.primary : t.colors.textMuted}
                         />
                         <View style={styles.exRowLeft}>
                           <View style={styles.exNameRow}>
-                            <Text style={[styles.exName, live.exName]}>{ex.name}</Text>
+                            <Type role="label">{ex.name}</Type>
                             {groupIdx >= 0 && (
                               <View style={[styles.ssChip, live.ssChip]}>
-                                <Ionicons name={isCircuit ? 'repeat' : 'link'} size={11} color={t.colors.primary} />
-                                <Text style={[styles.ssChipText, live.ssChipText]}>
+                                <Icon name={isCircuit ? 'repeat' : 'link'} role="inline" color={t.colors.primary} />
+                                <Type role="link">
                                   {isCircuit ? 'Circuit' : 'Superset'} {String.fromCharCode(65 + groupIdx)}
-                                </Text>
+                                </Type>
                               </View>
                             )}
                           </View>
                           {/* EL-9: the group header, plus its rounds/round-rest
                               steppers, shown once on the first member. */}
                           {isCircuit && isFirstOfGroup && (
-                            <Text style={[styles.groupBtnText, live.groupBtnText]}>
+                            <Type role="labelStrong">
                               Circuit {String.fromCharCode(65 + groupIdx)} · {ex.sets} round{ex.sets === 1 ? '' : 's'} · {formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)} between rounds
-                            </Text>
+                            </Type>
                           )}
                           {isCircuit && isFirstOfGroup && (
                             <View style={styles.controls}>
@@ -1447,28 +1443,26 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           </View>
                         </View>
                         <View style={styles.reorderCol}>
-                          <TouchableOpacity
+                          <Press
                             onPress={() => moveExercise(dayIdx, ex.localId, 'up')}
                             disabled={isFirst}
-                            style={[styles.reorderBtn, live.reorderBtn, isFirst && styles.reorderBtnDisabled]}
+                            style={[styles.reorderStep, live.reorderStep, isFirst && styles.reorderStepDisabled]}
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Move ${ex.name} up`}
+                            label={`Move ${ex.name} up`}
                             accessibilityState={{ disabled: isFirst }}
                           >
-                            <Ionicons name="chevron-up" size={14} color={isFirst ? t.colors.border : t.colors.textMuted} />
-                          </TouchableOpacity>
-                          <TouchableOpacity
+                            <Icon name="chevron-up" role="inline" color={isFirst ? t.colors.border : t.colors.textMuted} />
+                          </Press>
+                          <Press
                             onPress={() => moveExercise(dayIdx, ex.localId, 'down')}
                             disabled={isLast}
-                            style={[styles.reorderBtn, live.reorderBtn, isLast && styles.reorderBtnDisabled]}
+                            style={[styles.reorderStep, live.reorderStep, isLast && styles.reorderStepDisabled]}
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Move ${ex.name} down`}
+                            label={`Move ${ex.name} down`}
                             accessibilityState={{ disabled: isLast }}
                           >
-                            <Ionicons name="chevron-down" size={14} color={isLast ? t.colors.border : t.colors.textMuted} />
-                          </TouchableOpacity>
+                            <Icon name="chevron-down" role="inline" color={isLast ? t.colors.border : t.colors.textMuted} />
+                          </Press>
                         </View>
                         {groupIdx >= 0 && (
                           <Press
@@ -1478,7 +1472,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                             visual={16}
                             label={`Ungroup ${isCircuit ? 'circuit' : 'superset'} ${String.fromCharCode(65 + groupIdx)}`}
                           >
-                            <Ionicons name="close-circle-outline" size={16} color={t.colors.textMuted} />
+                            <Icon name="close-circle-outline" role="inline" color={t.colors.textMuted} />
                           </Press>
                         )}
                         {/* Phase 10 finding #1 (discoverability audit
@@ -1493,23 +1487,22 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           visual={16}
                           label={`Remove ${ex.name}`}
                         >
-                          <Ionicons name="trash-outline" size={16} color={t.colors.error} />
+                          <Icon name="trash-outline" role="inline" color={t.colors.error} />
                         </Press>
-                      </TouchableOpacity>
+                      </Press>
                     );
                     }}
                   />
 
                   {selected.size >= 2 && (
-                    <View style={styles.groupBtnRow}>
+                    <View style={styles.groupRow}>
                       <Button
                         title={`Group ${selected.size} into superset`}
                         icon="link"
                         variant="tertiary"
                         size="sm"
                         onPress={() => handleGroupSuperset(dayIdx)}
-                        style={styles.groupBtn}
-                        textStyle={[styles.groupBtnText, live.groupBtnText]}
+                        style={styles.groupAction}
                         accessibilityLabel={`Group ${selected.size} exercises into a superset`}
                       />
                       {/* NV-2: "superset" is unexplained jargon for a novice
@@ -1522,15 +1515,14 @@ export default function ManualBuilderScreen({ navigation, route }) {
                       superset action rather than replacing it - a circuit
                       is a different group KIND, not a superset variant. */}
                   {selected.size >= 2 && (
-                    <View style={styles.groupBtnRow}>
+                    <View style={styles.groupRow}>
                       <Button
                         title={`Make circuit of ${selected.size}`}
                         icon="repeat"
                         variant="tertiary"
                         size="sm"
                         onPress={() => handleGroupCircuit(dayIdx)}
-                        style={styles.groupBtn}
-                        textStyle={[styles.groupBtnText, live.groupBtnText]}
+                        style={styles.groupAction}
                         accessibilityLabel={`Make a circuit of ${selected.size} exercises`}
                       />
                       <InfoTooltip text={GLOSSARY.circuit} size={14} />
@@ -1548,8 +1540,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               size="sm"
               fullWidth={false}
               onPress={() => openPicker(dayIdx)}
-              style={styles.addExBtn}
-              textStyle={[styles.addExText, live.addExText]}
+              style={styles.addExerciseAction}
               accessibilityLabel="Add exercise"
             />
           </Card>
@@ -1561,8 +1552,6 @@ export default function ManualBuilderScreen({ navigation, route }) {
           icon="add-circle-outline"
           variant="outline"
           onPress={handleAddDay}
-          style={[styles.addDayBtn, live.addDayBtn]}
-          textStyle={[styles.addDayText, live.addDayText]}
           accessibilityLabel="Add day"
         />
 
@@ -1572,46 +1561,34 @@ export default function ManualBuilderScreen({ navigation, route }) {
         {/* Action buttons. Editing an existing plan gets one calm Save: no
             separate Activate step, so saving a superset tweak never spins up
             a new training block as a side effect (see handleSaveEdit). */}
-        {isEditMode ? (
-          <View style={styles.actionRow}>
-            <Button
-              title="Save changes"
-              icon="checkmark-circle"
-              style={[styles.activateBtn, saving && styles.btnDisabled]}
-              textStyle={[styles.activateBtnText, live.activateBtnText]}
-              onPress={handleSaveEdit}
-              disabled={saving}
-              loading={saving}
-              accessibilityLabel="Save changes"
-              accessibilityState={{ disabled: saving }}
-            />
-          </View>
-        ) : (
-          <View style={styles.actionRow}>
+        <View style={styles.actionRow}>
+          {!isEditMode ? (
             <Button
               title="Save draft"
               variant="secondary"
-              style={[styles.draftBtn, saving && styles.btnDisabled]}
-              textStyle={[styles.draftBtnText, live.draftBtnText]}
+              style={styles.draftAction}
               onPress={handleSaveDraft}
               disabled={saving}
               loading={saving}
               accessibilityLabel="Save draft"
               accessibilityState={{ disabled: saving }}
             />
-            <Button
-              title="Save and activate"
-              icon="flash"
-              style={[styles.activateBtn, saving && styles.btnDisabled]}
-              textStyle={[styles.activateBtnText, live.activateBtnText]}
-              onPress={handleSaveAndActivate}
-              disabled={saving}
-              loading={saving}
-              accessibilityLabel="Save and activate"
-              accessibilityState={{ disabled: saving }}
-            />
-          </View>
-        )}
+          ) : null}
+          {/* Editing an existing plan has the one calm Save; a new plan saves and activates. Both are the page's
+              one main action. The wizard's pages and its success sheet are separate states, each with one. */}
+          {/* sweep-allow competing-primary: page 1, page 2 and the success sheet are separate states of one wizard, each shows exactly one primary */}
+          <Button
+            title={isEditMode ? 'Save changes' : 'Save and activate'}
+            icon={isEditMode ? 'checkmark-circle' : 'flash'}
+            style={styles.saveAction}
+            onPress={isEditMode ? handleSaveEdit : handleSaveAndActivate}
+            disabled={saving}
+            disabledReason="Saving your plan. This takes a moment."
+            loading={saving}
+            accessibilityLabel={isEditMode ? 'Save changes' : 'Save and activate'}
+            accessibilityState={{ disabled: saving }}
+          />
+        </View>
       </ScrollView>
 
       {/* Success Sheet */}
@@ -1622,9 +1599,9 @@ export default function ManualBuilderScreen({ navigation, route }) {
         sheetStyle={styles.successSheet}
       >
         <View style={styles.successIconWrap}>
-          <Ionicons name="checkmark-circle" size={48} color={t.colors.success} />
+          <Icon name="checkmark-circle" role="feature" color={t.colors.success} />
         </View>
-        <Text style={[styles.successTitle, live.successTitle]}>Plan activated</Text>
+        <Type role="sheetTitle">Plan activated</Type>
         <Text style={[styles.successName, live.successName]}>{savedPlanName}</Text>
         {/* C5-P10-01 (D96): "Your plan is set as active and ready to use"
             never mentioned that a training block had just been created,
@@ -1708,18 +1685,14 @@ const styles = StyleSheet.create({
   pill: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
   },
   pillText: {
     ...type.label,
   },
-  hintText: {
-    ...type.captionTight,
-    color: colors.textMuted,
-  },
   // Coherence pass: label typography and the disabled state come from the
   // shared Button primitive (size="lg"), so only the local margin survives.
-  primaryBtn: {
+  createAction: {
     marginTop: spacing.sm,
   },
 
@@ -1765,14 +1738,7 @@ const styles = StyleSheet.create({
   dayHeaderLabel: {
     minWidth: 44,
   },
-  dayNumber: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.primary,
-  },
   dayDuration: {
-    ...type.captionTight,
-    color: colors.textMuted,
     marginTop: 2,
   },
   dayNameFieldContainer: {
@@ -1821,7 +1787,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xxs,
   },
-  reorderBtn: {
+  reorderStep: {
     width: 32,
     height: 32,
     alignItems: 'center',
@@ -1829,7 +1795,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
   },
-  reorderBtnDisabled: {
+  reorderStepDisabled: {
     opacity: 0.3,
   },
   exNameRow: {
@@ -1847,33 +1813,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.primaryBg,
   },
-  ssChipText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.primary,
-  },
-  groupBtnRow: {
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
-  groupBtn: {
+  groupAction: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.sm,
     flex: 1,
-  },
-  groupBtnText: {
-    ...type.label,
-    color: colors.primary,
-  },
-  exName: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
   },
   // Target steppers (S5): compact layout around the shared Stepper primitive.
   controls: {
@@ -1887,59 +1839,27 @@ const styles = StyleSheet.create({
     minWidth: 70,
   },
   controlLabel: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
     textAlign: 'center',
   },
-  addExBtn: {
+  addExerciseAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  addExText: {
-    ...type.label,
-    color: colors.primary,
-  },
-  addDayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    borderStyle: 'dashed',
-    paddingVertical: spacing.lg,
-  },
-  addDayText: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textSecondary,
-  },
   actionRow: {
     flexDirection: 'row',
     gap: spacing.md,
     marginTop: spacing.sm,
   },
-  draftBtn: {
+  draftAction: {
     flex: 1,
     paddingVertical: spacing.lg,
   },
-  draftBtnText: {
-    ...type.bodyStrong,
-    color: colors.textSecondary,
-  },
-  activateBtn: {
+  saveAction: {
     flex: 2,
     paddingVertical: spacing.lg,
-  },
-  activateBtnText: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
   },
   successSheet: {
     alignItems: 'center',
@@ -1947,11 +1867,6 @@ const styles = StyleSheet.create({
   },
   successIconWrap: {
     marginBottom: spacing.sm,
-  },
-  successTitle: {
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary,
   },
   successName: {
     ...type.title,
@@ -2003,27 +1918,14 @@ function buildLiveStyles(t) {
     textField: { backgroundColor: t.colors.inputBg },
     textInput: { ...t.type.body },
     pillText: { ...t.type.label },
-    hintText: { ...t.type.captionTight, color: t.colors.textMuted },
     planNameField: { borderBottomColor: t.colors.borderLight },
     planNameInput: { ...t.type.h2 },
     dayHeader: { borderBottomColor: t.colors.border },
-    dayNumber: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    dayDuration: { ...t.type.captionTight, color: t.colors.textMuted },
     dayNameInput: { ...t.type.bodyStrong },
     exRow: { borderBottomColor: t.colors.surface3 },
     exRowSelected: { backgroundColor: t.colors.primaryBg },
-    reorderBtn: { backgroundColor: t.colors.surface2 },
+    reorderStep: { backgroundColor: t.colors.surface2 },
     ssChip: { backgroundColor: t.colors.primaryBg },
-    ssChipText: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    groupBtnText: { ...t.type.label, color: t.colors.primary },
-    exName: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    controlLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    addExText: { ...t.type.label, color: t.colors.primary },
-    addDayBtn: { backgroundColor: t.colors.surface, borderColor: t.colors.borderLight },
-    addDayText: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
-    draftBtnText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    activateBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    successTitle: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
     successName: { ...t.type.title, color: t.colors.primary },
     successSub: { ...t.type.bodySm, color: t.colors.textSecondary },
     successSecondaryText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
@@ -2039,15 +1941,6 @@ const balanceStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  title: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textSecondary,
-  },
-  durationLine: {
-    ...type.captionTight,
-    color: colors.textMuted,
   },
   grid: {
     flexDirection: 'row',
@@ -2071,9 +1964,6 @@ const balanceStyles = StyleSheet.create({
     flex: 1,
   },
   setCount: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
     minWidth: 24,
     textAlign: 'right',
   },
@@ -2087,9 +1977,7 @@ const balanceStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   warningText: {
-    ...type.captionTight,
     flex: 1,
-    color: colors.textMuted,
   },
 });
 
@@ -2103,11 +1991,7 @@ const balanceStyles = StyleSheet.create({
 // separate StyleSheet.create block for PlanBalanceCard's own scope.
 function buildBalanceLiveStyles(t) {
   return {
-    title: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    durationLine: { ...t.type.captionTight, color: t.colors.textMuted },
     dot: { fontSize: t.fontSize.sm },
     muscleName: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    setCount: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    warningText: { ...t.type.captionTight, color: t.colors.textMuted },
   };
 }

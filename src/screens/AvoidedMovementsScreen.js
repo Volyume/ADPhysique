@@ -14,12 +14,12 @@
  * intent.js) — it never touches workouts, sets or PRs.
  */
 import { useCallback, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, radius, type, hitSlop } from '../styles/theme';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { spacing, radius, hitSlop } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
@@ -55,9 +55,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
   const t = useTheme();
   const settings = useSettingsStyles();
   const live = {
-    removeBtnText: { color: t.colors.primary },
-    noticeText: { color: t.colors.textMuted },
-    crossLaneText: { color: t.colors.textMuted },
+    removeLabel: { color: t.colors.primary },
   };
   const user = useAppStore(s => s.user);
   const toast = useToast();
@@ -131,23 +129,22 @@ export default function AvoidedMovementsScreen({ navigation }) {
           cross-referenced each other. This is a preference surface -
           things the body needs training built around belong to the
           capability lane instead, so this quiet line points there. */}
-      <TouchableOpacity
+      <Press
         onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
         style={[styles.crossLaneRow, { paddingHorizontal: t.screenPadding }]}
-        accessibilityRole="button"
-        accessibilityLabel="For an injury, pain or a condition, use Injuries & limitations"
+        label="For an injury, pain or a condition, use Injuries & limitations"
       >
-        <Text style={[styles.crossLaneText, live.crossLaneText]}>
+        <Type role="detail" tone="muted" style={styles.crossLaneText}>
           For an injury, pain or a condition, use Injuries & limitations.
-        </Text>
-        <Ionicons name="chevron-forward" size={14} color={t.colors.textMuted} />
-      </TouchableOpacity>
+        </Type>
+        <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+      </Press>
       {unavailable ? (
         <View style={[styles.noticeRow, { paddingHorizontal: t.screenPadding }]}>
-          <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-          <Text style={[styles.noticeText, live.noticeText]}>
+          <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
+          <Type role="detail" tone="muted" style={styles.noticeText}>
             Some avoided movements may not be shown right now. Nothing has been removed or changed.
-          </Text>
+          </Type>
         </View>
       ) : null}
       {/* Restyle 2026-09-02: the list had no scroll container at all, so a
@@ -193,15 +190,14 @@ export default function AvoidedMovementsScreen({ navigation }) {
                 showArrow={false}
                 accessibilityLabel={`${row.label}, ${untilText(row)}`}
                 rightElement={(
-                  <TouchableOpacity
+                  <Press
                     onPress={() => handleRemove(row)}
                     hitSlop={hitSlop}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Allow ${row.label} again`}
-                    style={styles.removeBtn}
+                    label={`Allow ${row.label} again`}
+                    style={styles.removeTap}
                   >
-                    <Text style={[styles.removeBtnText, live.removeBtnText]}>Remove</Text>
-                  </TouchableOpacity>
+                    <Type role="action" style={live.removeLabel}>Remove</Type>
+                  </Press>
                 )}
               />
             ))}
@@ -245,21 +241,20 @@ const styles = StyleSheet.create({
     gap: spacing.xs, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs,
     minHeight: touchTarget.minimum,
   },
-  crossLaneText: { ...type.caption, flex: 1 },
+  crossLaneText: { flex: 1 },
   noticeRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
   },
-  noticeText: { ...type.caption, flex: 1 },
+  noticeText: { flex: 1 },
   // ~26dp of box relying on hitSlop to clear the floor. Slop is invisible:
   // it does not show the user where to press and adjacent slop regions
   // steal each other's taps. The box carries the floor itself now (the
   // shape Injuries & limitations' own per-row Remove uses), and hitSlop stays as
   // the belt to that braces. Pinned by capabilityTouchTargets.guard.
-  removeBtn: {
+  removeTap: {
     minHeight: touchTarget.minimum,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  removeBtnText: { ...type.label },
 });

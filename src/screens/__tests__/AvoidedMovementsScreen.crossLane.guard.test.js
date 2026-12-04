@@ -27,7 +27,9 @@ describe('T1-20: AvoidedMovementsScreen cross-references Injuries & limitations'
     expect(site).toBeGreaterThan(-1);
     const before = SRC.slice(Math.max(0, site - 400), site);
     expect(before).toMatch(/onPress=\{\(\) => \{ haptics\.selection\(\); navigation\.navigate\('HowYouTrain'\); \}\}/);
-    expect(before).toContain('accessibilityRole="button"');
+    // RE-POINTED (LOC-918, piece 7b): the row is the shared Press now, which sets the button role itself and takes its spoken name as `label`.
+    expect(before).toContain('<Press');
+    expect(before).toContain('label="For an injury, pain or a condition, use Injuries & limitations"');
   });
 
   test('renders unconditionally (above the unavailable/loading/empty/list branches), so it is visible regardless of list state', () => {
@@ -41,7 +43,8 @@ describe('T1-20: AvoidedMovementsScreen cross-references Injuries & limitations'
 
   test('crossLaneRow/crossLaneText styles exist and use theme tokens (muted, quiet - not a banner)', () => {
     expect(SRC).toMatch(/crossLaneRow: \{[\s\S]*flexDirection: 'row'/);
-    expect(SRC).toMatch(/crossLaneText: \{ \.\.\.type\.caption, flex: 1 \}/);
-    expect(SRC).toContain('crossLaneText: { color: t.colors.textMuted }');
+    // RE-POINTED (LOC-918, piece 7b): the line is the shared Type in the detail role with the muted tone (no literal caption style or colour); the style keeps only its layout.
+    expect(SRC).toMatch(/crossLaneText: \{ flex: 1 \}/);
+    expect(SRC).toMatch(/<Type role="detail" tone="muted" style=\{styles\.crossLaneText\}>/);
   });
 });

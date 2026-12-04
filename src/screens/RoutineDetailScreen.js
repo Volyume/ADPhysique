@@ -1,14 +1,15 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, TouchableOpacity, Modal, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
 import Text from '../components/Text';
 import Press from '../components/Press';
+import Type from '../components/Type';
 import Icon from '../components/Icon';
 import PeekMenu from '../components/PeekMenu';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, iconSize, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -174,11 +175,8 @@ function MuscleTagRow({ exercises }) {
             : count === 2
             ? [tagStyles.chipMid, tagLive.chipMid]
             : [tagStyles.chipLow, tagLive.chipLow];
-          const textStyle = count >= 3
-            ? [tagStyles.chipTextHigh, tagLive.chipTextHigh]
-            : count === 2
-            ? [tagStyles.chipTextMid, tagLive.chipTextMid]
-            : [tagStyles.chipTextLow, tagLive.chipTextLow];
+          // Amber and green are not text colours: the chip's fill carries the count band, its words stay ink.
+          const textTone = count >= 2 ? 'ink' : 'muted';
           // O5 (comprehension/trust audit 2026-08-06): 'Chest ×3' read as 3
           // SETS on the look-alike Plan Balance chip (ManualBuilderScreen's
           // '{sets}×' badge); this chip counts EXERCISES. Spelling it out
@@ -187,9 +185,9 @@ function MuscleTagRow({ exercises }) {
           // an accessibility label a sighted user never hears.
           return (
             <View key={muscle} style={[tagStyles.chip, chipStyle]}>
-              <Text style={[tagStyles.chipText, tagLive.chipText, textStyle]}>
+              <Type role="detailSmall" tone={textTone}>
                 {displayName} · {count} {count === 1 ? 'exercise' : 'exercises'}
-              </Text>
+              </Type>
             </View>
           );
         })}
@@ -1304,16 +1302,15 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const firstSupersetIndex = exercises.findIndex(({ routineExercise }) => !!routineExercise?.supersetGroupId);
 
   const reorderToggle = (
-    <TouchableOpacity
+    <Press
       onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      accessibilityRole="button"
-      accessibilityLabel={isReordering ? 'Done reordering' : 'Reorder exercises'}
+      label={isReordering ? 'Done reordering' : 'Reorder exercises'}
     >
-      <Text style={{ fontSize: t.fontSize.md, color: isReordering ? t.colors.primary : t.colors.textSecondary, fontFamily: isReordering ? fontFamily.bold : fontFamily.regular, fontWeight: isReordering ? fontWeight.bold : fontWeight.regular }}>
+      <Type role={isReordering ? 'labelStrong' : 'label'} tone={isReordering ? 'ink' : 'muted'}>
         {isReordering ? 'Done' : 'Reorder'}
-      </Text>
-    </TouchableOpacity>
+      </Type>
+    </Press>
   );
 
   // D32 (2026-07-10): the header above the exercise list is identical
@@ -1330,7 +1327,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         variant="secondary"
         icon="play-circle"
         onPress={handleStartWorkout}
-        style={styles.startBtn}
+        style={styles.startAction}
       />
       {heldSwapCount > 0 ? (
         <Text style={[styles.divisionLine, live.divisionLine]}>
@@ -1358,7 +1355,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // branches internally on `isReordering` for its trailing action column, so
   // nothing here needs to change between the two containers below.
   const renderExerciseRow = ({ item: { routineExercise, exercise }, index }) => (
-          <TouchableOpacity
+          <Press
             style={[styles.exerciseCard, live.exerciseCard, exercise.unresolved && [styles.exerciseCardUnresolved, live.exerciseCardUnresolved]]}
             onPress={() => {
               if (isReordering) return;
@@ -1381,23 +1378,22 @@ export default function RoutineDetailScreen({ navigation, route }) {
               }
               openEdit(routineExercise, exercise);
             }}
-            activeOpacity={isReordering ? 1 : 0.8}
-            accessibilityRole={isReordering ? undefined : 'button'}
-            accessibilityLabel={isReordering ? undefined : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}`)}
+            accessibilityRole={isReordering ? 'text' : 'button'}
+            label={isReordering ? `${exercise.name}` : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}`)}
           >
             <View style={styles.exerciseHeadRow}>
             <View style={[styles.orderBadge, live.orderBadge, exercise.unresolved && [styles.orderBadgeUnresolved, live.orderBadgeUnresolved]]}>
-              <Text style={[styles.orderNum, live.orderNum]}>{index + 1}</Text>
+              <Type role="valueSmall" tone="muted">{index + 1}</Type>
             </View>
             <View style={styles.exerciseInfo}>
               <View style={styles.exerciseTitleRow}>
-                <Text style={[styles.exerciseName, live.exerciseName, exercise.unresolved && [styles.exerciseNameUnresolved, live.exerciseNameUnresolved]]}>
+                <Text style={[styles.exerciseName, live.exerciseName]}>
                   {exercise.name || "Exercise (could not restore)"}
                 </Text>
                 {exercise.unresolved && (
                   <View style={[styles.relinkChip, live.relinkChip]}>
-                    <Ionicons name="link-outline" size={12} color={t.colors.warning} />
-                    <Text style={[styles.relinkChipText, live.relinkChipText]}>Tap to re-link</Text>
+                    <Icon name="link-outline" role="inline" color={t.colors.warning} />
+                    <Type role="link">Tap to re-link</Type>
                   </View>
                 )}
                 {(() => {
@@ -1411,10 +1407,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   return (
                     <>
                       <View style={[styles.supersetChip, live.supersetChip]}>
-                        <Ionicons name={isCircuit ? 'repeat' : 'link'} size={11} color={t.colors.primary} />
-                        <Text style={[styles.supersetChipText, live.supersetChipText]}>
+                        <Icon name={isCircuit ? 'repeat' : 'link'} role="inline" color={t.colors.primary} />
+                        <Type role="link">
                           {isCircuit ? 'Circuit' : 'Superset'} {String.fromCharCode(65 + gIdx)}
-                        </Text>
+                        </Type>
                       </View>
                       {/* O17: only the first superset chip in the list carries
                           the explanation -- see firstSupersetIndex above. */}
@@ -1445,44 +1441,42 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   Start: {kg(routineExercise.startingWeight)}
                 </Text>
               ) : null}
-              <Text style={[styles.exerciseMuscle, live.exerciseMuscle]}>
+              <Type role="detail" tone="muted">
                 {MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ||
                   (exercise.primaryMuscle || '').charAt(0).toUpperCase() +
                   (exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
-              </Text>
+              </Type>
             </View>
             {isReordering ? (
               <View style={styles.reorderActions}>
-                <TouchableOpacity
+                <Press
                   onPress={() => handleMoveExercise(routineExercise.id, 'up')}
-                  style={[styles.reorderBtn, live.reorderBtn, index === 0 && styles.reorderBtnDisabled]}
+                  style={[styles.reorderStep, live.reorderStep, index === 0 && styles.reorderStepDisabled]}
                   disabled={index === 0}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
                   accessibilityState={{ disabled: index === 0 }}
-                  accessibilityLabel={`Move ${exercise.name} up`}
+                  label={`Move ${exercise.name} up`}
                 >
-                  <Ionicons
+                  <Icon
                     name="chevron-up"
-                    size={16}
+                    role="inline"
                     color={index === 0 ? t.colors.border : t.colors.textMuted}
                   />
-                </TouchableOpacity>
-                <TouchableOpacity
+                </Press>
+                <Press
                   onPress={() => handleMoveExercise(routineExercise.id, 'down')}
-                  style={[styles.reorderBtn, live.reorderBtn, index === exercises.length - 1 && styles.reorderBtnDisabled]}
+                  style={[styles.reorderStep, live.reorderStep, index === exercises.length - 1 && styles.reorderStepDisabled]}
                   disabled={index === exercises.length - 1}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
                   accessibilityState={{ disabled: index === exercises.length - 1 }}
-                  accessibilityLabel={`Move ${exercise.name} down`}
+                  label={`Move ${exercise.name} down`}
                 >
-                  <Ionicons
+                  <Icon
                     name="chevron-down"
-                    size={16}
+                    role="inline"
                     color={index === exercises.length - 1 ? t.colors.border : t.colors.textMuted}
                   />
-                </TouchableOpacity>
+                </Press>
               </View>
             ) : (
               // F-418, F-447: one 48 dp overflow replaces the four icons (edit, swap, stop suggesting, a red delete that
@@ -1519,7 +1513,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 // engine reason.
                 const chosen = explainSelection(routineExercise.selectionReason);
                 const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                return why ? <Text style={[styles.exerciseWhy, live.exerciseWhy]}>{why}</Text> : null;
+                return why ? <Type role="detail" tone="muted" style={styles.exerciseWhy}>{why}</Type> : null;
               })()}
               {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
                   for a row conflicted with the user's capability rules.
@@ -1539,20 +1533,19 @@ export default function RoutineDetailScreen({ navigation, route }) {
                     capabilityServeOutcomes?.get(routineExercise.id) ?? null,
                   )
                   : null;
-                return note ? <Text style={[styles.exerciseCapabilityNote, live.exerciseCapabilityNote]}>{note}</Text> : null;
+                return note ? <Type role="detail" tone="muted" style={styles.exerciseCapabilityNote}>{note}</Type> : null;
               })()}
             </View>
-          </TouchableOpacity>
+          </Press>
   );
 
   const addExerciseFooter = (
     <Button
       title="Add exercise"
       icon="add"
-      variant="tertiary"
+      variant="secondary"
       onPress={() => setShowAddExercise(true)}
-      style={[styles.addBtn, live.addBtn, { backgroundColor: 'transparent' }]}
-      textStyle={[styles.addBtnText, live.addBtnText]}
+      style={styles.addAction}
       accessibilityLabel="Add exercise"
     />
   );
@@ -1633,14 +1626,14 @@ export default function RoutineDetailScreen({ navigation, route }) {
         keyboardAvoiding
         accessibilityLabel={editingExercise?.exercise?.name ? `Edit ${editingExercise.exercise.name}` : 'Edit exercise'}
       >
-            <Text style={[styles.editTitle, live.editTitle]}>{editingExercise?.exercise?.name}</Text>
+            <Type role="section" style={styles.editTitle}>{editingExercise?.exercise?.name}</Type>
             {/* D139: truthful scope line -- an edit here rewrites this
                 routine's own template row only; it never touches the
                 block's weekly set-target ledger (that only moves on a
                 rebuild). */}
-            <Text style={[styles.editScopeNote, live.editScopeNote]}>
+            <Type role="detail" tone="muted" style={styles.editScopeNote}>
               This changes this workout only. Your weekly set targets stay with the block.
-            </Text>
+            </Type>
             <View style={styles.editRow}>
               <TextField
                 label={editingIsCircuit ? 'Rounds' : 'Sets'}
@@ -1689,9 +1682,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
               // inert - the live session rests roundRestSeconds after the
               // last station and nothing at all between stations - so the
               // sheet shows the rest that actually applies, and only that.
-              <Text style={[styles.editScopeNote, live.editScopeNote]}>
+              <Type role="detail" tone="muted" style={styles.editScopeNote}>
                 Rounds and rest between rounds apply to the whole circuit. There is no rest between stations.
-              </Text>
+              </Type>
             ) : null}
             <View style={styles.editRow}>
               {editingIsCircuit ? (
@@ -1742,8 +1735,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
             </View>
             <Button
               title="Save"
-              style={styles.editSaveBtn}
-              textStyle={[styles.editSaveBtnText, live.editSaveBtnText]}
+              style={styles.saveAction}
               onPress={saveEdit}
               accessibilityLabel="Save exercise targets"
             />
@@ -1777,9 +1769,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
               new exercise unless the person set it, and the sheet asks once:
               "Just this session" or "From now on". Re-linking a broken row repairs
               the plan, so it is never a one-off and the choice is not shown. */}
-          <Text style={[styles.swapNote, live.swapNote]}>
+          <Type role="detail" tone="muted" style={styles.swapNote}>
             Choose a substitute. Sets and reps stay the same, and rest suits the new exercise unless you set it yourself.
-          </Text>
+          </Type>
           {!swapState?.exercise?.unresolved ? (
             <View style={styles.swapScopeBlock}>
               <SegmentedControl
@@ -1788,9 +1780,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 onChange={chooseSwapScope}
                 accessibilityLabel="Swap just for this session, or from now on"
               />
-              <Text style={[styles.swapNote, live.swapNote, styles.swapScopeHint]}>
+              <Type role="detail" tone="muted" style={[styles.swapNote, styles.swapScopeHint]}>
                 {swapScopeHint(swapScope, { fromName: swapState?.exercise?.name, surface: 'routine' })}
-              </Text>
+              </Type>
             </View>
           ) : null}
           {/* T2-08 (D112 R5, closes audit T2-08): the ranked list narrows
@@ -1798,25 +1790,24 @@ export default function RoutineDetailScreen({ navigation, route }) {
               -> isEligibleExercise); this says so instead, visibility only -
               ranking and filtering are unchanged. */}
           {swapNarrowedCount > 0 ? (
-            <Text style={[styles.swapNote, live.swapNote]}>
+            <Type role="detail" tone="muted" style={styles.swapNote}>
               {swapNarrowedCount} movement{swapNarrowedCount === 1 ? '' : 's'} left out for your limitations.
-            </Text>
+            </Type>
           ) : null}
           {/* EL-11: user intent outranks inference - the pool is a default,
               never a hidden restriction, so "Show all exercises" is always
               one tap away while it applies. */}
           {swapStylePoolKey && !swapStyleShowAll && !swapClosedList ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, marginBottom: spacing.xs }}>
-              <Text style={[styles.swapNote, live.swapNote, { marginBottom: 0 }]}>
+              <Type role="detail" tone="muted" style={[styles.swapNote, { marginBottom: 0 }]}>
                 Showing {styleLabelFor(swapStylePoolKey)} exercises
-              </Text>
-              <TouchableOpacity
+              </Type>
+              <Press
                 onPress={() => handleOpenSwap(swapState?.routineExerciseId ? { id: swapState.routineExerciseId } : null, swapState?.exercise, { relaxStyle: true })}
-                accessibilityRole="button"
-                accessibilityLabel="Show all exercises"
+                label="Show all exercises"
               >
-                <Text style={[styles.swapNote, live.swapNote, { marginBottom: 0, color: t.colors.primary, fontFamily: fontFamily.bold }]}>Show all exercises</Text>
-              </TouchableOpacity>
+                <Type role="action" style={styles.swapNote}>Show all exercises</Type>
+              </Press>
             </View>
           ) : null}
           <FlashList
@@ -1845,11 +1836,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
                       where it does. Otherwise the structural reason stands.
                       No score, no percentage, no claim about growth. */}
                   {item.personal?.tag ? (
-                    <Text style={[styles.swapItemTag, live.swapItemTag]}>{item.personal.tag}</Text>
+                    <Type role="detail" style={styles.swapItemText}>{item.personal.tag}</Type>
                   ) : null}
-                  <Text style={[styles.swapItemReason, live.swapItemReason]}>{item.reason}</Text>
+                  <Type role="detail" tone="muted" style={styles.swapItemText}>{item.reason}</Type>
                   {muscleMove ? (
-                    <Text style={[styles.swapItemReason, live.swapItemReason]}>{swapMuscleNote(muscleMove)}</Text>
+                    <Type role="detail" tone="muted" style={styles.swapItemText}>{swapMuscleNote(muscleMove)}</Type>
                   ) : null}
                 </View>
                 <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
@@ -1869,7 +1860,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               // D227 F1: an authored plan's list is closed, so there is no way
               // out to the full library from here.
               swapUnavailable ? null
-                : <Text style={[styles.swapNote, live.swapNote]}>This plan offers only the alternatives it lists for this exercise.</Text>
+                : <Type role="detail" tone="muted" style={styles.swapNote}>This plan offers only the alternatives it lists for this exercise.</Type>
             ) : (
               <Button
                 title="Search all exercises or create your own"
@@ -1883,8 +1874,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   if (Platform.OS === 'ios') setPendingSwapPicker(true);
                   else setShowSwapPicker(true);
                 }}
-                style={[styles.swapSearchAll, { backgroundColor: 'transparent' }]}
-                textStyle={[styles.swapSearchAllText, live.swapSearchAllText]}
+                style={[styles.searchAllAction, { backgroundColor: 'transparent' }]}
                 accessibilityLabel="Search all exercises or create your own"
               />
             )}
@@ -1927,14 +1917,12 @@ export default function RoutineDetailScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  startBtn: { marginBottom: spacing.xl },
+  startAction: { marginBottom: spacing.xl },
   exerciseCard: {
     gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
   },
   // Visual variant for rows whose exercise_id couldn't be resolved
   // against the local exercises table (cloud-restored from a build
@@ -1942,7 +1930,6 @@ const styles = StyleSheet.create({
   // exercise_name). The warning border tells the user this row
   // needs their attention; tapping opens the swap modal to re-link.
   exerciseCardUnresolved: {
-    borderColor: colors.warning,
     backgroundColor: colors.warningBg,
   },
   orderBadge: {
@@ -1954,7 +1941,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   orderBadgeUnresolved: { backgroundColor: withAlpha(colors.warning, 0.251) },
-  orderNum: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textSecondary },
   exerciseHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   exerciseNotes: { gap: spacing.xxs },
   cardOverflow: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
@@ -1966,22 +1952,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   exerciseName: { ...type.bodyStrong, color: colors.textPrimary },
-  exerciseNameUnresolved: { color: colors.warning },
+  // The chip is words and a glyph on the warning fill: the warning ink is never the text.
   relinkChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     backgroundColor: colors.warningBg,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.warning, 0.376),
-  },
-  relinkChipText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.warning,
   },
   supersetChip: {
     flexDirection: 'row',
@@ -1992,27 +1971,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.primaryBg,
   },
-  supersetChipText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.primary,
-  },
   // R9 (D70): tabular numerals ("3 sets, 6-12 reps" is data), and colour
   // moves from colors.primary to colors.textSecondary - a meta line is
   // supporting text, not brand decoration (same D66 rationale as the
   // logger timer).
   exerciseMeta: { fontSize: fontSize.sm, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-  exerciseMuscle: { ...type.caption, color: colors.textMuted },
-  exerciseWhy: { ...type.captionTight, color: colors.textMuted, fontStyle: 'italic', marginTop: spacing.xxs },
+  exerciseWhy: { fontStyle: 'italic', marginTop: spacing.xxs },
   // T2-32 (D112 R5): a plain status caption, not the "why" rationale voice
   // above (no italic) - the capability lane states a fact, quietly.
-  exerciseCapabilityNote: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
+  exerciseCapabilityNote: { marginTop: spacing.xxs },
   splitRationale: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
   divisionLine: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs },
   exerciseStartWeight: { ...type.num('caption'), color: colors.primary },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reorderActions: { flexDirection: 'column', alignItems: 'center', gap: spacing.xs },
-  reorderBtn: {
+  reorderStep: {
     width: 32,
     height: 32,
     alignItems: 'center',
@@ -2020,11 +1993,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
   },
-  reorderBtnDisabled: { opacity: 0.3 },
+  reorderStepDisabled: { opacity: 0.3 },
   // BottomSheet supplies the backdrop, panel chrome and drag handle now
   // (D36a migration) -- only the content-level styles below remain.
-  editTitle: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary, marginBottom: spacing.xs },
-  editScopeNote: { ...type.captionTight, color: colors.textMuted, marginBottom: spacing.sm },
+  editTitle: { marginBottom: spacing.xs },
+  editScopeNote: { marginBottom: spacing.sm },
   editRow: { flexDirection: 'row', gap: spacing.md },
   editField: { flex: 1 },
   editInputField: { borderRadius: radius.md },
@@ -2032,28 +2005,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
     textAlign: 'center',
   },
-  editSaveBtn: {
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    marginTop: spacing.xs,
-  },
-  editSaveBtnText: { ...type.bodyStrong, color: colors.onPrimary },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    marginTop: spacing.md,
-  },
-  addBtnText: { fontSize: fontSize.md, color: colors.primary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
+  saveAction: { marginTop: spacing.xs },
+  addAction: { marginTop: spacing.md },
   empty: { alignItems: 'center', paddingVertical: spacing.xl },
   emptyText: { ...type.body, color: colors.textMuted },
   swapSafe: { flex: 1, backgroundColor: colors.background },
@@ -2067,8 +2022,6 @@ const styles = StyleSheet.create({
   swapScopeBlock: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
   swapScopeHint: { paddingHorizontal: 0, paddingTop: spacing.xs },
   swapNote: {
-    ...type.caption,
-    color: colors.textMuted,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
@@ -2083,15 +2036,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: spacing.xxs,
   },
-  swapItemReason: { ...type.captionTight, color: colors.textMuted },
-  // C9: the personal reason sits above the structural one and reads as the
-  // app's own voice, not as a badge shouting for attention.
-  swapItemTag: { ...type.captionTight, color: colors.primary },
-  swapSearchAll: {
+  // C9: the personal reason sits above the structural one (both are the same quiet detail line).
+  swapItemText: { marginBottom: 0 },
+  searchAllAction: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: spacing.lg, marginTop: spacing.sm,
   },
-  swapSearchAllText: { ...type.label, color: colors.primary },
 });
 
 const tagStyles = StyleSheet.create({
@@ -2107,7 +2057,7 @@ const tagStyles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   chip: {
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
@@ -2119,19 +2069,6 @@ const tagStyles = StyleSheet.create({
   },
   chipHigh: {
     backgroundColor: withAlpha(colors.primary, 0.188),
-  },
-  chipText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  chipTextLow: {
-    color: colors.textMuted,
-  },
-  chipTextMid: {
-    color: colors.success,
-  },
-  chipTextHigh: {
-    color: colors.primary,
   },
 });
 
@@ -2146,41 +2083,25 @@ function buildLiveStyles(t) {
   return {
     list: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    exerciseCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    exerciseCardUnresolved: { borderColor: t.colors.warning, backgroundColor: t.colors.warningBg },
+    exerciseCard: { backgroundColor: t.colors.surface },
+    exerciseCardUnresolved: { backgroundColor: t.colors.warningBg },
     orderBadge: { backgroundColor: t.colors.surface2 },
     orderBadgeUnresolved: { backgroundColor: withAlpha(t.colors.warning, 0.251) },
-    orderNum: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    exerciseNameUnresolved: { color: t.colors.warning },
-    relinkChip: { backgroundColor: t.colors.warningBg, borderColor: withAlpha(t.colors.warning, 0.376) },
-    relinkChipText: { fontSize: t.fontSize.xs, color: t.colors.warning },
+    relinkChip: { backgroundColor: t.colors.warningBg },
     supersetChip: { backgroundColor: t.colors.primaryBg },
-    supersetChipText: { fontSize: t.fontSize.xs, color: t.colors.primary },
     // R9 (D70): colour matches the frozen exerciseMeta above (textSecondary,
     // not primary - a meta line is supporting text, not brand decoration).
     exerciseMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    exerciseMuscle: { ...t.type.caption, color: t.colors.textMuted },
-    exerciseWhy: { ...t.type.captionTight, color: t.colors.textMuted },
-    exerciseCapabilityNote: { ...t.type.captionTight, color: t.colors.textMuted },
     splitRationale: { ...t.type.bodySm, color: t.colors.textMuted },
     divisionLine: { ...t.type.bodySm, color: t.colors.textMuted },
     exerciseStartWeight: { ...t.type.num('caption'), color: t.colors.primary },
-    reorderBtn: { backgroundColor: t.colors.surface2 },
-    editTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    editScopeNote: { ...t.type.captionTight, color: t.colors.textMuted },
+    reorderStep: { backgroundColor: t.colors.surface2 },
     editInput: { fontSize: t.fontSize.md },
-    editSaveBtnText: { ...t.type.bodyStrong, color: t.colors.onPrimary },
-    addBtn: { borderColor: t.colors.primary },
-    addBtnText: { fontSize: t.fontSize.md, color: t.colors.primary },
     emptyText: { ...t.type.body, color: t.colors.textMuted },
     swapSafe: { backgroundColor: t.colors.background },
     swapSubtitle: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    swapNote: { ...t.type.caption, color: t.colors.textMuted },
     swapItemName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    swapItemReason: { ...t.type.captionTight, color: t.colors.textMuted },
-    swapItemTag: { ...t.type.captionTight, color: t.colors.primary },
-    swapSearchAllText: { ...t.type.label, color: t.colors.primary },
   };
 }
 
@@ -2192,9 +2113,5 @@ function buildTagLiveStyles(t) {
     chipLow: { backgroundColor: t.colors.surface2 },
     chipMid: { backgroundColor: withAlpha(t.colors.success, 0.188) },
     chipHigh: { backgroundColor: withAlpha(t.colors.primary, 0.188) },
-    chipText: { fontSize: t.fontSize.xs },
-    chipTextLow: { color: t.colors.textMuted },
-    chipTextMid: { color: t.colors.success },
-    chipTextHigh: { color: t.colors.primary },
   };
 }

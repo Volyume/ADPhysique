@@ -1,14 +1,16 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import ClampedName from '../components/ClampedName';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Type from '../components/Type';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, iconSize, fontFamily } from '../styles/theme';
+import { colors, spacing, radius, type, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import {
@@ -536,18 +538,18 @@ export default function PlanDetailScreen({ navigation, route }) {
           <View style={styles.planHeaderBadgeRow}>
             {isLibrary && (
               <View style={[styles.libraryBadge, live.libraryBadge]}>
-                <Text style={[styles.libraryBadgeText, live.libraryBadgeText]}>Library</Text>
+                <Type role="detailSmall" tone="muted">Library</Type>
               </View>
             )}
             {isActive && (
               <View style={[styles.activeBadge, live.activeBadge]}>
-                <Text style={[styles.activeBadgeText, live.activeBadgeText]}>Active plan</Text>
+                <Type role="detailSmall">Active plan</Type>
               </View>
             )}
             {plan.tags && plan.tags.includes('featured') && (
               <View style={[styles.featuredBadge, live.featuredBadge]}>
-                <Ionicons name="star" size={iconSize.sm} color={t.colors.onPrimary} />
-                <Text style={[styles.featuredBadgeText, live.featuredBadgeText]}>Featured</Text>
+                <Icon name="star" role="inline" color={t.colors.onPrimary} />
+                <Type role="detailSmall" tone="onInk">Featured</Type>
               </View>
             )}
             {/* C5-P10-04 (D96): equipment was never rendered on this screen
@@ -555,7 +557,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                 answered before adding the plan. Same derivation as the
                 library card, from the tags the plans already carry. */}
             <View style={[styles.libraryBadge, live.libraryBadge]}>
-              <Text style={[styles.libraryBadgeText, live.libraryBadgeText]}>{planEquipmentLabel(plan)}</Text>
+              <Type role="detailSmall" tone="muted">{planEquipmentLabel(plan)}</Type>
             </View>
             {/* D139 (finding: "the library's 'N to swap' fact vanished on
                 the deciding screen"): the same computed-never-tagged badge
@@ -563,14 +565,14 @@ export default function PlanDetailScreen({ navigation, route }) {
                 carried onto the preview that actually decides. */}
             {compatibility?.fullyCompatible === true && (
               <View style={[styles.libraryBadge, live.libraryBadge]}>
-                <Text style={[styles.libraryBadgeText, live.libraryBadgeText]}>Fits your limitations</Text>
+                <Type role="detailSmall" tone="muted">Fits your limitations</Type>
               </View>
             )}
             {compatibility && compatibility.fullyCompatible === false && (
               <View style={[styles.libraryBadge, live.libraryBadge]}>
-                <Text style={[styles.libraryBadgeText, live.libraryBadgeText]}>
+                <Type role="detailSmall" tone="muted">
                   {compatibility.conflicts.length + compatibility.unknowns.length} to swap
-                </Text>
+                </Type>
               </View>
             )}
           </View>
@@ -578,7 +580,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             // LOC-742 Step 5 (review items 11, 43, 47): the same clamped heading as Train.
             <ClampedName testID="plan-detail-name" name={planHeadingName(plan.name)} role="subject" />
           ) : (
-            <Text style={[styles.planName, live.planName]}>{planHeadingName(plan.name)}</Text>
+            <Type role="subject" style={styles.planName}>{planHeadingName(plan.name)}</Type>
           )}
           {plan.description ? (
             <Text style={[styles.planDesc, live.planDesc]}>{plan.description}</Text>
@@ -608,26 +610,26 @@ export default function PlanDetailScreen({ navigation, route }) {
                 heading strips the "3×/Week" the seed name carries. */}
             {planDays != null && (
               <View style={styles.planStat}>
-                <Text style={[styles.planStatValue, live.planStatValue]}>{planDays}</Text>
-                <Text style={[styles.planStatLabel, live.planStatLabel]}>Days a week</Text>
+                <Type role="value">{planDays}</Type>
+                <Type role="detail" tone="muted">Days a week</Type>
               </View>
             )}
             <View style={styles.planStat}>
-              <Text style={[styles.planStatValue, live.planStatValue]}>{workouts.length}</Text>
-              <Text style={[styles.planStatLabel, live.planStatLabel]}>Workouts</Text>
+              <Type role="value">{workouts.length}</Type>
+              <Type role="detail" tone="muted">Workouts</Type>
             </View>
             {totalWorkingSets > 0 && (
               <View style={styles.planStat}>
-                <Text style={[styles.planStatValue, live.planStatValue]}>~{totalWorkingSets}</Text>
-                <Text style={[styles.planStatLabel, live.planStatLabel]}>Est. sets/week</Text>
+                <Type role="value">~{totalWorkingSets}</Type>
+                <Type role="detail" tone="muted">Est. sets/week</Type>
               </View>
             )}
             {plan.difficulty != null && (
               <View style={styles.planStat}>
-                <Text style={[styles.planStatValue, live.planStatValue]}>
+                <Type role="value">
                   {['Beginner', 'Intermediate', 'Advanced'][plan.difficulty] ?? 'Intermediate'}
-                </Text>
-                <Text style={[styles.planStatLabel, live.planStatLabel]}>Level</Text>
+                </Type>
+                <Type role="detail" tone="muted">Level</Type>
               </View>
             )}
           </View>
@@ -638,6 +640,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         {isLibrary ? (
           <Button title="Add to my plans" icon="copy-outline" size="lg" onPress={handleAddToMyPlans} />
         ) : !isActive ? (
+          // sweep-allow competing-primary: this and "Add to my plans" above are the two arms of one ternary (library plan or own plan), never on screen together; each arm's single button is the screen's one main action.
           <Button variant="emphatic" title="Set active" icon="checkmark-circle" size="lg" onPress={handleSetActive} />
         ) : null}
 
@@ -646,16 +649,15 @@ export default function PlanDetailScreen({ navigation, route }) {
           <View style={styles.sectionHeaderRow}>
             <SectionLabel>Workouts</SectionLabel>
             {!isLibrary && workouts.length > 1 && (
-              <TouchableOpacity
+              <Press
                 onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel={isReordering ? 'Done reordering workouts' : 'Reorder workouts'}
+                label={isReordering ? 'Done reordering workouts' : 'Reorder workouts'}
               >
-                <Text style={[styles.reorderToggleText, live.reorderToggleText, isReordering && [styles.reorderToggleTextActive, live.reorderToggleTextActive]]}>
+                <Type role={isReordering ? 'labelStrong' : 'label'} tone={isReordering ? 'ink' : 'muted'}>
                   {isReordering ? 'Done' : 'Reorder'}
-                </Text>
-              </TouchableOpacity>
+                </Type>
+              </Press>
             )}
           </View>
           {workouts.length === 0 ? (
@@ -681,46 +683,44 @@ export default function PlanDetailScreen({ navigation, route }) {
               renderRow={({ item: routine, index: i }) => (
                 <Card style={styles.workoutCard}>
                   <View style={[styles.workoutIndex, live.workoutIndex]}>
-                    <Text style={[styles.workoutIndexText, live.workoutIndexText]}>{i + 1}</Text>
+                    <Type role="valueSmall" tone="muted">{i + 1}</Type>
                   </View>
                   <View style={styles.workoutInfo}>
                     <Text style={[styles.workoutName, live.workoutName]}>{routine.name}</Text>
                     {exerciseCounts[routine.id] ? (
-                      <Text style={[styles.workoutMeta, live.workoutMeta]}>
+                      <Type role="detail" tone="muted">
                         {exerciseCounts[routine.id]} exercise{exerciseCounts[routine.id] !== 1 ? 's' : ''}
-                      </Text>
+                      </Type>
                     ) : (
-                      <Text style={[styles.workoutMeta, live.workoutMeta]}>No exercises yet</Text>
+                      <Type role="detail" tone="muted">No exercises yet</Type>
                     )}
                     {(circuitGroups[routine.id] ?? []).map(group => (
-                      <Text key={group.groupId} style={[styles.workoutMeta, live.workoutMeta]}>
+                      <Type key={group.groupId} role="detail" tone="muted">
                         {formatCircuitPreviewLine(group)}
-                      </Text>
+                      </Type>
                     ))}
                   </View>
                   <View style={styles.reorderActions}>
-                    <TouchableOpacity
+                    <Press
                       onPress={() => handleMoveDay(routine.id, 'up')}
-                      style={[styles.reorderBtn, live.reorderBtn, i === 0 && styles.reorderBtnDisabled]}
+                      style={[styles.reorderStep, live.reorderStep, i === 0 && styles.reorderStepDisabled]}
                       disabled={i === 0}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
                       accessibilityState={{ disabled: i === 0 }}
-                      accessibilityLabel={`Move ${routine.name} up`}
+                      label={`Move ${routine.name} up`}
                     >
-                      <Ionicons name="chevron-up" size={16} color={i === 0 ? t.colors.border : t.colors.textMuted} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                      <Icon name="chevron-up" role="inline" color={i === 0 ? t.colors.border : t.colors.textMuted} />
+                    </Press>
+                    <Press
                       onPress={() => handleMoveDay(routine.id, 'down')}
-                      style={[styles.reorderBtn, live.reorderBtn, i === workouts.length - 1 && styles.reorderBtnDisabled]}
+                      style={[styles.reorderStep, live.reorderStep, i === workouts.length - 1 && styles.reorderStepDisabled]}
                       disabled={i === workouts.length - 1}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button"
                       accessibilityState={{ disabled: i === workouts.length - 1 }}
-                      accessibilityLabel={`Move ${routine.name} down`}
+                      label={`Move ${routine.name} down`}
                     >
-                      <Ionicons name="chevron-down" size={16} color={i === workouts.length - 1 ? t.colors.border : t.colors.textMuted} />
-                    </TouchableOpacity>
+                      <Icon name="chevron-down" role="inline" color={i === workouts.length - 1 ? t.colors.border : t.colors.textMuted} />
+                    </Press>
                   </View>
                 </Card>
               )}
@@ -729,46 +729,44 @@ export default function PlanDetailScreen({ navigation, route }) {
             workouts.map((routine, i) => (
               <Card key={routine.id} style={styles.workoutCard}>
                 <View style={[styles.workoutIndex, live.workoutIndex]}>
-                  <Text style={[styles.workoutIndexText, live.workoutIndexText]}>{i + 1}</Text>
+                  <Type role="valueSmall" tone="muted">{i + 1}</Type>
                 </View>
                 <View style={styles.workoutInfo}>
                   <Text style={[styles.workoutName, live.workoutName]}>{routine.name}</Text>
                   {exerciseCounts[routine.id] ? (
-                    <Text style={[styles.workoutMeta, live.workoutMeta]}>
+                    <Type role="detail" tone="muted">
                       {exerciseCounts[routine.id]} exercise{exerciseCounts[routine.id] !== 1 ? 's' : ''}
-                    </Text>
+                    </Type>
                   ) : (
-                    <Text style={[styles.workoutMeta, live.workoutMeta]}>No exercises yet</Text>
+                    <Type role="detail" tone="muted">No exercises yet</Type>
                   )}
                   {/* F-17 (evidence A10): a day that runs a circuit says so
                       here, with its stations, rounds and round rest, before
                       anyone commits to the plan. */}
                   {(circuitGroups[routine.id] ?? []).map(group => (
-                    <Text key={group.groupId} style={[styles.workoutMeta, live.workoutMeta]}>
+                    <Type key={group.groupId} role="detail" tone="muted">
                       {formatCircuitPreviewLine(group)}
-                    </Text>
+                    </Type>
                   ))}
                 </View>
                 {!isLibrary && (
                   <View style={styles.workoutActions}>
-                    <TouchableOpacity
-                      style={[styles.editWorkoutBtn, live.editWorkoutBtn]}
+                    <Press
+                      style={[styles.editWorkoutTap, live.editWorkoutTap]}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${routine.name}`}
+                      label={`Edit ${routine.name}`}
                     >
-                      <Ionicons name="create-outline" size={18} color={t.colors.textSecondary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.startWorkoutBtn, live.startWorkoutBtn]}
+                      <Icon name="create-outline" role="row" color={t.colors.textSecondary} />
+                    </Press>
+                    <Press
+                      style={[styles.startWorkoutTap, live.startWorkoutTap]}
                       onPress={() => handleStartWorkout(routine)}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Start ${routine.name}`}
+                      label={`Start ${routine.name}`}
                     >
-                      <Ionicons name="play" size={13} color={t.colors.primary} />
-                    </TouchableOpacity>
+                      <Icon name="play" role="inline" color={t.colors.primary} />
+                    </Press>
                   </View>
                 )}
               </Card>
@@ -837,17 +835,17 @@ export default function PlanDetailScreen({ navigation, route }) {
           <View style={styles.section}>
             <SectionLabel>Manage</SectionLabel>
             <Card padding="none" style={styles.manageCard}>
-              <TouchableOpacity style={[styles.manageRow, live.manageRow]} onPress={handleEditPlan} accessibilityRole="button" accessibilityLabel="Edit plan">
-                <Ionicons name="create-outline" size={18} color={t.colors.primary} />
+              <Press style={[styles.manageRow, live.manageRow]} onPress={handleEditPlan} label="Edit plan">
+                <Icon name="create-outline" role="row" color={t.colors.primary} />
                 <Text style={[styles.manageRowText, live.manageRowText]}>Edit plan</Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
+                <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+              </Press>
               {!isActive && (
-                <TouchableOpacity style={[styles.manageRow, live.manageRow, styles.manageRowLast]} onPress={handleArchive} accessibilityRole="button" accessibilityLabel="Archive plan">
-                  <Ionicons name="archive-outline" size={18} color={t.colors.error} />
+                <Press style={[styles.manageRow, live.manageRow, styles.manageRowLast]} onPress={handleArchive} label="Archive plan">
+                  <Icon name="archive-outline" role="row" color={t.colors.error} />
                   <Text style={[styles.manageRowText, live.manageRowText, { color: t.colors.error }]}>Archive plan</Text>
-                  <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-                </TouchableOpacity>
+                  <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+                </Press>
               )}
             </Card>
           </View>
@@ -863,36 +861,30 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   planHeader: { gap: spacing.md },
   planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  // The tags are borderless rounded-rectangle panels; the active one is told apart by its tinted fill and its words.
   libraryBadge: {
-    alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: radius.full,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderWidth: 1, borderColor: colors.border,
-  },
-  libraryBadgeText: { fontSize: fontSize.xs, color: colors.textMuted, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  activeBadge: {
-    alignSelf: 'flex-start', backgroundColor: colors.primaryBg, borderRadius: radius.full,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderWidth: 1, borderColor: withAlpha(colors.primary, 0.376),
-  },
-  activeBadgeText: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  featuredBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xxs,
-    alignSelf: 'flex-start', backgroundColor: colors.primaryFill, borderRadius: radius.full,
+    alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: radius.sm,
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
   },
-  featuredBadgeText: { fontSize: fontSize.xs, color: colors.onPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  planName: { fontSize: fontSize.xxl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
+  activeBadge: {
+    alignSelf: 'flex-start', backgroundColor: colors.primaryBg, borderRadius: radius.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+  },
+  featuredBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xxs,
+    alignSelf: 'flex-start', backgroundColor: colors.primaryFill, borderRadius: radius.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+  },
+  planName: { color: colors.textPrimary },
   planDesc: { ...type.bodySm, color: colors.textSecondary },
   planStats: { flexDirection: 'row', gap: spacing.xl },
   // LOC-742 Step 5: the four figures wrap to a second row at large text instead of running past the page.
   planStatsWrap: { flexWrap: 'wrap', rowGap: spacing.md },
   planStat: { gap: spacing.xxs },
-  planStatValue: { fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
-  planStatLabel: { ...type.caption, color: colors.textMuted },
   section: { gap: spacing.md },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  reorderToggleText: { fontSize: fontSize.sm, color: colors.textSecondary, fontFamily: fontFamily.regular, fontWeight: fontWeight.regular },
-  reorderToggleTextActive: { color: colors.primary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
   reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  reorderBtn: {
+  reorderStep: {
     width: 32,
     height: 32,
     alignItems: 'center',
@@ -900,7 +892,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
   },
-  reorderBtnDisabled: { opacity: 0.3 },
+  reorderStepDisabled: { opacity: 0.3 },
   // Card owns background/radius/padding/border here.
   emptyCard: {
     alignItems: 'center',
@@ -911,20 +903,18 @@ const styles = StyleSheet.create({
   },
   workoutIndex: {
     width: 32, height: 32, borderRadius: circle(32), backgroundColor: colors.surface2,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
   },
-  workoutIndexText: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textSecondary },
   workoutInfo: { flex: 1, gap: spacing.xxs },
   workoutName: { ...type.bodyStrong, color: colors.textPrimary },
-  workoutMeta: { ...type.caption, color: colors.textSecondary },
   workoutActions: { flexDirection: 'row', gap: spacing.sm },
-  editWorkoutBtn: {
+  editWorkoutTap: {
     width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface2, borderRadius: radius.md,
   },
-  startWorkoutBtn: {
+  startWorkoutTap: {
     width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
+    backgroundColor: colors.surface2, borderRadius: radius.md,
   },
   // Card owns background/radius/border here; overflow clips row dividers to
   // the rounded corner.
@@ -958,26 +948,16 @@ function buildLiveStyles(t) {
   return {
     content: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    libraryBadge: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    libraryBadgeText: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    activeBadge: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.376) },
-    activeBadgeText: { fontSize: t.fontSize.xs, color: t.colors.primary },
+    libraryBadge: { backgroundColor: t.colors.surface2 },
+    activeBadge: { backgroundColor: t.colors.primaryBg },
     featuredBadge: { backgroundColor: t.colors.primaryFill },
-    featuredBadgeText: { fontSize: t.fontSize.xs, color: t.colors.onPrimary },
-    planName: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
     planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    planStatValue: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
-    planStatLabel: { ...t.type.caption, color: t.colors.textMuted },
-    reorderToggleText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    reorderToggleTextActive: { color: t.colors.primary },
-    reorderBtn: { backgroundColor: t.colors.surface2 },
+    reorderStep: { backgroundColor: t.colors.surface2 },
     emptyCardText: { ...t.type.bodySm, color: t.colors.textMuted },
-    workoutIndex: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    workoutIndexText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
+    workoutIndex: { backgroundColor: t.colors.surface2 },
     workoutName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    workoutMeta: { ...t.type.caption, color: t.colors.textSecondary },
-    editWorkoutBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    startWorkoutBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+    editWorkoutTap: { backgroundColor: t.colors.surface2 },
+    startWorkoutTap: { backgroundColor: t.colors.surface2 },
     manageRow: { borderBottomColor: t.colors.borderSubtle },
     manageRowText: { ...t.type.body, color: t.colors.textPrimary },
     whyBullet: { backgroundColor: t.colors.primary },

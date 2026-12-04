@@ -43,12 +43,9 @@ describe('the edit-exercise sheet states its scope truthfully (D139)', () => {
   });
 
   test('the note uses the muted caption style, not a warning colour', () => {
-    expect(ROUTINE_DETAIL).toContain(
-      "editScopeNote: { ...type.captionTight, color: colors.textMuted, marginBottom: spacing.sm },",
-    );
-    expect(ROUTINE_DETAIL).toContain(
-      "editScopeNote: { ...t.type.captionTight, color: t.colors.textMuted },",
-    );
+    // RE-POINTED (LOC-918, piece 7b): the note is the shared Type in the muted detail role (F-327); the style key keeps only its margin.
+    expect(ROUTINE_DETAIL).toContain('<Type role="detail" tone="muted" style={styles.editScopeNote}>');
+    expect(ROUTINE_DETAIL).toContain('editScopeNote: { marginBottom: spacing.sm },');
   });
 
   test('the swap sheet toast is left untouched ("in future sessions")', () => {

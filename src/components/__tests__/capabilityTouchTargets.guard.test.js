@@ -62,10 +62,10 @@ const ENUMERATED = [
   ['screens/HowYouTrainScreen.js', [['choice', 1]]],
   // AvoidedMovements is the preference lane HowYouTrain cross-links to, so
   // it is held to the same floor. `crossLaneRow` is a real route control
-  // that stood ~30dp with no hitSlop; `removeBtn` cleared the floor only
+  // that stood ~30dp with no hitSlop; `removeBtn` (RE-POINTED, LOC-918 piece 7b: now `removeTap`, the shared Press carries it) cleared the floor only
   // through hitSlop, which is invisible to a user and to the numeric
   // strays check below - both carry the box themselves now.
-  ['screens/AvoidedMovementsScreen.js', [['crossLaneRow', 1], ['removeBtn', 1]]],
+  ['screens/AvoidedMovementsScreen.js', [['crossLaneRow', 1], ['removeTap', 1]]],
   // D133 (2026-09-03): the add wizard's two local controls; its option
   // cards, rows, chips, switch and buttons are shared primitives with
   // their own floors.
