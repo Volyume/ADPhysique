@@ -19,8 +19,10 @@ describe('D139 item 5: one word for a workout, on WorkoutSummaryScreen', () => {
   });
 
   test('the field label reads "Workout name"', () => {
-    expect(source).toContain('accessibilityLabel="Workout name"');
-    expect(source).toContain('placeholder="Workout name"');
+    // RE-POINTED (LOC-868): the name prompt moved to SaveWorkoutSheet, unchanged in words.
+    const sheet = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'summary', 'SaveWorkoutSheet.js'), 'utf8');
+    expect(sheet).toContain('accessibilityLabel="Workout name"');
+    expect(sheet).toContain('placeholder="Workout name"');
     expect(source).not.toContain('Workout template name');
     expect(source).not.toContain('placeholder="Template name"');
   });

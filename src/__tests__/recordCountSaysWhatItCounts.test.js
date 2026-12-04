@@ -23,19 +23,23 @@ const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s
 describe('the workout summary', () => {
   const SRC = stripComments(read('screens/WorkoutSummaryScreen.js'));
 
+  // RE-POINTED (LOC-868, piece 11): the summary draws one ROW per lift (the lift's name and "New best:
+  // 34 kg × 8") under a "Personal bests" heading, for the live finish and a past session alike, so
+  // the count line says lifts when there is more than one and a single lift is named by its own row.
   test('counts lifts, not records', () => {
-    expect(SRC).toMatch(/New bests on \$\{detectedPRs\.length\} lifts/);
+    expect(SRC).toMatch(/New bests on \$\{sharePRs\.length\} lifts/);
     // The abbreviation is gone from the count itself.
     expect(SRC).not.toMatch(/\{detectedPRs\.length\} new PR/);
   });
 
-  test('a single lift names it instead of counting to one', () => {
-    // "New best on 1 lift - Cable Row" says the same thing twice.
-    expect(SRC).toMatch(/detectedPRs\.length === 1[\s\S]{0,80}New best on \$\{prExerciseNames \|\| '1 lift'\}/);
+  test('a single lift names it by its row instead of counting to one', () => {
+    // "New best on 1 lift" would say nothing the row does not: the count is stated only past one lift.
+    expect(SRC).toMatch(/const prCountLine = sharePRs\.length > 1 \?/);
+    expect(SRC).not.toMatch(/New best on 1 lift/);
   });
 
-  test('the line is still what the gloss is attached to', () => {
-    expect(SRC).toMatch(/\{prLine\}<\/Text>[\s\S]{0,120}GLOSSARY\.pr/);
+  test('the heading is what the gloss is attached to', () => {
+    expect(SRC).toMatch(/Personal bests<\/SectionLabel>[\s\S]{0,900}GLOSSARY\.pr/);
   });
 });
 

@@ -1,19 +1,20 @@
 import { useState, useCallback, useRef, useMemo } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, RefreshControl,
+  View, StyleSheet, RefreshControl, useWindowDimensions,
 } from 'react-native';
-import Text from '../components/Text';
-import SetLockup from '../components/SetLockup';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { safeDate, safeFormatDate, safeNumber, safeToFixed } from '../lib/safeFormat';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, iconSize, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import AnimatedEntrance from '../components/AnimatedEntrance';
-import PressableCard from '../components/PressableCard';
+import Press from '../components/Press';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Chip from '../components/Chip';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import PeekMenu from '../components/PeekMenu';
@@ -21,6 +22,8 @@ import InfoTooltip from '../components/InfoTooltip';
 import SectionLabel from '../components/SectionLabel';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
+import SetLockup from '../components/SetLockup';
+import { Divider, PageSideContext, usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
 import { GLOSSARY } from '../lib/coachGlossary';
@@ -30,37 +33,31 @@ import { computeStrengthLifts } from '../lib/progress/pillars';
 import GettingStronger from '../components/progress/GettingStronger';
 import { MUSCLE_DISPLAY_NAMES, buildLoadSemanticsById } from '../lib/algorithms';
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
+import { describeSet } from '../lib/sessionSetFormat';
 import { kgToLbs } from '../lib/units';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
-import { formatNumber, joinDot, DOT_JOIN, kg } from '../lib/format';
+import { formatNumber, kg } from '../lib/format';
+import { joinSep } from '../lib/displayFormat';
 import Sparkline from '../components/Sparkline';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import useSafetyState from '../hooks/useSafetyState';
 import { withholdsWeightFigures } from '../lib/safetyState';
+import { touchTarget } from '../styles/layout';
 
-// Lifts, the single home for "am I getting stronger". It leads with where you
-// stand (overall strength standing + relative strength per lift), then lists
-// every lift you've trained by its estimated-1RM trajectory, most recent first,
-// with a marker on lifts whose latest session set an all-time best. Tap a lift
-// for its full chart, PRs and goal on ExerciseDetail.
-// CP-10 batch G (2026-07-11): converted to accept the live colour table `c`
-// -- the label -> colour mapping is byte-identical in meaning, only the
-// token SOURCE moved from the frozen import to the live theme. Returns a
-// resolver function, same call shape as before.
-function buildLevelColor(c) {
-  return function getLevelColor(label) {
-    const map = {
-      Beginner: c.textMuted,
-      Novice: c.textSecondary,
-      Intermediate: c.success,
-      Advanced: c.primary,
-      Elite: c.gold,
-    };
-    return map[label] || c.textMuted;
-  };
-}
+const space = redesignTokens.space;
+
+// Lifts, the single home for "am I getting stronger" (LOC-868, piece 11; the
+// approved `LiftProgress` frame). It leads with the headline (how many lifts
+// got stronger in the last 30 days, then those lifts), one fixed filter row
+// above the list (search, All lifts / Recent bests, and ONE control for the
+// trend each row draws), then every lift you have trained by its
+// estimated-1RM trajectory, most recent first, as hairline rows. Where you
+// stand overall (the strength level, behind one disclosure row) and the weekly
+// "Weight lifted" chart sit BELOW the list, so the first lift is the first
+// thing under the controls rather than several screens down (F-239). Tap a
+// lift for its full chart, PRs and goal on ExerciseDetail.
 
 // A lift is at a recent best when its latest session is its best estimated max
 // to date (and it has been trained more than once, so "best" means something).
@@ -75,9 +72,10 @@ function isRecentBest(row) {
  * profile's strength baselines, with the rule it carried). Under an open ED
  * flag, a failed read or the unknown state (`withheld`, D228 item 2 tier c) the
  * ratio goes and the distance stays: it is a figure in the lift's own unit, as
- * the standing headline's "from Advanced" line already is. With no next level
- * and a withheld ratio there is no line. Not withheld, the ratio text is
- * exactly what it was. Pure.
+ * the standing headline's "to Advanced" line already is. With no next level
+ * and a withheld ratio there is no line. The ratio is written one way at every
+ * size, "1.95x your body weight" (F-243: the same list used to mix this with
+ * a percentage form). Pure.
  */
 export function strengthRowSub({ level, bestE1rm, units, withheld }) {
   const hasNext = !!(level?.nextLabel && level?.nextTarget) && bestE1rm != null && Number.isFinite(Number(bestE1rm));
@@ -85,10 +83,25 @@ export function strengthRowSub({ level, bestE1rm, units, withheld }) {
     ? `${kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })} to ${level.nextLabel}`
     : null;
   if (withheld) return distance;
-  const ratio = level.ratio >= 1
-    ? `${level.ratio.toFixed(2)}x your body weight`
-    : `${Math.round(level.ratio * 100)}% of your body weight`;
-  return joinDot(ratio, distance);
+  const ratio = `${level.ratio.toFixed(2)}x your body weight`;
+  return joinSep(ratio, distance);
+}
+
+/**
+ * The standing headline in two plain sentences (F-243, the register's own
+ * example): "Novice overall, across 5 main lifts. 2.1 kg to Intermediate on
+ * Overhead press." The distance is a figure in the lift's own unit, so it is
+ * not a body-weight figure and prints under every safety state, as it did.
+ * Null with no standing. Pure.
+ */
+export function standingSummary(standing, units) {
+  if (!standing) return null;
+  const lifts = standing.count === 1 ? 'lift' : 'lifts';
+  const first = `${standing.overallLabel} overall, across ${standing.count} main ${lifts}.`;
+  const second = standing.nearest
+    ? `${kg(standing.nearest.delta, { units })} to ${standing.nearest.toLabel} on ${standing.nearest.lift}.`
+    : 'At the top of the standards on every tracked lift.';
+  return `${first} ${second}`;
 }
 
 // R1 (per-exercise metric switcher): the lenses the sparkline can draw, beyond
@@ -129,6 +142,21 @@ const METRIC_HEADLINE = {
   volume: { label: 'total lifted', isWeight: true },
 };
 
+// A label's words stay together ("Est. max" never breaks to "Est." over "max",
+// F-243 at 200% text): the pieces are joined with a no-break space.
+const noBreak = (text) => String(text).replace(/ /g, ' ');
+
+// At this text scale and over, two lines hold only a few words, so a lift name
+// may take two more (the same rule ClampedName applies to a name).
+const LARGE_TEXT = 1.3;
+
+function trendColor(t, deltaPct) {
+  if (deltaPct == null) return t.colors.textMuted;
+  if (deltaPct > 0) return t.colors.success;
+  if (deltaPct < 0) return t.colors.error;
+  return t.colors.textMuted;
+}
+
 export default function LiftProgressScreen({ navigation }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, units } = useAppStore(useShallow(s => ({
@@ -168,11 +196,9 @@ export default function LiftProgressScreen({ navigation }) {
   const [loadError, setLoadError] = useState(false);
   const peekRef = useRef(null);
   const loadRequestRef = useRef(0);
-  // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
-  // because this is a list-heavy screen (renderItem runs once per row).
+  // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  const resolveLevelColor = useMemo(() => buildLevelColor(t.colors), [t]);
+  const side = usePageSide();
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { loadData(); }, [user?.id]));
@@ -337,13 +363,6 @@ export default function LiftProgressScreen({ navigation }) {
     });
   }
 
-  function trendColor(deltaPct) {
-    if (deltaPct == null) return t.colors.textMuted;
-    if (deltaPct > 0) return t.colors.success;
-    if (deltaPct < 0) return t.colors.error;
-    return t.colors.textMuted;
-  }
-
   function openLiftMenu(row, originRect) {
     const items = [
       {
@@ -378,6 +397,20 @@ export default function LiftProgressScreen({ navigation }) {
     peekRef.current?.open({ title: row.name, items });
   }
 
+  // F-239: the four metric chips became ONE control. It opens the existing
+  // peek menu with the four lenses, the chosen one ticked; the choice stays
+  // this screen's local state.
+  function openMetricMenu() {
+    peekRef.current?.open({
+      title: 'Trend shown on each lift',
+      items: METRICS.map(m => ({
+        icon: metric === m.key ? 'checkmark-circle' : 'ellipse-outline',
+        label: m.label,
+        onPress: () => setMetric(m.key),
+      })),
+    });
+  }
+
   const standing = useMemo(() => {
     const rowByName = Object.fromEntries(rows.map(r => [r.name, r]));
     // B4: strengthLevels is now keyed by standard category, one entry per
@@ -404,334 +437,390 @@ export default function LiftProgressScreen({ navigation }) {
   const q = query.trim().toLowerCase();
   const data = q ? tabRows.filter(r => r.name.toLowerCase().includes(q)) : tabRows;
 
+  const currentMetric = METRICS.find(m => m.key === metric) || METRICS[0];
+  const listTitle = q ? 'Matching lifts' : filter === 'best' ? 'Recent bests' : 'All lifts';
+
+  // The headline, then the title of the list the rows below belong to. The
+  // controls are NOT here: they are fixed above the list (see `filters`).
   const header = (
     <View>
       {t.redesign && strengthPass ? (
         <GettingStronger pass={strengthPass} units={units} navigation={navigation} />
       ) : null}
-      {/* Campaign 23 (§20/§27): the demoted Training Load hero + 8-week
-          chart, relabelled "Weight lifted" (§6) and Monday-anchored. */}
+      {rows.length > 0 ? (
+        <SectionLabel variant="title" heading style={styles.listTitle}>{listTitle}</SectionLabel>
+      ) : null}
+    </View>
+  );
+
+  // Below the list (F-239): where you stand overall behind one disclosure row,
+  // then the Campaign 23 "Weight lifted" hero (the demoted Training Load hero
+  // + 8-week chart, relabelled and Monday-anchored) with its share image.
+  const footer = (
+    <View style={styles.footer}>
+      <StandingSection
+        standing={standing}
+        strengthLevels={strengthLevels}
+        bodyWeight={bodyWeight}
+        withheld={withholdWeight}
+        units={units}
+        hasStanding={!!hasStanding}
+        noMatchingStandard={!!noMatchingStandard}
+        showBodyWeightDoor={!bodyWeight && rows.length > 0}
+        onAddBodyWeight={() => navigation.navigate('BodyMetrics')}
+      />
       {weeklyLoadSessionCount >= 3 && (
         <View style={styles.weightLiftedSection}>
-          <SectionLabel>Training</SectionLabel>
+          <SectionLabel variant="title" heading>Training</SectionLabel>
           <WeightLiftedHero series={weeklyLoad} units={units} onMakeCard={makeWeightLiftedCard} />
-        </View>
-      )}
-      {rows.length > 0 && (
-        <SearchBar
-          style={styles.searchBar}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search exercises..."
-          accessibilityLabel="Search lifts"
-        />
-      )}
-      {hasStanding ? (
-        <View style={[styles.standingCard, live.standingCard]}>
-          {standing ? (
-            <View style={[styles.standingHeadline, live.standingHeadline]}>
-              <Text style={[styles.standingLabel, live.standingLabel]}>{standing.overallLabel}</Text>
-              <Text style={[styles.standingSub, live.standingSub]}>
-                overall across {standing.count} main {standing.count === 1 ? 'lift' : 'lifts'}
-              </Text>
-              {standing.nearest ? (
-                <Text style={[styles.standingNext, live.standingNext]}>
-                  {kg(standing.nearest.delta, { units })} from {standing.nearest.toLabel} on {standing.nearest.lift}
-                </Text>
-              ) : (
-                <Text style={[styles.standingNext, live.standingNext]}>At the top of the standards on every tracked lift.</Text>
-              )}
-            </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-            <SectionLabel>Relative strength</SectionLabel>
-            <InfoTooltip
-              size={13}
-              text={'How your best estimated lifts compare to your own body weight.\n\nEach lift has its own thresholds: pressing movements sit lower, squats and deadlifts higher, so the same ratio can mean different levels on different lifts.\n\nBeginner > Novice > Intermediate > Advanced > Elite'}
-            />
-          </View>
-          <Text style={[styles.sectionSub, live.sectionSub]}>
-            {withholdWeight ? 'Based on your body weight' : `Based on ${kg(bodyWeight, { units })} body weight`}
-          </Text>
-          {/* B4: one row per matched STANDARD CATEGORY (key), named after
-              whichever exercise variant produced that category's best ratio
-              -- not one row per exercise name. */}
-          {Object.entries(strengthLevels).map(([key, entry]) => {
-            const rowSub = strengthRowSub({
-              level: entry.level, bestE1rm: entry.bestE1rm, units, withheld: withholdWeight,
-            });
-            return (
-              <View key={key} style={[styles.strengthRow, live.strengthRow]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.strengthName, live.strengthName]} numberOfLines={1}>{entry.name}</Text>
-                  {rowSub ? (
-                    <Text style={[styles.strengthNarrative, live.strengthNarrative]}>{rowSub}</Text>
-                  ) : null}
-                </View>
-                <View style={[styles.levelBadge, { backgroundColor: withAlpha(resolveLevelColor(entry.level.label), alpha.tint) }]}>
-                  <Text style={[styles.levelBadgeText, live.levelBadgeText, { color: resolveLevelColor(entry.level.label) }]}>{entry.level.label}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      ) : noMatchingStandard ? (
-        // B3: the third state -- bodyweight is known and lifts exist, but
-        // none matched a tracked standard yet. Calm, one line, no action
-        // (there is nothing to tap here, unlike the body-weight prompt
-        // below): it just names what would make the card appear.
-        <View style={[styles.standingEmptyCard, live.standingEmptyCard]}>
-          <Ionicons name="barbell-outline" size={20} color={t.colors.textMuted} />
-          <Text style={[styles.standingEmptyText, live.standingEmptyText]}>
-            Your standing appears once you log a bench press, squat, deadlift, overhead press or barbell row.
-          </Text>
-        </View>
-      ) : (!bodyWeight && rows.length > 0) ? (
-        <TouchableOpacity
-          style={[styles.bwPromptCard, live.bwPromptCard]}
-          onPress={() => navigation.navigate('BodyMetrics')}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Add your body weight"
-        >
-          <Ionicons name="body-outline" size={20} color={t.colors.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.bwPromptTitle, live.bwPromptTitle]}>Add your body weight</Text>
-            <Text style={[styles.bwPromptText, live.bwPromptText]}>
-              Add your body weight once and we'll show you how your lifts compare to your body weight.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
-      ) : null}
-
-      {rows.length > 0 && (
-        <View style={styles.filterRow}>
-          {['all', 'best'].map(f => (
-            <TouchableOpacity
-              key={f}
-              style={[styles.filterTab, live.filterTab, filter === f && [styles.filterTabActive, live.filterTabActive]]}
-              onPress={() => setFilter(f)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: filter === f }}
-              accessibilityLabel={f === 'all' ? 'All lifts' : 'Recent bests'}
-            >
-              <Text style={[styles.filterTabText, live.filterTabText, filter === f && [styles.filterTabTextActive, live.filterTabTextActive]]}>
-                {f === 'all' ? 'All lifts' : 'Recent bests'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      {/* R1 per-exercise metric switcher: changes the lens every row's
-          sparkline draws (best set / heaviest / total reps / volume),
-          recomputed from the loaded sets. Your own trend only, no rank. */}
-      {rows.length > 0 && (
-        <View style={styles.metricRow}>
-          {METRICS.map(m => (
-            <TouchableOpacity
-              key={m.key}
-              style={[styles.metricChip, live.metricChip, metric === m.key && [styles.metricChipActive, live.metricChipActive]]}
-              onPress={() => setMetric(m.key)}
-              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: metric === m.key }}
-              accessibilityLabel={`Show ${m.label} trend`}
-            >
-              <Text style={[styles.metricChipText, live.metricChipText, metric === m.key && [styles.metricChipTextActive, live.metricChipTextActive]]}>
-                {m.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
         </View>
       )}
     </View>
   );
 
+  // One fixed block above the list: search, then ONE row holding the two
+  // filter chips and the single trend control. It wraps whole rather than
+  // clipping at large text, and every control is at least 48 dp.
+  const filters = rows.length > 0 ? (
+    <View testID="lift-filters" style={[styles.filters, { paddingHorizontal: side }]}>
+      <SearchBar
+        style={styles.searchBar}
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search exercises..."
+        accessibilityLabel="Search lifts"
+      />
+      <View testID="lift-filter-row" style={styles.filterRow}>
+        {['all', 'best'].map(f => (
+          <Chip
+            key={f}
+            label={f === 'all' ? 'All lifts' : 'Recent bests'}
+            selected={filter === f}
+            onPress={() => setFilter(f)}
+            style={styles.chipTarget}
+          />
+        ))}
+        <Press
+          label={`Trend shown: ${currentMetric.label}. Change`}
+          onPress={openMetricMenu}
+          style={styles.metricControl}
+          testID="lift-metric-control"
+        >
+          <Type role="label" tone="muted">{currentMetric.label}</Type>
+          <Icon name="chevron-down" role="inline" color={t.colors.textMuted} />
+        </Press>
+      </View>
+    </View>
+  ) : null;
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Lifts" />
-      <FlashList
-        data={data}
-        keyExtractor={r => String(r.exerciseId)}
-        contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />
-        }
-        ListHeaderComponent={header}
-        renderItem={({ item, index }) => {
-          const muscle = item.primaryMuscle
-            ? (MUSCLE_DISPLAY_NAMES[item.primaryMuscle] || item.primaryMuscle)
-            : null;
-          const best = isRecentBest(item);
-          // The sparkline series for the selected metric. 'e1rm' is the
-          // default best-set trend already on the row; the other lenses come
-          // from the recomputed per-exercise series. Falls back to the row's
-          // own trend so a row never renders blank.
-          const nonE1rmSeries = metric === 'e1rm' ? null : metricSeries.get(item.exerciseId)?.[metric];
-          const hasNonE1rmSeries = Array.isArray(nonE1rmSeries) && nonE1rmSeries.length > 0;
-          const series = metric === 'e1rm'
-            ? item.trend
-            : (nonE1rmSeries ?? item.trend);
-          // Item 7 (campaign 2026-07-10): the headline numeral + label now
-          // track the selected metric lens, same fallback as the sparkline
-          // above -- an exercise with no computed series for this lens (e.g.
-          // distance/duration types skipped by buildExerciseMetricSeries)
-          // falls back to the e1RM headline rather than showing nothing.
-          const headlineMetric = (metric === 'e1rm' || !hasNonE1rmSeries) ? 'e1rm' : metric;
-          const headlineMeta = METRIC_HEADLINE[headlineMetric];
-          const headlineValue = headlineMetric === 'e1rm' ? item.bestE1rm : Math.max(...nonE1rmSeries);
-          // B1 (progress-tab audit 2026-09-24): the "+N%" badge + "since
-          // first log" caption follow whichever headline is ACTUALLY on
-          // screen (headlineMetric, which itself already falls back to
-          // e1rm when this exercise has no series for the selected lens --
-          // see hasNonE1rmSeries above), not always the e1RM change. The
-          // e1RM lens keeps its existing item.deltaPct (today's value,
-          // unchanged); every other lens computes its own first-to-latest
-          // change from that lens's own series, hidden when that series has
-          // fewer than two points.
-          const badgeDeltaPct = headlineMetric === 'e1rm' ? item.deltaPct : seriesDeltaPct(nonE1rmSeries);
-          const showBadge = headlineMetric === 'e1rm'
-            ? (badgeDeltaPct != null && item.sessions > 1)
-            : (badgeDeltaPct != null);
-          // Item 10: PR markers on whichever lens the row is currently
-          // showing, same series the sparkline itself draws.
-          const prIndices = derivePRIndices(series);
-          return (
-            <AnimatedEntrance index={index}>
-            <PressableCard
-              style={[styles.card, live.card]}
-              // Origin-aware hero zoom (D31): the pushed ExerciseDetail grows
-              // from this row's measured rect; a null rect (unmeasurable
-              // handle) falls back to the app's centre zoom.
-              onPressWithLayout={(rect) => navigation.navigate('ExerciseDetail', { exerciseId: item.exerciseId, __heroOrigin: rect || undefined })}
-              onLongPressWithLayout={(rect) => openLiftMenu(item, rect)}
-              accessibilityLabel={[
-                item.name,
-                `${kg(item.bestE1rm, { units })} estimated max`,
-                (item.deltaPct != null && item.sessions > 1)
-                  ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged session`
-                  : null,
-                best ? 'recent best' : null,
-              ].filter(Boolean).join(', ')}
-              accessibilityHint="Long press for options"
-            >
-              <View style={styles.cardMain}>
-                <View style={styles.nameRow}>
-                  <Text style={[styles.name, live.name]} numberOfLines={1}>{item.name}</Text>
-                  {/* O37: "PR" chip renamed to "Best", matching the app's
-                      own "New bests" language elsewhere. Styles unchanged. */}
-                  {best && (
-                    <View style={[styles.prTag, live.prTag]}>
-                      <Text style={[styles.prTagText, live.prTagText]}>Best</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.meta, live.meta]}>
-                  {joinDot(muscle, `${item.sessions} ${item.sessions === 1 ? 'session' : 'sessions'}`, safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null)}
-                </Text>
-                {/* C1: the last logged session's own numbers, distinct from the
-                    all-time best headline below. liftProgress.js tracks the
-                    session's top weight and its e1RM only (no rep count is
-                    computed per session), so the line reports those two. */}
-                <Text style={[styles.lastTime, live.lastTime]}>
-                  Last time: {kg(item.latestWeight, { units })}{DOT_JOIN}Est. max {kg(item.latestE1rm, { units })}
-                </Text>
-                <View style={styles.statRow}>
-                  <Text style={[styles.statValue, live.statValue]}>
-                    {/* T24/O20: the total-lifted lens can run into five
-                        figures (kg), so it gets an en-GB thousands
-                        separator; the other lenses are unaffected. */}
-                    {headlineMeta.isWeight
-                      ? (Number(headlineValue) > 0
-                        ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={[styles.statValue, live.statValue]} />
-                        : kg(0, { units }))
-                      : headlineValue}
-                  </Text>
-                  <Text style={[styles.statLabel, live.statLabel]}>{headlineMeta.label}</Text>
-                  {/* U-D-3: plain-English gloss for estimated 1RM on the row.
-                      Only meaningful for the e1RM lens itself. */}
-                  {headlineMetric === 'e1rm' && <InfoTooltip text={GLOSSARY.estMax} size={11} />}
-                  {/* T24/O20: plain-English gloss for the total-lifted lens.
-                      Kept as an inline string, not GLOSSARY.volume -- that
-                      entry describes the app's OTHER "Volume" (weekly hard
-                      sets), a different concept from a session total. */}
-                  {headlineMetric === 'volume' && (
-                    <InfoTooltip text="Total weight moved: each set's weight times reps, added up." size={11} />
-                  )}
-                  {showBadge && (
-                    <Text style={[styles.delta, live.delta, { color: trendColor(badgeDeltaPct) }]}>
-                      {badgeDeltaPct > 0 ? '+' : ''}{badgeDeltaPct}%
-                    </Text>
-                  )}
-                </View>
-                {showBadge && (
-                  <Text style={[styles.deltaCaption, live.deltaCaption]}>since first log</Text>
-                )}
+    <PageSideContext.Provider value={side}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <BackHeader title="Lifts" />
+        {filters}
+        <FlashList
+          data={data}
+          keyExtractor={r => String(r.exerciseId)}
+          contentContainerStyle={{ paddingHorizontal: side, paddingBottom: space.xl }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />
+          }
+          ListHeaderComponent={header}
+          ListFooterComponent={footer}
+          renderItem={({ item, index }) => (
+            <LiftRow
+              item={item}
+              index={index}
+              units={units}
+              metric={metric}
+              metricSeries={metricSeries}
+              navigation={navigation}
+              onLongPress={openLiftMenu}
+            />
+          )}
+          ListEmptyComponent={
+            loading ? (
+              // Campaign 24 §1.4: this used to render nothing at all during
+              // first paint (a blank flash), the one Progress-detail screen
+              // without a loading placeholder -- ConsistencyScreen (same tab)
+              // shows SkeletonCard rows, YearOfLiftsScreen shows a "Building…"
+              // caption. This list is row-shaped, so SkeletonRow is the
+              // closer structural match.
+              <View style={styles.loadingWrap}>
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
               </View>
-              <View style={styles.cardRight}>
-                {/* U-D-4: with only 1 to 2 points a sparkline reads as a near-flat
-                    line; show an encouragement "building" hint instead until a
-                    real trend exists (3+ points). */}
-                {(series?.length ?? 0) > 2 ? (
-                  <Sparkline data={series} width={84} height={34} color={trendColor(item.deltaPct)} highlightIndices={prIndices} />
-                ) : (
-                  <Text style={[styles.trendBuilding, live.trendBuilding]}>Building</Text>
-                )}
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+            ) : loadError ? (
+              <View style={styles.emptyStateWrap}>
+                <EmptyState
+                  icon="cloud-offline-outline"
+                  title="Couldn't load lifts"
+                  text="Your workout history is safe. This is a loading problem, not lost data."
+                  actionLabel="Try again"
+                  onAction={loadData}
+                  compact
+                />
               </View>
-            </PressableCard>
-            </AnimatedEntrance>
-          );
-        }}
-        ListEmptyComponent={
-          loading ? (
-            // Campaign 24 §1.4: this used to render nothing at all during
-            // first paint (a blank flash), the one Progress-detail screen
-            // without a loading placeholder -- ConsistencyScreen (same tab)
-            // shows SkeletonCard rows, YearOfLiftsScreen shows a "Building…"
-            // caption. This list is row-shaped, so SkeletonRow is the
-            // closer structural match.
-            <View style={styles.loadingWrap}>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </View>
-          ) : loadError ? (
-            <View style={styles.emptyStateWrap}>
-              <EmptyState
-                icon="cloud-offline-outline"
-                title="Couldn't load lifts"
-                text="Your workout history is safe. This is a loading problem, not lost data."
-                actionLabel="Try again"
-                onAction={loadData}
-                compact
+            ) : (
+              <View style={styles.emptyStateWrap}>
+                <EmptyState
+                  icon={q ? 'search-outline' : 'barbell-outline'}
+                  title={q ? 'No matching lifts' : filter === 'best' ? 'Your bests will show here' : 'Your lifts start here'}
+                  text={q
+                    ? 'No lift name matches your search. Try a different search.'
+                    : filter === 'best'
+                      ? "When a session beats your best estimated max, that lift appears here. Keep training and they'll come."
+                      : "Log a few sessions and each lift's trend builds up here."}
+                  compact
+                />
+              </View>
+            )
+          }
+          ItemSeparatorComponent={Divider}
+        />
+        <PeekMenu ref={peekRef} />
+      </SafeAreaView>
+    </PageSideContext.Provider>
+  );
+}
+
+// One lift as a hairline row (F-243): the name on up to two lines, a quiet
+// line for the muscle, sessions and last date, the last session's top set
+// ("Last time 60 kg × 8", F-230), the headline for the chosen lens with its
+// change, and the trend with a chevron. A tap opens the exercise, a long press
+// opens the peek menu. The estimated max is printed once, as the headline.
+function LiftRow({
+  item, index, units, metric, metricSeries, navigation, onLongPress,
+}) {
+  const t = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const muscle = item.primaryMuscle
+    ? (MUSCLE_DISPLAY_NAMES[item.primaryMuscle] || item.primaryMuscle)
+    : null;
+  // The sparkline series for the selected metric. 'e1rm' is the
+  // default best-set trend already on the row; the other lenses come
+  // from the recomputed per-exercise series. Falls back to the row's
+  // own trend so a row never renders blank.
+  const nonE1rmSeries = metric === 'e1rm' ? null : metricSeries.get(item.exerciseId)?.[metric];
+  const hasNonE1rmSeries = Array.isArray(nonE1rmSeries) && nonE1rmSeries.length > 0;
+  const series = metric === 'e1rm'
+    ? item.trend
+    : (nonE1rmSeries ?? item.trend);
+  // Item 7 (campaign 2026-07-10): the headline numeral + label now
+  // track the selected metric lens, same fallback as the sparkline
+  // above -- an exercise with no computed series for this lens (e.g.
+  // distance/duration types skipped by buildExerciseMetricSeries)
+  // falls back to the e1RM headline rather than showing nothing.
+  const headlineMetric = (metric === 'e1rm' || !hasNonE1rmSeries) ? 'e1rm' : metric;
+  const headlineMeta = METRIC_HEADLINE[headlineMetric];
+  const headlineValue = headlineMetric === 'e1rm' ? item.bestE1rm : Math.max(...nonE1rmSeries);
+  // B1 (progress-tab audit 2026-09-24): the "+N%" badge + "since
+  // first log" caption follow whichever headline is ACTUALLY on
+  // screen (headlineMetric, which itself already falls back to
+  // e1rm when this exercise has no series for the selected lens --
+  // see hasNonE1rmSeries above), not always the e1RM change. The
+  // e1RM lens keeps its existing item.deltaPct (today's value,
+  // unchanged); every other lens computes its own first-to-latest
+  // change from that lens's own series, hidden when that series has
+  // fewer than two points.
+  const badgeDeltaPct = headlineMetric === 'e1rm' ? item.deltaPct : seriesDeltaPct(nonE1rmSeries);
+  const showBadge = headlineMetric === 'e1rm'
+    ? (badgeDeltaPct != null && item.sessions > 1)
+    : (badgeDeltaPct != null);
+  // Item 10: PR markers on whichever lens the row is currently
+  // showing, same series the sparkline itself draws.
+  const prIndices = derivePRIndices(series);
+
+  // F-230: the last session's top set, described by the one set formatter.
+  const lastSet = item.latestWeight > 0 && item.latestReps > 0
+    ? describeSet({ weight: item.latestWeight, reps: item.latestReps }, units, 'weight_reps')
+    : null;
+  const detailStyle = StyleSheet.flatten(designRole('detail', t.colors.textSecondary).style);
+  const valueStyle = StyleSheet.flatten(designRole('value', t.colors.textPrimary).style);
+  const meta = joinSep(
+    muscle,
+    `${item.sessions} ${item.sessions === 1 ? 'session' : 'sessions'}`,
+    safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null,
+  );
+  const nameLines = fontScale >= LARGE_TEXT ? 4 : 2;
+  const deltaColor = trendColor(t, badgeDeltaPct);
+
+  return (
+    <AnimatedEntrance index={index}>
+      <Press
+        style={styles.row}
+        // Origin-aware hero zoom (D31): the pushed ExerciseDetail grows
+        // from this row's measured rect; a null rect (unmeasurable
+        // handle) falls back to the app's centre zoom.
+        onPressWithLayout={(rect) => navigation.navigate('ExerciseDetail', { exerciseId: item.exerciseId, __heroOrigin: rect || undefined })}
+        onLongPressWithLayout={(rect) => onLongPress(item, rect)}
+        label={[
+          item.name,
+          lastSet ? `last time ${lastSet.text}` : null,
+          `${kg(item.bestE1rm, { units })} estimated max`,
+          (item.deltaPct != null && item.sessions > 1)
+            ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged session`
+            : null,
+        ].filter(Boolean).join(', ')}
+        accessibilityHint="Long press for options"
+      >
+        <View style={styles.rowMain}>
+          <Type role="label" numberOfLines={nameLines}>{item.name}</Type>
+          {meta ? <Type role="detail" tone="muted">{meta}</Type> : null}
+          {lastSet ? (
+            <Type role="detail" tone="muted">
+              {'Last time '}
+              {lastSet.load ? (
+                <SetLockup weight={lastSet.load.weight} reps={lastSet.load.reps} units={units} style={detailStyle} />
+              ) : lastSet.text}
+            </Type>
+          ) : null}
+          <View style={styles.statRow}>
+            {/* T24/O20: the total-lifted lens can run into five figures
+                (kg), so it gets an en-GB thousands separator; the other
+                lenses are unaffected. */}
+            {headlineMeta.isWeight
+              ? (Number(headlineValue) > 0
+                ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={valueStyle} />
+                : <Type role="value">{kg(0, { units })}</Type>)
+              : <Type role="value">{headlineValue}</Type>}
+            <Type role="detail" tone="muted">{noBreak(headlineMeta.label)}</Type>
+            {/* U-D-3: plain-English gloss for estimated 1RM on the row.
+                Only meaningful for the e1RM lens itself. */}
+            {headlineMetric === 'e1rm' && <InfoTooltip text={GLOSSARY.estMax} />}
+            {/* T24/O20: plain-English gloss for the total-lifted lens.
+                Kept as an inline string, not GLOSSARY.volume -- that
+                entry describes the app's OTHER "Volume" (weekly hard
+                sets), a different concept from a session total. */}
+            {headlineMetric === 'volume' && (
+              <InfoTooltip text="Total weight moved: each set's weight times reps, added up." />
+            )}
+            {showBadge && (
+              <Type role="detail" style={{ color: deltaColor }}>
+                {`${badgeDeltaPct > 0 ? '+' : ''}${badgeDeltaPct}% since first log`}
+              </Type>
+            )}
+          </View>
+        </View>
+        <View style={styles.rowTrend}>
+          {/* U-D-4: with only 1 to 2 points a sparkline reads as a near-flat
+              line; show an encouragement "building" hint instead until a
+              real trend exists (3+ points). */}
+          {(series?.length ?? 0) > 2 ? (
+            <Sparkline data={series} width={84} height={34} color={trendColor(t, item.deltaPct)} highlightIndices={prIndices} />
+          ) : (
+            <Type role="detail" tone="muted" style={styles.building}>Building</Type>
+          )}
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </View>
+      </Press>
+    </AnimatedEntrance>
+  );
+}
+
+// Where you stand overall (D231: the strength level moved here from the
+// retired Athlete profile). One quiet disclosure row says it in two sentences;
+// open, it shows each tracked lift's level and, unless the figures are
+// withheld, its ratio to body weight. The withhold is unchanged (D228 item 2,
+// tier c): under an open ED flag, a failed read or the unknown state the
+// ratio and the body weight go, the level word and the distance stay. The
+// fallbacks (no body weight yet, no matching lift) are one line each.
+function StandingSection({
+  standing, strengthLevels, bodyWeight, withheld, units, hasStanding, noMatchingStandard,
+  showBodyWeightDoor, onAddBodyWeight,
+}) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  if (hasStanding) {
+    const summary = standingSummary(standing, units);
+    return (
+      <View style={styles.standing}>
+        <Divider />
+        <Press
+          label={summary ? `Strength level. ${summary}` : 'Strength level'}
+          onPress={() => setOpen(v => !v)}
+          accessibilityState={{ expanded: open }}
+          style={styles.disclosure}
+          testID="standing-disclosure"
+        >
+          <View style={styles.rowMain}>
+            <Type role="label">Strength level</Type>
+            {summary ? <Type role="sub" tone="muted">{summary}</Type> : null}
+          </View>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+        </Press>
+        {open ? (
+          <View testID="standing-detail">
+            <View style={styles.relativeHead}>
+              <SectionLabel>Relative strength</SectionLabel>
+              <InfoTooltip
+                text={'How your best estimated lifts compare to your own body weight.\n\nEach lift has its own thresholds: pressing movements sit lower, squats and deadlifts higher, so the same ratio can mean different levels on different lifts.\n\nBeginner > Novice > Intermediate > Advanced > Elite'}
               />
             </View>
-          ) : (
-            <View style={styles.empty}>
-              <Ionicons name={q ? 'search-outline' : 'barbell-outline'} size={56} color={t.colors.textMuted} />
-              <Text style={[styles.emptyTitle, live.emptyTitle]}>
-                {q ? 'No matching lifts' : filter === 'best' ? 'Your bests will show here' : 'Your lifts start here'}
-              </Text>
-              <Text style={[styles.emptyText, live.emptyText]}>
-                {q
-                  ? "No lift name matches your search. Try a different search."
-                  : filter === 'best'
-                    ? "When a session beats your best estimated max, that lift appears here. Keep training and they'll come."
-                    : "Log a few sessions and each lift's trend builds up here."}
-              </Text>
-            </View>
-          )
-        }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
-      />
-      <PeekMenu ref={peekRef} />
-    </SafeAreaView>
-  );
+            <Type role="detail" tone="muted" style={styles.basedOn}>
+              {withheld ? 'Based on your body weight' : `Based on ${kg(bodyWeight, { units })} body weight`}
+            </Type>
+            {/* B4: one row per matched STANDARD CATEGORY (key), named after
+                whichever exercise variant produced that category's best ratio
+                -- not one row per exercise name. */}
+            {Object.entries(strengthLevels).map(([key, entry]) => {
+              const rowSub = strengthRowSub({
+                level: entry.level, bestE1rm: entry.bestE1rm, units, withheld,
+              });
+              return (
+                <View key={key}>
+                  <Divider />
+                  <View style={styles.strengthRow}>
+                    <View style={styles.rowMain}>
+                      <Type role="label" numberOfLines={2}>{entry.name}</Type>
+                      {rowSub ? <Type role="detail" tone="muted">{rowSub}</Type> : null}
+                    </View>
+                    <Type role="labelStrong">{entry.level.label}</Type>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+  if (noMatchingStandard) {
+    // B3: the third state -- bodyweight is known and lifts exist, but
+    // none matched a tracked standard yet. Calm, one line, no action
+    // (there is nothing to tap here, unlike the body-weight prompt
+    // below): it just names what would make the card appear.
+    return (
+      <View style={styles.standing}>
+        <Divider />
+        <Type role="sub" tone="muted" style={styles.standingLine}>
+          Your standing appears once you log a bench press, squat, deadlift, overhead press or barbell row.
+        </Type>
+      </View>
+    );
+  }
+  if (showBodyWeightDoor) {
+    return (
+      <View style={styles.standing}>
+        <Divider />
+        <Press label="Add your body weight" onPress={onAddBodyWeight} style={styles.disclosure}>
+          <Icon name="body-outline" role="row" color={t.colors.textMuted} />
+          <View style={styles.rowMain}>
+            <Type role="label">Add your body weight</Type>
+            <Type role="detail" tone="muted">
+              Add your body weight once and we&apos;ll show you how your lifts compare to your body weight.
+            </Type>
+          </View>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </Press>
+      </View>
+    );
+  }
+  return null;
 }
 
 // Campaign 23 (§6/§20/§27): relocated from the Progress landing's A5 hero
@@ -741,7 +830,6 @@ export default function LiftProgressScreen({ navigation }) {
 // 'monday'). Scrub state lives here so a scrub re-renders this card only.
 function WeightLiftedHero({ series, units, onMakeCard }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const [chartW, setChartW] = useState(0);
   const [scrubIdx, setScrubIdx] = useState(null);
   const lastIdx = series.length - 1;
@@ -761,12 +849,12 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
   const unit = units === 'lbs' ? 'lbs' : 'kg';
   return (
     <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
-      <Text style={[styles.heroEyebrow, live.heroEyebrow]}>Weight lifted</Text>
+      <Type role="label" tone="muted">Weight lifted</Type>
       <View style={styles.heroValueRow}>
-        <Text style={[styles.heroValue, live.heroValue]}>{formatNumber(active.value)}</Text>
-        <Text style={[styles.heroUnit, live.heroUnit]}>{unit}</Text>
+        <Type role="stat">{formatNumber(active.value)}</Type>
+        <Type role="value" tone="muted">{unit}</Type>
       </View>
-      <Text style={[styles.heroSub, live.heroSub]}>{weekLabel}</Text>
+      <Type role="detail" tone="muted">{weekLabel}</Type>
       <View
         style={styles.heroChartSlot}
         onLayout={e => setChartW(Math.round(e.nativeEvent.layout.width))}
@@ -777,7 +865,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
             data={bars}
             width={chartW}
             height={64}
-            barGap={spacing.xs}
+            barGap={space.xs}
             interactive
             onScrubIndex={setScrubIdx}
             accessibilityLabel={`Weekly weight lifted, last ${series.length} weeks. This week highlighted.`}
@@ -785,8 +873,8 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
         )}
       </View>
       <View style={styles.heroAxisRow}>
-        <Text style={[styles.heroAxisLabel, live.heroAxisLabel]}>{series.length - 1} weeks ago</Text>
-        <Text style={[styles.heroAxisLabel, live.heroAxisLabel]}>this week</Text>
+        <Type role="detailSmall" tone="muted">{series.length - 1} weeks ago</Type>
+        <Type role="detailSmall" tone="muted">this week</Type>
       </View>
       <Button
         variant="outline"
@@ -802,220 +890,59 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  safe: { flex: 1 },
+
+  // ── The fixed block above the list ──
+  filters: { paddingBottom: space.sm },
+  searchBar: { marginBottom: space.sm },
+  // One row: the two filter chips and the single trend control. It wraps whole
+  // at large text, never clips; every control is at least 48 dp tall.
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  chipTarget: { minHeight: touchTarget.minimum },
+  metricControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    minHeight: touchTarget.minimum,
+    paddingHorizontal: space.sm,
+  },
+
+  // ── The list ──
+  listTitle: { marginTop: space.sm, marginBottom: space.xs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: touchTarget.minimum,
+    paddingVertical: space.md,
+  },
+  rowMain: { flex: 1, minWidth: 0, gap: space.hair },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, rowGap: space.hair, marginTop: space.xs },
+  rowTrend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  building: { width: 84, textAlign: 'center' },
+
+  // ── Below the list ──
+  footer: { paddingTop: space.lg },
+  standing: { marginBottom: space.lg },
+  disclosure: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: touchTarget.minimum,
+    paddingVertical: space.md,
+  },
+  standingLine: { paddingVertical: space.md },
+  relativeHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.sm },
+  basedOn: { marginBottom: space.xs },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
 
   // ── Weight lifted (Campaign 23, relocated from the Progress landing) ──
-  weightLiftedSection: { gap: spacing.md, marginBottom: spacing.lg },
-  heroEyebrow: { ...type.label, color: colors.textSecondary },
-  heroValueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
-  heroValue: { ...type.num('display'), color: colors.textPrimary },
-  heroUnit: { ...type.title, color: colors.textSecondary },
-  heroSub: { ...type.num('caption'), color: colors.textMuted, marginTop: spacing.xxs },
-  heroChartSlot: { marginTop: spacing.md, minHeight: 64 },
+  weightLiftedSection: { gap: space.md, marginBottom: space.lg },
+  heroValueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.xs, marginTop: space.xs },
+  heroChartSlot: { marginTop: space.md, minHeight: 64 },
   heroAxisRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroAxisLabel: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xs },
-  heroCtaRow: { alignSelf: 'flex-end', marginTop: spacing.sm },
+  heroCtaRow: { alignSelf: 'flex-end', marginTop: space.sm },
 
-  searchBar: { marginBottom: spacing.md },
-
-  // ── Strength standing header ──
-  standingCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    marginBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  standingHeadline: {
-    alignItems: 'flex-start',
-    paddingBottom: spacing.md,
-    marginBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  standingLabel: {
-    color: colors.primary,
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.heavy,
-    lineHeight: 36,
-    fontVariant: ['tabular-nums'],
-  },
-  standingSub: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  standingNext: { ...type.label, color: colors.textSecondary, marginTop: spacing.sm },
-  sectionSub: { ...type.caption, color: colors.textMuted, marginBottom: spacing.xs },
-  strengthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle,
-  },
-  strengthName: { ...type.label, color: colors.textPrimary },
-  strengthNarrative: { ...type.num('caption'), color: colors.textMuted, marginTop: spacing.xxs },
-  // R2 (2026-07-11): badge class -> radius.full; label text -> captionStrong
-  // (exact xs+semibold role, FOOD-DESIGN-STANDARD.md sections 3-4). Was
-  // radius.sm and a raw fontSize.xs + fontWeight.semibold pair.
-  levelBadge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.full, flexShrink: 0 },
-  levelBadgeText: { ...type.captionStrong },
-
-  bwPromptCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-    marginBottom: spacing.md,
-  },
-  bwPromptTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  bwPromptText: { ...type.captionTight, color: colors.textSecondary, marginTop: spacing.xxs },
-
-  // ── Standing card, third state (B3): bodyweight known, lifts logged, none
-  // matched a tracked standard yet. Same card shell as bwPromptCard but not
-  // pressable (no CTA), so it drops the chevron and the primary-tinted edge.
-  standingEmptyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    marginBottom: spacing.md,
-  },
-  standingEmptyText: { ...type.captionTight, color: colors.textSecondary, flex: 1 },
-
-  // ── Filter ──
-  filterRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
-  filterTab: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterTabActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  filterTabText: { ...type.label, color: colors.textSecondary },
-  filterTabTextActive: { color: colors.primary },
-
-  // ── Metric switcher (R1) ──
-  metricRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
-  metricChip: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  metricChipActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  // R2 (2026-07-11): raw xs+semibold pair -> captionStrong (exact role match).
-  metricChipText: { ...type.captionStrong, color: colors.textSecondary },
-  metricChipTextActive: { color: colors.primary },
-
-  // ── Lift row ──
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    gap: spacing.md,
-  },
-  cardMain: { flex: 1, gap: spacing.xxs },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  name: { ...type.bodyStrong, color: colors.textPrimary, flexShrink: 1 },
-  prTag: {
-    backgroundColor: withAlpha(colors.primary, alpha.soft),
-    // R2 (2026-07-11): badge class -> radius.full (FOOD-DESIGN-STANDARD.md
-    // section 4). Was radius.sm.
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 1,
-  },
-  prTagText: { fontSize: fontSize.micro, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.primary },
-  meta: { ...type.caption, color: colors.textMuted },
-  lastTime: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  statRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, marginTop: spacing.xxs },
-  // Theme gap: no lg+heavy type role exists; the raw pair stays (weight
-  // preserved). R2 (2026-07-11): headline is a weight/e1RM readout, so it
-  // gains tabular figures like the delta beside it.
-  statValue: { fontSize: fontSize.lg, fontFamily: fontFamily.heavy, fontWeight: fontWeight.heavy, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  statLabel: { ...type.caption, color: colors.textMuted },
-  delta: { ...type.num('label'), marginLeft: spacing.xs },
-  // O29: the since-first-log clarifier under the +N% badge, in the same
-  // quiet caption register as `meta`/`lastTime` above.
-  deltaCaption: { ...type.captionTight, color: colors.textMuted },
-  cardRight: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
-  trendBuilding: { width: 84, textAlign: 'center', fontSize: fontSize.xs, color: colors.textMuted },
-  emptyStateWrap: { paddingTop: spacing.xxl },
-  loadingWrap: { paddingTop: spacing.md, paddingHorizontal: spacing.sm },
-  empty: { alignItems: 'center', paddingHorizontal: spacing.xxl, paddingTop: spacing.xxxl, gap: spacing.md },
-  emptyTitle: { ...type.title, color: colors.textPrimary, textAlign: 'center' },
-  emptyText: { fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+  emptyStateWrap: { paddingTop: space.xl },
+  loadingWrap: { paddingTop: space.md, paddingHorizontal: space.sm },
 });
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/borderRadius, no token) and fontWeight/
-// lineHeight/fontVariant (not part of the live theme table) are correctly
-// omitted -- there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    heroEyebrow: { ...t.type.label, color: t.colors.textSecondary },
-    heroValue: { ...t.type.num('display'), color: t.colors.textPrimary },
-    heroUnit: { ...t.type.title, color: t.colors.textSecondary },
-    heroSub: { ...t.type.num('caption'), color: t.colors.textMuted },
-    heroAxisLabel: { ...t.type.captionTight, color: t.colors.textMuted },
-    standingCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    standingHeadline: { borderBottomColor: t.colors.borderSubtle },
-    standingLabel: { color: t.colors.primary, fontSize: t.fontSize.xxxl },
-    standingSub: { ...t.type.caption, color: t.colors.textMuted },
-    standingNext: { ...t.type.label, color: t.colors.textSecondary },
-    sectionSub: { ...t.type.caption, color: t.colors.textMuted },
-    strengthRow: { borderTopColor: t.colors.borderSubtle },
-    strengthName: { ...t.type.label, color: t.colors.textPrimary },
-    strengthNarrative: { ...t.type.num('caption'), color: t.colors.textMuted },
-    levelBadgeText: { ...t.type.captionStrong },
-    bwPromptCard: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    bwPromptTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    bwPromptText: { ...t.type.captionTight, color: t.colors.textSecondary },
-    standingEmptyCard: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    standingEmptyText: { ...t.type.captionTight, color: t.colors.textSecondary },
-    filterTab: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    filterTabActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    filterTabText: { ...t.type.label, color: t.colors.textSecondary },
-    filterTabTextActive: { color: t.colors.primary },
-    metricChip: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    metricChipActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    metricChipText: { ...t.type.captionStrong, color: t.colors.textSecondary },
-    metricChipTextActive: { color: t.colors.primary },
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    prTag: { backgroundColor: withAlpha(t.colors.primary, alpha.soft) },
-    prTagText: { fontSize: t.fontSize.micro, color: t.colors.primary },
-    meta: { ...t.type.caption, color: t.colors.textMuted },
-    lastTime: { ...t.type.caption, color: t.colors.textSecondary },
-    statValue: { fontSize: t.fontSize.lg, color: t.colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statLabel: { ...t.type.caption, color: t.colors.textMuted },
-    delta: { ...t.type.num('label') },
-    deltaCaption: { ...t.type.captionTight, color: t.colors.textMuted },
-    trendBuilding: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    emptyTitle: { ...t.type.title, color: t.colors.textPrimary },
-    emptyText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-  };
-}

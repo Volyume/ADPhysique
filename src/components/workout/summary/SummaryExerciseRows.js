@@ -1,0 +1,94 @@
+/**
+ * SummaryExerciseRows: the exercises of a session and the sets logged on each,
+ * for the fresh finish and the past session (LOC-868, F-233).
+ *
+ * Every set is described by `lib/sessionSetFormat.js`, the one description of a
+ * logged set: a load and reps is the SetLockup figure, every other kind is
+ * plain text by its exercise type (a 45-second plank prints a time, never
+ * "BW ×"), a set type is a word ("Drop set") and the warm-ups fold into one
+ * line ("2 warm-up sets"). A past session opens each exercise's progress; the
+ * fresh finish lists them as before.
+ *
+ * Names and lines wrap whole; nothing here has a fixed height or a line cap.
+ */
+import { StyleSheet, View } from 'react-native';
+import Type from '../../Type';
+import Icon from '../../Icon';
+import Press from '../../Press';
+import SetLockup from '../../SetLockup';
+import { Divider } from '../../Page';
+import useTheme from '../../../hooks/useTheme';
+import { designRole } from '../../../styles/designRole';
+import { spacing } from '../../../styles/theme';
+import { touchTarget } from '../../../styles/layout';
+import { describeExerciseSets } from '../../../lib/sessionSetFormat';
+import { TIMES } from '../../../lib/format';
+
+function Lines({ exercise, units, setStyle }) {
+  const sets = Array.isArray(exercise.loggedSets) ? exercise.loggedSets : [];
+  const exerciseType = exercise.exerciseType || sets.find((s) => s?.exerciseType)?.exerciseType;
+  const { lines, warmupLine, isEmpty } = describeExerciseSets(sets, { units, exerciseType });
+  if (isEmpty) {
+    // An exercise with no logged set prints its plan, if it had one, never a done set.
+    const planned = exercise.recommendedSets ? `${exercise.recommendedSets}${TIMES}${exercise.repsMin}-${exercise.repsMax}` : '';
+    return planned ? <Type role="detail" tone="muted">{planned}</Type> : null;
+  }
+  return (
+    <View style={styles.lines}>
+      {lines.map((line) => (
+        <View key={line.key} style={styles.setLine}>
+          {line.load ? (
+            <SetLockup weight={line.load.weight} reps={line.load.reps} units={units} style={setStyle} />
+          ) : (
+            <Type role="valueSmall">{line.text}</Type>
+          )}
+          {line.typeWord ? <Type role="detail" tone="muted">{line.typeWord}</Type> : null}
+        </View>
+      ))}
+      {warmupLine ? <Type role="detail" tone="muted">{warmupLine}</Type> : null}
+    </View>
+  );
+}
+
+/**
+ * @param {{ exercises: Array<object>, units: string, onOpenExercise?: (exerciseId: string) => void }} props
+ */
+export default function SummaryExerciseRows({ exercises, units, onOpenExercise }) {
+  const t = useTheme();
+  const setStyle = designRole('valueSmall', t.colors.textPrimary).style;
+  const list = Array.isArray(exercises) ? exercises : [];
+  return (
+    <View>
+      {list.map((ex, i) => {
+        const key = ex.exerciseId || `ex-${i}`;
+        const heading = <Type role="label" style={styles.name}>{ex.name}</Type>;
+        return (
+          <View key={key}>
+            {i > 0 ? <Divider /> : null}
+            <View style={styles.block}>
+              {onOpenExercise && ex.exerciseId ? (
+                <Press
+                  label={`See progress for ${ex.name}`}
+                  onPress={() => onOpenExercise(ex.exerciseId)}
+                  style={styles.nameRow}
+                >
+                  {heading}
+                  <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+                </Press>
+              ) : heading}
+              <Lines exercise={ex} units={units} setStyle={setStyle} />
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  block: { paddingVertical: spacing.sm, gap: spacing.xs },
+  nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, minHeight: touchTarget.minimum },
+  name: { flex: 1, minWidth: 0 },
+  lines: { gap: spacing.xs },
+  setLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+});

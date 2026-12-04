@@ -16,9 +16,9 @@ describe('share copy polish', () => {
     const combined = `${analytics}\n${bodyMetrics}\n${yearOfLifts}\n${subscriptionPolicy}\n${workoutSummary}`;
 
     expect(combined).toContain('Create share image');
-    // D229 addendum 14: the summary footer's label is a pair now (with a
-    // video the share can use it says so); the plain form is unchanged.
-    expect(workoutSummary).toContain('accessibilityLabel="Share session"');
+    // RE-POINTED (LOC-868): the summary's footer action reads "Share workout" (the approved frame),
+    // with the same spoken label; it always opens the normal share screen.
+    expect(workoutSummary).toContain('accessibilityLabel="Share workout"');
     expect(combined).toContain('shareable review of your training year');
     expect(combined).toContain('accessibilityLabel="Previous slide"');
     expect(combined).toContain('accessibilityLabel="Next slide"');

@@ -112,7 +112,6 @@ jest.mock('../../components/FeedbackSheet', () => {
 });
 
 import { create, act } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
 import useAppStore from '../../store/useAppStore';
 // Re-pinned for D43 S1 extraction: LoggedSetRow moved out of
 // ActiveWorkoutScreen.js into src/components/workout/LoggedSetRow.js (pure
@@ -137,35 +136,33 @@ function setTheme(themeName, extra = {}) {
   });
 }
 
-function flat(node) {
-  return StyleSheet.flatten(node.props.style);
-}
-
 describe('CP-10 stage 3 (workout shells FINAL batch): flips live, no remount', () => {
 
   // LOC-852: with the redesign on there is ONE light palette (owner ruling D1),
   // so a theme choice no longer changes the colours. The same mounted instance
   // is still re-read on the change, and draws the one palette in both choices.
-  test('WorkoutSummaryScreen/StatBox: flag on, one light palette: icon ink and box background do not change with the theme choice, on the same mounted instance', () => {
+  // RE-POINTED (LOC-868): StatBox is a figure and a label on the page (no box, no icon), drawn in the
+  // `stat` and `detail` roles; the contract kept is the same: the same mounted instance is re-read on
+  // the theme change and draws the one palette in both choices (ink figure, muted label).
+  test('WorkoutSummaryScreen/StatBox: flag on, one light palette: figure and label ink do not change with the theme choice, on the same mounted instance', () => {
     setTheme('dark', { reduceMotion: true });
     let tree;
     act(() => {
-      tree = create(<StatBox icon="flame-outline" value="8,432 kg" label="Total volume" />);
+      tree = create(<StatBox value="8,432 kg" label="Total volume" />);
     });
-    const icon = tree.root.findByProps({ name: 'flame-outline' });
-    const darkIconColor = icon.props.color;
-    expect(darkIconColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.textSecondary);
-    const box = tree.root.findAll((n) => n.props.style && StyleSheet.flatten(n.props.style).borderColor)[0];
-    const darkBoxBg = flat(box).backgroundColor;
-    expect(darkBoxBg).toBe(theme.resolveTheme({ theme: 'dark' }).colors.surface);
+    const colourOf = (text) => {
+      const node = tree.root.findAll((n) => n.props?.children === text && n.props?.style)[0];
+      const flatten = (st) => (Array.isArray(st) ? st.reduce((acc, x) => ({ ...acc, ...flatten(x) }), {}) : (st || {}));
+      return flatten(node.props.style).color;
+    };
+    const darkLabel = colourOf('Total volume');
+    expect(darkLabel).toBe(theme.resolveTheme({ theme: 'dark' }).colors.textMuted);
+    expect(tree.root.findAll((n) => n.props?.name === 'flame-outline')).toHaveLength(0);
 
     setTheme('light', { reduceMotion: true });
-    const lightIconColor = tree.root.findByProps({ name: 'flame-outline' }).props.color;
-    expect(lightIconColor).toBe(darkIconColor);
-    expect(lightIconColor).toBe(theme.resolveTheme({ theme: 'light' }).colors.textSecondary);
-    const lightBoxBg = flat(tree.root.findAll((n) => n.props.style && StyleSheet.flatten(n.props.style).borderColor)[0]).backgroundColor;
-    expect(lightBoxBg).toBe(darkBoxBg);
-    expect(lightBoxBg).toBe(theme.resolveTheme({ theme: 'light' }).colors.surface);
+    const lightLabel = colourOf('Total volume');
+    expect(lightLabel).toBe(darkLabel);
+    expect(lightLabel).toBe(theme.resolveTheme({ theme: 'light' }).colors.textMuted);
     act(() => { tree.unmount(); });
   });
 });

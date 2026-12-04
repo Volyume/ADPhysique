@@ -109,8 +109,12 @@ describe('SetLockup draws exactly what kgByReps writes', () => {
   });
 
   test('every site that draws a SetLockup passes the style its figure is drawn in', () => {
+    // RE-POINTED (LOC-868, F-236): ExerciseDetailScreen draws its sets through the kit's numeral lockup
+    // (Numeral, DisplayFigure: the figure, its smaller unit, the rest), pinned in
+    // ExerciseDetailScreen.loc868.test.js, no longer through SetLockup.
     const files = [
-      'screens/ExerciseDetailScreen.js', 'screens/WorkoutSummaryScreen.js', 'screens/LiftProgressScreen.js',
+      // RE-POINTED (LOC-868, piece 11): the summary's exercise rows moved to SummaryExerciseRows.
+      'components/workout/summary/SummaryExerciseRows.js', 'screens/LiftProgressScreen.js',
       'components/workout/session/HistorySheet.js', 'components/workout/session/SessionSheets.js',
     ];
     for (const f of files) {
@@ -188,7 +192,8 @@ describe('the sites that write or draw a set use the one helper and the one comp
     expect(read('components/workout/session/HistorySheet.js')).not.toMatch(/\$\{figure\(r\.value\)\} \$\{units\}/);
     expect(read('components/workout/session/HistorySheet.js')).toContain("kg(r.value, { units, maxDp: 1 })");
     expect(read('screens/ExerciseDetailScreen.js')).toContain('kg(Math.round(raw), { units })');
-    expect(read('screens/BlockReflectionScreen.js')).toContain('kg(tonnage, { units })');
+    // RE-POINTED (LOC-868, F-245): the narrative's own `kg(tonnage, { units })` sentence is gone (it
+    // restated the stat); the "Total weight lifted" stat is the one tonnage figure.
     expect(read('screens/BlockReflectionScreen.js')).toContain('kg(data.tonnage, { units })');
     expect(read('screens/LiftProgressScreen.js')).toContain('kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })');
     expect(read('screens/YearOfLiftsScreen.js')).toContain('kg(lifetime.tonnage, { units: u })');
@@ -256,8 +261,8 @@ describe('the sites that write or draw a set use the one helper and the one comp
   });
 
   test.each([
-    'screens/WorkoutSummaryScreen.js',
-    'screens/ExerciseDetailScreen.js',
+    'components/workout/summary/SummaryExerciseRows.js',
+    // RE-POINTED (LOC-868, F-236): ExerciseDetailScreen left this list, see the note above.
     'components/workout/session/SessionSheets.js',
     'components/workout/session/HistorySheet.js',
   ])('%s draws a set with SetLockup', (file) => {

@@ -57,6 +57,7 @@ function mapGet(mapOrObject, key) {
 //     bestE1rm,            best estimated 1RM across all sessions
 //     latestE1rm,          estimated 1RM of the most recent session
 //     latestWeight,        heaviest working weight in the most recent session
+//     latestReps,          reps of that top set (the more reps when two tie on weight)
 //     trend,               est 1RM per session, oldest -> newest (sparkline)
 //     deltaPct,            percent change from first to latest session, or null
 //   }
@@ -87,12 +88,19 @@ export function buildLiftProgressRows(sets, exercisesOrLookup) {
     if (!byExercise.has(exerciseId)) byExercise.set(exerciseId, { firstSet: s, resolved, sessions: new Map() });
     const { sessions } = byExercise.get(exerciseId);
     if (!sessions.has(sessionId)) {
-      sessions.set(sessionId, { at: 0, bestE1rm: 0, topWeight: 0 });
+      sessions.set(sessionId, { at: 0, bestE1rm: 0, topWeight: 0, topReps: 0 });
     }
     const sess = sessions.get(sessionId);
     sess.at = Math.max(sess.at, at);
     sess.bestE1rm = Math.max(sess.bestE1rm, calculate1RM(weight, reps));
-    sess.topWeight = Math.max(sess.topWeight, weight);
+    // The session's top set: the heaviest working set, the one with more reps
+    // when two share that weight. Its reps travel with its weight so the
+    // "Last time" line reads a real set ("60 kg × 8"), never a weight alone
+    // (LOC-868, F-230).
+    if (weight > sess.topWeight || (weight === sess.topWeight && reps > sess.topReps)) {
+      sess.topWeight = weight;
+      sess.topReps = reps;
+    }
   }
 
   const rows = [];
@@ -120,6 +128,7 @@ export function buildLiftProgressRows(sets, exercisesOrLookup) {
       bestE1rm: Math.round(bestE1rm * 10) / 10,
       latestE1rm: Math.round(latest.bestE1rm * 10) / 10,
       latestWeight: Math.round(latest.topWeight * 10) / 10,
+      latestReps: latest.topReps,
       trend,
       deltaPct,
     });

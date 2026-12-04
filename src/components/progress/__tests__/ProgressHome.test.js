@@ -45,7 +45,8 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true, default: { getItem: jest.fn(() => Promise.resolve(null)), setItem: jest.fn(() => Promise.resolve()) },
 }));
-jest.mock('../../Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+const mockToastShow = jest.fn();
+jest.mock('../../Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
 jest.mock('../../../lib/recovery/load', () => ({ loadMuscleRecovery: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../../hooks/useWeightTrend', () => ({ __esModule: true, default: jest.fn() }));
@@ -188,6 +189,53 @@ describe('Strength, Personal best and the doors', () => {
     for (const label of ['Consistency', 'Recaps']) expect(allText(r)).toContain(label);
     act(() => { labelled(r, 'Consistency')[0].props.onPress(); });
     expect(navigate).toHaveBeenCalledWith('Consistency', undefined);
+  });
+
+  // F-240 (LOC-868): both doors are always visible, locked ones say what they wait for,
+  // and a tap on a locked one explains once in the toast (never a dead tap). The
+  // Coach tab's rows read the same helper (recapDoor.js), so the two cannot differ.
+  describe('Recaps and Year of lifts doors (F-240)', () => {
+    const rowByLabel = (r, label) => hosts(r, (n) => typeof n.props.onPress === 'function'
+      && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label))[0];
+
+    test('under a year and under ten sessions: both rows show, with "N sessions to go" and "Opens on <date>"', () => {
+      const { r } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
+      const text = allText(r);
+      expect(text).toContain('Recaps');
+      expect(text).toContain('6 sessions to go');
+      expect(text).toContain('Year of lifts');
+      expect(text).toMatch(/Opens on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+      expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
+    });
+
+    test('one session to go is singular', () => {
+      expect(allText(mount('normal', { sessionCount: 9 }).r)).toContain('1 session to go');
+    });
+
+    test('no workouts at all: the Year row says "Opens after a year of training"', () => {
+      const text = allText(mount('normal', { sessionCount: 0, earliestWorkoutAt: null, completedWorkoutCount: 0 }).r);
+      expect(text).toContain('Year of lifts');
+      expect(text).toContain('Opens after a year of training');
+    });
+
+    test('a tap on a locked Year row toasts once and does not navigate; Recaps likewise', () => {
+      mockToastShow.mockClear();
+      const { r, navigate } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
+      act(() => { rowByLabel(r, 'Year of lifts').props.onPress(); });
+      expect(mockToastShow).toHaveBeenCalledTimes(1);
+      expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first session\.$/);
+      act(() => { rowByLabel(r, 'Recaps').props.onPress(); });
+      expect(mockToastShow).toHaveBeenCalledTimes(2);
+      expect(mockToastShow.mock.calls[1][0]).toBe('Your first monthly recap is ready after 10 logged sessions. 6 to go.');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    test('a year old: the Year row opens the story and carries no "Opens on" line', () => {
+      const { r, navigate } = mount('normal', { earliestWorkoutAt: NOW - 400 * DAY_MS });
+      expect(allText(r)).not.toContain('Opens on');
+      act(() => { rowByLabel(r, 'Year of lifts').props.onPress(); });
+      expect(navigate).toHaveBeenCalledWith('YearOfLifts');
+    });
   });
 
   test('Your week and Snapshots open through the one cross-tab jump, never a bare navigate', () => {

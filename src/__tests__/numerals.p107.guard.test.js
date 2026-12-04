@@ -107,20 +107,23 @@ describe('AC-3: the numeral roles', () => {
 
   test('the large numerals are capped at the numeral scale where a screen draws them', () => {
     expect(fontScaleCaps.numeral).toBeDefined();
-    for (const f of ['src/screens/WorkoutSummaryScreen.js', 'src/screens/ChallengeScreen.js']) {
-      expect(read(f)).toMatch(/fontScaleCaps\.numeral/);
-    }
+    // RE-POINTED (LOC-868, piece 11): the summary's four stats are the `stat` role with the role's own
+    // 2.0 cap (they stack, full width, from 1.5x text, so a large figure is never cut), not the numeral
+    // cap; ChallengeScreen keeps the numeral cap.
+    expect(read('src/screens/ChallengeScreen.js')).toMatch(/fontScaleCaps\.numeral/);
+    expect(read('src/screens/WorkoutSummaryScreen.js')).toMatch(/const stackStats = !!t\.redesign && fontScale >= 1\.5;/);
   });
 
   // Each named value column: the file, and the pattern that proves its figure
   // is drawn with a tabular role (a numeral role, type.num(), or fontVariant).
-  const TABULAR = /numHero|numLg|numMd|numBody|numSm|type\.num\(|fontVariant: \['tabular-nums'\]/;
+  const TABULAR = /numHero|numLg|numMd|numBody|numSm|type\.num\(|fontVariant: \['tabular-nums'\]|designRole\('stat'|<Numeral|<DisplayFigure/;
   test.each([
     ['Diary entry kcal', 'src/components/food/EntryRow.js'],
     ['Diary meal totals', 'src/components/food/MealSection.js'],
     ['Diary macro rings', 'src/components/food/MacroRings.js'],
     ['Leaderboard score and rank', 'src/components/community/PersonRow.js'],
     ['Coach "Your week" rows', 'src/components/coachOutput/CoachOutputCards.js'],
+    // RE-POINTED (LOC-868): the summary's stats are drawn in designRole('stat') (tabular by construction).
     ['Summary tiles', 'src/screens/WorkoutSummaryScreen.js'],
     ['Challenge score', 'src/screens/ChallengeScreen.js'],
     ['Weekly check-in summary', 'src/screens/WeeklyCheckInScreen.js'],
@@ -167,12 +170,14 @@ describe('AC-0.3 (L13 stacking rule): a set never runs out of its box', () => {
   // from 1.3x text the row stacks, with the same threshold the share screen
   // and the archetype picker use.
   test('the exercise records-list row stacks from 1.3x text', () => {
-    const src = read('src/screens/ExerciseDetailScreen.js');
-    expect(src).toMatch(/const \{ width: windowWidth, fontScale \} = useWindowDimensions\(\);/);
-    expect(src).toMatch(/const prRowStacked = \(Number\(fontScale\) \|\| 1\) >= 1\.3;/);
-    // RE-POINTED (LOC-862): main's redesign wraps the row (prRowWrap) when the flag
-    // is on, so the stacking rule drives the legacy look only; the rule is the same.
-    expect(src).toMatch(/style=\{\[styles\.prRow, t\.redesign && styles\.prRowWrap, !t\.redesign && prRowStacked && styles\.prRowStacked\]\}/);
-    expect(src).toMatch(/prRowStacked: \{\s*flexDirection: 'column',/);
+    // RE-POINTED (LOC-868, F-236): the records list is hairline FactRow rows now, not cards. The rule is
+    // the same (the same 1.3x threshold the share screen and the archetype picker use): from 1.3x text a
+    // row's value drops under its label so the set has the full width, and the screen draws its record
+    // rows through that one row.
+    const parts = read('src/components/exercise/DetailParts.js');
+    expect(parts).toMatch(/const STACK_AT = 1\.3;/);
+    expect(parts).toMatch(/const stacked = \(Number\(fontScale\) \|\| 1\) >= STACK_AT;/);
+    expect(parts).toMatch(/factStacked: \{ flexDirection: 'column'/);
+    expect(read('src/screens/ExerciseDetailScreen.js')).toMatch(/<FactRow\s+key=\{pr\.id\}/);
   });
 });

@@ -84,9 +84,13 @@ describe('PressableCard single-view layout contract (R6)', () => {
 });
 
 describe('row-fill dependents keep flex: 1 (founder photo, build 2608)', () => {
-  test('WorkoutSummary footer: Close owns the bar', () => {
+  // RE-POINTED (LOC-868): the footer is the approved frame's two stacked, full-width actions, not a
+  // row; Done owns the bar by being a full-width Button in a column (no `fullWidth={false}`).
+  test('WorkoutSummary footer: Done owns the bar', () => {
     const summary = read('screens/WorkoutSummaryScreen.js');
-    expect(summary).toMatch(/doneBtn:\s*\{\s*flex:\s*1,/);
+    expect(summary).toMatch(/footerStack: \{ rowGap: spacing\.sm \}/);
+    const done = summary.slice(summary.indexOf("title={saving ? 'Saving' : 'Done'}"), summary.indexOf("title={saving ? 'Saving' : 'Done'}") + 400);
+    expect(done).not.toMatch(/fullWidth=\{false\}/);
   });
 
 

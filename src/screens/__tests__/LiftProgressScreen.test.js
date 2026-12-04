@@ -1,4 +1,14 @@
 /**
+ * LOC-868 (piece 11, F-239 / F-243 / F-230): the Lifts screen was rebuilt to the
+ * approved frame. The controls (search, All lifts / Recent bests, ONE trend
+ * control) are a fixed block ABOVE the list, so they are read from the mounted
+ * screen; the standing card (behind a disclosure row) and the Weight lifted
+ * hero sit BELOW the list, so they are read from `ListFooterComponent`, with
+ * the disclosure opened. Where a test below used to read the old list header
+ * or press one of four metric chips, it now reads the footer or opens the
+ * trend control's menu; what each one pins (behaviour, safety withholds) is
+ * unchanged.
+ *
  * Wave A C1 (2026-07-03): LiftProgressScreen had no way to find a lift in a
  * long list, and liftProgress.js already computed latestWeight/latestE1rm
  * per exercise (src/lib/liftProgress.js:88-89) without the screen ever
@@ -151,6 +161,54 @@ function renderedText(element) {
   return out.join('');
 }
 
+
+// LOC-868: the mounted screen (the fixed controls live outside the list), the
+// trend control (one control that opens the peek menu), and the footer (the
+// standing disclosure and the Weight lifted hero, below the list).
+let screenTree = null;
+async function mountScreen() {
+  await act(async () => { screenTree = create(<LiftProgressScreen navigation={nav} />); });
+  await flush();
+  return screenTree;
+}
+
+function pressMetric(label) {
+  const control = screenTree.root.findAll(
+    n => n.props && n.props.testID === 'lift-metric-control' && typeof n.props.onPress === 'function',
+  )[0];
+  expect(control).toBeTruthy();
+  act(() => { control.props.onPress(); });
+  const item = capturedPeekMenuOpen.items.find(i => i.label === label);
+  expect(item).toBeTruthy();
+  act(() => { item.onPress(); });
+}
+
+function treeText(tree) {
+  const out = [];
+  const walk = (node) => {
+    if (node == null) return;
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return; }
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.children) walk(node.children);
+  };
+  walk(tree.toJSON());
+  return out.join('');
+}
+
+// The text below the list. `expand` opens the strength-level disclosure, the
+// way a person taps it, so the withhold tests read what is really drawn.
+function footerText({ expand = true } = {}) {
+  let tree;
+  act(() => { tree = create(capturedListProps.ListFooterComponent); });
+  if (expand) {
+    const door = tree.root.findAll(
+      n => n.props && n.props.testID === 'standing-disclosure' && typeof n.props.onPress === 'function',
+    )[0];
+    if (door) act(() => { door.props.onPress(); });
+  }
+  return treeText(tree);
+}
+
 function findSearchInput(headerTree) {
   return headerTree.root.findAll(
     n => n.props && n.props.accessibilityLabel === 'Search lifts' && typeof n.props.onChangeText === 'function',
@@ -161,6 +219,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockSafety.current = deriveSafetyState({ mode: 'normal', edFlag: null });
   capturedListProps = null;
+  capturedPeekMenuOpen = null;
+  screenTree = null;
   useAppStore.mockImplementation((selector) =>
     (typeof selector === 'function' ? selector(store) : store));
   getCompletedWorkoutSets.mockResolvedValue(SETS);
@@ -170,15 +230,12 @@ beforeEach(() => {
 
 describe('LiftProgressScreen — search (C1)', () => {
   test('typing a query filters to matching exercise names, case-insensitive substring', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
+    await mountScreen();
 
     expect(capturedListProps).toBeTruthy();
     expect(capturedListProps.data.map(r => r.name)).toEqual(['Back Squat', 'Barbell Bench Press']);
 
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const input = findSearchInput(headerTree);
+    const input = findSearchInput(screenTree);
     expect(input).toBeTruthy();
 
     // Case-insensitive substring: "SQUAT" still matches "Back Squat".
@@ -188,12 +245,9 @@ describe('LiftProgressScreen — search (C1)', () => {
   });
 
   test('clearing the query restores the full, most-recently-trained-first list', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
+    await mountScreen();
 
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const input = findSearchInput(headerTree);
+    const input = findSearchInput(screenTree);
 
     act(() => { input.props.onChangeText('squat'); });
     expect(capturedListProps.data.map(r => r.name)).toEqual(['Back Squat']);
@@ -277,12 +331,6 @@ describe('LiftProgressScreen loading state (Campaign 24 §1.4)', () => {
   });
 });
 
-function findMetricChip(headerTree, label) {
-  return headerTree.root.findAll(
-    n => n.props && n.props.accessibilityLabel === `Show ${label} trend` && typeof n.props.onPress === 'function',
-  )[0];
-}
-
 describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026-07-10)', () => {
   // A dedicated single-exercise, multi-session fixture with values chosen so
   // each metric's max is a distinct, non-colliding number (no digit-string
@@ -311,19 +359,15 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const bestE1rm = Math.round(Math.max(s1, s2, s3) * 10) / 10;
 
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
-    expect(text).toContain('Est. max');
+    // The label's words are joined with a no-break space, so "Est. max" never
+    // breaks to "Est." over "max" at large text (F-243).
+    expect(text).toContain('Est.\u00a0max');
     expect(text).toContain(`${bestE1rm}\u00a0kg`);
   });
 
   test('switching to Heaviest tracks the headline numeral and label to the heaviest single weight', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Heaviest weight');
-    expect(chip).toBeTruthy();
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Heaviest weight');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
@@ -333,19 +377,15 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
   });
 
   test('switching to Total reps tracks the headline to the best session\'s rep count, no unit suffix', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Total reps');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Total reps');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Best single session's total reps is 11 (the third, latest session).
-    expect(text).toContain('11');
-    expect(text).toContain('most reps');
+    // The headline figure sits directly before its label (the last-time line
+    // above it also ends in "11" reps, so the figure alone would prove nothing).
+    expect(text).toContain('11most\u00a0reps');
   });
 
   // T24/O20 (comprehension-trust-audit-2026-08-06): renamed from "Volume" to
@@ -354,19 +394,14 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
   // carries the kg unit + en-GB thousands separator instead of a bare
   // unitless number.
   test('switching to Total lifted tracks the headline to the best session\'s total, with unit and separator', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Total lifted');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Total lifted');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Session volumes: 60*8=480, 97*3=291, 73*11=803 -> best is 803.
     expect(text).toContain('803\u00a0kg');
-    expect(text).toContain('total lifted');
+    expect(text).toContain('total\u00a0lifted');
   });
 });
 
@@ -406,49 +441,69 @@ describe('LiftProgressScreen — PR markers on the row sparkline (item 10, CP-5 
   });
 });
 
-describe('LiftProgressScreen — last-time line (C1)', () => {
-  test('renders "Last time" from the row\'s own latestWeight/latestE1rm, in the user\'s units', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
+describe('LiftProgressScreen — last-time line (C1, F-230)', () => {
+  // F-230: the line used to read "Last time: 60 kg · Est. max 66.7 kg" (a weight
+  // with no reps, and the estimated max a second time beside the headline). It
+  // is the latest session's top SET now, "Last time 60 kg × 8", drawn from the
+  // one set formatter, and the estimated max is printed once (the headline).
+  test('renders "Last time" as the latest top set, weight and reps, in the user\'s units', async () => {
+    await mountScreen();
 
     const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const squatRow = capturedListProps.data.find(r => r.name === 'Back Squat');
-    const benchE1rm = Math.round(calculate1RM(60, 8) * 10) / 10;
-    const squatE1rm = Math.round(calculate1RM(100, 5) * 10) / 10;
     expect(benchRow.latestWeight).toBe(60);
+    expect(benchRow.latestReps).toBe(8);
     expect(squatRow.latestWeight).toBe(100);
+    expect(squatRow.latestReps).toBe(5);
 
-    // Copy sweep replaced the "e1RM" jargon with plain "Est. max" (D4-adjacent
-    // no-jargon pass; capitalised under D93-2's Phase 2 terminology canon so
-    // the label matches every other "Est. max" surface); the underlying
-    // value is unchanged.
     const benchText = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-    expect(benchText).toContain(`Last time: 60\u00a0kg \u00B7 Est. max ${benchE1rm}\u00a0kg`);
-
+    expect(benchText).toMatch(/Last time 60\s*kg\s*\u00D7\s*8/);
     const squatText = renderedText(capturedListProps.renderItem({ item: squatRow, index: 0 }));
-    expect(squatText).toContain(`Last time: 100\u00a0kg \u00B7 Est. max ${squatE1rm}\u00a0kg`);
+    expect(squatText).toMatch(/Last time 100\s*kg\s*\u00D7\s*5/);
+  });
+
+  test('the estimated max is printed once on a row, not again in the last-time line', async () => {
+    await mountScreen();
+    const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
+    const benchE1rm = Math.round(calculate1RM(60, 8) * 10) / 10;
+    const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
+    expect(text.match(/Est\.\u00a0max/g)).toHaveLength(1);
+    expect(text.split(`${benchE1rm}`).length - 1).toBe(1);
+    expect(text).not.toContain('Last time:');
+  });
+
+  test('the last-time line follows the units (lbs)', async () => {
+    store.units = 'lbs';
+    try {
+      await mountScreen();
+      const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
+      const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
+      expect(text).toMatch(/Last time 60\s*lbs\s*\u00D7\s*8/);
+    } finally {
+      store.units = 'kg';
+    }
   });
 });
 
-describe('LiftProgressScreen — R2 (2026-07-11) design-cohesion census', () => {
-  test('badges use the pill/badge radius (full)', () => {
-    // levelBadge + prTag join the pill/chip/badge class (FOOD-DESIGN-STANDARD.md
-    // section 4). Both were radius.sm.
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/levelBadge: \{[\s\S]*?borderRadius: radius\.full/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/prTag: \{[\s\S]*?borderRadius: radius\.full/);
+// RE-PINNED (LOC-868): the R2 census pinned the old row's own style names
+// (`levelBadge`/`prTag` pills, `captionStrong` chip text, a `statValue`
+// style). The design system now forbids a pill radius, a container border and
+// a local type style on a screen, and the rebuilt rows have none of them (the
+// "Best" tag and the level pill are gone). What the census guarded survives
+// as: no pill and no hand-sized type on this screen, the headline figure still
+// tabular, and the metric choice is one control.
+describe('LiftProgressScreen — design-system census (LOC-868, replaces the R2 style-name pins)', () => {
+  test('no pill radius, container border or literal type size is left on this screen', () => {
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/radius\.full/);
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/borderWidth:/);
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/fontSize:|fontWeight:|fontFamily:/);
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/TouchableOpacity/);
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/prTag|levelBadge/);
   });
 
-  test('badge/chip label text maps onto the exact captionStrong role', () => {
-    // xs+semibold raw pairs -> type.captionStrong (frozen + live twin).
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/levelBadgeText: \{ \.\.\.type\.captionStrong \}/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/levelBadgeText: \{ \.\.\.t\.type\.captionStrong \}/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/metricChipText: \{ \.\.\.type\.captionStrong, color: colors\.textSecondary \}/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/metricChipText: \{ \.\.\.t\.type\.captionStrong, color: t\.colors\.textSecondary \}/);
-  });
-
-  test('the headline stat readout carries tabular figures (frozen + live twin)', () => {
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/statValue: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/statValue: \{ fontSize: t\.fontSize\.lg, color: t\.colors\.textPrimary, fontVariant: \['tabular-nums'\] \}/);
+  test('the headline readout is the numeral role (tabular figures), drawn through SetLockup', () => {
+    expect(LIFT_PROGRESS_SOURCE).toMatch(/designRole\('value'/);
+    expect(LIFT_PROGRESS_SOURCE).toMatch(/<SetLockup weight=\{headlineMetric === 'volume'/);
   });
 });
 
@@ -566,13 +621,8 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
   });
 
   test('Heaviest weight lens badge is that lens\'s own first-to-latest change (60kg -> 73kg = +22%), not the e1RM one', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Heaviest weight');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Heaviest weight');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
@@ -582,13 +632,8 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
   });
 
   test('Total reps lens badge is that lens\'s own first-to-latest change (8 -> 11 = +38%)', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Total reps');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Total reps');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
@@ -597,13 +642,8 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
   });
 
   test('Total lifted lens badge is that lens\'s own first-to-latest change (480 -> 803 = +67%)', async () => {
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Total lifted');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Total lifted');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
@@ -616,13 +656,8 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
       set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 8, at: 1000 }),
     ]);
 
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    const chip = findMetricChip(headerTree, 'Heaviest weight');
-    act(() => { chip.props.onPress(); });
+    await mountScreen();
+    pressMetric('Heaviest weight');
 
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
@@ -662,7 +697,7 @@ describe('LiftProgressScreen -- Weight lifted hero gate matches its own chart wi
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
+    const text = footerText();
     expect(text).not.toContain('Weight lifted');
   });
 
@@ -678,7 +713,7 @@ describe('LiftProgressScreen -- Weight lifted hero gate matches its own chart wi
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
+    const text = footerText();
     expect(text).toContain('Weight lifted');
   });
 });
@@ -700,11 +735,11 @@ describe('LiftProgressScreen -- standing card third state (B3, 2026-09-24)', () 
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
+    const text = footerText();
     expect(text).toContain(THIRD_STATE_LINE);
     // The other two branches did not also render.
     expect(text).not.toContain('Add your body weight');
-    expect(text).not.toContain('overall across');
+    expect(text).not.toContain('overall, across');
   });
 
   test('existing branch unchanged: a matching standard still renders the standing card, not the third state', async () => {
@@ -714,8 +749,8 @@ describe('LiftProgressScreen -- standing card third state (B3, 2026-09-24)', () 
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
-    expect(text).toContain('overall across');
+    const text = footerText();
+    expect(text).toContain('overall, across');
     expect(text).not.toContain(THIRD_STATE_LINE);
   });
 
@@ -724,7 +759,7 @@ describe('LiftProgressScreen -- standing card third state (B3, 2026-09-24)', () 
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
+    const text = footerText();
     expect(text).toContain('Add your body weight');
     expect(text).not.toContain(THIRD_STATE_LINE);
   });
@@ -751,8 +786,8 @@ describe('LiftProgressScreen -- strength standing collapses by category, not exe
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
 
-    const text = renderedText(capturedListProps.ListHeaderComponent);
-    expect(text).toContain('overall across 1 main lift');
+    const text = footerText();
+    expect(text).toContain('overall, across 1 main lift');
     expect(text).toContain('Barbell Bench Press');
     expect(text).not.toContain('Close-Grip Bench Press');
   });
@@ -781,20 +816,22 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     ]);
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
-    return renderedText(capturedListProps.ListHeaderComponent);
+    return footerText();
   }
 
   test('not calm and not flagged: the body weight and the ratio print, as before', async () => {
     const text = await headerText();
     expect(text).toContain('Based on 80\u00a0kg body weight');
-    expect(text).toMatch(/\d\.\d\dx your body weight|\d+% of your body weight/);
+    expect(text).toMatch(/\d\.\d\dx your body weight/);
+    expect(text).not.toMatch(/% of your body weight/);
   });
 
   test('calm alone: nothing differs', async () => {
     mockSafety.current = STATES.calm;
     const text = await headerText();
     expect(text).toContain('Based on 80\u00a0kg body weight');
-    expect(text).toMatch(/\d\.\d\dx your body weight|\d+% of your body weight/);
+    expect(text).toMatch(/\d\.\d\dx your body weight/);
+    expect(text).not.toMatch(/% of your body weight/);
   });
 
   test.each([
@@ -811,7 +848,7 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     expect(text).not.toMatch(/x your body weight|% of your body weight/);
     expect(text).toContain('Barbell Bench Press'); // the lift row stays
     expect(text).toMatch(/(Beginner|Novice|Intermediate|Advanced|Elite)/); // with its level word
-    expect(text).toContain('overall across 1 main lift'); // the standing summary is a level, not a ratio
+    expect(text).toContain('overall, across 1 main lift'); // the standing summary is a level, not a ratio
   });
 });
 
@@ -846,7 +883,7 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     await flush();
     const row = capturedListProps.data.find((r) => r.name === 'Barbell Bench Press');
     const level = getStrengthLevel('Barbell Bench Press', row.bestE1rm, 80);
-    return { text: renderedText(capturedListProps.ListHeaderComponent), row, level };
+    return { text: footerText(), row, level };
   }
 
   test('not calm and not flagged: the ratio, then the distance to the next level, on the lift\'s own line', async () => {
@@ -896,11 +933,14 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
 describe('strengthRowSub (pure; the rule the profile\'s liftBaselineSub carried, D228 tier c)', () => {
   const level = { ratio: 1.45, label: 'Intermediate', nextLabel: 'Advanced', nextTarget: 140 };
 
-  test('not withheld: the ratio then the distance, "x" at one and above, a percentage below', () => {
+  // F-243: the list used to write "1.95x your body weight" on one lift and
+  // "72% of your body weight" on the next. It is one format now, the "x" form,
+  // below one as well as above ("0.80x your body weight").
+  test('not withheld: the ratio then the distance, always in the one "x" format', () => {
     expect(strengthRowSub({ level, bestE1rm: 120, units: 'kg', withheld: false }))
       .toBe('1.45x your body weight \u00B7 20\u00a0kg to Advanced');
     expect(strengthRowSub({ level: { ...level, ratio: 0.8 }, bestE1rm: 120, units: 'kg', withheld: false }))
-      .toBe('80% of your body weight \u00B7 20\u00a0kg to Advanced');
+      .toBe('0.80x your body weight \u00B7 20\u00a0kg to Advanced');
     expect(strengthRowSub({ level: { ...level, nextLabel: null, nextTarget: null }, bestE1rm: 120, units: 'kg', withheld: false }))
       .toBe('1.45x your body weight');
   });

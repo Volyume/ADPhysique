@@ -198,7 +198,12 @@ export function weightTakeaway({
  */
 export function e1rmTakeaway({ windowKey, coversAll, points, dateOf, values, unit = 'kg' }) {
   if (!values || values.length < 2) return '';
-  const phrase = windowPhrase(windowKey, coversAll, spanDaysOf(points, dateOf));
+  // F-242: when the history is shorter than the window, "All 3 months: best 82.5 kg"
+  // read as a label of a window the person never chose. It says how long the
+  // history is: "Over 3 months: best 82.5 kg, up 17.5 kg."
+  const phrase = coversAll
+    ? windowPhrase(windowKey, coversAll, spanDaysOf(points, dateOf)).replace(/^All /, 'Over ')
+    : windowPhrase(windowKey, coversAll, spanDaysOf(points, dateOf));
   const best = Math.max(...values);
   const delta = values[values.length - 1] - values[0];
   const dir = directionWord(delta, 0.1);

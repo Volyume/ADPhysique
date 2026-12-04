@@ -44,21 +44,18 @@ describe('CO-3: onward links render only under a genuinely relevant state', () =
 });
 
 describe('CO-3: onward links use the quiet CO-2 link register, not a banner', () => {
-  test('renders as a pill row (onwardLink), reusing the planEditLink/volumeWhyToggle register', () => {
-    expect(SOURCE).toMatch(/onwardLinksRow: \{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing\.sm \}/);
-    expect(SOURCE).toMatch(/onwardLink: \{[\s\S]*borderRadius: radius\.full,[\s\S]*backgroundColor: colors\.surface2,/);
-    // Round 13 (J5): the label carries the in-row wrapping idiom, so a
-    // long label at large type shrinks inside its pill instead of
-    // overflowing (R2-12's documented shape).
-    expect(SOURCE).toContain('onwardLinkText: { ...type.label, color: colors.textPrimary, flexShrink: 1, minWidth: 0 }');
+  // RE-POINTED (LOC-868): the links are hairline SummaryRows (the kit's row), not pills; neutral by
+  // construction (no tint prop exists on the row).
+  test('renders as hairline rows (SummaryRow), not pills', () => {
+    const block = SOURCE.slice(SOURCE.indexOf('{(showProgressLink || showCoachLink) && ('), SOURCE.indexOf('{/* Photos LOOP-3'));
+    expect(block.match(/<SummaryRow/g)).toHaveLength(3); // progress, coach, and the constraint line's own link
+    expect(SOURCE).not.toMatch(/onwardLink/);
   });
 
-  test('the onward-link row style is never amber/primary tinted', () => {
-    const linkStyle = SOURCE.match(/onwardLink: \{[\s\S]*?\n  \},/)?.[0] || '';
-    const textStyle = SOURCE.match(/onwardLinkText: \{[^}]*\}/)?.[0] || '';
-    expect(linkStyle).not.toContain('colors.primary');
-    expect(linkStyle).not.toContain('colors.primaryBg');
-    expect(textStyle).not.toContain('colors.primary');
+  test('the onward-link rows are never amber/primary tinted', () => {
+    const row = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'summary', 'SummaryRow.js'), 'utf8');
+    expect(row).not.toContain('colors.primary');
+    expect(row).not.toContain('primaryBg');
   });
 
   test('both link rows are conditionally rendered, only inside the showProgressLink/showCoachLink checks', () => {

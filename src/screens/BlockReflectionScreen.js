@@ -1,14 +1,30 @@
+/**
+ * BlockReflectionScreen: the Block review (LOC-868, F-245).
+ *
+ * The approved frame: header "Block review" with a back control (it replaces the
+ * old second "Done" button), the block name as the eyebrow, the facts as stats,
+ * "What got stronger" as hairline rows, then what the block showed and the best
+ * session, and ONE solid primary, "Choose next block". The narrative no longer
+ * restates the stats (sessions, sets, total weight, duration are shown once, as
+ * stats); it keeps what the stats do not say: the weekly climb and the most
+ * logged exercise. A duration is "55 min" everywhere, the estimated-max tooltip
+ * is written once beside "What got stronger", and dates are the app's one date
+ * format.
+ */
 import { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
+import Icon from '../components/Icon';
+import Numeral from '../components/Numeral';
+import Page, { Divider } from '../components/Page';
+import Press from '../components/Press';
+import ScreenHeader from '../components/ScreenHeader';
 import SectionLabel from '../components/SectionLabel';
+import Type from '../components/Type';
+import LabelValueRow from '../components/LabelValueRow';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getBlockReflectionData } from '../lib/database';
@@ -18,74 +34,40 @@ import { selection as hapticSelection } from '../lib/haptics';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { kg } from '../lib/format';
+import { kg, minutes } from '../lib/format';
+import { formatDate, formatDateRange, formatCount, joinSep } from '../lib/displayFormat';
+import { redesignTokens } from '../styles/theme';
 
-const MONTH_NAMES = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
+const S = redesignTokens.space;
+const NBSP = '\u00a0';
+const STACK_AT_FONT_SCALE = 1.3;
 
-function fmtDate(ms) {
-  // EP-23/UI-11: a malformed/legacy ms value (bad restore/sync) would print
-  // "NaN undefined NaN" through the manual getters below; guard it to an
-  // omitted date, matching the empty-string fallback for a missing value.
+// The app's one date format ("1 Jun 2026"). A malformed/legacy ms value (bad
+// restore/sync, EP-23/UI-11) is guarded to an omitted date, never "NaN".
+// Each date is one unbreakable unit, so a long line wraps between dates.
+function dateText(ms) {
   const d = safeDate(ms);
   if (!d) return '';
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return formatDate(d, 'short-year').replace(/ /g, NBSP);
 }
 
-// O22: optional `tooltip` prop -- only Sets and Volume pass one (Sessions and
-// Avg session need no gloss), so the other stat blocks render unchanged.
-function StatBlock({ icon, value, label, tooltip = null }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
-  return (
-    <View style={styles.statBlock}>
-      <Ionicons name={icon} size={20} color={t.colors.primary} style={styles.statIcon} />
-      <Text style={[styles.statValue, live.statValue]}>{value}</Text>
-      <View style={styles.statLabelRow}>
-        <Text style={[styles.statLabel, live.statLabel]}>{label}</Text>
-        {tooltip ? <InfoTooltip text={tooltip} size={11} /> : null}
-      </View>
-    </View>
-  );
-}
-
-function buildNarrative(data, units) {
-  const { meso, totalSessions, totalSets, tonnage, tonnageDelta, topExercise, avgDuration } = data;
+// What the stats do not say. The sessions, sets, total weight and duration
+// sentences are gone (F-245): they restated the stat tiles above them.
+// FB-17 (D96): the comparison runs first week vs last BUILD week
+// (database.getBlockReflectionData), so the climb line is reachable and the down
+// branch does not hedge about a week the app knows for certain was the deload.
+export function buildNarrative(data) {
+  const { meso, tonnageDelta, topExercise } = data;
   const name = meso?.name ?? 'this block';
-  const weeks = meso?.plannedWeeks ?? meso?.planned_weeks ?? '';
   const lines = [];
 
-  if (totalSessions > 0) {
-    lines.push(`You completed ${totalSessions} session${totalSessions !== 1 ? 's' : ''} across ${weeks ? `${weeks}-week` : 'the'} block.`);
-  }
-
-  if (totalSets > 0) {
-    // WAVE-A-FINDINGS.md UNIT_DEFECT (:66): hard-coded 'kg' regardless of
-    // the store's units; `units` is now threaded in from the render below,
-    // matching the correct PR-value pattern already in this file (:309).
-    lines.push(`That is ${totalSets.toLocaleString('en-GB')} sets, not counting warm-ups, and ${kg(tonnage, { units })} lifted in total.`);
-  }
-
-  if (avgDuration > 0) {
-    lines.push(`Your average session lasted ${avgDuration} minutes.`);
-  }
-
-  // FB-17 (D96): the comparison now runs first week vs last BUILD week
-  // (database.getBlockReflectionData), so the climb line is reachable and
-  // the down branch no longer hedges ("likely a recovery week") about a
-  // week the app knows for certain was the deload.
-  if (tonnageDelta !== null) {
+  if (tonnageDelta !== null && tonnageDelta !== undefined) {
     if (tonnageDelta > 5) {
       lines.push(`The weight you lifted each week climbed ${tonnageDelta}% from your first week to your last training week.`);
     } else if (tonnageDelta < -5) {
-      lines.push(`Your last training week was lighter than your first, which can happen after a hard stretch.`);
+      lines.push('Your last training week was lighter than your first, which can happen after a hard stretch.');
     } else {
-      lines.push(`Total lifted stayed consistent across the block.`);
+      lines.push('Total lifted stayed consistent across the block.');
     }
   }
 
@@ -100,6 +82,39 @@ function buildNarrative(data, units) {
   return lines;
 }
 
+// Figures side by side; stacked one per row from 1.3x text so labels never collide.
+function StatGrid({ items }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = (Number(fontScale) || 1) >= STACK_AT_FONT_SCALE;
+  return (
+    <View style={[styles.statGrid, stacked && styles.statGridStacked]}>
+      {items.map((item) => (
+        <View key={item.label} style={[styles.stat, stacked && styles.statStacked]}>
+          <Numeral>{item.value}</Numeral>
+          <View style={styles.statLabelRow}>
+            <Type role="detail" tone="muted" style={styles.statLabel}>{item.label}</Type>
+            {item.tooltip ? <InfoTooltip text={item.tooltip} /> : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// A section title (with an optional help control beside it).
+function Section({ title, tooltip = null, note = null, children }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <SectionLabel variant="title" heading style={styles.sectionTitle}>{title}</SectionLabel>
+        {tooltip ? <InfoTooltip text={tooltip} /> : null}
+      </View>
+      {note ? <Type role="detail" tone="muted">{note}</Type> : null}
+      {children}
+    </View>
+  );
+}
+
 const PR_TYPE_LABELS = {
   '1rm_estimate': 'Est. max',
   heaviest_weight: 'Heaviest weight',
@@ -107,11 +122,8 @@ const PR_TYPE_LABELS = {
 };
 
 export default function BlockReflectionScreen({ navigation, route }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
+  // Live theme (src/hooks/useTheme.js), so the page follows a theme change with no restart.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const { mesocycleId } = route.params ?? {};
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, units } = useAppStore(useShallow(s => ({
@@ -189,33 +201,38 @@ export default function BlockReflectionScreen({ navigation, route }) {
     }
   }
 
-  const narrative = data ? buildNarrative(data, units) : [];
+  const narrative = data ? buildNarrative(data) : [];
+  const weeks = data?.meso?.plannedWeeks ?? data?.meso?.planned_weeks;
+  const dateLine = data?.startDate
+    ? joinSep(
+      data.endDate ? formatDateRange(dateText(data.startDate), dateText(data.endDate)) : dateText(data.startDate),
+      weeks ? `${weeks} weeks` : null,
+    )
+    : '';
+
+  const playStory = data ? (
+    // COMP-005: this analytic screen gains the story as its front door.
+    // RecapStory used to be a ProgressStack route and this screen is
+    // ProfileStack, so the bare navigate was silently dropped and the
+    // block recap was inert (D95, AUDIT-ROUTES 6 row 2). D231 (batch 4):
+    // the Progress tab is gone and RecapStory is registered in this
+    // stack, so it is a plain in-stack push and Back returns here.
+    <Press
+      label="Play block story"
+      visual={24}
+      onPress={() => { hapticSelection(); navigation.navigate('RecapStory', { variant: 'block', mesocycleId, blockName: data.meso?.name }); }}
+    >
+      <Icon name="play" role="control" color={t.colors.textPrimary} />
+    </Press>
+  ) : null;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'left', 'right']}>
-      <BackHeader
-        title="Block summary"
-        right={data ? (
-          // COMP-005: this analytic screen gains the story as its front door.
-          // RecapStory used to be a ProgressStack route and this screen is
-          // ProfileStack, so the bare navigate was silently dropped and the
-          // block recap was inert (D95, AUDIT-ROUTES 6 row 2). D231 (batch 4):
-          // the Progress tab is gone and RecapStory is registered in this
-          // stack, so it is a plain in-stack push and Back returns here.
-          <TouchableOpacity
-            onPress={() => { hapticSelection(); navigation.navigate('RecapStory', { variant: 'block', mesocycleId, blockName: data.meso?.name }); }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-            accessibilityLabel="Play block story"
-          >
-            <Ionicons name="play-circle-outline" size={24} color={t.colors.primary} />
-          </TouchableOpacity>
-        ) : null}
-      />
-
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'left', 'right']}>
+      <Page
+        header={<ScreenHeader variant="stack" title="Block review" onBack={() => navigation.goBack()} right={playStory} />}
+      >
         {loading && (
-          <View style={{ gap: spacing.md }}>
+          <View style={styles.skeletons}>
             <SkeletonCard height={100} />
             <SkeletonCard height={160} />
             <SkeletonCard height={140} />
@@ -248,261 +265,123 @@ export default function BlockReflectionScreen({ navigation, route }) {
 
         {data && (
           <>
-            {/* Block title and dates */}
-            <View style={styles.blockTitle}>
-              <Text style={[styles.blockName, live.blockName]} accessibilityRole="header">{data.meso?.name ?? 'Training block'}</Text>
-              {data.startDate ? (
-                <Text style={[styles.blockDates, live.blockDates]}>
-                  {fmtDate(data.startDate)}
-                  {data.endDate ? ` – ${fmtDate(data.endDate)}` : ''}
-                  {data.meso?.plannedWeeks ? ` · ${data.meso.plannedWeeks} weeks` : ''}
-                </Text>
-              ) : null}
+            {/* The block name is the eyebrow; its dates are the quiet line under it. */}
+            <View style={styles.titleBlock}>
+              <SectionLabel>{data.meso?.name ?? 'Training block'}</SectionLabel>
+              {dateLine ? <Type role="detail" tone="muted">{dateLine}</Type> : null}
             </View>
 
-            {/* 4-stat row */}
-            <View style={[styles.statsRow, live.statsRow]}>
-              <StatBlock icon="barbell-outline" value={String(data.totalSessions)} label="Sessions" />
-              <StatBlock icon="layers-outline" value={data.totalSets.toLocaleString('en-GB')} label="Working sets" tooltip={GLOSSARY.workingSets} />
-              <StatBlock
-                icon="trending-up-outline"
-                // WAVE-A-FINDINGS.md UNIT_DEFECT (:262): hard-coded 'kg';
-                // swapped for the store's units, mirroring the correct
-                // PR-value pattern already in this file (:309).
-                value={kg(data.tonnage, { units })}
-                label="Total lifted"
-                tooltip={GLOSSARY.tonnage}
-              />
-              {data.avgDuration > 0 && (
-                <StatBlock icon="time-outline" value={`${data.avgDuration}m`} label="Avg session" />
-              )}
-            </View>
+            <StatGrid items={[
+              { value: formatCount(data.totalSessions), label: 'Workouts done' },
+              // WAVE-A-FINDINGS.md UNIT_DEFECT (:262): the store's units, never a hard-coded kg.
+              { value: kg(data.tonnage, { units }), label: 'Total weight lifted', tooltip: GLOSSARY.tonnage },
+            ]}
+            />
+            <StatGrid items={[
+              { value: formatCount(data.totalSets), label: 'Working sets', tooltip: GLOSSARY.workingSets },
+              ...(data.avgDuration > 0 ? [{ value: minutes(data.avgDuration), label: 'Avg session' }] : []),
+            ]}
+            />
 
-            {/* Narrative */}
-            <View style={[styles.narrativeCard, live.narrativeCard]}>
+            <View style={styles.narrative}>
               {narrative.map((line, i) => (
-                <Text key={i} style={[styles.narrativeLine, live.narrativeLine]}>{line}</Text>
+                <Type key={i} role="body" tone="muted">{line}</Type>
               ))}
             </View>
 
-            {/* PRs set during this block */}
+            {/* FB-16 (D96): these rows are the best estimated max per exercise
+                WITHIN this block (database.js's blockBestByExercise), never
+                compared against a prior block, a prior best or any record
+                store. On a first block every row is by construction a
+                first-ever performance, the same set the logger deliberately
+                refuses to call a record ("logged as your starting point",
+                Wave A A1). The note says what the rows are; no PR maths
+                touched. The estimated-max gloss is written once, here. */}
             {data.prs?.length > 0 && (
-              <View style={[styles.section, live.section]}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="barbell-outline" size={16} color={t.colors.primary} />
-                  {/* FB-16 (D96): these rows are the best estimated max per
-                      exercise WITHIN this block (database.js's
-                      blockBestByExercise), never compared against a prior
-                      block, a prior best or any record store. On a first
-                      block every row is by construction a first-ever
-                      performance -- the same set the logger deliberately
-                      refuses to call a record ("logged as your starting
-                      point", Wave A A1). Heading and gloss now say what the
-                      rows are; the month and week variants of the block
-                      story already got this right. No PR maths touched. */}
-                  <SectionLabel accessibilityRole="header">Your best estimated max per lift</SectionLabel>
-                  <InfoTooltip text={GLOSSARY.estMax} size={12} />
-                </View>
+              <Section title="What got stronger" tooltip={GLOSSARY.estMax} note="Your best estimated max per lift in this block">
                 {data.prs.map((pr, i) => {
                   const recordType = pr.recordType ?? pr.record_type;
+                  const name = pr.exerciseName ?? pr.exercise_name;
+                  // The estimated max is what the section says; only another kind of record is named on its row.
+                  const typeLabel = recordType === '1rm_estimate' ? null : (PR_TYPE_LABELS[recordType] ?? recordType);
                   return (
-                    <View key={i} style={[styles.prRow, live.prRow]}>
-                      <View style={styles.prInfo}>
-                        <Text style={[styles.prExercise, live.prExercise]}>{pr.exerciseName ?? pr.exercise_name}</Text>
-                        <View style={styles.prTypeRow}>
-                          <Text style={[styles.prType, live.prType]}>{PR_TYPE_LABELS[recordType] ?? recordType}</Text>
-                          {/* O22: GLOSSARY.estMax, reused rather than a new entry -- the
-                              estimate concept is identical everywhere it appears. */}
-                          {recordType === '1rm_estimate' && <InfoTooltip text={GLOSSARY.estMax} size={11} />}
-                        </View>
-                      </View>
-                      <Text style={[styles.prValue, live.prValue]}>{kg(pr.value, { units, maxDp: 1, fallback: safeToFixed(pr.value, 1) })}</Text>
+                    <View key={i}>
+                      <Divider />
+                      <LabelValueRow
+                        label={joinSep(name, typeLabel)}
+                        value={kg(pr.value, { units, maxDp: 1, fallback: safeToFixed(pr.value, 1) })}
+                      />
                     </View>
                   );
                 })}
-              </View>
+              </Section>
             )}
 
             {/* Stage 8 (§3.6): what each muscle's block showed and what the
                 next block does differently, in the coach's own words. */}
             {ledgerRows.length > 0 && (
-              <View style={[styles.section, live.section]}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="analytics-outline" size={16} color={t.colors.primary} />
-                  <SectionLabel accessibilityRole="header">What this block showed</SectionLabel>
-                </View>
+              <Section title="What this block showed">
                 {ledgerRows.map((row) => (
-                  <Text key={row.muscle} style={[styles.ledgerLine, live.ledgerLine]}>
-                    {row.rationale}
-                  </Text>
+                  <View key={row.muscle}>
+                    <Divider />
+                    <Type role="body" tone="muted" style={styles.ledgerLine}>{row.rationale}</Type>
+                  </View>
                 ))}
-              </View>
+              </Section>
             )}
 
-            {/* Best session */}
             {data.bestSession?.volume > 0 && (
-              <View style={[styles.bestSessionCard, live.bestSessionCard]}>
-                <Ionicons name="flash-outline" size={16} color={t.colors.primary} />
-                <View style={styles.bestSessionInfo}>
-                  <Text style={[styles.bestSessionLabel, live.bestSessionLabel]}>Best session</Text>
-                  <Text style={[styles.bestSessionDate, live.bestSessionDate]}>{fmtDate(data.bestSession.startedAt)}</Text>
-                </View>
-                <Text style={[styles.bestSessionVolume, live.bestSessionVolume]}>
-                  {/* WAVE-A-FINDINGS.md UNIT_DEFECT (:341): hard-coded 'kg';
-                      swapped for the store's units, mirroring :309. */}
-                  {kg(Math.round(data.bestSession.volume), { units })}
-                </Text>
+              <View style={styles.bestSession}>
+                <Divider />
+                <LabelValueRow
+                  label={joinSep('Best session', dateText(data.bestSession.startedAt))}
+                  value={kg(Math.round(data.bestSession.volume), { units })}
+                />
+                <Divider />
               </View>
             )}
 
-            {/* What's next.
-                FB-18 (D96): the old copy told the user to "take a few days
-                of lighter activity to recover" on the day they finished a
-                recovery week as the block's final week -- the Train tab
-                says "recovery week included" on the same screen-day. And
-                both CTAs routed to MesocycleBuilder, which is read-only and
-                has no create action anywhere in the file, so a button named
-                "Start a new block" landed where no block can be started.
-                The decision lives on the Train tab's block card, which is
-                where the Home block sheet already sends it. */}
-            <View style={[styles.nextSection, live.nextSection]}>
-              <Text style={[styles.nextTitle, live.nextTitle]} accessibilityRole="header">What is next</Text>
-              <Text style={[styles.nextBody, live.nextBody]}>
+            {/* FB-18 (D96): the old copy told the user to "take a few days of
+                lighter activity to recover" on the day they finished a
+                recovery week as the block's final week. MesocycleBuilder is
+                read-only and has no create action, so the decision lives on
+                the Train tab's block card, where the Home block sheet already
+                sends it. F-245: this is the screen's ONE solid primary. */}
+            <View style={styles.next}>
+              <Type role="body" tone="muted">
                 Your recovery week is done, so the next step is choosing your next block. Nothing starts on its own.
-              </Text>
+              </Type>
               <Button
-                title="Choose your next block"
-                variant="tertiary"
-                icon="arrow-forward-circle-outline"
-                fullWidth={false}
-                // A7 (certification 2026-09-05): this was goBack() followed by
-                // a 300 ms setTimeout that called navigateCrossTab on the
-                // navigation object of a route that had just unmounted -- a
-                // timing arrangement, not a closed mechanism. One cross-tab
-                // call does the whole jump, exactly as the empty-state action
-                // above already does, and nothing on this screen needs the
-                // goBack: it has no unmount cleanup beyond a load-request
-                // guard ref, and no beforeRemove listener.
+                title="Choose next block"
+                variant="primary"
+                // A7 (certification 2026-09-05): one cross-tab call does the whole jump, exactly as
+                // the empty-state action above does; no goBack followed by a timer on a dead route.
                 onPress={() => navigateCrossTab(navigation, 'PlansTab', 'Plans')}
-                accessibilityLabel="Choose your next block"
+                accessibilityLabel="Choose next block"
               />
             </View>
           </>
         )}
-
-        <Button
-          title="Done"
-          variant="secondary"
-          size="lg"
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Done"
-        />
-      </ScrollView>
+      </Page>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-
-
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  blockTitle: { gap: spacing.xs },
-  blockName: { fontSize: fontSize.xxl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
-  blockDates: { fontSize: fontSize.sm, color: colors.textMuted },
-
-  statsRow: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  statBlock: {
-    flex: 1, alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.xs,
-  },
-  statIcon: { marginBottom: spacing.xxs },
-  statValue: { fontSize: fontSize.lg, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary },
-  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  statLabel: { ...type.caption, color: colors.textMuted },
-
-  narrativeCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg, gap: spacing.md,
-  },
-  narrativeLine: { ...type.body, color: colors.textSecondary },
-
-  section: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg, gap: spacing.sm,
-  },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
-
-  // Stage 8: the ledger's per-muscle story lines.
-  ledgerLine: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xs },
-  prRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.xs,
-    borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-  },
-  prInfo: { flex: 1, gap: spacing.xxs },
-  prExercise: { ...type.label, color: colors.textPrimary },
-  prTypeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  prType: { ...type.caption, color: colors.textMuted },
-  prValue: { ...type.num('bodyStrong'), color: colors.primary },
-
-  bestSessionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.soft),
-    padding: spacing.lg,
-  },
-  bestSessionInfo: { flex: 1, gap: spacing.xxs },
-  bestSessionLabel: { ...type.label, color: colors.textPrimary },
-  bestSessionDate: { ...type.num('caption'), color: colors.textMuted },
-  bestSessionVolume: { ...type.num('title'), color: colors.primary },
-
-  nextSection: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg, gap: spacing.md,
-  },
-  nextTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  nextBody: { ...type.bodySm, color: colors.textSecondary },
+  safe: { flex: 1 },
+  skeletons: { gap: S.md },
+  titleBlock: { gap: S.xs },
+  statGrid: { flexDirection: 'row', columnGap: S.lg, marginTop: S.lg },
+  statGridStacked: { flexDirection: 'column', rowGap: S.md },
+  stat: { flex: 1, gap: S.xs },
+  statStacked: { flex: 0 },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.xs },
+  statLabel: { flexShrink: 1 },
+  narrative: { marginTop: S.lg, gap: S.sm },
+  section: { marginTop: S.xl },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs },
+  sectionTitle: { flexShrink: 1 },
+  ledgerLine: { paddingVertical: S.sm },
+  bestSession: { marginTop: S.xl },
+  next: { marginTop: S.xl, gap: S.lg },
 });
-
-// CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): buildLiveStyles
-// mirrors only the colour/fontSize/type-bearing sub-properties of the frozen
-// `styles` block above, at identical rest values; pure layout keys (flex/
-// padding/gap, no token) are correctly omitted. Same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    blockName: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
-    blockDates: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    statsRow: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    statValue: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    statLabel: { ...t.type.caption, color: t.colors.textMuted },
-    narrativeCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    narrativeLine: { ...t.type.body, color: t.colors.textSecondary },
-    section: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    prRow: { borderTopColor: t.colors.borderSubtle },
-    ledgerLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    prExercise: { ...t.type.label, color: t.colors.textPrimary },
-    prType: { ...t.type.caption, color: t.colors.textMuted },
-    prValue: { ...t.type.num('bodyStrong'), color: t.colors.primary },
-    bestSessionCard: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.soft) },
-    bestSessionLabel: { ...t.type.label, color: t.colors.textPrimary },
-    bestSessionDate: { ...t.type.num('caption'), color: t.colors.textMuted },
-    bestSessionVolume: { ...t.type.num('title'), color: t.colors.primary },
-    nextSection: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    nextTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    nextBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
-}

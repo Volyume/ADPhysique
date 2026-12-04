@@ -71,14 +71,17 @@ describe('Recipe builder and Workout summary collision fixes (source)', () => {
 
   test('the summary stacks its stat tiles from 1.5x text, flag on only', () => {
     const src = read('screens/WorkoutSummaryScreen.js');
+    // RE-POINTED (LOC-868): four stats now (Total weight lifted, Time, Sets, Exercises), as cells.
     expect(src).toMatch(/const stackStats = !!t\.redesign && fontScale >= 1\.5;/);
-    expect(src).toMatch(/statBoxStacked: \{ flex: 0, alignSelf: 'stretch' \}/);
-    expect(src.match(/stacked=\{stackStats\}/g)).toHaveLength(3);
+    expect(src).toMatch(/statCellStacked: \{ flex: 0, alignSelf: 'stretch' \}/);
+    expect(src.match(/stacked=\{stackStats\}/g)).toHaveLength(4);
   });
 
-  test('the summary status badge may shrink with the flag on only', () => {
+  // RE-POINTED (LOC-868, F-212): the pill badge is gone; a muscle's status word sits beside its name
+  // and may shrink and wrap (at most half the row) instead of running past the page at 2.0x text.
+  test('the summary status word may shrink and wrap, never run off the row', () => {
     const src = read('screens/WorkoutSummaryScreen.js');
-    expect(src).toMatch(/t\.redesign && styles\.statusBadgeShrinks/);
-    expect(src).toMatch(/statusBadgeShrinks: \{ flexShrink: 1 \}/);
+    expect(src).toMatch(/statusWrap: \{[^}]*flexShrink: 1, maxWidth: '50%'/);
+    expect(src).toMatch(/statusText: \{ flexShrink: 1 \}/);
   });
 });

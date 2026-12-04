@@ -2,15 +2,16 @@
  * ExerciseDetailScreen time-range selector (LOC-742 plan section 3, Step 6;
  * spec docs/design/loc742-step6-progress-spec.md; review item 49).
  *
- * The strength-trend ranges ("1M, 3M, 6M, Y" in the live screen) read as block
- * progress in the samples: the selected range was not identifiable. With the
- * redesign on the screen draws them with the Step 2 SegmentedControl, whose
- * selected segment is ink at weight 600 with an amber underline (pinned for the
- * control itself in components/__tests__/redesignComponents.test.js). This
- * guard pins that the screen uses it, with the same windows and the same
- * handler, and that the old chip row is still what draws with the redesign off.
- * Source-level on purpose: the screen's 1,800 lines cannot be mounted cheaply,
- * and the existing ExerciseDetailScreen suites stay green unedited.
+ * The strength-trend ranges ("1M, 3M, 6M, Y" in the old look) read as block
+ * progress in the samples: the selected range was not identifiable. The screen
+ * draws them with the Step 2 SegmentedControl, whose selected segment is ink at
+ * weight 600 with an amber underline (pinned for the control itself in
+ * components/__tests__/redesignComponents.test.js). This guard pins that the
+ * screen uses it, with the same windows and the same handler, in words.
+ * LOC-868 (F-242): the old chip-row path is gone with the redesign flag's
+ * off branch; the words (WEIGHT_WINDOWS) are the one path, over the same stored
+ * keys. Source-level on purpose: the mounted behaviour is in
+ * ExerciseDetailScreen.loc868.test.js.
  */
 import fs from 'fs';
 import path from 'path';
@@ -36,13 +37,14 @@ const { TREND_WINDOWS, WEIGHT_WINDOWS } = require('../../lib/chartWindows');
 const WORDS = TREND_WINDOWS.map((w) => ({ label: WEIGHT_WINDOWS.find((x) => x.key === w.key).label, value: w.key }));
 
 describe('Exercise progress time range (review item 49)', () => {
-  test('the redesign path draws the range as the Step 2 SegmentedControl over the same windows and handler', () => {
+  test('the range is the Step 2 SegmentedControl over the same windows and handler, and it is the only path', () => {
     expect(SRC).toContain("import SegmentedControl from '../components/SegmentedControl';");
-    expect(SRC).toMatch(/t\.redesign \? \(\s*\/\/[\s\S]*?<SegmentedControl\s+options=\{TREND_WINDOWS\.map\(w => \(\{ label: WEIGHT_WINDOWS\.find\(x => x\.key === w\.key\)\?\.label \?\? w\.label, value: w\.key \}\)\)\}\s+value=\{chartWindowKey\}\s+onChange=\{selectChartWindow\}/);
-  });
-
-  test('with the redesign off the old chip row still draws', () => {
-    expect(SRC).toMatch(/\) : \(\s*<WindowChips windows=\{TREND_WINDOWS\} selectedKey=\{chartWindowKey\} onSelect=\{selectChartWindow\}/);
+    expect(SRC).toMatch(/<SegmentedControl\s+options=\{TREND_WINDOWS\.map\(w => \(\{ label: WEIGHT_WINDOWS\.find\(x => x\.key === w\.key\)\?\.label \?\? w\.label, value: w\.key \}\)\)\}\s+value=\{chartWindowKey\}\s+onChange=\{selectChartWindow\}/);
+    // LOC-868 (F-242): the old "1M 3M 6M Y" chip row is gone with the old look; the words are the one path.
+    expect(SRC).not.toContain('WindowChips');
+    expect(SRC).not.toMatch(/t\.redesign/);
+    // The choice is still stored under the same key, so a saved window still applies.
+    expect(SRC).toContain("'@volyume_chart_window_e1rm'");
   });
 
   test('the four windows are selectable, in words, each with a visible selected state', () => {
@@ -62,14 +64,14 @@ describe('Exercise progress time range (review item 49)', () => {
     expect(onChange).toHaveBeenCalledWith(TREND_WINDOWS[3].key);
   });
 
-  test('2.0x layout: the hero record is a DisplayFigure (never shrunk to fit) and a record row lets its date drop under it', () => {
+  test('2.0x layout: the lead record is a DisplayFigure (never shrunk to fit) and the stats and record rows restack', () => {
     expect(SRC).toContain("import DisplayFigure from '../components/DisplayFigure';");
-    expect(SRC).toMatch(/t\.redesign \? \(\s*\/\/[\s\S]*?<DisplayFigure role="big" testID="pr-hero-figure">/);
-    // the old shrink-to-fit Text is still what draws with the redesign off
-    expect(SRC).toMatch(/\) : \(\s*<Text style=\{\[styles\.prHeroValue, live\.prHeroValue\]\} numberOfLines=\{1\} adjustsFontSizeToFit/);
-    // F-250/F-207 port: the redesign path keeps prRowWrap as it was; the old look alone
-    // stacks the weight over the reps at 1.3x text and above (prRowStacked).
-    expect(SRC).toContain('style={[styles.prRow, t.redesign && styles.prRowWrap, !t.redesign && prRowStacked && styles.prRowStacked]}');
-    expect(SRC).toMatch(/prRowWrap: \{ flexWrap: 'wrap' \}/);
+    expect(SRC).toMatch(/<DisplayFigure role="big" testID="pr-hero-figure"/);
+    // no shrink-to-fit text anywhere on the screen
+    expect(SRC).not.toMatch(/adjustsFontSizeToFit/);
+    // the stat pair and a record row restack from 1.3x text (DetailParts)
+    const parts = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'exercise', 'DetailParts.js'), 'utf8');
+    expect(parts).toMatch(/statsStacked: \{ flexDirection: 'column' \}/);
+    expect(parts).toMatch(/factStacked: \{ flexDirection: 'column'/);
   });
 });

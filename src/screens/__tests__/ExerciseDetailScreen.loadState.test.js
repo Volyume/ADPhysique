@@ -7,7 +7,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../components/VolyumeChart', () => 'VolyumeChart');
 jest.mock('../../components/WindowChips', () => 'WindowChips');
-jest.mock('../../components/Skeleton', () => ({ SkeletonCard: 'SkeletonCard' }));
+// LOC-868: the loading state is the kit's SkeletonPage, which draws the shared Skeleton.
+jest.mock('../../components/Skeleton', () => ({ SkeletonCard: 'SkeletonCard', Skeleton: 'Skeleton' }));
 jest.mock('../../components/AnimatedEntrance', () => 'AnimatedEntrance');
 jest.mock('../../components/InfoTooltip', () => 'InfoTooltip');
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
@@ -361,15 +362,15 @@ describe('ExerciseDetailScreen -- Estimated max uses ALL sessions, not just the 
 
     const text = flattenText(tree.toJSON());
     const trueBest = calculate1RM(140, 5);
-    // Overview headline (Math.round, no decimal).
-    expect(text).toContain(`Estimated max: ~${Math.round(trueBest)}`);
+    // The estimated-max line under the best set (one rounding, F-242).
+    expect(text).toContain(`Estimated one-rep max ${e1(trueBest)}`);
     // Personal records card (safeToFixed, 1 decimal) -- the SAME figure,
     // not the lower one the last-8-sessions cap used to produce.
     expect(text).toContain(e1(trueBest));
     // The 9 recent-but-lighter sessions must NOT have produced the
     // headline instead.
     const lighterBest = calculate1RM(60, 5);
-    expect(text).not.toContain(`Estimated max: ~${Math.round(lighterBest)}`);
+    expect(text).not.toContain(`Estimated one-rep max ${e1(lighterBest)}`);
   });
 
   test('the goal card\'s progress also uses the all-sessions best, not just the last 8', async () => {

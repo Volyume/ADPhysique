@@ -333,11 +333,12 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../components/Toast', () => {
   const React = require('react');
   return {
-    useToast: () => ({ show: jest.fn(), hide: jest.fn() }),
+    useToast: () => ({ show: mockToastShow, hide: jest.fn() }),
     ToastProvider: ({ children }) => children,
     default: props => React.createElement('Toast', props),
   };
 });
+const mockToastShow = jest.fn();
 
 jest.mock('../../components/FeedbackSheet', () => {
   const React = require('react');
@@ -1141,7 +1142,7 @@ describe('State matrix — P: no recent sessions, factual gap statement, no sham
 // already uses above).
 function pressByLabel(tree, label) {
   const nodes = tree.root.findAll(
-    (n) => n.props && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+    (n) => n.props && (label instanceof RegExp ? label.test(n.props.accessibilityLabel || '') : n.props.accessibilityLabel === label) && typeof n.props.onPress === 'function',
   );
   expect(nodes.length).toBeGreaterThan(0);
   TestRenderer.act(() => { nodes[0].props.onPress(); });
@@ -1348,14 +1349,18 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).not.toContain('Volume heatmap');
     expect(text).not.toContain('Full history');
-    expect(text).not.toContain('Year of lifts');
+    // RE-POINTED (LOC-868, F-240): Year of lifts used to be absent here (hidden for
+    // the first year). Both doors are always visible now; with no workouts at all
+    // the row says why it is not open yet.
+    expect(text).toContain('Year of lifts');
+    expect(text).toContain('Opens after a year of training');
     pressByLabel(tree, 'Consistency');
     expect(nav.navigate).toHaveBeenCalledWith('Consistency');
     expect(nav.navigate).not.toHaveBeenCalledWith('VolumeHeatmap');
     expect(nav.navigate).not.toHaveBeenCalledWith('WorkoutHistory');
   });
 
-  test('Year of lifts appears last, and only once the first session is a year old', async () => {
+  test('Year of lifts is the last door, and open once the first session is a year old (no "Opens on" line)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({
       db: {
@@ -1364,9 +1369,36 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
       },
       scan: null,
     });
-    const { tree } = await mountAnalytics({});
+    const nav = makeNav();
+    const { tree } = await mountAnalytics({ navigation: nav });
     const text = flattenText(tree);
     expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
+    expect(text).not.toContain('Opens on');
+    pressByLabel(tree, 'Year of lifts');
+    expect(nav.navigate).toHaveBeenCalledWith('YearOfLifts');
+  });
+
+  // F-240 (LOC-868): under a year the row is still there, says when it opens, and
+  // a tap explains once in the toast instead of doing nothing.
+  test('under a year, Year of lifts shows "Opens on <date>" and a tap explains in a toast', async () => {
+    useAppStore.setState(PRO_USER);
+    mockToastShow.mockClear();
+    applyFixture({
+      db: {
+        ...richDb(),
+        getAllWorkouts: () => Promise.resolve([workout('w0', { daysAgoN: 100 }), workout('w3', { daysAgoN: 0 })]),
+      },
+      scan: null,
+    });
+    const nav = makeNav();
+    const { tree } = await mountAnalytics({ navigation: nav });
+    const text = flattenText(tree);
+    expect(text).toMatch(/Opens on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
+    pressByLabel(tree, /^Year of lifts/);
+    expect(nav.navigate).not.toHaveBeenCalledWith('YearOfLifts');
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
+    expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first session\.$/);
   });
 
   test('Recaps is counted like the sessions milestone: completed workouts with at least one set (PR-12)', async () => {

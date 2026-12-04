@@ -167,7 +167,9 @@ async function renderScreen(routeExtra = {}, navOverrides = {}) {
 function selectedRadioLabel(tree, groupLabel) {
   const group = tree.root.findByProps({ accessibilityRole: 'radiogroup', accessibilityLabel: groupLabel });
   const radios = group.findAllByProps({ accessibilityRole: 'radio' });
-  const selected = radios.find((r) => r.props.accessibilityState?.selected);
+  // RE-POINTED (LOC-868): a rating value is a kit Chip, which says it is chosen with `checked`, the
+  // radio role's own accessibility state, rather than `selected`.
+  const selected = radios.find((r) => r.props.accessibilityState?.checked ?? r.props.accessibilityState?.selected);
   return selected ? selected.props.accessibilityLabel : null;
 }
 
@@ -268,6 +270,8 @@ describe('WorkoutSummaryScreen readOnly alone (no allowRating): unchanged', () =
 
     expect(database.updateWorkout).not.toHaveBeenCalled();
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
-    expect(database.getWorkoutById).not.toHaveBeenCalled();
+    // RE-POINTED (LOC-868, F-227): a past session now READS its stored workout to show its note; what
+    // this test holds is that nothing is saved, and the rating card stays absent.
+    expect(database.updateWorkout).not.toHaveBeenCalled();
   });
 });

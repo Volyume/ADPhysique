@@ -16,6 +16,7 @@ import DisplayFigure from '../components/DisplayFigure';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
+import Press from '../components/Press';
 import Card from '../components/Card';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
@@ -1331,14 +1332,14 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <SectionHeading title="Protein target" />
 
           <View style={styles.approachNote}>
-            <TouchableOpacity
+            {/* F-195: the 16 dp glyph keeps its place; the touch area grows to 48 dp through hitSlopFor. */}
+            <Press
               onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.proteinApproaches); }}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              accessibilityRole="button"
-              accessibilityLabel="About protein target guidelines"
+              visual={16}
+              label="About protein target guidelines"
             >
               <Ionicons name="information-circle-outline" size={16} color={t.colors.textSecondary} />
-            </TouchableOpacity>
+            </Press>
             <Text style={[styles.approachNoteText, live.approachNoteText]}>Different guidelines use different targets. Pick the level you can consistently sustain.</Text>
           </View>
 
@@ -1598,14 +1599,13 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   <Card padding="md" style={styles.perMealCard}>
                     <View style={styles.perMealHeader}>
                       <Text style={[styles.perMealHeading, live.perMealHeading]}>PER MEAL</Text>
-                      <TouchableOpacity
+                      <Press
                         onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.perMeal); }}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="About splitting protein across the day"
+                        visual={14}
+                        label="About splitting protein across the day"
                       >
                         <Ionicons name="information-circle-outline" size={14} color={t.colors.textSecondary} />
-                      </TouchableOpacity>
+                      </Press>
                     </View>
 
                     <View style={styles.perMealCenter}>

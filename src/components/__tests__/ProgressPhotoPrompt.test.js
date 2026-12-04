@@ -185,3 +185,33 @@ describe('ProgressPhotoPrompt, frequency ceiling', () => {
     expect(isRendered(tree)).toBe(false);
   });
 });
+
+// LOC-868 (F-211): one primary and two quiet text actions, all through Button. The bespoke
+// TouchableOpacity "Do not ask again" and the three pill tiers are gone; the gates are unchanged
+// (pinned above). Failed before: the opt-out was a TouchableOpacity with its own bordered pill style.
+describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (F-211)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'ProgressPhotoPrompt.js'), 'utf8');
+
+  test('no bespoke touchable, pill or local button style remains', () => {
+    expect(SRC).not.toMatch(/TouchableOpacity/);
+    expect(SRC).not.toMatch(/optOutBtn|actionButton|radius\.full/);
+  });
+
+  test('"Add a photo" is the only primary; "Not now" and "Do not ask again" are tertiary Buttons', () => {
+    expect(SRC.match(/<Button\b/g)).toHaveLength(3);
+    expect(SRC).toMatch(/title="Not now"\s+variant="tertiary"/);
+    expect(SRC).toMatch(/title="Do not ask again"\s+variant="tertiary"/);
+    expect(SRC).not.toMatch(/title="Add a photo"\s+variant=/);
+  });
+
+  test('the three actions render in the order primary, then the two quiet ones', async () => {
+    // An earlier test swaps in a failing read; restore the plain store-backed one.
+    AsyncStorage.getItem.mockImplementation(async (k) => (k in AsyncStorage.__raw() ? AsyncStorage.__raw()[k] : null));
+    const { tree } = await render();
+    const copy = flattenText(tree.toJSON());
+    expect(copy.indexOf('Add a photo')).toBeLessThan(copy.indexOf('Not now'));
+    expect(copy.indexOf('Not now')).toBeLessThan(copy.indexOf('Do not ask again'));
+  });
+});

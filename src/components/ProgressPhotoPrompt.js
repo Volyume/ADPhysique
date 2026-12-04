@@ -28,15 +28,15 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from './Text';
+import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from './Card';
 import Button from './Button';
+import Icon from './Icon';
+import Type from './Type';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, fontSize, fontWeight, withAlpha, circle, radius, type, fontFamily } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { todayLocalKey } from '../lib/dayKey';
 import { track } from '../lib/telemetry';
@@ -103,9 +103,7 @@ async function recordShown(milestoneId) {
  * @param {() => void} props.onAddPhoto  Routes to the existing photo add flow.
  */
 export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const suppressed = usePhotoSuppression();
   const [visible, setVisible] = useState(false);
   // Guards a double-impression: once an impression is recorded for a milestone
@@ -167,19 +165,21 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
 
   if (!visible) return null;
 
+  // LOC-868 (F-211): one primary ("Add a photo") and two quiet text actions, all
+  // through Button, in the kit's panel with its own type roles. The bespoke
+  // "Do not ask again" touchable and the three pill tiers are gone; the gates
+  // above and the copy are untouched.
   return (
     <Card style={styles.card} accessibilityLabel="Mark the moment">
       <View style={styles.headerRow}>
-        <View style={[styles.iconWrap, live.iconWrap]}>
-          <Ionicons name="camera-outline" size={20} color={t.colors.primary} />
-        </View>
+        <Icon name="camera" role="row" color={t.colors.textMuted} />
         <View style={styles.headerText}>
-          <Text style={[styles.title, live.title]}>Mark the moment</Text>
-          <Text style={[styles.body, live.body]}>
+          <Type role="labelStrong">Mark the moment</Type>
+          <Type role="sub" tone="muted" paragraph>
             You have just hit a milestone. If you would like, add a photo.
             Your own pace, always private to this phone.
-          </Text>
-          <Text style={[styles.body, live.body]}>The scale cannot tell muscle from water. Photos can.</Text>
+          </Type>
+          <Type role="sub" tone="muted" paragraph>The scale cannot tell muscle from water. Photos can.</Type>
         </View>
       </View>
       <View style={styles.actions}>
@@ -188,101 +188,31 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
           onPress={handleAdd}
           accessibilityLabel="Add a photo"
           fullWidth={false}
-          style={styles.actionButton}
         />
         <Button
           title="Not now"
-          variant="secondary"
+          variant="tertiary"
+          size="sm"
           onPress={handleNotNow}
           accessibilityLabel="Not now"
           fullWidth={false}
-          style={styles.actionButton}
+        />
+        <Button
+          title="Do not ask again"
+          variant="tertiary"
+          size="sm"
+          onPress={handleOptOut}
+          accessibilityLabel="Do not ask again"
+          fullWidth={false}
         />
       </View>
-      <TouchableOpacity
-        style={[styles.optOutBtn, live.optOutBtn]}
-        onPress={handleOptOut}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Do not ask again"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons name="notifications-off-outline" size={14} color={t.colors.textMuted} />
-        <Text style={[styles.optOutText, live.optOutText]}>Do not ask again</Text>
-      </TouchableOpacity>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: spacing.md,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: circle(36),
-    backgroundColor: withAlpha(colors.primary, 0.125),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerText: {
-    flex: 1,
-  },
-  title: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xxs,
-  },
-  body: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    lineHeight: 19,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  optOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'center',
-    marginTop: spacing.md,
-    minHeight: 40,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-  },
-  optOutText: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
+  card: { gap: spacing.md },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  headerText: { flex: 1, minWidth: 0, gap: spacing.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. card/headerRow/headerText/
-// actions/actionButton have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    iconWrap: { backgroundColor: withAlpha(t.colors.primary, 0.125) },
-    title: { color: t.colors.textPrimary },
-    body: { color: t.colors.textSecondary },
-    optOutBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    optOutText: { color: t.colors.textMuted },
-  };
-}

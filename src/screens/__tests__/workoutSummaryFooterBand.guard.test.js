@@ -138,11 +138,15 @@ describe('WorkoutSummary footer/tab-band layout model (R2-5/R2-6, source)', () =
 describe('WorkoutSummary food-design-standard compliance (remediation 2026-07-11)', () => {
   const summary = read('WorkoutSummaryScreen.js');
 
+  // RE-POINTED (LOC-868): the prompt is SaveWorkoutSheet, the shared BottomSheet with keyboard avoidance.
   test('no raw RN <Modal>: the template prompt is the shared BottomSheet (checklist 9)', () => {
+    const sheet = read('../components/workout/summary/SaveWorkoutSheet.js');
     expect(summary).not.toMatch(/<Modal[\s>]/);
     expect(summary).not.toMatch(/ Modal,/); // not imported from react-native
-    expect(summary).toMatch(/import BottomSheet from '\.\.\/components\/BottomSheet'/);
-    expect(summary).toMatch(/<BottomSheet[\s\S]*?visible=\{templateModalVisible\}[\s\S]*?keyboardAvoiding/);
+    expect(sheet).not.toMatch(/<Modal[\s>]/);
+    expect(sheet).toMatch(/import BottomSheet from '\.\.\/\.\.\/BottomSheet'/);
+    expect(sheet).toMatch(/<BottomSheet[\s\S]*?visible=\{visible\}[\s\S]*?keyboardAvoiding/);
+    expect(summary).toMatch(/<SaveWorkoutSheet[\s\S]*?visible=\{templateModalVisible\}/);
   });
 
   test('no blocking Alert on a non-destructive guard: it is a calm toast (checklist 11)', () => {
@@ -152,31 +156,29 @@ describe('WorkoutSummary food-design-standard compliance (remediation 2026-07-11
     expect(summary).toMatch(/toast\.show\('Nothing to save from this session\.'/);
   });
 
+  // RE-POINTED (LOC-868): the four stats are drawn in the `stat` role (tabular by construction, in
+  // designRole), the unit smaller beside the figure; the sets' figures are the SetLockup and the
+  // kit's valueSmall (tabular), in SummaryExerciseRows. The rule held (tabular figures) is unchanged.
   test('data numerals carry tabular figures (checklist 5)', () => {
-    // hero tonnage, the three stat-tile values, and the exercise-breakdown
-    // set/weight readouts all render through type.num (tabular-nums).
-    // RE-POINTED (P1-07): the hero tonnage and the stat-tile values moved from
-    // type.num('display') / type.num('h3') to the numeral lockup roles numHero
-    // and numLg, which are tabular by construction (numerals.p107.guard.test.js
-    // pins that); the rule this test holds is unchanged.
-    expect(summary).toMatch(/heroValue:\s*\{ \.\.\.type\.numHero/);
-    expect(summary).toMatch(/statValue:\s*\{ \.\.\.type\.numLg/);
-    expect(summary).toMatch(/exerciseListMeta:\s*\{\s*\n\s*\.\.\.type\.num\('caption'\)/);
-    expect(summary).toMatch(/exerciseSetChip:\s*\{\s*\n\s*\.\.\.type\.num\('caption'\)/);
+    expect(summary).toMatch(/designRole\('stat', t\.colors\.textPrimary\)/);
+    const { redesignTokens } = require('../../styles/theme');
+    expect(redesignTokens.text.stat.tabular).toBe(true);
+    expect(redesignTokens.text.valueSmall.tabular).toBe(true);
+    expect(read('../components/workout/summary/SummaryExerciseRows.js')).toMatch(/<SetLockup[\s\S]*?style=\{setStyle\}/);
   });
 
-  test('named card-class surfaces use radius.lg (checklist 1)', () => {
-    // The three stat tiles and the save-error card are card-class per the lead
-    // ruling; both moved off radius.md to the one card radius.
-    expect(summary).toMatch(/statBox:\s*\{[\s\S]*?borderRadius:\s*radius\.lg/);
-    expect(summary).toMatch(/saveErrorCard:\s*\{[\s\S]*?borderRadius:\s*radius\.lg/);
+  // RE-POINTED (LOC-868): the stats and records have no card box; the one grey panel is Card, which
+  // carries the kit's panel radius itself, and the save-error line is plain text with a glyph.
+  test('named card-class surfaces use the one panel radius (checklist 1)', () => {
+    expect(summary).not.toMatch(/borderRadius: radius\./);
+    expect(summary).not.toMatch(/borderWidth: 1[,\s]/);
+    expect(summary).toMatch(/<Card style=\{styles\.panel\}>/);
   });
 
+  // RE-POINTED (LOC-868): every label is a kit role through Type (no raw fontSize or fontWeight pair
+  // is left in the screen, which the design-system sweep also checks).
   test('raw fontSize+fontWeight pairs that HAVE an exact role now use it (checklist 4)', () => {
-    // The three clean 1:1 conversions in this pass. (Emphasis pairs with no
-    // exact role - sm+semibold, md+bold, xs+medium - are a separate lead fork.)
-    expect(summary).toMatch(/muscleName:\s*\{ flex: 1, \.\.\.type\.bodyStrong/);
-    expect(summary).toMatch(/statusText:\s*\{ \.\.\.type\.captionStrong \}/);
-    expect(summary).toMatch(/feedbackToggleBtnText:\s*\{ \.\.\.type\.bodyStrong/);
+    expect(summary).not.toMatch(/fontSize\s*:|fontWeight\s*:|fontFamily\s*:/);
+    expect(summary).toMatch(/<Type role="labelStrong">/);
   });
 });
