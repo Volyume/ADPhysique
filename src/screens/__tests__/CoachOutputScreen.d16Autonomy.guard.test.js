@@ -155,21 +155,24 @@ describe('D16: SettingsCoachingScreen carries the mode selector (sibling-file ch
   });
 
   test('exposes exactly the three named modes with plain, honesty-test-passing copy', () => {
-    expect(SETTINGS).toContain("{ key: 'coached', label: 'Coached' }");
-    expect(SETTINGS).toContain("{ key: 'collaborative', label: 'Collaborative' }");
-    expect(SETTINGS).toContain("{ key: 'manual', label: 'Manual' }");
+    // RE-PINNED (LOC-866, F-087): the stored keys are unchanged; the labels are now plain
+    // ("Apply for me", "Ask me first", "I apply it") and the three sentences live in
+    // lib/coachingSettingsCopy.js, drawn by the screen through ScalePicker.
+    const COPY = fs.readFileSync(path.resolve(__dirname, '../../lib/coachingSettingsCopy.js'), 'utf8');
+    expect(COPY).toMatch(/key: 'coached',\s+label: 'Apply for me'/);
+    expect(COPY).toMatch(/key: 'collaborative', label: 'Ask me first'/);
+    expect(COPY).toMatch(/key: 'manual', label: 'I apply it'/);
+    expect(SETTINGS).toContain('COACH_AUTONOMY_OPTIONS');
     // RE-ANCHORED 2026-09-26 (plain-English sweep, actor rule: "your coach",
     // docs/rules/plain-english.md): same three sentences, same meaning.
-    expect(SETTINGS).toContain("Your coach applies each week's changes when you open this week's Coaching decision.");
-    expect(SETTINGS).toContain('Your coach suggests each change. You tap to apply it.');
-    expect(SETTINGS).toContain('Your coach shows each change and the reason. You make the change yourself.');
+    expect(COPY).toContain("Your coach applies each week's changes when you open this week's Coaching decision.");
+    expect(COPY).toContain('Your coach suggests each change. You tap to apply it.');
+    expect(COPY).toContain('Your coach shows each change and the reason. You make the change yourself.');
   });
 
   test('no em dash in the new copy (British English, no em/en dashes)', () => {
-    const block = SETTINGS.slice(
-      SETTINGS.indexOf("Text style={styles.toneLabel}>Autonomy"),
-      SETTINGS.indexOf("Text style={styles.toneLabel}>Autonomy") + 1200,
-    );
-    expect(block).not.toMatch(/—/);
+    const COPY = fs.readFileSync(path.resolve(__dirname, '../../lib/coachingSettingsCopy.js'), 'utf8');
+    expect(COPY).not.toMatch(/—/);
+    expect(SETTINGS).not.toMatch(/—/);
   });
 });

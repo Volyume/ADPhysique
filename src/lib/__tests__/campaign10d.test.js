@@ -227,14 +227,14 @@ describe('the readiness setting states its behavioural consequence', () => {
   test('no algorithm detail leaked into Settings COPY', () => {
     // Scan the user-visible strings only: the surrounding code comments
     // legitimately name internals like readinessTweak.
-    const row = screen.slice(screen.indexOf('label="Session readiness check"'), screen.indexOf('label="Session readiness check"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy.length).toBeGreaterThan(0);
     expect(copy).not.toMatch(/readinessTweak|setDelta|loadFactor|MEV|MRV|RIR/);
   });
 
   test('it never claims every low answer WILL change the session', () => {
-    const row = screen.slice(screen.indexOf('label="Session readiness check"'), screen.indexOf('label="Session readiness check"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy).not.toMatch(/will ease|always ease|will reduce/i);
     expect(copy).toMatch(/can ease/);

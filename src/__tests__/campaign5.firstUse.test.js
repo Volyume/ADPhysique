@@ -1508,9 +1508,14 @@ describe('LOGGER: the first session states its effort target and its own words (
 
 describe('WELLBEING + ACCOUNT: the two settings sentences (W-3/W-4, E-7, D96)', () => {
   test('calm mode says what it changes, and that the safety limits do not (W-3/W-4)', () => {
-    const src = read('screens/SettingsCoachingScreen.js');
-    expect(src).toContain('Your plan, your numbers and your weight figures do not change. Calmer coaching:');
-    expect(src).toContain('Turns the PR vibration into a plain tap');
+    // RE-POINTED (LOC-866, F-087): the explainer is no longer one paragraph with inline
+    // bullets. Its sentences live in lib/coachingSettingsCopy.js, one fact per line, each
+    // with its full stop; the screen draws them. Every fact is kept, and the intro now ends
+    // after "do not change." with "While it is on:" leading the list.
+    const src = read('screens/SettingsCoachingScreen.js') + read('lib/coachingSettingsCopy.js');
+    expect(src).toContain('Your plan, your numbers and your weight figures do not change.');
+    expect(src).toContain('While it is on:');
+    expect(src).toContain('Turns the PR vibration into a plain tap.');
     expect(src).toContain('The safety limits on calories and training load are always on, in both modes.');
     // A true statement about existing behaviour only: no threshold, gate or
     // detector mechanic reaches the user.
@@ -1613,7 +1618,12 @@ describe('CHECK-IN: the first check-in works from partial evidence and invents n
     const src = read('screens/WeeklyCheckInScreen.js');
     // Eligibility is decided from what the screen arrived with, so answering
     // step 3 cannot flip the user into the condensed card mid-flow.
-    expect(src).toMatch(/const fastEligible =[\s\S]{0,220}fastPrefilled/);
+    // RE-POINTED (LOC-866, F-084): the answers-the-screen-arrived-with part of the
+    // predicate is now `quickCardReady` (so Back from the full form can tell
+    // whether the quick card is available again); `fastEligible` is that AND the
+    // person not having opened the full form. Same decision, one name more.
+    expect(src).toMatch(/const quickCardReady =[\s\S]{0,220}fastPrefilled/);
+    expect(src).toMatch(/const fastEligible = quickCardReady && !forceFullWizard;/);
     expect(src).toMatch(/setFastPrefilled\(/);
   });
 });

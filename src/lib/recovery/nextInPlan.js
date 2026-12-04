@@ -106,21 +106,31 @@ function muscleLine(counted, recoveryMap, nowMs, roles) {
   const role = roleFor(roles, muscle);
   const roleText = role === ROLE.FOCUS || role === ROLE.RAISED ? roleLine(role, lower) : null;
   let text;
+  // LOC-866 (F-432): what a row DRAWS. "estimated recovered" was said again on every row; the card
+  // says it once (its `rowsHeading`), so a row shows only the figure that differs: "now", "by this
+  // evening", "62%". `text` stays the whole sentence (the spoken name and the written record), and a
+  // muscle with no recent session keeps its own sentence, which says something else.
+  let figure;
   if (!recent) {
     text = `No recent session on ${lower}.`;
+    figure = text;
   } else if (entry?.status === 'recovered') {
     text = recoveredPhrase(null, nowMs);
+    figure = readyByClause(null, nowMs);
   } else if (Number.isFinite(entry?.readyAtMs)) {
     text = recoveredPhrase(entry.readyAtMs, nowMs);
+    figure = readyByClause(entry.readyAtMs, nowMs);
   } else {
     // A model reading with no ready time is stated as the percent it is, never as ready.
     text = `estimated ${Math.round(counted.recoveredPercent)}% recovered`;
+    figure = `${Math.round(counted.recoveredPercent)}%`;
   }
   return {
     muscle,
     name,
     recent,
     text,
+    figure,
     entry,
     role,
     roleLine: roleText,
@@ -140,8 +150,8 @@ function muscleLine(counted, recoveryMap, nowMs, roles) {
  * @param {Object<string, string>|null} [args.roles]  the active plan's muscle roles (getPlanRoles)
  * @returns {null | {
  *   kind: 'next'|'next_week', routineId: string, name: string, title: string,
- *   musclesLine: string|null, sessionLine: string|null,
- *   muscles: Array<{ muscle: string, name: string, recent: boolean, text: string, entry: object|null,
+ *   musclesLine: string|null, sessionLine: string|null, rowsHeading: string|null,
+ *   muscles: Array<{ muscle: string, name: string, recent: boolean, text: string, figure: string, entry: object|null,
  *     role: string, roleLine: string|null, a11y: string }>,
  * }}
  */
@@ -173,7 +183,7 @@ export function buildNextInPlanCard({
   const raw = (plannedSetsByRoutine ?? {})[routineId];
   if (raw === null || raw === undefined) {
     // Its planned sets could not be read: no estimate to state, and never "ready".
-    return { kind, routineId, name, title, musclesLine: null, sessionLine: null, muscles: [] };
+    return { kind, routineId, name, title, musclesLine: null, sessionLine: null, rowsHeading: null, muscles: [] };
   }
 
   const readiness = sessionReadiness(raw, recoveryMap);
@@ -195,5 +205,7 @@ export function buildNextInPlanCard({
     }
   }
 
-  return { kind, routineId, name, title, musclesLine, sessionLine, muscles };
+  // F-432: the one place the card says "estimated recovered" for its rows (a heading over them).
+  const rowsHeading = muscles.some((m) => m.recent) ? 'Estimated recovered' : null;
+  return { kind, routineId, name, title, musclesLine, sessionLine, rowsHeading, muscles };
 }

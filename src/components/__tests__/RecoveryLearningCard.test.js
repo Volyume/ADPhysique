@@ -34,6 +34,13 @@ jest.mock('../../store/useAppStore', () => ({
   default: (sel) => sel({ user: { id: 'u1' }, accessibility: { reduceMotion: true } }),
 }));
 
+// RE-PINNED (LOC-866, F-432): MuscleRecoveryList (imported below for one pure helper) now draws "Show
+// details" through the shared Button, which reads the haptics module; its native half is stubbed here.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 import RecoveryLearningCard, {
   recoveryLearningCopy, spokenDuration, learningExampleMuscle, learningExample, scalePosition,
   recoveryLearningSubtitle, pointLabelPlacement, speedScaleSpokenLabel, RECOVERY_SPEED_TITLE, RECOVERY_SPEED_FOOTER,

@@ -52,7 +52,10 @@ describe('quick check-in, thin diary', () => {
   test('the Nutrition summary row is a verdict only with enough days, and a tick only for a hit', () => {
     expect(SCREEN).toMatch(/value: \(calsAdherence && !quiet && !calsLowCoverage\) \? CALS_TEXT\[calsAdherence\] : null,/);
     expect(SCREEN).toMatch(/good: !quiet && !calsLowCoverage && calsAdherence === 'yes',/);
-    expect(SCREEN).toMatch(/row\.good\s+\? <Ionicons name="checkmark-circle"/);
+    // RE-POINTED (LOC-866, F-080): the tick is the kit's check glyph beside the
+    // LabelValueRow, and the unexplained grey dot for "filled in from logs" is gone.
+    expect(SCREEN).toMatch(/row\.good \? <Icon name="check" role="inline"/);
+    expect(SCREEN).not.toMatch(/name="ellipse"/);
   });
 
   test('re-opening a check-in with a legacy or empty answer never derives one from a thin diary', () => {

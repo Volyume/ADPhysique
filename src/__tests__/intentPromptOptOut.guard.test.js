@@ -59,7 +59,9 @@ describe('D2: readiness ask opt-out never fabricates coaching input', () => {
   test('Settings, Coaching drives the same key both ways and is reversible', () => {
     expect(SETTINGS).toMatch(/setUserPref\(user\?\.id, '@volyume_intent_prompt_off', 'true'\)/);
     expect(SETTINGS).toMatch(/deleteUserPref\(user\?\.id, '@volyume_intent_prompt_off'\)/);
-    expect(SETTINGS).toContain('Session readiness check');
+    // RE-PINNED (LOC-866, F-087): the row was renamed from the jargon "Session readiness check" to
+    // "Questions before a session"; the key and both write paths it pins are unchanged.
+    expect(SETTINGS).toContain('Questions before a session');
   });
 
   test('the readiness rule table still has no entry for an absent answer', () => {

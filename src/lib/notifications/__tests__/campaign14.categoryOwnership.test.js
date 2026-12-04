@@ -142,8 +142,11 @@ describe('C14-4 a real off switch exists for every optional category (12, 13, 14
     expect(src).not.toMatch(/morningEnabled: true,\s*\n\s*checkinEnabled: true,/);
     expect(src).toMatch(/const morningOn = prefs\.morningEnabled !== false;/);
     expect(src).toMatch(/const checkinOn = prefs\.checkinEnabled !== false;/);
-    expect(src).toContain('accessibilityLabel="Morning weight reminder toggle"');
-    expect(src).toContain('accessibilityLabel="Weekly check-in reminder toggle"');
+    // RE-POINTED (LOC-866, F-143): the Switch now lives once in the screen's ReminderCard, which
+    // sets `accessibilityLabel={switchLabel}`; each card passes the same spoken names as before.
+    expect(src).toContain('accessibilityLabel={switchLabel}');
+    expect(src).toContain('switchLabel="Morning weight reminder toggle"');
+    expect(src).toContain('switchLabel="Weekly check-in reminder toggle"');
   });
 
   test('switching the weigh-in reminder off also stands the evening backstop down', () => {

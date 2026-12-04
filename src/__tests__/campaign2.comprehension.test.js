@@ -231,7 +231,9 @@ describe('RECOVERY comprehension', () => {
 
 describe('AUTOMATION comprehension', () => {
   test('Coached mode discloses that safety waits for confirmation (D16 made user-visible)', () => {
-    expect(read('screens/SettingsCoachingScreen.js'))
+    // RE-POINTED (LOC-866, F-087): the three autonomy sentences moved from the screen to
+    // lib/coachingSettingsCopy.js with the plain option names; the sentence is unchanged.
+    expect(read('lib/coachingSettingsCopy.js'))
       .toMatch(/Anything safety-related still waits for your confirmation/);
   });
 

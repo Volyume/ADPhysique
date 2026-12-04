@@ -4,14 +4,18 @@ import { setupFormSignature, SETUP_CHANGED_NOTICE, TRAIN_FORM_FIELDS } from '../
 import {
   View, StyleSheet, ScrollView, ActivityIndicator,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { colors, spacing, type } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Dropdown from '../components/Dropdown';
 import SegmentedControl from '../components/SegmentedControl';
+import ScalePicker from '../components/ScalePicker';
+import Type from '../components/Type';
+import { NavRow } from '../components/NavRow';
+import { usePageSide } from '../components/Page';
+import { weakPointDisplayLabel } from '../lib/weakPointLabels';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -198,6 +202,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // F-430: page side padding from the token, never typed here.
+  const side = usePageSide();
 
   useEffect(() => {
     let cancelled = false;
@@ -589,7 +595,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.scroll, live.scroll]}
+        contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -606,41 +612,45 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
         {kindChecked && styleLock ? (
           <>
-            <Text style={[styles.sectionSub, live.sectionSub]}>
+            <Type role="detail" tone="muted" style={styles.sectionSub}>
               {styleLockRebuildNotice(styleLock.label)}
-            </Text>
+            </Type>
             <Button
               title={styleLockBrowseLabel(styleLock.label)}
               onPress={() => navigation.navigate('PlanLibrary', { initialCollection: styleLock.collection })}
               accessibilityLabel={styleLockBrowseLabel(styleLock.label)}
-              style={styles.saveBtn}
+              variant="secondary"
             />
           </>
         ) : null}
 
         {setupReloaded ? (
-          <Text style={[styles.sectionSub, live.sectionSub]} accessibilityLiveRegion="polite">
+          <Type role="detail" tone="muted" style={styles.sectionSub} accessibilityLiveRegion="polite">
             {SETUP_CHANGED_NOTICE}
-          </Text>
+          </Type>
         ) : null}
 
         {kindChecked && !styleLock ? (
         <>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
-          Adjust your training setup and rebuild the plan around it. Your goal, phase, protein target and calorie and macro targets are set on the Coach tab.
-        </Text>
-        <Button
-          title="Update goal and phase"
-          onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'ProGoalSetup')}
-          accessibilityLabel="Update goal and phase"
-          variant="secondary"
-        />
+        {/* F-430: one sentence on what this screen does. The goal is not set here, and the
+            row below says where it is, in the words the row uses. */}
+        <Type role="sub" tone="muted">
+          Adjust your training setup and rebuild the plan around it.
+        </Type>
+        <View style={styles.goalRow}>
+          <NavRow
+            icon="coach"
+            label="Update goal and phase"
+            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'ProGoalSetup')}
+            sub="Your goal, phase, protein target and calorie and macro targets are set on the Coach tab."
+          />
+        </View>
 
         {/* ── Physique category (optional) ── */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Competing in a category? (optional)</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
-          Only matters if you are training for a physique competition. It shifts more of your plan's work to the muscles that category is judged on.
-        </Text>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Competing in a category?</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
+          Optional. Only matters if you are training for a physique competition. It shifts more of your plan's work to the muscles that category is judged on.
+        </Type>
 
         <Dropdown
           value={selectedGoal}
@@ -655,10 +665,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
             testID="plan-update-style-section"
             onLayout={(e) => { styleYRef.current = e.nativeEvent.layout.y; scrollToStyleOnce(); }}
           >
-            <SectionLabel style={styles.sectionLabelSpaced}>Your training style</SectionLabel>
-            <Text style={[styles.sectionSub, live.sectionSub]}>
+            <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Your training style</SectionLabel>
+            <Type role="detail" tone="muted" style={styles.sectionSub}>
               How your plan shares out its work. The muscle map shows where the extra work goes.
-            </Text>
+            </Type>
             <ArchetypePicker
               value={trainingArchetype}
               onChange={(v) => { trackNow('archetype_chosen', { archetype: v, surface: 'plan_update' }); setTrainingArchetype(v); }}
@@ -669,17 +679,15 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {/* ── Weak points (only for goals that support them) ── */}
         {weakPointsApplicable && (
           <>
-            <SectionLabel style={styles.sectionLabelSpaced}>
-              Weak points <Text style={[styles.optionalTag, live.optionalTag]}>(optional, max 3)</Text>
-            </SectionLabel>
-            <Text style={[styles.sectionSub, live.sectionSub]}>
-              Muscles you want to bring up. Your plan puts extra work into them.
-            </Text>
+            <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Weak points</SectionLabel>
+            <Type role="detail" tone="muted" style={styles.sectionSub}>
+              Optional, up to 3. Muscles you want to bring up. Your plan puts extra work into them.
+            </Type>
             <View style={styles.weakPointGrid}>
               {WEAK_POINT_MUSCLES.map(muscle => (
                 <Chip
                   key={muscle}
-                  label={muscle}
+                  label={weakPointDisplayLabel(muscle)}
                   selected={planWeakPoints.includes(muscle)}
                   onPress={() => toggleWeakPoint(muscle)}
                 />
@@ -689,10 +697,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
         )}
 
         {/* ── Training experience ── */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Experience</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Experience</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           This sets your starting volume and exercise selection. Change it as you get more experience.
-        </Text>
+        </Type>
         <Dropdown
           value={experience}
           options={EXPERIENCE_OPTIONS}
@@ -701,10 +709,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
         />
 
         {/* ── Training schedule ── */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Training days per week</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Training days per week</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           Changing how many days you train changes the exercise mix. Your plan rebuilds around it.
-        </Text>
+        </Type>
         <SegmentedControl
           options={DAYS_OPTIONS.map(d => ({ label: String(d), value: d }))}
           value={daysPerWeek}
@@ -713,11 +721,11 @@ export default function PlanUpdateScreen({ navigation, route }) {
         />
         {targetsMayBeOutOfStep ? (
           <>
-            <Text style={[styles.sectionSub, live.sectionSub]}>
+            <Type role="detail" tone="muted" style={styles.sectionSub}>
               {nextCheckinLabel
                 ? `Your calorie and macro targets stay as they are. Your coach will update them at your next check-in on ${nextCheckinLabel}.`
                 : 'Your calorie and macro targets stay as they are. Your coach will update them at your next check-in.'}
-            </Text>
+            </Type>
             <Button
               title="Update now"
               onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'ProGoalSetup')}
@@ -727,9 +735,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
           </>
         ) : null}
 
-        <SectionLabel style={styles.sectionLabelSpaced}>Session length</SectionLabel>
-        <SegmentedControl
-          options={SESSION_LENGTH_OPTIONS}
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Session length</SectionLabel>
+        {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
+        <ScalePicker
+          options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
           value={sessionLengthMinutes}
           onChange={setSessionLengthMinutes}
           accessibilityLabel="Session length"
@@ -737,10 +746,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
         {/* ── Equipment ── */}
         <View onLayout={(e) => { equipmentYRef.current = e.nativeEvent.layout.y; }}>
-        <SectionLabel style={styles.sectionLabelSpaced}>Equipment</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Equipment</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           What you have access to. The exercises adapt to your equipment.
-        </Text>
+        </Type>
         <Dropdown
           value={equipment}
           options={EQUIPMENT_OPTIONS}
@@ -752,14 +761,14 @@ export default function PlanUpdateScreen({ navigation, route }) {
             copy at the top of this form and the button below otherwise
             promise a rebuild, and these two answers never rebuild. */}
         {libraryKit ? (
-          <Text style={[styles.sectionSub, live.sectionSub]}>{libraryKitOfferLine(libraryKit)}</Text>
+          <Type role="detail" tone="muted" style={styles.sectionSub}>{libraryKitOfferLine(libraryKit)}</Type>
         ) : null}
 
         {/* ── Recovery ── */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Recovery</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Recovery</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           How well you are recovering between sessions. This sets how cautious your coach is with your training volume.
-        </Text>
+        </Type>
         <Dropdown
           value={recoveryRating}
           options={RECOVERY_OPTIONS}
@@ -773,17 +782,19 @@ export default function PlanUpdateScreen({ navigation, route }) {
             replaces the plan outright rather than rebuilding it (its own
             line above says so), so the rebuild wording is not shown for it. */}
         {hasCircuitGroups && !libraryKit ? (
-          <Text style={[styles.circuitNotice, live.circuitNotice]}>{CIRCUIT_FLATTEN_NOTICE}</Text>
+          <Type role="detail" tone="muted" style={styles.circuitNotice}>{CIRCUIT_FLATTEN_NOTICE}</Type>
         ) : null}
 
-        <Button
-          title={primaryLabel}
-          onPress={libraryKit ? handleInstallKitPlan : handleRebuildPress}
-          loading={libraryKit ? saving : previewing}
-          disabled={previewing || saving}
-          accessibilityLabel={primaryLabel}
-          style={styles.saveBtn}
-        />
+        <View style={styles.cta}>
+          <Button
+            title={primaryLabel}
+            onPress={libraryKit ? handleInstallKitPlan : handleRebuildPress}
+            loading={libraryKit ? saving : previewing}
+            disabled={previewing || saving}
+            disabledReason="Your plan is being prepared"
+            accessibilityLabel={primaryLabel}
+          />
+        </View>
         </>
         ) : null}
       </ScrollView>
@@ -816,48 +827,32 @@ export default function PlanUpdateScreen({ navigation, route }) {
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+  safe: { flex: 1 },
+  scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
-  sectionLabelSpaced: { marginTop: spacing.xxl, marginBottom: spacing.xs },
-  sectionSub: {
-    ...type.captionTight, color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
+  goalRow: { marginTop: S.sm },
+  sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
+  sectionSub: { marginBottom: S.md },
 
-  optionalTag: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
   weakPointGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.md,
+    gap: S.xs,
+    marginBottom: S.md,
   },
-  saveBtn: { marginTop: spacing.xxl },
-  kindLoading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  circuitNotice: {
-    ...type.captionTight, color: colors.textMuted,
-    marginTop: spacing.xxl,
-  },
+  cta: { marginTop: S.xl },
+  kindLoading: { paddingVertical: S.xl, alignItems: 'center' },
+  circuitNotice: { marginTop: S.xl },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/borderRadius, no token) and fontWeight/
-// textTransform/letterSpacing (not part of the live theme table) are
-// correctly omitted -- there is nothing to unfreeze for them. Same pattern
-// as DebugLogScreen.js's buildLiveStyles (batch F).
+// CP-10: the one light palette follows the live theme, so the safe-area background is read from the
+// hook. Every other colour here comes from a shared component, which reads the live theme itself
+// (F-430: the local style table this used to mirror is gone).
 function buildLiveStyles(t) {
   return {
-    scroll: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    sectionSub: { ...t.type.captionTight, color: t.colors.textMuted },
-    circuitNotice: { ...t.type.captionTight, color: t.colors.textMuted },
-    optionalTag: { ...t.type.caption, color: t.colors.textMuted },
   };
 }

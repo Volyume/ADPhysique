@@ -6,11 +6,12 @@
  *   Chest, back, biceps and triceps.
  *   Every muscle in it is estimated recovered by tomorrow morning.
  *
- *     Chest     estimated recovered by tomorrow morning
- *     Back      estimated recovered now
- *     Biceps    estimated recovered now
+ *   Estimated recovered                       (said once, over the rows: LOC-866, F-432)
+ *     Chest     by tomorrow morning
+ *     Back      now
+ *     Biceps    now
  *               Focus: you picked biceps to bring up.
- *     Triceps   estimated recovered by this evening
+ *     Triceps   by this evening
  *
  * It is always the plan's own next session (founder, 2026-10-04: "Next workout
  * should be planned as the plan builds it"): built by nextInPlan.js from the
@@ -39,51 +40,57 @@
  *                 name main and helper sets as the list's do (D223)
  */
 import { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, radius, iconSize } from '../styles/theme';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import Card from './Card';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
+import LabelValueRow, { STACK_AT_FONT_SCALE } from './LabelValueRow';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { MuscleDetail } from './MuscleRecoveryList';
 
-/** The minimum touch target (docs/rules/styling.md: every interactive element at least 48 dp). */
-const TARGET = 48;
+const S = redesignTokens.space;
 
 export default function NextInPlanCard({
   card, nowMs, weekByMuscle = null, learnedSpeed = false, sessionSplits = null,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= STACK_AT_FONT_SCALE;
   const [openMuscle, setOpenMuscle] = useState(null);
   if (!card) return null;
 
   return (
-    <View style={[styles.card, live.card]} testID="next-in-plan-card">
-      <Text style={live.title} accessibilityRole="header">{card.title}</Text>
-      {card.musclesLine ? <Text style={live.body}>{card.musclesLine}</Text> : null}
-      {card.sessionLine ? <Text style={live.session}>{card.sessionLine}</Text> : null}
+    <Card style={styles.card} testID="next-in-plan-card">
+      <Type role="section" accessibilityRole="header">{card.title}</Type>
+      {card.musclesLine ? <Type role="sub" tone="muted">{card.musclesLine}</Type> : null}
+      {card.sessionLine ? <Type role="label">{card.sessionLine}</Type> : null}
       {card.muscles.length > 0 ? (
         <View style={styles.lines}>
+          {/* F-432: "estimated recovered" is said once, here; each row shows only its own figure. */}
+          {card.rowsHeading ? <Type role="detail" tone="muted">{card.rowsHeading}</Type> : null}
           {card.muscles.map((line) => {
             const expanded = openMuscle === line.muscle;
             return (
               <View key={line.muscle}>
-                <TouchableOpacity
+                <Press
                   style={styles.line}
                   onPress={() => setOpenMuscle(expanded ? null : line.muscle)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
                   accessibilityState={{ expanded }}
-                  accessibilityLabel={line.a11y}
+                  label={line.a11y}
                   accessibilityHint={expanded ? 'Hides the detail behind this estimate' : 'Shows the detail behind this estimate'}
                 >
-                  <View style={styles.lineTop}>
-                    <Text style={[styles.name, live.name]}>{line.name}</Text>
-                    <Text style={[styles.status, live.status]}>{line.text}</Text>
-                    <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
+                  {/* LabelValueRow: the name and its figure share the line, and at large text the
+                      figure drops under the name instead of overlapping it (F-221, F-432). */}
+                  <View style={[styles.lineTop, stacked && styles.lineTopStacked]}>
+                    <View style={styles.lineText}>
+                      <LabelValueRow label={line.name} value={line.figure ?? line.text} />
+                    </View>
+                    <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
                   </View>
-                  {line.roleLine ? <Text style={live.meta}>{line.roleLine}</Text> : null}
-                </TouchableOpacity>
+                  {line.roleLine ? <Type role="detail" tone="muted">{line.roleLine}</Type> : null}
+                </Press>
                 {expanded ? (
                   <MuscleDetail
                     muscle={line.muscle}
@@ -100,33 +107,15 @@ export default function NextInPlanCard({
           })}
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
-// The frozen block holds layout, spacing and radius only; every colour and type
-// role is read live (buildLiveStyles below), the frozen-plus-live pattern the
-// tree carries (docs/rules/styling.md).
 const styles = StyleSheet.create({
-  card: {
-    padding: spacing.lg, gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1,
-  },
-  lines: { gap: spacing.xxs, marginTop: spacing.xs },
-  line: { minHeight: TARGET, justifyContent: 'center', paddingVertical: spacing.xs, gap: spacing.xxs },
-  lineTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // A minimum, not a fixed width: a long muscle name or a larger text size grows the column (the estimate beside it shrinks), never clips mid-word.
-  name: { minWidth: 88, flexShrink: 0 },
-  status: { flex: 1 },
+  card: { gap: S.sm },
+  lines: { gap: S.xs, marginTop: S.xs },
+  line: { minHeight: 48, justifyContent: 'center', gap: S.xs },
+  lineTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  lineTopStacked: { alignItems: 'flex-start' },
+  lineText: { flex: 1, minWidth: 0 },
 });
-
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    title: { ...t.type.h3, color: t.colors.textPrimary },
-    body: { ...t.type.bodySm, color: t.colors.textSecondary },
-    session: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    status: { ...t.type.bodySm, color: t.colors.textSecondary },
-    meta: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
-}

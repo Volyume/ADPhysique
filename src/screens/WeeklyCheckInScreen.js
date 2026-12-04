@@ -1,11 +1,9 @@
 import { MIN_INTAKE_DAYS } from '../lib/coachContext';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { formatEnergy, energyUnitLabel, DOT_JOIN } from '../lib/format';
+import { formatEnergy, energyUnitLabel } from '../lib/format';
 import { appAlert } from '../components/AppAlert';
-import { View, ScrollView, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
-import Text from '../components/Text';
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../store/useAppStore';
@@ -44,25 +42,32 @@ import { localDayKey, localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
-  deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes, PERF_VERDICT_TEXT,
+  deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
+  trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT,
 } from '../lib/checkinDerive';
 // M4: the submit haptic now rides the Button primitive's success beat
 // (audit 03b §3.3b), so this screen no longer calls the vocabulary itself.
-import Button from '../components/Button';
+import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import BackHeader from '../components/BackHeader';
+import ScreenHeader from '../components/ScreenHeader';
+import { PageSideContext, usePageSide } from '../components/Page';
+import Card from '../components/Card';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import LabelValueRow from '../components/LabelValueRow';
+import ScalePicker from '../components/ScalePicker';
 import Chip from '../components/Chip';
 import TextField from '../components/TextField';
+import { SkeletonPage } from '../components/States';
 import { getRollupsForRange, getPlannedDaysInRange, confirmPlannedDay } from '../lib/food/db';
 import { getCycleTracking, shouldShowCycleQuestion } from '../lib/cyclePrefs';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, alpha, fontFamily } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { requestNotificationPermissions, getNotificationPermissionStatus, scheduleNextCheckinReminder, scheduleWeeklyCoachReady, scheduleMissedCheckinFollowups } from '../lib/notifications';
 import { logError, logWarn } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
-import { SkeletonCard } from '../components/Skeleton';
 // COMP-023: the first-check-in gate constants live in trialActivation.js as the
 // single source of truth, so the day-3 unlock date this screen gates on and the
 // date the trial moment promises can never drift apart.
@@ -70,33 +75,93 @@ import { FIRST_CHECKIN_MIN_DAYS, MIN_WEIGH_INS, firstReviewUnlockDate } from '..
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
-import { touchTarget } from '../styles/layout';
 import useScreenReady from '../lib/telemetry/useScreenReady';
-import { chipRowOptionText } from '../lib/checkInChipText';
+import { scalePickerOptions, isNumericScale } from '../lib/checkInChipText';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // --- Sub-components -----------------------------------------------------------
 
-function StepBar({ current, total }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
+// The option sets, written once. A set is either all numeric (a 1 to 5 scale:
+// the word on top, the number under it, spoken "Below normal, 2 of 5") or all
+// words ("Yes", "No", "Didn't track"); lib/checkInChipText.js makes both.
+const ENERGY_OPTIONS = scalePickerOptions([
+  { value: 1, label: 'Low' },
+  { value: 2, label: 'Below normal' },
+  { value: 3, label: 'Normal' },
+  { value: 4, label: 'Good' },
+  { value: 5, label: 'High' },
+]);
+const STRESS_OPTIONS = scalePickerOptions([
+  { value: 1, label: 'Low' },
+  { value: 2, label: 'Mild' },
+  { value: 3, label: 'Moderate' },
+  { value: 4, label: 'High' },
+  { value: 5, label: 'Very high' },
+]);
+const SORENESS_OPTIONS = scalePickerOptions([
+  { value: 1, label: 'None' },
+  { value: 2, label: 'Mild' },
+  { value: 3, label: 'Moderate' },
+  { value: 4, label: 'High' },
+  { value: 5, label: 'Very high' },
+]);
+const EAT_OPTIONS = scalePickerOptions([
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+  { value: 'untracked', label: "Didn't track" },
+]);
+
+// Device-local, per person: the scan offer's "Not now" is remembered for the
+// check-in week it was said in, and the daily weight reminder ask is made once.
+const scanOfferDismissedKey = (userId) => `@volyume_checkin_scan_offer_dismissed_${userId}`;
+const weightReminderAskedKey = (userId) => `@volyume_checkin_weight_reminder_asked_${userId}`;
+
+/** The screen's one solid action: every gate and the form draw it here, so there is one main button in the file. */
+function MainAction(props) {
+  return <Button {...props} />;
+}
+
+/** One scale or choice question: the question, an optional reason, then the choices. */
+function Question({ label, hint, children }) {
   return (
-    <View style={styles.stepBar}>
+    <View style={styles.question}>
+      <Type role="label">{label}</Type>
+      {hint ? <Type role="sub" tone="muted" style={styles.hint}>{hint}</Type> : null}
+      <View style={styles.questionBody}>{children}</View>
+    </View>
+  );
+}
+
+/** A 1 to 5 scale (numbers under the words) or a word choice; a second tap clears it. */
+function Choices({ options, value, onChange, label }) {
+  return (
+    <ScalePicker
+      options={options}
+      value={value}
+      onChange={onChange}
+      allowClear
+      showValues={isNumericScale(options)}
+      accessibilityLabel={label}
+    />
+  );
+}
+
+function StepBar({ current, total }) {
+  const t = useTheme();
+  return (
+    <View
+      style={styles.stepBar}
+      accessible
+      accessibilityLabel={`Step ${current + 1} of ${total}`}
+    >
       {Array.from({ length: total }, (_, i) => (
         <View
           key={i}
           style={[
             styles.stepDot,
-            i < current && styles.stepDotDone,
-            i === current && styles.stepDotActive,
-            live.stepDot,
-            i < current && live.stepDotDone,
-            i === current && live.stepDotActive,
+            { backgroundColor: i < current ? t.colors.textPrimary : i === current ? t.colors.marker : t.colors.surface3 },
           ]}
         />
       ))}
@@ -104,99 +169,90 @@ function StepBar({ current, total }) {
   );
 }
 
-function SectionLabel({ children, hint }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
+/**
+ * The page: the safe area, the header, then a scroller whose side padding is the
+ * page token (usePageSide, the same number Page uses). It lays out its own
+ * scroller, as the kit allows, because the check-in has text fields and the
+ * scroller must keep taps working while the keyboard is up.
+ */
+function CheckInPage({ header, children }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const side = usePageSide();
   return (
-    <View style={styles.sectionLabelWrap}>
-      <Text style={[styles.sectionLabel, live.sectionLabel]}>{children}</Text>
-      {hint ? <Text style={[styles.sectionHint, live.sectionHint]}>{hint}</Text> : null}
-    </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <PageSideContext.Provider value={side}>
+        {header}
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={[styles.scrollContent, { paddingHorizontal: side }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </PageSideContext.Provider>
+    </SafeAreaView>
   );
 }
 
-function ChipRow({ options, selected, onSelect }) {
-  return (
-    <View style={styles.chipRow}>
-      {options.map((opt) => {
-        const isSelected = selected === opt.value;
-        // LOC-742 Step 8 (2b trace defect, `Yes yes` / `No no`): the number
-        // line and "of 5" belong to the 1-to-5 scales only. chipRowOptionText
-        // is the one producer for both the redesigned and the legacy path.
-        const text = chipRowOptionText(opt);
-        return (
-          <Chip
-            key={opt.value}
-            label={text.label}
-            selected={isSelected}
-            onPress={() => onSelect(isSelected ? null : opt.value)}
-            accessibilityLabel={text.accessibilityLabel}
-            style={styles.ratingChip}
-            labelStyle={styles.ratingChipLabel}
-            numberOfLines={3}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-function OptionRow({ options, selected, onSelect }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
+/**
+ * A screen that says one thing and offers one way on (the gates, the load error).
+ * One solid action; an optional quiet one under it as a text action.
+ */
+function GateView({ title, onBack, icon, heading, children, primary, quiet: quietAction }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
-    <View style={styles.optionRow}>
-      {options.map((opt) => {
-        const isSelected = selected === opt.value;
-        return (
-          <Chip
-            key={opt.value}
-            label={opt.label}
-            selected={isSelected}
-            onPress={() => onSelect(isSelected ? null : opt.value)}
-            accessibilityLabel={opt.label}
-            style={styles.optionChip}
-            labelStyle={[styles.optionChipLabel, live.optionChipLabel]}
-            numberOfLines={2}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-// Optional pre-check-in scan prompt (integration-plan.md §5). Quiet,
-// dismissible, never blocking; "Not now" only sets component state, nothing
-// persisted, no streaks, no guilt copy.
-function ScanPromptCard({ onScan, onDismiss }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
-  return (
-    <View style={[styles.scanPromptCard, live.scanPromptCard]}>
-      <View style={{ flex: 1, gap: spacing.xxs }}>
-        <Text style={[styles.scanPromptTitle, live.scanPromptTitle]}>Add a progress scan first?</Text>
-        <Text style={[styles.scanPromptBody, live.scanPromptBody]}>
-          A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing.
-        </Text>
-        <View style={styles.scanPromptActions}>
-          <TouchableOpacity onPress={onScan} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="Do a scan">
-            <Text style={[styles.scanPromptActionPrimary, live.scanPromptActionPrimary]}>Do a scan</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={onDismiss} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="Not now">
-            <Text style={[styles.scanPromptActionSecondary, live.scanPromptActionSecondary]}>Not now</Text>
-          </TouchableOpacity>
-        </View>
+    <CheckInPage header={<ScreenHeader variant="stack" title={title} onBack={onBack} />}>
+      <Card padding="lg" style={styles.gateCard}>
+        <Icon name={icon} role="feature" color={t.colors.textMuted} />
+        <Type role="section" accessibilityRole="header">{heading}</Type>
+        {children}
+      </Card>
+      <View style={styles.gateActions}>
+        <MainAction title={primary.title} onPress={primary.onPress} accessibilityLabel={primary.title} />
+        {quietAction ? (
+          <TextAction label={quietAction.title} onPress={quietAction.onPress} accessibilityLabel={quietAction.title} />
+        ) : null}
       </View>
-    </View>
+    </CheckInPage>
+  );
+}
+
+// Optional pre-check-in scan offer (integration-plan.md §5). Quiet, dismissible,
+// never blocking, no streaks, no guilt copy. "Not now" is remembered for the
+// check-in week (F-080), so it is not offered again that week.
+function ScanPromptCard({ onScan, onDismiss }) {
+  return (
+    <Card padding="md" style={styles.panel}>
+      <Type role="label">Add a progress scan first?</Type>
+      <Type role="sub" tone="muted" style={styles.panelBody}>
+        A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing.
+      </Type>
+      <View style={styles.panelActions}>
+        <TextAction label="Do a scan" onPress={onScan} accessibilityLabel="Do a scan" />
+        <TextAction label="Not now" onPress={onDismiss} accessibilityLabel="Not now" />
+      </View>
+    </Card>
+  );
+}
+
+// The daily weight reminder ask (F-068): said once, here, in context, after the
+// answers, instead of as an alert between the submit and the coaching decision.
+// Shown only when the safety gate passes (see the effect that decides it).
+function WeightReminderAsk({ onAccept, onDecline }) {
+  return (
+    <Card padding="md" style={styles.panel} testID="weight-reminder-ask">
+      <Type role="label">Daily weight reminders</Type>
+      <Type role="sub" tone="muted" style={styles.panelBody}>
+        Logging your weight each morning makes your coaching more accurate. A 7-day trend is much more reliable than a single reading. Would you like a daily reminder? It is optional and skipping it changes nothing.
+      </Type>
+      <View style={styles.panelActions}>
+        <TextAction label="Turn on reminders" onPress={onAccept} accessibilityLabel="Turn on daily weight reminders" />
+        <TextAction label="Not now" onPress={onDecline} accessibilityLabel="Not now, no weight reminders" />
+      </View>
+    </Card>
   );
 }
 
@@ -216,11 +272,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // start): no weekly check-in until coaching is set up. The card replaces it,
   // returned after the last hook (see "Setup gate" below).
   const coachingSetUp = useCoachingSetUp();
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, bodyWeightUnits, energyUnit, scoffScore } = useAppStore(useShallow(s => ({
@@ -246,7 +298,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
   useEffect(() => { maxStepRef.current = Math.max(maxStepRef.current, step); }, [step]);
   // COMP-008 Fast Check-In: when set, the user has chosen to expand the
   // condensed card into the full four-step wizard. Lets the fast path stay an
-  // offer, never a cage.
+  // offer, never a cage. Back from the wizard's first step clears it again
+  // (F-084), so going back returns to the quick card instead of leaving.
   const [forceFullWizard, setForceFullWizard] = useState(false);
 
   // Optional progress-scan evidence (integration-plan.md §5). Fail-closed:
@@ -262,9 +315,15 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const quiet = safety.suppressed;
   const withholdWeight = withholdsWeightFigures(safety);
   const [scanEvidencePacket, setScanEvidencePacket] = useState(null);
-  // "Not now" dismisses the prompt for this visit only; component state,
-  // nothing persisted, no streaks, no guilt copy.
-  const [scanPromptDismissed, setScanPromptDismissed] = useState(false);
+  // F-080: "Not now" is remembered for the check-in week it was said in (the
+  // week's start time, per person, on this device), so the offer is not shown
+  // again that week. Unread until the stored value arrives, so the offer never
+  // flashes on and then vanishes. No streaks, no guilt copy.
+  const [scanOfferDismissedWeek, setScanOfferDismissedWeek] = useState(null);
+  const [scanOfferRead, setScanOfferRead] = useState(false);
+  // F-068: the daily weight reminder ask, decided by the safety gate and by
+  // whether it was already answered (see the effect below). False until known.
+  const [weightReminderAsk, setWeightReminderAsk] = useState(false);
 
   // --- Gate state --------------------------------------------------------------
   // 'loading' | 'wrong_day' | 'day_late' | 'too_soon' | 'need_weights' | 'open' | 'load_error'
@@ -825,6 +884,45 @@ export default function WeeklyCheckInScreen({ navigation }) {
     return () => { cancelled = true; };
   }, [user?.id, photoScanSuppressed]);
 
+  // F-080: read which week's scan offer was dismissed. Best effort: a failed
+  // read leaves the offer showing (it is optional and harmless), never blocks.
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.id) return undefined;
+    AsyncStorage.getItem(scanOfferDismissedKey(user.id))
+      .then((v) => { if (!cancelled) setScanOfferDismissedWeek(v); })
+      .catch(() => {}) // best effort: a failed read just shows the optional offer
+      .then(() => { if (!cancelled) setScanOfferRead(true); });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  // F-068: whether the "Daily weight reminders" ask is shown on this screen.
+  // The same gate the alert used after the submit, now read when the open form
+  // is up: the phone's notification permission is still undetermined AND the
+  // shared safety composition allows it (not calm, no open eating-concern flag,
+  // no positive screening score, no failed read; src/lib/safetyState.js), AND it
+  // has not been answered before, so it is asked once. Any failed read means
+  // "do not ask" (fail closed). Re-run when the person's safety state changes.
+  useEffect(() => {
+    let cancelled = false;
+    if (gateState !== 'open' || !user?.id) {
+      setWeightReminderAsk(false);
+      return undefined;
+    }
+    (async () => {
+      let show = false;
+      try {
+        const alreadyAsked = await AsyncStorage.getItem(weightReminderAskedKey(user.id));
+        if (!alreadyAsked) {
+          const permStatus = await getNotificationPermissionStatus();
+          show = permStatus === 'undetermined' && await mayPromptWeightReminders(user?.id, { scoffScore });
+        }
+      } catch (_) { show = false; }
+      if (!cancelled) setWeightReminderAsk(show);
+    })();
+    return () => { cancelled = true; };
+  }, [gateState, user?.id, scoffScore, quiet, safety.known]);
+
   // Guidance, never a nag: the prompt shows only when there is NO recent
   // scan at all for this window. A recent attempt that landed baseline /
   // low-confidence / non-comparable already carries its own receipt and
@@ -833,7 +931,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // (packet is null while suppression is unresolved or active); waits for
   // the packet to resolve so the prompt cannot flash on then vanish once a
   // valid scan is discovered.
-  const showScanPrompt = !photoScanSuppressed && !scanPromptDismissed
+  const scanOfferDismissed = scanOfferDismissedWeek === String(weekStart.getTime());
+  const showScanPrompt = !photoScanSuppressed && scanOfferRead && !scanOfferDismissed
     && !!scanEvidencePacket
     && (scanEvidencePacket.status === 'no_scan_ever' || scanEvidencePacket.status === 'no_recent_scan');
 
@@ -857,12 +956,16 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const calsLowCoverage = hasNutritionTarget
     && (autoDerived.calsMeta?.daysLogged ?? 0) < MIN_INTAKE_DAYS;
   const calsAsk = calsLowCoverage && !withholdWeight;
-  const fastEligible =
+  // `quickCardReady`: the answers the screen arrived with qualify for the quick
+  // card. `fastEligible` also needs the person not to have opened the full form.
+  // Back from the full form's first step returns to the quick card exactly when
+  // it is ready (F-084), so Back never turns into a press that does nothing.
+  const quickCardReady =
     gateState === 'open' &&
-    !forceFullWizard &&
     fastPrefilled &&
     trainingPerformance != null &&
     (!hasNutritionTarget || calsAdherence != null || calsLowCoverage);
+  const fastEligible = quickCardReady && !forceFullWizard;
 
   // The fast card's required inputs: the two we never derive, plus the one
   // calorie tap when the diary is too thin to answer it (item 12).
@@ -1085,35 +1188,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
       // before the screen moves on. Unmounting mid-beat cancels onSettled
       // inside the Button, so the stashed continuation can never fire into
       // a screen the user already left.
-      const goCoach = () => navigation.navigate('CoachOutput', { weekStart: weekStart.getTime() });
-      const permStatus = await getNotificationPermissionStatus();
-      // LOC-787 (founder 2026-11-29, LOC-784): the daily weight reminder ask
-      // is not made in calm mode, under an open eating-concern flag, on a
-      // positive screening score, or when any of those reads fails. One
-      // fresh read through the shared composition (src/lib/safetyState.js);
-      // the check-in itself may have just raised a flag, so a render-time
-      // hook value is not trusted here. Withheld means straight to Coach.
-      const mayAskWeightReminders = permStatus === 'undetermined'
-        && await mayPromptWeightReminders(user?.id, { scoffScore });
-      submitContinuationRef.current = mayAskWeightReminders
-        ? () => {
-          appAlert(
-            'Daily weight reminders',
-            'Logging your weight each morning makes your coaching more accurate. A 7-day trend is much more reliable than a single reading. Enable a daily nudge?',
-            [
-              { text: 'Not now', style: 'cancel', onPress: goCoach },
-              {
-                text: 'Yes please',
-                onPress: async () => {
-                  await requestNotificationPermissions().catch(() => {});
-                  goCoach();
-                },
-              },
-            ],
-            { cancelable: false },
-          );
-        }
-        : goCoach;
+      // F-068: the daily weight reminder ask is no longer made here. It is asked
+      // once, on the form, before the submit (WeightReminderAsk), so the save goes
+      // straight on to the coaching decision.
+      submitContinuationRef.current = () => navigation.navigate('CoachOutput', { weekStart: weekStart.getTime() });
       setSubmitSuccess(true);
     } catch (e) {
       // Certification finding: the raw exception message used to be the
@@ -1133,7 +1211,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }, [
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
     calsAdherence, stepsAdherence, trainingPerformance, jointPain, notes, weekStart, navigation,
-    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, scoffScore,
+    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview,
   ]);
 
   // Growth telemetry: leaving the open form without submitting is an abandon.
@@ -1154,50 +1232,70 @@ export default function WeeklyCheckInScreen({ navigation }) {
     if (go) go();
   }, []);
 
-  // --- Step views -------------------------------------------------------------
+  // F-084: Back goes one level up inside the form, then out. Step 1 to 3 of the
+  // full form go to the step before; the full form's first step, reached from
+  // "Add more detail", returns to the quick card; the quick card (or a full form
+  // that never had the quick card) goes back out, as before. The header's Back
+  // and the Android hardware Back are the same function. Leaving the screen
+  // unsubmitted still ends in the unmount effect above, which sends the
+  // abandonment telemetry. During the submit beat Back is held (the same lock
+  // the header had), so the beat's continuation cannot fire into a left screen.
+  // Returns true when it handled the press itself.
+  const stepBack = () => {
+    if (busy || submitSuccess) return true;
+    if (gateState !== 'open') return false;
+    if (!fastEligible && step > 0) { setStep((s) => s - 1); return true; }
+    if (forceFullWizard && quickCardReady) { setForceFullWizard(false); return true; }
+    return false;
+  };
+  const stepBackRef = useRef(stepBack);
+  stepBackRef.current = stepBack;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => stepBackRef.current());
+    return () => sub.remove();
+  }, []);
+  const handleHeaderBack = () => { if (!stepBack()) navigation.goBack(); };
+
+  // F-080: "Not now" on the scan offer is remembered for this check-in week.
+  const dismissScanOffer = () => {
+    const wk = String(weekStart.getTime());
+    setScanOfferDismissedWeek(wk);
+    if (user?.id) {
+      // Best effort: if the write fails the offer simply returns next visit.
+      AsyncStorage.setItem(scanOfferDismissedKey(user.id), wk).catch(() => {});
+    }
+  };
+
+  // F-068: either answer to the weight reminder ask ends it for good.
+  const answerWeightReminderAsk = async (turnOn) => {
+    setWeightReminderAsk(false);
+    if (user?.id) {
+      // Best effort: if the write fails the ask may be made once more, which is harmless.
+      AsyncStorage.setItem(weightReminderAskedKey(user.id), '1').catch(() => {});
+    }
+    if (turnOn) {
+      try { await requestNotificationPermissions(); } catch (_) { /* the ask is over either way */ }
+    }
+  };
+
 
   function renderStep0() {
     return (
       <>
-        <Text style={[styles.stepHeading, live.stepHeading]}>How are you feeling?</Text>
-        <Text style={[styles.stepSubtitle, live.stepSubtitle]}>These answers help your coach understand your week, not just the numbers.</Text>
+        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>How are you feeling?</Type>
+        <Type role="sub" tone="muted" style={styles.stepSubtitle}>These answers help your coach understand your week, not just the numbers.</Type>
 
-        <View style={styles.section}>
-          <SectionLabel>Energy and motivation this week</SectionLabel>
-          <ChipRow
-            options={[
-              { value: 1, label: 'Low' },
-              { value: 2, label: 'Below normal' },
-              { value: 3, label: 'Normal' },
-              { value: 4, label: 'Good' },
-              { value: 5, label: 'High' },
-            ]}
-            selected={energyScore}
-            onSelect={setEnergyScore}
-          />
-        </View>
+        <Question label="Energy and motivation this week">
+          <Choices options={ENERGY_OPTIONS} value={energyScore} onChange={setEnergyScore} label="Energy and motivation this week" />
+        </Question>
 
-        <View style={styles.section}>
-          <SectionLabel hint="Work, life, family, anything outside the gym">Stress level this week</SectionLabel>
-          <ChipRow
-            options={[
-              { value: 1, label: 'Low' },
-              { value: 2, label: 'Mild' },
-              { value: 3, label: 'Moderate' },
-              { value: 4, label: 'High' },
-              { value: 5, label: 'Very high' },
-            ]}
-            selected={stressScore}
-            onSelect={setStressScore}
-          />
-        </View>
+        <Question label="Stress level this week" hint="Work, life, family, anything outside the gym">
+          <Choices options={STRESS_OPTIONS} value={stressScore} onChange={setStressScore} label="Stress level this week" />
+        </Question>
 
-        <View style={styles.section}>
-          <SectionLabel hint="Optional">Average sleep hours</SectionLabel>
+        <Question label="Average sleep hours" hint="Optional">
           <TextField
             containerStyle={styles.shortFieldContainer}
-            fieldStyle={styles.shortField}
-            inputStyle={[styles.shortFieldInput, live.shortFieldInput]}
             value={sleepHours}
             onChangeText={setSleepHours}
             accessibilityLabel="Average sleep hours"
@@ -1207,7 +1305,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             returnKeyType="done"
             maxLength={4}
           />
-        </View>
+        </Question>
       </>
     );
   }
@@ -1215,39 +1313,35 @@ export default function WeeklyCheckInScreen({ navigation }) {
   function renderStep1() {
     return (
       <>
-        <Text style={[styles.stepHeading, live.stepHeading]}>This week's data</Text>
+        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>This week's data</Type>
         {/* C5-P20-03 (D96): the consequence, in step 2's register (the model
             the audit names). This step described its mechanics only. */}
-        <Text style={[styles.stepSubtitle, live.stepSubtitle]}>We fill in what we can from what you have logged. Correct anything that does not match your week, because this is what the weekly decision is based on.</Text>
+        <Type role="sub" tone="muted" style={styles.stepSubtitle}>We fill in what we can from what you have logged. Correct anything that does not match your week, because this is what the weekly decision is based on.</Type>
 
         {/* Weight trend, read-only */}
         {!loading && (
-          <View style={styles.section}>
-            <SectionLabel
-              hint="Your weight averaged over 7 days, which evens out daily ups and downs. More reliable than a single reading."
-            >
-              Morning weight trend
-            </SectionLabel>
+          <Question
+            label="Morning weight trend"
+            hint="Your weight averaged over 7 days, which evens out daily ups and downs. More reliable than a single reading."
+          >
             {weighInsThisWeek > 0 ? (
-              <View style={[styles.weightSummaryRow, live.weightSummaryRow]}>
-                <Ionicons name="checkmark-circle" size={16} color={t.colors.success} />
-                <Text style={[styles.weightSummaryText, live.weightSummaryText]}>
-                  {/* C5-P22-02: distinct mornings, never raw rows - the label
-                      promises days and the engine credits one weigh-in per
-                      local day. */}
-                  {weighInsThisWeek} {weighInsThisWeek === 1 ? 'day' : 'days'} logged
-                  {trendKg && !withholdWeight ? `${DOT_JOIN}trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}
-                </Text>
+              <Card padding="md">
+                {/* C5-P22-02: distinct mornings, never raw rows - the label
+                    promises days and the engine credits one weigh-in per
+                    local day. */}
+                <Type role="body">
+                  {weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdWeight ? formatBodyWeightShort(trendKg, bwu) : null })}
+                </Type>
                 {!alreadyLoggedToday && (
-                  <Text style={[styles.weightSummaryMissed, live.weightSummaryMissed]}>Not yet today</Text>
+                  <Type role="detail" tone="muted" style={styles.hint}>Not yet today</Type>
                 )}
-              </View>
+              </Card>
             ) : (
-              <Text style={[styles.skipNote, live.skipNote]}>
+              <Type role="sub" tone="muted">
                 No morning weights logged this week. Log each morning from the Today tab. One reading per day makes the trend far more accurate.
-              </Text>
+              </Type>
             )}
-          </View>
+          </Question>
         )}
 
         {/* Progress scan evidence (integration-plan.md §5). Absent while
@@ -1256,23 +1350,22 @@ export default function WeeklyCheckInScreen({ navigation }) {
             A skipped/absent scan renders only the quiet, neutral line below;
             never negative, never a block on the check-in. */}
         {!loading && scanEvidencePacket && (
-          <View style={styles.section}>
-            <SectionLabel>Progress scan</SectionLabel>
+          <Question label="Progress scan">
             {(scanEvidencePacket.status === 'no_scan_ever' || scanEvidencePacket.status === 'no_recent_scan') ? (
-              <Text style={[styles.skipNote, live.skipNote]}>No photo set this period.</Text>
+              <Type role="sub" tone="muted">No photo set this period.</Type>
             ) : (
               <View accessible accessibilityLabel={scanEvidenceAccessibilityLabel(scanEvidencePacket)}>
-                <Text style={[styles.scanEvidenceHeadline, live.scanEvidenceHeadline]}>{scanEvidencePacket.receipt.headline}</Text>
+                <Type role="body">{scanEvidencePacket.receipt.headline}</Type>
                 {scanEvidencePacket.receipt.detail ? (
-                  <Text style={[styles.scanEvidenceDetail, live.scanEvidenceDetail]}>{scanEvidencePacket.receipt.detail}</Text>
+                  <Type role="sub" tone="muted" style={styles.hint}>{scanEvidencePacket.receipt.detail}</Type>
                 ) : null}
-                <Text style={[styles.scanEvidenceDetail, live.scanEvidenceDetail]}>{scanEvidencePacket.receipt.usedSentence}</Text>
+                <Type role="sub" tone="muted" style={styles.hint}>{scanEvidencePacket.receipt.usedSentence}</Type>
                 {scanEvidencePacket.status === 'valid' && (
-                  <Text style={[styles.scanEvidenceConfidence, live.scanEvidenceConfidence]}>{confidenceChipLabel(scanEvidencePacket.confidenceTier)}</Text>
+                  <Type role="detail" tone="muted" style={styles.hint}>{confidenceChipLabel(scanEvidencePacket.confidenceTier)}</Type>
                 )}
               </View>
             )}
-          </View>
+          </Question>
         )}
 
         {/* Cycle (GAP row 15). Only shown when the user opted in from
@@ -1280,30 +1373,28 @@ export default function WeeklyCheckInScreen({ navigation }) {
             with the weight question because that's what it qualifies:
             a flagged week tells the coach to hold weight-based changes. */}
         {showCycle && (
-          <View style={styles.section}>
-            <SectionLabel
-              hint="If your period could be moving the scale this week, flag it. Your coach then makes no weight-based changes, so a normal rise or dip is not mistaken for fat gain or loss."
-            >
-              Cycle
-            </SectionLabel>
-            <OptionRow
+          <Question
+            label="Cycle"
+            hint="If your period could be moving the scale this week, flag it. Your coach then makes no weight-based changes, so a normal rise or dip is not mistaken for fat gain or loss."
+          >
+            <Choices
               options={[
                 { value: 'yes', label: 'Affecting the scale' },
                 { value: 'no', label: 'Not this week' },
               ]}
-              selected={cycle}
-              onSelect={setCycle}
+              value={cycle}
+              onChange={setCycle}
+              label="Cycle"
             />
-          </View>
+          </Question>
         )}
 
         {/* Nutrition adherence */}
         {hasNutritionTarget ? (
-          <View style={styles.section}>
-            <SectionLabel>Calorie target: how did you get on?</SectionLabel>
+          <Question label="Calorie target: how did you get on?">
             {autoDerived.calsMeta ? (
               autoDerived.calsMeta.daysLogged > 0 ? (
-                <Text style={[styles.autoDerivedNote, live.autoDerivedNote]}>
+                <Type role="sub" tone="muted" style={styles.note}>
                   From your diary: {autoDerived.calsMeta.daysLogged} of 7 days logged,
                   averaging {formatEnergy(autoDerived.calsMeta.avgKcal, energyUnit)} {energyUnitLabel(energyUnit)} a day
                   {quiet ? null : (
@@ -1315,51 +1406,52 @@ export default function WeeklyCheckInScreen({ navigation }) {
                       })
                     </>
                   )}. Adjust below only if your logging was off, for example you tracked in another app.
-                </Text>
+                </Type>
               ) : (
-                <Text style={[styles.autoDerivedNote, live.autoDerivedNote]}>
+                <Type role="sub" tone="muted" style={styles.note}>
                   No food logged in your diary this week. If you tracked elsewhere, set it below.
-                </Text>
+                </Type>
               )
             ) : null}
             {unconfirmedPlannedDays.length > 0 ? (
-              <View style={[styles.plannedBackstop, live.plannedBackstop]}>
-                <Text style={[styles.plannedBackstopText, live.plannedBackstopText]}>
+              <Card padding="md" style={styles.note}>
+                <Type role="sub">
                   You had a meal plan on {unconfirmedPlannedDays.length} {unconfirmedPlannedDays.length === 1 ? 'day' : 'days'} this
                   week but did not confirm eating {unconfirmedPlannedDays.length === 1 ? 'it' : 'them'}, so {unconfirmedPlannedDays.length === 1 ? 'it is not' : 'they are not'} counted
                   above. If you stuck to your plan, confirm so it counts.
-                </Text>
+                </Type>
                 <Button
                   title={confirmingPlanned ? 'Confirming' : 'I ate as planned'}
+                  variant="secondary"
                   size="sm"
-                  style={styles.plannedBackstopBtn}
-                  textStyle={[styles.plannedBackstopBtnText, live.plannedBackstopBtnText]}
+                  fullWidth={false}
+                  style={styles.backstopAction}
                   onPress={handleConfirmPlannedWeek}
                   disabled={confirmingPlanned}
                   loading={confirmingPlanned}
                   accessibilityLabel="Confirm I ate as planned on those days"
                 />
-              </View>
+              </Card>
             ) : null}
-            <OptionRow
+            <Choices
               options={[
                 { value: 'yes', label: 'Hit it' },
                 { value: 'no', label: 'Off target' },
                 { value: 'untracked', label: 'Did not track' },
               ]}
-              selected={calsAdherence}
-              onSelect={setCalsAdherence}
+              value={calsAdherence}
+              onChange={setCalsAdherence}
+              label="Calorie target: how did you get on?"
             />
-          </View>
+          </Question>
         ) : (
-          <View style={styles.section}>
-            <SectionLabel>Calorie target</SectionLabel>
-            <TouchableOpacity onPress={() => navigation.navigate('NutritionTargets')} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="Set up nutrition targets">
-              <Text style={[styles.skipNoteTappable, live.skipNoteTappable]}>
+          <Question label="Calorie target">
+            <Card padding="md" onPress={() => navigation.navigate('NutritionTargets')} accessibilityLabel="Set up nutrition targets">
+              <Type role="sub">
                 Nutrition targets not set. Tap to set them up and turn on calorie coaching.
-              </Text>
-            </TouchableOpacity>
-          </View>
+              </Type>
+            </Card>
+          </Question>
         )}
       </>
     );
@@ -1368,27 +1460,15 @@ export default function WeeklyCheckInScreen({ navigation }) {
   function renderStep2() {
     return (
       <>
-        <Text style={[styles.stepHeading, live.stepHeading]}>Recovery and issues</Text>
-        <Text style={[styles.stepSubtitle, live.stepSubtitle]}>Helps your coach decide whether to keep your training the same, add to it or ease it back.</Text>
+        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>Recovery and issues</Type>
+        <Type role="sub" tone="muted" style={styles.stepSubtitle}>Helps your coach decide whether to keep your training the same, add to it or ease it back.</Type>
 
-        <View style={styles.section}>
-          <SectionLabel>Overall muscle soreness this week</SectionLabel>
-          <ChipRow
-            options={[
-              { value: 1, label: 'None' },
-              { value: 2, label: 'Mild' },
-              { value: 3, label: 'Moderate' },
-              { value: 4, label: 'High' },
-              { value: 5, label: 'Very high' },
-            ]}
-            selected={sorenessScore}
-            onSelect={setSorenessScore}
-          />
-        </View>
+        <Question label="Overall muscle soreness this week">
+          <Choices options={SORENESS_OPTIONS} value={sorenessScore} onChange={setSorenessScore} label="Overall muscle soreness this week" />
+        </Question>
 
         {sorenessScore !== null && sorenessScore >= 2 && (
-          <View style={styles.section}>
-            <SectionLabel hint="Tap any that feel sore or fatigued (optional)">Which muscles?</SectionLabel>
+          <Question label="Which muscles?" hint="Tap any that feel sore or fatigued (optional)">
             <View style={styles.muscleChipGrid}>
               {[
                 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps',
@@ -1411,66 +1491,63 @@ export default function WeeklyCheckInScreen({ navigation }) {
                 );
               })}
             </View>
-          </View>
+          </Question>
         )}
 
-        <View style={styles.section}>
-          {hasActiveEpisode ? (
-            <>
-              <SectionLabel
-                hint={episodeOverdue
-                  ? (episodeSubject
-                    ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries & limitations and everything comes back.`
-                    : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries & limitations.')
-                  : undefined}
-              >{episodeSubject
-                  ? `How did you get on training without ${episodeSubject}?`
-                  : 'How did you get on training around your temporary change?'}</SectionLabel>
-              <OptionRow
-                options={[
-                  { value: 'fine', label: 'Fine' },
-                  { value: 'in_the_way', label: 'It got in the way more than expected' },
-                  { value: 'not_relevant', label: 'Mostly didn\'t come up' },
-                ]}
-                selected={restrictionWeek}
-                onSelect={setRestrictionWeek}
-              />
-            </>
-          ) : (
-            <>
-              <SectionLabel hint="Joints and tendons, not normal muscle soreness">Any joint or tendon pain?</SectionLabel>
-              <OptionRow
-                options={[
-                  { value: 'no', label: 'No' },
-                  { value: 'yes', label: 'Yes' },
-                ]}
-                selected={jointPain}
-                onSelect={setJointPain}
-              />
-            </>
-          )}
-        </View>
-
-        {legsQuestionDue ? (
-          <View style={styles.section}>
-            <SectionLabel hint="If they do, your plan adds 1 set each to quads and hamstrings, once a block">Do your legs look flat in your shorts?</SectionLabel>
-            <OptionRow
+        {hasActiveEpisode ? (
+          <Question
+            label={episodeSubject
+              ? `How did you get on training without ${episodeSubject}?`
+              : 'How did you get on training around your temporary change?'}
+            hint={episodeOverdue
+              ? (episodeSubject
+                ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries & limitations and everything comes back.`
+                : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries & limitations.')
+              : undefined}
+          >
+            <Choices
+              options={[
+                { value: 'fine', label: 'Fine' },
+                { value: 'in_the_way', label: 'It got in the way more than expected' },
+                { value: 'not_relevant', label: 'Mostly didn\'t come up' },
+              ]}
+              value={restrictionWeek}
+              onChange={setRestrictionWeek}
+              label="How did you get on training this week?"
+            />
+          </Question>
+        ) : (
+          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness">
+            <Choices
               options={[
                 { value: 'no', label: 'No' },
                 { value: 'yes', label: 'Yes' },
               ]}
-              selected={legsFlat}
-              onSelect={setLegsFlat}
+              value={jointPain}
+              onChange={setJointPain}
+              label="Any joint or tendon pain?"
             />
-          </View>
+          </Question>
+        )}
+
+        {legsQuestionDue ? (
+          <Question label="Do your legs look flat in your shorts?" hint="If they do, your plan adds 1 set each to quads and hamstrings, once a block">
+            <Choices
+              options={[
+                { value: 'no', label: 'No' },
+                { value: 'yes', label: 'Yes' },
+              ]}
+              value={legsFlat}
+              onChange={setLegsFlat}
+              label="Do your legs look flat in your shorts?"
+            />
+          </Question>
         ) : null}
 
-        <View style={styles.section}>
-          <SectionLabel hint="Illness, travel, big life stress, anything unusual (optional)">Anything else to flag?</SectionLabel>
+        <Question label="Anything else to flag?" hint="Illness, travel, big life stress, anything unusual (optional)">
           <TextField
             containerStyle={styles.notesFieldContainer}
             fieldStyle={styles.notesField}
-            inputStyle={styles.notesFieldInput}
             value={notes}
             onChangeText={setNotes}
             multiline
@@ -1481,75 +1558,57 @@ export default function WeeklyCheckInScreen({ navigation }) {
             textAlignVertical="top"
             returnKeyType="default"
           />
-          <Text style={[styles.charCount, live.charCount]}>{notes.length}/280</Text>
-        </View>
+          <Type role="detailSmall" tone="muted" style={styles.charCount}>{notes.length}/280</Type>
+        </Question>
       </>
     );
   }
 
   function renderStep3() {
+    const m = autoDerived.trainingMeta;
+    const sessionsNote = m ? (trainingSummarySentence({ completed: m.completed, planned: m.planned, performance: autoDerived.trainingPerformance }) ?? '') : '';
     return (
       <>
-        <Text style={[styles.stepHeading, live.stepHeading]}>Training performance</Text>
-        <Text style={[styles.stepSubtitle, live.stepSubtitle]}>
+        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>Training performance</Type>
+        <Type role="sub" tone="muted" style={styles.stepSubtitle}>
           {/* C5-P20-03 (D96): both variants now name the consequence. */}
           {autoDerived.trainingPerformance
             ? 'Pre-filled from your logged sessions. Tap a different option if it feels wrong. This tells your coach whether the current amount of training suits you.'
             : 'How did your sessions go compared to what you expected? This tells your coach whether the current amount of training suits you.'}
-        </Text>
+        </Type>
 
-        <View style={styles.section}>
-          <SectionLabel>This week's training felt like</SectionLabel>
-          {autoDerived.trainingMeta && autoDerived.trainingMeta.completed > 0 ? (
-            <Text style={[styles.autoDerivedNote, live.autoDerivedNote]}>
-              From your logged sessions: {autoDerived.trainingMeta.completed} session{autoDerived.trainingMeta.completed === 1 ? '' : 's'} this
-              week, {autoDerived.trainingMeta.prs} PR{autoDerived.trainingMeta.prs === 1 ? '' : 's'}
-              {autoDerived.trainingMeta.volDeltaPct != null
-                ? `, training volume ${
-                    autoDerived.trainingMeta.volDeltaPct >= 0.05 ? `up ${Math.round(autoDerived.trainingMeta.volDeltaPct * 100)}%`
-                    : autoDerived.trainingMeta.volDeltaPct <= -0.10 ? `down ${Math.abs(Math.round(autoDerived.trainingMeta.volDeltaPct * 100))}%`
+        <Question label="This week's training felt like">
+          {m && m.completed > 0 ? (
+            <Type role="sub" tone="muted" style={styles.note}>
+              {/* F-078: the count names what it is a share of, as the quick card does. */}
+              From your logged sessions: {sessionsNote.charAt(0).toLowerCase() + sessionsNote.slice(1)}
+              {' '}{m.prs} PR{m.prs === 1 ? '' : 's'} this week
+              {m.volDeltaPct != null
+                ? `, with training volume ${
+                    m.volDeltaPct >= 0.05 ? `up ${Math.round(m.volDeltaPct * 100)}%`
+                    : m.volDeltaPct <= -0.10 ? `down ${Math.abs(Math.round(m.volDeltaPct * 100))}%`
                     : 'about level'
                   } on last week`
-                : ''}
-              {autoDerived.trainingPerformance ? `, ${PERF_VERDICT_TEXT[autoDerived.trainingPerformance]}` : ''}.
-              Tap an option to change it.
-            </Text>
+                : ''}.
+              {' '}Tap an option to change it.
+            </Type>
           ) : (
-            <Text style={[styles.autoDerivedNote, live.autoDerivedNote]}>
+            <Type role="sub" tone="muted" style={styles.note}>
               No sessions logged in the app this week. Pick how training went below.
-            </Text>
+            </Type>
           )}
-          <View style={styles.perfGrid}>
-            {[
-              { value: 'exceeded', label: 'Beat my targets', icon: 'trending-up' },
-              { value: 'hit', label: 'Hit targets as planned', icon: 'checkmark-circle-outline' },
-              { value: 'struggled', label: 'Struggled to hit targets', icon: 'remove-circle-outline' },
-              { value: 'dropped', label: 'Performance dropped', icon: 'trending-down' },
-            ].map(opt => {
-              const isSelected = trainingPerformance === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.perfCard, isSelected && styles.perfCardSelected, live.perfCard, isSelected && live.perfCardSelected]}
-                  onPress={() => setTrainingPerformance(isSelected ? null : opt.value)}
-                  activeOpacity={0.75}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={opt.label}
-                >
-                  <Ionicons
-                    name={opt.icon}
-                    size={22}
-                    color={isSelected ? t.colors.primary : t.colors.textSecondary}
-                  />
-                  <Text style={[styles.perfCardText, isSelected && styles.perfCardTextSelected, live.perfCardText, isSelected && live.perfCardTextSelected]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+          <Choices
+            options={[
+              { value: 'exceeded', label: 'Beat my targets' },
+              { value: 'hit', label: 'Hit targets as planned' },
+              { value: 'struggled', label: 'Struggled to hit targets' },
+              { value: 'dropped', label: 'Performance dropped' },
+            ]}
+            value={trainingPerformance}
+            onChange={setTrainingPerformance}
+            label="This week's training felt like"
+          />
+        </Question>
       </>
     );
   }
@@ -1563,18 +1622,18 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // recovery questions.
   function renderFastCheckIn() {
     const CALS_TEXT = { yes: 'Hit your target', no: 'Off your target', untracked: 'Did not track' };
+    const meta = autoDerived.trainingMeta;
     const summaryRows = [
       {
         key: 'training',
-        icon: 'barbell-outline',
         label: 'Training',
-        value: trainingPerformance ? PERF_VERDICT_TEXT[trainingPerformance] : null,
+        // F-080: one plain sentence from the same counts the verdict rests on.
+        value: trainingSummarySentence({ completed: meta?.completed, planned: meta?.planned, performance: trainingPerformance }),
         // Item 12: a tick only for a good outcome.
         good: !quiet && (trainingPerformance === 'hit' || trainingPerformance === 'exceeded'),
       },
       hasNutritionTarget && {
         key: 'cals',
-        icon: 'restaurant-outline',
         label: 'Nutrition',
         // Quiet: the verdict word ("Off your target") goes and, with no value,
         // the row is left out below. Nothing is said in its place.
@@ -1587,16 +1646,16 @@ export default function WeeklyCheckInScreen({ navigation }) {
       },
       {
         key: 'weight',
-        icon: 'scale-outline',
         label: 'Weight',
-        value: `${weighInsThisWeek} ${weighInsThisWeek === 1 ? 'day' : 'days'} logged${trendKg && !withholdWeight ? `${DOT_JOIN}trend ${formatBodyWeightShort(trendKg, bwu)}` : ''}`,
+        // F-080: one line, days logged and the trend once each; the trend is
+        // dropped when withholdWeight holds, exactly as before.
+        value: weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdWeight ? formatBodyWeightShort(trendKg, bwu) : null }),
       },
       // Progress scan context row (integration-plan.md §5): read-only,
       // shown only when a valid packet exists for this window; absent
       // otherwise (no nagging, no negative copy in the fast path).
       scanEvidencePacket?.status === 'valid' && {
         key: 'scan',
-        icon: 'body-outline',
         label: 'Progress scan',
         value: confidenceChipLabel(scanEvidencePacket.confidenceTier),
       },
@@ -1604,107 +1663,70 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
     return (
       <>
-        <Text style={[styles.stepHeading, live.stepHeading]}>Quick check-in</Text>
-        <Text style={[styles.stepSubtitle, live.stepSubtitle]}>
+        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>Quick check-in</Type>
+        <Type role="sub" tone="muted" style={styles.stepSubtitle}>
           Volyume has filled in your week from what you have logged. Confirm energy and recovery, then submit.
-        </Text>
+        </Type>
 
-        <View style={[styles.fastSummaryCard, live.fastSummaryCard]}>
+        <Card padding="md" style={styles.summary}>
           {summaryRows.map(row => (
-            <View key={row.key} style={styles.fastSummaryRow}>
-              <Ionicons name={row.icon} size={16} color={t.colors.textSecondary} style={styles.fastSummaryIcon} />
-              <Text style={[styles.fastSummaryLabel, live.fastSummaryLabel]} numberOfLines={1}>{row.label}</Text>
-              <Text style={[styles.fastSummaryValue, live.fastSummaryValue]} numberOfLines={1}>{row.value}</Text>
-              {/* Item 12: tick = good outcome; a quiet dot = filled in from logs. */}
-              {row.good
-                ? <Ionicons name="checkmark-circle" size={16} color={t.colors.success} />
-                : <Ionicons name="ellipse" size={8} color={t.colors.textMuted} style={{ width: 16, textAlign: 'center' }} />}
+            <View key={row.key} style={styles.summaryRow}>
+              <View style={styles.summaryBody}>
+                <LabelValueRow label={row.label} value={row.value} />
+              </View>
+              {/* Item 12: a tick means a good outcome, and only that. */}
+              {row.good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
             </View>
           ))}
-          {/* Wave A B6: the fastest path was the least transparent, one
-              muted provenance line so the confirm-not-recall promise is
-              visibly grounded in the user's own logs. */}
-          <Text style={[styles.fastSummaryProvenance, live.fastSummaryProvenance]}>
-            {[
-              autoDerived.trainingMeta
-                ? `From your logged sessions: ${autoDerived.trainingMeta.completed} of ${autoDerived.trainingMeta.planned}`
-                : null,
-              autoDerived.calsMeta
-                ? `from your diary: ${autoDerived.calsMeta.daysLogged} of 7 days logged`
-                : null,
-            ].filter(Boolean).join(', ') || 'Filled in from what you have logged this week.'}
-          </Text>
-        </View>
+          {/* Wave A B6, F-078: the fastest path was the least transparent. One
+              plain sentence says what the figures above cover. */}
+          <Type role="detailSmall" tone="muted" style={styles.provenance}>
+            {coverageSentence({
+              completed: autoDerived.trainingMeta?.completed,
+              planned: autoDerived.trainingMeta?.planned,
+              diaryDays: autoDerived.calsMeta?.daysLogged,
+            })}
+          </Type>
+        </Card>
 
-        <View style={styles.section}>
-          <SectionLabel>Energy and motivation this week</SectionLabel>
-          <ChipRow
-            options={[
-              { value: 1, label: 'Low' },
-              { value: 2, label: 'Below normal' },
-              { value: 3, label: 'Normal' },
-              { value: 4, label: 'Good' },
-              { value: 5, label: 'High' },
-            ]}
-            selected={energyScore}
-            onSelect={setEnergyScore}
-          />
-        </View>
+        <Question label="Energy and motivation this week">
+          <Choices options={ENERGY_OPTIONS} value={energyScore} onChange={setEnergyScore} label="Energy and motivation this week" />
+        </Question>
 
-        <View style={styles.section}>
-          <SectionLabel>Overall muscle soreness this week</SectionLabel>
-          <ChipRow
-            options={[
-              { value: 1, label: 'None' },
-              { value: 2, label: 'Mild' },
-              { value: 3, label: 'Moderate' },
-              { value: 4, label: 'High' },
-              { value: 5, label: 'Very high' },
-            ]}
-            selected={sorenessScore}
-            onSelect={setSorenessScore}
-          />
-        </View>
+        <Question label="Overall muscle soreness this week">
+          <Choices options={SORENESS_OPTIONS} value={sorenessScore} onChange={setSorenessScore} label="Overall muscle soreness this week" />
+        </Question>
 
         {/* C5-P20-01 (D96): the fast path's own contract is that it condenses
             fields that are ALREADY confidently auto-derived. The cycle answer
             is not derived at all and cannot be, so it is asked here too rather
             than being dropped. Same single row, same wording as the wizard. */}
         {calsAsk && (
-          <View style={styles.section}>
-            <SectionLabel
-              hint={`Your diary has ${autoDerived.calsMeta?.daysLogged ?? 0} of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.`}
-            >
-              Did you mostly eat to your target this week?
-            </SectionLabel>
-            <ChipRow
-              options={[
-                { value: 'yes', label: 'Yes' },
-                { value: 'no', label: 'No' },
-                { value: 'untracked', label: "Didn't track" },
-              ]}
-              selected={calsAdherence}
-              onSelect={setCalsAdherence}
+          <Question label="Did you mostly eat to your target this week?" hint={THIN_DIARY_EAT_HINT}>
+            <Choices
+              options={EAT_OPTIONS}
+              value={calsAdherence}
+              onChange={setCalsAdherence}
+              label="Did you mostly eat to your target this week?"
             />
-          </View>
+          </Question>
         )}
 
         {showCycle && (
-          <View style={styles.section}>
-            <SectionLabel
-              hint="If your period could be moving the scale this week, flag it. Your coach then makes no weight-based changes, so a normal rise or dip is not mistaken for fat gain or loss."
-            >
-              Cycle
-            </SectionLabel>
-            <OptionRow
+          <Question
+            label="Cycle"
+            hint="If your period could be moving the scale this week, flag it. Your coach then makes no weight-based changes, so a normal rise or dip is not mistaken for fat gain or loss."
+          >
+            <Choices
               options={[
                 { value: 'yes', label: 'Affecting the scale' },
                 { value: 'no', label: 'Not this week' },
               ]}
-              selected={cycle}
-              onSelect={setCycle}
+              value={cycle}
+              onChange={setCycle}
+              label="Cycle"
             />
-          </View>
+          </Question>
         )}
       </>
     );
@@ -1713,67 +1735,42 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // --- Setup gate (founder brief 2026-10-19) ---------------------------------
   if (!coachingSetUp) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingHorizontal: t.screenPadding }}>
-          <CoachingSetupCard surface="checkin" onPress={() => navigation.navigate('CoachingSetup')} />
-        </ScrollView>
-      </SafeAreaView>
+      <CheckInPage>
+        <CoachingSetupCard surface="checkin" onPress={() => navigation.navigate('CoachingSetup')} />
+      </CheckInPage>
     );
   }
 
   // --- Gate screens ----------------------------------------------------------
+  const checkinDayLabel = 'Weekly check-in';
+  const leave = () => navigation.goBack();
+
   if (loading || gateState === 'loading') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingHorizontal: t.screenPadding }}>
-          <SkeletonCard height={72} />
-          <SkeletonCard height={160} />
-          <SkeletonCard height={120} />
-        </ScrollView>
-      </SafeAreaView>
+      <CheckInPage>
+        <SkeletonPage />
+      </CheckInPage>
     );
   }
 
   if (gateState === 'wrong_day') {
     const dayName = DAYS_FULL[checkinDayNum];
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34 (comprehension-trust-audit-2026-08-06): the shared BackHeader
-            replaces the hand-rolled back-chevron header this gate used to
-            draw locally (styling.md "Header trio" - no fourth hand-rolled
-            shape). onBack is explicit so this keeps calling the SAME
-            navigation prop the old handler used, not whatever BackHeader's
-            own useNavigation() resolves. Empty card style below mirrors the
-            BodyMetrics empty state for visual consistency. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={[styles.gateScroll, live.gateScroll]}>
-          <View style={[styles.gateCard, live.gateCard]}>
-            <Ionicons name="calendar-outline" size={40} color={t.colors.surface3} />
-            <Text style={[styles.gateTitle, live.gateTitle]}>Come back on {dayName}</Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              Your check-in day is {dayName}. Coaching runs on a weekly rhythm tied to that day, so the numbers compare like for like each time.
-            </Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              You can change the day in your coaching reminder settings. In the meantime, log your weight each morning from the Today tab. Every reading makes the trend more accurate.
-            </Text>
-          </View>
-          <Button
-            title="Change check-in day"
-            variant="outline"
-            size="sm"
-            fullWidth={false}
-            onPress={() => navigation.navigate('CoachingReminders')}
-            accessibilityLabel="Change check-in day"
-            style={styles.gateDefer}
-          />
-          <Button
-            title="Got it"
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Got it"
-            style={styles.gateCta}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="calendar"
+        heading={`Come back on ${dayName}`}
+        primary={{ title: 'Got it', onPress: leave }}
+        quiet={{ title: 'Change check-in day', onPress: () => navigation.navigate('CoachingReminders') }}
+      >
+        <Type role="body" tone="muted">
+          Your check-in day is {dayName}. Coaching runs on a weekly rhythm tied to that day, so the numbers compare like for like each time.
+        </Type>
+        <Type role="body" tone="muted">
+          You can change the day in your coaching reminder settings. In the meantime, log your weight each morning from the Today tab. Every reading makes the trend more accurate.
+        </Type>
+      </GateView>
     );
   }
 
@@ -1783,74 +1780,41 @@ export default function WeeklyCheckInScreen({ navigation }) {
   if (gateState === 'already_done') {
     const dayName = DAYS_FULL[checkinDayNum];
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34 (comprehension-trust-audit-2026-08-06): the shared BackHeader
-            replaces the hand-rolled back-chevron header this gate used to
-            draw locally (styling.md "Header trio" - no fourth hand-rolled
-            shape). onBack is explicit so this keeps calling the SAME
-            navigation prop the old handler used, not whatever BackHeader's
-            own useNavigation() resolves. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={[styles.gateScroll, live.gateScroll]}>
-          <View style={[styles.gateCard, live.gateCard]}>
-            <Ionicons name="checkmark-circle-outline" size={40} color={t.colors.success} />
-            <Text style={[styles.gateTitle, live.gateTitle]}>You&apos;re all caught up</Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              Your {dayName} check-in went in and your coach has reviewed the week. There&apos;s nothing you need to do here.
-            </Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              Your next check-in is on {dayName} as normal.
-            </Text>
-          </View>
-          <Button
-            title="View your coach review"
-            onPress={() => navigation.navigate('CoachOutput', { weekStart: localWeekStartMs(weekAnchorMs) })}
-            accessibilityLabel="View your coach review"
-            style={styles.gateCta}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="check"
+        heading="You're all caught up"
+        primary={{ title: 'View your coach review', onPress: () => navigation.navigate('CoachOutput', { weekStart: localWeekStartMs(weekAnchorMs) }) }}
+      >
+        <Type role="body" tone="muted">
+          Your {dayName} check-in went in and your coach has reviewed the week. There&apos;s nothing you need to do here.
+        </Type>
+        <Type role="body" tone="muted">
+          Your next check-in is on {dayName} as normal.
+        </Type>
+      </GateView>
     );
   }
 
   if (gateState === 'day_late') {
     const dayName = DAYS_FULL[checkinDayNum];
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34 (comprehension-trust-audit-2026-08-06): the shared BackHeader
-            replaces the hand-rolled back-chevron header this gate used to
-            draw locally (styling.md "Header trio" - no fourth hand-rolled
-            shape). onBack is explicit so this keeps calling the SAME
-            navigation prop the old handler used, not whatever BackHeader's
-            own useNavigation() resolves. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={[styles.gateScroll, live.gateScroll]}>
-          <View style={[styles.gateCard, live.gateCard]}>
-            <Ionicons name="calendar-outline" size={40} color={t.colors.surface3} />
-            <Text style={[styles.gateTitle, live.gateTitle]}>Your check-in day was {dayName}</Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              You&apos;re one day late, so the week you missed can still be reviewed. If travel or illness pushed you off your day, check in now rather than lose the week.
-            </Text>
-            <Text style={[styles.gateBody, live.gateBody]}>
-              A day&apos;s delay makes this check-in slightly less accurate than checking in on {dayName}. Your next check-in is back on {dayName} as normal.
-            </Text>
-          </View>
-          <Button
-            title="Check in anyway"
-            onPress={() => setGateState('open')}
-            accessibilityLabel="Check in anyway"
-            style={styles.gateCta}
-          />
-          <Button
-            title={`Wait for ${dayName}`}
-            variant="outline"
-            size="sm"
-            fullWidth={false}
-            onPress={() => navigation.goBack()}
-            style={styles.gateDefer}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="calendar"
+        heading={`Your check-in day was ${dayName}`}
+        primary={{ title: 'Check in anyway', onPress: () => setGateState('open') }}
+        quiet={{ title: `Wait for ${dayName}`, onPress: leave }}
+      >
+        <Type role="body" tone="muted">
+          You&apos;re one day late, so the week you missed can still be reviewed. If travel or illness pushed you off your day, check in now rather than lose the week.
+        </Type>
+        <Type role="body" tone="muted">
+          A day&apos;s delay makes this check-in slightly less accurate than checking in on {dayName}. Your next check-in is back on {dayName} as normal.
+        </Type>
+      </GateView>
     );
   }
 
@@ -1860,44 +1824,34 @@ export default function WeeklyCheckInScreen({ navigation }) {
       ? firstCheckinLabel
       : `your next ${scheduledDayName}`;
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34: same BackHeader swap as the header above - these gates never
-            showed a title, so this keeps the same "Weekly check-in" title
-            the other gate states now carry, per the audit ruling. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={styles.gateCenterScroll}>
-          <View style={[styles.gateIconWrap, live.gateIconWrap]}>
-            <Ionicons name="time-outline" size={32} color={t.colors.primary} />
-          </View>
-          <Text style={[styles.gateTitle, live.gateTitle]}>First check-in needs more data</Text>
-          {hasStartedBaseline ? (
-            <Text style={[styles.gateBody, live.gateBody]}>
-              Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in. Right now there {daysToWait === 1 ? 'is 1 day' : `are ${daysToWait} days`} to go.
-              {'\n\n'}
-              Volyume waits for your next {scheduledDayName} after that, so each check-in compares like for like. Keep logging your morning weight each day, and food if you use the food diary. Your first check-in opens on {safeFirstCheckinLabel}.
-              {'\n\n'}
-              {/* PM-07 (D96): "the first review sets your baseline" was true,
-                  honest and said only AFTER the first check-in, inside the
-                  hold receipt. Said here too, before the work. */}
-              That first review sets your starting point, so your coach may keep your targets the same rather than change them.
-            </Text>
-          ) : (
-            <Text style={[styles.gateBody, live.gateBody]}>
-              Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in.
-              {'\n\n'}
-              Log your first morning weight from the Today tab to get started. Once there are enough days of data, your first check-in opens on your scheduled day: {scheduledDayName}.
-              {'\n\n'}
-              That first review sets your starting point, so your coach may keep your targets the same rather than change them.
-            </Text>
-          )}
-          <Button
-            title="Got it"
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Got it"
-            style={styles.gateCta}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="time-outline"
+        heading="First check-in needs more data"
+        primary={{ title: 'Got it', onPress: leave }}
+      >
+        {hasStartedBaseline ? (
+          <Type role="body" tone="muted">
+            Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in. Right now there {daysToWait === 1 ? 'is 1 day' : `are ${daysToWait} days`} to go.
+            {'\n\n'}
+            Volyume waits for your next {scheduledDayName} after that, so each check-in compares like for like. Keep logging your morning weight each day, and food if you use the food diary. Your first check-in opens on {safeFirstCheckinLabel}.
+            {'\n\n'}
+            {/* PM-07 (D96): "the first review sets your baseline" was true,
+                honest and said only AFTER the first check-in, inside the
+                hold receipt. Said here too, before the work. */}
+            That first review sets your starting point, so your coach may keep your targets the same rather than change them.
+          </Type>
+        ) : (
+          <Type role="body" tone="muted">
+            Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in.
+            {'\n\n'}
+            Log your first morning weight from the Today tab to get started. Once there are enough days of data, your first check-in opens on your scheduled day: {scheduledDayName}.
+            {'\n\n'}
+            That first review sets your starting point, so your coach may keep your targets the same rather than change them.
+          </Type>
+        )}
+      </GateView>
     );
   }
 
@@ -1905,638 +1859,209 @@ export default function WeeklyCheckInScreen({ navigation }) {
     const dayName = DAYS_FULL[checkinDayNum];
     const remaining = MIN_WEIGH_INS - weighInsThisWeek;
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34: same BackHeader swap as the header above - these gates never
-            showed a title, so this keeps the same "Weekly check-in" title
-            the other gate states now carry, per the audit ruling. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={styles.gateCenterScroll}>
-          <View style={[styles.gateIconWrap, live.gateIconWrap]}>
-            <Ionicons name="scale-outline" size={32} color={t.colors.warning} />
-          </View>
-          <Text style={[styles.gateTitle, live.gateTitle]}>A few more weight readings needed</Text>
-          <Text style={[styles.gateBody, live.gateBody]}>
-            You have logged {weighInsThisWeek} {weighInsThisWeek === 1 ? 'morning' : 'mornings'} in the last 7 days. Your coach needs at least {MIN_WEIGH_INS} to calculate a reliable trend.
-            {'\n\n'}
-            Body weight shifts naturally each day due to fluid, food, and hormones. Logging every other day gives enough readings to smooth out those daily ups and downs and see what is actually changing. With fewer readings, the coaching adjustments will not be as accurate.
-            {'\n\n'}
-            Log {remaining} more {remaining === 1 ? 'morning' : 'mornings'} from the Today tab and come back on {dayName}.
-          </Text>
-          {/* OB-8: the label promises an action, so perform it. Deep-link to
-              the Today tab's weight cell (TodayStrip) and pop its input open.
-              This screen lives in ProfileStack, so a bare navigate('Home')
-              would be silently dropped in production (the F4 bug class);
-              route via the parent tab navigator. The fresh param value means
-              a repeat visit re-opens the input. */}
-          <Button
-            title="Log my weight first"
-            onPress={() => navigateCrossTab(navigation, 'HomeTab', 'Home', { openWeightLog: Date.now() })}
-            accessibilityLabel="Log my weight first"
-            style={styles.gateCta}
-          />
-          <Button
-            title="Check in anyway"
-            variant="outline"
-            size="sm"
-            fullWidth={false}
-            onPress={() => setGateState('open')}
-            accessibilityLabel="Check in anyway"
-            style={styles.gateDefer}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="weight"
+        heading="A few more weight readings needed"
+        // OB-8: the label promises an action, so perform it. Deep-link to
+        // the Today tab's weight cell (TodayStrip) and pop its input open.
+        // This screen lives in ProfileStack, so a bare navigate('Home')
+        // would be silently dropped in production (the F4 bug class);
+        // route via the parent tab navigator. The fresh param value means
+        // a repeat visit re-opens the input.
+        primary={{ title: 'Log my weight first', onPress: () => navigateCrossTab(navigation, 'HomeTab', 'Home', { openWeightLog: Date.now() }) }}
+        quiet={{ title: 'Check in anyway', onPress: () => setGateState('open') }}
+      >
+        <Type role="body" tone="muted">
+          You have logged {weighInsThisWeek} {weighInsThisWeek === 1 ? 'morning' : 'mornings'} in the last 7 days. Your coach needs at least {MIN_WEIGH_INS} to calculate a reliable trend.
+          {'\n\n'}
+          Body weight shifts naturally each day due to fluid, food, and hormones. Logging every other day gives enough readings to smooth out those daily ups and downs and see what is actually changing. With fewer readings, the coaching adjustments will not be as accurate.
+          {'\n\n'}
+          Log {remaining} more {remaining === 1 ? 'morning' : 'mornings'} from the Today tab and come back on {dayName}.
+        </Type>
+      </GateView>
     );
   }
 
   if (gateState === 'load_error') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        {/* O34: same BackHeader swap as the header above - these gates never
-            showed a title, so this keeps the same "Weekly check-in" title
-            the other gate states now carry, per the audit ruling. */}
-        <BackHeader title="Weekly check-in" onBack={() => navigation.goBack()} />
-        <ScrollView contentContainerStyle={styles.gateCenterScroll}>
-          <View style={[styles.gateIconWrap, live.gateIconWrap]}>
-            <Ionicons name="cloud-offline-outline" size={32} color={t.colors.warning} />
-          </View>
-          <Text style={[styles.gateTitle, live.gateTitle]}>Could not load your week</Text>
-          <Text style={[styles.gateBody, live.gateBody]}>
-            We could not load this week's data, so the check-in is paused to keep the coaching accurate.
-          </Text>
-          <Button
-            title="Try again"
-            onPress={() => { setLoading(true); setGateState('loading'); setReloadKey(k => k + 1); }}
-            accessibilityLabel="Try again"
-            style={styles.gateCta}
-          />
-        </ScrollView>
-      </SafeAreaView>
+      <GateView
+        title={checkinDayLabel}
+        onBack={leave}
+        icon="cloud-offline-outline"
+        heading="Could not load your week"
+        primary={{ title: 'Try again', onPress: () => { setLoading(true); setGateState('loading'); setReloadKey(k => k + 1); } }}
+      >
+        <Type role="body" tone="muted">
+          We could not load this week's data, so the check-in is paused to keep the coaching accurate.
+        </Type>
+      </GateView>
     );
   }
 
   // --- Main check-in screen --------------------------------------------------
 
-  // COPY-002: plain visible header. The Precision Coaching branding stays in
-  // the supporting copy (gate and intro text), it does not need to lead here.
-  const checkinDayLabel = 'Weekly check-in';
+  // The main action: the last step (or the quick card) submits, every step before
+  // it goes on. When it cannot be pressed yet, its reason sits directly under it
+  // (F-077); "Add more detail" is a quiet text action below, never a second button.
+  const submitTitle = hasPriorReview === false ? 'See my first review' : "See this week's coaching";
+  const isSubmitStep = fastEligible || step === TOTAL_STEPS - 1;
+  const canProceed = fastEligible ? fastCanSubmit : stepCanAdvance(step);
+  let ctaReason;
+  if (fastEligible) {
+    ctaReason = calsAsk && calsAdherence == null && energyScore !== null && sorenessScore !== null
+      ? 'Answer the question about your eating to continue.'
+      : 'Rate your energy and soreness to continue.';
+  } else if (step === 0) ctaReason = 'Rate your energy to continue.';
+  else if (step === 2) ctaReason = 'Rate your soreness to continue.';
+  else ctaReason = 'Pick how training felt to continue.';
+  const showReminderAsk = weightReminderAsk && !quiet && isSubmitStep;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      {/* Header. O34 (comprehension-trust-audit-2026-08-06) reviewed this
-          site too: NOT migrated to BackHeader, a justified wizard exception
-          (styling.md "Header trio") rather than an oversight. BackHeader
-          only takes a plain title, no room for the StepBar/"Quick check-in"
-          tag under it, and its back action has no disabled/busy slot -
-          this one locks navigation mid-submit-beat (busy || submitSuccess,
-          see M4 comment below) and steps back through the wizard before
-          it ever calls navigation.goBack(). The six gate screens above
-          carried none of that and are the real drift this finding fixes. */}
-      <View style={[styles.headerBar, live.headerBar]}>
-        <TouchableOpacity
-          onPress={() => (!fastEligible && step > 0) ? setStep(s => s - 1) : navigation.goBack()}
-          style={styles.backBtn}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel={(!fastEligible && step > 0) ? 'Previous step' : 'Back'}
-          // M4 review: leaving the step mid-submit-beat unmounts the submit
-          // Button and strands its success marker, so the stashed post-save
-          // continuation would later fire without a tap. Lock navigation for
-          // the brief beat (busy = saving, submitSuccess = checkmark showing).
-          disabled={busy || submitSuccess}
-          accessibilityState={{ disabled: busy || submitSuccess }}
-        >
-          <Ionicons name="chevron-back" size={24} color={t.colors.textPrimary} />
-        </TouchableOpacity>
-        <View
-          style={styles.headerCenter}
-          accessible
-          accessibilityLabel={fastEligible ? `${checkinDayLabel}, quick check-in` : `${checkinDayLabel}, step ${step + 1} of ${TOTAL_STEPS}`}
-        >
-          <Text style={[styles.headerTitle, live.headerTitle]}>{checkinDayLabel}</Text>
-          {fastEligible
-            ? <Text style={[styles.headerQuickTag, live.headerQuickTag]}>Quick check-in</Text>
-            : <StepBar current={step} total={TOTAL_STEPS} />}
-        </View>
-        <View style={styles.headerSpacer} />
+    <CheckInPage header={<ScreenHeader variant="stack" title={checkinDayLabel} onBack={handleHeaderBack} />}>
+      {/* F-076: the header says "Weekly check-in" once; the quick card's own
+          heading ("Quick check-in") sits once in the body. */}
+      {!fastEligible && <StepBar current={step} total={TOTAL_STEPS} />}
+
+      {/* Ritual intro, only on the wizard's first step */}
+      {!fastEligible && step === 0 && (
+        /* C5-P20-02 (D96): before this, a first-timer answered four
+           sections under a promise of "the weekly coaching decision
+           straight away" and landed on "Building your baseline". The
+           first-run line names the baseline outcome BEFORE the work,
+           reusing the wording already approved on the hold receipt
+           (coachLedger: "the first review sets your baseline"). It
+           does not promise a hold either: on most enrolment days the
+           first review is a real decision, so the line says the
+           targets may hold rather than that they will. */
+        <Type role="sub" tone="muted" style={styles.intro}>
+          {hasPriorReview === false
+            ? "Four short sections. Volyume combines them with what you have logged, then shows what your coach makes of the week. Your first review sets the starting point future weeks are measured against, so your coach may keep your targets the same rather than change them."
+            : "Four short sections. Volyume combines them with what you have logged, then shows the weekly coaching decision straight away."}
+        </Type>
+      )}
+
+      {/* Week label */}
+      <Type role="label" tone="muted">{weekLabel}</Type>
+
+      {alreadyCheckedIn && (fastEligible || step === 0) && (
+        <Card padding="md" style={styles.panel}>
+          <View style={styles.tickRow}>
+            <Icon name="check" role="inline" color={t.colors.success} />
+            <Type role="sub" style={styles.flexText}>
+              You have checked in this week. Your answers are loaded. Edit them and resubmit to update.
+            </Type>
+          </View>
+        </Card>
+      )}
+
+      {/* Content: condensed fast card, or the four-step wizard */}
+      {fastEligible ? renderFastCheckIn() : (
+        <>
+          {step === 0 && renderStep0()}
+          {step === 1 && renderStep1()}
+          {step === 2 && renderStep2()}
+          {step === 3 && renderStep3()}
+        </>
+      )}
+
+      {/* Optional scan offer (integration-plan.md §5), F-080: below the week's
+          summary and answers, never first on the page, and not shown again for
+          this week after "Not now". Never rendered on later wizard steps. */}
+      {showScanPrompt && (fastEligible || step === 0) && (
+        <ScanPromptCard
+          onScan={() => navigation.navigate('ProgressPhotos')}
+          onDismiss={dismissScanOffer}
+        />
+      )}
+
+      {/* F-068: the daily weight reminder ask, once, in context, after the answers. */}
+      {showReminderAsk && (
+        <WeightReminderAsk
+          onAccept={() => answerWeightReminderAsk(true)}
+          onDecline={() => answerWeightReminderAsk(false)}
+        />
+      )}
+
+      {/* Navigation CTA: the one solid button. */}
+      <View style={styles.cta}>
+        <MainAction
+          title={isSubmitStep ? submitTitle : 'Next'}
+          trailingIcon={isSubmitStep ? undefined : 'arrow-forward'}
+          onPress={isSubmitStep ? handleSubmit : () => setStep(s => s + 1)}
+          disabled={!canProceed}
+          disabledReason={ctaReason}
+          state={submitSuccess ? 'success' : busy ? 'loading' : 'idle'}
+          onSettled={handleSubmitSettled}
+          accessibilityLabel={isSubmitStep ? undefined : 'Next'}
+        />
       </View>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
-      >
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, live.scrollContent]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Optional pre-check-in scan prompt (integration-plan.md §5): at
-              the top, above both the wizard's first step and the Fast
-              Check-In card. Never rendered on later wizard steps. */}
-          {showScanPrompt && (fastEligible || step === 0) && (
-            <ScanPromptCard
-              onScan={() => navigation.navigate('ProgressPhotos')}
-              onDismiss={() => setScanPromptDismissed(true)}
-            />
-          )}
+      {/* COMP-008: escape from the fast card into the full wizard, a quiet text
+          action under the main one (F-077). */}
+      {fastEligible && (
+        <View style={styles.addMore}>
+          <TextAction
+            label="Add more detail"
+            onPress={() => { setForceFullWizard(true); setStep(0); }}
+            // M4 review: do not let the fast card jump into the wizard
+            // mid-submit-beat and strand the success marker.
+            disabled={busy || submitSuccess}
+            accessibilityLabel="Add more detail"
+          />
+        </View>
+      )}
 
-          {/* Ritual intro, only on the wizard's first step */}
-          {!fastEligible && step === 0 && (
-            <View style={styles.ritualIntro}>
-              <Text style={[styles.ritualIntroTitle, live.ritualIntroTitle]}>{checkinDayLabel}</Text>
-              {/* C5-P20-02 (D96): before this, a first-timer answered four
-                  sections under a promise of "the weekly coaching decision
-                  straight away" and landed on "Building your baseline". The
-                  first-run line names the baseline outcome BEFORE the work,
-                  reusing the wording already approved on the hold receipt
-                  (coachLedger: "the first review sets your baseline"). It
-                  does not promise a hold either: on most enrolment days the
-                  first review is a real decision, so the line says the
-                  targets may hold rather than that they will. */}
-              <Text style={[styles.ritualIntroSub, live.ritualIntroSub]}>
-                {hasPriorReview === false
-                  ? "Four short sections. Volyume combines them with what you have logged, then shows what your coach makes of the week. Your first review sets the starting point future weeks are measured against, so your coach may keep your targets the same rather than change them."
-                  : "Four short sections. Volyume combines them with what you have logged, then shows the weekly coaching decision straight away."}
-              </Text>
-            </View>
-          )}
-
-          {/* Week label */}
-          <Text style={[styles.weekLabel, live.weekLabel]}>{weekLabel}</Text>
-
-          {alreadyCheckedIn && (fastEligible || step === 0) && (
-            <View style={[styles.alreadyInRow, live.alreadyInRow]}>
-              <Ionicons name="checkmark-circle" size={16} color={t.colors.success} />
-              <Text style={[styles.alreadyInText, live.alreadyInText]}>
-                You have checked in this week. Your answers are loaded. Edit them and resubmit to update.
-              </Text>
-            </View>
-          )}
-
-          {/* Content: condensed fast card, or the four-step wizard */}
-          {fastEligible ? renderFastCheckIn() : (
-            <>
-              {step === 0 && renderStep0()}
-              {step === 1 && renderStep1()}
-              {step === 2 && renderStep2()}
-              {step === 3 && renderStep3()}
-            </>
-          )}
-
-          {/* Navigation CTA */}
-          <View style={styles.ctaRow}>
-            {fastEligible ? (
-              <Button
-                title={hasPriorReview === false ? 'See my first review' : "See this week's coaching"}
-                onPress={handleSubmit}
-                disabled={!fastCanSubmit}
-                state={submitSuccess ? 'success' : busy ? 'loading' : 'idle'}
-                onSettled={handleSubmitSettled}
-              />
-            ) : step < TOTAL_STEPS - 1 ? (
-              <Button
-                title="Next"
-                trailingIcon="arrow-forward"
-                onPress={() => setStep(s => s + 1)}
-                disabled={!stepCanAdvance(step)}
-                accessibilityState={{ disabled: !stepCanAdvance(step) }}
-                accessibilityLabel="Next"
-              />
-            ) : (
-              <Button
-                title={hasPriorReview === false ? 'See my first review' : "See this week's coaching"}
-                onPress={handleSubmit}
-                disabled={!stepCanAdvance(step)}
-                state={submitSuccess ? 'success' : busy ? 'loading' : 'idle'}
-                onSettled={handleSubmitSettled}
-              />
-            )}
-          </View>
-
-          {/* COMP-008: escape from the fast card into the full wizard. */}
-          {fastEligible && (
-            <TouchableOpacity
-              style={[styles.fastExpandBtn, live.fastExpandBtn]}
-              onPress={() => { setForceFullWizard(true); setStep(0); }}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Add more detail"
-              // M4 review: same as the back chevron, do not let the fast card
-              // jump into the wizard mid-submit-beat and strand the marker.
-              disabled={busy || submitSuccess}
-              accessibilityState={{ disabled: busy || submitSuccess }}
-            >
-              <Ionicons name="create-outline" size={16} color={t.colors.textSecondary} />
-              <Text style={[styles.fastExpandText, live.fastExpandText]}>Add more detail</Text>
-            </TouchableOpacity>
-          )}
-
-          {fastEligible && !fastCanSubmit && (
-            <Text style={[styles.ctaHint, live.ctaHint]}>
-              {calsAsk && calsAdherence == null && energyScore !== null && sorenessScore !== null
-                ? 'Answer the question about your eating to continue.'
-                : 'Rate your energy and soreness to continue.'}
-            </Text>
-          )}
-
-          {!fastEligible && !stepCanAdvance(step) && step !== 1 && (
-            <Text style={[styles.ctaHint, live.ctaHint]}>
-              {step === 0 ? 'Rate your energy to continue.' : step === 2 ? 'Rate your soreness to continue.' : 'Pick how training felt to continue.'}
-            </Text>
-          )}
-
-          <View style={styles.bottomPad} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <View style={styles.bottomPad} />
+    </CheckInPage>
   );
 }
 
 // --- Styles -------------------------------------------------------------------
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   flex: { flex: 1 },
+  scrollContent: { paddingTop: spacing.md, paddingBottom: spacing.xl },
 
   // -- Gate screens ------------------------------------------------------------
-  // gateHeader/gateHeaderTitle removed (O34, comprehension-trust-audit-
-  // 2026-08-06): the six gate states now render the shared BackHeader
-  // instead of a hand-rolled back-chevron header.
-  // Centred wrapper kept for the other gate states (loading / etc.) that
-  // still use it elsewhere on this screen.
-  gateCenter: {
-    flex: 1, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: spacing.xxl, gap: spacing.lg,
-  },
-  gateCenterScroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xxl,
-    paddingVertical: spacing.xxl,
-    gap: spacing.lg,
-  },
-  gateIconWrap: {
-    width: 72, height: 72, borderRadius: circle(72),
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm,
-  },
-  // Empty-state card matches BodyMetricsScreen.emptyCard so the visual
-  // language is consistent across info screens.
-  gateScroll: {
-    padding: spacing.lg, gap: spacing.lg,
-  },
-  gateCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xxl,
-    borderWidth: 1, borderColor: colors.border, alignItems: 'center', gap: spacing.md,
-  },
-  gateTitle: {
-    ...type.title, color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  gateBody: {
-    ...type.bodySm, color: colors.textMuted,
-    textAlign: 'center',
-  },
-  // 2026-08-06 (founder device report, quiet-action convergence): the gate
-  // CTAs render the shared Button now; only layout crumbs stay local.
-  gateCta: { marginTop: spacing.md },
-  gateDefer: { alignSelf: 'center', marginTop: spacing.sm },
+  gateCard: { alignItems: 'flex-start', gap: spacing.md, marginTop: spacing.md },
+  gateActions: { marginTop: spacing.lg, gap: spacing.sm, alignItems: 'stretch' },
 
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  backBtn: { width: 32, alignItems: 'flex-start' },
-  headerCenter: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  headerTitle: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  headerSpacer: { width: 32 },
+  stepBar: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md },
+  stepDot: { width: 24, height: 4, borderRadius: 2 },
 
-  stepBar: { flexDirection: 'row', gap: spacing.xs },
-  stepDot: {
-    width: 20, height: 4, borderRadius: radius.hair,
-    backgroundColor: colors.surface3,
-  },
-  stepDotDone: { backgroundColor: withAlpha(colors.primary, alpha.strong) },
-  stepDotActive: { backgroundColor: colors.primary },
+  intro: { marginBottom: spacing.md },
+  stepHeading: { marginTop: spacing.md },
+  stepSubtitle: { marginTop: spacing.xs },
 
-  scroll: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
+  question: { marginTop: spacing.xl },
+  hint: { marginTop: spacing.xs },
+  questionBody: { marginTop: spacing.md },
+  note: { marginBottom: spacing.sm },
 
-  weekLabel: {
-    ...type.label,
-    color: colors.primary,
-    marginBottom: spacing.lg,
-  },
-  alreadyInRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  alreadyInText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  stepHeading: {
-    ...type.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  stepSubtitle: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    marginBottom: spacing.xl,
-  },
+  panel: { marginTop: spacing.xl },
+  panelBody: { marginTop: spacing.xs },
+  panelActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, marginTop: spacing.xs },
+  tickRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  flexText: { flex: 1 },
 
-  section: { marginBottom: spacing.xl },
-  sectionLabelWrap: { marginBottom: spacing.sm, gap: spacing.xxs },
-  sectionLabel: {
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  sectionHint: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
+  summary: { marginTop: spacing.lg },
+  summaryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  summaryBody: { flex: 1 },
+  provenance: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
 
-  chipRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  ratingChip: {
-    flex: 1,
-    minWidth: 52,
-    minHeight: 58,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.xs,
-  },
-  ratingChipLabel: { textAlign: 'center', lineHeight: 16 },
-
-  optionRow: { flexDirection: 'row', gap: spacing.sm },
-  optionChip: {
-    flex: 1,
-    minHeight: 48,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.xs,
-  },
-  optionChipLabel: { ...type.label, textAlign: 'center' },
-
-  weightSummaryRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  weightSummaryText: { flex: 1, fontSize: fontSize.sm, color: colors.textSecondary },
-  weightSummaryMissed: { ...type.caption, color: colors.textMuted, fontStyle: 'italic' },
-
-  skipNote: {
-    ...type.bodySm, color: colors.textMuted, fontStyle: 'italic',
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  skipNoteTappable: {
-    fontSize: fontSize.sm, color: colors.primary,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-    backgroundColor: colors.primaryBg, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.edge),
-  },
-
-  // -- Progress scan evidence (integration-plan.md §5) ------------------------
-  scanEvidenceHeadline: { ...type.bodySm, color: colors.textPrimary },
-  scanEvidenceDetail: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  scanEvidenceConfidence: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  scanPromptCard: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    marginBottom: spacing.lg,
-  },
-  scanPromptTitle: { ...type.label, color: colors.textPrimary },
-  scanPromptBody: { ...type.captionTight, color: colors.textSecondary },
-  scanPromptActions: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.xs,
-  },
-  scanPromptActionPrimary: {
-    fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.primary,
-  },
-  scanPromptActionSecondary: {
-    fontSize: fontSize.sm, color: colors.textMuted,
-  },
-  autoDerivedNote: {
-    ...type.caption, color: colors.textSecondary,
-    paddingVertical: spacing.xs,
-    marginBottom: spacing.xs,
-    fontStyle: 'italic',
-  },
-  plannedBackstop: {
-    backgroundColor: colors.surface2,
-    borderWidth: 1, borderColor: colors.primary,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  plannedBackstopText: { ...type.caption, color: colors.textPrimary },
-  plannedBackstopBtn: { alignSelf: 'flex-start', borderRadius: radius.md },
-  plannedBackstopBtnText: { fontSize: fontSize.sm },
+  backstopAction: { alignSelf: 'flex-start', marginTop: spacing.sm },
 
   shortFieldContainer: { width: 120 },
-  shortField: {
-    borderRadius: radius.md,
-    minHeight: 52,
-  },
-  shortFieldInput: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
   notesFieldContainer: { gap: 0 },
-  notesField: {
-    borderRadius: radius.md,
-    minHeight: 96,
-  },
-  notesFieldInput: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    minHeight: 96,
-    lineHeight: 22,
-  },
-  charCount: { ...type.num('caption'), color: colors.textMuted, textAlign: 'right', marginTop: spacing.xs },
+  notesField: { minHeight: 96 },
+  charCount: { textAlign: 'right', marginTop: spacing.xs },
+  muscleChipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  muscleChip: { paddingVertical: spacing.xs },
 
-  perfGrid: { gap: spacing.sm },
-  perfCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.md, paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface2, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-  },
-  perfCardSelected: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  perfCardText: { ...type.label, color: colors.textSecondary, flex: 1 },
-  perfCardTextSelected: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-
-  ctaRow: { marginTop: spacing.lg },
-  ctaHint: { textAlign: 'center', fontSize: fontSize.sm, color: colors.textMuted, marginTop: spacing.sm },
-
-  // -- COMP-008 Fast Check-In ------------------------------------------------
-  headerQuickTag: { fontSize: fontSize.xs, color: colors.textMuted },
-  fastSummaryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  fastSummaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  fastSummaryIcon: { width: 18 },
-  fastSummaryLabel: { fontSize: fontSize.sm, color: colors.textSecondary, width: 76 },
-  fastSummaryValue: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary },
-  // Wave A B6: muted provenance line under the fast summary rows.
-  fastSummaryProvenance: { ...type.caption, color: colors.textMuted, marginTop: spacing.xs },
-  fastExpandBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    // Founder, 2026-09-26: this sat flush against the submit button above it
-    // (the scroll content has no gap of its own); one step of air between
-    // two stacked controls.
-    marginTop: spacing.sm,
-  },
-  fastExpandText: { ...type.label, color: colors.textPrimary },
-
-  bottomPad: { height: spacing.xxl },
-
-  ritualIntro: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
-  },
-  muscleChipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  muscleChip: {
-    paddingVertical: spacing.xs,
-  },
-
-  ritualIntroTitle: {
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  ritualIntroSub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
+  cta: { marginTop: spacing.xl },
+  addMore: { marginTop: spacing.sm, alignItems: 'center' },
+  bottomPad: { height: spacing.xl },
 });
-
-// CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): buildLiveStyles
-// is the shared "frozen base + live override" map for this screen's function-
-// component scopes (StepBar, SectionLabel, OptionRow, ScanPromptCard,
-// WeeklyCheckInScreen) -- each calls `const t = useTheme(); const live =
-// buildLiveStyles(t);` and appends `live.KEY` after `styles.KEY` in every
-// style array, same pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-// Extracted to one function so the scopes can never drift out of step with
-// each other or with the frozen `styles` block above -- every key here
-// mirrors only the colour/fontSize/type-bearing sub-properties of the
-// matching frozen style, at identical rest values; pure layout keys (flex/
-// gap/padding/width, no token) are correctly omitted, there is nothing to
-// unfreeze for them. ChipRow has no colour/fontSize/type tokens at all in
-// its own styles, so it stays untouched -- there is nothing for it to
-// unfreeze.
-function buildLiveStyles(t) {
-  return {
-    scrollContent: { paddingHorizontal: t.screenPadding },
-    gateScroll: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    gateIconWrap: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    gateCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    gateTitle: { ...t.type.title, color: t.colors.textSecondary },
-    gateBody: { ...t.type.bodySm, color: t.colors.textMuted },
-    headerBar: { paddingHorizontal: t.screenPadding, borderBottomColor: t.colors.border, backgroundColor: t.colors.background },
-    headerTitle: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    stepDot: { backgroundColor: t.colors.surface3 },
-    stepDotDone: { backgroundColor: withAlpha(t.colors.primary, alpha.strong) },
-    stepDotActive: { backgroundColor: t.colors.primary },
-    weekLabel: { ...t.type.label, color: t.colors.primary },
-    alreadyInRow: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    alreadyInText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    stepHeading: { ...t.type.h3, color: t.colors.textPrimary },
-    stepSubtitle: { ...t.type.bodySm, color: t.colors.textSecondary },
-    sectionLabel: { ...t.type.label, color: t.colors.textSecondary },
-    sectionHint: { ...t.type.caption, color: t.colors.textMuted },
-    optionChipLabel: { ...t.type.label },
-    weightSummaryRow: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    weightSummaryText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    weightSummaryMissed: { ...t.type.caption, color: t.colors.textMuted },
-    skipNote: { ...t.type.bodySm, color: t.colors.textMuted, backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    skipNoteTappable: { fontSize: t.fontSize.sm, color: t.colors.primary, backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    scanEvidenceHeadline: { ...t.type.bodySm, color: t.colors.textPrimary },
-    scanEvidenceDetail: { ...t.type.caption, color: t.colors.textSecondary },
-    scanEvidenceConfidence: { ...t.type.caption, color: t.colors.textMuted },
-    scanPromptCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    scanPromptTitle: { ...t.type.label, color: t.colors.textPrimary },
-    scanPromptBody: { ...t.type.captionTight, color: t.colors.textSecondary },
-    scanPromptActionPrimary: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    scanPromptActionSecondary: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    autoDerivedNote: { ...t.type.caption, color: t.colors.textSecondary },
-    plannedBackstop: { backgroundColor: t.colors.surface2, borderColor: t.colors.primary },
-    plannedBackstopText: { ...t.type.caption, color: t.colors.textPrimary },
-    plannedBackstopBtnText: { fontSize: t.fontSize.sm },
-    shortFieldInput: { fontSize: t.fontSize.lg },
-    charCount: { ...t.type.num('caption'), color: t.colors.textMuted },
-    perfCard: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    perfCardSelected: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    perfCardText: { ...t.type.label, color: t.colors.textSecondary },
-    perfCardTextSelected: { color: t.colors.primary },
-    ctaHint: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    headerQuickTag: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    fastSummaryCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    fastSummaryLabel: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    fastSummaryValue: { ...t.type.numSm, color: t.colors.textPrimary },
-    fastSummaryProvenance: { ...t.type.caption, color: t.colors.textMuted },
-    fastExpandBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    fastExpandText: { ...t.type.label, color: t.colors.textPrimary },
-    ritualIntroTitle: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
-    ritualIntroSub: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-  };
-}

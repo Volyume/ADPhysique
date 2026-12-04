@@ -126,13 +126,17 @@ describe('AC-3: the numeral roles', () => {
     // RE-POINTED (LOC-868): the summary's stats are drawn in designRole('stat') (tabular by construction).
     ['Summary tiles', 'src/screens/WorkoutSummaryScreen.js'],
     ['Challenge score', 'src/screens/ChallengeScreen.js'],
-    ['Weekly check-in summary', 'src/screens/WeeklyCheckInScreen.js'],
   ])('%s draws its figures with a tabular role (%s)', (_name, file) => {
     expect(read(file)).toMatch(TABULAR);
   });
 
   test('the check-in summary value and the Coach row value use the live numeral roles', () => {
-    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/fastSummaryValue: \{ \.\.\.t\.type\.numSm/);
+    // RE-POINTED (LOC-866, F-075): the check-in summary rows are LabelValueRow now,
+    // whose value is the Numeral lockup (tabular `valueSmall`, the figure in its own
+    // role, the unit smaller), so the screen no longer carries its own value style.
+    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/<LabelValueRow label=\{row\.label\} value=\{row\.value\}/);
+    expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
+    expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
     expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/rowValue: \{ \.\.\.t\.type\.numBody/);
     expect(read('src/screens/ChallengeScreen.js')).toMatch(/t\.type\.numHero/);
   });

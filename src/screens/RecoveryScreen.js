@@ -19,21 +19,24 @@
 import { useRef } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import ReadinessCards from '../components/ReadinessCards';
 import { NavRow, NavGroup } from '../components/NavRow';
+import { usePageSide } from '../components/Page';
 import useAppStore from '../store/useAppStore';
 
 export default function RecoveryScreen({ navigation }) {
   const t = useTheme();
   const user = useAppStore((s) => s.user);
   const scrollRef = useRef(null);
+  // F-432: page side padding from the token, never typed here.
+  const side = usePageSide();
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       <BackHeader title="Recovery" />
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         <ReadinessCards
           userId={user?.id}
           sections="recovery"
@@ -56,6 +59,6 @@ export default function RecoveryScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl },
+  safe: { flex: 1 },
+  content: { paddingVertical: redesignTokens.space.lg, gap: redesignTokens.space.md, paddingBottom: redesignTokens.space.xl },
 });
