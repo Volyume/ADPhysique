@@ -13,21 +13,21 @@
  * gets in the same place, because the old header's search glyph is gone and
  * they have no People segment to reach Find people from.
  *
- * Props: marks (from `inboxMarks`), onMessages, onNotifications. Only the
- * redesigned Hub draws this; the old Hub keeps its header glyphs.
+ * Props: marks (from `inboxMarks`), onMessages, onNotifications.
  */
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Type from '../Type';
+import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import { CountBadge, Dot } from '../Indicators';
 import useTheme from '../../hooks/useTheme';
-import { designRole } from '../../styles/designRole';
-import { redesignTokens } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
+
+// The approved hairline row's height (the kit's RowLink, as `EntryRow` draws it).
+const ROW_MIN = 52;
 
 function InboxRow({ label, accessibilityLabel, mark, first, onPress }) {
   const t = useTheme();
-  const role = designRole('label', t.colors.textPrimary);
   return (
     <PressableCard
       onPress={onPress}
@@ -35,9 +35,9 @@ function InboxRow({ label, accessibilityLabel, mark, first, onPress }) {
       accessibilityLabel={accessibilityLabel}
       style={[styles.row, !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 }]}
     >
-      <Text maxFontSizeMultiplier={role.maxFontSizeMultiplier} style={[role.style, styles.label]}>{label}</Text>
+      <Type role="label" style={styles.label}>{label}</Type>
       {mark}
-      <Ionicons name="chevron-forward" size={17} color={t.colors.textMuted} />
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>
   );
 }
@@ -72,7 +72,7 @@ export default function HubInboxRows({ marks, onMessages, onNotifications }) {
 }
 
 const styles = StyleSheet.create({
-  group: { marginTop: redesignTokens.space.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1, minHeight: redesignTokens.hit.min, paddingVertical: 9 },
+  group: { marginTop: spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: ROW_MIN, paddingVertical: spacing.sm },
   label: { flex: 1 },
 });

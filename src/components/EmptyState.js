@@ -195,7 +195,9 @@ const styles = StyleSheet.create({
   designWrap: { paddingTop: spacing.md, alignItems: 'flex-start' },
   designWrapCompact: { paddingTop: spacing.sm },
   designText: { marginTop: 8 },
-  designActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.lg },
+  // A column, not a wrapping row: at the largest text size a long label ("Share my consistency") held its
+  // one-line width and ran past the page edge (clip check, LOC-871); a column lets it wrap inside the page.
+  designActions: { alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.lg },
   designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 

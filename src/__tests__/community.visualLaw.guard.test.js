@@ -51,7 +51,7 @@ const CONVERTED = {
   'CommunityGroupScreen.js': ['Members', 'Activity'],
   'CommunityDimensionScreen.js': ['People', 'Recent'],
   'CommunityActivityScreen.js': ['Connection requests', 'Follow requests', 'Activity'],
-  'CommunityBoardScreen.js': ['boardLabel'],
+  'CommunityBoardScreen.js': [], // LOC-871: the header names the board once; the screen has no repeat heading
   'CommunityFollowersScreen.js': [],
   'CommunityConnectionsScreen.js': [],
   'CommunityConversationsScreen.js': [],
@@ -199,13 +199,14 @@ describe('lane 2B: the components follow the law', () => {
   // SectionHeader now RENDERS the house SectionLabel; it is the one
   // Community component allowed to name it, and every other goes through it.
   test.each(COMPONENTS.map((f) => [rel(f), f]))('%s has no SectionLabel of its own (SectionHeader renders the house one)', (r, f) => {
-    const expected = path.basename(f) === 'SectionHeader.js';
-    expect({ r, label: /\bSectionLabel\b/.test(read(f)) }).toEqual({ r, label: expected });
+    // LOC-871: SectionHeader now draws the kit `section` role through Type, so no Community component names SectionLabel.
+    expect({ r, label: /\bSectionLabel\b/.test(read(f)) }).toEqual({ r, label: false });
   });
 
   test('a Card survives in components only for the hero receipt and the shared-post card', () => {
     const withCard = COMPONENTS.filter((f) => /<Card\b/.test(read(f))).map((f) => path.basename(f)).sort();
-    expect(withCard).toEqual(['PostCard.js', 'PrivacyReceipt.js']);
+    // LOC-871: the presence line is the approved borderless grey panel (a Card with no border).
+    expect(withCard).toEqual(['PostCard.js', 'PresenceBand.js', 'PrivacyReceipt.js']);
   });
 
   test('the retired files are gone', () => {

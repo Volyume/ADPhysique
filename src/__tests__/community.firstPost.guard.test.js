@@ -129,7 +129,7 @@ describe('the Hub receipt', () => {
 
   test('its words and its two actions', () => {
     expect(HUB).toContain('Your sessions post to Community');
-    expect(HUB).toContain('title="Change who sees this"');
+    expect(HUB).toContain('actionLabel="Change who sees this"'); // LOC-871: the action sits on the AttentionLine
     expect(HUB).toContain('title="Dismiss"');
     expect(HUB).toMatch(/settleJoinReceipt\(\); navigation\.navigate\('CommunityPrivacy'\);/);
   });

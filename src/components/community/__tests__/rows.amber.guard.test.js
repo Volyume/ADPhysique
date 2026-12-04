@@ -101,6 +101,8 @@ const AMBER_COUNTS = [
   ['ActivityRow.js', 1], // the unread dot fill (the activity inbox row)
   ['CommentRow.js', 1], // D221 V9: the comment well's focused ring (1 dp primary)
   ['Band.js', 0],
+  ['CommunityScreen.js', 0], // LOC-871: the page the Community screens sit on
+  ['pageContext.js', 0], // LOC-871: whether a component is drawn on the kit Page
   ['EntryRow.js', 0],
   ['HeaderGlyph.js', 0],
   ['HubInboxRows.js', 0], // LOC-742 Step 9: the inbox rows draw the shared ink badge and dot, no amber

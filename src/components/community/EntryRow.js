@@ -1,27 +1,25 @@
 /**
- * EntryRow (D221 visual law V3): a row in a band that is a door or a line of
- * settings rather than a person. A roster row is 64 dp with two lines and
- * 56 dp with one; a large entry row (`big`, a door such as a Find people
- * option) is 88 dp with a 44 dp icon tile in `surface2` at `radius.md`, its
- * title at `type.title` and its subtitle at `type.bodySm`. A hairline spans
- * the band below it, a chevron (or the caller's `trailing`) sits at the end,
- * and the whole row is a `PressableCard`, so it has the house press feedback
- * and a 48 dp minimum target.
+ * EntryRow: a hairline row in a Community section that is a door or a line of
+ * settings rather than a person (LOC-871, LOC-855 piece 14, F-344, F-440).
  *
- * The same anatomy the Hub uses for its own rows, extracted here for the
- * list and detail screens so the two do not drift.
+ * The approved row (the kit's RowLink, as `NavRow` draws it): an optional plain
+ * muted glyph, the title in the `label` role, an optional second line in
+ * `detail` muted, and a chevron (or the caller's `trailing`), at least 52 dp
+ * tall, divided from the row above by the hairline. No tile behind the glyph,
+ * no box, no side gutter inside a Page (the page token supplies it).
  *
  * Props:
- *   icon        Ionicons name for the leading mark (a `surface2` tile)
- *   leading     a node used instead of the icon tile (an avatar)
+ *   icon        a glyph name for the leading mark, drawn through `Icon` at the row role
+ *   leading     a node used instead of the glyph (an avatar)
  *   title       the row's name
- *   subtitle    optional second line (not truncated: a requirement is a
+ *   subtitle    optional second line, never truncated (a requirement is a
  *               sentence the person needs whole)
  *   trailing    a node in place of the chevron; `null` for nothing
+ *   first       no hairline above this row (the first of a section)
  *   onPress, onPressWithLayout  the open handlers (the latter is D188)
- *   big         the large entry row
- *   destructive the title and icon in `error` (Leave Community, Delete)
- *   disabled    dimmed to `textMuted`, a no-op press, the accessibility state
+ *   big         accepted and ignored: a door is a row like every other
+ *   destructive the title and glyph in `error` (Leave Community, Delete)
+ *   disabled    dimmed to muted, a no-op press, the accessibility state
  *               `disabled` (a row that is not available yet)
  *   accessibilityLabel  overrides the composed "title. subtitle"
  *   trailingActions  true when `trailing` holds a button (round 3R, SF2). It is
@@ -34,18 +32,14 @@
 import { Children, isValidElement } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Type from '../Type';
+import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
-import { spacing, radius, iconSize } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
+import { useInPage } from './pageContext';
 
-const MARK = 36;
-// NavRow's glyph size (components/NavRow.js: `size={18}`).
-const NAV_ICON = 18;
-const MARK_BIG = 36; // one size, NavRow's tile
-const ROW_ONE_LINE = 56;
-const ROW_TWO_LINES = 64;
-const ROW_BIG = 64; // one app: a door is a NavRow, not a taller row
+const ROW_MIN = 52;
 const NOOP = () => {};
 
 /** True for a trailing element that is more than a line of text. */
@@ -55,14 +49,15 @@ export function hasInteractiveTrailing(trailing) {
 }
 
 export default function EntryRow({
-  icon, leading, title, subtitle, trailing, onPress, onPressWithLayout, big = false, destructive = false, disabled = false, accessibilityLabel, trailingActions,
+  icon, leading, title, subtitle, trailing, onPress, onPressWithLayout, first = false, destructive = false, disabled = false, accessibilityLabel, trailingActions,
 }) {
   const t = useTheme();
-  const size = big ? MARK_BIG : MARK;
+  const gutter = useInPage() ? 0 : spacing.lg;
   const actions = trailingActions ?? hasInteractiveTrailing(trailing);
   const label = accessibilityLabel || [title, subtitle].filter(Boolean).join('. ');
   const pressable = !disabled && !!(onPress || onPressWithLayout);
-  const ink = disabled ? t.colors.textMuted : (destructive ? t.colors.error : t.colors.textPrimary);
+  const tone = disabled ? 'muted' : 'ink';
+  const glyph = disabled || destructive ? (destructive ? t.colors.error : t.colors.textMuted) : t.colors.textMuted;
   return (
     <PressableCard
       onPress={disabled ? NOOP : onPress}
@@ -74,10 +69,8 @@ export default function EntryRow({
       accessible={actions ? false : undefined}
       style={[
         styles.row,
-        {
-          minHeight: big ? ROW_BIG : (subtitle ? ROW_TWO_LINES : ROW_ONE_LINE),
-          borderBottomColor: t.colors.borderSubtle,
-        },
+        { paddingHorizontal: gutter, minHeight: ROW_MIN },
+        !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 },
       ]}
     >
       <View style={styles.inner}>
@@ -87,36 +80,22 @@ export default function EntryRow({
           accessibilityRole={actions ? (pressable ? 'button' : 'text') : undefined}
           accessibilityLabel={actions ? label : undefined}
         >
-          {/* Founder verdict 2026-10-08 ("one app all together"): the row is
-              the house NavRow anatomy (components/NavRow.js): a 36 dp
-              surface2 tile with an 18 dp textSecondary glyph, a bodyStrong
-              label, a caption sub-line, the chevron. `big` no longer makes
-              a larger row; a door is a NavRow like every door on Coach. */}
-          {leading || (icon ? (
-            <View style={[styles.mark, { width: size, height: size, backgroundColor: t.colors.surface2 }]}>
-              <Ionicons name={icon} size={NAV_ICON} color={disabled || destructive ? ink : t.colors.textSecondary} />
-            </View>
-          ) : null)}
+          {leading || (icon ? <Icon name={icon} role="row" color={glyph} /> : null)}
           <View style={styles.text}>
-            <Text style={[t.type.bodyStrong, { color: ink }]}>{title}</Text>
-            {subtitle ? (
-              <Text style={[t.type.caption, styles.sub, { color: disabled ? t.colors.textMuted : t.colors.textSecondary }]}>{subtitle}</Text>
-            ) : null}
+            <Type role="label" tone={tone} style={destructive ? { color: t.colors.error } : undefined}>{title}</Type>
+            {subtitle ? <Type role="detail" tone="muted" style={styles.sub}>{subtitle}</Type> : null}
           </View>
         </View>
-        {trailing === undefined ? (
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        ) : trailing}
+        {trailing === undefined ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : trailing}
       </View>
     </PressableCard>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: spacing.lg, borderBottomWidth: 1, justifyContent: 'center' },
-  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
+  row: { justifyContent: 'center' },
+  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   sub: { marginTop: spacing.xxs },
   group: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { flex: 1 },
-  mark: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

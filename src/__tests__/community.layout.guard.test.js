@@ -109,58 +109,54 @@ describe('every converted screen: the scroll container pays no gutter and a Band
   });
 });
 
-describe('the Hub band sections (D221 ruling 7)', () => {
-  test('bands pay the gutter once and the Hub scroll container pays none', () => {
+// LOC-871 (LOC-855 piece 14): the approved Stage 2 layout (owner-approved, 28 Nov 2026) replaces the
+// D221 grouped-container look these pins held. A Band is a flat section: no card, no border, no side
+// margin inside the kit Page (the page token pays the side once); the Hub is a pushed screen with the
+// stack header, the approved underline switch and hairline rows.
+describe('the Hub band sections (approved layout, LOC-871)', () => {
+  test('a band is flat: no card, no border, no radius, and the page pays the side once', () => {
     const band = code(read('src/components/community/Band.js'));
-    expect(band).toMatch(/paddingHorizontal: spacing\.lg/);
+    expect(band).not.toMatch(/borderWidth|borderRadius|backgroundColor|radius\./);
+    expect(band).toMatch(/useInPage\(\) \? 0 : t\.screenPadding/);
     const hub = code(read('src/screens/CommunityHubScreen.js'));
-    const listStyle = /\blist: \{[^}]*\}/.exec(hub);
-    expect(listStyle).not.toBeNull();
-    expect(/padding(Horizontal|Left|Right)\b/.test(listStyle[0])).toBe(false);
     expect(/<Band[\s>]/.test(hub)).toBe(true);
+    expect(hub).toMatch(/listContent\(/);
   });
 });
 
-describe('the founder device verdict of 2026-10-08 ("boxes touching each other, navigation not fitting"; D221 addendum 2)', () => {
-  test('the Hub segment bar is the house SegmentedControl inside the gutter with a foot before the first band', () => {
+describe('the Hub on the approved layout (LOC-871; supersedes the founder device verdict of 2026-10-08)', () => {
+  test('the Hub segment bar is the approved underline switch, with the page side from the token', () => {
     const hub = code(read('src/screens/CommunityHubScreen.js'));
-    expect(hub).toMatch(/<SegmentedControl\s/);
-    const bar = /segmentBar: \{[^}]*\}/.exec(hub);
-    expect(bar).not.toBeNull();
-    expect(bar[0]).toContain('paddingHorizontal: spacing.lg');
-    expect(bar[0]).toContain('paddingTop: spacing.lg');
-    expect(bar[0]).toContain('paddingBottom: spacing.lg');
+    expect(hub).toMatch(/<HubSegments\s/);
+    expect(hub).not.toMatch(/<SegmentedControl\s/);
+    expect(hub).not.toMatch(/paddingHorizontal: spacing\.lg/);
   });
 
-  test('no pills on the feed (founder verdict 2026-10-09): what you see is one house row opening the house sheet', () => {
+  test('no pills on the feed: what you see is one hairline row opening the sheet', () => {
     const hub = code(read('src/screens/CommunityHubScreen.js'));
     expect(hub).not.toMatch(/import Chip from/);
     expect(hub).not.toMatch(/<Chip\s/);
     expect(hub).not.toMatch(/filterRow|filterChip|sortControl|LinearGradient/);
     expect(hub).toMatch(/title="What you see"/);
-    expect(hub).toMatch(/icon="options-outline"[\s\S]*?title=\{scopeLabel\}/);
+    expect(hub).toMatch(/<EntryRow[\s\S]*?title=\{scopeLabel\}/);
   });
 
-  test('the Hub wears the house ScreenHeader and its sections are the house grouped container (founder verdict 2026-10-08, "one app all together")', () => {
+  test('the Hub wears the stack header (title printed once) and its sections are flat hairline sections', () => {
     const hub = code(read('src/screens/CommunityHubScreen.js'));
-    expect(hub).toMatch(/<ScreenHeader\s/);
-    expect(hub).not.toMatch(/accessibilityRole="header">\s*Community/);
+    expect(hub).toMatch(/BackHeader|CommunityListScreen/);
+    expect(hub).not.toMatch(/<ScreenHeader\s/);
     const band = code(read('src/components/community/Band.js'));
-    expect(band).toMatch(/group: \{[^}]*marginHorizontal: spacing\.lg[^}]*borderRadius: radius\.lg[^}]*borderWidth: 1/);
     expect(band).toMatch(/gap: \{ height: spacing\.lg \}/);
-    expect(hub).toMatch(/header: \{ paddingHorizontal: spacing\.lg, paddingTop: spacing\.lg \}/);
-    expect(hub).toMatch(/postCard: \{ marginBottom: spacing\.lg \}/);
     const header = code(read('src/components/community/SectionHeader.js'));
-    expect(header).toMatch(/import SectionLabel from '\.\.\/SectionLabel'/);
+    expect(header).toMatch(/role="section"/);
     const entry = code(read('src/components/community/EntryRow.js'));
-    expect(entry).toMatch(/const MARK = 36;/);
-    expect(entry).toMatch(/const NAV_ICON = 18;/);
+    expect(entry).toMatch(/hairlineWidth/);
+    expect(entry).not.toMatch(/const MARK = 36;/);
   });
 
-  test('the You figures inside a band are label-and-figure rows, never tiles (founder verdict 2026-10-09)', () => {
+  test('the You figures are label-and-figure rows, never tiles (founder verdict 2026-10-09)', () => {
     const strip = code(read('src/components/community/ProgressStrip.js'));
     expect(strip).toMatch(/function FigureRow\(/);
-    expect(strip).toMatch(/figureRow: \{[\s\S]*?paddingHorizontal: spacing\.lg/);
     expect(strip).not.toMatch(/cellBand|labelBand|cellsRowBand/);
   });
 });

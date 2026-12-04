@@ -19,6 +19,12 @@
  * Props:
  *   summary  the payload from `gymSummary(key)`
  *   label    fallback label when the summary has none yet
+ *   countLine  an honest line that replaces the plain "N lifters" count
+ *   hideTitle  draw the lines without the gym's name, for a page whose header
+ *              already prints it (F-350). Default false: the name is drawn.
+ *
+ * A count of zero is never written ("0 lifters"): the count line is left out
+ * (F-350). A `countLine` the page passes is always written.
  */
 
 import { View, StyleSheet } from 'react-native';
@@ -54,26 +60,33 @@ export function summaryLines(summary) {
   return out;
 }
 
-export default function GymSummary({ summary, label = null, countLine = null }) {
+export default function GymSummary({
+  summary, label = null, countLine = null, hideTitle = false,
+}) {
   const t = useTheme();
   if (!summary) return null;
 
   const title = summary.label || label || 'This gym';
+  const countText = countLine || (Number(summary.count) > 0 ? memberLine(summary.count) : null);
   const lines = summaryLines(summary);
   const styleRows = (Array.isArray(summary.by_style) ? summary.by_style : [])
     .filter((row) => row?.label && Number(row.count) > 0);
 
   return (
     <View style={styles.card}>
-      <Text style={[styles.title, { ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
-        {title}
-      </Text>
-      <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-        {/* `countLine` (26-EARLY-DAYS-SPEC.md 1.3): the summary's count
-            excludes the caller, so the page passes an honest line for a
-            gym the reader belongs to ("Just you so far"). */}
-        {countLine || memberLine(summary.count)}
-      </Text>
+      {hideTitle ? null : (
+        <Text style={[styles.title, { ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
+          {title}
+        </Text>
+      )}
+      {countText ? (
+        <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+          {/* `countLine` (26-EARLY-DAYS-SPEC.md 1.3): the summary's count
+              excludes the caller, so the page passes an honest line for a
+              gym the reader belongs to ("Just you so far"). */}
+          {countText}
+        </Text>
+      ) : null}
       {lines.map((line) => (
         <Text key={line} style={[styles.line, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
           {line}

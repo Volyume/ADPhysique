@@ -8,8 +8,8 @@
  * again on the Community privacy screen, so the promise is readable
  * before the decision and after it.
  *
- * Lead visual review 2026-09-06, ruling V9: composes `Card surface="surface2"
- * radius="md" padding="md"`. Compact by default: a `shield-checkmark-outline`
+ * Lead visual review 2026-09-06, ruling V9: composes `Card radius="md"
+ * padding="md"` (LOC-871: the one grey panel, as the approved screens draw it). Compact by default: a `shield-checkmark-outline`
  * glyph in amber, one `caption` line, and a `tertiary` sm "What is shared"
  * that expands the full "Others can see" / "Never shared" columns in
  * place. Nothing in the list is removed; it is only collapsed until asked
@@ -20,10 +20,13 @@
 import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from '../Text';
+import Type from '../Type';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '../Card';
 import Button from '../Button';
 import Band from './Band';
+import EntryRow from './EntryRow';
+import { useInPage } from './pageContext';
 import {
   colors, spacing, type, iconSize, withAlpha, alpha,
 } from '../../styles/theme';
@@ -76,25 +79,38 @@ export default function PrivacyReceipt({ inBand = false }) {
   const { width } = useWindowDimensions();
   const stack = width < STACK_BELOW;
   const [expanded, setExpanded] = useState(false);
+  const inPage = useInPage();
+
+  // F-345, F-346: on a Community page (inside the kit Page) "What is shared" is a
+  // hairline row with a chevron (the approved door), not a bold word inside a
+  // box. Same action: it opens the full list in place. A screen not yet on the
+  // page keeps the text button it had.
+  const expandAction = inBand && inPage ? (
+    <EntryRow
+      title="What is shared"
+      onPress={() => setExpanded(true)}
+      accessibilityLabel="What is shared. Expands the full list."
+    />
+  ) : (
+    <Button
+      variant="tertiary"
+      size="sm"
+      fullWidth={false}
+      title="What is shared"
+      onPress={() => setExpanded(true)}
+      accessibilityLabel="What is shared. Expands the full list."
+    />
+  );
 
   const body = (
     <>
       <View style={styles.compact}>
         <Ionicons name="shield-checkmark-outline" size={iconSize.md} color={t.colors.textPrimary} />
-        <Text style={[styles.line, { ...t.type.caption, color: t.colors.textPrimary }]}>
+        <Type role="detail" style={styles.line}>
           {PRIVACY_RECEIPT_LINE}
-        </Text>
+        </Type>
       </View>
-      {!expanded ? (
-        <Button
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          title="What is shared"
-          onPress={() => setExpanded(true)}
-          accessibilityLabel="What is shared. Expands the full list."
-        />
-      ) : (
+      {!expanded ? expandAction : (
         <View style={[styles.columns, stack && styles.columnsStack]}>
           <View style={styles.col}>
             <ColumnTitle>Others can see</ColumnTitle>
@@ -133,9 +149,9 @@ export default function PrivacyReceipt({ inBand = false }) {
   // D221 V1 (lane 2B): on a Community screen the receipt is a band of plain
   // text; the card form stays for the hero and the onboarding step, which
   // sit on a surface of their own.
-  if (inBand) return <Band style={styles.band}>{body}</Band>;
+  if (inBand) return <Band style={[styles.band, inPage ? null : styles.bandGutter]}>{body}</Band>;
   return (
-    <Card surface="surface2" radius="md" padding="md" style={styles.card}>
+    <Card radius="md" padding="md" style={styles.card}>
       {body}
     </Card>
   );
@@ -143,9 +159,10 @@ export default function PrivacyReceipt({ inBand = false }) {
 
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
-  band: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  band: { gap: spacing.sm, paddingVertical: spacing.md },
+  bandGutter: { paddingHorizontal: spacing.lg },
   compact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  line: { ...type.caption, color: colors.textPrimary, flex: 1 },
+  line: { flex: 1 },
   columns: { flexDirection: 'row', alignItems: 'flex-start' },
   columnsStack: { flexDirection: 'column' },
   col: { flex: 1, gap: spacing.xs },
