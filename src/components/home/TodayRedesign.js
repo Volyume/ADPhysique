@@ -8,34 +8,48 @@
  * while the redesign flag is on (`t.redesign`), so with the flag off none of
  * this runs.
  *
+ * LOC-869 reset the regions to the approved frame (TodayScreens.js, tag
+ * loc742-samples): "Next workout" (never the programme name) over the workout,
+ * the grey panel with the morning weight and the Nutrition row (the remaining
+ * calories, opening food search), "Your week", "Coaching" (with the block link,
+ * the review rows and the coach's brief) and the last workout. The "Since your
+ * check-in" pane is not drawn here: its weigh-in line rides the Next check-in
+ * row, its weight is the morning-weight row and the rest is on the readiness
+ * surface that row opens.
+ *
  * It lives apart from HomeScreen.js so the legacy render stays byte-for-byte
  * what it was, and so the redesigned regions can be tested without mounting
  * the whole screen.
  */
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import EmptyState from '../EmptyState';
 import TodayStrip from '../TodayStrip';
 import CoachingSetupCard from '../CoachingSetupCard';
 import HomeHowYouTrainOfferCard from '../HomeHowYouTrainOfferCard';
 import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
-import EvidencePanel from './EvidencePanel';
 import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
-import { TodayChip, TodayRow, TodayTextAction, TodayPanel, DesignText } from './TodayDesign';
-import { TodayWeekStats, TodayCoaching } from './TodayWeek';
+import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
+import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
 import { sessionDisplayName } from '../../lib/blockProgression';
 import { weekCompleteLine } from '../../lib/planDisplay';
+import { NEUTRAL_BLOCK_LINE } from '../../lib/readinessSummary';
 import { activationBannerLine } from '../../lib/activationNudge';
-import { BLOCK_START_SENTENCE } from '../../lib/blockExplain';
 import { inviteMessage } from '../../lib/community/earlyDays';
 import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { openCoachingSetup } from '../../hooks/useCoachingSetUp';
 import { snoozeCoachingCard } from '../../lib/coachingSetup';
 import { localWeekStartMs } from '../../lib/dayKey';
-import { formatDate } from '../../lib/displayFormat';
+import { formatDate, joinSep } from '../../lib/displayFormat';
+import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
+import { sessionSummaryParams } from '../../lib/sessionReport';
+import { getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../../lib/database';
+import { energyUnitLabel, formatEnergy } from '../../lib/format';
+import { todayLocalKey } from '../../lib/dayKey';
+import { logWarn } from '../../lib/errorLog';
 
 export default function TodayRedesign({ v }) {
   const {
@@ -55,7 +69,6 @@ export default function TodayRedesign({ v }) {
     planAllWorkouts,
     activePlan,
     recoveryLabel,
-    planProgress,
     circuitLine,
     isStartingWorkout,
     handleStartNextWorkout,
@@ -94,9 +107,15 @@ export default function TodayRedesign({ v }) {
     plateauBanner,
     dismissPlateauBanner,
     todayLineItem,
-    weekCompleteChipLine,
     latestCoachOutput,
     latestCoachDecisionComplete,
+    lastSession,
+    lastSessionParams,
+    units,
+    remainingToday,
+    energyUnit,
+    loadFailed,
+    retryLoad,
   } = v;
   const sessionName = displayWorkout
     ? (sessionDisplayName(
@@ -107,13 +126,24 @@ export default function TodayRedesign({ v }) {
     ) || displayWorkout?.routine?.name || '')
     : '';
   const exerciseTotal = effectiveSessionCount ?? exerciseCounts[displayWorkout?.routine?.id];
-  const readinessChip = readinessSummary ? (
-    <TodayChip
-      line={readinessSummary.line}
-      onPress={() => { haptics.selection(); setShowBlockShape(true); }}
-      accessibilityLabel="See the shape of your training block and what the effort target means"
-    />
-  ) : null;
+  // The block line is the Coaching head's link (the approved frame), opening the
+  // block-shape sheet the old chip opened. In the two finished states the line
+  // is a sentence, not a label, so the link reads "Your training block" and the
+  // sentence goes where it belongs (the block-complete sub line; week complete
+  // already says it in its own sub line).
+  // The approved frames draw no block link under a withheld state (TodayScreens.js:
+  // `neutral ? undefined`), so the neutral line is not shown as one.
+  const blockLinkLine = readinessSummary && readinessSummary.line !== NEUTRAL_BLOCK_LINE
+    ? (blockAwaitingDecision || weekComplete ? 'Your training block' : readinessSummary.line)
+    : null;
+  const blockLink = blockLinkLine
+    ? { line: blockLinkLine, onPress: () => { haptics.selection(); setShowBlockShape(true); } }
+    : null;
+  // The week's count is the resolver's own (programmePosition.execution, executionSummary in
+  // blockProgression.js), the one Train and Coach read, never counted again here.
+  const doneOfWeek = programmePosition?.execution?.required > 0
+    ? { done: programmePosition.execution.completed, of: programmePosition.execution.required }
+    : null;
   const anotherSession = {
     label: 'Do another session',
     onPress: () => { haptics.selection(); setShowChangeWorkout(true); },
@@ -133,11 +163,17 @@ export default function TodayRedesign({ v }) {
   } else if (blockAwaitingDecision) {
     hero = (
       <TodayHero
-        eyebrow="Block complete"
-        name="Every week of this block is done"
+        eyebrow="Training block"
+        name="Block complete"
         plainName
+        sub={Number(currentMesoWeek?.plannedWeeks) > 0
+          ? `${currentMesoWeek.plannedWeeks} weeks done. Choose what comes next.`
+          : 'Choose what comes next.'}
+        // The one extra muted line the frame does not draw: the fact that sets stay light until
+        // the choice is made (the block-finished line), kept because it is true and safety-relevant.
+        detail={readinessSummary?.line ?? null}
         primary={{
-          title: 'Choose what comes next',
+          title: 'Choose next block',
           onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans'); },
           accessibilityLabel: 'Choose what comes after this block',
         }}
@@ -152,30 +188,35 @@ export default function TodayRedesign({ v }) {
             accessibilityLabel: 'Post this finished block to Community',
           }] : []),
         ]}
-      >
-        {readinessChip}
-      </TodayHero>
+      />
     );
   } else if (weekComplete) {
     hero = (
       <TodayHero
-        eyebrow="Week complete"
-        name="Every session done this week"
+        eyebrow="This week"
+        name="Week complete"
         plainName
-        sub={weekCompleteLine(planAllWorkouts[0]?.name)}
+        sub={doneOfWeek
+          ? `${doneOfWeek.done} of ${doneOfWeek.of} ${doneOfWeek.of === 1 ? 'workout' : 'workouts'} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
+          : weekCompleteLine(planAllWorkouts[0]?.name)}
+        primary={{
+          title: 'Start a blank workout',
+          icon: 'play',
+          onPress: () => { haptics.selection(); startBlankSession(); },
+          accessibilityLabel: 'Start a blank workout. Your week is done, so this is an extra session.',
+          testID: 'today-start-blank',
+        }}
         actions={[anotherSession]}
-      >
-        {readinessSummary?.line !== weekCompleteChipLine ? readinessChip : null}
-      </TodayHero>
+      />
     );
   } else if (activePlan && displayWorkout) {
     hero = (
       <TodayHero
-        eyebrow={recoveryLabel ? `${recoveryLabel} · ${planProgress}` : planProgress}
+        eyebrow="Next workout"
         onOptions={() => { haptics.selection(); setShowChangeWorkout(true); }}
         name={sessionName}
         siblings={planAllWorkouts.map((r) => r.name)}
-        sub={circuitLine || (exerciseTotal ? `${exerciseTotal} exercises` : null)}
+        sub={joinSep(circuitLine || (exerciseTotal ? `${exerciseTotal} exercises` : null), recoveryLabel) || null}
         primary={{
           title: isStartingWorkout ? 'Starting...' : 'Start workout',
           icon: 'play',
@@ -184,17 +225,7 @@ export default function TodayRedesign({ v }) {
           accessibilityLabel: isStartingWorkout ? 'Starting workout' : `Start ${displayWorkout?.routine?.name || 'workout'}`,
           testID: 'today-start',
         }}
-      >
-        {readinessChip}
-        {coachBrief ? (
-          <View style={styles.briefRow}>
-            <DesignText role="detail" muted style={styles.briefText}>
-              {`${coachBrief.headline}. ${coachBrief.body}${coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}`}
-            </DesignText>
-            <TodayTextAction label="Dismiss" icon={null} onPress={dismissBrief} accessibilityLabel="Dismiss coaching brief" />
-          </View>
-        ) : null}
-      </TodayHero>
+      />
     );
   } else if (activePlan && planHasNoSessions) {
     hero = (
@@ -214,41 +245,57 @@ export default function TodayRedesign({ v }) {
       />
     );
   } else if (!initialLoading) {
+    // The approved empty frame (B01, TodayScreens.js:131-132): the title, the one sentence and ONE
+    // full-width primary, "Choose programme", which opens the library. The two other ways in keep
+    // their handlers as quiet text actions under it (F-088): the coach builds a plan from the
+    // person's setup, and a blank workout. The six-week block sentence is not repeated here; it
+    // stays on Train's no-plan state and in the plan preview that "Build a plan for me" opens.
     hero = (
-      <View>
-        <EmptyState
-          icon="barbell-outline"
-          title="No active plan yet"
-          text={`Start with a plan and your coach builds one from your setup. If you just signed in on this phone, your existing plan may still be arriving. ${BLOCK_START_SENTENCE}`}
-          actionLabel="Start with a plan"
-          onAction={handleStartWithPlanPress}
-          busy={preparingPlan}
-          secondaryLabel="Browse plans"
-          onSecondary={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); }}
-        />
-        <TodayRow
-          first
-          leadingIcon="barbell-outline"
-          label="Start your first workout"
-          detail="Log your sets as you go. You do not need a plan to start, and next time Volyume will start you at the weights you log today."
-          accessibilityLabel="Start your first workout"
-          onPress={() => startBlankSession()}
-        />
-      </View>
+      <TodayHero
+        name="Choose your programme"
+        plainName
+        sub="Build a plan or pick one from the library, and your next workout appears here."
+        testID="today-empty-block"
+        primary={{
+          title: 'Choose programme',
+          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); },
+          accessibilityLabel: 'Choose a programme from the library',
+          testID: 'today-choose-programme',
+        }}
+        actions={[
+          {
+            label: preparingPlan ? 'Building your plan...' : 'Build a plan for me',
+            onPress: () => { if (!preparingPlan) handleStartWithPlanPress(); },
+            accessibilityLabel: 'Build a plan for me from your setup',
+            testID: 'today-start-with-plan',
+          },
+          {
+            label: 'Start a blank workout',
+            onPress: () => { haptics.selection(); startBlankSession(); },
+            accessibilityLabel: 'Start a blank workout. You do not need a plan to start.',
+            testID: 'today-start-blank',
+          },
+        ]}
+      />
     );
   }
   // While the first load settles the skeleton stands in; a plan-less hero
   // must not flash up before the plan is read.
   if (initialLoading) hero = null;
 
-  // The weigh-in panel: same gates and props as the legacy strip above.
-  const weighIn = !initialLoading && user?.id && coachingSetUp && todayWeight == null ? (
+  // The weigh-in row: every signed-in person, logged or not (F-092, F-093; it
+  // was coached users only and vanished once the weight was in). Same prompt rule
+  // and the same withhold as the weekly facts: `withholdFigures` is Home's own
+  // formula (calm mode, an open flag, a positive screening score, a failed read
+  // or no facts yet all read `edFlagOpen !== false`).
+  const withheld = firstReviewFacts?.edFlagOpen !== false;
+  const weighIn = !initialLoading && user?.id ? (
     <TodayStrip
       bwu={bwu}
       todayWeight={todayWeight}
       lastWeightKg={recentWeights.length ? recentWeights[recentWeights.length - 1] : (userProfile?.weightKg ?? null)}
       lastWeighInKg={recentWeights.length ? recentWeights[recentWeights.length - 1] : null}
-      withholdFigures={firstReviewFacts?.edFlagOpen !== false}
+      withholdFigures={withheld}
       prefillLastWeight={firstReviewFacts?.weightFiguresWithheld === false}
       savingWeight={savingWeight}
       onLogWeight={handleLogWeight}
@@ -258,17 +305,35 @@ export default function TodayRedesign({ v }) {
       asRows
     />
   ) : null;
-  // The grey panel: the weigh-in row (above) and the "Log food" row (CEO
-  // ruling B2 on LOC-825): no figures, shown in every state, opening the diary.
-  const foodRow = !initialLoading ? (
+  // The Nutrition row (CEO ruling on LOC-894, 2 Dec, item 8, which replaced
+  // ruling B2): it opens FOOD SEARCH for today, not the Diary, and shows the
+  // figure the Nutrition tab shows. remainingToday is the Diary's own chain
+  // (lib/food/remainingToday.js), so the two cannot disagree. No stored target
+  // reads as what was logged, or nothing; a failed read draws no figure.
+  const energy = energyUnit || 'kcal';
+  let nutritionDetail = null;
+  if (remainingToday?.remainingKcal != null) {
+    const left = remainingToday.remainingKcal;
+    nutritionDetail = `${formatEnergy(Math.abs(left), energy)} ${energyUnitLabel(energy)} ${left < 0 ? 'over' : 'remaining'}`;
+  } else if (remainingToday?.eatenKcal > 0) {
+    nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
+  }
+  const foodRow = !initialLoading && user?.id ? (
     <TodayRow
       first={!weighIn}
       inPanel
       chevron={false}
       testID="today-log-food"
-      leadingIcon="restaurant-outline"
+      leadingIcon="nutrition"
       label="Nutrition"
-      trailing={<TodayTextAction label="Log food" onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'DiaryTab', 'Diary'); }} />}
+      detail={nutritionDetail}
+      trailing={(
+        <TodayTextAction
+          label="Log food"
+          accessibilityLabel="Log food"
+          onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'DiaryTab', 'FoodSearch', { entryDate: todayLocalKey() }); }}
+        />
+      )}
     />
   ) : null;
   const panel = weighIn || foodRow ? <TodayPanel testID="today-panel">{weighIn}{foodRow}</TodayPanel> : null;
@@ -314,7 +379,13 @@ export default function TodayRedesign({ v }) {
       </View>
     );
   }
-  const quietOffer = coachingSetupCardShown && coachingCardModeState === 'compact' ? (
+  // A person with no plan is already being asked to start one, in the empty
+  // block above: "Set up coaching" is not said a second and third time there
+  // (F-088). Elsewhere the quiet "Coaching isn't set up yet" row is not an offer
+  // (D231) and may stand beside the one offer; the full card is never drawn with it.
+  const noPlan = !activePlan && !initialLoading && !hasActiveWorkout;
+  if (noPlan && shownOfferKey === 'coachingSetup') offer = null;
+  const quietOffer = !noPlan && coachingSetupCardShown && coachingCardModeState === 'compact' ? (
     <CoachingSetupCard surface="home" mode="compact" onPress={() => openCoachingSetup(navigation)} />
   ) : null;
   // The weekly facts, gated as the legacy pane is (a signed-in person with
@@ -326,10 +397,9 @@ export default function TodayRedesign({ v }) {
   const DAY_MS = 86400000;
   const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
   const daysIntoWeek = Math.min(7, Math.max(1, Math.round((todayMidnight.getTime() - localWeekStartMs()) / DAY_MS) + 1));
-  const weekSessions = (programmePosition?.sessions ?? []);
-  const week = !initialLoading && (weeklyShown || weekSessions.length > 0) ? (
+  const week = !initialLoading && (weeklyShown || doneOfWeek) ? (
     <TodayWeekStats
-      sessions={weekSessions.length > 0 ? { done: weekSessions.filter((x) => x?.state === 'completed').length, of: weekSessions.length } : null}
+      sessions={doneOfWeek}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
       onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'You'); }}
     />
@@ -346,16 +416,41 @@ export default function TodayRedesign({ v }) {
       onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); },
     }
     : null;
-  const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
-    ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface }
+  // "Next check-in": the one set of check-in words (coachLedger.js). The ruled
+  // weigh-in line joins it only while the weekly facts are not withheld and the
+  // weigh-ins are short (the resolver builds both; this adds no rule of its own).
+  const weighInNeed = evidencePanelItem?.variant === 'full'
+    ? (evidencePanelItem.rows.find((row) => row.key === 'weighIns' && !row.done)?.label ?? null)
     : null;
-  const coaching = !initialLoading ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} /> : null;
-  // The pane keeps its rows; its countdown now lives in "Next check-in", so a
-  // neutral pane (the countdown alone) has nothing left to draw.
-  const paneHasRows = !!evidencePanelItem && (evidencePanelItem.rows.length > 0 || !!evidencePanelItem.title);
-  const evidence = weeklyShown && paneHasRows ? (
-    <EvidencePanel panel={{ ...evidencePanelItem, countdown: null }} onPress={openFirstReviewSurface} testID="evidence-panel" />
-  ) : null;
+  const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
+    ? { countdown: evidencePanelItem.countdown, need: weighInNeed, onPress: openFirstReviewSurface }
+    : null;
+  const brief = coachBrief && !hasActiveWorkout && !blockAwaitingDecision && !weekComplete
+    ? {
+      text: `${coachBrief.headline}. ${coachBrief.body}${coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}`,
+      onDismiss: dismissBrief,
+    }
+    : null;
+  const coaching = !initialLoading ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} block={activePlan ? blockLink : null} brief={activePlan ? brief : null} /> : null;
+  // The last workout (the approved frame's last row): its own read-only summary.
+  const last = !initialLoading ? lastWorkoutRow(lastSession, Date.now(), { tonnage: lastSessionParams?.tonnage, setCount: lastSessionParams?.setCount, units }) : null;
+  const openLast = async () => {
+    haptics.selection();
+    // The params the loader built with the shared lookup; only if that read failed are they
+    // built here, with the same lookup, so the door never opens a different summary than Train's.
+    let params = lastSessionParams;
+    if (!params) {
+      try {
+        const [sets, lookup] = await Promise.all([getWorkoutSetsForWorkoutIds([lastSession.id]), getExerciseLookup()]);
+        params = sessionSummaryParams(lastSession, sets, lookup);
+      } catch (e) {
+        logWarn('TodayRedesign.openLast', e?.message);
+        params = sessionSummaryParams(lastSession, [], null);
+      }
+    }
+    navigation.navigate('WorkoutSummary', params);
+  };
+  const lastWorkout = last ? <TodayLastWorkout name={last.name} when={last.when} facts={last.facts} onPress={openLast} /> : null;
   const community = !initialLoading && communityRowVisible ? (
     <HomeCommunityTodayRow
       count={communityFriendsCount}
@@ -398,14 +493,11 @@ export default function TodayRedesign({ v }) {
       quietOffer={quietOffer}
       week={week}
       coaching={coaching}
-      evidence={evidence}
+      lastWorkout={lastWorkout}
       community={community}
       plateau={plateau}
+      loadError={!!loadFailed}
+      onRetry={retryLoad}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  briefRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 },
-  briefText: { flexShrink: 1 },
-});

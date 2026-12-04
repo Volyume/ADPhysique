@@ -17,7 +17,7 @@
  * prop from the code that already owned it.
  */
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../Icon';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
 import { designRole } from '../../styles/designRole';
@@ -66,7 +66,7 @@ export function TodayTextAction({ label, icon = 'add', onPress, accessibilityLab
       testID={testID}
       style={styles.textAction}
     >
-      {icon ? <Ionicons name={icon} size={17} color={pv.color.ink} /> : null}
+      {icon ? <Icon name={icon} role="inline" color={pv.color.ink} /> : null}
       <DesignText role="action">{label}</DesignText>
     </Pressable>
   );
@@ -103,14 +103,14 @@ export function TodayRow({
       testID={testID}
       style={[styles.row, !first && styles.rowRule, !first && inPanel && styles.rowRuleInPanel]}
     >
-      {leading || (leadingIcon ? <Ionicons name={leadingIcon} size={22} color={pv.color.muted} /> : null)}
+      {leading || (leadingIcon ? <Icon name={leadingIcon} role="row" color={pv.color.muted} /> : null)}
       <View style={styles.rowCopy}>
         <DesignText role="label">{label}</DesignText>
         {detail ? <DesignText role="detail" muted style={styles.rowDetail}>{detail}</DesignText> : null}
         {stacked ? <View style={styles.rowTrailingStack}>{trailing}</View> : null}
       </View>
       {stacked ? null : trailing}
-      {chevron && onPress ? <Ionicons name="chevron-forward" size={17} color={pv.color.muted} /> : null}
+      {chevron && onPress ? <Icon name="chevron" role="inline" color={pv.color.muted} /> : null}
     </Wrap>
   );
 }
@@ -136,7 +136,7 @@ export function TodayAttentionRow({
         {actionLabel ? (
           <View style={styles.attentionAction}>
             <DesignText role="action">{actionLabel}</DesignText>
-            <Ionicons name="chevron-forward" size={17} color={pv.color.muted} />
+            <Icon name="chevron" role="inline" color={pv.color.muted} />
           </View>
         ) : null}
       </PressableCard>
@@ -149,7 +149,7 @@ export function TodayAttentionRow({
           testID={testID ? `${testID}-dismiss` : undefined}
           style={styles.dismiss}
         >
-          <Ionicons name="close" size={18} color={pv.color.muted} />
+          <Icon name="close" role="inline" color={pv.color.muted} />
         </Pressable>
       ) : null}
     </View>
@@ -164,25 +164,25 @@ export function TodayChip({ line, onPress, accessibilityLabel }) {
   return (
     <PressableCard onPress={onPress} accessibilityLabel={accessibilityLabel || line} style={styles.chip} testID="readiness-chip">
       <DesignText role="detail" muted style={styles.chipText}>{line}</DesignText>
-      <Ionicons name="chevron-forward" size={16} color={pv.color.muted} />
+      <Icon name="chevron" role="inline" color={pv.color.muted} />
     </PressableCard>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: 14, paddingVertical: 2 },
-  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9 },
+  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.md, paddingVertical: pv.space.hair * 2 },
+  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, flexShrink: 1 },
+  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: pv.space.md, paddingVertical: pv.space.sm },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
   rowRuleInPanel: { borderTopColor: pv.color.lineInPanel },
   rowCopy: { flex: 1, minWidth: 0 },
-  rowDetail: { marginTop: 2 },
-  rowTrailingStack: { alignItems: 'flex-start', marginTop: 2 },
+  rowDetail: { marginTop: pv.space.hair * 2 },
+  rowTrailingStack: { alignItems: 'flex-start', marginTop: pv.space.hair * 2 },
   attentionWrap: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth * 2, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderColor: pv.color.line },
-  attention: { flex: 1, minHeight: 52, paddingVertical: 9, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10 },
+  attention: { flex: 1, minHeight: 52, paddingVertical: pv.space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
   attentionText: { flexShrink: 1 },
-  attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
   dismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm, marginTop: pv.space.sm },
   chipText: { flex: 1, minWidth: 0 },
 });

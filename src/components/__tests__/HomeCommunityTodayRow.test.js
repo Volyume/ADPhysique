@@ -25,6 +25,8 @@ jest.mock('expo-haptics', () => ({
 
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
 import { inviteLabel } from '../../lib/community/earlyDays';
+// LOC-869: the row draws its chevron through the shared Icon (design-system rule), so the test finds that.
+import Icon from '../Icon';
 
 function flattenText(node) {
   if (node == null) return '';
@@ -64,7 +66,7 @@ describe('HomeCommunityTodayRow', () => {
     expect(flattenText(tree.toJSON())).toContain('3 people you follow trained today');
 
     const chevrons = tree.root.findAll(
-      (n) => n.type === 'Ionicons' && n.props.name === 'chevron-forward',
+      (n) => n.type === Icon && n.props.name === 'chevron',
     );
     expect(chevrons.length).toBe(1);
 
@@ -81,7 +83,7 @@ describe('HomeCommunityTodayRow', () => {
 
     expect(hasText(tree, 'Invite')).toBe(true);
     // The zero line has no chevron and no whole-row press: Invite is its one action.
-    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'chevron-forward').length).toBe(0);
+    expect(tree.root.findAll((n) => n.type === Icon && n.props.name === 'chevron').length).toBe(0);
     expect(rowsOf(tree).length).toBe(0);
     const inviteButtons = inviteActions(tree);
     expect(inviteButtons.length).toBeGreaterThan(0);
@@ -126,7 +128,7 @@ describe('following nobody', () => {
     expect(inviteActions(tree).length).toBe(0);
 
     // Find people is the whole row (chevron, no separate button), labelled with the line.
-    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'chevron-forward').length).toBe(1);
+    expect(tree.root.findAll((n) => n.type === Icon && n.props.name === 'chevron').length).toBe(1);
     const action = rowsOf(tree).find((n) => n.props.accessibilityLabel === 'Find people to follow');
     expect(action).toBeTruthy();
     act(() => { action.props.onPress({ stopPropagation() {} }); });

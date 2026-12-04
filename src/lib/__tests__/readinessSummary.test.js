@@ -34,11 +34,11 @@ describe('buildReadinessSummary', () => {
   test('a planned recovery week states the calendar fact', () => {
     expect(buildReadinessSummary({
       currentMesoWeek: { ...BASE_MESO, isDeload: true }, gatedRecoveryState: PLANNED_RECOVERY, lastSession: RECENT, nowMs: NOW,
-    })).toEqual({ tone: 'recover', line: 'Recovery week, lighter sessions.' });
+    })).toEqual({ tone: 'recover', line: 'Recovery week, lighter sessions' });
     // C6 RB6-3: after a gap the week is only on the calendar.
     expect(buildReadinessSummary({
       currentMesoWeek: { ...BASE_MESO, isDeload: true }, gatedRecoveryState: PLANNED_RECOVERY, lastSession: { startedAt: NOW - 40 * 86400000 }, nowMs: NOW,
-    })).toEqual({ tone: 'recover', line: 'Recovery week on the calendar. Pick up whenever suits you.' });
+    })).toEqual({ tone: 'recover', line: 'Recovery week, pick up whenever suits you' });
   });
 
   test('D224: no recovery reading reaches the chip, alone or together', () => {
@@ -58,7 +58,7 @@ describe('buildReadinessSummary', () => {
 
   test('no last session at all reads as the zero-history line, not the default', () => {
     expect(buildReadinessSummary({ currentMesoWeek: BASE_MESO, lastSession: null, nowMs: NOW }))
-      .toEqual({ tone: 'go', line: 'See how this block works.' });
+      .toEqual({ tone: 'go', line: 'See how this block works' });
   });
 
   test('the default line tolerates a missing rir target', () => {
@@ -95,5 +95,19 @@ describe('buildReadinessSummary', () => {
   test('the block line carries no full stop, so it reads as a link label (F-300)', () => {
     const { line } = buildReadinessSummary({ currentMesoWeek: BASE_MESO, lastSession: RECENT, nowMs: NOW });
     expect(line).not.toMatch(/\.$/);
+  });
+});
+
+describe('the block line is a label, never a sentence (F-300, LOC-869)', () => {
+  const { NEUTRAL_BLOCK_LINE } = require('../readinessSummary');
+  const week = { weekIndex: 2, plannedWeeks: 6, isDeload: false };
+  test('no line ends in a full stop, in any state', () => {
+    const lines = [
+      buildReadinessSummary({ currentMesoWeek: week, lastSession: null, nowMs: NOW }),
+      buildReadinessSummary({ currentMesoWeek: week, lastSession: RECENT, nowMs: NOW }),
+      buildReadinessSummary({ currentMesoWeek: week, lastSession: RECENT, nowMs: NOW, neutral: true }),
+    ].map((x) => x.line);
+    lines.push(NEUTRAL_BLOCK_LINE);
+    for (const line of lines) expect(line).not.toMatch(/\.$/);
   });
 });

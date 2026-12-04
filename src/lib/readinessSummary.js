@@ -28,8 +28,11 @@
 // re-reads isDeload for the recovery-tone decision again.
 import { isLighterTrainingState, RECOVERY_STATE } from './recoveryState';
 
+/** The line under a withheld state (calm mode, an open flag...): the Coaching head draws no link for it (F-300, the approved frame). */
+export const NEUTRAL_BLOCK_LINE = 'How this block works';
+
 /**
- * Builds the single line for Today's block chip.
+ * Builds the single line for Today's block chip. No line ends in a full stop: it is a label (the Coaching head's link), not a sentence (F-300).
  *
  * @param {object} input
  * @param {{isDeload?: boolean, weekIndex?: number, plannedWeeks?: number, rirTarget?: number}|null} input.currentMesoWeek
@@ -64,17 +67,17 @@ export function buildReadinessSummary({
     const trainedRecently = Number.isFinite(Number(lastSession?.startedAt))
       && (nowMs - Number(lastSession.startedAt)) <= 14 * 86400000;
     return trainedRecently
-      ? { tone: 'recover', line: 'Recovery week, lighter sessions.' }
-      : { tone: 'recover', line: 'Recovery week on the calendar. Pick up whenever suits you.' };
+      ? { tone: 'recover', line: 'Recovery week, lighter sessions' }
+      : { tone: 'recover', line: 'Recovery week, pick up whenever suits you' };
   }
 
   // Priority 2 (lead activation ruling): no session logged yet, so "On
   // track" would claim a track record that does not exist. Founder device
   // order 2026-09-08: kept short enough to fit the chip.
-  if (!lastSession) return { tone: 'go', line: 'See how this block works.' };
+  if (!lastSession) return { tone: 'go', line: 'See how this block works' };
 
   // Priority 3: the default block line. Founder device order 2026-08-17: a
   // block fact, never an effort instruction; the week's shape stays one tap
   // away in the block-shape sheet (C22 single-counter law).
-  return { tone: 'go', line: neutral ? 'How this block works' : 'Training block on track' };
+  return { tone: 'go', line: neutral ? NEUTRAL_BLOCK_LINE : 'Training block on track' };
 }

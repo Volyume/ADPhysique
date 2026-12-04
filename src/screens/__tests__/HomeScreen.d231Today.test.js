@@ -443,15 +443,6 @@ function findByLabel(tree, matcher) {
 // Region markers: each is a stable accessibilityLabel/text the real
 // component renders regardless of which content variant is showing, so
 // "is this region present" never depends on copy.
-// The RENDERED text inside a host node (not its accessibilityLabel, which
-// for a couple of occupants — coach_decision, check_in — is a fixed generic
-// phrase distinct from the actual one-sentence copy the spec pins).
-function textOf(node) {
-  if (!node) return null;
-  const texts = node.findAll((n) => typeof n.type === 'string' && n.type === 'Text');
-  return texts.map((t) => (Array.isArray(t.props.children) ? t.props.children.join('') : t.props.children)).join('');
-}
-
 // Flag on (review items 46 and 50): the "needs you" line is a plain row with the
 // sentence, then its action word and a chevron, as separate Text nodes. The
 // sentence is the first one; the action word is the second.
@@ -468,12 +459,13 @@ const REGION = {
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
   heroPlanned: (tree) => findByLabel(tree, /^Workout options$/).length > 0,
-  heroNoPlan: (tree) => flattenText(tree).includes('No active plan yet'),
+  // LOC-869: the approved empty frame says "Choose your programme" (it said "No active plan yet").
+  heroNoPlan: (tree) => flattenText(tree).includes('Choose your programme'),
   // F-18 (evidence B-1/B-2/B-3): the three hero states added by the final
   // certification repair. Matched on their own copy, as heroNoPlan already
   // is, because none of them carries the training hero's options button.
-  heroWeekComplete: (tree) => flattenText(tree).includes('Every session done this week'),
-  heroBlockComplete: (tree) => flattenText(tree).includes('Every week of this block is done'),
+  heroWeekComplete: (tree) => flattenText(tree).includes('Week complete'),
+  heroBlockComplete: (tree) => flattenText(tree).includes('Block complete'),
   heroPlanNoSessions: (tree) => flattenText(tree).includes('Your plan has no sessions yet'),
   welcomeCard: (tree) => findByLabel(tree, 'Dismiss the welcome guide').length > 0,
   todayStrip: (tree) => flattenText(tree).includes('Morning weight'),
@@ -678,7 +670,7 @@ describe('D231: the plan update choice is a Today line occupant, not a card', ()
     established();
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(REGION.todayLineText(tree)).toBe('Your plan can be updated. It needs a choice from you.');
+    expect(REGION.todayLineText(tree)).toBe('Your plan has an update waiting for your choice.');
     expect(REGION.todayLineAction(tree)).toBe('Update');
     // The old card's body and its two buttons are gone.
     expect(flattenText(tree)).not.toContain('Updating it needs a choice from you');
@@ -838,7 +830,7 @@ describe('D231: rank order, through the real screen', () => {
     const { tree } = await mountHome({});
     expect(REGION.heroBlockComplete(tree)).toBe(true);
     // The "Block complete" main card says it, so the line moves on to the next rank.
-    expect(REGION.todayLineText(tree)).toBe('Your plan can be updated. It needs a choice from you.');
+    expect(REGION.todayLineText(tree)).toBe('Your plan has an update waiting for your choice.');
     // Pick another session: the main card is the training hero, which does not say the block is finished.
     await press(findByLabel(tree, 'Do another session from your plan')[0]);
     await press(findByLabel(tree, 'Day 1, Push Day')[0]);
@@ -851,7 +843,7 @@ describe('D231: rank order, through the real screen', () => {
     mockPlanChoice = true;
     established({ getLatestCoachOutput: COACH_OUTPUT }, { isCompletedCoachDecision: () => true });
     const { tree } = await mountHome({});
-    expect(REGION.todayLineText(tree)).toBe('Your plan can be updated. It needs a choice from you.');
+    expect(REGION.todayLineText(tree)).toBe('Your plan has an update waiting for your choice.');
     await press(dismissNode(tree));
     expect(REGION.todayLineText(tree)).toBe('Calories adjusted to 2100\u00a0kcal. See why.');
   });
@@ -913,13 +905,16 @@ describe('D231 dedupe: "Block complete" main card', () => {
     expect(flattenText(tree)).not.toContain('Block finished');
   });
 
-  test('the block chip keeps only its new part', async () => {
+  // LOC-869: the chip is gone (the approved frame has none above Start). Its one new
+  // part, that sets stay light until the person chooses, is the Block complete card's
+  // own line, said once; the block-shape sheet stays one tap away on the Coaching link.
+  test('the block sentence keeps only its new part and sits in the main card, said once', async () => {
     useAppStore.setState(PRO_USER);
     established({ getCurrentMesocycleWeek: async () => BLOCK_DONE });
     const { tree } = await mountHome({});
-    const chip = findByLabel(tree, CHIP_LABEL);
-    expect(chip).toHaveLength(1);
-    expect(textOf(chip[0])).toBe('Sets stay as light as a recovery week until you choose what comes next.');
+    expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(0);
+    expect(count(flattenText(tree), 'Sets stay as light as a recovery week until you choose what comes next.')).toBe(1);
+    expect(findByLabel(tree, 'Your training block')).toHaveLength(1);
   });
 });
 
@@ -935,15 +930,16 @@ describe('D231 dedupe: "Week complete" main card', () => {
     expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(0);
     expect(flattenText(tree)).not.toContain('Every session done for this week.');
     // The card itself still says it, once.
-    expect(count(flattenText(tree), 'Every session done this week')).toBe(1);
+    expect(count(flattenText(tree), 'Week complete')).toBe(1);
   });
 
-  test('the training hero keeps its chip (only the Week complete card drops it)', async () => {
+  test('the training block line is the Coaching head link, not a chip above Start (LOC-869)', async () => {
     useAppStore.setState(PRO_USER);
     established({ getCurrentMesocycleWeek: async () => ({ weekIndex: 2, plannedWeeks: 6, mesocycleId: 'm1', recoveryState: null }) });
     const { tree } = await mountHome({});
     expect(REGION.heroPlanned(tree)).toBe(true);
-    expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(1);
+    expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(0);
+    expect(findByLabel(tree, 'Training block on track')).toHaveLength(1);
   });
 });
 
@@ -955,7 +951,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
   const OFFER = {
     coaching: (tree) => flattenText(tree).includes(COACHING_SETUP_COPY.body),
     coachingRow: (tree) => findByLabel(tree, "Coaching isn't set up yet. Set up coaching").length > 0,
-    injuries: (tree) => flattenText(tree).includes('Anything Volyume should build your training around?'),
+    injuries: (tree) => flattenText(tree).includes('Any injuries or limitations?'),
     community: (tree) => flattenText(tree).includes('See who is training'),
     nudge: (tree) => flattenText(tree).includes(activationBannerLine(NUDGE_STAGE.STALLED_1).title),
   };
@@ -1028,7 +1024,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
     const { tree } = await mountHome({});
     const txt = flattenText(tree);
     const hero = txt.indexOf('Push Day');
-    const offer = txt.indexOf('Anything Volyume should build your training around?');
+    const offer = txt.indexOf('Any injuries or limitations?');
     expect(hero).toBeGreaterThan(-1);
     expect(offer).toBeGreaterThan(hero);
     expect(txt).not.toContain('Repeat');
@@ -1078,7 +1074,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
       const { tree } = await mountHome({});
       expect(OFFER.injuries(tree)).toBe(true);
       expect(findByLabel(tree, /Bench Press/).length).toBeGreaterThan(0);
-      expect(flattenText(tree).indexOf('Bench Press')).toBeGreaterThan(flattenText(tree).indexOf('Anything Volyume should build your training around?'));
+      expect(flattenText(tree).indexOf('Bench Press')).toBeGreaterThan(flattenText(tree).indexOf('Any injuries or limitations?'));
     } finally {
       db.getExerciseById = prevEx;
     }

@@ -5,7 +5,7 @@
  * drawing and are imported by the shared Today line and panels.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../Icon';
 import { CountBadge } from '../Indicators';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import useIsOffline from '../../hooks/useIsOffline';
@@ -38,7 +38,7 @@ export function TodayCommunityEntry({ navigation }) {
       style={styles.entry}
       testID="community-entry"
     >
-      <Ionicons name="people-outline" size={24} color={pv.color.ink} />
+      <Icon name="community" role="control" color={pv.color.ink} />
       {count > 0 ? <View style={styles.entryBadge}><CountBadge count={count} /></View> : null}
     </Pressable>
   );
@@ -58,5 +58,5 @@ export function TodayOfflineNotice() {
 const styles = StyleSheet.create({
   entry: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   entryBadge: { position: 'absolute', top: 2, right: -2 },
-  notice: { paddingVertical: 8 },
+  notice: { paddingVertical: pv.space.sm },
 });

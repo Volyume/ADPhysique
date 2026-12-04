@@ -211,10 +211,10 @@ function resolvePlanChoice(facts) {
   if (!f?.eligible) return null;
   return {
     key: 'plan_choice',
-    text: 'Your plan can be updated. It needs a choice from you.',
+    text: 'Your plan has an update waiting for your choice.',
     onPress: f.onPress,
     onDismiss: f.onDismiss ?? null,
-    accessibilityLabel: 'Your plan can be updated. It needs a choice from you. Tap to update your plan.',
+    accessibilityLabel: 'Your plan has an update waiting for your choice. Tap to update your plan.',
     wrap: true,
   };
 }

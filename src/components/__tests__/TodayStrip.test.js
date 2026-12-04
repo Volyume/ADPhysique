@@ -45,42 +45,82 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+const kgBox = (tree) => tree.root.findAll((n) => n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
+
 describe('weight cell', () => {
-  test('logged: shows the value and confirmation tick, no sparkline', async () => {
+  // LOC-869 (F-093): the logged row used to be a tap to the trend with a long
+  // press to edit (and Home stopped drawing it once the weight was in, so a
+  // fat-fingered reading was four taps away on Body metrics). It now stays, with
+  // its own visible Edit; the trend is one tap away under "View progress".
+  test('logged: the row stays with the value, no sparkline, and its own Edit', async () => {
     const tree = await render({ todayWeight: 82.4 });
     expect(json(tree)).toContain('Morning weight');
     expect(json(tree)).toContain('82.4 kg');
     expect(json(tree)).not.toContain('Sparkline');
-    expect(tree.root.findAll((n) => n.props.accessibilityLabel?.startsWith('Weight ')).length).toBeGreaterThan(0);
+    expect(findByLabel(tree, 'Edit morning weight, 82.4 kg')).toBeTruthy();
   });
 
-  test('logged with a trend door: tap opens trend, long-press edits', async () => {
-    const onOpenTrend = jest.fn();
-    const tree = await render({ todayWeight: 82.4, onOpenTrend });
-    const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to see your trend'))[0];
-    expect(cell).toBeTruthy();
-    act(() => cell.props.onPress());
-    expect(onOpenTrend).toHaveBeenCalled();
-    act(() => cell.props.onLongPress());
-    expect(json(tree)).toContain('Morning weight');
-  });
-
-  test('logged weight row offers an "Edit weight" accessibility action that opens the editor', async () => {
-    const tree = await render({ todayWeight: 82.4, onOpenTrend: jest.fn() });
-    const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to see your trend') && n.props.accessibilityActions)[0];
-    expect(cell).toBeTruthy();
-    expect(cell.props.accessibilityActions).toEqual([{ name: 'editWeight', label: 'Edit weight' }]);
-    expect(cell.props.delayLongPress).toBe(300);
-    act(() => cell.props.onAccessibilityAction({ nativeEvent: { actionName: 'editWeight' } }));
+  test('logged: Edit opens the entry with today\'s own reading in it, and Cancel closes it without a save', async () => {
+    const onLogWeight = jest.fn();
+    const tree = await render({ todayWeight: 82.4, onLogWeight });
+    act(() => findByLabel(tree, 'Edit morning weight, 82.4 kg').props.onPress());
+    expect(kgBox(tree).props.value).toBe('82.4');
     expect(findByLabel(tree, 'Save weight')).toBeTruthy();
+    act(() => findByLabel(tree, 'Cancel weigh-in').props.onPress());
+    expect(findByLabel(tree, 'Save weight')).toBeFalsy();
+    expect(findByLabel(tree, 'Edit morning weight, 82.4 kg')).toBeTruthy();
+    expect(onLogWeight).not.toHaveBeenCalled();
   });
 
-  test('logged without a trend door: tap still edits', async () => {
-    const tree = await render({ todayWeight: 82.4 });
-    const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to edit'))[0];
-    expect(cell).toBeTruthy();
-    act(() => cell.props.onPress());
-    expect(json(tree)).toContain('Morning weight');
+  test('logged: a corrected weight is saved through the same handler', async () => {
+    const onLogWeight = jest.fn();
+    const tree = await render({ todayWeight: 182, onLogWeight, lastWeighInKg: 82 });
+    act(() => findByLabel(tree, 'Edit morning weight, 182 kg').props.onPress());
+    const input = tree.root.findAll((n) => n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
+    act(() => input.props.onChangeText('82.4'));
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenCalledWith(82.4);
+  });
+
+  test('logged under a withhold (calm mode, an open flag, a failed read): no figure on the row, and Edit opens an empty box', async () => {
+    const tree = await render({ todayWeight: 82.4, withholdFigures: true });
+    expect(json(tree)).toContain('Logged today');
+    expect(json(tree)).not.toContain('82.4');
+    const edit = findByLabel(tree, 'Edit morning weight');
+    expect(edit).toBeTruthy();
+    expect(edit.props.accessibilityLabel).not.toMatch(/\d/);
+    act(() => edit.props.onPress());
+    expect(kgBox(tree).props.value).toBe('');
+    expect(json(tree)).not.toContain('82.4');
+  });
+
+  test('the row no longer has a trend door of its own (the trend lives under View progress)', async () => {
+    const tree = await render({ todayWeight: 82.4, onOpenTrend: jest.fn() });
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to see your trend')).length).toBe(0);
+  });
+
+  test('stone and pounds: two digits of stone move the cursor to the pounds box, and the whole reading saves', async () => {
+    const onLogWeight = jest.fn();
+    const tree = await render({ bwu: 'st', todayWeight: null, onLogWeight });
+    act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+    const focus = jest.fn();
+    const pounds = tree.root.findAll((n) => n.props.accessibilityLabel === 'Morning weight remaining pounds' && 'value' in n.props)[0];
+    expect(pounds).toBeTruthy();
+    const stone = tree.root.findAll((n) => n.props.accessibilityLabel === 'Morning weight in stones' && typeof n.props.onChangeText === 'function')[0];
+    expect(stone.props.maxLength).toBe(2);
+    act(() => stone.props.onChangeText('1'));
+    act(() => stone.props.onChangeText('12'));
+    expect(json(tree)).toContain('"value":"12"');
+    expect(focus).not.toHaveBeenCalled(); // (the host ref in this renderer is not focusable; the source guard below pins the advance)
+    act(() => pounds.props.onChangeText('7'));
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenCalledTimes(1);
+    expect(onLogWeight.mock.calls[0][0]).toBeCloseTo(12 * 6.35029 + 7 * 0.453592, 1);
+  });
+
+  test('source: the stone box hands focus to the pounds box at two digits', () => {
+    expect(SOURCE).toMatch(/if \(digits\.length >= 2\) poundsRef\.current\?\.focus\?\.\(\)/);
+    expect(SOURCE).toMatch(/ref=\{poundsRef\}/);
   });
 
   test('no log: compact weight prompt, not auto-expanded', async () => {
@@ -316,7 +356,6 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
     act(() => findByLabel(tree, 'Log morning weight').props.onPress());
     return tree;
   }
-  const kgBox = (tree) => tree.root.findAll((n) => n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
 
   test('the prop is omitted (every other caller): the last weight is in the box, as before', async () => {
     expect(kgBox(await open()).props.value).toBe('80');
@@ -348,8 +387,7 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
 
   test('the withhold is about the LAST weight: editing today\'s own entry still shows it', async () => {
     const tree = await render({ todayWeight: 82.4, lastWeightKg: 80, prefillLastWeight: false });
-    const cell = tree.root.findAll((n) => n.props.accessibilityLabel?.includes('Tap to edit'))[0];
-    act(() => cell.props.onPress());
+    act(() => findByLabel(tree, 'Edit morning weight, 82.4 kg').props.onPress());
     expect(kgBox(tree).props.value).toBe('82.4');
   });
 
@@ -374,6 +412,6 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
     expect(home).toMatch(/weightFiguresWithheld: withholdsWeightFigures\(safety\),/);
     expect(home).toMatch(/prefillLastWeight=\{firstReviewFacts\?\.weightFiguresWithheld === false\}/);
     expect(SOURCE).toMatch(/prefillLastWeight = true,/);
-    expect(SOURCE).toMatch(/setDraftFromKg\(todayWeight \|\| \(prefillLastWeight \? lastWeightKg : null\)\);/);
+    expect(SOURCE).toMatch(/const own = withholdFigures \? null : todayWeight;\s+setDraftFromKg\(own \|\| \(prefillLastWeight \? lastWeightKg : null\)\);/);
   });
 });

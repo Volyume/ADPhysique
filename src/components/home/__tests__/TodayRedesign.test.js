@@ -93,7 +93,7 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 beforeEach(() => { mockNavigateCrossTab.mockClear(); mockNetListener = null; });
 
 describe('the attention row (items 46 and 50)', () => {
-  const item = { key: 'plan_choice', text: 'Your plan can be updated. It needs a choice from you.', onPress: jest.fn(), onDismiss: null, accessibilityLabel: 'Your plan can be updated' };
+  const item = { key: 'plan_choice', text: 'Your plan has an update waiting for your choice.', onPress: jest.fn(), onDismiss: null, accessibilityLabel: 'Your plan can be updated' };
 
   test('words, action word and chevron between two hairlines: no fill, no underline', () => {
     const r = render(<TodayLine item={item} testID="today-line" />);
@@ -101,7 +101,7 @@ describe('the attention row (items 46 and 50)', () => {
     expect(all.some((s) => s.backgroundColor)).toBe(false);
     expect(all.some((s) => s.textDecorationLine)).toBe(false);
     expect(allText(r)).toContain('Update');
-    expect(r.root.findAll((n) => n.props.name === 'chevron-forward').length).toBeGreaterThan(0);
+    expect(r.root.findAll((n) => n.props.name === 'chevron').length).toBeGreaterThan(0);
     const wrap = hosts(r, (n) => mergeStyle(n.props.style).borderTopWidth && mergeStyle(n.props.style).borderBottomWidth)[0];
     expect(wrap).toBeTruthy();
   });
@@ -140,7 +140,7 @@ describe('a row carries one action (item 7)', () => {
   });
   test('a row with a tap and no trailing action keeps its chevron', () => {
     const r = render(<TodayRow label="Latest review" detail="Training on track" onPress={() => {}} />);
-    expect(r.root.findAll((n) => n.props.name === 'chevron-forward').length).toBeGreaterThan(0);
+    expect(r.root.findAll((n) => n.props.name === 'chevron').length).toBeGreaterThan(0);
   });
 });
 
@@ -278,12 +278,12 @@ describe('the weigh-in panel (S15, Today row 1)', () => {
     expect(empty.props.value).toBe('');
   });
 
-  test('a logged weight is a plain row with its one tap', () => {
-    const onOpenTrend = jest.fn();
-    const r = strip({ todayWeight: 82.1, onOpenTrend });
+  test('a logged weight stays as a plain row whose one action is Edit (F-093)', () => {
+    const r = strip({ todayWeight: 82.1 });
     expect(allText(r)).toContain('82.1');
-    act(() => byLabel(r, 'Weight 82.1 kg logged today. Tap to see your trend.')[0].props.onPress());
-    expect(onOpenTrend).toHaveBeenCalled();
+    expect(allText(r)).toContain('Edit');
+    act(() => byLabel(r, 'Edit morning weight, 82.1 kg')[0].props.onPress());
+    expect(byLabel(r, 'Save weight').length).toBeGreaterThan(0);
   });
 });
 
@@ -343,6 +343,16 @@ describe('offers and Community are plain rows, never a second dark button', () =
     act(() => byLabel(r, 'No thanks. Hides this offer for good.')[0].props.onPress());
     expect(hyt.onDismiss).toHaveBeenCalled();
     expect(filledInk(r)).toHaveLength(0);
+    // F-206 / F-300 (LOC-869): the offer is the approved frame's plain row, not a heavy card: a short title that
+    // does not wrap three lines at large text, one sentence, no icon, no paragraph and no second button.
+    const offerText = allText(r);
+    expect(offerText).toContain('Any injuries or limitations?');
+    expect(offerText).toContain('Tell us once and your plan and swaps will work around them.');
+    expect(offerText).not.toContain('Entirely optional, and you can change it any time');
+    expect(offerText).not.toMatch(/No thanks/);
+    expect(r.root.findAll((n) => n.props.name === 'body-outline')).toHaveLength(0);
+    act(() => byLabel(r, 'Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up')[0].props.onPress());
+    expect(hyt.onSetUp).toHaveBeenCalled();
 
     const setup = { onPress: jest.fn(), onNotNow: jest.fn() };
     r = render(<CoachingSetupCard surface="home" mode="full" {...setup} />);

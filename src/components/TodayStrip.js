@@ -98,6 +98,15 @@ export default function TodayStrip({
   const [weightInputSt, setWeightInputSt] = useState('');
   const [weightInputStLbs, setWeightInputStLbs] = useState('');
   const [editing, setEditing] = useState(false);
+  const poundsRef = useRef(null);
+  // F-094: a stone and pounds weigh-in is one flow. Two digits of stone (the
+  // reading is never over 99) move the cursor to the pounds field, so the
+  // person types "12" then "7" and never taps between two boxes.
+  const onStoneChange = useCallback((text) => {
+    const digits = String(text).replace(/[^0-9]/g, '');
+    setWeightInputSt(digits);
+    if (digits.length >= 2) poundsRef.current?.focus?.();
+  }, []);
 
   const setDraftFromKg = useCallback((kg) => {
     if (!kg || kg <= 0) return;
@@ -118,10 +127,13 @@ export default function TodayStrip({
   useEffect(() => {
     if (editing && !hasDraft && !prefilledRef.current) {
       prefilledRef.current = true;
-      setDraftFromKg(todayWeight || (prefillLastWeight ? lastWeightKg : null));
+      // Under Home's own withhold neither today's reading nor the last one is put
+      // in the box (F-093: the Edit on a logged row must not show a withheld figure).
+      const own = withholdFigures ? null : todayWeight;
+      setDraftFromKg(own || (prefillLastWeight ? lastWeightKg : null));
     }
     if (!editing) prefilledRef.current = false;
-  }, [editing, hasDraft, todayWeight, lastWeightKg, prefillLastWeight, setDraftFromKg]);
+  }, [editing, hasDraft, todayWeight, lastWeightKg, prefillLastWeight, withholdFigures, setDraftFromKg]);
 
   useEffect(() => {
     if (openWeightSignal) setEditing(true);
@@ -166,6 +178,12 @@ export default function TodayStrip({
   }, [bwu, weightInput, weightInputSt, weightInputStLbs, onLogWeight, lastWeighInKg, withholdFigures]);
 
   const startEdit = useCallback(() => setEditing(true), []);
+  const cancelEdit = useCallback(() => {
+    setWeightInput('');
+    setWeightInputSt('');
+    setWeightInputStLbs('');
+    setEditing(false);
+  }, []);
 
   function renderWeightInputRow() {
     return (
@@ -178,14 +196,16 @@ export default function TodayStrip({
               fieldStyle={styles.weightField}
               inputStyle={styles.weightInput}
               value={weightInputSt}
-              onChangeText={setWeightInputSt}
+              onChangeText={onStoneChange}
+              returnKeyType="next"
               placeholder="12st"
               placeholderTextColor={t.colors.textMuted}
               keyboardType="number-pad"
-              maxLength={3}
+              maxLength={2}
             />
             <TextField
               accessibilityLabel="Morning weight remaining pounds"
+              ref={poundsRef}
               containerStyle={styles.weightFieldContainer}
               fieldStyle={styles.weightField}
               inputStyle={styles.weightInput}
@@ -334,38 +354,40 @@ export default function TodayStrip({
       // title, one plain line, the entry with the last weight in it (empty
       // when Home withholds it), and one "Save weight" action.
       const carriesLast = todayWeight == null && prefillLastWeight && lastWeightKg;
+      const ownHidden = todayWeight != null && withholdFigures;
       return (
         <Wrap {...wrapProps}>
           <View style={styles.designEdit}>
             <DesignText role="label">Morning weight</DesignText>
             <DesignText role="sub" muted>Log today's weight.</DesignText>
             {renderWeightInputRow()}
-            {todayWeight == null ? (
+            {todayWeight == null || ownHidden ? (
               <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
             ) : null}
+            <TodayTextAction label="Cancel" icon={null} onPress={cancelEdit} accessibilityLabel="Cancel weigh-in" />
           </View>
         </Wrap>
       );
     }
     if (todayWeight != null) {
-      const hasTrendDoor = typeof onOpenTrend === 'function';
+      // F-093: the row stays once the weight is in, with its own Edit, so a
+      // wrong reading is fixed here and not four taps away on Body metrics. The
+      // figure is withheld exactly as the weekly pane withholds it (calm mode, an
+      // open flag, a positive screening score, a failed read): the row then only
+      // says it is logged. The trend is one tap away under "View progress".
       const shown = formatBodyWeightShort(todayWeight, bwu);
+      const detail = withholdFigures ? 'Logged today' : shown;
       return (
         <Wrap {...wrapProps}>
           <TodayRow
             first
             inPanel
-            leadingIcon="scale-outline"
+            chevron={false}
+            leadingIcon="weight"
             label="Morning weight"
-            detail={shown}
-            onPress={hasTrendDoor ? onOpenTrend : startEdit}
-            onLongPress={startEdit}
-            delayLongPress={300}
-            accessibilityLabel={hasTrendDoor
-              ? `Weight ${shown} logged today. Tap to see your trend.`
-              : `Weight ${shown} logged today. Tap to edit.`}
-            accessibilityActions={[{ name: 'editWeight', label: 'Edit weight' }]}
-            onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'editWeight') startEdit(); }}
+            detail={detail}
+            trailing={<TodayTextAction label="Edit" icon={null} onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel={withholdFigures ? 'Edit morning weight' : `Edit morning weight, ${shown}`} testID="today-weight-edit" />}
+            testID="today-weight-logged"
           />
         </Wrap>
       );
@@ -378,7 +400,7 @@ export default function TodayStrip({
           first
           inPanel
           chevron={false}
-          leadingIcon="scale-outline"
+          leadingIcon="weight"
           label="Morning weight"
           detail={detail}
           trailing={<TodayTextAction label="Log weight" onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel="Log morning weight" />}
