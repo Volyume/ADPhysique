@@ -190,10 +190,14 @@ describe('ACCOUNT: Back cannot bypass consent or required-safe data (C5-P30-01/0
   test('the wizard maps hardware Back to its own goBack only past the gated steps', () => {
     const src = read('screens/ProOnboardingScreen.js');
     expect(src).toMatch(/BackHandler\.addEventListener\('hardwareBackPress'/);
-    // step > 2 steps back; steps 1-2 (account, then sex/age/height/weight)
-    // return false, so the fail-closed exit stands and neither can be
-    // reached past backwards.
-    expect(stripComments(src)).toMatch(/if \(step > 2\) \{ goBack\(\); return true; \}\s*\n\s*return false;/);
+    // step > 2 steps back; step 1 (the account) returns false, so the
+    // fail-closed exit stands. RE-ANCHORED (LOC-870, F-030): step 2 of a full run
+    // (the sex/age/height/weight baseline) used to return false too; it now does
+    // what its on-screen Back does and returns to the start choice, which is not an
+    // earlier step of this wizard and sits after the consent gate. Coaching mode (a
+    // pushed screen) still falls through to false. Leaving is not advancing: the
+    // gate is untouched (the sex gate suites pin it).
+    expect(stripComments(src)).toMatch(/if \(step > 2\) \{ goBack\(\); return true; \}\s*\n\s*(?:\/\/[^\n]*\n\s*)*if \(step === 2 && !coachingMode\) \{ backToStartChoiceRef\.current\(\); return true; \}\s*\n\s*return false;/);
     // goBack itself still refuses the two gated steps.
     expect(stripComments(src)).toMatch(/if \(step === 1\) return;/);
     expect(stripComments(src)).toMatch(/if \(step === 2 && accountCreated\) return;/);
@@ -1252,7 +1256,9 @@ describe('DENSITY: the wizard explains each step once (C5-P36-01/02/03, D96)', (
     for (const sub of [
       'These details let the app set a safe starting baseline without guessing.',
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-      'An honest estimate makes your first plan more accurate. Skip this if you are not sure.',
+      // RE-ANCHORED (LOC-870, F-035): the skip instruction left the header sub; it is
+      // said once, on the field hint, in words that match the Skip for now button.
+      'An honest estimate makes your first plan more accurate.',
       'The plan should fit your real week, not the week you wish you had.',
       'Your goal sets the calorie direction, training bias and nutrition target.',
     ]) {
@@ -1917,11 +1923,13 @@ describe('NOTIFICATIONS: a denied permission produces no fake scheduled state (C
   });
 
   test('every surface that says "turn it on in Settings" can get there', () => {
-    for (const f of ['components/ProgressGhostCapture.js', 'screens/CoachingRemindersScreen.js']) {
-      const src = read(f);
-      expect(src).toMatch(/Linking\.openSettings\(\)/);
-      expect(src).toMatch(/accessibilityLabel="Open Settings"/);
-    }
+    // LOC-870 F-041: the two Settings reminder screens draw the denied banner
+    // as the shared AttentionLine, whose row is named by its text and its
+    // `actionLabel`; the literal accessibilityLabel stays on the ghost capture.
+    expect(read('components/ProgressGhostCapture.js')).toMatch(/Linking\.openSettings\(\)/);
+    expect(read('components/ProgressGhostCapture.js')).toMatch(/accessibilityLabel="Open Settings"/);
+    const reminders = read('screens/CoachingRemindersScreen.js');
+    expect(reminders).toMatch(/<AttentionLine actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
   });
 });
 

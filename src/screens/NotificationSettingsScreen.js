@@ -1,13 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, Switch, TouchableOpacity, ScrollView, Linking, Platform } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View, StyleSheet, Switch, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, iconSize, fontFamily } from '../styles/theme';
+import { spacing, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import BackHeader from '../components/BackHeader';
 import { requestNotificationPermissions, getNotificationPermissionStatus } from '../lib/notifications';
 import {
   scheduleTrainingReminders,
@@ -32,8 +28,9 @@ import {
 import { getPreference } from '../lib/notifications/preferences';
 import { setCommunityQuietHours } from '../lib/community';
 import useAppStore from '../store/useAppStore';
-import Card from '../components/Card';
-import SectionLabel from '../components/SectionLabel';
+import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { AttentionLine } from '../components/States';
+import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import { trackNow } from '../lib/telemetry/growth';
 
@@ -99,10 +96,10 @@ export default function NotificationSettingsScreen({ navigation }) {
   // Volyume is fully free (founder ruling): morning weight, weekly check-in
   // and meal reminders are coaching inputs available to everyone, same as
   // the general-utility training reminders. No tier read on this screen.
-  // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
-  // Memoised: this screen renders mapped meal-reminder rows.
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  // F-041: the page, the rows and the panel come from the shared Settings
+  // primitives, which read the live theme themselves (useSettingsStyles), so
+  // the screen carries no static colour island of its own.
+  const live = useSettingsStyles();
   const toast = useToast();
   const [morningEnabled, setMorningEnabled] = useState(false);
   const [morningHour, setMorningHour] = useState(7);
@@ -690,602 +687,308 @@ export default function NotificationSettingsScreen({ navigation }) {
     })));
   }
 
+  const trainingTime = fmt(trainingHour, trainingMinute);
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Notifications" />
-      <View style={[styles.subtitleWrap, live.subtitleWrap]}>
-        <Text style={[styles.subtitle, live.subtitle]}>
-          Volyume uses local notifications only, never marketing.
-        </Text>
+    <SettingsPage title="Notifications">
+      {/* F-041: the marketing line used to say every notification was local,
+          which is false for Community alerts and sat beside Privacy's "News
+          by email". It now says what is true and where email lives. */}
+      <Type role="sub" tone="muted" style={local.intro}>
+        Volyume never sends marketing notifications. Email is separate and set under Privacy.
+      </Type>
+
+      {/* Permission banner. F8 (discoverability audit 2026-08-10): "enable
+          them in your device settings" had no way to get there. Mirrors the
+          camera-flow pattern already shipped (ScanBarcodeScreen.js,
+          ScanLabelScreen.js) -- Linking.openSettings() as an explicit
+          tap-through, not just an instruction. F-041: the shared attention
+          line, the words carry the meaning (no warning-coloured text). */}
+      {permissionStatus === 'denied' && (
+        <AttentionLine actionLabel="Open Settings" onAction={() => Linking.openSettings()}>
+          Notifications are currently disabled. Enable them in your device settings to use these features.
+        </AttentionLine>
+      )}
+
+      {/* Morning weight + weekly check-in reminders moved to a dedicated
+          screen (Settings > Coaching reminders). The toggles here
+          were misleading. Those reminders are non-optional inputs to
+          the Coach, so flipping them off broke the coaching
+          loop. CoachingRemindersScreen exposes the day + hour pickers
+          without toggles; both reminders are always scheduled. This
+          screen now only handles training reminders. */}
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="pulse-outline"
+          label="Coaching reminders"
+          onPress={() => navigation.navigate('CoachingReminders')}
+          accessibilityLabel="Coaching reminders"
+          sub="Weigh-in and check-in times, check-in follow-ups and meal-plan reminders."
+        />
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, live.content]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Permission banner. F8 (discoverability audit 2026-08-10): "enable
-            them in your device settings" had no way to get there. Mirrors the
-            camera-flow pattern already shipped (ScanBarcodeScreen.js,
-            ScanLabelScreen.js) -- Linking.openSettings() as an explicit
-            tap-through, not just an instruction. */}
-        {permissionStatus === 'denied' && (
-          <View style={[styles.permissionBanner, live.permissionBanner]}>
-            <View style={styles.bannerRow}>
-              <Ionicons name="alert-circle-outline" size={20} color={t.colors.warning} style={styles.bannerIcon} />
-              <Text style={[styles.bannerText, live.bannerText]}>
-                Notifications are currently disabled. Enable them in your device settings to use these features.
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => Linking.openSettings()}
-              style={styles.bannerAction}
-              accessibilityRole="button"
-              accessibilityLabel="Open Settings"
-            >
-              <Text style={[styles.bannerActionText, live.bannerActionText]}>Open Settings</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Morning weight + weekly check-in reminders moved to a dedicated
-            screen (Settings > Coaching reminders). The toggles here
-            were misleading. Those reminders are non-optional inputs to
-            the Coach, so flipping them off broke the coaching
-            loop. CoachingRemindersScreen exposes the day + hour pickers
-            without toggles; both reminders are always scheduled. This
-            screen now only handles training reminders. */}
-        <TouchableOpacity
-          style={[styles.crossLink, live.crossLink]}
-          onPress={() => navigation.navigate('CoachingReminders')}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Coaching reminders"
-        >
-          <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-            <Ionicons name="pulse-outline" size={18} color={t.colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.crossLinkTitle, live.crossLinkTitle]}>Coaching reminders</Text>
-            <Text style={[styles.crossLinkSub, live.crossLinkSub]}>
-              Weigh-in and check-in times, check-in follow-ups and meal-plan reminders.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
-
-
-        {/* Section 3, Training reminders */}
-        <SectionLabel style={styles.sectionLabel}>Training reminders</SectionLabel>
-        <Card style={styles.card}>
-          {/* Toggle row */}
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="barbell-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Remind me to train</Text>
-            <Switch
+      {/* Section 3, Training reminders */}
+      <SectionHeader title="Training reminders" />
+      <View style={[styles.section, live.section]}>
+        {/* Helper text. FM-02 / C5-P18-05 (D96): the schedule is derived
+            from at least two FULL weeks of logged sessions
+            (trainingHabitSchedule.MIN_HISTORY_WEEKS), so a week-1 user could
+            switch this on, pick a time, see a persistent "Reminder time"
+            row and receive nothing for a fortnight with nothing on screen
+            saying why. The warm-up is stated, in the same shape as the
+            denied-permission line the meal reminders already carry. No
+            behaviour change and no new state: the honest "nothing is
+            scheduled yet" signal is the absence of a derived schedule.
+            F-041: it is the row's own sub line, so no divider sits above it. */}
+        <SettingRow
+          icon="barbell-outline"
+          label="Remind me to train"
+          sub={`Pick the time. Volyume learns the days you usually train from your recent workouts, and reminds you then.${trainingScheduleReady === false ? ' It needs a couple of weeks of logged sessions before it can tell which days those are, so these start once it can.' : ''}`}
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={trainingEnabled}
               onValueChange={handleTrainingToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Training reminder toggle"
             />
-          </View>
-
-          {/* Time picker row */}
-          {trainingEnabled && (
-            <View style={styles.expandedSection}>
-              <View style={[styles.divider, live.divider]} />
-              <TouchableOpacity
-                style={styles.timePickerRow}
-                onPress={handleTrainingTimePick}
-                accessibilityRole="button"
-                accessibilityLabel="Set reminder time"
-              >
-                <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Reminder time</Text>
-                <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                  {`${String(trainingHour).padStart(2, '0')}:${String(trainingMinute).padStart(2, '0')}`}
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-            </View>
           )}
+        />
+        {trainingEnabled && (
+          <SettingRow
+            label="Reminder time"
+            value={trainingTime}
+            onPress={handleTrainingTimePick}
+            accessibilityLabel="Set reminder time"
+          />
+        )}
+      </View>
 
-          {/* Helper text. FM-02 / C5-P18-05 (D96): the schedule is derived
-              from at least two FULL weeks of logged sessions
-              (trainingHabitSchedule.MIN_HISTORY_WEEKS), so a week-1 user could
-              switch this on, pick a time, see a persistent "Reminder time"
-              row and receive nothing for a fortnight with nothing on screen
-              saying why. The warm-up is stated, in the same shape as the
-              denied-permission line the meal reminders already carry. No
-              behaviour change and no new state: the honest "nothing is
-              scheduled yet" signal is the absence of a derived schedule. */}
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              Pick the time. Volyume learns the days you usually train from your recent workouts, and reminds you then.
-              {trainingScheduleReady === false ? ' It needs a couple of weeks of logged sessions before it can tell which days those are, so these start once it can.' : ''}
-            </Text>
-          </View>
-        </Card>
-
-        {/* S6: the early-activation nudge (tier-blind). Its own one-tap disable. */}
-        <SectionLabel style={styles.sectionLabel}>Getting started</SectionLabel>
-        <Card style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="rocket-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Getting-started nudges</Text>
-            <Switch
+      {/* S6: the early-activation nudge (tier-blind). Its own one-tap disable. */}
+      <SectionHeader title="Getting started" />
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="rocket-outline"
+          label="Getting-started nudges"
+          sub="A gentle reminder in your first couple of weeks if you have not logged a session yet. It stops on its own once you are into a routine."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={activationNudgeEnabled}
               onValueChange={handleActivationNudgeToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Getting-started nudge toggle"
             />
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              A gentle reminder in your first couple of weeks if you have not logged a session yet. It stops on its own once you are into a routine.
-            </Text>
-          </View>
-          {/* D142: the return nudge. One calm note after three weeks without
-              opening the app; never repeated, never under calm mode or an
-              open wellbeing flag. */}
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="leaf-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Welcome-back note</Text>
-            <Switch
+          )}
+        />
+        {/* D142: the return nudge. One calm note after three weeks without
+            opening the app; never repeated, never under calm mode or an
+            open wellbeing flag. */}
+        <SettingRow
+          icon="leaf-outline"
+          label="Welcome-back note"
+          sub="One calm note if three weeks pass without you opening Volyume, so you know your plan is still here. Never more than one."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={returnNudgeEnabled}
               onValueChange={handleReturnNudgeToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Welcome-back note toggle"
             />
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              One calm note if three weeks pass without you opening Volyume, so you know your plan is still here. Never more than one.
-            </Text>
-          </View>
-        </Card>
+          )}
+        />
+      </View>
 
-        {/* SD-15: Community's two notification categories, blob-backed,
-            default on -- same row/toggle components and persistence calls
-            as the sections above. */}
-        <SectionLabel style={styles.sectionLabel}>Community</SectionLabel>
-        <Card style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="people-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>New followers</Text>
-            <Switch
+      {/* SD-15: Community's two notification categories, blob-backed,
+          default on -- same row/toggle components and persistence calls
+          as the sections above. */}
+      <SectionHeader title="Community" />
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="people-outline"
+          label="New followers"
+          sub="Follow requests and new followers."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={communityFollowEnabled}
               onValueChange={handleCommunityFollowToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="New followers toggle"
             />
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              Follow requests and new followers.
-            </Text>
-          </View>
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="chatbubble-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Reactions and comments</Text>
-            <Switch
+          )}
+        />
+        <SettingRow
+          icon="chatbubble-outline"
+          label="Reactions and comments"
+          sub="When someone reacts to or comments on your posts."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={communityActivityEnabled}
               onValueChange={handleCommunityActivityToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Reactions and comments toggle"
             />
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              When someone reacts to or comments on your posts.
-            </Text>
-          </View>
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="mail-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Messages</Text>
-            <Switch
+          )}
+        />
+        <SettingRow
+          icon="mail-outline"
+          label="Messages"
+          sub="From people you are connected with."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={communityMessageEnabled}
               onValueChange={handleCommunityMessageToggle}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Messages toggle"
             />
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              From people you are connected with.
-            </Text>
-          </View>
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              These arrive when something happens, and never while a wellbeing check is open.
-            </Text>
-          </View>
-          <View style={[styles.divider, live.divider]} />
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="moon-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Community quiet hours</Text>
-            <Switch
+          )}
+        />
+        <SettingRow
+          icon="moon-outline"
+          label="Community quiet hours"
+          sub="A Community push that would land inside this window waits until it ends and shows in-app instead."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={communityQuietHours.enabled}
               onValueChange={(v) => persistCommunityQuietHours({ enabled: v })}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Community quiet hours toggle"
             />
-          </View>
-          {communityQuietHours.enabled ? (
-            <>
-              <TouchableOpacity
-                style={styles.timePickerRow}
-                onPress={() => pickCommunityQuietTime('start')}
-                accessibilityRole="button"
-                accessibilityLabel="Set Community quiet hours start time"
-              >
-                <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Starts</Text>
-                <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                  {`${String(communityQuietHours.startHour).padStart(2, '0')}:${String(communityQuietHours.startMinute).padStart(2, '0')}`}
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.timePickerRow}
-                onPress={() => pickCommunityQuietTime('end')}
-                accessibilityRole="button"
-                accessibilityLabel="Set Community quiet hours end time"
-              >
-                <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Ends</Text>
-                <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                  {`${String(communityQuietHours.endHour).padStart(2, '0')}:${String(communityQuietHours.endMinute).padStart(2, '0')}`}
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-            </>
-          ) : null}
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              A Community push that would land inside this window waits until it ends and shows in-app instead.
-            </Text>
-          </View>
-        </Card>
+          )}
+        />
+        {communityQuietHours.enabled ? (
+          <>
+            <SettingRow
+              label="Starts"
+              value={fmt(communityQuietHours.startHour, communityQuietHours.startMinute)}
+              onPress={() => pickCommunityQuietTime('start')}
+              accessibilityLabel="Set Community quiet hours start time"
+            />
+            <SettingRow
+              label="Ends"
+              value={fmt(communityQuietHours.endHour, communityQuietHours.endMinute)}
+              onPress={() => pickCommunityQuietTime('end')}
+              accessibilityLabel="Set Community quiet hours end time"
+            />
+          </>
+        ) : null}
+      </View>
+      <SectionNote>
+        These arrive when something happens, and never while a wellbeing check is open.
+      </SectionNote>
 
-        {/* Meal-log reminders (opt-in, gap #4): convenience-only, never a
-            streak. Volyume is fully free (founder ruling), so this is
-            available to everyone; the diary it points at carries no tier
-            gate either. */}
-        <SectionLabel style={styles.sectionLabel}>Meal reminders</SectionLabel>
-        <Card style={styles.card}>
-          {mealReminders.map((r, i) => (
-            <View key={r.id}>
-              {i > 0 ? <View style={[styles.divider, live.divider]} /> : null}
-              <View style={styles.toggleRow}>
-                <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-                  <Ionicons name="restaurant-outline" size={18} color={t.colors.primary} />
-                </View>
-                <Text style={[styles.toggleLabel, live.toggleLabel]}>{r.label}</Text>
-                <Switch
+      {/* Meal-log reminders (opt-in, gap #4): convenience-only, never a
+          streak. Volyume is fully free (founder ruling), so this is
+          available to everyone; the diary it points at carries no tier
+          gate either. */}
+      <SectionHeader title="Meal reminders" />
+      <View style={[styles.section, live.section]}>
+        {mealReminders.map((r) => (
+          <View key={r.id}>
+            <SettingRow
+              icon="restaurant-outline"
+              label={r.label}
+              showArrow={false}
+              rightElement={(
+                <ReminderSwitch
                   value={r.enabled}
                   onValueChange={(v) => toggleMealReminder(r.id, v)}
-                  trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-                  thumbColor={t.colors.primary}
-                  ios_backgroundColor={t.colors.surface2}
                   accessibilityLabel={`${r.label} reminder toggle`}
                 />
-              </View>
-              {r.enabled && (
-                <TouchableOpacity
-                  style={styles.timePickerRow}
-                  onPress={() => pickMealReminderTime(r.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Set ${r.label} reminder time`}
-                >
-                  <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Reminder time</Text>
-                  <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                    {`${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-                </TouchableOpacity>
               )}
-            </View>
-          ))}
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
-              {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
-                  persists a switch as on even when permission is denied, but
-                  never actually schedules anything -- so the switch looked
-                  live with no explanation nearby. One honest line, no
-                  behaviour change. */}
-              {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
-            </Text>
+            />
+            {r.enabled && (
+              <SettingRow
+                label="Reminder time"
+                value={fmt(r.hour, r.minute)}
+                onPress={() => pickMealReminderTime(r.id)}
+                accessibilityLabel={`Set ${r.label} reminder time`}
+              />
+            )}
           </View>
-        </Card>
+        ))}
+      </View>
+      <SectionNote>
+        Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
+        {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
+            persists a switch as on even when permission is denied, but
+            never actually schedules anything -- so the switch looked
+            live with no explanation nearby. One honest line, no
+            behaviour change. */}
+        {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
+      </SectionNote>
 
-        {/* Quiet hours (E2.2): the window every reminder respects. */}
-        <SectionLabel style={styles.sectionLabel}>Quiet hours</SectionLabel>
-        <Card style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={[styles.toggleIconWrap, live.toggleIconWrap]}>
-              <Ionicons name="moon-outline" size={18} color={t.colors.primary} />
-            </View>
-            <Text style={[styles.toggleLabel, live.toggleLabel]}>Quiet hours</Text>
-            <Switch
+      {/* Quiet hours (E2.2): the window every reminder respects. */}
+      <SectionHeader title="Quiet hours" />
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="moon-outline"
+          label="Quiet hours"
+          sub={`A reminder that would land inside this window waits until it ends. Applies to every reminder Volyume schedules.${permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so nothing will fire until they are enabled.' : ''}`}
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
               value={quietHours.enabled !== false}
               onValueChange={(v) => persistQuietHours({ enabled: v })}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={t.colors.primary}
-              ios_backgroundColor={t.colors.surface2}
               accessibilityLabel="Quiet hours toggle"
             />
-          </View>
-          {quietHours.enabled !== false && (
-            <>
-              <TouchableOpacity
-                style={styles.timePickerRow}
-                onPress={() => pickQuietTime('start')}
-                accessibilityRole="button"
-                accessibilityLabel="Set quiet hours start time"
-              >
-                <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Starts</Text>
-                <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                  {`${String(quietHours.startHour).padStart(2, '0')}:${String(quietHours.startMinute).padStart(2, '0')}`}
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.timePickerRow}
-                onPress={() => pickQuietTime('end')}
-                accessibilityRole="button"
-                accessibilityLabel="Set quiet hours end time"
-              >
-                <Text style={[styles.timePickerLabel, live.timePickerLabel]}>Ends</Text>
-                <Text style={[styles.timePickerValue, live.timePickerValue]}>
-                  {`${String(quietHours.endHour).padStart(2, '0')}:${String(quietHours.endMinute).padStart(2, '0')}`}
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-            </>
           )}
-          <View style={[styles.helperRow, live.helperRow]}>
-            <Text style={[styles.helperText, live.helperText]}>
-              A reminder that would land inside this window waits until it ends. Applies to every reminder Volyume schedules.{permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so nothing will fire until they are enabled.' : ''}
-            </Text>
-          </View>
-        </Card>
+        />
+        {quietHours.enabled !== false && (
+          <>
+            <SettingRow
+              label="Starts"
+              value={fmt(quietHours.startHour, quietHours.startMinute)}
+              onPress={() => pickQuietTime('start')}
+              accessibilityLabel="Set quiet hours start time"
+            />
+            <SettingRow
+              label="Ends"
+              value={fmt(quietHours.endHour, quietHours.endMinute)}
+              onPress={() => pickQuietTime('end')}
+              accessibilityLabel="Set quiet hours end time"
+            />
+          </>
+        )}
+      </View>
 
-        {/* Bottom note */}
-        <View style={styles.bottomNote}>
-          <Text style={[styles.bottomNoteText, live.bottomNoteText]}>
-            {`Volyume never sends marketing notifications. These are local reminders with no server involved. You can disable them any time from your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
-          </Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      {/* Bottom note. F-041: it used to say the reminders needed no server, which is
+          false for Community alerts (sent when something happens). The
+          weekly-cap and Android-channel sentences are unchanged. */}
+      <Type role="sub" tone="muted" style={local.bottomNote}>
+        {`Volyume never sends marketing notifications. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
+      </Type>
+    </SettingsPage>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  subtitleWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  subtitle: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  // Scroll content
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-
-  // Permission banner
-  permissionBanner: {
-    backgroundColor: withAlpha(colors.warning, alpha.tint),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.warning, 0.35),
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  bannerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  bannerIcon: {
-    marginTop: spacing.hair,
-    flexShrink: 0,
-  },
-  bannerText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.warning,
-  },
-  bannerAction: {
-    alignSelf: 'flex-start',
-  },
-  bannerActionText: {
-    ...type.bodySm,
-    fontWeight: fontWeight.semibold,
-    color: colors.warning,
-    textDecorationLine: 'underline',
-  },
-
-  // Section label
-  sectionLabel: {
-    paddingHorizontal: spacing.xs,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-
-  // Card: the shared Card supplies surface, radius.lg and the 1px border.
-  // This card's rows own their own padding, so cancel Card's default padding
-  // and keep overflow hidden (the divider + rounded corners depend on it).
-  card: {
-    overflow: 'hidden',
-    padding: 0,
-  },
-
-  // Toggle row
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-  },
-  toggleIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleLabel: {
-    flex: 1,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
-  },
-
-  // Expanded section
-  expandedSection: {
-    paddingBottom: spacing.md,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-
-  // Helper text
-  helperRow: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    marginTop: spacing.xs,
-  },
-  helperText: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-  },
-
-  // Time picker row (training reminders)
-  timePickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-  },
-  timePickerLabel: {
-    flex: 1,
-    fontSize: fontSize.md,
-    color: colors.textPrimary,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  timePickerValue: {
-    ...type.num('bodyStrong'),
-    color: colors.primary,
-  },
-
-  // Bottom note
-  bottomNote: {
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.sm,
-  },
-  bottomNoteText: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-
-  crossLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  crossLinkTitle: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  crossLinkSub: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/borderRadius/borderWidth, no token) and
-// fontWeight (not part of useTheme()'s shape) are correctly omitted. No
-// notification-scheduling logic touched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    subtitleWrap: { paddingHorizontal: t.screenPadding },
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    subtitle: { ...t.type.bodySm, color: t.colors.textSecondary },
-    permissionBanner: { backgroundColor: withAlpha(t.colors.warning, alpha.tint), borderColor: withAlpha(t.colors.warning, 0.35) },
-    bannerText: { ...t.type.bodySm, color: t.colors.warning },
-    bannerActionText: { ...t.type.bodySm, fontWeight: fontWeight.semibold, color: t.colors.warning },
-    toggleIconWrap: { backgroundColor: t.colors.primaryBg },
-    toggleLabel: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    divider: { backgroundColor: t.colors.border },
-    helperRow: { borderTopColor: t.colors.borderSubtle },
-    helperText: { ...t.type.bodySm, color: t.colors.textMuted },
-    timePickerLabel: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    timePickerValue: { ...t.type.num('bodyStrong'), color: t.colors.primary },
-    bottomNoteText: { ...t.type.bodySm, color: t.colors.textMuted },
-    crossLink: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    crossLinkTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    crossLinkSub: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
+function fmt(hour, minute) {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
+
+// The switch every row on this screen carries. F-041: the thumb is the
+// primary colour only while the switch is ON and the muted ink when it is off
+// (never amber when off), with the same track as the other Settings screens
+// (SettingsPrivacyScreen, SettingsWorkoutScreen).
+function ReminderSwitch({ value, onValueChange, accessibilityLabel }) {
+  const t = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+      thumbColor={value ? t.colors.primary : t.colors.textMuted}
+      accessibilityLabel={accessibilityLabel}
+    />
+  );
+}
+
+// A helper line that belongs to the group above it: plain muted words under
+// the panel, with no hairline over it that would read as the next row.
+function SectionNote({ children }) {
+  return <Type role="sub" tone="muted" style={local.sectionNote}>{children}</Type>;
+}
+
+const local = StyleSheet.create({
+  intro: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  sectionNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
+  bottomNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg },
+});

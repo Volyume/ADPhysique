@@ -204,6 +204,27 @@ export function deviceOnlyMediaWarning(counts, action) {
 }
 
 /**
+ * What "Back up first" does when nothing is device-only (F-003, LOC-870). The
+ * backup still writes the whole app data file (deviceOnlyMediaBackup.js), so
+ * "export my data first" is true and offered on every delete and withdrawal.
+ */
+export const ACCOUNT_REMOVAL_BACKUP_NOTE = 'Back up first saves a copy of your data to a folder you choose, so you keep it.';
+
+/**
+ * The one consequence paragraph under Delete account and Withdraw consent
+ * (both run the same wipe): the media warning when device-only files exist or
+ * could not be counted, otherwise the standing backup note. Both flows read
+ * this, so the two can never describe the loss differently.
+ *
+ * @param {{photos:number, scans:number, videos:number, unknown:boolean}} counts
+ * @param {'deleteAccount'|'withdrawConsent'} action
+ * @returns {string}
+ */
+export function accountRemovalNote(counts, action) {
+  return deviceOnlyMediaWarning(counts, action) ?? ACCOUNT_REMOVAL_BACKUP_NOTE;
+}
+
+/**
  * The Account screen's Sign out row note. Its standing line ("Ends this
  * session after your local data is safe.") is only true when nothing
  * device-only exists; otherwise it says what sign-out deletes.

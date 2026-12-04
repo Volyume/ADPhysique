@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../components/Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, type } from '../styles/theme';
+import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { SettingsPage, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
+import Icon from '../components/Icon';
 import TextField from '../components/TextField';
 import Chip from '../components/Chip';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
@@ -19,7 +19,6 @@ import { ageYearsFromDateOfBirth, dateOfBirthFromAgeYears } from '../lib/profile
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { useToast } from '../components/Toast';
-import { DIETS } from '../lib/food/curatedMeals';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { touchTarget } from '../styles/layout';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
@@ -36,25 +35,25 @@ const HEIGHT_MAX_CM = 250;
 const AGE_MIN_YEARS = 13;
 const AGE_MAX_YEARS = 100;
 
-// Campaign 3 discoverability audit, finding #2 (docs/discoverability-audit-
-// 2026-08-10/SETTINGS-INVENTORY.md §4 #2): this screen used to hardcode a
-// 3-option list (omnivore/vegetarian/vegan) while the canonical DIETS list
-// (lib/food/curatedMeals.js, also used by DietaryPreferencesEditor.js) has a
-// 4th option, pescatarian. A pescatarian user saw no chip selected here and
-// any tap silently changed their diet, because both surfaces write the same
-// setDietPreference action against the same userProfile.dietPreference field
-// (verified: SettingsProfileScreen.js and DietaryPreferencesEditor.js both
-// call s.setDietPreference, which single-writes dietPreference,
-// useAppStore.js:1796-1808). Rendering from the shared DIETS list, with the
-// same labels DietaryPreferencesEditor uses, makes the two writers exactly
-// equivalent rather than just landing on the same field with different UIs.
+// Diet is edited in Dietary needs only (F-046, LOC-870): Profile used to carry a
+// second copy of the diet chips, with a different layout. It now shows one row
+// with the current diet that opens Dietary needs. The labels are the same ones
+// DietaryPreferencesEditor uses, so a pescatarian reads Pescatarian here (the
+// Campaign 3 finding #2 defect was a 3-option list that showed nothing selected
+// for that diet).
 const DIET_LABELS = {
   omnivore: 'Omnivore',
   pescatarian: 'Pescatarian',
   vegetarian: 'Vegetarian',
   vegan: 'Vegan',
 };
-const DIET_OPTIONS = DIETS.map((value) => ({ value, label: DIET_LABELS[value] || value }));
+
+// F-043: height can be typed in cm as well as feet and inches. Both are saved
+// as cm; this is only the unit on screen.
+const HEIGHT_MODES = [
+  { value: 'ftin', label: 'ft + in' },
+  { value: 'cm', label: 'cm' },
+];
 
 const SEX_OPTIONS = [
   { value: 'male', label: 'Male' },
@@ -66,17 +65,15 @@ const SEX_OPTIONS = [
 // (photo from the phone, a Volyume avatar, or clear) moved here from the retired
 // Athlete profile screen, on the same storage (avatarUri / avatarPreset on the
 // stored profile).
-export default function SettingsProfileScreen() {
-  const { user, userProfile, saveLocalProfile, setDietPreference } = useAppStore(
+export default function SettingsProfileScreen({ navigation }) {
+  const { user, userProfile, saveLocalProfile } = useAppStore(
     useShallow(s => ({
       user: s.user,
       userProfile: s.userProfile,
       saveLocalProfile: s.saveLocalProfile,
-      setDietPreference: s.setDietPreference,
     })),
   );
   const [editName, setEditName] = useState(userProfile?.firstName ?? '');
-  const [diet, setDiet] = useState(userProfile?.dietPreference ?? 'omnivore');
   const [sex, setSex] = useState(userProfile?.sex ?? null);
   // CP-8 (2026-07-09 UX audit, coverage-06-competitive-hps.md): height and
   // date of birth used to be editable in exactly one place, the Pro-only
@@ -88,6 +85,9 @@ export default function SettingsProfileScreen() {
   // lib/profileAge helpers onboarding already uses both ways).
   const [heightFt, setHeightFt] = useState('');
   const [heightIn, setHeightIn] = useState('');
+  // F-043: the unit the height is typed in. Always saved as cm.
+  const [heightMode, setHeightMode] = useState('ftin');
+  const [heightCmText, setHeightCmText] = useState('');
   const [age,      setAge]      = useState('');
   const toast = useToast();
   // Only the initial inside the picture mark reads this. The e-mail fallback
@@ -106,6 +106,8 @@ export default function SettingsProfileScreen() {
   const liveText = {
     dietBlock: { borderBottomColor: t.colors.borderSubtle },
     dietChipText: { ...t.type.label },
+    heightSegment: { backgroundColor: t.colors.surface2 },
+    cmUnit: { ...t.type.bodyStrong, color: t.colors.textSecondary },
   };
 
   // Prefill from the same source NutritionTargetsScreen prefills from
@@ -120,6 +122,7 @@ export default function SettingsProfileScreen() {
           const totalIn = Math.round(profile.heightCm / 2.54);
           setHeightFt(String(Math.floor(totalIn / 12)));
           setHeightIn(String(totalIn % 12));
+          setHeightCmText(String(Math.round(profile.heightCm)));
         }
         if (profile?.dateOfBirth) {
           const ageNum = ageYearsFromDateOfBirth(profile.dateOfBirth);
@@ -140,10 +143,19 @@ export default function SettingsProfileScreen() {
   // prefills from), merging into the existing body-profile row so sex/DOB
   // are preserved.
   async function saveHeight(ft, inches) {
-    if (!user?.id) return;
     const ftNum = parseInt(ft, 10) || 0;
     const inNum = parseDecimalInput(inches) || 0;
-    const heightCm = ftNum * 30.48 + inNum * 2.54;
+    await persistHeight(ftNum * 30.48 + inNum * 2.54);
+  }
+
+  // F-043: the same save from the cm field. parseDecimalInput reads a comma
+  // decimal on a comma-locale phone; blank is not saved; the same 100-250 check.
+  async function saveHeightCm(cmText) {
+    await persistHeight(parseDecimalInput(cmText) || 0);
+  }
+
+  async function persistHeight(heightCm) {
+    if (!user?.id) return;
     if (!heightCm) return;
     // AC-08: reject an out-of-range height rather than persisting it. This
     // feeds BMR/calorie-floor maths same as weight, so a mistyped figure
@@ -159,6 +171,25 @@ export default function SettingsProfileScreen() {
     } catch (e) {
       logError('SettingsProfile.saveHeight', e, {});
     }
+  }
+
+  // Switching the unit carries what is typed across, and saves nothing: the
+  // save is still on blur of the field the person types in.
+  function switchHeightMode(mode) {
+    if (mode === heightMode) return;
+    haptics.selection();
+    if (mode === 'cm') {
+      const cm = (parseInt(heightFt, 10) || 0) * 30.48 + (parseDecimalInput(heightIn) || 0) * 2.54;
+      if (cm) setHeightCmText(String(Math.round(cm)));
+    } else {
+      const cm = parseDecimalInput(heightCmText) || 0;
+      if (cm) {
+        const totalIn = Math.round(cm / 2.54);
+        setHeightFt(String(Math.floor(totalIn / 12)));
+        setHeightIn(String(totalIn % 12));
+      }
+    }
+    setHeightMode(mode);
   }
 
   // Date of birth is captured as age everywhere in the app (there is no date
@@ -219,6 +250,9 @@ export default function SettingsProfileScreen() {
     );
   }
 
+  const diet = userProfile?.dietPreference ?? 'omnivore';
+  const dietLabel = DIET_LABELS[diet] || diet;
+
   return (
     <SettingsPage title="Profile">
       <View style={[settingsStyles.section, live.section]}>
@@ -229,9 +263,11 @@ export default function SettingsProfileScreen() {
           displayName={displayName}
         />
         <View style={styles.nameRow}>
+          {/* F-043: a visible label, not only the placeholder (which vanishes
+              once a name is typed). The accessible name still reads "first name". */}
           <TextField
             containerStyle={styles.nameField}
-            leading={<Ionicons name="person-outline" size={18} color={t.colors.primary} />}
+            label="First name"
             value={editName}
             onChangeText={setEditName}
             placeholder="Your first name"
@@ -256,7 +292,7 @@ export default function SettingsProfileScreen() {
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
             <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Ionicons name="male-female-outline" size={18} color={t.colors.primary} />
+              <Icon name="male-female-outline" role="row" color={t.colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Biological sex</Text>
@@ -280,32 +316,64 @@ export default function SettingsProfileScreen() {
               );
             })}
           </View>
-          <Text style={[settingsStyles.settingSub, live.settingSub, styles.sensitiveNote]}>{SENSITIVE_NOTES.sex}</Text>
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
             <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Ionicons name="resize-outline" size={18} color={t.colors.primary} />
+              <Icon name="resize-outline" role="row" color={t.colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Height</Text>
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Used for calorie floors and nutrition targets.</Text>
             </View>
           </View>
-          <HeightFeetInchesField
-            feet={heightFt}
-            onChangeFeet={setHeightFt}
-            onBlurFeet={() => saveHeight(heightFt, heightIn)}
-            inches={heightIn}
-            onChangeInches={setHeightIn}
-            onBlurInches={() => saveHeight(heightFt, heightIn)}
-          />
-          <Text style={[settingsStyles.settingSub, live.settingSub, styles.sensitiveNote]}>{SENSITIVE_NOTES.height}</Text>
+          {/* F-043: ft + in or cm. Saved as cm either way. */}
+          <View style={[styles.heightSegment, liveText.heightSegment]} accessibilityRole="radiogroup">
+            {HEIGHT_MODES.map((opt) => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                selected={heightMode === opt.value}
+                onPress={() => switchHeightMode(opt.value)}
+                accessibilityRole="radio"
+                accessibilityLabel={opt.label}
+                style={styles.heightSegChip}
+                labelStyle={styles.heightSegLabel}
+              />
+            ))}
+          </View>
+          {heightMode === 'ftin' ? (
+            <HeightFeetInchesField
+              feet={heightFt}
+              onChangeFeet={setHeightFt}
+              onBlurFeet={() => saveHeight(heightFt, heightIn)}
+              inches={heightIn}
+              onChangeInches={setHeightIn}
+              onBlurInches={() => saveHeight(heightFt, heightIn)}
+            />
+          ) : (
+            <View style={styles.cmRow}>
+              <TextField
+                surface={t.colors.inputBg}
+                fieldStyle={styles.cmField}
+                inputStyle={styles.cmInput}
+                placeholderTextColor={t.colors.textMuted}
+                value={heightCmText}
+                onChangeText={setHeightCmText}
+                onBlur={() => saveHeightCm(heightCmText)}
+                placeholder="178"
+                keyboardType="decimal-pad"
+                maxLength={5}
+                accessibilityLabel="Height, centimetres"
+              />
+              <Text style={[styles.cmUnit, liveText.cmUnit]}>cm</Text>
+            </View>
+          )}
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
             <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
+              <Icon name="calendar-outline" role="row" color={t.colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Age</Text>
@@ -313,44 +381,32 @@ export default function SettingsProfileScreen() {
             </View>
           </View>
           <AgeYearsField value={age} onChangeText={setAge} onBlur={() => saveAge(age)} />
-          <Text style={[settingsStyles.settingSub, live.settingSub, styles.sensitiveNote]}>{SENSITIVE_NOTES.age}</Text>
         </View>
-        <View style={[styles.dietBlock, liveText.dietBlock]}>
-          <View style={styles.dietHeader}>
-            <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Ionicons name="nutrition-outline" size={18} color={t.colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Diet preference</Text>
-              <Text style={[settingsStyles.settingSub, live.settingSub]}>Filters the meals Volyume suggests.</Text>
-            </View>
-          </View>
-          <View style={styles.dietChipsWrap}>
-            {DIET_OPTIONS.map(opt => {
-              const active = diet === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={() => { haptics.selection(); setDiet(opt.value); setDietPreference(opt.value); }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Diet preference ${opt.label}`}
-                  style={styles.dietChipWrap}
-                  labelStyle={[styles.dietChipText, liveText.dietChipText]}
-                />
-              );
-            })}
-          </View>
-        </View>
+        {/* F-043: the "who can see this" line, once, at the end of the
+            personal-details panel. Sex and height share this exact sentence
+            (SENSITIVE_NOTES, unmodified); age is saved the same way, as a
+            date of birth in the same account. */}
+        <Text style={[settingsStyles.settingSub, live.settingSub, styles.footnote]}>{SENSITIVE_NOTES.sex}</Text>
+      </View>
+      {/* F-046: diet is edited in Dietary needs only; this row shows it and
+          opens that screen. */}
+      <SectionHeader title="Food" />
+      <View style={[settingsStyles.section, live.section]}>
+        <SettingRow
+          icon="nutrition-outline"
+          label="Diet"
+          sub={dietLabel}
+          accessibilityLabel={`Diet: ${dietLabel}`}
+          onPress={() => { haptics.selection(); navigation?.navigate?.('SettingsDietary'); }}
+        />
       </View>
     </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  // Item 4: the "who can see this" line under a sensitive field.
-  sensitiveNote: { marginTop: spacing.xs },
+  // F-043: the one "who can see this" line, at the end of the panel.
+  footnote: { padding: spacing.lg },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -381,23 +437,24 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     minHeight: touchTarget.minimum,
   },
-  // Diet preference now renders 4 options (finding #2 fix) instead of the
-  // 2/3-option rows above that share dietChips/dietChip with equal-width
-  // flex:1 chips. Wraps to a second line rather than squashing 4 chips into
-  // one row, matching DietaryPreferencesEditor.js's chipGrid pattern.
-  dietChipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  dietChipWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-  },
   dietChipText: {
     ...type.label,
     textAlign: 'center',
   },
+  // The ft + in | cm segment, in the same pattern as Units and Display.
+  heightSegment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface2,
+    borderRadius: radius.md,
+    padding: spacing.xxs,
+    gap: spacing.xxs,
+    marginBottom: spacing.md,
+  },
+  heightSegChip: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderRadius: radius.sm },
+  heightSegLabel: { textAlign: 'center' },
+  // The cm field matches HeightFeetInchesField's number fields.
+  cmRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  cmField: { borderRadius: radius.md, alignSelf: 'flex-start', minWidth: 120 },
+  cmInput: { ...type.body, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  cmUnit: { ...type.bodyStrong, color: colors.textSecondary },
 });

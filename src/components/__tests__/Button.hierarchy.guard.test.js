@@ -81,6 +81,9 @@ describe('the emphatic set is curated: committing actions only', () => {
       // Set a new password (item 2, 2026-10-20): "Save password" is the one
       // committing action on the screen the reset link opens.
       'screens/SetNewPasswordScreen.js',
+      // Article 9 consent (F-021, LOC-870): "Continue" is the one committing action
+      // (agree), in the fixed footer; the policy and decline rows are quiet rows.
+      'screens/Article9ConsentScreen.js',
     ]);
     for (const [file] of emphatic) expect(allowed.has(file)).toBe(true);
     expect(emphatic.length).toBeGreaterThan(10);
@@ -116,7 +119,13 @@ describe('the hand-rolled fills on the reviewed screens follow the same rule', (
     }
     expect(aw).not.toMatch(/completeBtnText: \{[^}]*onPrimary/);
   });
-  test('the in-app splash is gone: the boot hold is a bare background', () => {
-    expect(read('navigation/RootNavigator.js')).toMatch(/function SplashScreen\(\) \{\s*return <View style=\{splashStyles\.container\} \/>;\s*\}/);
+  test('the in-app splash is still no brand moment: a bare background that, after two seconds, adds a line and a spinner (F-020)', () => {
+    // F-020 (LOC-870) replaced the exact one-line body this pinned. The hold is
+    // still a plain View on the background colour with no Image and no Animated
+    // (rootNavigatorSplashWidth.guard and rootNavigatorSplashWait.test pin the rest).
+    const nav = read('navigation/RootNavigator.js');
+    expect(nav).toMatch(/function SplashScreen\(\) \{[\s\S]*?<View style=\{splashStyles\.container\}>/);
+    const body = nav.slice(nav.indexOf('function SplashScreen()'), nav.indexOf('// SigningInSplash removed'));
+    expect(body).not.toMatch(/\bImage\b|Animated/);
   });
 });

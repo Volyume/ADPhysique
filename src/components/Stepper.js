@@ -28,17 +28,15 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from './PressableCard';
-import { colors, fontWeight, spacing, radius, fontFamily } from '../styles/theme';
+import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 
-// AX-15: compact button is 30x34dp. 8dp uniform hit slop on every edge
-// brings the effective touch target to 46x50dp (>= the 44x44 minimum in
-// both axes) without growing the visible icon or value text. Matches the
-// same value already used ad hoc by two call sites (BuildWorkoutScreen.js,
-// ManualBuilderScreen's STEPPER_HIT_SLOP) -- promoted here as the default so
-// every compact Stepper gets it, not only the ones that remembered to ask.
-const COMPACT_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+// F-028 (LOC-870): the compact buttons are drawn at the 48 dp touch minimum
+// themselves (AX-15 had drawn them 30x34 and made up the difference with an 8 dp
+// hit slop that the row's own padding had to make room for). Nothing here relies
+// on hit slop any more: the box IS the target, so the row needs no padding and a
+// caller's `hitSlop` (four call sites still pass one) is harmless.
 
 export default function Stepper({
   value,
@@ -75,14 +73,7 @@ export default function Stepper({
   const SIZES = buildSizes(t.fontSize);
   const sizeStyle = SIZES[size] || SIZES.md;
   const isCompact = size === 'compact';
-  // AX-15: the compact button is a deliberately small 30x34dp visible
-  // affordance (keeps the whole control dense next to a settings row/value),
-  // but that left its touch target below the 44x44 minimum with no hit slop
-  // to make up the difference. Default hit slop on this size only; a
-  // caller-supplied hitSlop still wins (see rowCompact's matching padding
-  // below -- RN never lets hitSlop reach past the immediate parent's own
-  // bounds, so the parent has to make room for it).
-  const effectiveHitSlop = hitSlop ?? (isCompact ? COMPACT_HIT_SLOP : undefined);
+  const effectiveHitSlop = hitSlop;
 
   const handleAccessibilityAction = (event) => {
     if (event.nativeEvent.actionName === 'increment') {
@@ -191,20 +182,14 @@ function buildSizes(fs) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  // F-028: a borderless `surface` fill (no outline, no padding); the two 48 dp
+  // buttons sit flush inside it.
   rowCompact: {
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
-    // AX-15: React Native hitSlop is clipped at the nearest parent's own
-    // layout bounds ("the touch area never extends past the parent view
-    // bounds", Libraries/Components/View/ViewPropTypes.js) -- this row is
-    // the buttons' immediate parent, so it must carry padding matching
-    // COMPACT_HIT_SLOP or the hit slop above silently does nothing. Grows
-    // the pill's outer padding, not the button/icon/value inside it.
-    padding: 8,
   },
+  // sweep-allow container-border: a standalone (md) +/- button is a control, and its 3:1 outline is what marks it as one
   btn: {
     width: touchTarget.minimum,
     height: touchTarget.minimum,
@@ -215,9 +200,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Compact: the same 48 x 48 box, but no outline and no fill of its own (the row draws the surface).
   btnCompact: {
-    width: 30,
-    height: 34,
+    width: touchTarget.minimum,
+    height: touchTarget.minimum,
     borderWidth: 0,
     borderRadius: 0,
     backgroundColor: 'transparent',
@@ -234,10 +220,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   value: {
+    ...type.numBody,
     textAlign: 'center',
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
     color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
   },
 });
 
@@ -248,8 +233,8 @@ const styles = StyleSheet.create({
 // them.
 function buildLiveStyles(t) {
   return {
-    rowCompact: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+    rowCompact: { backgroundColor: t.colors.surface },
     btn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    value: { color: t.colors.textPrimary },
+    value: { ...t.type.numBody, color: t.colors.textPrimary },
   };
 }

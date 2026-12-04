@@ -11,12 +11,22 @@ const path = require('path');
 const NAV = fs.readFileSync(path.join(__dirname, '..', 'RootNavigator.js'), 'utf8');
 
 describe('RootNavigator SplashScreen is a bare hold, not a second brand moment', () => {
-  test('the in-app splash renders only the background', () => {
+  // F-020 (LOC-870) changed what the hold may show: a bare background for the
+  // first two seconds, then the words "Setting things up..." with a system
+  // spinner (rootNavigatorSplashWait.test.js proves the timing). It is still
+  // not a brand moment: no image, no animation, no wordmark. The old pin
+  // matched the one-line body `return <View style={splashStyles.container} />;`,
+  // which is now the first-two-seconds render; the no-Image/Animated rule stays.
+  test('the in-app splash renders the background, and after the wait only words and a spinner', () => {
     const fnStart = NAV.indexOf('function SplashScreen()');
-    const fnEnd = NAV.indexOf('const splashStyles', fnStart);
+    const fnEnd = NAV.indexOf('// SigningInSplash removed', fnStart);
     expect(fnStart).toBeGreaterThan(-1);
     const fnBody = NAV.slice(fnStart, fnEnd);
-    expect(fnBody).toMatch(/return <View style=\{splashStyles\.container\} \/>;/);
+    expect(fnBody).toMatch(/<View style=\{splashStyles\.container\}>/);
+    expect(fnBody).toMatch(/const timer = setTimeout\(\(\) => setWaiting\(true\), BOOT_NOTICE_MS\);\s*return \(\) => clearTimeout\(timer\);/);
+    expect(NAV).toMatch(/const BOOT_NOTICE_MS = 2000;/);
+    expect(fnBody).toContain('Setting things up...');
+    expect(fnBody).toContain('<ActivityIndicator');
     expect(fnBody).not.toMatch(/Image|Animated|wordmark|TAGLINE|accent/);
   });
 

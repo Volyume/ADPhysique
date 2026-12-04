@@ -140,7 +140,10 @@ export function SectionHeader({ title }) {
 // relying on the stack header, so this stays a no-op for them.
 // `scrollRef` (additive, 2026-09-03, D133): Injuries & limitations scrolls to the
 // card the add wizard just made, so a flow ends on the thing it created.
-export function SettingsPage({ title, children, scrollRef }) {
+// `keepTapsWithKeyboard` (additive, F-037): the Settings search field keeps its
+// keyboard up while the results show, and without this the first tap on a
+// result only dismissed the keyboard. Off for every other page.
+export function SettingsPage({ title, children, scrollRef, keepTapsWithKeyboard = false }) {
   // CP-10 stage 3: live theme (src/hooks/useTheme.js) for the page
   // background, so every SettingsPage-hosted sub-screen's backdrop follows a
   // theme change instead of staying on the frozen boot-time colour while its
@@ -158,7 +161,7 @@ export function SettingsPage({ title, children, scrollRef }) {
           every SettingsPage sub-page consistently. A no-op for sub-pages
           with no text input. */}
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>{children}</ScrollView>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps={keepTapsWithKeyboard ? 'handled' : undefined} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>{children}</ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

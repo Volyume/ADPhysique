@@ -6,6 +6,7 @@ import { StackActions } from '@react-navigation/native';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
 import { View, ScrollView, StyleSheet, AppState } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import Text from '../components/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from '../components/Button';
@@ -13,6 +14,7 @@ import Button from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { colors, spacing, motion, fontSize, fontWeight, fontFamily } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 // CP-10 stage 2 (docs/ux-world-class-audit-2026-07-09/
 // CP-10-restart-free-theming-plan.md, "Stage 2 — Root chrome"): the
 // NavigationContainer theme prop and the stackOptions header/card colours
@@ -859,6 +861,7 @@ function MainTabs() {
             ProfileTab: focused ? 'pulse' : 'pulse-outline',
             CommunityTab: focused ? 'people' : 'people-outline',
           };
+          // sweep-allow literal-icon-size: tab glyphs are Ionicons at the row role size (22); the kit glyph would change the tab bar look
           return <Ionicons name={icons[route.name] || 'ellipse'} size={22} color={color} />;
         },
       })}
@@ -2671,6 +2674,7 @@ export default function RootNavigator() {
   }) === 'auth_retry') {
     return (
       <View style={dbErrorStyles.container}>
+        {/* sweep-allow literal-icon-size: static boot frame, no theme hook */}
         <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
         <Text style={dbErrorStyles.title}>Could not check your sign-in</Text>
         <Text style={dbErrorStyles.body}>
@@ -2678,6 +2682,7 @@ export default function RootNavigator() {
           now, and your data is safe on this phone. Check your connection
           and try again, or sign in again.
         </Text>
+        {/* sweep-allow disabled-no-reason: label reads Trying again */}
         <Button
           title={authRetrying ? 'Trying again...' : 'Try again'}
           onPress={handleAuthRetry}
@@ -2704,6 +2709,7 @@ export default function RootNavigator() {
   if (dbInitFailed) {
     return (
       <ScrollView style={dbErrorStyles.scroll} contentContainerStyle={dbErrorStyles.scrollContent}>
+        {/* sweep-allow literal-icon-size: static boot frame, no theme hook */}
         <Ionicons name="cloud-offline-outline" size={40} color={colors.textMuted} />
         <Text style={dbErrorStyles.title}>Could not open your data</Text>
         <Text style={dbErrorStyles.body}>
@@ -2714,6 +2720,8 @@ export default function RootNavigator() {
         {dbResetFailed ? (
           <Text style={dbErrorStyles.body} accessibilityLiveRegion="polite">{DB_RESET_COPY.failedLine}</Text>
         ) : null}
+        {/* sweep-allow disabled-no-reason: label reads Trying again */}
+        {/* sweep-allow competing-primary: exclusive early-return frames */}
         <Button
           title={dbRetrying && !dbResetting ? 'Trying again...' : 'Try again'}
           onPress={handleDbRetry}
@@ -2861,8 +2869,31 @@ export default function RootNavigator() {
 // splash: the app opens on charcoal and the first screen fades in the
 // moment the boot gate lifts (bootGateResolved above), with no minimum
 // hold.
+// F-020 (LOC-870): the normal boot is quick, so for the first two seconds this is
+// still the bare background (no flash). Past that the wait is real (a slow
+// network, the 15 s consent failsafe), and a blank screen reads as a crash, so
+// a calm line and a spinner say the app is working. No Image and no wordmark
+// (D148): words and a system spinner only. The spinner is the one moving thing,
+// so it is left out under reduce motion and the words carry the state alone.
+const BOOT_NOTICE_MS = 2000;
 function SplashScreen() {
-  return <View style={splashStyles.container} />;
+  const [waiting, setWaiting] = useState(false);
+  const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaiting(true), BOOT_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const line = designRole('body', colors.textMuted);
+  return (
+    <View style={splashStyles.container}>
+      {waiting ? (
+        <View style={splashStyles.wait} accessibilityLiveRegion="polite">
+          {reduceMotion ? null : <ActivityIndicator color={colors.textMuted} />}
+          <Text maxFontSizeMultiplier={line.maxFontSizeMultiplier} style={line.style}>Setting things up...</Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 // SigningInSplash removed, restoreSessionFromCloud is now optimistic
@@ -2897,6 +2928,7 @@ const dbErrorStyles = StyleSheet.create({
   },
   title: {
     fontSize: fontSize.lg,
+    // sweep-allow non-role-type: static boot frame, no theme hook
     fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
     color: colors.textPrimary,
     textAlign: 'center',
@@ -2922,4 +2954,5 @@ const splashStyles = StyleSheet.create({
     // the hand-off (was hardcoded #000000).
     backgroundColor: colors.background,
   },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
 });

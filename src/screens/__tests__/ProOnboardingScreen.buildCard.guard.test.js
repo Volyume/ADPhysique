@@ -32,9 +32,12 @@ describe('the layout never moves during generation', () => {
     expect(SRC).toMatch(/seqIcon: \{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' \}/);
     expect(SRC).toMatch(/seqRow: \{[\s\S]{0,120}minHeight: 34/);
   });
-  test('the card is a charcoal surface with a hairline, not an outlined box', () => {
-    expect(SRC).toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth: 1,\s*borderColor: colors\.borderSubtle/);
-    expect(SRC).not.toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth: 1\.5/);
+  test('the card is the borderless grey panel, not an outlined box', () => {
+    // RE-WRITTEN (LOC-870, design-system sweep container-border): the card used to
+    // be a surface with a 1 px hairline; containers are now the borderless panel
+    // (surface fill from the live theme, the panel radius, no edge at all).
+    expect(SRC).toMatch(/seqPanel: \{\s*borderRadius: redesignTokens\.round\.panel,\s*padding: spacing\.lg,\s*\}/);
+    expect(SRC).not.toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth/);
   });
   test('reduce motion runs the same card with instant transitions', () => {
     // Every full onboarding runs the card; coaching mode builds no plan, so

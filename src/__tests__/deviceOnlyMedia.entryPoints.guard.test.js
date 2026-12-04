@@ -101,7 +101,10 @@ describe('useAccountActions: each confirmation reads the helper first', () => {
   };
 
   test('imports the shared helper', () => {
-    expect(HOOK).toMatch(/import \{ countDeviceOnlyMedia, deviceOnlyMediaWarning \} from '\.\.\/lib\/deviceOnlyMedia';/);
+    // RE-ANCHORED (LOC-870, F-003): delete account and withdrawal read the
+    // shared accountRemovalNote (the media warning, or the standing backup note
+    // when there is none) so both always offer "Back up first".
+    expect(HOOK).toMatch(/import \{ countDeviceOnlyMedia, deviceOnlyMediaWarning, accountRemovalNote \} from '\.\.\/lib\/deviceOnlyMedia';/);
   });
 
   test.each([
@@ -110,7 +113,8 @@ describe('useAccountActions: each confirmation reads the helper first', () => {
     ['consent withdrawal', 'async function handleWithdrawConsent()', '\n  return {', "'withdrawConsent'", "'Withdraw health-data consent?'"],
   ])('%s', (_name, sig, endSig, action, title) => {
     const b = body(sig, endSig);
-    const countAt = b.indexOf(`deviceOnlyMediaWarning(await countDeviceOnlyMedia(user?.id), ${action})`);
+    const reader = action === "'signOut'" ? 'deviceOnlyMediaWarning' : 'accountRemovalNote';
+    const countAt = b.indexOf(`${reader}(await countDeviceOnlyMedia(user?.id), ${action})`);
     const confirmAt = b.indexOf(title);
     expect(countAt).toBeGreaterThan(-1);
     expect(confirmAt).toBeGreaterThan(countAt);

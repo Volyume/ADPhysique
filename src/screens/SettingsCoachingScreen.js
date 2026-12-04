@@ -6,6 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { colors, spacing, type, withAlpha, alpha } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { getUserBodyProfile } from '../lib/database';
@@ -17,7 +18,8 @@ import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../
 import Chip from '../components/Chip';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
-// Cycle tracking shows for users whose body profile records a female sex.
+// The menstrual cycle row (cycle tracking) shows for users whose body profile
+// records a female sex.
 export default function SettingsCoachingScreen() {
   const { user, userProfile, saveLocalProfile } = useAppStore(
     useShallow(s => ({
@@ -129,10 +131,13 @@ export default function SettingsCoachingScreen() {
   // screen's own colour/type-bearing style keys the same way.
   const t = useTheme();
   const live = useSettingsStyles();
+  // Design-system check (LOC-870): the small line under a tone or autonomy label is the
+  // approved `detail` role (the deprecated caption role is retired).
+  const toneSubRole = designRole('detail', t.colors.textMuted);
   const liveText = {
     toneBlock: { borderBottomColor: t.colors.borderSubtle },
     toneLabel: { ...t.type.body, color: t.colors.textPrimary },
-    toneSub: { ...t.type.caption, color: t.colors.textMuted },
+    toneSub: toneSubRole.style,
   };
 
   return (
@@ -198,7 +203,7 @@ export default function SettingsCoachingScreen() {
             Safety copy is identical whatever is chosen. */}
         <View style={[styles.toneBlock, liveText.toneBlock]}>
           <Text style={[styles.toneLabel, liveText.toneLabel]}>Coaching tone</Text>
-          <Text style={[styles.toneSub, liveText.toneSub]}>
+          <Text maxFontSizeMultiplier={toneSubRole.maxFontSizeMultiplier} style={[styles.toneSub, liveText.toneSub]}>
             {coachTone === 'supportive'
               ? 'Plainer wording with a little more explanation.'
               : coachTone === 'precise'
@@ -235,7 +240,7 @@ export default function SettingsCoachingScreen() {
             never a promise to bypass a hold. */}
         <View style={[styles.toneBlock, liveText.toneBlock]}>
           <Text style={[styles.toneLabel, liveText.toneLabel]}>Autonomy</Text>
-          <Text style={[styles.toneSub, liveText.toneSub]}>
+          <Text maxFontSizeMultiplier={toneSubRole.maxFontSizeMultiplier} style={[styles.toneSub, liveText.toneSub]}>
             {coachAutonomy === 'coached'
               // D93 (Campaign 2, Phase 12): the D16 rule was a source
               // comment only - a Coached user whose week reverted to
@@ -270,9 +275,12 @@ export default function SettingsCoachingScreen() {
         {/* C2: the opt-in science layer. Off by default; everything stays
             plain English. On adds the technical term in brackets after the
             plain one on the coach's explanation surfaces. */}
+        {/* F-037 (LOC-870): plain names for the two technical labels
+            ("Show the science", "Cycle tracking"). Search still finds them by
+            the old words (settingsSearchIndex.js). */}
         <SettingRow
           icon="flask-outline"
-          label="Show the science"
+          label="Show the reasons behind coaching"
           // RC-5 (D96, Review C): the old sub promised plural "terms"
           // on plural "explanations"; the layer's one live mapping is
           // the weight-trend term. Say what it does. (No live coach
@@ -298,7 +306,7 @@ export default function SettingsCoachingScreen() {
         {bioSex === 'female' && (
           <SettingRow
             icon="calendar-outline"
-            label="Cycle tracking"
+            label="Menstrual cycle in coaching"
             sub="Adds an optional weekly check-in question so your coach can steady targets around your period."
             showArrow={false}
             rightElement={
@@ -326,7 +334,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   toneLabel: { ...type.body, color: colors.textPrimary },
-  toneSub: { ...type.caption, color: colors.textMuted },
+  toneSub: { color: colors.textMuted },
   toneChips: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   // DD10 (design-consistency-audit-2026-08-06): tone/autonomy pickers now
   // route through the shared Chip primitive; these just keep the three

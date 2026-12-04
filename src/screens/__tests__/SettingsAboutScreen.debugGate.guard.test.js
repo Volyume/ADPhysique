@@ -36,9 +36,13 @@ const CODE_ONLY = SRC
   .filter(line => !line.trim().startsWith('//'))
   .join('\n');
 
+// RE-ANCHORED (LOC-870, design-system check): the version row is the shared
+// `Press` (no TouchableOpacity), whose required `label` prop IS its spoken name
+// (it sets accessibilityLabel and the button role itself). The rules pinned are
+// unchanged: the name says only "share", never debug, log or hold.
 describe('SettingsAboutScreen: production version row never advertises DebugLog', () => {
   test('the accessibility label mentions only sharing, never debug/log/hold', () => {
-    const match = SRC.match(/accessibilityLabel="([^"]*)"\s*>/);
+    const match = SRC.match(/\blabel="(App version[^"]*)"\s*>/);
     expect(match).toBeTruthy();
     const label = match[1];
     expect(label).not.toMatch(/debug/i);
@@ -48,15 +52,17 @@ describe('SettingsAboutScreen: production version row never advertises DebugLog'
   });
 
   test('no accessibilityHint or other prop on the row references debug/log/hold either', () => {
-    const rowStart = CODE_ONLY.indexOf('<TouchableOpacity');
-    const rowEnd = CODE_ONLY.indexOf('>', CODE_ONLY.indexOf('accessibilityLabel', rowStart)) + 1;
+    const rowStart = CODE_ONLY.indexOf('<Press\n');
+    expect(rowStart).toBeGreaterThan(-1);
+    expect(CODE_ONLY).not.toContain('TouchableOpacity');
+    const rowEnd = CODE_ONLY.indexOf('>', CODE_ONLY.indexOf('label="App version', rowStart)) + 1;
     const rowProps = CODE_ONLY.slice(rowStart, rowEnd);
     // Prop VALUES only -- the onPress body legitimately calls
     // navigation.navigate('DebugLog') and references DEBUG_TAP_* constants;
     // that's the hidden gesture's wiring, not user-facing advertisement.
     const propLines = rowProps
       .split('\n')
-      .filter(l => /^\s*(accessibilityLabel|accessibilityHint|accessibilityRole)=/.test(l));
+      .filter(l => /^\s*(label|accessibilityLabel|accessibilityHint|accessibilityRole)=/.test(l));
     expect(propLines.join('\n')).not.toMatch(/debug/i);
     expect(propLines.join('\n')).not.toMatch(/press and hold/i);
   });
@@ -84,7 +90,7 @@ describe('SettingsAboutScreen: the 7-tap-in-3-seconds gesture reaches DebugLog',
   test('the gesture is not advertised: no JSX prop value (label/hint/rendered text) mentions "7 tap" or "seven tap"', () => {
     const propLines = CODE_ONLY
       .split('\n')
-      .filter(l => /^\s*(accessibilityLabel|accessibilityHint|accessibilityRole)=/.test(l))
+      .filter(l => /^\s*(label|accessibilityLabel|accessibilityHint|accessibilityRole)=/.test(l))
       .join('\n');
     expect(propLines).not.toMatch(/7 tap/i);
     expect(propLines).not.toMatch(/seven tap/i);

@@ -77,7 +77,7 @@ export default function SettingsAccountScreen({ navigation }) {
         <SettingRow
           icon="trash-outline"
           label={deletingAccount ? 'Deleting account...' : 'Delete account'}
-          sub="Permanently removes your account, app data and Community profile."
+          sub="Permanently removes your account, app data and Community profile. Withdrawing consent in Privacy and legal does the same."
           destructive
           onPress={deletingAccount || backingUp ? undefined : handleDeleteAccount}
         />

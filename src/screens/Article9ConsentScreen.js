@@ -1,14 +1,17 @@
 import { useState, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Platform } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Application from 'expo-application';
-import { colors, fontSize, spacing, radius, type, iconSize } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
+import Button from '../components/Button';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
 import useAppStore from '../store/useAppStore';
 import useAccountActions from '../hooks/useAccountActions';
 import { getSupabaseClient } from '../lib/supabase';
@@ -193,6 +196,7 @@ export default function Article9ConsentScreen({ navigation }) {
   // null means the database has not been opened yet, which is not the same as
   // "not encrypted": only an explicit false changes what the user is told.
   const dbEncrypted = isLocalDbEncrypted();
+  const rowLabel = designRole('label', t.colors.textPrimary);
   // Both branches keep "Progress photo image files stay on this device"
   // contiguous on one line: privacyTruth.guard.test.js reads this file as text
   // and checks for that exact sentence, and splitting it across a concatenation
@@ -205,7 +209,7 @@ export default function Article9ConsentScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.title, live.title]}>Health and nutrition data consent</Text>
 
         <Text style={[styles.body, live.body]}>
@@ -254,15 +258,20 @@ export default function Article9ConsentScreen({ navigation }) {
           'If you delete your account, cloud removal starts immediately, this device is wiped, and backup copies are purged within 30 days',
         ]} />
 
-        <ConsentCheckboxRow
-          checked={agreed}
-          onPress={() => setAgreed(v => !v)}
-          label="I agree to Volyume using my health and nutrition data to coach me."
-          accessibilityLabel="I agree to Volyume using my health and nutrition data to coach me"
-          variant="card"
-          size="md"
-          style={styles.consentRow}
-        />
+        {/* F-021 (LOC-870, layout only): the box is drawn beside its label inside a
+            borderless panel. The shared row's own `card` variant draws an outline
+            (the design system has none on a panel), so the inline row sits in the
+            panel instead. The words, the box and what it does are unchanged. */}
+        <View style={[styles.consentPanel, live.consentPanel]}>
+          <ConsentCheckboxRow
+            checked={agreed}
+            onPress={() => setAgreed(v => !v)}
+            label="I agree to Volyume using my health and nutrition data to coach me."
+            accessibilityLabel="I agree to Volyume using my health and nutrition data to coach me"
+            variant="inline"
+            size="md"
+          />
+        </View>
 
         {/* Art 7(3): the user must be informed of the right to withdraw BEFORE
             giving consent, and withdrawal must be as easy as giving it. */}
@@ -270,68 +279,79 @@ export default function Article9ConsentScreen({ navigation }) {
           You can withdraw this consent at any time in Settings {'>'} Privacy and legal. Because Volyume cannot run health-data coaching without it, withdrawing means closing your account and deleting your data, the same as the choice below.
         </Text>
 
-        <TouchableOpacity
-          onPress={handleContinue}
-          disabled={!agreed || busy}
-          style={[styles.ctaPrimary, live.ctaPrimary, (!agreed || busy) && styles.ctaDisabled]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !agreed || busy }}
-        >
-          <Text style={[styles.ctaPrimaryText, live.ctaPrimaryText]}>{busy ? 'Saving...' : 'Continue'}</Text>
-        </TouchableOpacity>
+        {/* The two ways to read on or step away, as hairline rows on one panel. */}
+        <View style={[styles.rowsPanel, live.rowsPanel]}>
+          <Press
+            label="Read the full privacy policy"
+            accessibilityRole="link"
+            onPress={openPrivacyPolicy}
+            style={styles.panelRow}
+          >
+            <Icon name="document-text-outline" role="row" color={t.colors.textMuted} />
+            <Text maxFontSizeMultiplier={rowLabel.maxFontSizeMultiplier} style={[rowLabel.style, styles.panelRowText]}>Read the full privacy policy</Text>
+            <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+          </Press>
 
-        <TouchableOpacity onPress={openPrivacyPolicy} style={[styles.ctaGhost, live.ctaGhost]} accessibilityRole="link">
-          <Ionicons name="document-text-outline" size={16} color={t.colors.textSecondary} />
-          <Text style={[styles.ctaGhostText, live.ctaGhostText]}>Read the full privacy policy</Text>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
-
-        {/* OB-6: a factual exit affordance for a hesitant user, whose only
-            option used to be killing the app. One quiet line that expands a
-            short explanation with a sign-out (and delete) route. Additive
-            only: it sits BELOW the existing actions, rewords none of the
-            locked consent copy above, and the gate stays un-skippable. */}
-        <TouchableOpacity
-          onPress={() => {
-            if (!declineInfoOpen) audit('consent.article9.declineInfo.open');
-            setDeclineInfoOpen(v => !v);
-          }}
-          style={[styles.declineLink, live.declineLink]}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: declineInfoOpen }}
-          accessibilityLabel="What if I do not agree?"
-        >
-          <Ionicons name="help-circle-outline" size={16} color={t.colors.textSecondary} />
-          <Text style={[styles.declineLinkText, live.declineLinkText]}>What if I do not agree?</Text>
-          <Ionicons name={declineInfoOpen ? 'chevron-up' : 'chevron-down'} size={16} color={t.colors.textMuted} />
-        </TouchableOpacity>
+          {/* OB-6: a factual exit affordance for a hesitant user, whose only
+              option used to be killing the app. One quiet row that expands a
+              short explanation with a sign-out (and delete) route. Additive
+              only: it rewords none of the locked consent copy above, and the
+              gate stays un-skippable. */}
+          <Press
+            label="What if I do not agree?"
+            onPress={() => {
+              if (!declineInfoOpen) audit('consent.article9.declineInfo.open');
+              setDeclineInfoOpen(v => !v);
+            }}
+            accessibilityState={{ expanded: declineInfoOpen }}
+            style={[styles.panelRow, styles.panelRowRule]}
+          >
+            <Icon name="help-circle-outline" role="row" color={t.colors.textMuted} />
+            <Text maxFontSizeMultiplier={rowLabel.maxFontSizeMultiplier} style={[rowLabel.style, styles.panelRowText]}>What if I do not agree?</Text>
+            <Icon name={declineInfoOpen ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+          </Press>
+        </View>
 
         {declineInfoOpen ? (
           <View style={[styles.declineBox, live.declineBox]}>
             <Text style={[styles.declineBody, live.declineBody]}>
               Without this consent, Volyume cannot process your health data, so the app cannot be used. Nothing is processed until you agree. Your options are to agree above, sign out and decide later, or delete your account and any data already stored.
             </Text>
-            <TouchableOpacity
+            <Button
+              variant="secondary"
+              icon="log-out-outline"
+              title={signingOut ? 'Signing out...' : 'Sign out'}
               onPress={signingOut ? undefined : handleSignOut}
-              style={[styles.declineAction, live.declineAction]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: signingOut }}
-            >
-              <Ionicons name="log-out-outline" size={16} color={t.colors.textSecondary} />
-              <Text style={[styles.declineActionText, live.declineActionText]}>{signingOut ? 'Signing out...' : 'Sign out'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+              disabled={signingOut}
+              accessibilityLabel={signingOut ? 'Signing out' : 'Sign out'}
+            />
+            <Button
+              variant="secondary"
+              icon="trash-outline"
+              title={deletingAccount ? 'Deleting account...' : 'Delete my account'}
               onPress={deletingAccount ? undefined : handleDeleteAccount}
-              style={[styles.declineAction, live.declineAction]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: deletingAccount }}
-            >
-              <Ionicons name="trash-outline" size={16} color={t.colors.textSecondary} />
-              <Text style={[styles.declineActionText, live.declineActionText]}>{deletingAccount ? 'Deleting account...' : 'Delete my account'}</Text>
-            </TouchableOpacity>
+              disabled={deletingAccount}
+              accessibilityLabel={deletingAccount ? 'Deleting account' : 'Delete my account'}
+            />
           </View>
         ) : null}
       </ScrollView>
+
+      {/* F-021: Continue lives in a fixed footer under the scroll area, so it is
+          on screen however long the consent text is, and while the box is
+          unticked it says why. The reason is a UI hint, not consent text; the
+          gate is as before (disabled until agreed, nothing recorded until the
+          tap), and there is still no back arrow or way past it. */}
+      <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+        <Button
+          variant="emphatic"
+          title={busy ? 'Saving...' : 'Continue'}
+          onPress={handleContinue}
+          disabled={!agreed || busy}
+          disabledReason={!agreed ? 'Tick the box above to continue' : undefined}
+          accessibilityLabel={busy ? 'Saving' : 'Continue'}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -390,64 +410,39 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.textSecondary,
   },
-  consentRow: {
+  scrollArea: { flex: 1 },
+  consentPanel: {
     marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
   },
   withdrawNote: {
     ...type.bodySm,
     color: colors.textMuted,
     marginTop: spacing.sm,
   },
-  ctaPrimary: {
-    marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryFill,
-    alignItems: 'center',
-  },
-  ctaDisabled: { opacity: 0.5 },
-  ctaPrimaryText: { ...type.bodyStrong, color: colors.onPrimary },
-  ctaGhost: {
+  // One borderless panel holding the two hairline rows (policy, decline help).
+  rowsPanel: {
     marginTop: spacing.sm,
-    minHeight: touchTarget.minimum,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
+    overflow: 'hidden',
+  },
+  panelRow: {
+    minHeight: touchTarget.minimum + spacing.xs,
     flexDirection: 'row',
-    gap: spacing.xs,
     alignItems: 'center',
-  },
-  ctaGhostText: {
-    ...type.label,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  // OB-6 "What if I don't agree?" affordance. Deliberately quieter than the
-  // policy link so it reads as information, not a competing call to action.
-  declineLink: {
-    marginTop: spacing.xs,
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    gap: spacing.md,
     paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    alignItems: 'center',
+    paddingVertical: spacing.sm,
   },
-  declineLinkText: {
-    ...type.label,
-    color: colors.textSecondary,
-    flex: 1,
-  },
+  panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel },
+  panelRowText: { flex: 1 },
+  // The decline help: a panel of its own, its words then two shared buttons.
   declineBox: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -455,20 +450,12 @@ const styles = StyleSheet.create({
     ...type.bodySm,
     color: colors.textSecondary,
   },
-  declineAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-  },
-  declineActionText: {
-    ...type.label,
-    color: colors.textSecondary,
+  footer: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopColor: redesignTokens.color.lineInPanel,
   },
 });
 
@@ -490,15 +477,10 @@ function buildLiveStyles(t) {
     bulletDot: { color: t.colors.primary, fontSize: t.fontSize.md },
     bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
     withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    ctaPrimary: { backgroundColor: t.colors.primaryFill },
-    ctaPrimaryText: { ...t.type.bodyStrong, color: t.colors.onPrimary },
-    ctaGhost: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    ctaGhostText: { ...t.type.label, color: t.colors.textPrimary },
-    declineLink: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    declineLinkText: { ...t.type.label, color: t.colors.textSecondary },
-    declineBox: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    consentPanel: { backgroundColor: t.colors.surface },
+    rowsPanel: { backgroundColor: t.colors.surface },
+    declineBox: { backgroundColor: t.colors.surface },
     declineBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    declineAction: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    declineActionText: { ...t.type.label, color: t.colors.textSecondary },
+    footer: { backgroundColor: t.colors.background },
   };
 }

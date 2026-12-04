@@ -142,7 +142,7 @@ function headerTitles(tree) {
 test('D221 lane 2B: sections carry header roles, rows are 48 dp targets, the screen is bands', async () => {
   const { tree } = await mount();
   expect(headerTitles(tree)).toEqual(expect.arrayContaining([
-    'Who can follow you', 'Who can send you connection requests', 'Blocked', 'Muted',
+    'Who can follow you', 'Connection requests', 'Blocked', 'Muted',
   ]));
   const src = stripped('../CommunityPrivacyScreen.js');
   expect(src).not.toMatch(/SectionLabel|SettingRow|SkeletonRow|<Switch[\s>]/);
@@ -151,4 +151,45 @@ test('D221 lane 2B: sections carry header roles, rows are 48 dp targets, the scr
   const text = JSON.stringify(tree.toJSON());
   expect(text).toContain('You have not blocked anyone.');
   expect(text).toContain('You have not muted anyone.');
+});
+
+// LOC-870 F-054: the privacy page is named for what it is, the connection
+// request group has a short heading, and the line under it never strands a word.
+describe('F-054 Community privacy headings and wording', () => {
+  test('the screen header is "Community privacy" (not the tab name)', async () => {
+    const { tree } = await mount();
+    const titles = tree.root.findAll((n) => n.props?.title === 'Community privacy');
+    expect(titles.length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => n.props?.title === 'Community')).toHaveLength(0);
+  });
+
+  test('the connection-request group is "Connection requests", heading and accessibility name', async () => {
+    const { tree } = await mount();
+    expect(headerTitles(tree)).toContain('Connection requests');
+    expect(headerTitles(tree)).not.toContain('Who can send you connection requests');
+    expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Connection requests' && n.props?.style).length).toBeGreaterThan(0);
+  });
+
+  test('"nobody" reads as a short sentence and all three sentences live in one map', async () => {
+    mockMe();
+    useCommunityMe.mockReturnValue({
+      me: { profile: PROFILE, connect_from: 'nobody', is_moderator: false },
+      refresh: mockRefresh,
+    });
+    const { tree } = await mount();
+    expect(JSON.stringify(tree.toJSON())).toContain('No one can ask to connect with you.');
+    const src = stripped('../CommunityPrivacyScreen.js');
+    expect(src).toMatch(/const CONNECT_FROM_LINES = \{[^}]*anyone:[^}]*followers:[^}]*nobody:[^}]*\}/);
+    expect(src).not.toMatch(/Nobody can send/);
+  });
+
+  test('the one receipt stays, and every row is still there', async () => {
+    const { tree } = await mount();
+    const src = stripped('../CommunityPrivacyScreen.js');
+    expect(src.match(/<PrivacyReceipt/g)).toHaveLength(1);
+    expect(src).toContain('<PrivacyReceipt inBand />');
+    for (const label of ['Show my gym', 'Show my place', 'Edit my Community profile', 'See and manage your followers', 'See and manage your connections', 'Read the Community rules', 'Leave Community']) {
+      expect(byLabel(tree, label)).toBeTruthy();
+    }
+  });
 });

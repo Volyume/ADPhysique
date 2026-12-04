@@ -10,6 +10,7 @@ import BottomSheet from '../BottomSheet';
 import OAuthButtons from './OAuthButtons';
 import TextField from '../TextField';
 import Button from '../Button';
+import PrivacyPolicyBody from '../PrivacyPolicyBody';
 import { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, resetPassword } from '../../lib/supabase';
 import { audit } from '../../lib/observability';
 import { useToast } from '../Toast';
@@ -28,7 +29,7 @@ import { MEMBER_EMAIL_SIGNUP_NOTICE } from '../../lib/memberEmail/copy';
 // (OAuth or email) is picked up by RootNavigator's onAuthStateChange
 // exactly as before. Log keys keep the LoginScreen.* names so Sentry
 // history stays continuous.
-export default function AuthSheet({ visible, initialMode = 'signup', onClose, navigation }) {
+export default function AuthSheet({ visible, initialMode = 'signup', onClose }) {
   // Sign in with Apple/Google, PLUS an email + password option (founder
   // 2026-07-21, for App Review demo accounts and users who prefer email). The
   // account type makes no difference downstream: any Supabase session (OAuth or
@@ -72,6 +73,11 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
   // toggle, though EmailPasswordFields.js (unused here, ruled fix-in-place
   // per the blast-radius ruling) implements exactly this. Mirrored below.
   const [showPassword, setShowPassword] = useState(false);
+  // F-027: the sheet has two pages. 'policy' shows the privacy policy inside the
+  // same sheet, so reading it never closes the sheet or loses what was typed:
+  // email, password, mode and the open email form all live up here, not in the
+  // form's own children, and the form page comes back exactly as it was left.
+  const [page, setPage] = useState('form'); // 'form' | 'policy'
   const passwordRef = useRef(null);
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
   // screen never renders a FlatList/FlashList/SectionList row (a single
@@ -89,6 +95,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
     setEmailFormOpen(initialMode !== 'signup');
     setNotice(null);
     setShowPassword(false);
+    setPage('form');
   }, [visible, initialMode]);
 
   async function handleOAuth(provider) {
@@ -309,11 +316,36 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
 
   const fieldsOpen = emailMode === 'signin' || emailFormOpen;
 
+  // F-027: the policy is a second page of this sheet (the sheet is a portal
+  // above the navigator, so a pushed screen could not sit over it, and closing
+  // it to navigate threw the open form away). Nothing is closed or navigated.
   function openPolicy() {
-    // The policy is a screen; a sheet cannot sit over it. Close first, then
-    // navigate, so the user comes back to Welcome and reopens with one tap.
-    onClose?.();
-    navigation?.navigate?.('PrivacyPolicy');
+    setPage('policy');
+  }
+
+  if (page === 'policy') {
+    return (
+      <BottomSheet
+        visible={visible}
+        onClose={onClose}
+        scroll
+        accessibilityLabel="Privacy policy"
+      >
+        <View style={styles.content}>
+          <Button
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            icon="chevron-back"
+            title="Back"
+            accessibilityLabel={emailMode === 'signup' ? 'Back to creating your account' : 'Back to signing in'}
+            onPress={() => setPage('form')}
+          />
+          <Text style={[styles.heading, live.heading]} accessibilityRole="header">Privacy policy</Text>
+          <PrivacyPolicyBody />
+        </View>
+      </BottomSheet>
+    );
   }
 
   return (
@@ -368,7 +400,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose, na
             line covers the rest. Sign-in mode only. */}
         {emailMode === 'signin' ? (
           <Text style={[styles.oauthWaiting, live.oauthWaiting]}>
-            If you signed up with Apple, use Apple to sign in.
+            Sign in the same way you signed up.
           </Text>
         ) : null}
         {/* A7: a calm caption names what is in progress while the provider

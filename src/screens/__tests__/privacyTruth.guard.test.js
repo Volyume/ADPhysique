@@ -23,7 +23,7 @@ describe('privacy, consent, export and store-copy truth', () => {
   });
 
   test('in-app privacy policy and data tools describe the real export/delete surface', () => {
-    const privacy = readRepoFile('src', 'screens', 'PrivacyPolicyScreen.js');
+    const privacy = readRepoFile('src', 'components', 'PrivacyPolicyBody.js');
     const data = readRepoFile('src', 'screens', 'SettingsDataScreen.js');
 
     // RE-ANCHORED 2026-09-26 (founder order: "It is on for all users by
@@ -40,7 +40,9 @@ describe('privacy, consent, export and store-copy truth', () => {
     expect(privacy).toContain('not a DEXA scan, diagnosis, medical assessment, or medical advice');
     expect(privacy).toContain('progress photo metadata and Volyume Score analysis metadata');
     expect(privacy).toContain('private photo image files');
-    expect(data).toContain('Back up app data (JSON)');
+    // RE-ANCHORED (LOC-870, F-037): the row is named in plain words, "Back up
+    // your data to a file"; the sub line below it is unchanged.
+    expect(data).toContain('Back up your data to a file');
     expect(data).toContain('photo image files stay on this device');
     expect(data).toContain('Workout sets only');
   });
@@ -50,7 +52,7 @@ describe('privacy, consent, export and store-copy truth', () => {
   // from any email. The in-app policy says so, and the Settings switch and the
   // sign-up notice carry the same promise.
   test('the in-app policy has a News emails section saying members can turn it off', () => {
-    const flat = readRepoFile('src', 'screens', 'PrivacyPolicyScreen.js').replace(/\s+/g, ' ');
+    const flat = readRepoFile('src', 'components', 'PrivacyPolicyBody.js').replace(/\s+/g, ' ');
     expect(flat).toContain('<Section title="News emails">');
     expect(flat).toContain('Volyume emails members about new features, short surveys and a weekly summary.');
     expect(flat).toContain('You get these emails unless you turn them off');
@@ -74,7 +76,7 @@ describe('privacy, consent, export and store-copy truth', () => {
   // the single source of truth for this address but nothing ever imported
   // it -- every real site hard-codes 'support@volyume.app' independently.
   test('in-app privacy policy uses the branded support address, not a personal Gmail', () => {
-    const privacy = readRepoFile('src', 'screens', 'PrivacyPolicyScreen.js');
+    const privacy = readRepoFile('src', 'components', 'PrivacyPolicyBody.js');
 
     expect(privacy).not.toMatch(/allansdouglas1983@gmail\.com/);
     const supportMentions = privacy.match(/support@volyume\.app/g) || [];
@@ -108,7 +110,7 @@ describe('privacy, consent, export and store-copy truth', () => {
   // and none may claim again that Volyume has no community.
   test('every privacy policy copy discloses default-on Community sharing', () => {
     const copies = {
-      inApp: readRepoFile('src', 'screens', 'PrivacyPolicyScreen.js'),
+      inApp: readRepoFile('src', 'components', 'PrivacyPolicyBody.js'),
       html: readRepoFile('public', 'privacy.html'),
       htmlIndex: readRepoFile('public', 'privacy', 'index.html'),
       markdown: readRepoFile('public', 'privacy-policy.md'),
@@ -149,7 +151,7 @@ describe('privacy, consent, export and store-copy truth', () => {
   // notes announce the change in the app as the policy promises.
   test('every privacy policy copy discloses workout videos as device-only, never uploaded, deleted with the workout', () => {
     const copies = {
-      inApp: readRepoFile('src', 'screens', 'PrivacyPolicyScreen.js'),
+      inApp: readRepoFile('src', 'components', 'PrivacyPolicyBody.js'),
       html: readRepoFile('public', 'privacy.html'),
       htmlIndex: readRepoFile('public', 'privacy', 'index.html'),
       markdown: readRepoFile('public', 'privacy-policy.md'),

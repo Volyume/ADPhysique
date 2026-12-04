@@ -51,15 +51,18 @@ describe('Item 9(b): CoachingRemindersScreen carries the reciprocal cross-link t
     expect(COACHING_REMINDERS).toMatch(/onPress=\{\(\) => navigation\.navigate\('NotificationSettings'\)\}/);
   });
 
-  test('reuses the copied crossLink style trio, matching NotificationSettingsScreen\'s own cross-link values', () => {
-    expect(COACHING_REMINDERS).toMatch(/style=\{\[styles\.crossLink, live\.crossLink\]\}/);
-    for (const key of ['crossLink', 'crossLinkTitle', 'crossLinkSub']) {
-      expect(COACHING_REMINDERS).toMatch(new RegExp(`${key}:\\s*\\{`));
+  // LOC-870 F-041: the copied crossLink/crossLinkTitle/crossLinkSub style trio
+  // (a boxed row with its own border and fill, on both screens) is retired. Both
+  // cross-links are now a shared Settings row (icon, label, sub, chevron) inside
+  // the same panel the other rows use, so the two stay one pattern by sharing
+  // the component instead of by copied style values.
+  test('both cross-links are the same shared Settings row, with no copied style trio', () => {
+    for (const src of [COACHING_REMINDERS, NOTIF_SETTINGS]) {
+      expect(src).toMatch(/<SettingRow\s+icon="[a-z-]+"\s+label="(Notifications and reminders|Coaching reminders)"\s+onPress=/);
+      expect(src).not.toMatch(/crossLink/);
     }
-    // Values copied, not invented: same background/border tokens both static
-    // and live, matching NotificationSettingsScreen's own definitions.
-    expect(COACHING_REMINDERS).toMatch(/crossLink: \{ backgroundColor: t\.colors\.surface2, borderColor: t\.colors\.border \}/);
-    expect(NOTIF_SETTINGS).toMatch(/crossLink: \{ backgroundColor: t\.colors\.surface2, borderColor: t\.colors\.border \}/);
+    expect(COACHING_REMINDERS).toMatch(/accessibilityLabel="Notifications and reminders"/);
+    expect(NOTIF_SETTINGS).toMatch(/accessibilityLabel="Coaching reminders"/);
   });
 
   test('the subtitle names only what NotificationSettingsScreen owns', () => {

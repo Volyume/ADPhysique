@@ -1,0 +1,206 @@
+/**
+ * Settings home search (F-037, LOC-870 piece 13).
+ *
+ * Settings is 14 rows over 13 screens; the everyday tasks sit two to four taps
+ * down. The home gets a search field over a static index of rows and deeper
+ * tasks. What this suite pins, written to fail against the screen before:
+ *   - an empty field leaves the six sections exactly as they were (SettingsScreen
+ *     .d231 pins the rows; this pins that the search adds no heading of its own);
+ *   - typing "snapshot" shows the Snapshots entry as a row and pressing it opens
+ *     the Snapshots screen (the register's example of a task four taps deep);
+ *   - a word with no match shows one calm line, not an empty page;
+ *   - while results show, the six sections are hidden (no duplicate rows);
+ *   - every index entry opens a screen the Coach stack really registers, so a
+ *     result can never navigate to nowhere;
+ *   - the row sub lines are one short sentence each with no comma list, and no
+ *     facet is named in two sub lines (exclusive subtitles).
+ */
+import fs from 'fs';
+import path from 'path';
+import { create, act } from 'react-test-renderer';
+
+jest.mock('../../components/SettingsPrimitives', () => {
+  const React = require('react');
+  const { View, Text, Pressable } = require('react-native');
+  return {
+    SettingsPage: ({ children }) => React.createElement(View, null, children),
+    SectionHeader: ({ title }) => React.createElement(Text, { accessibilityRole: 'header' }, title),
+    SettingRow: ({ label, sub, onPress }) => React.createElement(
+      Pressable,
+      { accessibilityRole: 'button', accessibilityLabel: label, accessibilityHint: sub, onPress },
+      React.createElement(Text, null, label),
+    ),
+    settingsStyles: { section: {} },
+    useSettingsStyles: () => ({ section: {} }),
+  };
+});
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
+jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+
+import SettingsScreen from '../SettingsScreen';
+import { SETTINGS_SEARCH_INDEX, searchSettings } from '../../lib/settingsSearchIndex';
+
+// 13 rows plus the Android-only Home screen widget row (the jest platform is Android).
+const ROWS = 14;
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+
+function mount() {
+  const navigation = { navigate: jest.fn() };
+  let tree;
+  act(() => { tree = create(<SettingsScreen navigation={navigation} />); });
+  return { tree, navigation };
+}
+
+function searchField(tree) {
+  return tree.root.find((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Search settings' && typeof n.props.onChangeText === 'function');
+}
+
+function type(tree, text) {
+  act(() => { searchField(tree).props.onChangeText(text); });
+}
+
+function rowLabels(tree) {
+  return tree.root
+    .findAll((n) => n.props?.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.props.accessibilityLabel !== 'Clear search')
+    .map((n) => n.props.accessibilityLabel)
+    .filter((label, i, all) => all.indexOf(label) === i);
+}
+
+function headings(tree) {
+  return tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header').map((n) => n.props.children);
+}
+
+function textOf(tree) {
+  return JSON.stringify(tree.toJSON());
+}
+
+beforeEach(() => { jest.clearAllMocks(); });
+
+describe('the search field on the Settings home', () => {
+  test('an empty field leaves the six sections and their rows exactly as they were', () => {
+    const { tree } = mount();
+    expect(headings(tree)).toEqual([
+      'Training', 'Nutrition', 'Reminders', 'Display & accessibility', 'Privacy & data', 'Account & help',
+    ]);
+    expect(rowLabels(tree)).toHaveLength(ROWS);
+    // Blank space is not a query either.
+    type(tree, '   ');
+    expect(headings(tree)).toHaveLength(6);
+  });
+
+  test('typing "snapshot" shows the Snapshots entry, and pressing it opens Snapshots', () => {
+    const { tree, navigation } = mount();
+    type(tree, 'snapshot');
+    expect(rowLabels(tree)).toContain('Restore an earlier copy of your data');
+    const row = tree.root.find((n) => n.props?.accessibilityLabel === 'Restore an earlier copy of your data' && typeof n.props.onPress === 'function');
+    act(() => { row.props.onPress(); });
+    expect(navigation.navigate).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate.mock.calls[0][0]).toBe('Snapshots');
+  });
+
+  test('results replace the six sections instead of repeating their rows', () => {
+    const { tree } = mount();
+    type(tree, 'rest timer');
+    expect(headings(tree)).not.toContain('Training');
+    expect(rowLabels(tree)).toContain('Rest timer');
+    expect(rowLabels(tree)).not.toContain('Coaching reminders');
+  });
+
+  test('a word with no match shows one calm line and no rows', () => {
+    const { tree } = mount();
+    type(tree, 'zzqx');
+    expect(rowLabels(tree)).toHaveLength(0);
+    expect(textOf(tree)).toContain('Nothing in Settings matches that. Try a shorter or simpler word.');
+    expect(textOf(tree)).not.toMatch(/—/);
+  });
+
+  test('clearing the field brings the six sections back', () => {
+    const { tree } = mount();
+    type(tree, 'units');
+    type(tree, '');
+    expect(headings(tree)).toHaveLength(6);
+    expect(rowLabels(tree)).toHaveLength(ROWS);
+  });
+});
+
+describe('searchSettings, the index behind the field', () => {
+  const first = (q) => searchSettings(q)[0]?.route;
+
+  test.each([
+    ['snapshot', 'Snapshots'],
+    ['snapshots', 'Snapshots'],
+    ['back up', 'SettingsData'],
+    ['restore', 'SettingsData'],
+    ['export workout', 'SettingsData'],
+    ['change units', 'SettingsUnits'],
+    ['reminders', 'NotificationSettings'],
+    ['sign out', 'SettingsAccount'],
+    ['delete account', 'SettingsAccount'],
+    ['withdraw consent', 'SettingsPrivacy'],
+    ['rest timer', 'SettingsWorkout'],
+    ['allergies', 'SettingsDietary'],
+    ['text size', 'SettingsDisplay'],
+    ['calmer coaching', 'SettingsCoaching'],
+    ['science', 'SettingsCoaching'],
+  ])('"%s" finds a row that opens %s', (query, route) => {
+    expect(first(query)).toBe(route);
+  });
+
+  test('a label match ranks above a keyword-only match', () => {
+    const labels = searchSettings('sync').map((e) => e.label);
+    expect(labels.indexOf('Cloud sync')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('Cloud sync')).toBeLessThan(labels.indexOf('Your data'));
+  });
+
+  test('an empty or punctuation-only query finds nothing', () => {
+    expect(searchSettings('')).toEqual([]);
+    expect(searchSettings('  ... ')).toEqual([]);
+    expect(searchSettings(undefined)).toEqual([]);
+  });
+
+  test('ids are unique and no label or search word carries an em dash', () => {
+    const ids = SETTINGS_SEARCH_INDEX.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const e of SETTINGS_SEARCH_INDEX) expect(`${e.label} ${e.words} ${e.where}`).not.toMatch(/—/);
+  });
+
+  test('every entry opens a screen the Coach stack registers, so a result never goes nowhere', () => {
+    const nav = read('navigation/RootNavigator.js');
+    const start = nav.indexOf('function ProfileStack(');
+    const stack = nav.slice(start, nav.indexOf('\nfunction ', start + 1));
+    for (const e of SETTINGS_SEARCH_INDEX) {
+      expect(stack).toMatch(new RegExp(`<Stack\\.Screen name="${e.route}"`));
+    }
+  });
+});
+
+describe('the row sub lines (exclusive, short)', () => {
+  const src = read('screens/SettingsScreen.js').replace(/\/\*[\s\S]*?\*\//g, '');
+  // The fixed sub lines, plus the two strings the Display row picks between.
+  const subs = [
+    ...src.matchAll(/\bsub="([^"]+)"/g),
+    ...(src.match(/const displaySub = [\s\S]*?;/)?.[0] ?? '').matchAll(/'([^']+)'/g),
+  ].map((m) => m[1]);
+
+  test('every fixed sub line is one short sentence with no comma list', () => {
+    expect(subs.length).toBeGreaterThanOrEqual(11);
+    for (const s of subs) {
+      expect(s).not.toContain(',');
+      expect(s.split(/\s+/).length).toBeLessThanOrEqual(8);
+      expect(s).not.toMatch(/—/);
+    }
+  });
+
+  test('no two sub lines share a content word, so each facet sits in exactly one row', () => {
+    const stop = new Set(['and', 'the', 'of', 'to', 'your', 'you', 'a', 'on', 'for', 'how', 'what', 'who', 'can', 'in', 'with', 'is']);
+    const seen = new Map();
+    for (const s of subs) {
+      for (const w of new Set(s.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/))) {
+        if (!w || stop.has(w)) continue;
+        expect([w, seen.get(w) ?? s]).toEqual([w, s]);
+        seen.set(w, s);
+      }
+    }
+  });
+});

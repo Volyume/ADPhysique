@@ -35,7 +35,7 @@ test.each(Object.entries(copy))('%s has no contraction and no em dash', (_name, 
 });
 
 test('the in-app privacy paragraph has no contraction or em dash and says members can turn it off', () => {
-  const src = read('src', 'screens', 'PrivacyPolicyScreen.js').replace(/\s+/g, ' ');
+  const src = read('src', 'components', 'PrivacyPolicyBody.js').replace(/\s+/g, ' ');
   const start = src.indexOf('<Section title="News emails">');
   expect(start).toBeGreaterThan(-1);
   const block = src.slice(start, src.indexOf('</Section>', start))
@@ -48,7 +48,7 @@ test('the in-app privacy paragraph has no contraction or em dash and says member
 });
 
 test('the privacy policy date moved with the new section', () => {
-  expect(read('src', 'screens', 'PrivacyPolicyScreen.js')).toContain("LAST_UPDATED = '17 October 2026'");
+  expect(read('src', 'components', 'PrivacyPolicyBody.js')).toContain("LAST_UPDATED = '17 October 2026'");
 });
 
 test('the sign-up notice is shown in create-account mode only and is not a checkbox', () => {

@@ -414,13 +414,40 @@ describe('delete account and consent withdrawal read the same helper', () => {
     expect(lastAlert().labels).toEqual(['Cancel', 'Delete forever']);
   });
 
-  test('delete account with nothing device-only is unchanged', async () => {
+  // RE-ANCHORED (LOC-870, F-003): with nothing device-only the first dialog used
+  // to be Cancel / Continue only, so "export my data first" was offered only to
+  // someone who happened to have photos, scans or videos. Both routes now offer
+  // "Back up first" always (the backup writes the app data file even with no
+  // media, deviceOnlyMediaBackup.js), and the consequence wording is the shared
+  // helper's. The body, the second step and the wipe are unchanged.
+  const DELETE_BODY = 'This permanently deletes your account and all your training data across every device, including your Community profile and posts. This cannot be undone.';
+  const BACKUP_NOTE = 'Back up first saves a copy of your data to a folder you choose, so you keep it.';
+
+  test('delete account with nothing device-only still offers "Back up first", with the shared note', async () => {
     await tap(() => api.handleDeleteAccount());
     const a = lastAlert();
-    expect(a.message).toBe(
-      'This permanently deletes your account and all your training data across every device, including your Community profile and posts. This cannot be undone.',
-    );
-    expect(a.labels).toEqual(['Cancel', 'Continue']);
+    expect(a.message).toBe(`${DELETE_BODY}\n\n${BACKUP_NOTE}`);
+    expect(a.labels).toEqual(['Back up first', 'Continue', 'Cancel']);
+  });
+
+  test('delete account with nothing device-only: "Back up first" saves the app data, then reaches the unchanged second step', async () => {
+    await tap(() => api.handleDeleteAccount());
+    await press('Back up first');
+    const saved = Array.from(mockPicked.keys());
+    expect(saved.some((k) => k.endsWith('/Volyume app data.json'))).toBe(true);
+    expect(saved.some((k) => /Progress photos|Workout videos/.test(k))).toBe(false);
+    expect(mockState.clearAuthStateForSignOut).not.toHaveBeenCalled();
+    expect(lastAlert().title).toBe('Are you sure?');
+    expect(lastAlert().labels).toEqual(['Cancel', 'Delete forever']);
+  });
+
+  test('delete account with nothing device-only: a cancelled folder pick deletes nothing and brings the first dialog back', async () => {
+    mockPickResult = 'cancel';
+    await tap(() => api.handleDeleteAccount());
+    await press('Back up first');
+    expect(lastAlert().title).toBe('Delete account?');
+    expect(lastAlert().labels).toEqual(['Back up first', 'Continue', 'Cancel']);
+    expect(mockState.clearAuthStateForSignOut).not.toHaveBeenCalled();
   });
 
   test('withdrawal: the first step names the media; "Continue" reaches the unchanged second step', async () => {
@@ -437,11 +464,52 @@ describe('delete account and consent withdrawal read the same helper', () => {
     expect(lastAlert().labels).toEqual(['Cancel', 'Withdraw and delete']);
   });
 
-  test('withdrawal with nothing device-only is unchanged', async () => {
+  test('withdrawal with nothing device-only still offers "Back up first", with the same shared note as delete', async () => {
     await tap(() => api.handleWithdrawConsent());
     const a = lastAlert();
+    expect(a.title).toBe('Withdraw health-data consent?');
     expect(a.message).not.toMatch(/only on this phone/);
-    expect(a.labels).toEqual(['Cancel', 'Continue']);
+    expect(a.message.endsWith(`\n\n${BACKUP_NOTE}`)).toBe(true);
+    expect(a.message).toContain('This cannot be undone.');
+    expect(a.labels).toEqual(['Back up first', 'Continue', 'Cancel']);
+    // Same two confirmations: "Continue" reaches the unchanged second step.
+    await press('Continue');
+    expect(lastAlert().title).toBe('Are you sure?');
+    expect(lastAlert().labels).toEqual(['Cancel', 'Withdraw and delete']);
+    expect(mockState.clearAuthStateForSignOut).not.toHaveBeenCalled();
+  });
+
+  test('withdrawal with nothing device-only: "Back up first" saves the app data, then reaches the second step', async () => {
+    await tap(() => api.handleWithdrawConsent());
+    await press('Back up first');
+    expect(Array.from(mockPicked.keys()).some((k) => k.endsWith('/Volyume app data.json'))).toBe(true);
+    expect(lastAlert().title).toBe('Are you sure?');
+    expect(lastAlert().labels).toEqual(['Cancel', 'Withdraw and delete']);
+  });
+
+  test('the destructive steps run in the same order as before (source order of the withdraw path)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'useAccountActions.js'), 'utf8');
+    const at = (needle) => src.indexOf(needle);
+    const order = [
+      "AsyncStorage.removeItem(healthConsentCacheKey(user.id))",
+      "sb.rpc('record_health_consent'",
+      'setHealthConsent(false, true)',
+      "track(user.id, 'article9_consent_withdrawn'",
+      "await performDeleteAccount('consent_withdrawal')",
+    ].map(at);
+    expect(order.every((n) => n > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // and the delete pipeline: cloud wipe, then sign-out, then the local wipe.
+    const from = at('async function performDeleteAccount(');
+    const del = [
+      "sb.functions.invoke('delete-account'",
+      "sb.rpc('delete_user_data')",
+      'try { await signOut(); }',
+      'await wipeAllUserDataWithRetry(userId)',
+      'await clearAuthStateForSignOut()',
+    ].map((needle) => src.indexOf(needle, from));
+    expect(del.every((n) => n > 0)).toBe(true);
+    expect([...del].sort((a, b) => a - b)).toEqual(del);
   });
 });
 

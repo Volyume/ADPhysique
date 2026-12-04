@@ -59,12 +59,13 @@ describe('ProOnboarding resumes past Step 1 after the consent detour', () => {
       expect(text).not.toMatch(/Create account and continue/i);
       // RA-3 (Review A, D96): the internal step is still 2, but the visible
       // counter no longer counts the finished sign-in leg, so the first
-      // rendered wizard screen reads "Step 1 of 6 · Baseline" (CC28 added the optional Injuries & limitations step). Same meaning
+      // rendered wizard screen reads "Step 1 of 6" (CC28 added the optional Injuries & limitations step). Same meaning
       // as the old "Step 2 of" pin: the user is past the account step.
-      // The separator is a hyphen before the shared number format and a
-      // middle dot after it (DOT_JOIN); this test pins the resume step,
-      // not the separator, so it accepts exactly those two.
-      expect(text).toMatch(/Step\s*1\s*of\s*6\s*[-·]\s*Baseline/i);
+      // RE-ANCHORED (LOC-870, F-035): the step line is the count only; the step's
+      // name was a second copy of the title ("Set your starting baseline") and is
+      // gone from the visible line. The pin is the resume step, which is unchanged.
+      expect(text).toMatch(/Step\s*1\s*of\s*6/i);
+      expect(text).not.toMatch(/Step\s*1\s*of\s*6\s*[-·]\s*Baseline/i);
     } finally {
       unmountTree(tree);
     }

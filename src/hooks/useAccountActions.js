@@ -16,7 +16,7 @@ import { audit } from '../lib/observability';
 import { clearTrainingStatus } from '../lib/trainingStatus';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { healthConsentCacheKey } from '../lib/consent/healthConsentRead';
-import { countDeviceOnlyMedia, deviceOnlyMediaWarning } from '../lib/deviceOnlyMedia';
+import { countDeviceOnlyMedia, deviceOnlyMediaWarning, accountRemovalNote } from '../lib/deviceOnlyMedia';
 import { backUpDeviceOnlyMedia } from '../lib/deviceOnlyMediaBackup';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 
@@ -233,24 +233,23 @@ export default function useAccountActions() {
     // P0-1 (B-J12-2): the delete wipes the device-only photos, scans and
     // videos too, so the first step names them with the counts from the
     // shared helper and offers "Back up first" before anything is deleted.
-    const mediaWarning = deviceOnlyMediaWarning(await countDeviceOnlyMedia(user?.id), 'deleteAccount');
+    // F-003 (LOC-870): the same first step with or without media. "Back up
+    // first" is always offered (the backup writes the app data file even when
+    // there are no photos, scans or videos), and the consequence paragraph is
+    // the shared accountRemovalNote, the one Withdraw consent reads too.
+    const removalNote = accountRemovalNote(await countDeviceOnlyMedia(user?.id), 'deleteAccount');
     const body = user?.isLocal
       ? 'This permanently deletes your local data on this device. Local accounts have no cloud backup. This cannot be undone.'
       : 'This permanently deletes your account and all your training data across every device, including your Community profile and posts. This cannot be undone.';
     // Two-step confirmation so a thumb-tap can't nuke an account.
     appAlert(
       'Delete account?',
-      mediaWarning ? `${body}\n\n${mediaWarning}` : body,
-      mediaWarning
-        ? [
-          { text: 'Back up first', onPress: () => backUpFirst(confirmDeleteAccount, handleDeleteAccount) },
-          { text: 'Continue', style: 'destructive', onPress: confirmDeleteAccount },
-          { text: 'Cancel', style: 'cancel' },
-        ]
-        : [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Continue', style: 'destructive', onPress: confirmDeleteAccount },
-        ],
+      `${body}\n\n${removalNote}`,
+      [
+        { text: 'Back up first', onPress: () => backUpFirst(confirmDeleteAccount, handleDeleteAccount) },
+        { text: 'Continue', style: 'destructive', onPress: confirmDeleteAccount },
+        { text: 'Cancel', style: 'cancel' },
+      ],
     );
   }
 
@@ -525,7 +524,9 @@ export default function useAccountActions() {
     // photos, scans and videos too. The first step names them with the counts
     // from the shared helper and offers "Back up first"; withdrawing itself
     // is exactly as before.
-    const mediaWarning = deviceOnlyMediaWarning(await countDeviceOnlyMedia(user?.id), 'withdrawConsent');
+    // F-003 (LOC-870): "Back up first" is offered with or without media, and the
+    // consequence paragraph is the same shared note Delete account reads.
+    const removalNote = accountRemovalNote(await countDeviceOnlyMedia(user?.id), 'withdrawConsent');
     const body = "Withdrawing consent means we lose the legal basis to keep " +
       "your weight, food, body composition, and check-in data. " +
       "Your account will be deleted and your data wiped from our " +
@@ -611,17 +612,12 @@ export default function useAccountActions() {
     };
     appAlert(
       'Withdraw health-data consent?',
-      mediaWarning ? `${body}\n\n${mediaWarning}` : body,
-      mediaWarning
-        ? [
-          { text: 'Back up first', onPress: () => backUpFirst(confirmWithdraw, handleWithdrawConsent) },
-          { text: 'Continue', style: 'destructive', onPress: confirmWithdraw },
-          { text: 'Cancel', style: 'cancel' },
-        ]
-        : [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Continue', style: 'destructive', onPress: confirmWithdraw },
-        ],
+      `${body}\n\n${removalNote}`,
+      [
+        { text: 'Back up first', onPress: () => backUpFirst(confirmWithdraw, handleWithdrawConsent) },
+        { text: 'Continue', style: 'destructive', onPress: confirmWithdraw },
+        { text: 'Cancel', style: 'cancel' },
+      ],
     );
   }
 

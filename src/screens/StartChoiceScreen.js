@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, ScrollView, View, TouchableOpacity } from 'react-native';
-import Text from '../components/Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { spacing, radius, fontFamily, fontWeight, withAlpha } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
+import { selectedChoice } from '../styles/selected';
 import { VolyumeIcon } from '../components/BrandMark';
 import * as haptics from '../lib/haptics';
 import { useToast } from '../components/Toast';
@@ -13,6 +15,7 @@ import useAppStore from '../store/useAppStore';
 import { loadDraft } from '../lib/proOnboardingDraft';
 import { logError } from '../lib/errorLog';
 import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
+import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { hasChallengeActiveFlag } from '../lib/challenges/pending';
 import { COACHING_NOTE } from '../lib/challenges/copy';
 
@@ -22,11 +25,19 @@ import { COACHING_NOTE } from '../lib/challenges/copy';
 //
 // Founder, same day: "MATCH WHAT IS USED EVERYWHERE". This screen is laid out
 // as a step of the onboarding wizard (ProOnboardingScreen): the brand row,
-// the h2 step title and its sub line, the wizard's selectable option rows
-// (the protein target options: label, Recommended badge, description, a tick
-// when chosen), the "Still needed" hint and the wizard's Continue button.
-// Every style value below is copied from that screen. Nothing is pre-selected
-// (onboarding enforcement: a choice is explicit).
+// the step title and its sub line, the wizard's selectable option rows (the
+// protein target options: label, Recommended, description, a tick when
+// chosen), the "Still needed" hint and the wizard's Continue button. Both
+// screens read the same shared parts (Type roles, Press, the one selected
+// grammar in styles/selected.js, the shared Button), and the page padding is
+// the same `scroll` block. Nothing is pre-selected (onboarding enforcement: a
+// choice is explicit).
+//
+// LOC-870 (F-030): step 2 of the wizard has a Back that returns here with
+// `route.params.revisit`. The saved draft is kept, so this screen must not do
+// what it does on a cold start (send a person with draft answers straight into
+// the wizard), or Back would loop. A revisit shows the choice; choosing coaching
+// goes back into the wizard, which restores the draft.
 
 const OPTIONS = [
   {
@@ -47,10 +58,11 @@ const OPTIONS = [
   },
 ];
 
-export default function StartChoiceScreen({ navigation }) {
+export default function StartChoiceScreen({ navigation, route }) {
   const t = useTheme();
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
+  const revisit = route?.params?.revisit === true;
   const busy = useRef(false);
   // Hold a blank screen until the draft check settles, so a person who already
   // chose coaching never sees the choice flash.
@@ -71,7 +83,9 @@ export default function StartChoiceScreen({ navigation }) {
     let cancelled = false;
     (async () => {
       try {
-        const draft = userId ? await loadDraft(userId) : null;
+        // A revisit (Back from wizard step 2) never redirects: the draft is
+        // already saved and the person came here on purpose.
+        const draft = userId && !revisit ? await loadDraft(userId) : null;
         const hasAnswers = !!draft && draft.answers && Object.keys(draft.answers).length > 0;
         if (cancelled) return;
         if (hasAnswers) { navigation.replace('ProOnboarding'); return; }
@@ -81,7 +95,7 @@ export default function StartChoiceScreen({ navigation }) {
       if (!cancelled) setChecked(true);
     })();
     return () => { cancelled = true; };
-  }, [userId, navigation]);
+  }, [userId, navigation, revisit]);
 
   // The choice is on screen once the draft check settles.
   useEffect(() => {
@@ -96,12 +110,8 @@ export default function StartChoiceScreen({ navigation }) {
         path: 'quick_start',
         plan_source: openRoute === 'PlanLibrary' ? 'library' : 'builder',
       });
-      const store = useAppStore.getState();
-      const uid = store.user?.id;
-      await store.saveLocalProfile(uid, { ...(store.userProfile || {}), coachingDeferred: true });
-      store.setPostSetupLanding('PlansTab');
-      store.setPostSetupOpen(openRoute);
-      await store.completeFirstRun();
+      // The same four writes the wizard's "Finish later" runs.
+      await deferCoachingSetup({ openRoute });
     } catch (e) {
       logError('StartChoiceScreen.quickStart', e);
       toast.show('That did not go through. Try again in a moment.', { variant: 'error' });
@@ -130,91 +140,77 @@ export default function StartChoiceScreen({ navigation }) {
           <View style={styles.brandRow}>
             <VolyumeIcon size={22} />
           </View>
-          <Text style={[styles.stepTitle, { ...t.type.h2, color: t.colors.textPrimary }]} accessibilityRole="header">
+          <Type role="pageTitle" style={styles.stepTitle} accessibilityRole="header">
             How do you want to start?
-          </Text>
-          <Text style={[styles.stepSub, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+          </Type>
+          <Type role="sub" tone="muted">
             Coaching is free, like everything else in Volyume. You can change your mind later.
-          </Text>
+          </Type>
         </View>
 
         <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="How do you want to start?">
           {OPTIONS.map((o) => {
             const active = choice === o.key;
             const desc = o.key === 'coaching' && inChallenge ? `${o.desc} ${COACHING_NOTE}` : o.desc;
+            // The one selected grammar (styles/selected.js): an ink edge, a
+            // SemiBold label and a tick, never colour alone.
+            const picked = selectedChoice(t, active, { horizontal: spacing.md, vertical: spacing.md });
             return (
-              <TouchableOpacity
+              <Press
                 key={o.key}
-                style={[
-                  styles.opt,
-                  { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-                  active && { borderColor: t.colors.primary },
-                ]}
+                style={[styles.opt, picked.box]}
                 onPress={() => { haptics.selection(); setChoice(o.key); }}
-                activeOpacity={0.85}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`${o.label}${o.recommended ? ', recommended' : ''}. ${desc}`}
+                label={`${o.label}${o.recommended ? ', recommended' : ''}. ${desc}`}
                 testID={`start-choice-${o.key}`}
               >
                 <View style={styles.optCopy}>
                   <View style={styles.optTop}>
-                    <Text style={[styles.optLabel, { ...t.type.bodyStrong, color: t.colors.textPrimary }]}>{o.label}</Text>
-                    {o.recommended ? (
-                      <View style={[styles.recBadge, { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.188) }]}>
-                        <Text style={[styles.recBadgeText, { fontSize: t.fontSize.micro, color: t.colors.primary }]}>Recommended</Text>
-                      </View>
-                    ) : null}
+                    <Type role={active ? 'labelStrong' : 'label'}>{o.label}</Type>
+                    {o.recommended ? <Type role="detail" tone="muted">Recommended</Type> : null}
                   </View>
-                  <Text style={[styles.optDesc, { ...t.type.captionTight, color: t.colors.textSecondary }]}>{desc}</Text>
+                  <Type role="detail" tone="muted">{desc}</Type>
                 </View>
-                {active ? <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} /> : null}
-              </TouchableOpacity>
+                {active ? <Icon name="check" role="row" color={t.colors.textPrimary} /> : null}
+              </Press>
             );
           })}
         </View>
 
         {attempted && !choice ? (
-          <Text style={[styles.continueHint, { ...t.type.caption, color: t.colors.textSecondary }]}>
+          <Type role="detail" tone="muted" style={styles.continueHint}>
             Still needed: choose how you want to start.
-          </Text>
+          </Type>
         ) : null}
 
-        <Button
-          title="Continue"
-          trailingIcon="arrow-forward"
-          style={styles.primaryBtn}
-          onPress={onContinue}
-          accessibilityLabel="Continue"
-          testID="start-choice-continue"
-        />
+        <View style={styles.cta}>
+          <Button
+            title="Continue"
+            trailingIcon="arrow-forward"
+            onPress={onContinue}
+            accessibilityLabel="Continue"
+            testID="start-choice-continue"
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// Copied from ProOnboardingScreen's styles (safe, scroll, headerBlock,
-// brandRow, stepTitle, stepSub, section, proteinOptions, proteinOpt and its
-// parts, recBadge, continueHint, primaryBtn) so this step and the wizard's
-// steps cannot look different.
+// The page padding and header rhythm are the wizard's (ProOnboardingScreen
+// `scroll`, `headerBlock`, `brandRow`, `stepTitle`), so this step and the
+// wizard's steps cannot look different.
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
   headerBlock: { marginBottom: spacing.lg },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   stepTitle: { marginBottom: spacing.sm },
-  stepSub: { lineHeight: 20 },
   options: { gap: spacing.sm, marginBottom: spacing.xl },
-  opt: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    borderRadius: radius.md, borderWidth: 1.5, padding: spacing.md, minHeight: 64,
-  },
-  optCopy: { flex: 1, minWidth: 0 },
-  optTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xxs, flexWrap: 'wrap' },
-  optLabel: {},
-  optDesc: {},
-  recBadge: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 1, borderWidth: 1 },
-  recBadgeText: { fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+  optCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  optTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   continueHint: { textAlign: 'center', marginTop: -spacing.sm, marginBottom: spacing.md },
-  primaryBtn: { borderRadius: radius.lg, paddingVertical: spacing.lg, marginBottom: spacing.md },
+  cta: { marginBottom: spacing.md },
 });

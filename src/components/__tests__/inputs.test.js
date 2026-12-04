@@ -275,16 +275,14 @@ describe('Stepper', () => {
     expect(tree.root.findByProps({ accessibilityLabel: 'Rest 90s' })).toBeTruthy();
   });
 
-  // AX-15 (launch accessibility audit, 2026-07-12): the compact button's
-  // visible box is a deliberately small 30x34dp, below the 44x44dp minimum
-  // touch target. Fix is a default 8dp hit slop on every edge PLUS matching
-  // padding on the wrapping row (RN clips hitSlop to the parent's own
-  // bounds, so the row has to make room for it or the hit slop is a no-op).
-  // This proves the real effective target, not just that a hitSlop prop
-  // exists: visible box size + hit slop >= 44 in both axes, and the row's
-  // own padding is large enough that the hit slop actually reaches that far
-  // (Stepper.a11y.guard.test.js pins the same facts at source level).
-  test('compact button reaches a 44dp effective touch target without growing the visible affordance (AX-15)', () => {
+  // AX-15 (launch accessibility audit, 2026-07-12) made the compact 30x34dp
+  // button reach 44dp with an 8dp hit slop and matching row padding. F-028
+  // (LOC-870) draws the compact button at the 48dp touch minimum instead, so the
+  // target does not depend on a hit slop, which RN clips to the parent's bounds.
+  // This proves the real effective target: the drawn box plus any hit slop is at
+  // least 48 in both axes, and the box alone already is (no reliance on slop).
+  // (Stepper.a11y.guard.test.js pins the same facts at source level.)
+  test('compact button is drawn at 48dp, so its target does not rely on hit slop (F-028)', () => {
     let tree;
     act(() => {
       tree = create(
@@ -304,22 +302,21 @@ describe('Stepper', () => {
 
     const decBtn = tree.root.findByProps({ accessibilityLabel: 'Decrease rest' });
     const flatBtn = Object.assign({}, ...[].concat(decBtn.props.style).filter(Boolean));
-    const hitSlop = decBtn.props.hitSlop;
-    expect(hitSlop).toBeTruthy();
+    const hitSlop = decBtn.props.hitSlop || { top: 0, bottom: 0, left: 0, right: 0 };
 
-    // Visible affordance is untouched: still the compact 30x34 box.
-    expect(flatBtn.width).toBe(30);
-    expect(flatBtn.height).toBe(34);
+    // The drawn box is the 48dp minimum in both axes, on its own.
+    expect(flatBtn.width).toBeGreaterThanOrEqual(48);
+    expect(flatBtn.height).toBeGreaterThanOrEqual(48);
+    // And so is the effective target, box plus any hit slop.
+    expect(flatBtn.width + hitSlop.left + hitSlop.right).toBeGreaterThanOrEqual(48);
+    expect(flatBtn.height + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    // No default slop is applied for the compact size any more.
+    expect(decBtn.props.hitSlop).toBeUndefined();
 
-    // Effective touch target, box + hit slop, meets 44dp in both axes.
-    expect(flatBtn.width + hitSlop.left + hitSlop.right).toBeGreaterThanOrEqual(44);
-    expect(flatBtn.height + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(44);
-
-    // The row wrapping the button must have at least as much padding as the
-    // hit slop, or RN's "never past the parent bounds" rule clips it away.
+    // The row carries no padding and no outline: a borderless surface fill.
     const row = tree.root.findByType(View);
     const flatRow = Object.assign({}, ...[].concat(row.props.style).flat(Infinity).filter(Boolean));
-    expect(flatRow.padding).toBeGreaterThanOrEqual(hitSlop.left);
-    expect(flatRow.padding).toBeGreaterThanOrEqual(hitSlop.top);
+    expect(flatRow.padding).toBeUndefined();
+    expect(flatRow.borderWidth).toBeUndefined();
   });
 });

@@ -1,12 +1,16 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
-import { View, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Platform, KeyboardAvoidingView, Animated, AccessibilityInfo, BackHandler, Keyboard } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Platform, KeyboardAvoidingView, Animated, AccessibilityInfo, BackHandler, Keyboard } from 'react-native';
 import Text from '../components/Text';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, motion, shadow, fontFamily, circle } from '../styles/theme';
+import { spacing, radius, motion, circle, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
+import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
 import useSafetyState from '../hooks/useSafetyState';
 import { weightReminderPromptAllowed, mayPromptWeightReminders } from '../lib/safetyState';
@@ -95,6 +99,8 @@ import {
 } from '../lib/proOnboardingDraft';
 import { dateOfBirthFromAgeYears } from '../lib/profileAge';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
+import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
+import { deviceLocale, defaultBodyWeightUnit, defaultHeightUnit } from '../lib/onboarding/regionUnits';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN } from '../lib/format';
@@ -134,40 +140,18 @@ const TOTAL_STEPS = 8;
 // other (D160; integer-only payload, the Campaign 1 privacy law).
 const ONBOARDING_WIZARD_VERSION = 2;
 const STEP_LABELS = ['Account', 'Baseline', 'Body composition', 'Training week', 'Your gym', 'Injuries & limitations', 'Training focus', 'Check-in rhythm'];
+// What each step sets, said once under the title as one plain muted line
+// ("Sets: Calorie baseline, Weight trend"). It used to be a block of chips with
+// glyphs, which looked tappable and was not (LOC-870, F-034).
 const STEP_OUTCOMES = {
-  1: [
-    { icon: 'shield-checkmark-outline', label: 'Secure sign-in' },
-    { icon: 'cloud-done-outline', label: 'Account recovery' },
-  ],
-  2: [
-    { icon: 'calculator-outline', label: 'Calorie baseline' },
-    { icon: 'trending-up-outline', label: 'Weight trend' },
-  ],
-  3: [
-    { icon: 'analytics-outline', label: 'Body composition' },
-    { icon: 'body-outline', label: 'Body-fat baseline' },
-  ],
-  4: [
-    { icon: 'calendar-outline', label: 'Training split' },
-    { icon: 'time-outline', label: 'Session length' },
-    { icon: 'fitness-outline', label: 'Exercise pool' },
-  ],
-  5: [
-    { icon: 'location-outline', label: 'Your gym' },
-    { icon: 'people-outline', label: 'People who train there' },
-  ],
-  6: [
-    { icon: 'body-outline', label: 'Built around you' },
-    { icon: 'checkmark-circle-outline', label: 'Optional, skip freely' },
-  ],
-  7: [
-    { icon: 'flag-outline', label: 'Goal phase' },
-    { icon: 'body-outline', label: 'Muscle priorities' },
-    { icon: 'restaurant-outline', label: 'Nutrition target' },
-  ],
-  8: [
-    { icon: 'notifications-outline', label: 'Check-in rhythm' },
-  ],
+  1: [{ label: 'Secure sign-in' }, { label: 'Account recovery' }],
+  2: [{ label: 'Calorie baseline' }, { label: 'Weight trend' }],
+  3: [{ label: 'Body composition' }, { label: 'Body-fat baseline' }],
+  4: [{ label: 'Training split' }, { label: 'Session length' }, { label: 'Exercise pool' }],
+  5: [{ label: 'Your gym' }, { label: 'People who train there' }],
+  6: [{ label: 'Built around you' }, { label: 'Optional, skip freely' }],
+  7: [{ label: 'Goal phase' }, { label: 'Muscle priorities' }, { label: 'Nutrition target' }],
+  8: [{ label: 'Check-in rhythm' }],
 };
 
 // COMP-013 plan setup sequence. Four honest stage lines, each mapped
@@ -363,49 +347,53 @@ function ProOnboardingProgressBar({ step, skipGym = false }) {
 
 // Coaching mode (founder brief 2026-10-19) asks five of the eight steps.
 const COACHING_STEPS = Object.freeze([2, 3, 4, 7, 8]);
+
+// The ONE step count. The step line ("Step 3 of 7") and the time line on step 2
+// ("About 2 minutes, 7 short steps") both read it, so the two can never
+// disagree: 7 for a full run, 6 under 18 (no gym step), 5 in coaching mode
+// (LOC-870, F-030).
+export function setupStepCount(step, { skipGym = false, coaching = false } = {}) {
+  if (coaching) return { n: COACHING_STEPS.indexOf(step) + 1, total: COACHING_STEPS.length };
+  return displayStepOf(step, skipGym);
+}
+
 function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const stepLabel = STEP_LABELS[step - 1] || 'Setup';
-  const outcomes = STEP_OUTCOMES[step] || [];
+  const outcomes = (STEP_OUTCOMES[step] || []).map((o) => o.label);
+  const { n, total } = setupStepCount(step, { skipGym, coaching });
   return (
     <View style={styles.headerBlock}>
       <View style={styles.brandRow}>
         {onBack ? (
-          <TouchableOpacity
+          <Press
+            label="Back"
+            testID="onboarding-back"
             onPress={onBack}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            visual={redesignTokens.iconRole.control}
             style={styles.brandBack}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
           >
-            <Ionicons name="chevron-back" size={24} color={t.colors.textPrimary} />
-          </TouchableOpacity>
+            <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
+          </Press>
         ) : null}
         <VolyumeIcon size={22} />
       </View>
       {coaching ? null : <ProOnboardingProgressBar step={step} skipGym={skipGym} />}
-      <Text style={[styles.stepCount, live.stepCount]}>
-        {coaching
-          ? `Step ${COACHING_STEPS.indexOf(step) + 1} of ${COACHING_STEPS.length}${DOT_JOIN}${stepLabel}`
-          : `Step ${displayStepOf(step, skipGym).n} of ${displayStepOf(step, skipGym).total}${DOT_JOIN}${stepLabel}`}
+      {/* F-035: the line is the count only. The step's name is the title just
+          below it, so it is not said twice; a screen reader still hears which
+          step it is. */}
+      <Text style={[styles.stepCount, live.stepCount]} accessibilityLabel={`Step ${n} of ${total}, ${stepLabel}`}>
+        {`Step ${n} of ${total}`}
       </Text>
-      <Text style={[styles.stepTitle, live.stepTitle]}>{title}</Text>
+      <Type role="pageTitle" accessibilityRole="header" style={styles.stepTitle}>{title}</Type>
       {sub ? <Text style={[styles.stepSub, live.stepSub]}>{sub}</Text> : null}
+      {/* F-030: how long setup takes, from the same count as the step line. */}
+      {step === 2 ? (
+        <Text style={[styles.stepMeta, live.stepMeta]} testID="onboarding-duration">{`About 2 minutes, ${total} short steps`}</Text>
+      ) : null}
       {outcomes.length ? (
-        <View style={styles.outcomeCard}>
-          <Text style={[styles.outcomeEyebrow, live.outcomeEyebrow]}>This step sets</Text>
-          <View style={styles.outcomeGrid}>
-            {outcomes.map((item) => (
-              <View key={item.label} style={[styles.outcomeChip, live.outcomeChip]}>
-                <Ionicons name={item.icon} size={14} color={t.colors.primary} />
-                {/* Campaign 27 Pillar A (D104): chip has no fixed height and
-                    sizes to content, so the label wraps instead of clamping. */}
-                <Text style={[styles.outcomeChipText, live.outcomeChipText]}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <Text style={[styles.stepMeta, live.stepMeta]}>{`Sets: ${outcomes.join(', ')}`}</Text>
       ) : null}
     </View>
   );
@@ -436,33 +424,115 @@ function StageRow({ label, state, reduceMotion, t, live }) {
         {state === 'current' ? <ActivityIndicator size="small" color={t.colors.primary} /> : null}
         {state === 'upcoming' ? <View style={[styles.seqDot, live.seqDot]} /> : null}
         <Animated.View style={[StyleSheet.absoluteFill, styles.seqIconCentre, { opacity: tickOpacity }]} pointerEvents="none">
-          <Ionicons name="checkmark-circle" size={18} color={t.colors.primary} importantForAccessibility="no" />
+          <Icon name="checkmark-circle" role="row" color={t.colors.textPrimary} />
         </Animated.View>
       </View>
-      <Animated.Text style={[styles.seqLine, live.seqLine, state === 'current' && styles.seqLineCurrent, { opacity: textOpacity }]}>
+      <Animated.Text style={[styles.seqLine, live.seqLine, state === 'current' && live.seqLineCurrent, { opacity: textOpacity }]}>
         {label}
       </Animated.Text>
     </View>
   );
 }
 
+// A grey panel with no edge. The glyph and the head exist only when the group
+// has a title or a sub to head (F-034): a step with exactly one group has
+// neither (the page header already says what the step is), and a glyph there
+// sat orphaned beside an empty column. The `icon` prop is kept for the groups
+// that do have a head.
 function QuestionGroup({ icon, title, sub, children }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const hasHead = !!(title || sub);
   return (
     <View style={[styles.questionGroup, live.questionGroup]}>
-      <View style={styles.questionGroupHead}>
-        <View style={[styles.questionGroupIcon, live.questionGroupIcon]}>
-          <Ionicons name={icon} size={18} color={t.colors.primary} />
+      {hasHead ? (
+        <View style={styles.questionGroupHead}>
+          {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
+          <View style={styles.questionGroupCopy}>
+            {/* RA-7 (D96, Review A): title optional. On a step with exactly
+                one group it grouped nothing and restated the header. */}
+            {title ? <Text style={[styles.questionGroupTitle, live.questionGroupTitle]}>{title}</Text> : null}
+            {sub ? <Text style={[styles.questionGroupSub, live.questionGroupSub]}>{sub}</Text> : null}
+          </View>
         </View>
-        <View style={styles.questionGroupCopy}>
-          {/* RA-7 (D96, Review A): title optional. On a step with exactly
-              one group it grouped nothing and restated the header. */}
-          {title ? <Text style={[styles.questionGroupTitle, live.questionGroupTitle]}>{title}</Text> : null}
-          {sub ? <Text style={[styles.questionGroupSub, live.questionGroupSub]}>{sub}</Text> : null}
-        </View>
-      </View>
+      ) : null}
       {children}
+    </View>
+  );
+}
+
+// A field's label. When the field is sensitive its "who can see this" note
+// sits behind the shared info control beside the label (a 48 dp target), not
+// as a second paragraph under the field (F-403): the note is still one tap
+// away, and the step reads as label, one hint, field.
+function FieldLabel({ label, note }) {
+  const t = useTheme();
+  const live = useMemo(() => buildLiveStyles(t), [t]);
+  return (
+    <View style={styles.labelRow}>
+      <Text style={[styles.fieldLabel, live.fieldLabel, styles.labelRowText]}>{label}</Text>
+      {note ? <InfoTooltip text={note} /> : null}
+    </View>
+  );
+}
+
+// "Finish later", from step 4 on (F-030). A quiet text action under the step's
+// main button: the person leaves setup with coaching marked as not set up.
+function FinishLater({ onPress }) {
+  return (
+    <View style={styles.finishLater}>
+      <Button
+        variant="tertiary"
+        title="Finish later"
+        onPress={onPress}
+        accessibilityLabel="Finish later"
+        testID="onboarding-finish-later"
+      />
+    </View>
+  );
+}
+
+// A tappable option row on the one selected grammar (styles/selected.js: an ink
+// edge, a tick that is not a colour). Used for the protein tiers, the fit
+// review's session lengths and the other ways forward. `active` is a choice made
+// (a tick); an action row passes `trailing` (a chevron) and is never "active".
+function ChoiceRow({ label, active = false, onPress, disabled, accessibilityRole = 'radio', accessibilityState, trailing, children }) {
+  const t = useTheme();
+  const choice = selectedChoice(t, !!active, { horizontal: spacing.md, vertical: spacing.md });
+  return (
+    <Press
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
+      style={[styles.choiceRow, choice.box]}
+    >
+      <View style={styles.choiceCopy}>{children}</View>
+      {active ? <Icon name="check" role="row" color={t.colors.textPrimary} /> : trailing || null}
+    </Press>
+  );
+}
+
+// The one main action of a step. Every step's Continue, the gym step's "Join
+// Community", the injuries step's "Yes, set that up", the fit review's "Build my
+// plan" and the build card's "See my plan" are THIS button, so a step has one
+// main action by construction (F-449) and none is styled locally (F-370). A main
+// button that cannot be pressed says why on a line under it (`disabledReason`);
+// while it is busy it shows the spinner instead, which is what `loading` is.
+function StepContinue({ title, onPress, accessibilityLabel, loading, disabled, disabledReason, trailingIcon = 'arrow-forward', testID }) {
+  return (
+    <View style={styles.cta}>
+      <Button
+        title={title}
+        trailingIcon={trailingIcon}
+        onPress={onPress}
+        loading={loading}
+        disabled={disabled}
+        disabledReason={disabledReason}
+        accessibilityLabel={accessibilityLabel ?? title}
+        testID={testID}
+      />
     </View>
   );
 }
@@ -735,7 +805,19 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
 
   const localUnits = 'kg';
-  const [localBWUnits, setLocalBWUnits] = useState(bodyWeightUnits || 'st');
+  // F-403: the starting units follow the phone's region (UK stone, US pounds,
+  // elsewhere kilograms; UK and US feet and inches, elsewhere centimetres).
+  // A unit the person has already chosen is kept: the profile holds it, or the
+  // store holds something other than its own initial 'st'. A restored draft
+  // overrides either (below). Only the starting choice moves: the switches
+  // beside the fields still change it, and every saved value and conversion is
+  // exactly what it was.
+  const [localBWUnits, setLocalBWUnits] = useState(() => {
+    const chosen = ['st', 'kg', 'lbs'].includes(userProfile?.bodyWeightUnits)
+      ? userProfile.bodyWeightUnits
+      : (['kg', 'lbs'].includes(bodyWeightUnits) ? bodyWeightUnits : null);
+    return chosen || defaultBodyWeightUnit(deviceLocale());
+  });
   // OB-5 (audit 02): body weight and age start EMPTY and join sex as
   // explicit-entry fields. The old prefills (80 kg, age 30) were real editable
   // values that validated untouched, so plausible-looking calorie targets
@@ -753,7 +835,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // bulk number.
   const [bodyFat, setBodyFat] = useState('');
   const [bfSource, setBfSource] = useState('visual');
-  const [localHeightUnits, setLocalHeightUnits] = useState('imperial');
+  const [localHeightUnits, setLocalHeightUnits] = useState(() => defaultHeightUnit(deviceLocale()));
   // Biological sex has NO default (founder 2026-07-01): it drives the ED
   // calorie floor (1500 male / 1200 female) and BMR, so a silent 'male' default
   // could mis-floor a female. advanceFrom2 requires an explicit choice before
@@ -1088,10 +1170,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // Skips step 1 (auth-owned) and the final submission (advanceFrom8 clears
   // the draft; a queued save after that would resurrect it).
   const draftTimerRef = useRef(null);
-  useEffect(() => {
-    if (!user?.id || user.isLocal || step < 2) return undefined;
-    if (!draftLoadedRef.current || submittingRef.current) return undefined;
-    const answers = {
+  // The answers as the draft stores them. One place, so the debounced save and
+  // the save made on the way out of the wizard (Back to the start choice,
+  // Finish later) can never store different shapes.
+  function draftAnswers() {
+    return {
       firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs, bodyWeight,
       bodyFat, bfSource, localHeightUnits, sex, age, heightCm, heightFt,
       heightIn, experience, sessionLengthMinutes, daysPerWeek, equipment,
@@ -1099,11 +1182,18 @@ export default function ProOnboardingScreen({ navigation, route }) {
       morningHour, checkinDay,
       gymVenue, gymChoice, communityHandle, communityDisplayName, communityJoin,
     };
+  }
+  useEffect(() => {
+    if (!user?.id || user.isLocal || step < 2) return undefined;
+    if (!draftLoadedRef.current || submittingRef.current) return undefined;
+    const answers = draftAnswers();
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
     draftTimerRef.current = setTimeout(() => {
       saveDraft(user.id, step, answers);
     }, DRAFT_DEBOUNCE_MS);
     return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current); };
+  // draftAnswers reads exactly the values listed below; the list is the trigger.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     user, step, firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs,
     bodyWeight, bodyFat, bfSource, localHeightUnits, sex, age, heightCm,
@@ -1130,22 +1220,81 @@ export default function ProOnboardingScreen({ navigation, route }) {
     setStep(s => (s === 6 && skipGymStep ? 4 : s - 1));
   }
 
+  // Save the draft NOW, for a person who is leaving the wizard (the debounced
+  // save would be cancelled by the unmount). Only once the restore read has
+  // settled, so it can never overwrite a further-along draft. Best effort: a
+  // failed write is logged, never thrown, and never blocks the exit.
+  async function flushDraft() {
+    if (!user?.id || user.isLocal || step < 2 || !draftLoadedRef.current) return;
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    try {
+      await saveDraft(user.id, step, draftAnswers());
+    } catch (e) {
+      logError('ProOnboarding.flushDraft', e);
+    }
+  }
+
+  // F-030: step 2 of a full run has a way back to the start choice. The draft
+  // stays saved, so choosing coaching there returns to this step with the
+  // answers as they were; StartChoice skips its draft redirect on `revisit`.
+  // The sex gate is untouched: leaving is not advancing.
+  const leavingRef = useRef(false);
+  async function backToStartChoice() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    Keyboard.dismiss();
+    await flushDraft();
+    navigation.replace('StartChoice', { revisit: true });
+  }
+  // The hardware Back handler below subscribes once per step, so it reads the
+  // latest closure (and so the latest answers) through this ref.
+  const backToStartChoiceRef = useRef(backToStartChoice);
+  backToStartChoiceRef.current = backToStartChoice;
+
+  // F-030: "Finish later", from step 4 on. It is the start choice's quick
+  // start: the same deferral (src/lib/onboarding/deferCoachingSetup.js) marks
+  // coaching as not set up and completes first run, and the same event says a
+  // quick start was chosen (no plan source). Step 2's required answers (sex,
+  // age, height, weight) were given by step 4, the draft is kept (nothing here
+  // clears it), and coaching setup resumes from it later. A failure keeps the
+  // person here with a calm line.
+  const finishLaterRef = useRef(false);
+  async function finishLater() {
+    if (finishLaterRef.current || submittingRef.current) return;
+    finishLaterRef.current = true;
+    Keyboard.dismiss();
+    try {
+      await flushDraft();
+      trackNow('onboarding_path_chosen', { path: 'quick_start', plan_source: 'none' });
+      await deferCoachingSetup();
+    } catch (e) {
+      logError('ProOnboardingScreen.finishLater', e);
+      toast.show('That did not go through. Try again in a moment.', { variant: 'error' });
+      finishLaterRef.current = false;
+    }
+  }
+
   // C5-P1-04 / C5-P30-01 (D96): the whole six-step wizard is ONE registered
   // screen, so React Navigation had nothing to pop and Android's Back button
   // closed the app from any step. The on-screen chevron (steps 3-6) and the
   // hardware button did different things on the same screen, and the exit read
   // as a crash. Hardware Back now mirrors the chevron exactly: it steps the
-  // wizard back where a legal previous step exists, and returns false at steps
-  // 1-2 so the fail-closed exit stands. Step 2 is the required-safe baseline
+  // wizard back where a legal previous step exists, and returns false at step
+  // 1 so the fail-closed exit stands. Step 2 is the required-safe baseline
   // (sex, age, height, weight) and step 1 the account, so neither can be
   // reached past backwards, and the consent gate lives in a different stack
-  // entirely (pins C5-P30-05/06 unchanged). Mid-build, the sequence overlay
+  // entirely (pins C5-P30-05/06 unchanged). Step 2 of a full run goes back to
+  // the start choice (F-030), which sits AFTER the consent gate in the same
+  // stack and is not an earlier step of this wizard. Mid-build, the sequence overlay
   // owns the screen and Back must not unwind a running plan generation.
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (submittingRef.current) return true;
       if (step > 2) { goBack(); return true; }
+      // F-030: step 2 of a full run does what its on-screen Back does. Coaching
+      // mode (a pushed screen) keeps the system's own back.
+      if (step === 2 && !coachingMode) { backToStartChoiceRef.current(); return true; }
       return false;
     });
     return () => sub.remove();
@@ -2577,8 +2726,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
-onBack={coachingMode ? () => navigation.goBack() : undefined}
-                            title="Set your starting baseline"
+              // F-030: coaching mode is a pushed screen and goes back to where it
+              // came from; a full run goes back to the start choice (the draft kept).
+              onBack={coachingMode ? () => navigation.goBack() : backToStartChoice}
+              title="Set your starting baseline"
               sub="These details let the app set a safe starting baseline without guessing."
             />
             {/* F-452: "Start with a plan" opened this setup because no training
@@ -2633,8 +2784,9 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               )}
 
               <View style={styles.section} onLayout={markY('sex')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Biological sex</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used by the calorie formula and safety floors.</Text>
+                {/* F-035: the words Settings > Profile uses for the same field. */}
+                <FieldLabel label="Biological sex" note={SENSITIVE_NOTES.sex} />
+                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
                 <SegmentedControl
                   options={SEX_OPTIONS}
                   value={sex}
@@ -2643,12 +2795,11 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   error={!!errors2.sex}
                 />
                 <FieldError message={errors2.sex} />
-                <Text style={[styles.fieldHint, live.fieldHint, styles.sensitiveNote]}>{SENSITIVE_NOTES.sex}</Text>
               </View>
 
               <View style={styles.section} onLayout={markY('age')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Age</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used with your height and weight to set your calorie targets.</Text>
+                <FieldLabel label="Age" note={SENSITIVE_NOTES.age} />
+                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
                 <TextField accessibilityLabel="Age"
                   ref={ageRef}
                   value={age}
@@ -2660,12 +2811,11 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   textContentType="none"
                   error={errors2.age}
                 />
-                <Text style={[styles.fieldHint, live.fieldHint, styles.sensitiveNote]}>{SENSITIVE_NOTES.age}</Text>
               </View>
 
               <View style={styles.section} onLayout={markY('height')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Height</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used with your weight and age to set your calorie targets.</Text>
+                <FieldLabel label="Height" note={SENSITIVE_NOTES.height} />
+                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
                 {/* The unit picker is the same control as the weight one
                     below, so the two read as one family (D146). */}
                 <SegmentedControl
@@ -2720,14 +2870,11 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   </View>
                 )}
                 <FieldError message={errors2.height} />
-                <Text style={[styles.fieldHint, live.fieldHint, styles.sensitiveNote]}>{SENSITIVE_NOTES.height}</Text>
               </View>
 
               <View style={styles.sectionLast} onLayout={markY('weight')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Current body weight</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>
-                  This sets your starting trend and first calorie target. Update it from Today once setup is complete.
-                </Text>
+                <FieldLabel label="Current body weight" note={SENSITIVE_NOTES.weight} />
+                <Text style={[styles.fieldHint, live.fieldHint]}>Sets your starting trend and first calorie target.</Text>
                 <SegmentedControl
                   options={[
                     { label: 'Stone+lbs', value: 'st' },
@@ -2784,7 +2931,6 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   </View>
                 )}
                 <FieldError message={errors2.weight} />
-                <Text style={[styles.fieldHint, live.fieldHint, styles.sensitiveNote]}>{SENSITIVE_NOTES.weight}</Text>
               </View>
             </QuestionGroup>
             </View>
@@ -2793,14 +2939,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               <Text style={[styles.continueHint, live.continueHint]}>{needed2}</Text>
             ) : null}
 
-            <Button
-              title="Continue"
-              trailingIcon="arrow-forward"
-              style={styles.primaryBtn}
-              onPress={advanceFrom2}
-              textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-              accessibilityLabel="Continue"
-            />
+            <StepContinue title="Continue" onPress={advanceFrom2} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -2821,7 +2960,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
               title="Add your starting body composition"
-              sub="An honest estimate makes your first plan more accurate. Skip this if you are not sure."
+              sub="An honest estimate makes your first plan more accurate."
               onBack={goBack}
             />
 
@@ -2841,9 +2980,13 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               // one group, so it grouped nothing and restated the header.
             >
               <View style={styles.sectionLast}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Body fat estimate % (optional)</Text>
+                <FieldLabel label="Body fat estimate % (optional)" note={SENSITIVE_NOTES.bodyFat} />
+                {/* F-035: ONE instruction, and it is the one the Skip for now
+                    button below carries out. It replaced two that disagreed
+                    ("Skip this if you are not sure" under the title, "Leave it
+                    blank only if you genuinely do not know" here). */}
                 <Text style={[styles.fieldHint, live.fieldHint]}>
-                  Enter your best current estimate or a measured value. Leave it blank only if you genuinely do not know.
+                  Enter your best current estimate or a measured value. Not sure? Choose Skip for now.
                 </Text>
                 <TextField
                   value={bodyFat}
@@ -2858,9 +3001,9 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 {bodyFat.trim() ? (
                   <View style={{ marginTop: spacing.sm }}>
                     {/* U-E-1: gloss the body fat method abbreviations (BIA/Caliper/DEXA). */}
-                    <View style={[styles.measuredRow, live.measuredRow]}>
-                      <Text style={[styles.fieldHint, live.fieldHint]}>Estimate source</Text>
-                      <InfoTooltip text={GLOSSARY.bodyFatMethod} size={13} />
+                    <View style={styles.measuredRow}>
+                      <Text style={[styles.fieldHint, live.fieldHint, styles.labelRowText]}>Estimate source</Text>
+                      <InfoTooltip text={GLOSSARY.bodyFatMethod} />
                     </View>
                     <SegmentedControl
                       options={BODY_FAT_SOURCE_OPTIONS}
@@ -2871,18 +3014,10 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                     />
                   </View>
                 ) : null}
-                <Text style={[styles.fieldHint, live.fieldHint, styles.sensitiveNote]}>{SENSITIVE_NOTES.bodyFat}</Text>
               </View>
             </QuestionGroup>
 
-            <Button
-              title="Continue"
-              trailingIcon="arrow-forward"
-              style={styles.primaryBtn}
-              onPress={advanceFrom3}
-              textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-              accessibilityLabel="Continue"
-            />
+            <StepContinue title="Continue" onPress={advanceFrom3} />
             {/* The sub above says this is skippable, but Continue was the only
                 affordance offered. Skips exactly as Continue does; the field
                 is left as typed (or blank), never coerced, so nothing is
@@ -2979,14 +3114,8 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               <Text style={[styles.continueHint, live.continueHint]}>{needed4}</Text>
             ) : null}
 
-            <Button
-              title="Continue"
-              trailingIcon="arrow-forward"
-              style={styles.primaryBtn}
-              onPress={advanceFrom4}
-              textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-              accessibilityLabel="Continue"
-            />
+            <StepContinue title="Continue" onPress={advanceFrom4} />
+            {coachingMode ? null : <FinishLater onPress={finishLater} />}
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -3150,24 +3279,13 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             )}
 
             {communityJoin === 'existing' ? (
-              <Button
-                title="Continue"
-                trailingIcon="arrow-forward"
-                style={styles.primaryBtn}
-                onPress={() => advanceFrom5('continue')}
-                textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-                accessibilityLabel="Continue"
-              />
+              <StepContinue title="Continue" onPress={() => advanceFrom5('continue')} />
             ) : (
               <>
-                <Button
+                <StepContinue
                   title="Join Community"
-                  trailingIcon="arrow-forward"
-                  style={styles.primaryBtn}
                   loading={joinHeldForCheck}
                   onPress={() => advanceFrom5('join')}
-                  textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-                  accessibilityLabel="Join Community"
                 />
                 <View style={styles.secondaryAction}>
                   {/* NOT "Not now": that phrase is reserved on this screen by
@@ -3185,6 +3303,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 </View>
               </>
             )}
+            {coachingMode ? null : <FinishLater onPress={finishLater} />}
           </ScrollView>
         </KeyboardAvoidingView>
         <GymDetailSheet
@@ -3231,8 +3350,9 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               with the caption saying where the door actually is. */}
           <QuestionGroup icon="body-outline">
             <View style={styles.section}>
-              <Button
+              <StepContinue
                 title="Yes, set that up"
+                trailingIcon={null}
                 onPress={() => navigation.navigate('HowYouTrain')}
               />
             </View>
@@ -3252,6 +3372,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
           <Text style={[styles.fieldHint, live.fieldHint]}>
             You can add this any time under Injuries & limitations, in the Coach tab or Settings.
           </Text>
+          {coachingMode ? null : <FinishLater onPress={finishLater} />}
         </ScrollView>
       </SafeAreaView>
     );
@@ -3342,7 +3463,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   this division is judged on (or commonly brings up). Picking none
                   is fine, it just means a balanced plan. */}
               {GOALS_WITH_WEAK_POINTS.includes(trainingGoal) && (
-                <View style={[styles.wpSection, live.wpSection]}>
+                <View style={styles.wpSection}>
                   <Text style={[styles.wpLabel, live.wpLabel]}>
                     Anything to bring up? <Text style={[styles.wpOptional, live.wpOptional]}>(optional, up to 3)</Text>
                   </Text>
@@ -3363,26 +3484,24 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               )}
 
               <View style={styles.sectionLast}>
-              <TouchableOpacity
-                style={[styles.proteinHead, live.proteinHead]}
+              <Press
+                style={styles.proteinHead}
                 onPress={() => setProteinOpen(v => !v)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
                 accessibilityState={{ expanded: proteinOpen }}
-                accessibilityLabel={`Protein target, ${PROTEIN_APPROACHES[proteinApproach]?.label}. Tap to change.`}
+                label={`Protein target, ${PROTEIN_APPROACHES[proteinApproach]?.label}. Tap to change.`}
               >
-                <View style={[styles.proteinCopy, live.proteinCopy]}>
-                  <View style={[styles.measuredRow, live.measuredRow]}>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>Protein target</Text>
+                <View style={styles.proteinCopy}>
+                  <View style={styles.measuredRow}>
+                    <Text style={[styles.fieldLabel, live.fieldLabel, styles.labelRowText]}>Protein target</Text>
                     {/* U-E-1: gloss the Standard/Optimised/Advanced protein tiers. */}
-                    <InfoTooltip text={GLOSSARY.proteinTier} size={13} />
+                    <InfoTooltip text={GLOSSARY.proteinTier} />
                   </View>
                   <Text style={[styles.fieldHint, live.fieldHint]}>
                     {PROTEIN_APPROACHES[proteinApproach]?.label}{DOT_JOIN}{PROTEIN_APPROACHES[proteinApproach]?.range}. Set for you, tap to change.
                   </Text>
                 </View>
-                <Ionicons name={proteinOpen ? 'chevron-up' : 'chevron-down'} size={18} color={t.colors.textMuted} />
-              </TouchableOpacity>
+                <Icon name={proteinOpen ? 'chevron-up' : 'chevron-down'} role="row" color={t.colors.textMuted} />
+              </Press>
 
               {proteinOpen && (
                 <View style={styles.proteinOptions} accessibilityRole="radiogroup" accessibilityLabel="Protein target">
@@ -3391,29 +3510,20 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                     const active = proteinApproach === key;
                     const recommended = key === suggestedApproach;
                     return (
-                      <TouchableOpacity
+                      <ChoiceRow
                         key={key}
-                        style={[styles.proteinOpt, live.proteinOpt, active && [styles.proteinOptActive, live.proteinOptActive]]}
+                        active={active}
                         onPress={() => setProteinOverride(key)}
-                        activeOpacity={0.85}
-                        accessibilityRole="radio"
                         accessibilityState={{ selected: active }}
-                        accessibilityLabel={`${opt.label}, ${opt.range}${recommended ? ', recommended' : ''}`}
+                        label={`${opt.label}, ${opt.range}${recommended ? ', recommended' : ''}`}
                       >
-                        <View style={[styles.proteinOptionCopy, live.proteinOptionCopy]}>
-                          <View style={styles.proteinOptTop}>
-                            <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{opt.label}</Text>
-                            <Text style={[styles.proteinOptRange, live.proteinOptRange]}>{opt.range}</Text>
-                            {recommended ? (
-                              <View style={[styles.recBadge, live.recBadge]}>
-                                <Text style={[styles.recBadgeText, live.recBadgeText]}>Recommended</Text>
-                              </View>
-                            ) : null}
-                          </View>
-                          <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{PROTEIN_SHORT[key]}</Text>
+                        <View style={styles.proteinOptTop}>
+                          <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{opt.label}</Text>
+                          <Text style={[styles.proteinOptRange, live.proteinOptRange]}>{opt.range}</Text>
+                          {recommended ? <Text style={[styles.recNote, live.recNote]}>Recommended</Text> : null}
                         </View>
-                        {active ? <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} /> : null}
-                      </TouchableOpacity>
+                        <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{PROTEIN_SHORT[key]}</Text>
+                      </ChoiceRow>
                     );
                   })}
                 </View>
@@ -3427,14 +3537,8 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
               </Text>
             ) : null}
 
-            <Button
-              title="Continue"
-              trailingIcon="arrow-forward"
-              style={styles.primaryBtn}
-              onPress={advanceFrom7}
-              textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-              accessibilityLabel="Continue"
-            />
+            <StepContinue title="Continue" onPress={advanceFrom7} />
+            {coachingMode ? null : <FinishLater onPress={finishLater} />}
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -3484,9 +3588,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
 
             <View style={[styles.coachCard, live.coachCard]}>
               <View style={styles.coachCardHead}>
-                <View style={[styles.notifIconWrap, live.notifIconWrap]}>
-                  <Ionicons name="time-outline" size={18} color={t.colors.primary} />
-                </View>
+                <Icon name="time-outline" role="row" color={t.colors.textMuted} />
                 <Text style={[styles.coachCardTitle, live.coachCardTitle]}>{copy.title}</Text>
               </View>
               <Text style={[styles.coachCardBody, live.coachCardBody]}>{copy.body}</Text>
@@ -3509,29 +3611,19 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 {(fitReview.durations ?? []).map((d) => {
                   const active = d.minutes === fitReview.sessionLengthMinutes;
                   return (
-                    <TouchableOpacity
+                    <ChoiceRow
                       key={d.minutes}
-                      style={[styles.proteinOpt, live.proteinOpt, active && [styles.proteinOptActive, live.proteinOptActive]]}
+                      active={active}
                       onPress={() => chooseDuration(d.minutes)}
                       disabled={fitBusy}
-                      accessibilityRole="radio"
                       accessibilityState={{ checked: active, disabled: fitBusy }}
-                      accessibilityLabel={`${d.minutes} minute sessions, ${d.label}`}
+                      label={`${d.minutes} minute sessions, ${d.label}`}
                     >
-                      <View style={styles.proteinOptionCopy}>
-                        <View style={styles.proteinOptTop}>
-                          <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{d.minutes} min</Text>
-                          {d.label ? (
-                            <View style={[styles.recBadge, live.recBadge]}>
-                              <Text style={[styles.recBadgeText, live.recBadgeText]}>{d.label}</Text>
-                            </View>
-                          ) : null}
-                        </View>
+                      <View style={styles.proteinOptTop}>
+                        <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{d.minutes} min</Text>
+                        {d.label ? <Text style={[styles.recNote, live.recNote]}>{d.label}</Text> : null}
                       </View>
-                      {active ? (
-                        <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} />
-                      ) : null}
-                    </TouchableOpacity>
+                    </ChoiceRow>
                   );
                 })}
               </View>
@@ -3543,19 +3635,16 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             {moreCopy ? (
               <View style={styles.section}>
                 <Text style={[styles.fieldLabel, live.fieldLabel]}>Another option</Text>
-                <TouchableOpacity
-                  style={[styles.proteinOpt, live.proteinOpt]}
+                <ChoiceRow
+                  accessibilityRole="button"
                   onPress={() => acceptFit(moreSessions)}
                   disabled={fitBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${moreCopy.label}. ${moreCopy.detail}`}
+                  trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
+                  label={`${moreCopy.label}. ${moreCopy.detail}`}
                 >
-                  <View style={styles.proteinOptionCopy}>
-                    <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{moreCopy.label}</Text>
-                    <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{moreCopy.detail}</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
-                </TouchableOpacity>
+                  <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{moreCopy.label}</Text>
+                  <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{moreCopy.detail}</Text>
+                </ChoiceRow>
               </View>
             ) : null}
 
@@ -3566,19 +3655,16 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   <Text key={`focus-line-${i}`} style={[styles.fieldHint, live.fieldHint]}>{line}</Text>
                 ))}
                 {focusOptions.map((option) => (
-                  <TouchableOpacity
+                  <ChoiceRow
                     key={option.key ?? option.label}
-                    style={[styles.proteinOpt, live.proteinOpt]}
+                    accessibilityRole="button"
                     onPress={() => chooseFocusOption(option)}
                     disabled={fitBusy}
-                    accessibilityRole="button"
-                    accessibilityLabel={option.label}
+                    trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
+                    label={option.label}
                   >
-                    <View style={styles.proteinOptionCopy}>
-                      <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{option.label}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
-                  </TouchableOpacity>
+                    <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{option.label}</Text>
+                  </ChoiceRow>
                 ))}
               </View>
             ) : null}
@@ -3592,22 +3678,19 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 {refusalNextSteps(fitReview.refusal, { avoidedCount: fitAvoidedCount })
                   .filter((st) => st.key === 'equipment' || st.key === 'avoided')
                   .map((st) => (
-                    <TouchableOpacity
+                    <ChoiceRow
                       key={st.key}
-                      style={[styles.proteinOpt, live.proteinOpt]}
+                      accessibilityRole="button"
                       onPress={() => {
                         if (st.key === 'equipment') { setFitReview(null); setStep(4); } else { navigation.navigate('AvoidedMovements'); }
                       }}
                       disabled={fitBusy}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${st.label}. ${st.detail}`}
+                      trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
+                      label={`${st.label}. ${st.detail}`}
                     >
-                      <View style={styles.proteinOptionCopy}>
-                        <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{st.label}</Text>
-                        <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{st.detail}</Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
-                    </TouchableOpacity>
+                      <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{st.label}</Text>
+                      <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{st.detail}</Text>
+                    </ChoiceRow>
                   ))}
               </View>
             ) : null}
@@ -3615,14 +3698,10 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             {refusalText ? null : (
               <>
                 <Text style={[styles.continueHint, live.continueHint]}>{keep.detail}</Text>
-                <Button variant="emphatic"
+                <StepContinue
                   title={`Build my plan: ${keep.label}`}
-                  trailingIcon="arrow-forward"
-                  style={[styles.primaryBtn, fitBusy && styles.primaryBtnDisabled]}
                   onPress={fitBusy ? undefined : () => acceptFit(null)}
-                  disabled={fitBusy}
                   loading={fitBusy}
-                  textStyle={[styles.primaryBtnText, live.primaryBtnText]}
                   accessibilityLabel={`Build my plan, ${keep.label}`}
                 />
               </>
@@ -3679,7 +3758,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   onLayout={(e) => setPayoffH(Math.round(e.nativeEvent.layout.height))}
                 >
                   <View style={styles.seqEyebrowRow}>
-                    <Ionicons name="checkmark-circle" size={16} color={t.colors.primary} importantForAccessibility="no" />
+                    <Icon name="checkmark-circle" role="inline" color={t.colors.textPrimary} />
                     <Text style={[styles.seqEyebrow, live.seqEyebrow]}>Plan ready</Text>
                   </View>
                   <Text style={[styles.seqHeading, live.seqHeading]} accessibilityRole="header">Your plan is ready</Text>
@@ -3696,13 +3775,9 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                     {planLine3 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={1}>{planLine3}</Text> : null}
                   </View>
                   <Text style={[styles.seqSub, live.seqSub]}>Your targets and weekly check-in are ready too.</Text>
-                  <Button variant="emphatic"
-                    title="See my plan"
-                    trailingIcon="arrow-forward"
-                    onPress={seePlan}
-                    style={styles.seqPayoffBtn}
-                    accessibilityLabel="See my plan"
-                  />
+                  <View style={styles.seqPayoffCta}>
+                    <StepContinue title="See my plan" onPress={seePlan} />
+                  </View>
                 </Animated.View>
               </View>
             </Animated.View>
@@ -3730,9 +3805,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
 
           <View style={[styles.coachCard, live.coachCard]}>
             <View style={styles.coachCardHead}>
-              <View style={[styles.notifIconWrap, live.notifIconWrap]}>
-                <Ionicons name="git-branch-outline" size={18} color={t.colors.primary} />
-              </View>
+              <Icon name="git-branch-outline" role="row" color={t.colors.textMuted} />
               <Text style={[styles.coachCardTitle, live.coachCardTitle]}>How your coaching works</Text>
             </View>
             <Text style={[styles.coachCardBody, live.coachCardBody]}>
@@ -3756,9 +3829,7 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             {weightOfferAllowed ? (
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>
-                <View style={[styles.notifIconWrap, live.notifIconWrap]}>
-                  <Ionicons name="scale-outline" size={18} color={t.colors.primary} />
-                </View>
+                <Icon name="scale-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.notifCopy}>
                   <Text style={[styles.notifTitle, live.notifTitle]}>Morning weight reminder</Text>
                   {/* C5-P28-03 (D96): a second daily weight prompt (19:30) is
@@ -3769,11 +3840,10 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   <Text style={[styles.notifSub, live.notifSub]}>
                     A quick morning weigh-in gives a cleaner trend than occasional scale checks. If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day.
                   </Text>
-                </View>
-                {/* FR-4/D7: "Required" softened to "Part of your coaching" -
-                    tone only, this reminder is still non-optional; see
-                    coverage-05-first-run.md FR-4. */}
-                <View style={[styles.requiredPill, live.requiredPill]} accessibilityLabel="Part of your coaching">
+                  {/* FR-4/D7: "Required" softened to "Part of your coaching" -
+                      tone only, this reminder is still non-optional; see
+                      coverage-05-first-run.md FR-4. A plain line, not a pill
+                      (F-034: nothing here looks tappable). */}
                   <Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>
                 </View>
               </View>
@@ -3788,18 +3858,14 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   contentContainerStyle={styles.hourScrollContent}
                 >
                   {HOURS.map(h => (
-                    <TouchableOpacity
+                    <Chip
                       key={h}
-                      style={[styles.hourChip, live.hourChip, morningHour === h && [styles.hourChipActive, live.hourChipActive]]}
+                      label={fmt12(h)}
+                      selected={morningHour === h}
                       onPress={() => setMorningHour(h)}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: morningHour === h }}
                       accessibilityLabel={`Remind me at ${fmt12(h)}`}
-                    >
-                      <Text style={[styles.hourChipText, live.hourChipText, morningHour === h && [styles.hourChipTextActive, live.hourChipTextActive]]}>
-                        {fmt12(h)}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   ))}
                 </ScrollView>
                 </View>
@@ -3815,19 +3881,13 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
 
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>
-                <View style={[styles.notifIconWrap, live.notifIconWrap]}>
-                  <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
-                </View>
+                <Icon name="calendar-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.notifCopy}>
                   <Text style={[styles.notifTitle, live.notifTitle]}>Weekly check-in reminder</Text>
                   <Text style={[styles.notifSub, live.notifSub]}>
                     Pick the day you are most likely to review training, food and recovery honestly.
                   </Text>
-                </View>
-                {/* FR-4/D7: "Required" softened to "Part of your coaching" -
-                    tone only, this reminder is still non-optional; see
-                    coverage-05-first-run.md FR-4. */}
-                <View style={[styles.requiredPill, live.requiredPill]} accessibilityLabel="Part of your coaching">
+                  {/* FR-4/D7: as above. */}
                   <Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>
                 </View>
               </View>
@@ -3842,18 +3902,14 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                   contentContainerStyle={styles.hourScrollContent}
                 >
                   {DAYS.map((d, i) => (
-                    <TouchableOpacity
+                    <Chip
                       key={d}
-                      style={[styles.hourChip, live.hourChip, checkinDay === i && [styles.hourChipActive, live.hourChipActive]]}
+                      label={d.slice(0, 3)}
+                      selected={checkinDay === i}
                       onPress={() => setCheckinDay(i)}
                       accessibilityRole="radio"
-                      accessibilityState={{ checked: checkinDay === i }}
                       accessibilityLabel={`Check in on ${d}`}
-                    >
-                      <Text style={[styles.hourChipText, live.hourChipText, checkinDay === i && [styles.hourChipTextActive, live.hourChipTextActive]]}>
-                        {d.slice(0, 3)}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   ))}
                 </ScrollView>
                 </View>
@@ -3871,16 +3927,15 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
                 { value: 'keep', label: 'Keep my current plan and turn on weekly coaching around it' },
                 { value: 'rebuild', label: 'Build a new plan from my details' },
               ].map((o) => (
-                <TouchableOpacity
+                <Chip
                   key={o.value}
-                  style={[styles.hourChip, live.hourChip, styles.planChoiceRow, planChoice === o.value && [styles.hourChipActive, live.hourChipActive]]}
+                  label={o.label}
+                  selected={planChoice === o.value}
                   onPress={() => { haptics.selection(); setPlanChoice(o.value); }}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: planChoice === o.value }}
                   accessibilityLabel={o.label}
-                >
-                  <Text style={[styles.hourChipText, live.hourChipText, planChoice === o.value && [styles.hourChipTextActive, live.hourChipTextActive]]}>{o.label}</Text>
-                </TouchableOpacity>
+                  style={styles.planChoiceRow}
+                />
               ))}
               {planChoiceAttempted && !planChoice ? (
                 <Text style={[styles.continueHint, live.continueHint]}>Still needed: keep your plan or build a new one.</Text>
@@ -3888,16 +3943,14 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
             </View>
           ) : null}
 
-          <Button
+          {/* A busy Continue shows the spinner (`loading`), which also stops it
+              being pressed twice; `onPress` is withheld while busy as well. */}
+          <StepContinue
             title="Continue"
-            trailingIcon="arrow-forward"
-            style={[styles.primaryBtn, (busy || fitBusy) && styles.primaryBtnDisabled]}
             onPress={!busy && !fitBusy ? advanceFrom8 : undefined}
-            disabled={busy || fitBusy}
             loading={busy || fitBusy}
-            textStyle={[styles.primaryBtnText, live.primaryBtnText]}
-            accessibilityLabel="Continue"
           />
+          {coachingMode ? null : <FinishLater onPress={finishLater} />}
         </ScrollView>
         {coachingMode ? (
           <PlanPreviewSheet
@@ -3920,9 +3973,15 @@ onBack={coachingMode ? () => navigation.goBack() : undefined}
   return null;
 }
 
+// Spacing, on the scale only (0 1 2 4 6 8 12 16 24 32 48): ONE value from a label
+// (or its hint) to its field, `spacing.sm`; ONE value between fields,
+// `spacing.xl` (F-034). Type and colour live in buildLiveStyles below, read from
+// the design roles, so nothing here names a size, a weight or a colour. A group,
+// a card and the build card are the borderless grey panel; the only boxed edges
+// left are the ones the shared parts draw (inputs, the selected option).
 const styles = StyleSheet.create({
   planChoiceRow: { alignSelf: 'stretch', marginTop: spacing.xs },
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
 
   // Header
@@ -3932,38 +3991,15 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   progressTrack: {
-    height: 3, borderRadius: radius.hair, backgroundColor: colors.border,
+    height: 3, borderRadius: radius.hair,
     overflow: 'hidden', marginBottom: spacing.sm,
   },
-  progressFill: { height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
+  progressFill: { height: '100%', borderRadius: radius.hair },
 
-  stepCount: { ...type.num('caption'), color: colors.textMuted, marginBottom: spacing.xs },
-  stepTitle: {
-    ...type.h2,
-    color: colors.textPrimary, marginBottom: spacing.sm,
-  },
-  stepSub: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  outcomeCard: {
-    marginTop: spacing.md,
-    gap: spacing.xs,
-  },
-  outcomeEyebrow: {
-    ...type.caption,
-    color: colors.textMuted,
-    fontWeight: fontWeight.semibold,
-  },
-  outcomeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  outcomeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    maxWidth: '100%',
-  },
-  outcomeChipText: { ...type.caption, color: colors.textPrimary, flexShrink: 1 },
+  stepCount: { marginBottom: spacing.xs },
+  stepTitle: { marginBottom: spacing.sm },
+  stepSub: {},
+  stepMeta: { marginTop: spacing.sm },
 
   // COMP-013 plan setup sequence (replaces the step-5 button spinner).
   seqScroll: {
@@ -3972,24 +4008,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   seqWrap: { width: '100%', gap: spacing.lg },
-  // D147: a charcoal surface with a hairline, not an outlined box; its
-  // size is fixed from the first frame (see the render note).
+  // D147: a grey panel with no edge; its size is fixed from the first frame
+  // (see the render note).
   seqPanel: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderRadius: redesignTokens.round.panel,
     padding: spacing.lg,
   },
-  seqHeading: {
-    ...type.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  seqSub: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
+  seqHeading: { marginBottom: spacing.xs },
+  seqSub: {},
   seqList: { gap: spacing.xs, marginTop: spacing.lg },
   seqRow: {
     flexDirection: 'row',
@@ -3999,19 +4025,18 @@ const styles = StyleSheet.create({
   },
   seqIcon: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   seqIconCentre: { alignItems: 'center', justifyContent: 'center' },
-  seqDot: { width: 8, height: 8, borderRadius: circle(8), borderWidth: 1.5, borderColor: colors.textMuted },
-  seqLine: { ...type.bodySm, flex: 1, color: colors.textPrimary },
-  seqLineCurrent: { fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
+  seqDot: { width: 8, height: 8, borderRadius: circle(8) },
+  seqLine: { flex: 1 },
   // The payoff sits under the stage content at zero opacity until it is
   // revealed, inside the same padding, so it can never change the card.
   seqPayoff: {
     position: 'absolute', left: spacing.lg, right: spacing.lg, top: spacing.lg,
   },
   seqEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
-  seqEyebrow: { ...type.overline, color: colors.primary },
+  seqEyebrow: {},
   seqPlanLines: { gap: spacing.xxs, marginTop: spacing.sm, marginBottom: spacing.md },
-  seqPlanLine: { ...type.body, color: colors.textPrimary },
-  seqPayoffBtn: { marginTop: spacing.lg },
+  seqPlanLine: {},
+  seqPayoffCta: { marginTop: spacing.lg },
 
   // Back affordance, inline at the left of the brand row so it reads as part of
   // the header chrome instead of floating above the logo. Negative left margin
@@ -4025,24 +4050,20 @@ const styles = StyleSheet.create({
   // the second action, all on theme tokens.
   gymRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    padding: spacing.md, borderRadius: radius.md, borderWidth: 1,
-    backgroundColor: colors.surface, borderColor: colors.borderSubtle,
+    paddingVertical: spacing.sm,
     marginBottom: spacing.sm,
   },
   gymRowBody: { flex: 1, minWidth: 0 },
-  gymRowName: { ...type.bodyStrong, color: colors.textPrimary },
+  gymRowName: {},
   rulesCard: {
     padding: spacing.md, borderRadius: radius.md, gap: spacing.xs,
-    backgroundColor: colors.surface2, marginBottom: spacing.md,
+    marginBottom: spacing.md,
   },
-  ruleLine: { ...type.caption, color: colors.textSecondary },
+  ruleLine: {},
   secondaryAction: { marginTop: spacing.md },
   questionGroup: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.borderSubtle,
-    padding: spacing.md,
+    borderRadius: redesignTokens.round.panel,
+    padding: spacing.lg,
     marginBottom: spacing.xl,
   },
   questionGroupHead: {
@@ -4051,248 +4072,127 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.lg,
   },
-  questionGroupIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
   questionGroupCopy: { flex: 1, minWidth: 0 },
-  questionGroupTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xxs },
-  questionGroupSub: { ...type.captionTight, color: colors.textSecondary },
+  questionGroupTitle: { marginBottom: spacing.xxs },
+  questionGroupSub: {},
   continueHint: {
-    ...type.caption,
-    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: -spacing.sm,
     marginBottom: spacing.md,
   },
-  fieldLabel: {
-    ...type.captionStrong,
-    color: colors.textMuted, marginBottom: spacing.sm,
-  },
-  fieldHint: { ...type.captionTight, color: colors.textMuted, marginBottom: spacing.sm },
-  // Item 4: the "who can see this" line sits under the field, so it is
-  // spaced from the control above rather than from a label.
-  sensitiveNote: { marginTop: spacing.xs, marginBottom: 0 },
+  fieldLabel: { marginBottom: spacing.sm },
+  fieldHint: { marginBottom: spacing.sm },
+  // A label with its info control beside it: the row carries the label-to-field
+  // gap, so the text inside it carries none.
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, marginBottom: spacing.sm },
+  labelRowText: { marginBottom: 0, flexShrink: 1 },
   // A3: provisional energy line under the focus dropdown (step 5).
-  provisionalKcal: {
-    ...type.captionTight, color: colors.textSecondary, marginTop: spacing.xs,
-  },
+  provisionalKcal: { marginTop: spacing.xs },
   measuredRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   // Protein target collapsible (step 3). Collapsed by default, the header
   // shows the chosen tier; expanding reveals the three tiers to pick from.
   proteinHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   proteinCopy: { flex: 1, minWidth: 0 },
   proteinOptions: { marginTop: spacing.sm, gap: spacing.sm },
-  proteinOpt: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1.5, borderColor: colors.border, padding: spacing.md,
-    minHeight: 64,
-  },
-  proteinOptionCopy: { flex: 1, minWidth: 0 },
-  proteinOptActive: { borderColor: colors.primary },
-  proteinOptTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xxs, flexWrap: 'wrap' },
-  proteinOptLabel: { ...type.bodyStrong, color: colors.textPrimary },
-  proteinOptRange: { fontSize: fontSize.xs, color: colors.textMuted },
-  proteinOptDesc: { ...type.captionTight, color: colors.textSecondary },
-  recBadge: {
-    backgroundColor: colors.primaryBg, borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: 1,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.188),
-  },
-  recBadgeText: { fontSize: fontSize.micro, color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+  // An option row: its box is the shared selected grammar, drawn by ChoiceRow.
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+  choiceCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  proteinOptTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  proteinOptLabel: {},
+  proteinOptRange: {},
+  proteinOptDesc: {},
+  recNote: {},
 
   // Weak-point selector (step 3). Chip grid, division-scoped options.
-  wpSection: { marginTop: spacing.lg, marginBottom: spacing.sm },
-  wpLabel: {
-    ...type.captionStrong,
-    color: colors.textMuted, marginBottom: spacing.xs,
-  },
-  wpOptional: { color: colors.textMuted, fontFamily: fontFamily.regular, fontWeight: fontWeight.regular },
-  wpHint: { ...type.captionTight, color: colors.textMuted, marginBottom: spacing.md },
+  wpSection: { marginBottom: spacing.xl },
+  wpLabel: { marginBottom: spacing.xs },
+  wpOptional: {},
+  wpHint: { marginBottom: spacing.sm },
   wpGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  fieldWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1.5, borderColor: colors.border,
-  },
-  fieldWrapFocused: { borderColor: withAlpha(colors.primary, 0.502) },
-  fieldInput: {
-    flex: 1, paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.md, color: colors.textPrimary,
-  },
-  eyeBtn: {
-    position: 'absolute', right: spacing.md,
-    top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: spacing.xs,
-  },
 
   // D146: a unit picker sits above its inputs; paired inputs share the row
   // equally, whichever pair it is, so every box on the step is the same box.
-  pairRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
+  pairRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
   pairHalf: { flex: 1 },
   pairFull: { flex: 1 },
 
   // Notifications
   notifSection: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1.5, borderColor: colors.borderSubtle,
-    padding: spacing.md, marginBottom: spacing.md,
+    borderRadius: redesignTokens.round.panel,
+    padding: spacing.lg, marginBottom: spacing.md,
   },
   notifHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   notifCopy: { flex: 1, minWidth: 0 },
-  notifIconWrap: {
-    width: 36, height: 36, borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  notifTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xxs },
-  notifSub: { ...type.captionTight, color: colors.textMuted },
-  requiredPill: {
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, 0.188),
-    backgroundColor: colors.primaryBg,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    alignSelf: 'flex-start',
-  },
-  requiredPillText: { ...type.caption, color: colors.primary, fontWeight: fontWeight.semibold },
+  notifTitle: { marginBottom: spacing.xxs },
+  notifSub: {},
+  requiredPillText: { marginTop: spacing.xs },
 
   coachCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1.5, borderColor: colors.borderSubtle,
-    padding: spacing.md, marginBottom: spacing.xl,
+    borderRadius: redesignTokens.round.panel,
+    padding: spacing.lg, marginBottom: spacing.xl,
   },
   coachCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
-  coachCardTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  coachCardBody: { ...type.bodySm, color: colors.textSecondary },
+  coachCardTitle: {},
+  coachCardBody: {},
 
   timeRow: { marginTop: spacing.md },
-  timeLabel: { ...type.caption, color: colors.textMuted, marginBottom: spacing.sm },
+  timeLabel: { marginBottom: spacing.sm },
   hourScroll: { flexGrow: 0 },
   hourScrollContent: { gap: spacing.xs, paddingRight: spacing.sm },
-  hourChip: {
-    minHeight: 48,
-    paddingHorizontal: spacing.md + 1, paddingVertical: 8,
-    borderRadius: radius.full, backgroundColor: colors.surface2,
-    borderWidth: 1, borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  hourChipActive: { backgroundColor: colors.primaryFill, borderColor: colors.primary },
-  hourChipText: { fontSize: fontSize.xs, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  hourChipTextActive: { color: colors.onPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
 
-  // Beta offer card
-  offerCard: {
-    backgroundColor: colors.surface, borderRadius: radius.xl,
-    borderWidth: 2, borderColor: colors.primary,
-    padding: spacing.lg, marginBottom: spacing.xl,
-    ...shadow.glow,
-  },
-  offerBadgeRow: { marginBottom: spacing.sm },
-  offerBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    alignSelf: 'flex-start', backgroundColor: colors.primaryFill,
-    borderRadius: 4, paddingHorizontal: spacing.sm, paddingVertical: 3,
-  },
-  offerBadgeText: { fontSize: fontSize.micro, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.onPrimary },
-  offerHeadline: { fontSize: fontSize.xl, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary, marginBottom: spacing.sm, lineHeight: 26 },
-  offerBody: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.md },
-  offerPerks: { gap: spacing.xs },
-  offerPerk: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  offerPerkText: { fontSize: fontSize.sm, color: colors.textSecondary },
-
-  // Buttons
-  primaryBtn: {
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  // D148: the shared Button owns its label; nothing here overrides it.
-  primaryBtnText: {},
-  primaryBtnDisabled: { opacity: 0.4 },
+  // The one main action and the quiet one under it.
+  cta: { marginBottom: spacing.md },
+  finishLater: { marginBottom: spacing.md },
   oauthBusy: { alignItems: 'center', paddingVertical: spacing.lg },
-  skipBtn: { alignItems: 'center', paddingVertical: spacing.md },
-  skipBtnText: { fontSize: fontSize.sm, color: colors.textMuted },
-  skipNote: {
-    textAlign: 'center', fontSize: fontSize.xs,
-    color: colors.textDisabled, lineHeight: 18, marginTop: spacing.xs,
-  },
 });
 
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/borderRadius/borderWidth/width/height, no
-// token) and fontWeight (not part of useTheme()'s shape) are correctly
-// omitted. The dead offerCard/offerBadge*/offerHeadline/offerBody/
-// offerPerk*/skipBtn*/fieldWrap*/fieldInput/eyeBtn styles (unreferenced in
-// this screen's JSX) are left out of scope, matching "touch only what the
-// task requires". Every wizard step gate, the sex/height/weight/age
-// validation and the plan-generation sequence are untouched -- colours
-// only.
+// The type and colour of every style above, read from the live theme and the
+// design roles (src/styles/designRole.js) so the screen carries no static
+// island under a theme change and names no size or weight itself (F-327). The
+// role carries its face, size and line height; only the colour is chosen here.
+const role = (name, color) => StyleSheet.flatten(designRole(name, color).style);
 function buildLiveStyles(t) {
+  const c = t.colors;
   return {
     scroll: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    gymRow: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    gymRowName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    rulesCard: { backgroundColor: t.colors.surface2 },
-    ruleLine: { ...t.type.caption, color: t.colors.textSecondary },
-    progressTrack: { backgroundColor: t.colors.border },
-    progressFill: { backgroundColor: t.colors.primary },
-    stepCount: { ...t.type.num('caption'), color: t.colors.textMuted },
-    stepTitle: { ...t.type.h2, color: t.colors.textPrimary },
-    stepSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    outcomeEyebrow: { ...t.type.caption, color: t.colors.textMuted },
-    outcomeChip: { backgroundColor: t.colors.primaryBg },
-    outcomeChipText: { ...t.type.caption, color: t.colors.textPrimary },
-    seqPanel: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    seqHeading: { ...t.type.h3, color: t.colors.textPrimary },
-    seqSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    seqLine: { ...t.type.bodySm, color: t.colors.textPrimary },
-    seqDot: { borderColor: t.colors.textMuted },
-    seqEyebrow: { ...t.type.overline, color: t.colors.primary },
-    seqPlanLine: { ...t.type.body, color: t.colors.textPrimary },
-    questionGroup: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    questionGroupIcon: { backgroundColor: t.colors.primaryBg },
-    questionGroupTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    questionGroupSub: { ...t.type.captionTight, color: t.colors.textSecondary },
-    continueHint: { ...t.type.caption, color: t.colors.textSecondary },
-    fieldLabel: { ...t.type.captionStrong, color: t.colors.textMuted },
-    fieldHint: { ...t.type.captionTight, color: t.colors.textMuted },
-    provisionalKcal: { ...t.type.captionTight, color: t.colors.textSecondary },
-    proteinOpt: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    proteinOptActive: { borderColor: t.colors.primary },
-    proteinOptLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    proteinOptRange: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    proteinOptDesc: { ...t.type.captionTight, color: t.colors.textSecondary },
-    recBadge: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.188) },
-    recBadgeText: { fontSize: t.fontSize.micro, color: t.colors.primary },
-    wpLabel: { ...t.type.captionStrong, color: t.colors.textMuted },
-    wpOptional: { color: t.colors.textMuted },
-    wpHint: { ...t.type.captionTight, color: t.colors.textMuted },
-    notifSection: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    notifIconWrap: { backgroundColor: t.colors.primaryBg },
-    notifTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    notifSub: { ...t.type.captionTight, color: t.colors.textMuted },
-    requiredPill: { borderColor: withAlpha(t.colors.primary, 0.188), backgroundColor: t.colors.primaryBg },
-    requiredPillText: { ...t.type.caption, color: t.colors.primary },
-    coachCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    coachCardTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    coachCardBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    timeLabel: { ...t.type.caption, color: t.colors.textMuted },
-    hourChip: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    hourChipActive: { backgroundColor: t.colors.primaryFill, borderColor: t.colors.primary },
-    hourChipText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    hourChipTextActive: { color: t.colors.onPrimary },
-    primaryBtnText: {},
+    safe: { backgroundColor: c.background },
+    gymRowName: role('labelStrong', c.textPrimary),
+    rulesCard: { backgroundColor: c.surface2 },
+    ruleLine: role('detail', c.textSecondary),
+    progressTrack: { backgroundColor: c.border },
+    progressFill: { backgroundColor: c.primary },
+    stepCount: role('detail', c.textMuted),
+    stepSub: role('sub', c.textSecondary),
+    stepMeta: role('detail', c.textMuted),
+    seqPanel: { backgroundColor: c.surface },
+    seqHeading: role('section', c.textPrimary),
+    seqSub: role('sub', c.textSecondary),
+    seqLine: role('body', c.textPrimary),
+    seqLineCurrent: role('labelStrong', c.textPrimary),
+    seqDot: { backgroundColor: c.textMuted },
+    seqEyebrow: role('eyebrow', c.textPrimary),
+    seqPlanLine: role('body', c.textPrimary),
+    questionGroup: { backgroundColor: c.surface },
+    questionGroupTitle: role('labelStrong', c.textPrimary),
+    questionGroupSub: role('detail', c.textSecondary),
+    continueHint: role('detail', c.textSecondary),
+    fieldLabel: role('label', c.textPrimary),
+    fieldHint: role('detail', c.textMuted),
+    provisionalKcal: role('detail', c.textSecondary),
+    proteinOptLabel: role('labelStrong', c.textPrimary),
+    proteinOptRange: role('detail', c.textMuted),
+    proteinOptDesc: role('detail', c.textSecondary),
+    recNote: role('detail', c.textMuted),
+    wpLabel: role('label', c.textPrimary),
+    wpOptional: role('body', c.textMuted),
+    wpHint: role('detail', c.textMuted),
+    notifSection: { backgroundColor: c.surface },
+    notifTitle: role('labelStrong', c.textPrimary),
+    notifSub: role('detail', c.textMuted),
+    requiredPillText: role('detail', c.textMuted),
+    coachCard: { backgroundColor: c.surface },
+    coachCardTitle: role('labelStrong', c.textPrimary),
+    coachCardBody: role('sub', c.textSecondary),
+    timeLabel: role('detail', c.textMuted),
   };
 }

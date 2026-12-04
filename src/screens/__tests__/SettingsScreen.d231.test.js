@@ -115,7 +115,11 @@ describe('D231: the Community row opens Community privacy and sharing', () => {
   test('its sub line says what Community privacy and sharing holds, from the screen itself', () => {
     const { tree } = mount();
     const sub = rowNamed(tree, 'Community').props.accessibilityHint;
-    expect(sub).toBe('Who can follow you, what you share, and who you have blocked or muted');
+    // LOC-870 (F-037): the sub lines are one short sentence with no comma list,
+    // so this one names the first two things the screen holds; blocked and muted
+    // people are found by the search field ("Community privacy") and on the
+    // screen itself, which the next assertions still read.
+    expect(sub).toBe('Who can follow you and what you share.');
     expect(sub).not.toMatch(/—/);
     expect(sub).not.toMatch(/\bhandles?\b/i);
     // Every thing it names is on the destination screen.

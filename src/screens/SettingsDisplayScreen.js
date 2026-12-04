@@ -66,30 +66,32 @@ export default function SettingsDisplayScreen() {
           Off (today), nothing here changes. */}
       {!REDESIGN_ENABLED && (
         <View style={[styles.section, live.section]}>
-          <Text style={[local.title, liveText.title]}>Appearance</Text>
-          <Text style={[local.sub, liveText.sub]}>
-            Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.
-          </Text>
-          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-            {THEME_OPTIONS.map((opt) => {
-              const active = currentTheme === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={async () => {
-                    if (active) return;
-                    haptics.selection();
-                    await setAccessibilityPref('theme', opt.value);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={opt.label}
-                  style={local.segChip}
-                  labelStyle={local.segLabel}
-                />
-              );
-            })}
+          <View style={local.block}>
+            <Text style={[local.title, liveText.title]}>Appearance</Text>
+            <Text style={[local.sub, liveText.sub]}>
+              Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.
+            </Text>
+            <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
+              {THEME_OPTIONS.map((opt) => {
+                const active = currentTheme === opt.value;
+                return (
+                  <Chip
+                    key={opt.value}
+                    label={opt.label}
+                    selected={active}
+                    onPress={async () => {
+                      if (active) return;
+                      haptics.selection();
+                      await setAccessibilityPref('theme', opt.value);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityLabel={opt.label}
+                    style={local.segChip}
+                    labelStyle={local.segLabel}
+                  />
+                );
+              })}
+            </View>
           </View>
         </View>
       )}
@@ -108,10 +110,12 @@ export default function SettingsDisplayScreen() {
           useAppStore.js) returns with it. */}
 
       <View style={[styles.section, live.section]}>
-        <Text style={[local.title, liveText.title]}>Nutrients shown</Text>
-        <Text style={[local.sub, liveText.sub]}>
-          Which extra nutrients appear under a food's calories and macros, when the food carries them. Shown for that food only. This never changes your targets or daily totals.
-        </Text>
+        <View style={local.block}>
+          <Text style={[local.title, liveText.title]}>Nutrients shown</Text>
+          <Text style={[local.sub, liveText.sub]}>
+            Which extra nutrients appear under a food's calories and macros, when the food carries them. Shown for that food only. This never changes your targets or daily totals.
+          </Text>
+        </View>
         <SettingRow
           icon="leaf-outline"
           label="Fibre"
@@ -145,7 +149,7 @@ export default function SettingsDisplayScreen() {
             preference key (showSodium) is unchanged. */}
         <SettingRow
           icon="water-outline"
-          label="Show salt"
+          label="Salt"
           sub="Shown as salt, the way UK packs label it."
           showArrow={false}
           rightElement={
@@ -252,6 +256,10 @@ export default function SettingsDisplayScreen() {
 }
 
 const local = StyleSheet.create({
+  // F-044 (LOC-870): the title, the line under it and the segment sit inside
+  // the panel's inner padding, the same spacing.lg block the Your data screen's
+  // keep choice uses, instead of flush against the panel edge.
+  block: { padding: spacing.lg },
   title: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xs },
   sub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.md },
   segment: {

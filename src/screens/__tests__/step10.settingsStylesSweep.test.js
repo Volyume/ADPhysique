@@ -132,7 +132,9 @@ describe('Profile and Dietary needs with the redesign on', () => {
     const r = await mount(<SettingsProfileScreen />);
     expect(staleColours(r)).toEqual([]);
     const chips = r.root.findAll((n) => typeof n.type === 'string' && mergeStyle(n.props.style).display === 'none');
-    expect(chips.length).toBeGreaterThanOrEqual(4);
+    // RE-ANCHORED (LOC-870, F-046): the diet block is now a Settings row (no icon
+    // chip), so the hidden tiles are the avatar-panel's three: sex, height, age.
+    expect(chips.length).toBeGreaterThanOrEqual(3);
   });
 
   test('DietaryPreferencesEditor draws no amber chip and no dark rule', async () => {

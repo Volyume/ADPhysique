@@ -514,7 +514,7 @@ export default function SettingsDataScreen({ navigation }) {
         />
         <SettingRow
           icon="save-outline"
-          label="Back up app data (JSON)"
+          label="Back up your data to a file"
           sub="Database records; photo image files stay on this device"
           onPress={handleFullBackup}
         />
@@ -526,7 +526,7 @@ export default function SettingsDataScreen({ navigation }) {
         />
         <SettingRow
           icon="time-outline"
-          label="Restore a snapshot"
+          label="Restore an earlier copy of your data"
           sub="Automatic safety copies from before each app update"
           onPress={() => navigation.navigate('Snapshots')}
         />

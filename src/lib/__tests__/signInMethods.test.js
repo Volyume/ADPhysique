@@ -117,6 +117,6 @@ describe('wiring guards', () => {
     }
   });
   test('sign-in screen carries the Apple hint', () => {
-    expect(read('src/components/auth/AuthSheet.js')).toMatch(/If you signed up with Apple, use Apple to sign in\./);
+    expect(read('src/components/auth/AuthSheet.js')).toMatch(/Sign in the same way you signed up\./);
   });
 });

@@ -56,6 +56,16 @@ describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
       // eslint-disable-next-line global-require
       default: () => require('../../styles/theme').resolveTheme({}),
     }));
+    // LOC-870 (design-system check): the version row is the shared Press, which
+    // reads the store through PressableCard (a hook, same fresh-React pitfall as
+    // above). The row is not under test here, so it is stubbed to a plain view.
+    jest.doMock('../../components/Press', () => ({
+      __esModule: true,
+      default: ({ children }) => {
+        const { View: StubView } = require('react-native');
+        return <StubView>{children}</StubView>;
+      },
+    }));
     jest.doMock('../../components/SettingsPrimitives', () => {
       const { View, Text } = require('react-native');
       return {
