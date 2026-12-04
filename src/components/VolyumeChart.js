@@ -67,6 +67,13 @@ function formatTick(value, span) {
   return Math.round(value).toString();
 }
 
+// One precision for a whole scale (LOC-867, F-098): a scale that reads "82 kg" beside "82.2 kg" mixes precisions, so
+// when any label of the set needs a decimal every label of the set carries one.
+function axisLabelFormatter(values, span) {
+  const needsDecimal = values.some((tv) => formatTick(tv, span).includes('.'));
+  return (tv) => (needsDecimal ? (Math.round(tv * 10) / 10).toFixed(1) : formatTick(tv, span));
+}
+
 // D214 addendum 4: points placed by their own time (`t`, epoch ms) between the
 // first and last of them, y by value on the same domain plotPoints uses. A
 // series whose points do not all carry a finite `t` falls back to the count
@@ -202,10 +209,13 @@ export default function VolyumeChart({
   const gutterWidth = design && hasYLabels
     ? Math.max(
       yAxisWidth,
-      Math.ceil(Math.max(0, ...(Array.isArray(yTicks)
-        ? yTicks.filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
-        : ticks(min, max, sections)
-      ).map((tv) => textWidth(`${formatTick(tv, max - min)}${yAxisSuffix}`, labelSize)))) + 12,
+      Math.ceil(Math.max(0, ...(() => {
+        const vals = Array.isArray(yTicks)
+          ? yTicks.filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
+          : ticks(min, max, sections);
+        const fmt = axisLabelFormatter(vals, max - min);
+        return vals.map((tv) => textWidth(`${fmt(tv)}${yAxisSuffix}`, labelSize));
+      })())) + 12,
     )
     : yAxisWidth;
   const leftPad = hasYLabels ? gutterWidth : 0;
@@ -402,6 +412,7 @@ export default function VolyumeChart({
       .filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
       .map((tv) => ({ tv, y: baselineY - scale(tv, min, max, 0, box.height) }))
     : tickVals.map((tv, i) => ({ tv, y: baselineY - (box.height * i) / sections }));
+  const axisLabel = axisLabelFormatter(rules.map((r) => r.tv), span);
 
   // Redesign: a day label is drawn only if it does not touch the one drawn
   // before it (a 6 px gap), so two labels never overprint each other. The
@@ -469,7 +480,7 @@ export default function VolyumeChart({
                 <Line x1={box.left} y1={y} x2={box.left + box.width} y2={y}
                   stroke={resolvedRulesColor} strokeWidth={1} strokeDasharray="3 4" />
                 <SvgText x={box.left - 6} y={y + 3} fontSize={labelSize} fill={resolvedLabelColor} textAnchor="end">
-                  {`${formatTick(tv, span)}${yAxisSuffix}`}
+                  {`${axisLabel(tv)}${yAxisSuffix}`}
                 </SvgText>
               </React.Fragment>
             );

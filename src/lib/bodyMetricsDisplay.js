@@ -139,9 +139,12 @@ export function clockTime(ms) {
 
 // ── The This week card ──
 
-/** "weighed 4 of 5 mornings so far this week": a denominator, never a streak. */
-export function morningsCaption({ weighed, elapsed }) {
-  return `weighed ${weighed} of ${elapsed} ${elapsed === 1 ? 'morning' : 'mornings'} so far this week`;
+/**
+ * "4 weigh-ins this week": a count, with no denominator. "4 of 7 mornings" invented a daily weighing target
+ * (LOC-867, F-096); a person who weighs three mornings a week has not missed four.
+ */
+export function morningsCaption({ weighed }) {
+  return `${weighed} ${weighed === 1 ? 'weigh-in' : 'weigh-ins'} this week`;
 }
 
 /**
@@ -192,17 +195,16 @@ export function roundToDisplay(kg, bwu = 'st') {
 
 /**
  * This week against last: "This week's average so far is 82.3 kg, 0.2 kg below
- * last week's (5 weigh-ins against 6)." Omitted (null) until last week holds
- * two weigh-ins. "so far" because the week is open.
+ * last week's." Omitted (null) until last week holds two weigh-ins. "so far"
+ * because the week is open. The two counts are not repeated here (F-098): the
+ * hero line above already says how many weigh-ins this week holds.
  */
 export function weekComparisonLine({ thisWeek, lastWeek, bwu = 'st' }) {
   if (!thisWeek || !lastWeek || !(thisWeek.count > 0) || !(lastWeek.count >= 2)) return null;
   const diff = roundToDisplay(thisWeek.averageKg, bwu) - roundToDisplay(lastWeek.averageKg, bwu);
   const level = Math.abs(diff) < 0.01;
   const relation = level ? 'level with' : `${formatWeightAmount(diff, bwu)} ${diff < 0 ? 'below' : 'above'}`;
-  const n = thisWeek.count;
-  const m = lastWeek.count;
-  return `This week's average so far is ${formatBodyWeight(thisWeek.averageKg, bwu)}, ${relation} last week's (${n} weigh-in${n === 1 ? '' : 's'} against ${m}).`;
+  return `This week's average so far is ${formatBodyWeight(thisWeek.averageKg, bwu)}, ${relation} last week's.`;
 }
 
 /** "Day to day your weight usually moves within 0.4 kg." Null without a swing. */
@@ -224,7 +226,7 @@ export function startingWeightLine({ kg, ms, bwu = 'st' }) {
 /** A lapsed trend has no trend weight; the last weigh-in is still the person's own number, named as such. */
 export function lastWeighInCaption(dayKey) {
   const date = dayKey ? shortDate(dayKey) : '';
-  return date ? `last weigh-in, ${date}` : 'last weigh-in';
+  return date ? `Last weigh-in, ${date}` : 'Last weigh-in';
 }
 
 /**

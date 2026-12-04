@@ -18,12 +18,13 @@ import { readyClause } from './nextWorkoutRecommendation';
  * @param {object|null|undefined} load `loadMuscleRecovery`'s result:
  *   undefined while loading, null or `{ degraded: true }` when the read
  *   failed, otherwise `{ map, nowMs }`.
- * @returns {{ state: (string|null), evidence: (string|null) }}
+ * `row` is the one line the Progress tab's Recovery row draws, said as an estimate (LOC-867).
+ * @returns {{ state: (string|null), evidence: (string|null), row: (string|null) }}
  */
 export function buildRecoveryPillarCopy(load) {
-  if (load === undefined) return { state: null, evidence: null };
+  if (load === undefined) return { state: null, evidence: null, row: null };
   if (!load || load.degraded || !load.map) {
-    return { state: 'Estimated recovery by muscle', evidence: "Couldn't load the estimate just now." };
+    return { state: 'Estimated recovery by muscle', evidence: "Couldn't load the estimate just now.", row: "Estimated recovery isn't available just now" };
   }
   const nowMs = Number.isFinite(load.nowMs) ? load.nowMs : Date.now();
   const rows = Object.values(load.map).filter((e) => e && e.status && e.status !== 'no_recent_session');
@@ -31,6 +32,7 @@ export function buildRecoveryPillarCopy(load) {
     return {
       state: 'No sessions in the last 14 days',
       evidence: "Each muscle's recovery shows here after a session.",
+      row: 'No sessions in the last 14 days',
     };
   }
   // D214 (RC-4): the headline counts the muscles still RECOVERING only, the
@@ -44,6 +46,8 @@ export function buildRecoveryPillarCopy(load) {
     return {
       state: 'All muscles recovered',
       evidence: 'Estimated from your sessions in the last 14 days.',
+      // Recovery is predicted from the sessions, never measured, so even "all recovered" is said as an estimate.
+      row: 'All muscles estimated as recovered',
     };
   }
   // The last muscle to be ready (any muscle not yet recovered): the latest
@@ -63,8 +67,14 @@ export function buildRecoveryPillarCopy(load) {
   } else {
     state = `${m} muscle${m === 1 ? '' : 's'} nearly recovered`;
   }
+  // The Progress row's one line (LOC-867): the count that matches the Recovery screen's first group, as an estimate.
+  // "and N nearly recovered" and the last-to-recover sentence stay on the screen the row opens.
+  const row = n > 0
+    ? `${n} muscle${n === 1 ? '' : 's'} still recovering, estimated`
+    : `${m} muscle${m === 1 ? '' : 's'} nearly recovered, estimated`;
   return {
     state,
+    row,
     // "Glutes will be the last to recover, estimated ready by Saturday." (RC-15:
     // "the last" alone read as ambiguous).
     evidence: `${muscleDisplayName(last.muscle)} will be the last to recover, estimated ${readyClause(last.readyAtMs, nowMs)}.`,

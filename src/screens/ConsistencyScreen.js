@@ -205,6 +205,16 @@ export default function ConsistencyScreen({ navigation }) {
             <View style={styles.section}>
               <SectionLabel heading>Your plan week</SectionLabel>
               <PlanWeekCard summary={planWeek} />
+              {/* F-408: the sets-by-muscle progress is this week too, so it sits with the plan week it belongs to
+                  (it was a section of its own, "This week's plan", beside the card that already said the week). */}
+              {hasData && blockProgress.length > 0 ? (
+                <BlockProgressCard
+                  blockProgress={blockProgress}
+                  currentMesoWeek={currentMesoWeek}
+                  planWeek={planWeek.hasPlan ? { done: planWeek.done, required: planWeek.required } : null}
+                  onPress={() => navigation.navigate('VolumeHeatmap')}
+                />
+              ) : null}
             </View>
           </AnimatedEntrance>
         ) : null}
@@ -226,6 +236,14 @@ export default function ConsistencyScreen({ navigation }) {
                 userId={user?.id}
                 sections="milestone"
               />
+              {/* CS-11 (one line), now under the grid it describes instead of a section of its own (F-408). Its
+                  explanation stays one tap away in the (i). */}
+              {sessionsLine ? (
+                <View style={styles.labelRow}>
+                  <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
+                  <InfoTooltip text="The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them." />
+                </View>
+              ) : null}
             </View>
           </AnimatedEntrance>
         ) : null}
@@ -250,21 +268,6 @@ export default function ConsistencyScreen({ navigation }) {
           </AnimatedEntrance>
         ) : null}
 
-        {/* ── This week's plan ── */}
-        {!loading && !loadError && hasData && blockProgress.length > 0 ? (
-          <AnimatedEntrance index={3}>
-            <View style={styles.section}>
-              <SectionLabel heading>This week's plan</SectionLabel>
-              <BlockProgressCard
-                blockProgress={blockProgress}
-                currentMesoWeek={currentMesoWeek}
-                planWeek={planWeek.hasPlan ? { done: planWeek.done, required: planWeek.required } : null}
-                onPress={() => navigation.navigate('VolumeHeatmap')}
-              />
-            </View>
-          </AnimatedEntrance>
-        ) : null}
-
         {/* ── Weight lifted: one card, in the person's units, compared like for
             like; the section goes with the card when nothing was lifted. The
             heading was "Load" (D214 addendum 9, census 0.19): the card's own line
@@ -279,19 +282,6 @@ export default function ConsistencyScreen({ navigation }) {
                 comparison={loadComparison}
                 average={workloadData}
               />
-            </View>
-          </AnimatedEntrance>
-        ) : null}
-
-        {/* ── Sessions: one line (CS-11) ── */}
-        {!loading && !loadError && hasData && sessionsLine ? (
-          <AnimatedEntrance index={5}>
-            <View style={styles.section}>
-              <View style={styles.labelRow}>
-                <SectionLabel heading>Sessions</SectionLabel>
-                <InfoTooltip text="The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them." />
-              </View>
-              <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
             </View>
           </AnimatedEntrance>
         ) : null}

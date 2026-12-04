@@ -154,7 +154,9 @@ const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 
 const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
 describe('the plan\'s order (7.3)', () => {
-  test('plan week, last 12 weeks (grid, caption, milestone), block, plan rows, load, sessions, fatigue', () => {
+  // LOC-867 (F-408): four sections, not six. "This week's plan" sits with the plan week it belongs to, and the one
+  // Sessions line sits under the 12-week grid it describes, so neither has a heading of its own.
+  test('plan week (and its plan rows), last 12 weeks (grid, caption, milestone, sessions line), block, load, fatigue', () => {
     const tree = render({ deloadAlert: { deload: true, reasons: ['Your average reps per set have dropped over the last 4 weeks'] } });
     const all = texts(tree);
     const at = (needle) => {
@@ -162,22 +164,22 @@ describe('the plan\'s order (7.3)', () => {
       expect(i).toBeGreaterThan(-1);
       return i;
     };
+    expect(all).not.toContain("This week's plan");
+    expect(all).not.toContain('Sessions');
     const order = [
       at('Your plan week'),
       at('2 of 4'),
+      at(/^Sets done so far this plan week/),
       at('Last 12 weeks'),
       at('No session'),
       at(/^2 days trained in the last 12 weeks/),
       at('MILESTONE_SENTENCE'),
+      at('Sessions usually last about 57 minutes.'),
       at('Your block'),
-      at('Week 2 of 6'),
-      at("This week's plan"),
-      at(/^Sets done so far this plan week/),
+      at('Week 2 of 6 · Build · recovery week in 4 weeks'),
       // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.19): the section heading was "Load".
       at('Weight lifted'),
-      at(/lifted so far this week$/),
-      at('Sessions'),
-      at('Sessions usually last about 57 minutes.'),
+      at(/ so far this week$/),
       at('Signs of building fatigue'),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -319,15 +321,14 @@ describe('Last 12 weeks: the labelled grid, "No session", never "Rest" (item 3, 
 });
 
 describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5, CS-7)', () => {
-  test('"Week 2 of 6" from the block\'s one total, in the sentence and the bar, no percent, no second M', () => {
+  test('"Week 2 of 6" from the block\'s one total, said once (LOC-867, F-408: the bar repeated the sentence), no percent, no second M', () => {
     const all = texts(render());
-    expect(all.filter((t) => /Week 2 of 6/.test(t)).length).toBeGreaterThanOrEqual(2);
+    expect(all.filter((t) => /Week 2 of 6/.test(t))).toHaveLength(1);
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, one line, no full stops.
     expect(all).toContain('Week 2 of 6 · Build · recovery week in 4 weeks');
-    expect(all).toContain('Week 2 of 6');
     expect(all).toContain('Upper Lower 4-Day');
     // The block section only (the load card's (i) names its own 20% and 30%).
-    const block = all.slice(all.indexOf('Your block'), all.indexOf("This week's plan")).join(' | ');
+    const block = all.slice(all.indexOf('Your block'), all.indexOf('Weight lifted')).join(' | ');
     expect(block).not.toMatch(/of 8|%|complete/);
   });
 
@@ -361,7 +362,7 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     }));
     expect(all).toContain('Recovery week. Lighter on purpose: fewer sets and easier effort, so fatigue clears before the next block.');
     expect(all).toContain('in week 6 of your plan, a recovery week · every session done');
-    expect(all).toContain('Week 6 of 6');
+    expect(all).not.toContain('Week 6 of 6'); // LOC-867 (F-408): the bar that repeated it is gone
   });
 
   test('the calendar says recovery but a required session is outstanding: neither card names a recovery week', () => {
@@ -377,7 +378,7 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     expect(joined).not.toContain('Lighter on purpose');
     expect(joined).not.toContain('a recovery week');
     expect(all).toContain('in week 5 of your plan · Lower B is next');
-    expect(all).toContain('Week 5 of 6');
+    expect(all).not.toContain('Week 5 of 6'); // LOC-867 (F-408): the bar that repeated it is gone
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K4): "Your hardest week of the block" goes (the phase
     // word is structural, never read from the plan's volumes), and the line takes the plan's form.
     expect(all).toContain('Week 5 of 6 · Push · recovery week next');
@@ -424,7 +425,8 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
 describe('This week\'s plan: "so far" and the plan week\'s sessions (item 5)', () => {
   test('the header, the sessions done, the (i) and the "5 of 12" rows', () => {
     const all = texts(render());
-    expect(all).toContain("This week's plan");
+    // LOC-867 (F-408): no heading of its own; the card's first line says what it is and it sits under the plan week.
+    expect(all).not.toContain("This week's plan");
     expect(all).toContain('Sets done so far this plan week · 2 of 4 sessions done');
     expect(all).toContain('5 of 12');
     expect(all).toContain('6 of 10');
@@ -453,32 +455,32 @@ describe('This week\'s plan: "so far" and the plan week\'s sessions (item 5)', (
 describe('Load: one card, the person\'s units, like for like (item 6, CS-1, CS-6)', () => {
   test('kilograms for a kilogram user, with the sentence and the average', () => {
     const all = texts(render());
-    expect(all).toContain('9,598 kg lifted so far this week');
+    expect(all).toContain('9,598 kg so far this week');
     expect(all).toContain('In line with recent weeks at this point');
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.22): "a week" names what the average is per.
     expect(all).toContain('4-week average: 16,406 kg a week');
     // Census K5: one unit line under the bars.
-    expect(all).toContain('Weight lifted each week, in kg');
+    expect(all).toContain('Each bar is one week, in kg');
     expect(all).toContain('so far');
   });
 
   test('a pounds user never reads "kg" in the load card', () => {
     const all = texts(render({}, { units: 'lbs' }));
-    expect(all).toContain('9,598 lbs lifted so far this week');
+    expect(all).toContain('9,598 lbs so far this week');
     expect(all).toContain('4-week average: 16,406 lbs a week');
-    expect(all).toContain('Weight lifted each week, in lbs');
+    expect(all).toContain('Each bar is one week, in lbs');
     expect(all.join(' | ')).not.toMatch(/\bkg\b/);
   });
 
   test('the ratio and the second card are gone', () => {
     const joined = texts(render()).join(' | ');
     expect(joined).not.toMatch(/0\.59|vs recent average|Weekly load|This week so far against|Well above|Training load/);
-    expect(joined.match(/lifted so far this week/g)).toHaveLength(1);
+    expect(joined.match(/ so far this week/g)).toHaveLength(1);
   });
 
   test('the comparison is withheld when there is nothing like for like to compare against', () => {
     const all = texts(render({ loadComparison: { current: 9598, expected: null, ratio: null, comparison: null, weeksOfData: 1 } }));
-    expect(all).toContain('9,598 kg lifted so far this week');
+    expect(all).toContain('9,598 kg so far this week');
     expect(all.filter((t) => /at this point$/.test(t))).toHaveLength(0);
   });
 });
@@ -560,7 +562,7 @@ describe('States (item 10, CS-4, CS-15)', () => {
     expect(all).toContain('Once you finish a session, this page shows how often you train, where you are in your block and the sets you do each week.');
     expect(all).toContain('Your plan week');
     expect(all).toContain('Your block');
-    expect(all).toContain('Week 2 of 6');
+    expect(all.some((t) => /^Week 2 of 6/.test(t))).toBe(true); // once: the shape card's sentence (LOC-867, F-408)
     for (const gone of ['Last 12 weeks', 'MILESTONE_SENTENCE', "This week's plan", 'Weight lifted', 'Sessions']) {
       expect(all).not.toContain(gone);
     }
@@ -636,12 +638,12 @@ describe('the Weight lifted section goes with its card when nothing was lifted',
     });
     const all = texts(tree);
     expect(all).not.toContain('Weight lifted');
-    expect(all.some((t) => /lifted so far this week/.test(t))).toBe(false);
+    expect(all.some((t) => / so far this week/.test(t))).toBe(false);
     expect(all.some((t) => /Weight lifted each week/.test(t))).toBe(false);
     expect(all.some((t) => /recent weeks at this point/.test(t))).toBe(false);
     // The rest of the screen is untouched by the withhold.
     expect(all).toContain('Your plan week');
-    expect(all).toContain('Sessions');
+    expect(all.some((t) => /^Sessions usually last/.test(t))).toBe(true);
   });
   test('any lifted weight in the window: the heading and the card render', () => {
     const tree = render({
@@ -652,7 +654,7 @@ describe('the Weight lifted section goes with its card when nothing was lifted',
     const all = texts(tree);
     expect(all).toContain('Weight lifted');
     expect(all).not.toContain('Load');
-    expect(all).toContain('420 kg lifted so far this week');
+    expect(all).toContain('420 kg so far this week');
   });
 });
 
@@ -666,7 +668,7 @@ describe('the block card reads one week', () => {
       position: { ...POSITION, activeWeekIndex: 5, recoveryState: { state: RECOVERY_STATE.NORMAL_ACCUMULATION, awaitingDecision: false } },
     });
     const all = texts(tree);
-    expect(all).toContain('Week 5 of 6');
+    expect(all).not.toContain('Week 5 of 6'); // LOC-867 (F-408): the bar that repeated it is gone
     expect(all.some((t) => /This week's effort: 4 of 5/.test(t))).toBe(true);
     expect(all.some((t) => /This week's effort: 1 of 5/.test(t))).toBe(false);
   });

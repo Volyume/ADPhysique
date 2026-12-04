@@ -202,25 +202,26 @@ describe('recompLines: the sentences, in the person\'s units (BM-11, BM-30)', ()
   });
 
   test('the spec sentence, kilograms first for a kilogram gym', () => {
+    // LOC-867 (F-098): one unit per amount (no "(13 lbs)"), and the weight-steady premise is the This week card's
+    // verdict, so it is not said again here while something else moved.
     expect(recompLines(vm(), 'kg')).toEqual([
-      'Weight steady over the last 6 weeks.',
       // P1-07: weights go through kg(): the unit after a no-break space.
-      'Estimated one-rep max on Barbell Bench Press up 6\u00a0kg (13\u00a0lbs) over the same weeks.',
+      'Estimated one-rep max on Barbell Bench Press up 6\u00a0kg over the last 6 weeks.',
       'Body fat down from 19% to 18% since 3 Aug.',
       'Waist down 2 cm since 3 Aug.',
     ]);
   });
 
-  test('a pounds gym reads pounds first and kilograms in brackets, never kilograms under "lbs"', () => {
+  test('a pounds gym reads pounds only, never kilograms under "lbs" and never both units for one amount', () => {
     const lines = recompLines(vm(), 'lbs');
-    expect(lines[1]).toBe('Estimated one-rep max on Barbell Bench Press up 13\u00a0lbs (6\u00a0kg) over the same weeks.');
+    expect(lines[0]).toBe('Estimated one-rep max on Barbell Bench Press up 13\u00a0lbs over the last 6 weeks.');
   });
 
   test('the lift is an estimate and says so; body fat reads from one figure to the other, never as a percent change', () => {
     const text = recompLines(vm(), 'kg').join(' ');
     expect(text).toMatch(/Estimated one-rep max/);
     expect(text).not.toMatch(/Body fat (down|up) [\d.]+%/);
-    expect(recompLines(vm({ bodyFat: { deltaPP: 1.5, fromKey: '2026-08-03', fromPct: 18, toPct: 19.5 } }), 'kg')[2]).toBe('Body fat up from 18% to 19.5% since 3 Aug.');
+    expect(recompLines(vm({ bodyFat: { deltaPP: 1.5, fromKey: '2026-08-03', fromPct: 18, toPct: 19.5 } }), 'kg')[1]).toBe('Body fat up from 18% to 19.5% since 3 Aug.');
   });
 
   test('only the streams that moved are said; one week is "week"', () => {

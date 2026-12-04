@@ -10,8 +10,12 @@ import path from 'path';
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'ProgressPhotosScreen.js'), 'utf8');
 
 describe('Progress photos empty state', () => {
+  test('LOC-867 (F-114): the empty state does not set photos against the scale ("cannot tell muscle from water")', () => {
+    expect(SRC).not.toMatch(/cannot tell muscle from water/);
+  });
+
   test('the paragraph break is a real line break, never the two characters', () => {
-    expect(SRC).toContain("text={'Add front, back and side photos to start.\\n\\nThe scale cannot tell muscle from water. Photos can.'}");
+    expect(SRC).toContain("text={'Add front, back and side photos to start.\\n\\nPhotos show change the scale cannot.'}");
     expect(SRC).not.toMatch(/text="[^"]*\\n/);
   });
 });

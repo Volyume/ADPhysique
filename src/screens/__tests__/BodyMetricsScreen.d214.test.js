@@ -117,10 +117,10 @@ jest.mock('../../components/TextField', () => {
 });
 jest.mock('../../components/SegmentedControl', () => {
   const { View, Text: RNText, TouchableOpacity } = require('react-native');
-  return ({ options, onChange }) => (
+  return ({ options, onChange, accessibilityLabel: group }) => (
     <View>
       {options.map((o) => (
-        <TouchableOpacity key={o.value} accessibilityLabel={`method ${o.label}`} onPress={() => onChange(o.value)}>
+        <TouchableOpacity key={o.value} accessibilityLabel={group === 'Weight trend window' ? `weight trend window: ${o.label}` : `method ${o.label}`} onPress={() => onChange(o.value)}>
           <RNText>{o.label}</RNText>
         </TouchableOpacity>
       ))}
@@ -423,7 +423,7 @@ describe('calm mode (the pause is asked once an app session; these run in order)
     expect(all).toContain(WELLBEING_HELPLINE);
     expect(all).not.toContain('This week');
     expect(all).not.toContain('82.4 kg');
-    expect(all.join(' | ')).not.toMatch(/trend weight|kcal|Week of/);
+    expect(all.join(' | ')).not.toMatch(/trend weight|kcal|Week of/i);
   });
 
   test('after Continue the calm line stands in the verdict slot, the own data stays, the rest is withheld', async () => {
@@ -433,7 +433,7 @@ describe('calm mode (the pause is asked once an app session; these run in order)
     expect(all).toContain(BODY_METRICS_CALM_LINE);
     // the person's own data stays (Q2): the trend weight, the actions, the chart, the readings, the history
     expect(all).toContain('82.4 kg');
-    expect(all).toContain('trend weight');
+    expect(all).toContain('Trend weight');
     expect(hasLabel(tree, 'Log weight')).toBe(true);
     expect(hasLabel(tree, 'Add measurements')).toBe(true);
     expect(all).toContain('Trend, last 3 months');
@@ -464,7 +464,7 @@ describe('an open ED-pattern flag', () => {
     expect(all).toContain(BODY_METRICS_FLAG_LINE);
     expect(all).not.toContain(BODY_METRICS_CALM_LINE);
     expect(all).toContain('82.4 kg');
-    expect(all).toContain('trend weight');
+    expect(all).toContain('Trend weight');
     expect(hasLabel(tree, 'Log weight')).toBe(true);
     expect(all).toContain('Body fat and measurements');
     expect(all).toContain('History');
@@ -486,7 +486,7 @@ describe('an open ED-pattern flag', () => {
 });
 
 describe('the normal screen, in the spec\'s order', () => {
-  test('This week, the actions, the Trend card, calories, recomposition, readings, history, then the doors', async () => {
+  test('This week, the actions, the Trend card, readings, history, calories, recomposition, then the doors', async () => {
     const { tree } = await mount();
     const all = visible(tree);
     const at1 = (needle) => {
@@ -497,15 +497,16 @@ describe('the normal screen, in the spec\'s order', () => {
     const order = [
       at1('Body metrics'),
       at1('This week'),
-      at1('trend weight'),
+      at1('Trend weight'),
       at1('Log weight'),
       at1('Add measurements'),
       at1('Trend, last 3 months'),
       at1('Trend · Weigh-ins'),
-      at1('Maintenance calories'),
-      at1('Recomposition'),
+      // LOC-867 (F-097): the person's own readings and history come before the two estimates.
       at1('Body fat and measurements'),
       at1('History'),
+      at1('Maintenance calories'),
+      at1('Recomposition'),
       at1('Progress photos'),
       at1('Weight units'),
     ];
@@ -516,11 +517,14 @@ describe('the normal screen, in the spec\'s order', () => {
   test('the This week card: the trend weight with its name, the denominator, the verdict, the comparison, the swing', async () => {
     const { tree } = await mount();
     const all = visible(tree);
-    expect(all).toContain('trend weight');
-    expect(all).toContain('weighed 3 of 4 mornings so far this week');
+    expect(all).toContain('Trend weight');
+    // F-096: a count, never "3 of 4 mornings" (no daily target).
+    expect(all).toContain('3 weigh-ins this week');
+    expect(all.join(' | ')).not.toMatch(/mornings so far/);
     expect(all.some((t) => /^Holding steady over the last 2 weeks, about [\d.]+ kg a week\.$/.test(t))).toBe(true);
-    expect(all.some((t) => /^This week's average so far is [\d.]+ kg, .+ last week's \(3 weigh-ins against 7\)\.$/.test(t))).toBe(true);
-    expect(all.some((t) => /^Day to day your weight usually moves within [\d.]+ kg\.$/.test(t))).toBe(true);
+    // F-133: the comparison and the swing are one paragraph, and the weigh-in counts are not repeated in brackets.
+    expect(all.some((t) => /^This week's average so far is [\d.]+ kg, .+ last week's\. Day to day your weight usually moves within [\d.]+ kg\.$/.test(t))).toBe(true);
+    expect(all.join(' | ')).not.toMatch(/weigh-ins against/);
     // no chip, no arrow, no delta badge, no "Weekly change"
     expect(all.join(' | ')).not.toMatch(/Weekly change|Losing|Gaining|▲|▼|↑|↓/);
     expect(info(tree)).toContain('(i) A smoothed average of your recent weigh-ins, so one heavy or light morning moves the trend weight only a little. With only a few weigh-ins the trend weight stays close to your latest one.');
@@ -611,7 +615,7 @@ describe('the normal screen, in the spec\'s order', () => {
     const all = visible(tree);
     const at1 = all.indexOf('Recomposition');
     expect(at1).toBeGreaterThan(-1);
-    const card = all.slice(at1 + 1, all.indexOf('Body fat and measurements')).join(' | ');
+    const card = all.slice(at1 + 1, all.indexOf('Progress photos')).join(' | ');
     expect(card).toMatch(/down from 19% to 18%/);
     expect(card).toMatch(/Waist/);
     expect(card).toMatch(/Aug/);
@@ -620,7 +624,7 @@ describe('the normal screen, in the spec\'s order', () => {
     expect(all).not.toContain('Create share image');
   });
 
-  test('a strength gain adds the lift, in both units on the share card, and the share row opens the card', async () => {
+  test('a strength gain adds the lift, in one unit on the card and both on the share card, and the share row opens the card', async () => {
     const dayKeyAgo = (n) => localDayKey(NOW - n * DAY);
     // D218: a real exercise id is a string (uid()), which the shared lookup reads.
     const liftSet = (dateKey, weight) => ({
@@ -632,11 +636,12 @@ describe('the normal screen, in the spec\'s order', () => {
     ];
     const { tree } = await mount({ sets, exercises: [{ id: 'bench', name: 'Bench Press' }] });
     const all = visible(tree);
-    const card = all.slice(all.indexOf('Recomposition') + 1, all.indexOf('Body fat and measurements')).join(' | ');
+    const card = all.slice(all.indexOf('Recomposition') + 1, all.indexOf('Progress photos')).join(' | ');
     expect(card).toMatch(/Estimated one-rep max/);
     expect(card).toMatch(/Bench Press/);
+    // F-098: one unit per amount on the screen (the share card keeps both).
     expect(card).toMatch(/kg/);
-    expect(card).toMatch(/lbs/);
+    expect(card).not.toMatch(/lbs/);
     expect(all).toContain('Create share image');
     await press(tree, 'Create share image');
     expect(mockNavigation.navigate).toHaveBeenCalledWith('ShareCard', {
@@ -688,7 +693,7 @@ describe('day zero: no weigh-in is made up, and nothing is written on open', () 
     expect(all).toContain('Starting weight from setup: 82 kg, 3 Aug');
     expect(all).toContain('Your trend starts with your first morning weigh-in.');
     expect(DAY_ZERO_LINE).toBe('Your trend starts with your first morning weigh-in.');
-    expect(all).not.toContain('trend weight');
+    expect(all).not.toContain('Trend weight');
     expect(all.join(' | ')).not.toMatch(/weighed \d+ of \d+ mornings/);
     // the Trend card names no window over an empty series ("last year" over nothing)
     expect(all).toContain('Trend');
@@ -709,7 +714,7 @@ describe('day zero: no weigh-in is made up, and nothing is written on open', () 
     const all = visible(tree);
     expect(all).toContain('Starting weight from setup: 82 kg, 7 Sep');
     expect(all).toContain('Your trend starts with your first morning weigh-in.');
-    expect(all).not.toContain('trend weight');
+    expect(all).not.toContain('Trend weight');
     // its row keeps its real date and shows its note
     expect(all).toContain('Mon 7 Sep · 82 kg');
     expect(all).toContain('Starting weight from setup');

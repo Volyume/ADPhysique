@@ -184,11 +184,11 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
 
   test('empty photo hero is plain text, not a fake body placeholder', () => {
     expect(SCREEN).toMatch(/heroTextHeader/);
-    expect(SCREEN).toMatch(/Physique progress/);
+    // LOC-867 (F-116): the screen title is the header's alone; the hero no longer repeats it as an eyebrow and a "Physique progress" title.
+    expect(SCREEN).not.toMatch(/Physique progress/);
     expect(SCREEN).toMatch(/Private on this device/);
     expect(SCREEN).not.toMatch(/Private on this device unless you choose to share or export/);
-    expect(SCREEN).toMatch(/Take clear front, back and side photos once a week/);
-    expect(SCREEN).toMatch(/Volyume scores the set and saves it to your library/);
+    expect(SCREEN).toMatch(/Front, back and side photos once a week show change the scale cannot/);
     expect(SCREEN).not.toMatch(/Add side too if you can/);
     expect(SCREEN).not.toMatch(/Best results come from upright photos/);
     expect(SCREEN).not.toMatch(/What the Volyume Score means/);

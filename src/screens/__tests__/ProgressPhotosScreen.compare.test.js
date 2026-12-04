@@ -263,7 +263,9 @@ describe('ProgressPhotosScreen timeline', () => {
     const tree = await render([NEW]);
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain('Partial setup');
-    expect(text).toContain('0/2 scoring photos');
+    // LOC-867 (F-116): plain words, no "0/2 scoring photos" and no "to score it".
+    expect(text).not.toMatch(/scoring photos|to score it/);
+    expect(text).toContain('Add the front and back photos to complete this date.');
     expect(text).toContain('Add front photo');
     await press(tree, 'Add a Front photo for this date');
     expect(surfaceOpen(tree, 'ProgressGhostCapture')).toBe(true);
@@ -277,8 +279,10 @@ describe('ProgressPhotosScreen timeline', () => {
     // every sibling BackHeader title in this screen group.
     expect(text).toContain('Progress photos');
     expect(text).toContain('Private on this device');
-    expect(text).toContain('Take clear front, back and side photos once a week.');
-    expect(text).toContain('Volyume scores the set and saves it to your library.');
+    expect(text).toContain('Front, back and side photos once a week show change the scale cannot.');
+    // F-116: the title is the header's; no eyebrow and no second "Physique progress" title.
+    expect(text.match(/Progress photos/g)).toHaveLength(1);
+    expect(text).not.toContain('Physique progress');
     expect(text).not.toContain('Latest result');
     expect(text).not.toContain('What the Volyume Score means');
     expect(text).toContain('No saved photos yet');

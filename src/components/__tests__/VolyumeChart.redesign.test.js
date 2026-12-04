@@ -94,6 +94,22 @@ describe('chart value labels in their own gutter (items 45 and 57)', () => {
   });
 });
 
+describe('one precision for the whole value scale (LOC-867, F-098)', () => {
+  test.each([true, false])('rules at 82 and 82.2 both carry a decimal ("82.0 kg", "82.2 kg"), never "82 kg" beside "82.2 kg" (redesign %s)', (flag) => {
+    mockRedesign = flag;
+    const r = render(<VolyumeChart data={WEIGHTS} width={320} height={140} min={81.8} max={82.4} yTicks={[82, 82.2, 82.4]} yAxisSuffix=" kg" showViewData={false} />);
+    const labels = svgTexts(r).filter((t) => /kg$/.test(t.text)).map((t) => t.text);
+    expect(labels).toEqual(expect.arrayContaining(['82.0 kg', '82.2 kg', '82.4 kg']));
+    expect(labels).not.toContain('82 kg');
+  });
+
+  test('a scale of whole numbers stays whole', () => {
+    const r = render(<VolyumeChart data={WEIGHTS} width={320} height={140} min={80} max={84} yTicks={[80, 82, 84]} yAxisSuffix=" kg" showViewData={false} />);
+    const labels = svgTexts(r).filter((t) => /kg$/.test(t.text)).map((t) => t.text);
+    expect(labels).toEqual(expect.arrayContaining(['80 kg', '82 kg', '84 kg']));
+  });
+});
+
 describe('chart day labels have a row of their own (item 58)', () => {
   test('the label row sits below the plot baseline', () => {
     const r = render(<VolyumeChart data={WEIGHTS} width={320} height={140} sections={3} showViewData={false} />);

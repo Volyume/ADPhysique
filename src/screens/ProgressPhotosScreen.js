@@ -107,7 +107,6 @@ import {
   markRecalibrationNoteSeen,
   setProgressScanMeaningMomentSeen,
 } from '../lib/progressScanPreferences';
-import { joinDot } from '../lib/format';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
 // the node test env (mirrors ShareCardScreen).
@@ -1200,10 +1199,6 @@ export default function ProgressPhotosScreen({ navigation }) {
     const missingPoses = SCORE_POSES.filter((pose) => !item.poses.includes(pose));
     const nextMissingPose = missingPoses[0] || null;
     const hasSide = item.poses.includes('side');
-    const scorePoseCount = SCORE_POSES.filter((pose) => item.poses.includes(pose)).length;
-    const poseSummary = missingPoses.length === 0
-      ? (hasSide ? 'Front, back + side' : 'Front + back')
-      : `${scorePoseCount}/${SCORE_POSES.length} scoring photos`;
     // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): was a hard-coded 'kg' literal
     // regardless of bodyWeightUnits; matches BeforeAfterShareSheet.js:148's
     // already-correct read of the same store field.
@@ -1236,7 +1231,8 @@ export default function ProgressPhotosScreen({ navigation }) {
     // suppressed, so this adds the tier + latest-scan checks on top).
     const isLatestScanCard = !!scanForDay && !!latestScan && scanForDay.id === latestScan.id;
     const showCheckInValueLine = isLatestScanCard && receipt?.outcome === 'scored';
-    const metaText = joinDot(weightText, poseSummary);
+    // The pose chips below already say which poses the date holds, so the meta line carries the weight only (F-116).
+    const metaText = weightText;
     const cover = item.cover || item.photos[0];
     // Per-render node holder for the tapped thumbnail so the hero morph grows
     // the viewer from this exact cover's window rect (D31). FlashList recycles
@@ -1282,9 +1278,11 @@ export default function ProgressPhotosScreen({ navigation }) {
           <View style={styles.checkInTopRow}>
             <View style={styles.checkInTitleBlock}>
               <Text style={[styles.checkInDate, live.checkInDate]} numberOfLines={1}>{dateLabel}</Text>
-              <Text style={[styles.checkInMeta, live.checkInMeta]} numberOfLines={1}>
-                {metaText}
-              </Text>
+              {metaText ? (
+                <Text style={[styles.checkInMeta, live.checkInMeta]} numberOfLines={1}>
+                  {metaText}
+                </Text>
+              ) : null}
             </View>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </View>
@@ -1377,17 +1375,13 @@ export default function ProgressPhotosScreen({ navigation }) {
           {item.note ? <Text style={[styles.checkInNote, live.checkInNote]} numberOfLines={2}>{item.note}</Text> : null}
           {missingPoses.length > 0 ? (
             <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Add {missingPoses.map((pose) => `${POSE_LABEL[pose].toLowerCase()} photo`).join(', ')} for this date to score it.
+              Add the {missingPoses.map((pose) => POSE_LABEL[pose].toLowerCase()).join(' and ')} {missingPoses.length === 1 ? 'photo' : 'photos'} to complete this date.
             </Text>
           ) : !hasSide ? (
             <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Front and back are saved. Add side next time for a complete set.
+              Add a side photo for a complete set.
             </Text>
-          ) : (
-            <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Front, back and side photos are saved together.
-            </Text>
-          )}
+          ) : null}
           {nextMissingPose ? (
             <TouchableOpacity
               onPress={() => openCheckInPoseCapture(item, nextMissingPose)}
@@ -1397,7 +1391,7 @@ export default function ProgressPhotosScreen({ navigation }) {
             >
               <Ionicons name="camera-outline" size={iconSize.sm} color={t.colors.textSecondary} />
               <Text style={[styles.completeCheckInText, live.completeCheckInText]}>
-                Add {POSE_LABEL[nextMissingPose]} photo
+                Add {POSE_LABEL[nextMissingPose].toLowerCase()} photo
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -1411,15 +1405,6 @@ export default function ProgressPhotosScreen({ navigation }) {
       <>
         <Card padding="none" style={[styles.studioHero, live.studioHero]}>
           <View style={[styles.heroTextHeader, live.heroTextHeader]}>
-            <View style={styles.heroTitleRow}>
-              <View style={[styles.heroIcon, live.heroIcon]}>
-                <Ionicons name="images-outline" size={iconSize.md} color={t.colors.primary} />
-              </View>
-              <View style={styles.heroTitleCopy}>
-                <Text style={[styles.heroTextEyebrow, live.heroTextEyebrow]}>Progress photos</Text>
-                <Text style={[styles.heroTextTitle, live.heroTextTitle]}>Physique progress</Text>
-              </View>
-            </View>
             <TouchableOpacity
               style={[styles.heroPrivacyPill, live.heroPrivacyPill]}
               onLongPress={canExportCalibration ? exportLatestScanCalibration : undefined}
@@ -1433,7 +1418,7 @@ export default function ProgressPhotosScreen({ navigation }) {
               </Text>
             </TouchableOpacity>
             <Text style={[styles.heroTextSubtitle, live.heroTextSubtitle]}>
-              Take clear front, back and side photos once a week. Volyume scores the set and saves it to your library.
+              Front, back and side photos once a week show change the scale cannot.
             </Text>
 
             <View style={styles.heroActions}>
@@ -1631,7 +1616,7 @@ export default function ProgressPhotosScreen({ navigation }) {
           // A JSX attribute string keeps "\n" as two characters; the
           // expression form gives the real paragraph break (seen in the
           // 2026-10-23 renders, where the screen printed "\n\n").
-          text={'Add front, back and side photos to start.\n\nThe scale cannot tell muscle from water. Photos can.'}
+          text={'Add front, back and side photos to start.\n\nPhotos show change the scale cannot.'}
         />
       );
     }
@@ -2088,26 +2073,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.sm,
   },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  heroIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    flexShrink: 0,
-  },
-  heroTitleCopy: { flex: 1, minWidth: 0 },
-  heroTextEyebrow: { ...type.caption, color: colors.primary },
-  heroTextTitle: { ...type.title, color: colors.textPrimary },
   heroPrivacyPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2531,9 +2496,6 @@ function buildLiveStyles(t) {
     scanReviewFooter: { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.border, backgroundColor: t.colors.background },
     scanReviewCopy: { ...t.type.bodySm, color: t.colors.textSecondary },
     heroTextHeader: { backgroundColor: t.colors.surface },
-    heroIcon: { backgroundColor: t.colors.surface2, borderColor: t.colors.borderSubtle },
-    heroTextEyebrow: { ...t.type.caption, color: t.colors.primary },
-    heroTextTitle: { ...t.type.title, color: t.colors.textPrimary },
     heroPrivacyPill: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
     heroPrivacyText: { ...t.type.caption, color: t.colors.textSecondary },
     heroTextSubtitle: { ...t.type.bodySm, color: t.colors.textSecondary },

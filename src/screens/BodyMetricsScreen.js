@@ -43,7 +43,6 @@ import BackHeader from '../components/BackHeader';
 import InfoTooltip from '../components/InfoTooltip';
 import LegendRow from '../components/LegendRow';
 import { NavRow, NavGroup } from '../components/NavRow';
-import Chip from '../components/Chip';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
@@ -489,8 +488,8 @@ export default function BodyMetricsScreen() {
   // person's only weigh-in ever; "latest weigh-in" when the trend's own 90-day
   // window holds one point but older weigh-ins exist; else the trend weight.
   const heroLabel = trendRead.ewmaData.length === 1
-    ? (weighIns.length === 1 && !hasOlder ? 'first weigh-in' : 'latest weigh-in')
-    : 'trend weight';
+    ? (weighIns.length === 1 && !hasOlder ? 'First weigh-in' : 'Latest weigh-in')
+    : 'Trend weight';
 
   // This week against last, the mornings weighed, the usual swing: every
   // weekly figure from the one helper over the one day-entry list.
@@ -1016,8 +1015,8 @@ export default function BodyMetricsScreen() {
             </View>
           ) : null}
           {verdict ? <Text style={live.body}>{verdict}</Text> : null}
-          {comparison ? <Text style={live.bodySm}>{comparison}</Text> : null}
-          {noise ? <Text style={live.bodySm}>{noise}</Text> : null}
+          {/* One paragraph, not two (F-133: the hero was three paragraphs of prose). */}
+          {comparison || noise ? <Text style={live.bodySm}>{[comparison, noise].filter(Boolean).join(' ')}</Text> : null}
         </>
       );
     } else if (!dayZero && lastWeighIn) {
@@ -1301,24 +1300,15 @@ export default function BodyMetricsScreen() {
       <Card padding="lg" style={styles.card}>
         {titleRow(heading, trendInfo(bwu, { includeSteady: policy.show.takeaway }))}
         {weighIns.length >= 2 ? (
-          <View style={styles.chipRow} accessibilityRole="tablist">
-            {WEIGHT_WINDOWS.map((w) => (
-              <Chip
-                key={w.key}
-                label={w.label}
-                selected={w.key === windowKey}
-                onPress={() => selectWindow(w.key)}
-                accessibilityRole="tab"
-                accessibilityLabel={`weight trend window: ${w.label}`}
-                numberOfLines={1}
-                // The card's own window control is drawn in ink when selected, so
-                // Log weight is the one amber on the screen (addendum 9, the amber
-                // rule as written; the mockup follows).
-                style={[styles.windowChip, w.key === windowKey && live.chipInkSelected]}
-                selectedLabelStyle={live.chipTextInkSelected}
-              />
-            ))}
-          </View>
+          // The shared SegmentedControl (a text switch with an underline), not a row of Chips: a selected Chip
+          // carries a check, and "check + 3 months" is wider than a quarter of the card at 412, so the label wrapped or
+          // was cut to "3..." (seen in the paper render). A segment draws only its words.
+          <SegmentedControl
+            options={WEIGHT_WINDOWS.map((w) => ({ value: w.key, label: w.label }))}
+            value={windowKey}
+            onChange={selectWindow}
+            accessibilityLabel="Weight trend window"
+          />
         ) : null}
         {chart.ready ? (
           <>
@@ -1586,10 +1576,11 @@ export default function BodyMetricsScreen() {
           {renderThisWeek()}
           {renderActions()}
           {renderTrend()}
+          {renderReadings()}
+          {/* F-097: the person's own log first, the two estimates after it. */}
+          {renderHistory()}
           {renderCalories()}
           {renderRecomposition()}
-          {renderReadings()}
-          {renderHistory()}
           {renderDoors()}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -1658,10 +1649,6 @@ const styles = StyleSheet.create({
   formBtn: { flex: 1 },
   inlineForm: { paddingVertical: spacing.sm },
 
-  chipRow: { flexDirection: 'row', gap: spacing.xs },
-  windowChip: {
-    flex: 1, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: spacing.xs,
-  },
   chartWrap: { marginHorizontal: -spacing.xs },
 
   shareRow: {
@@ -1699,8 +1686,6 @@ function buildLiveStyles(t) {
 
     heroNumber: { ...ty.num('h2'), color: c.textPrimary },
     heroLabel: { ...ty.bodyStrong, color: c.textPrimary },
-    chipInkSelected: { backgroundColor: c.surface3, borderColor: c.textPrimary },
-    chipTextInkSelected: { color: c.textPrimary },
     heroDayZero: { ...ty.bodyStrong, color: c.textPrimary },
     figureUnit: { ...ty.bodyStrong, color: c.textPrimary },
     body: { ...ty.body, color: c.textPrimary },

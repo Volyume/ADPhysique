@@ -22,8 +22,9 @@
  */
 import { formatNumber, NBSP } from '../format';
 import { formatCount, formatDate, joinFigureUnit } from '../displayFormat';
-import { formatBodyWeight } from '../units';
+import { formatBodyWeight, formatBodyWeightRate } from '../units';
 import { bodyPillarCopy } from './pillars';
+import { twoWeekWindowPhrase } from '../weightTrend';
 
 /** S12 (LOC-754): says what "stronger" means in the Strength section. */
 export const STRENGTH_EXPLAINER = 'Exercises where your best set improved in the last 30 days';
@@ -162,13 +163,22 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
     };
   }
   const figure = formatBodyWeight(weightTrend.ewmaNow, bodyWeightUnits || 'st');
+  // ONE line under the figure: the rate and the period the derivation reads it over ("+0.09 kg a week over the
+  // last 2 weeks"). The derivation's sentence and its "Trend 82.4 kg, ..." evidence both said the same again.
+  // Without a two-week reading the derivation's own sentence stands alone.
+  const twoWeek = weightTrend.twoWeek;
+  // The rate is shown only where the engine says a rate is justified (`showRate`): in the "still taking shape" state
+  // (7 to 13 weigh-ins) the derivation's own sentence is the caveat and stands alone.
+  const line = weightTrend.showRate === true && twoWeek && twoWeek.enough && Number.isFinite(twoWeek.ratePerWeek)
+    ? `${formatBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits || 'st')} ${twoWeekWindowPhrase(twoWeek)}`
+    : sentence;
   return {
     withheld: false,
     figure,
     caption: 'Current trend',
-    line: sentence,
-    evidence: copy.evidence,
-    spoken: `Bodyweight. Current trend ${figure}. ${sentence}`,
+    line,
+    evidence: null,
+    spoken: `Bodyweight. Current trend ${figure}. ${line}`,
   };
 }
 

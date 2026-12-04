@@ -150,9 +150,10 @@ describe('dates', () => {
 });
 
 describe('This week card lines (section 3 item 2)', () => {
-  test('"weighed N of M mornings so far this week": a denominator, never a streak', () => {
-    expect(morningsCaption({ weighed: 4, elapsed: 5 })).toBe('weighed 4 of 5 mornings so far this week');
-    expect(morningsCaption({ weighed: 1, elapsed: 1 })).toBe('weighed 1 of 1 morning so far this week');
+  test('LOC-867 (F-096): "N weigh-ins this week", a count with no daily target, never a streak', () => {
+    expect(morningsCaption({ weighed: 4, elapsed: 5 })).toBe('4 weigh-ins this week');
+    expect(morningsCaption({ weighed: 1, elapsed: 1 })).toBe('1 weigh-in this week');
+    expect(morningsCaption({ weighed: 4, elapsed: 7 })).not.toMatch(/ of 7|elapsed|so far/);
     expect(morningsCaption({ weighed: 0, elapsed: 3 })).not.toMatch(/streak|keep|miss/i);
   });
 
@@ -202,16 +203,16 @@ describe('This week card lines (section 3 item 2)', () => {
     const line = weekComparisonLine({
       thisWeek: { count: 5, averageKg: 82.3 }, lastWeek: { count: 6, averageKg: 82.5 }, bwu: 'kg',
     });
-    expect(line).toBe("This week's average so far is 82.3 kg, 0.2 kg below last week's (5 weigh-ins against 6).");
+    expect(line).toBe("This week's average so far is 82.3 kg, 0.2 kg below last week's.");
     expect(weekComparisonLine({ thisWeek: { count: 1, averageKg: 83 }, lastWeek: { count: 2, averageKg: 82.5 }, bwu: 'kg' }))
-      .toBe("This week's average so far is 83 kg, 0.5 kg above last week's (1 weigh-in against 2).");
+      .toBe("This week's average so far is 83 kg, 0.5 kg above last week's.");
   });
 
   test('it differences what is PRINTED: two averages that both read 82.3 kg are level, not "0.1 kg above"', () => {
     const line = weekComparisonLine({
       thisWeek: { count: 4, averageKg: 82.349 }, lastWeek: { count: 7, averageKg: 82.286 }, bwu: 'kg',
     });
-    expect(line).toBe("This week's average so far is 82.3 kg, level with last week's (4 weigh-ins against 7).");
+    expect(line).toBe("This week's average so far is 82.3 kg, level with last week's.");
   });
 
   test('omitted until last week has two weigh-ins (and until this week has one)', () => {
@@ -233,7 +234,7 @@ describe('This week card lines (section 3 item 2)', () => {
     expect(startingWeightLine({ kg: 82, ms, bwu: 'kg' })).toBe('Starting weight from setup: 82 kg, 3 Aug');
     expect(startingWeightLine({ kg: 82, ms: NaN, bwu: 'kg' })).toBe('Starting weight from setup: 82 kg');
     expect(startingWeightLine({ kg: null, ms, bwu: 'kg' })).toBeNull();
-    expect(lastWeighInCaption('2026-09-03')).toBe('last weigh-in, 3 Sep');
+    expect(lastWeighInCaption('2026-09-03')).toBe('Last weigh-in, 3 Sep');
   });
 });
 

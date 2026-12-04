@@ -298,17 +298,17 @@ export function buildVisualPillarCopy({ hasScan, hasNote, packet, capturedAt: _c
     // them nothing.
     // D214 addendum 9 (P2): a description of what starts the row, not an
     // instruction (D204).
-    return { state: 'No photos yet', evidence: 'Your photo comparison starts with your first set of progress photos.' };
+    return { state: 'No photos yet', evidence: 'Your photo comparison starts with your first set of progress photos.', row: 'No photos yet' };
   }
   if (!hasNote) {
     // Addendum 9 (0.11, P3): photos, never "scan"; the line says what
     // happened to the set instead of telling the person to retake it.
-    return { state: 'Latest photos were not clear enough', evidence: 'They could not be compared with your earlier photos.' };
+    return { state: 'Latest photos were not clear enough', evidence: 'They could not be compared with your earlier photos.', row: 'Latest photos were not clear enough' };
   }
   const status = packet?.status ?? null;
   const trendWindow = packet?.trendWindow ?? { count: 0, direction: 'uncertain', comparableOnly: false };
   if (status === 'not_comparable') {
-    return { state: 'Latest set of photos could not be compared', evidence: 'Kept as a record. A matching set will compare next time.' };
+    return { state: 'Latest set of photos could not be compared', evidence: 'Kept as a record. A matching set will compare next time.', row: 'Latest set could not be compared' };
   }
   if (packet?.eligibleForAssessment) {
     const dirWord = trendWindow.direction === 'down' ? 'leaner'
@@ -326,12 +326,15 @@ export function buildVisualPillarCopy({ hasScan, hasNote, packet, capturedAt: _c
     const count = Number(trendWindow.count) || 0;
     return {
       state: 'Visible change',
+      // The Progress row's one line: a read of change from photos is an estimate, and says so.
+      row: 'Estimated visible change',
       evidence: `Looks ${dirWord} across your last ${count} set${count === 1 ? '' : 's'} of photos (${confWord}).`,
     };
   }
   const remaining = Math.max(0, 3 - (trendWindow.count ?? 0));
   return {
     state: 'Building your photo comparison',
+    row: 'Building your photo comparison',
     evidence: remaining > 0
       ? `${remaining} more set${remaining === 1 ? '' : 's'} of matching photos until your first comparison.`
       : 'Your next set of matching photos will complete your first comparison.',

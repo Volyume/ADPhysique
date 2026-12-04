@@ -132,9 +132,12 @@ test('shows the score, the draw and the gap, and a row per part with its detail'
   expect(out).toContain('Volt Gym · 1 Nov to 30 Nov');
   expect(out).toContain('12 days left');
   expect(out).toContain('62');
-  expect(out).toContain('out of 100');
-  expect(out).toContain('You are in the second draw.');
-  expect(out).toContain('8 more points for the main draw.');
+  // LOC-867 (F-420): the Hub's own words ("Your score ... of 100") and one draw sentence under the bar, no thresholds line.
+  expect(out).toContain('Your score');
+  expect(out).toContain('of 100');
+  expect(out).not.toContain('out of 100');
+  expect(out).toContain('You are in the second draw, 8 points from the main draw.');
+  expect(out).not.toMatch(/The main draw is for/);
   expect(out).toContain('9 of 12 training days');
   expect(out).toContain('30 of 40');
   expect(out).toContain('2 of 4 weeks hit');
@@ -266,7 +269,8 @@ test('closed shows the final score, the draw you finished in and the winners, an
     board: { ...BOARD, status: 'closed', winners: [{ name: 'Sam K', tier: 'main' }, { name: 'Ali B', tier: 'second' }] },
   });
   const out = text();
-  expect(out).toContain('final score, out of 100');
+  expect(out).toContain('Final score');
+  expect(out).toContain('of 100');
   expect(out).toContain('You finished in the main draw.');
   expect(out).toContain('Winners');
   expect(out).toContain('Sam K');
