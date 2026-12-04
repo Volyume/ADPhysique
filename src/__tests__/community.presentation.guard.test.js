@@ -139,9 +139,10 @@ describe('presentation law (a): no display/h1/h2 anywhere in Community, h3 only 
     },
   );
 
-  test('CommunityHubScreen.js is the one screen that does use type.h3, for the not-joined hero', () => {
+  // LOC-871: the not-joined hero is the approved `section` role through Type, so the Hub no longer needs type.h3.
+  test('CommunityHubScreen.js no longer uses type.h3 (the hero heading is the kit section role)', () => {
     const source = code(fs.readFileSync(HUB, 'utf8'));
-    expect(/\btype\.h3\b/.test(source)).toBe(true);
+    expect(/\btype\.h3\b/.test(source)).toBe(false);
   });
 });
 

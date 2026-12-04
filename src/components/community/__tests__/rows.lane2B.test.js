@@ -94,17 +94,17 @@ describe('EntryRow disabled and destructive', () => {
     expect(row).toBeTruthy();
     act(() => { row.props.onPress?.(); });
     expect(onPress).not.toHaveBeenCalled();
-    const title = tree.root.findAll((n) => n.props?.children === 'Most respected')[0];
+    const title = tree.root.findAll((n) => n.props?.children === 'Most respected' && n.props.style)[0];
     expect(flat(title.props.style).color).toBeDefined();
     const live = render(<EntryRow icon="heart-outline" title="Most respected" onPress={() => {}} />);
-    const liveTitle = live.root.findAll((n) => n.props?.children === 'Most respected')[0];
+    const liveTitle = live.root.findAll((n) => n.props?.children === 'Most respected' && n.props.style)[0];
     expect(flat(title.props.style).color).not.toBe(flat(liveTitle.props.style).color);
   });
 
   test('destructive inks the title in error', () => {
     const tree = render(<EntryRow icon="exit-outline" title="Leave Community" destructive onPress={() => {}} />);
     const plain = render(<EntryRow icon="exit-outline" title="Leave Community" onPress={() => {}} />);
-    const colour = (t) => flat(t.root.findAll((n) => n.props?.children === 'Leave Community')[0].props.style).color;
+    const colour = (t) => flat(t.root.findAll((n) => n.props?.children === 'Leave Community' && n.props.style)[0].props.style).color;
     expect(colour(tree)).not.toBe(colour(plain));
   });
 });

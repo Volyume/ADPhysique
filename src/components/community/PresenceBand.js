@@ -1,8 +1,8 @@
 /**
  * PresenceBand (D221 Stage 3, 3a; visual law V1 band, V5 identity): who is
- * training right now, drawn as a `surface` band at the top of the Hub Feed
- * and on the group page. `AvatarStack` at 24 dp, then "2 training now ·
- * 3 trained today" in `type.bodySm` and the first names in `type.caption`.
+ * training right now, drawn as the one grey borderless panel (LOC-871) in the
+ * Hub Feed and on the group page. `AvatarStack` at 24 dp, then "2 training now ·
+ * 3 trained today" in the `sub` role and the first names in `detail`.
  *
  * It is not drawn at all (returns null) when the server withheld the marker
  * (`trainingNow` is null), when the caller's own calm mode or an open ED flag
@@ -18,16 +18,15 @@
  *                 fail closed until the screen has an answer)
  */
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
+import Type from '../Type';
+import Card from '../Card';
 import Band, { BandGap } from './Band';
 import AvatarStack from './AvatarStack';
-import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { presenceLine, firstNamesLine } from '../../lib/community/presence';
 
 export default function PresenceBand({ trainingNow, trainedToday = null, gated = true, gapAfter = false }) {
-  const t = useTheme();
   if (gated || !trainingNow) return null;
   const line = presenceLine(trainingNow.count, trainedToday);
   if (!line) return null;
@@ -38,30 +37,28 @@ export default function PresenceBand({ trainingNow, trainedToday = null, gated =
   }));
   return (
     <>
-    <Band style={styles.band}>
-      <View
-        style={styles.row}
-        accessible
-        accessibilityLabel={names ? `${line}. ${names}` : line}
-      >
-        <AvatarStack people={people} size={24} />
-        <View style={styles.text}>
-          <Text style={[t.type.bodySm, { color: t.colors.textPrimary }]}>{line}</Text>
-          {names ? (
-            <Text style={[t.type.caption, { color: t.colors.textMuted }]} numberOfLines={1}>{names}</Text>
-          ) : null}
-        </View>
-      </View>
-    </Band>
-    {gapAfter ? <BandGap /> : null}
+      <Band>
+        <Card padding="md" style={styles.panel}>
+          <View
+            style={styles.row}
+            accessible
+            accessibilityLabel={names ? `${line}. ${names}` : line}
+          >
+            <AvatarStack people={people} size={24} />
+            <View style={styles.text}>
+              <Type role="sub">{line}</Type>
+              {names ? <Type role="detail" tone="muted" numberOfLines={1}>{names}</Type> : null}
+            </View>
+          </View>
+        </Card>
+      </Band>
+      {gapAfter ? <BandGap /> : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  band: { paddingHorizontal: spacing.lg },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget.minimum, paddingVertical: spacing.sm,
-  },
+  panel: { paddingVertical: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget.minimum },
   text: { flex: 1, gap: spacing.xxs },
 });

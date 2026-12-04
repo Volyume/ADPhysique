@@ -1,48 +1,41 @@
 /**
- * SectionHeader (D221 visual law V2): the one section header for Community.
- * 56 dp tall at least (it grows when the title wraps to a second line, so a
- * long heading survives the x1.2 text scale), the title in `type.bodyStrong` `textPrimary`, announced as a
- * header, and at most one trailing action at `type.label` `textSecondary`
- * with a 48 dp target. No amber, no uppercase. Replaces `Eyebrow` and
- * `SectionLabel` in Community.
+ * SectionHeader: the one section heading for Community (LOC-871, LOC-855
+ * piece 14, F-344, F-350, F-351).
  *
- * Props:
- *   title     the section's name
- *   trailing  optional { label, onPress, accessibilityLabel? }
- *   flush     drop the inline gutter, for a header inside a sheet or a body
- *             that already pays it (D221 lane 2B); additive
+ * The title is the kit's `section` role (18 semibold ink), announced as a
+ * heading, never a capitalised overline and never a word the screen's own
+ * header already says. At most one trailing text action with a 48 dp target.
+ * Side padding comes from the page; a screen that has not adopted the page
+ * keeps its gutter.
+ *
+ * Props: title, trailing { label, onPress, accessibilityLabel? }, flush (drop
+ * the gutter, for a heading inside a sheet or a body that already pays it).
  */
-import { View, Pressable, StyleSheet } from 'react-native';
-import Text from '../Text';
+import { View, StyleSheet } from 'react-native';
+import Type from '../Type';
+import Press from '../Press';
+import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
-import SectionLabel from '../SectionLabel';
-import useTheme from '../../hooks/useTheme';
+import { useInPage } from './pageContext';
 
-// Founder verdict 2026-10-08 ("one app all together"): the 56 dp bodyStrong
-// header of D221 law V2 is withdrawn. The title is the house SectionLabel
-// overline (type.overline, textSecondary, uppercase) as Today uses it for a
-// card eyebrow; the optional trailing action keeps its 48 dp target.
 export const SECTION_HEADER_HEIGHT = 44;
 
 export default function SectionHeader({ title, trailing, flush = false }) {
   const t = useTheme();
+  const inPage = useInPage();
+  const gutter = flush || inPage ? 0 : t.screenPadding;
   return (
-    <View style={[styles.wrap, { paddingHorizontal: t.screenPadding }, flush && styles.flush]}>
-      <SectionLabel style={styles.title} heading numberOfLines={2}>
-        {title}
-      </SectionLabel>
+    <View style={[styles.wrap, { paddingHorizontal: gutter }]}>
+      <Type role="section" accessibilityRole="header" numberOfLines={2} style={styles.title}>{title}</Type>
       {trailing ? (
-        <Pressable
+        <Press
+          label={trailing.accessibilityLabel || trailing.label}
           onPress={trailing.onPress}
           style={styles.action}
-          accessibilityRole="button"
-          accessibilityLabel={trailing.accessibilityLabel || trailing.label}
         >
-          <Text style={[t.type.label, { color: t.colors.textSecondary }]} numberOfLines={1}>
-            {trailing.label}
-          </Text>
-        </Pressable>
+          <Type role="link" tone="muted" numberOfLines={1}>{trailing.label}</Type>
+        </Press>
       ) : null}
     </View>
   );
@@ -56,10 +49,8 @@ const styles = StyleSheet.create({
     minHeight: SECTION_HEADER_HEIGHT,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
-    paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
-  flush: { paddingHorizontal: 0 },
   title: { flexShrink: 1 },
   action: {
     minHeight: touchTarget.minimum,

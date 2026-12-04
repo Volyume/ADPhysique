@@ -156,7 +156,7 @@ describe('AC-5 (L12): tab-root titles stay h1', () => {
     ['Train', 'src/screens/PlansScreen.js'],
     ['Nutrition', 'src/screens/DiaryScreen.js'],
     ['Coach', 'src/screens/YouScreen.js'],
-    ['Community', 'src/screens/CommunityHubScreen.js'],
+    // LOC-871: Community is a pushed screen on the approved stack header, no longer a tab root.
   ])('%s root draws its title through ScreenHeader', (_tab, file) => {
     expect(read(file)).toMatch(/<ScreenHeader/);
   });

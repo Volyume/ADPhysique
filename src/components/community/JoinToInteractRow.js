@@ -11,17 +11,17 @@
  *
  * Founder defect 2026-09-14, lead ruling CR-17: it used to be a `Card`,
  * so a quiet one-line prompt read as a boxed panel under a flat comment
- * list. It is now the house flat row -- one `bodySm` line, chevron, a
- * `borderSubtle` hairline across the row, no gutter of its own (the post
- * screen's content already pays `spacing.lg`).
+ * list. It is now the approved hairline row (LOC-871): one `label` line,
+ * chevron, a `borderSubtle` hairline across the row, no gutter of its own
+ * (the page already pays it).
  */
 
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Type from '../Type';
+import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
-import { spacing, type, colors, iconSize } from '../../styles/theme';
+import { spacing, colors } from '../../styles/theme';
 
 export const JOIN_TO_INTERACT_LINE = 'Create your Community profile to react and comment';
 
@@ -34,10 +34,8 @@ export default function JoinToInteractRow({ onPress, inBand = false }) {
       accessibilityLabel={JOIN_TO_INTERACT_LINE}
     >
       <View style={[styles.row, inBand && styles.inBand]}>
-        <Text style={[styles.line, { color: t.colors.textSecondary }]}>
-          {JOIN_TO_INTERACT_LINE}
-        </Text>
-        <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+        <Type role="label" style={styles.line}>{JOIN_TO_INTERACT_LINE}</Type>
+        <Icon name="chevron" role="inline" color={t.colors.textMuted} />
       </View>
       <View style={[styles.divider, { backgroundColor: t.colors.borderSubtle }]} />
     </PressableCard>
@@ -47,10 +45,10 @@ export default function JoinToInteractRow({ onPress, inBand = false }) {
 const styles = StyleSheet.create({
   wrap: { marginTop: spacing.md },
   row: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: spacing.sm,
+    flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: spacing.md,
   },
   // D221 law V1: inside a band the row carries the gutter itself.
   inBand: { paddingHorizontal: spacing.lg },
-  line: { ...type.bodySm, color: colors.textSecondary, flex: 1 },
+  line: { flex: 1 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderSubtle },
 });

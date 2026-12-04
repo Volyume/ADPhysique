@@ -35,8 +35,10 @@
 
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from '../Text';
+import Type from '../Type';
 import useTheme from '../../hooks/useTheme';
-import { spacing, type, colors, radius } from '../../styles/theme';
+import { spacing, colors, radius } from '../../styles/theme';
+import { useInPage } from './pageContext';
 
 const BAR_MAX_HEIGHT = 24;
 // Inside a Community band (visual law V11) the bars stand 32 dp tall.
@@ -45,9 +47,9 @@ const BAND_BAR_MAX_HEIGHT = 32;
 // floor rather than a hairline nobody can see (founder defect 2026-09-14).
 const BAR_MIN_HEIGHT = 2;
 
-function FigureRow({ t, value, label }) {
+function FigureRow({ t, value, label, gutter }) {
   return (
-    <View style={[styles.figureRow, { borderTopColor: t.colors.borderSubtle }]}>
+    <View style={[styles.figureRow, { borderTopColor: t.colors.borderSubtle, paddingHorizontal: gutter }]}>
       <Text style={[t.type.body, styles.figureLabel, { color: t.colors.textPrimary }]}>{label}</Text>
       <Text style={[t.type.num('bodyStrong'), { color: t.colors.textPrimary }]}>{value}</Text>
     </View>
@@ -68,25 +70,23 @@ function Cell({
           figure that steps up on this strip is sessions this week, the
           screen's own result, so only the leading cell passes `lead`. */}
       <Text style={[styles.value, t.type.num(lead ? 'title' : 'label'), { color: t.colors.textPrimary }]}>{value}</Text>
-      <Text style={[styles.label, { ...t.type.caption, color: t.colors.textMuted }]}>{label}</Text>
+      <Type role="detailSmall" tone="muted" style={styles.label}>{label}</Type>
     </View>
   );
 }
 
-function WeeksHistoryBars({ t, history, band }) {
+function WeeksHistoryBars({ t, history, band, gutter }) {
   if (!Array.isArray(history) || history.length === 0) return null;
   const values = history.map((v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0));
   const max = Math.max(0, ...values);
   const barMax = band ? BAND_BAR_MAX_HEIGHT : BAR_MAX_HEIGHT;
   return (
     <View
-      style={[styles.footer, band && styles.footerBand, { borderTopColor: t.colors.borderSubtle }]}
+      style={[styles.footer, band && { paddingHorizontal: gutter }, { borderTopColor: t.colors.borderSubtle }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={[styles.footerLabel, { ...t.type.caption, color: t.colors.textMuted }]}>
-        Last 8 weeks
-      </Text>
+      <Type role="detailSmall" tone="muted">Last 8 weeks</Type>
       <View style={[styles.barsRow, band && styles.barsRowBand]}>
         {values.map((v, i) => {
           const height = max > 0 ? Math.max(BAR_MIN_HEIGHT, Math.round((v / max) * barMax)) : BAR_MIN_HEIGHT;
@@ -104,6 +104,9 @@ function WeeksHistoryBars({ t, history, band }) {
 
 export default function ProgressStrip({ counters, onPress, band = false }) {
   const t = useTheme();
+  // Inside the kit page the page's own side padding is the gutter (LOC-871), so a band's rows
+  // line up with every other row on the screen; outside one the band keeps its own.
+  const gutter = useInPage() ? 0 : spacing.lg;
   if (!counters) return null;
   const sessions = Number(counters.c_sessions_week) || 0;
   const streak = Number(counters.c_weeks_streak) || 0;
@@ -140,10 +143,10 @@ export default function ProgressStrip({ counters, onPress, band = false }) {
         // figure rows, the way Progress lists its evidence, never four
         // cramped tiles.
         <View>
-          <FigureRow t={t} value={sessions} label={sessions === 1 ? 'Session this week' : 'Sessions this week'} />
-          <FigureRow t={t} value={streak} label={streak === 1 ? 'Week in a row' : 'Weeks in a row'} />
-          <FigureRow t={t} value={consistent} label="Consistent weeks of the last 12" />
-          {hasPrs ? <FigureRow t={t} value={prs} label={prs === 1 ? 'PR in the last 4 weeks' : 'PRs in the last 4 weeks'} /> : null}
+          <FigureRow t={t} gutter={gutter} value={sessions} label={sessions === 1 ? 'Session this week' : 'Sessions this week'} />
+          <FigureRow t={t} gutter={gutter} value={streak} label={streak === 1 ? 'Week in a row' : 'Weeks in a row'} />
+          <FigureRow t={t} gutter={gutter} value={consistent} label="Consistent weeks of the last 12" />
+          {hasPrs ? <FigureRow t={t} gutter={gutter} value={prs} label={prs === 1 ? 'PR in the last 4 weeks' : 'PRs in the last 4 weeks'} /> : null}
         </View>
       ) : (
         <View style={styles.cellsRow}>
@@ -155,7 +158,7 @@ export default function ProgressStrip({ counters, onPress, band = false }) {
           ) : null}
         </View>
       )}
-      <WeeksHistoryBars t={t} history={counters.c_weeks_history} band={band} />
+      <WeeksHistoryBars t={t} history={counters.c_weeks_history} band={band} gutter={gutter} />
     </Pressable>
   );
 }
@@ -172,12 +175,12 @@ const styles = StyleSheet.create({
   // The band form: a label and its figure on one row, a hairline above.
   figureRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingVertical: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   figureLabel: { flex: 1 },
   value: { color: colors.textPrimary },
-  label: { ...type.caption, color: colors.textMuted, textAlign: 'center' },
+  label: { textAlign: 'center' },
   // The bars are a footer band of the whole strip, not of one cell: a
   // hairline above, its own caption, then eight equal columns edge to edge.
   footer: {
@@ -188,14 +191,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.xs,
   },
-  footerLabel: { ...type.caption, color: colors.textMuted },
   barsRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.xs,
     height: BAR_MAX_HEIGHT,
   },
-  footerBand: { paddingHorizontal: spacing.lg },
   barsRowBand: { height: BAND_BAR_MAX_HEIGHT },
   barCol: { flex: 1, justifyContent: 'flex-end' },
   bar: { alignSelf: 'stretch', borderRadius: radius.hair },

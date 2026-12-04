@@ -227,7 +227,7 @@ describe('L13: terminology census', () => {
   test('the replacements', () => {
     expect(read('screens/CommunityPostScreen.js')).toContain('title="Post"');
     expect(read('screens/CommunityGroupCreateScreen.js')).toContain('label="About this group (optional)"');
-    expect(read('screens/CommunityGymAddScreen.js')).toContain('label="Gym company (optional)"');
+    expect(read('screens/CommunityGymAddScreen.js')).toContain('label="Gym company"'); // LOC-871 F-439: "Optional" is said once, by the section
     expect(read('screens/CommunityModerationScreen.js')).toContain("post: 'Post',");
   });
 });
