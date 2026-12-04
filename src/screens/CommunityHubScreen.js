@@ -3,14 +3,18 @@
  * visual law `docs/audit/community-level-up-2026-10-08/13-VISUAL-LAW.md`,
  * look D3).
  *
- * Rebuilt render, unchanged logic. A header (title "Community", three 48 dp
- * glyphs: search, activity, messages), a 48 dp segment bar (Feed | People |
- * Groups | You, the choice kept per device), then one of four segments, each
- * a stack of full-bleed `surface` bands separated by the logger's `BAND`
- * strip of page colour. The rows inside a band carry the gutter.
+ * LOC-871 (LOC-855 piece 14, F-341, F-344, F-353): on the approved layout. The
+ * stack header (a back control, the title "Community" printed once), the
+ * Feed | People | Groups | You underline switch (the choice kept per device),
+ * then one of four segments, each flat sections and hairline rows on the kit
+ * page (the page supplies the side padding). Messages and Notifications are
+ * two hairline rows under the segment content. The three account notices are
+ * attention lines in one place at the top; a reader without a profile has ONE
+ * join door (the hero), the privacy receipt after it, and the second door (the
+ * "Join to like and comment" row) only after "Browse first".
  *
- * - Feed: scope chips (Following, My gym, My groups, Everyone) and a sort
- *   control, the compose well, then `PostRow`s. A scope the server cannot
+ * - Feed: the one "what you see" row (scope and sort: Following, My gym, My
+ *   groups, Everyone), the compose well, then `PostRow`s. A scope the server cannot
  *   serve yet (migration 190 unapplied, `fallback === 'scope'`) is left out of
  *   the sheet until it can.
  * - People: Find people, then the gym, discipline and area rows from
@@ -40,22 +44,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, RefreshControl, ActivityIndicator, Pressable, AppState, ScrollView, Share,
+  View, StyleSheet, RefreshControl, ActivityIndicator, AppState, ScrollView, Share,
 } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import Button from '../components/Button';
-import SegmentedControl from '../components/SegmentedControl';
+import Button, { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
+import Card from '../components/Card';
+import Type from '../components/Type';
+import { AttentionLine } from '../components/States';
+import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import HubSegments from '../components/community/HubSegments';
 import HubInboxRows, { HubSearchRow } from '../components/community/HubInboxRows';
-import ScreenHeader from '../components/ScreenHeader';
-import Band, { BandGap } from '../components/community/Band';
+import Band, { BandGap, BandLine } from '../components/community/Band';
 import EmptyState from '../components/EmptyState';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
@@ -73,12 +78,9 @@ import MenuSheet from '../components/community/MenuSheet';
 import JoinToInteractRow from '../components/community/JoinToInteractRow';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
-import { designRole } from '../styles/designRole';
 import useCommunityMe from '../hooks/useCommunityMe';
-import {
-  colors, spacing, circle, radius, iconSize,
-} from '../styles/theme';
-import { touchTarget } from '../styles/layout';
+import { spacing } from '../styles/theme';
+import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   loadHub, hasProfile, hasUnseen, hasUnreadMessages, reactToPost,
   loadHubSummary, metricLabel, loadConsistency, consistencyGateState,
@@ -119,11 +121,6 @@ const SCOPES = Object.freeze([
 ]);
 const SORT_LABELS = Object.freeze({ newest: 'Newest', respected: 'Most respected' });
 
-// The Coach tab's header glyph (YouScreen `settingsGear`): 34 dp box, 20 dp glyph.
-const HEADER_GLYPH_BOX = 34;
-const HEADER_GLYPH = 20;
-const WELL_HEIGHT = 44;
-
 // The HOST row's read (26-EARLY-DAYS-SPEC.md 1.2) happens once per app
 // session per reader once its answer is "no row": the reader is the host,
 // already follows, or has a block or mute (review note 15). A follow made
@@ -134,16 +131,11 @@ export function _resetHostCacheForTests() { _hostHiddenForUid = null; }
 
 /**
  * "3 trained today · 8 members": the one line every People and Groups row
- * composes from the Hub summary's two counts. The redesign never shows a zero
- * (review item 34: "0 trained today · 1 member" advertises inactivity), so
- * there a zero drops out of the line (`countLine`).
+ * composes from the Hub summary's two counts. A zero never shows (review item
+ * 34: "0 trained today · 1 member" advertises inactivity), so it drops out of
+ * the line (`countLine`).
  */
-function trainedTodayLine(memberCount, trainedTodayCount, redesign = false) {
-  if (redesign) return countLine(memberCount, trainedTodayCount);
-  const n = Number(memberCount) || 0;
-  const td = Number(trainedTodayCount) || 0;
-  return `${td} trained today · ${n} ${n === 1 ? 'member' : 'members'}`;
-}
+const trainedTodayLine = countLine;
 
 /** Row order for the People cohorts: gym, then each discipline, then area.
  * Style is never a Hub row (Find people is where it lives) and the age group
@@ -174,52 +166,8 @@ export function normalisePostRow(row) {
   };
 }
 
-/** An input-shaped entry: the search and compose wells (visual law V9). */
-function Well({
-  icon, text, onPress, accessibilityLabel,
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={{
-        top: 2, bottom: 2, left: 0, right: 0,
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || text}
-      style={[styles.well, { backgroundColor: t.colors.background, borderColor: t.colors.borderSubtle }]}
-    >
-      {icon ? <Ionicons name={icon} size={iconSize.md} color={t.colors.textMuted} /> : null}
-      <Text style={[t.type.body, styles.wellText, { color: t.colors.textMuted }]} numberOfLines={1}>{text}</Text>
-    </Pressable>
-  );
-}
-
-/** A header glyph in the Coach tab's shape (YouScreen `settingsGear`): a
- * 34 dp `surface2` square at `radius.md`, a 20 dp `textPrimary` glyph. */
-function HeaderGlyph({
-  icon, label, onPress, children,
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={10}
-      style={[styles.glyph, { backgroundColor: t.colors.surface2 }]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={HEADER_GLYPH} color={t.colors.textPrimary} />
-      {children}
-    </Pressable>
-  );
-}
-
 export default function CommunityHubScreen({ navigation, route }) {
   const t = useTheme();
-  // LOC-742 Step 9: the redesigned Hub, behind the one redesign flag (theme.js
-  // `redesign`). With the flag off every branch below is the old Hub, untouched.
-  const redesign = !!t.redesign;
   const { me, loading: meLoading, refresh: refreshMe } = useCommunityMe();
   const joined = hasProfile(me);
   // The Community rules moved on since this person accepted them (founder
@@ -390,14 +338,14 @@ export default function CommunityHubScreen({ navigation, route }) {
     loadInvites();
   }, [joined, segment, loadInvites]);
 
-  // Redesign only (S14): the Groups segment carries a dot when a group chat has
+  // S14: the Groups segment carries a dot when a group chat has
   // unread messages, so the read happens whichever segment is showing, once on
   // entry and again each time the Hub regains focus (so the dot clears after a
   // chat is read). Switching to People or You does not repeat it; opening Groups
   // still reads, as before.
   useFocusEffect(useCallback(() => {
-    if (redesign && joined) loadInvites();
-  }, [redesign, joined, loadInvites]));
+    if (joined) loadInvites();
+  }, [joined, loadInvites]));
 
   // The HOST row's card (spec 1.2): one read per Hub mount once joined,
   // best effort, hidden on any failure. `hostRowVisible` owns the rules.
@@ -801,27 +749,35 @@ export default function CommunityHubScreen({ navigation, route }) {
   }
 
   const unseenCount = Number(me?.unseen_messages ?? 0);
-  // S14 (redesign): what is new, shown on the Messages and Notifications rows
+  // S14: what is new, shown on the Messages and Notifications rows
   // and as a dot on the Groups segment. Nothing at zero.
   const marks = inboxMarks({
     messagesUnread: hasUnreadMessages(me) ? unseenCount : 0,
     activityNew: hasUnseen(me),
     groupsUnread: Object.keys(unreadById).length,
   });
+  // ─── Header: the stack header and the segment switch ─────────────────
 
-  // ─── Header and segment bar ─────────────────────────────────────────
+  // Back goes back when the navigator can (the Today row, the Coach row, a
+  // notification or a link all land here from somewhere), and otherwise to the
+  // Today tab, so the control never leaves a person on a screen they cannot
+  // leave. No navigation structure changes: `HomeTab` is the existing Today tab.
+  const goBack = useCallback(() => {
+    if (navigation?.canGoBack?.()) navigation.goBack();
+    else navigateCrossTab(navigation, 'HomeTab');
+  }, [navigation]);
+
+  const side = usePageSide();
 
   // LOC-742 Step 9 (review item 32): no header glyphs. Messages and
-  // Notifications are two labelled rows at the top of every segment (below),
+  // Notifications are two labelled rows under the segment content (below),
   // and search is the field on Find people. The segment switch is the
   // approved underline switch, with an ink dot on Groups when a group chat has
-  // unread messages.
-  const redesignChrome = (
+  // unread messages. One switch, one title (F-344).
+  const header = (
     <AnimatedEntrance>
-      <View style={styles.header}>
-        <ScreenHeader title="Community" />
-      </View>
-      <View style={styles.segmentBar}>
+      <BackHeader title="Community" onBack={goBack} />
+      <View style={[styles.segmentBar, { paddingHorizontal: side }]}>
         <HubSegments
           options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: s.key === 'groups' && marks.groups }))}
           value={segment}
@@ -832,224 +788,109 @@ export default function CommunityHubScreen({ navigation, route }) {
     </AnimatedEntrance>
   );
 
-  // The two inbox rows, for a member, under the segment switch on every
-  // segment. At the top and not the foot of the page, because the Feed is a
-  // paged list whose foot is never reached.
-  // A reader without a profile has no inbox, but the header glyph that opened
-  // Search is gone in the redesign, so they get one labelled Search row in its
-  // place (a member reaches Search from the field on Find people).
-  const inboxRows = redesign && joined ? (
-    <View style={{ paddingHorizontal: t.screenPadding }}>
-      <HubInboxRows
-        marks={marks}
-        onMessages={() => navigation.navigate('CommunityConversations')}
-        onNotifications={() => navigation.navigate('CommunityActivity')}
-      />
-    </View>
-  ) : (redesign && !meLoading ? (
-    <View style={{ paddingHorizontal: t.screenPadding }}>
-      <HubSearchRow onPress={() => navigation.navigate('CommunitySearch')} />
-    </View>
-  ) : null);
-
-  const chrome = redesign ? redesignChrome : (
-    <AnimatedEntrance>
-      {/* Founder verdict 2026-10-08 ("one app all together"): the house
-          ScreenHeader every tab root uses (h1 title), its right slot the
-          Coach tab's glyph shape, three of them. */}
-      <View style={styles.header}>
-        <ScreenHeader
-          title="Community"
-          right={(
-            <View style={styles.glyphs}>
-              <HeaderGlyph
-                icon="search-outline"
-                label="Search Community"
-                onPress={() => navigation.navigate('CommunitySearch')}
-              />
-              {joined ? (
-                <HeaderGlyph
-                  icon="notifications-outline"
-                  label={hasUnseen(me) ? 'Activity, new activity' : 'Activity'}
-                  onPress={() => navigation.navigate('CommunityActivity')}
-                >
-                  {hasUnseen(me) ? (
-                    <View style={[styles.dot, { backgroundColor: t.colors.primary, borderColor: t.colors.background }]} />
-                  ) : null}
-                </HeaderGlyph>
-              ) : null}
-              {joined ? (
-                <HeaderGlyph
-                  icon="chatbubbles-outline"
-                  label={hasUnreadMessages(me) ? `Messages, ${unseenCount} unread` : 'Messages'}
-                  onPress={() => navigation.navigate('CommunityConversations')}
-                >
-                  {hasUnreadMessages(me) ? (
-                    <View style={[styles.badge, { backgroundColor: t.colors.primary, borderColor: t.colors.background }]}>
-                      <Text style={[t.type.captionStrong, { color: t.colors.onPrimary }]}>
-                        {unseenCount > 9 ? '9+' : String(unseenCount)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </HeaderGlyph>
-              ) : null}
-            </View>
-          )}
-        />
-      </View>
-      {/* Founder device verdict 2026-10-08 ("boxes touching each other,
-          navigation not fitting"): the four outlined pills are replaced by
-          the house SegmentedControl (the track the onboarding wizard, Body
-          metrics and the logger use), inside the page gutter, with a
-          spacing.md foot so the first band never touches it (V9, amended). */}
-      <View style={styles.segmentBar}>
-        <SegmentedControl
-          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key }))}
-          value={segment}
-          onChange={chooseSegment}
-          accessibilityLabel="Community sections"
-        />
-      </View>
-    </AnimatedEntrance>
-  );
+  // The two inbox rows, for a member, as the approved screen has them: under
+  // the segment content. A reader without a profile has no inbox, but the old
+  // header glyph that opened Search is gone, so they get one labelled Search
+  // row in its place (a member reaches Search from the field on Find people).
+  const inboxRows = joined ? (
+    <HubInboxRows
+      marks={marks}
+      onMessages={() => navigation.navigate('CommunityConversations')}
+      onNotifications={() => navigation.navigate('CommunityActivity')}
+    />
+  ) : (!meLoading ? <HubSearchRow onPress={() => navigation.navigate('CommunitySearch')} /> : null);
 
   // ─── Notices, hero and the pieces shared by segments ────────────────
 
-  const notices = (
-    <>
-      {isModeratedStatus(status?.status) ? (
-        <>
-          <Band style={styles.notice}>
-            <Text style={[t.type.bodySm, { color: t.colors.textPrimary }]}>
-              {status.status === 'suspended'
-                ? 'Your Community access is suspended.'
-                : 'Some of your Community access is restricted.'}
-              {status.reason_class && REPORT_REASONS[status.reason_class]
-                ? ` Reason: ${REPORT_REASONS[status.reason_class]}.`
-                : ''}
-            </Text>
-            <Pressable
-              onPress={() => navigation.navigate('CommunityRules')}
-              style={styles.noticeLink}
-              accessibilityRole="button"
-              accessibilityLabel="Read Community rules"
-            >
-              <Text style={[t.type.captionStrong, { color: t.colors.textPrimary }]}>Community rules</Text>
-            </Pressable>
-          </Band>
-          <BandGap />
-        </>
+  // F-341: the three account notices are attention lines (the kit's hairline
+  // row, one action at the right), shown in ONE place at the top of the
+  // content, never stacked cards. "Dismiss" is a text action, never a second
+  // filled button.
+  const moderated = isModeratedStatus(status?.status);
+  // `consistencyGated` is a second check beside the read in
+  // `refreshJoinReceipt` (it fails closed until the gate has cleared).
+  const notices = (moderated || rulesBehind || (joinReceipt && !consistencyGated)) ? (
+    <View style={styles.notices}>
+      {moderated ? (
+        <AttentionLine actionLabel="Community rules" onAction={() => navigation.navigate('CommunityRules')}>
+          {`${status.status === 'suspended'
+            ? 'Your Community access is suspended.'
+            : 'Some of your Community access is restricted.'}${status.reason_class && REPORT_REASONS[status.reason_class]
+            ? ` Reason: ${REPORT_REASONS[status.reason_class]}.`
+            : ''}`}
+        </AttentionLine>
       ) : null}
 
       {/* The same account notice as a restriction above: a status line
           about this person's own Community standing. */}
       {rulesBehind ? (
-        <>
-          <Band style={styles.notice}>
-            <Text style={[t.type.bodySm, { color: t.colors.textPrimary }]}>
-              The Community rules have changed. Your training at your gym stops updating until you read and accept them.
-            </Text>
-            <Pressable
-              onPress={() => navigation.navigate('CommunityRules', { mustAccept: true })}
-              style={styles.noticeLink}
-              accessibilityRole="button"
-              accessibilityLabel="Read and accept the updated Community rules"
-            >
-              <Text style={[t.type.captionStrong, { color: t.colors.textPrimary }]}>Read the rules</Text>
-            </Pressable>
-          </Band>
-          <BandGap />
-        </>
+        <AttentionLine actionLabel="Read the rules" onAction={() => navigation.navigate('CommunityRules', { mustAccept: true })}>
+          The Community rules have changed. Your training at your gym stops updating until you read and accept them.
+        </AttentionLine>
       ) : null}
 
-      {/* D228 item 1 (option C): the one-time receipt. `consistencyGated` is
-          a second check beside the read in `refreshJoinReceipt` (it fails
-          closed until the gate has cleared). */}
+      {/* D228 item 1 (option C): the one-time receipt. */}
       {joinReceipt && !consistencyGated ? (
-        <>
-          <Band style={styles.notice}>
-            <Text style={[t.type.bodyStrong, { color: t.colors.textPrimary }]}>
-              Your sessions post to Community
-            </Text>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {joinReceipt.sentence}
-            </Text>
-            <View style={styles.noticeActions}>
-              <Button
-                variant="primary"
-                size="sm"
-                fullWidth={false}
-                title="Change who sees this"
-                onPress={() => { settleJoinReceipt(); navigation.navigate('CommunityPrivacy'); }}
-                accessibilityLabel="Change who sees your sessions"
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                title="Dismiss"
-                onPress={settleJoinReceipt}
-                accessibilityLabel="Dismiss this notice about your sessions"
-              />
-            </View>
-          </Band>
-          <BandGap />
-        </>
-      ) : null}
-    </>
-  );
-
-  // Not joined: the hero band, or after "Browse first" one quiet line with
-  // the way in (the loop between the two is gone, L14).
-  const hero = !joined ? (
-    browsing ? (
-      <>
-        <Band style={styles.browsingRow}>
-          <Text style={[styles.browsingLine, t.type.caption, { color: t.colors.textMuted }]}>Not joined yet</Text>
-          <Button
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            title="Join Community"
-            onPress={() => navigation.navigate('CommunityJoin')}
-            accessibilityLabel="Join Community"
-          />
-        </Band>
-        <BandGap />
-      </>
-    ) : (
-      <>
-        <Band style={styles.hero}>
-          <Text style={[t.type.h3, { color: t.colors.textPrimary }]}>See what people are training</Text>
-          <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-            See who is training around you, keep up with friends, give respect.
-          </Text>
-          <View style={styles.noticeActions}>
-            <Button
-              variant="primary"
-              size="sm"
-              fullWidth={false}
-              icon="person-add-outline"
-              title="Join Community"
-              onPress={() => navigation.navigate('CommunityJoin')}
-              accessibilityLabel="Join Community"
-            />
+        <View>
+          <AttentionLine
+            actionLabel="Change who sees this"
+            onAction={() => { settleJoinReceipt(); navigation.navigate('CommunityPrivacy'); }}
+          >
+            {`Your sessions post to Community. ${joinReceipt.sentence}`}
+          </AttentionLine>
+          <View style={styles.dismiss}>
             <Button
               variant="tertiary"
               size="sm"
               fullWidth={false}
-              title="Browse first"
+              title="Dismiss"
+              onPress={settleJoinReceipt}
+              accessibilityLabel="Dismiss this notice about your sessions"
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+
+  // Not joined: the hero is the ONE join door, with the privacy receipt after
+  // it as the approved panel (F-341). After "Browse first" it is one quiet
+  // line with the way in (the loop between the two is gone, L14).
+  const hero = !joined ? (
+    browsing ? (
+      <View style={styles.browsingRow}>
+        <Type role="detail" tone="muted" style={styles.browsingLine}>Not joined yet</Type>
+        <TextAction
+          label="Join Community"
+          onPress={() => navigation.navigate('CommunityJoin')}
+          accessibilityLabel="Join Community"
+        />
+      </View>
+    ) : (
+      <View>
+        <Card padding="md" style={styles.hero}>
+          <Type role="section" accessibilityRole="header">See what people are training</Type>
+          <Type role="sub" tone="muted">
+            See who is training around you, keep up with friends, give respect.
+          </Type>
+          <View style={styles.heroActions}>
+            <PrimaryButton
+              icon="person-add-outline"
+              label="Join Community"
+              onPress={() => navigation.navigate('CommunityJoin')}
+              accessibilityLabel="Join Community"
+            />
+            <TextAction
+              label="Browse first"
               onPress={() => setBrowsing(true)}
               accessibilityLabel="Browse Community first"
             />
           </View>
-        </Band>
+        </Card>
         <BandGap />
-        <View style={styles.receipt}>
-          <PrivacyReceipt />
-        </View>
+        <PrivacyReceipt />
         <BandGap />
-      </>
+      </View>
     )
   ) : null;
 
@@ -1062,10 +903,10 @@ export default function CommunityHubScreen({ navigation, route }) {
     <>
       <Band>
         <SectionHeader title="Challenge" />
-        {challengeRows.map((c) => (
+        {challengeRows.map((c, i) => (
           <EntryRow
             key={c.id}
-            icon="trophy-outline"
+            first={i === 0}
             title={c.title}
             subtitle={`${scoreLine(c)} · ${daysLeftLine(c)}`}
             onPress={() => navigation.navigate('Challenge', { id: c.id })}
@@ -1073,7 +914,7 @@ export default function CommunityHubScreen({ navigation, route }) {
         ))}
         {gymInvite && !challengeRows.some((c) => c.code === gymInvite.code) ? (
           <EntryRow
-            icon="trophy-outline"
+            first={challengeRows.length === 0}
             title="Challenge at your gym"
             subtitle={gymInvite.title}
             onPress={() => navigation.navigate('ChallengeJoin', { code: gymInvite.code, source: 'gym_invite' })}
@@ -1089,21 +930,25 @@ export default function CommunityHubScreen({ navigation, route }) {
   const sortLabel = SORT_LABELS[sort] ?? SORT_LABELS.newest;
   const scopeLabel = (SCOPES.find((x) => x.key === scope) ?? SCOPES[0]).label;
 
+  // A member with posts on screen has the inbox rows above them: the feed is a
+  // paged list whose foot is never reached. With nothing posted (the approved
+  // empty feed) they sit under the empty line, as the approved render has them.
+  const inboxAtTop = posts.length > 0;
+
   const feedHeader = (
     <View>
       {notices}
-      {inboxRows}
       {hero}
       {challengeBand}
       {gymFallbackNote && scope === 'everyone' ? (
-        <Text style={[styles.offline, t.type.caption, { color: t.colors.textMuted }]}>
+        <Type role="detail" tone="muted" style={styles.note}>
           Nobody at your gym has posted yet. Showing everyone.
-        </Text>
+        </Type>
       ) : null}
       {offline ? (
-        <Text style={[styles.offline, t.type.caption, { color: t.colors.textMuted }]}>
+        <Type role="detail" tone="muted" style={styles.note}>
           Showing what you last saw. You are offline.
-        </Text>
+        </Type>
       ) : null}
       {/* D221 3a: who is training now. Hidden when the server withheld it
           (null) and, as a second check, while the consistency gate (calm
@@ -1112,29 +957,33 @@ export default function CommunityHubScreen({ navigation, route }) {
         <PresenceBand trainingNow={summary?.trainingNow ?? null} trainedToday={summary?.trainingNow?.trainedToday ?? null} gated={consistencyGated} gapAfter />
       ) : null}
       {/* Founder verdict 2026-10-09 ("no pills, like the rest of the app"):
-          what the feed shows is ONE house row, as every setting on Coach is,
-          opening the house MenuSheet with the four scopes and the two sorts.
-          No chip row, no sort pill. */}
-      <Band style={styles.postCard}>
-        {joined ? (
-          <>
+          what the feed shows is ONE hairline row opening the house MenuSheet
+          with the four scopes and the two sorts, then the one grey well that
+          opens the "Share something" sheet. */}
+      {joined ? (
+        <Band>
+          <EntryRow
+            first
+            icon="settings"
+            title={scopeLabel}
+            subtitle={`${sortLabel} first`}
+            onPress={() => setSortOpen(true)}
+            accessibilityLabel={`Showing ${scopeLabel}, ${sortLabel.toLowerCase()} first. Change what you see`}
+          />
+          <Card padding="none" style={styles.well}>
             <EntryRow
-              icon="options-outline"
-              title={scopeLabel}
-              subtitle={`${sortLabel} first`}
-              onPress={() => setSortOpen(true)}
-              accessibilityLabel={`Showing ${scopeLabel}, ${sortLabel.toLowerCase()} first. Change what you see`}
-            />
-            <Well
-              text="Share something from your training"
+              first
+              title="Share something from your training"
               onPress={() => setComposeOpen(true)}
               accessibilityLabel="Share something from your training"
             />
-          </>
-        ) : (
-          <JoinToInteractRow onPress={() => navigation.navigate('CommunityJoin')} />
-        )}
-      </Band>
+          </Card>
+        </Band>
+      ) : browsing ? (
+        // F-341: the second door, only once the hero has been put away.
+        <Band><JoinToInteractRow onPress={() => navigation.navigate('CommunityJoin')} /></Band>
+      ) : null}
+      {inboxAtTop ? inboxRows : null}
     </View>
   );
 
@@ -1174,35 +1023,40 @@ export default function CommunityHubScreen({ navigation, route }) {
       <SkeletonPostRow />
       <SkeletonPostRow />
       <SkeletonPostRow />
+      {inboxRows}
     </View>
   ) : failed ? (
     // A read that did not answer is never reported as an empty community.
-    <EmptyState
-      icon="cloud-offline-outline"
-      title={hub.error === 'offline' ? 'You are offline' : 'Could not load Community'}
-      text={hub.error === 'offline'
-        ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
-      secondaryLabel="Try again"
-      onSecondary={() => load()}
-      secondaryAccessibilityLabel="Try loading Community again"
-    />
+    <View>
+      <EmptyState
+        icon="cloud-offline-outline"
+        title={hub.error === 'offline' ? 'You are offline' : 'Could not load Community'}
+        text={hub.error === 'offline'
+          ? 'Community needs a connection. Your training is unaffected.'
+          : 'Try that again in a moment.'}
+        secondaryLabel="Try again"
+        onSecondary={() => load()}
+        secondaryAccessibilityLabel="Try loading Community again"
+      />
+      {inboxRows}
+    </View>
   ) : (
-    <Band style={styles.sectionEmpty}>
-      <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>{scopeEmpty.line}</Text>
-      {scopeEmpty.label ? (
-        // Review item 33: the old text-only action is an outlined button in
-        // the redesign, a control a person can see is a control.
-        <Button
-          variant={redesign ? 'secondary' : 'tertiary'}
-          size={redesign ? 'md' : 'sm'}
-          fullWidth={false}
-          title={scopeEmpty.label}
-          onPress={scopeEmpty.onPress}
-          accessibilityLabel={scopeEmpty.label}
-        />
-      ) : null}
-    </Band>
+    <View>
+      <View style={styles.scopeEmpty}>
+        <Type role="sub" tone="muted">{scopeEmpty.line}</Type>
+        {scopeEmpty.label ? (
+          // F-353: the one outlined secondary, a control a person can see is a
+          // control; the screen's one filled button is never beside it.
+          <SecondaryButton
+            fullWidth={false}
+            label={scopeEmpty.label}
+            onPress={scopeEmpty.onPress}
+            accessibilityLabel={scopeEmpty.label}
+          />
+        ) : null}
+      </View>
+      {inboxRows}
+    </View>
   );
 
   const feed = (
@@ -1210,26 +1064,21 @@ export default function CommunityHubScreen({ navigation, route }) {
       data={posts}
       keyExtractor={(item) => item.post.id}
       renderItem={({ item }) => (
-        // One app: a post is a Card as a saved workout is on Train
-        // (PlansScreen: one Card per item, spacing.md between).
-        <Band style={styles.postCard}>
-          <PostRow
-            last
-            item={item}
+        <PostRow
+          item={item}
           onPress={() => navigation.navigate('CommunityPost', { id: item.post.id })}
           onRespect={joined ? (next) => reactToPost(item.post.id, next, item.author?.user_id) : undefined}
           onRespectBlocked={joined ? undefined : () => navigation.navigate('CommunityJoin')}
           onRespected={(next) => applyRespect(item.post.id, next)}
           onOpenPerson={(author) => openProfile(author)}
-          />
-        </Band>
+        />
       )}
       ListHeaderComponent={feedHeader}
       ListEmptyComponent={feedEmpty}
       ListFooterComponent={paging ? (
         <ActivityIndicator color={t.colors.primary} style={styles.footer} />
       ) : null}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={listContent(side)}
       onEndReachedThreshold={0.4}
       onEndReached={onEndReached}
       refreshControl={(
@@ -1248,9 +1097,8 @@ export default function CommunityHubScreen({ navigation, route }) {
   const cohortRow = (c) => (
     <CohortRow
       key={`${c.kind}:${c.key}`}
-      inBand
       title={c.label}
-      line={trainedTodayLine(c.member_count, c.trained_today_count, redesign)}
+      line={trainedTodayLine(c.member_count, c.trained_today_count)}
       people={Array.isArray(c.sample) ? c.sample : []}
       onPress={() => navigation.navigate('CommunityDimension', {
         kind: c.kind, key: c.key, label: c.label,
@@ -1265,8 +1113,8 @@ export default function CommunityHubScreen({ navigation, route }) {
           bell, CommunityActivity, which also carries their dot). */}
       <Band>
         <EntryRow
-          big
-          icon="people-outline"
+          first
+          icon="community"
           title="Find people"
           subtitle="People who train like you, at your gym, near you or in your discipline"
           onPress={() => navigation.navigate('CommunityFindPeople')}
@@ -1276,12 +1124,13 @@ export default function CommunityHubScreen({ navigation, route }) {
       <Band>
         <SectionHeader title="Your gym" />
         {summaryLoading ? (
-          <View style={styles.skeletonRow}><SkeletonPersonRow /></View>
+          <SkeletonPersonRow />
         ) : gymCohort ? (
           cohortRow(gymCohort)
         ) : !me?.profile?.gym_label ? (
           <EntryRow
-            icon="location-outline"
+            first
+            icon="calendar"
             title="Set your gym"
             subtitle="See who trains there"
             onPress={() => navigation.navigate('CommunityEditProfile')}
@@ -1294,7 +1143,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           <Band>
             <SectionHeader title="Disciplines" />
             {summaryLoading ? (
-              <View style={styles.skeletonRow}><SkeletonPersonRow /></View>
+              <SkeletonPersonRow />
             ) : disciplineCohorts.map(cohortRow)}
           </Band>
         </>
@@ -1313,46 +1162,39 @@ export default function CommunityHubScreen({ navigation, route }) {
 
   // ─── Groups ─────────────────────────────────────────────────────────
 
-  // Review item 32 (redesign): a member with no group sees the approved empty
-  // state, "Train with others", its one line of purpose and a dark New group
-  // button, in place of a "My groups" band holding a single line. A minor has
-  // no New group (groups are not offered to them) and keeps the old rule.
-  const groupsEmptyRedesign = redesign && !summaryLoading && groups.length === 0 && !isMinor;
-  const trainRole = designRole('section', t.colors.textPrimary);
-  const trainLine = designRole('sub', t.colors.textMuted);
+  // Review item 32: a member with no group sees the approved empty state,
+  // "Train with others", its one line of purpose and the one New group button
+  // (the screen's one filled button), in place of a "My groups" section holding
+  // a single line. A minor has no New group (groups are not offered to them) and
+  // keeps the old rule.
+  const groupsEmpty = !summaryLoading && groups.length === 0 && !isMinor;
 
   const groupsSegment = joined ? (
     <>
-      {groupsEmptyRedesign ? (
+      {groupsEmpty ? (
         <View style={styles.trainWith}>
-          <Text accessibilityRole="header" maxFontSizeMultiplier={trainRole.maxFontSizeMultiplier} style={trainRole.style}>
-            Train with others
-          </Text>
-          <Text maxFontSizeMultiplier={trainLine.maxFontSizeMultiplier} style={[trainLine.style, styles.trainLine]}>
-            {GROUP_PURPOSE_LINE}
-          </Text>
-          <Button
+          <Type role="section" accessibilityRole="header">Train with others</Type>
+          <Type role="sub" tone="muted">{GROUP_PURPOSE_LINE}</Type>
+          <PrimaryButton
             icon="add"
-            title="New group"
-            fullWidth={false}
+            label="New group"
             onPress={() => navigation.navigate('CommunityGroupCreate')}
             accessibilityLabel="New group"
           />
         </View>
       ) : null}
-      {!(groups.length === 0 && isMinor) && !groupsEmptyRedesign ? (
+      {!(groups.length === 0 && isMinor) && !groupsEmpty ? (
         <>
           <Band>
             <SectionHeader title="My groups" />
             {summaryLoading ? (
-              <View style={styles.skeletonRow}><SkeletonPersonRow /></View>
+              <SkeletonPersonRow />
             ) : groups.length ? (
               groups.map((g) => (
                 <GroupRow
                   key={g.id}
-                  inBand
                   group={g}
-                  line={trainedTodayLine(g.member_count, g.trained_today_count, redesign)}
+                  line={trainedTodayLine(g.member_count, g.trained_today_count)}
                   siblings={groups.map((x) => x.name)}
                   people={Array.isArray(g.sample) ? g.sample : []}
                   unread={unreadById[g.id] ?? 0}
@@ -1363,9 +1205,7 @@ export default function CommunityHubScreen({ navigation, route }) {
                 />
               ))
             ) : (
-              <Text style={[styles.sectionLine, t.type.bodySm, { color: t.colors.textMuted }]}>
-                {GROUP_PURPOSE_LINE}
-              </Text>
+              <BandLine text={GROUP_PURPOSE_LINE} />
             )}
           </Band>
           <BandGap />
@@ -1375,10 +1215,10 @@ export default function CommunityHubScreen({ navigation, route }) {
         <>
           <Band>
             <SectionHeader title="Invites" />
-            {visibleInvites.map((g) => (
+            {visibleInvites.map((g, i) => (
               <EntryRow
                 key={g.id}
-                icon="mail-outline"
+                first={i === 0}
                 title={g.name || 'Group'}
                 subtitle="Invited you to join"
                 onPress={() => navigation.navigate('CommunityGroup', { id: g.id })}
@@ -1412,16 +1252,18 @@ export default function CommunityHubScreen({ navigation, route }) {
         </>
       ) : null}
       <Band>
-        {!isMinor && !groupsEmptyRedesign ? (
+        {!isMinor && !groupsEmpty ? (
           <EntryRow
-            icon="add-circle-outline"
+            first
+            icon="plus"
             title="New group"
             subtitle="Train together and see each other's weeks"
             onPress={() => navigation.navigate('CommunityGroupCreate')}
           />
         ) : null}
         <EntryRow
-          icon="search-outline"
+          first={isMinor || groupsEmpty}
+          icon="search"
           title="Browse open groups"
           subtitle="Find a group to join"
           onPress={() => navigation.navigate('CommunitySearch', { mode: 'groups' })}
@@ -1436,7 +1278,6 @@ export default function CommunityHubScreen({ navigation, route }) {
     <>
       <Band>
         <PersonRow
-          inBand
           person={myProfilePerson}
           title="My profile"
           subtitle={me?.profile?.handle ? `@${me.profile.handle}` : undefined}
@@ -1445,6 +1286,8 @@ export default function CommunityHubScreen({ navigation, route }) {
           trainedToday={youTrainedToday}
           metricRole="title"
           onPress={() => navigation.navigate('CommunityProfile', { userId: uid })}
+          chevron
+          avatarSize={48}
         />
         {showWeek ? (
           <ProgressStrip
@@ -1460,7 +1303,6 @@ export default function CommunityHubScreen({ navigation, route }) {
           <Band>
             <SectionHeader title="Host" trailing={{ label: 'Not now', onPress: dismissHost }} />
             <PersonRow
-              inBand
               person={{ ...host, caption: hostCaption(host) }}
               onPress={() => navigation.navigate('CommunityProfile', { handle: host.handle })}
               trailing={(
@@ -1485,41 +1327,32 @@ export default function CommunityHubScreen({ navigation, route }) {
         // else in it, so an empty answer means the reader is the first here.
         // One honest line and one action.
         <>
-          <Band style={styles.sectionEmpty}>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {firstHereLine(me?.profile?.gym_label)}
-            </Text>
-            <Button
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              icon="person-add-outline"
-              title={inviteLabel({ gymLabel: me?.profile?.gym_label })}
-              onPress={inviteFriend}
-              accessibilityLabel="Invite someone to Volyume"
-            />
-          </Band>
+          <BandLine
+            text={firstHereLine(me?.profile?.gym_label)}
+            action={{
+              label: inviteLabel({ gymLabel: me?.profile?.gym_label }),
+              onPress: inviteFriend,
+              accessibilityLabel: 'Invite someone to Volyume',
+            }}
+          />
           <BandGap />
         </>
       ) : null}
       <Band>
         <EntryRow
-          icon="people-outline"
+          first
           title="Followers and connections"
           onPress={() => navigation.navigate('CommunityFollowers')}
         />
         <EntryRow
-          icon="shield-checkmark-outline"
           title="Privacy and sharing"
           onPress={() => navigation.navigate('CommunityPrivacy')}
         />
         <EntryRow
-          icon="barbell-outline"
           title="Training profile"
           onPress={() => navigation.navigate('CommunityTrainingProfile')}
         />
         <EntryRow
-          icon="document-text-outline"
           title="Community rules"
           onPress={() => navigation.navigate('CommunityRules')}
         />
@@ -1529,7 +1362,7 @@ export default function CommunityHubScreen({ navigation, route }) {
 
   const scrollSegment = (content) => (
     <ScrollView
-      contentContainerStyle={styles.list}
+      contentContainerStyle={listContent(side)}
       refreshControl={(
         <RefreshControl
           refreshing={refreshing}
@@ -1540,9 +1373,9 @@ export default function CommunityHubScreen({ navigation, route }) {
       )}
     >
       {notices}
-      {inboxRows}
       {!joined ? hero : null}
       {content}
+      {inboxRows}
     </ScrollView>
   );
 
@@ -1555,8 +1388,7 @@ export default function CommunityHubScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      {chrome}
+    <CommunityListScreen header={header} testID="community-hub">
       {body}
       <MenuSheet
         visible={sortOpen}
@@ -1608,70 +1440,24 @@ export default function CommunityHubScreen({ navigation, route }) {
           },
         ]}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingBottom: spacing.xxl },
-  // Founder verdict 2026-10-09 ("no space between the heading and the nav,
-  // boxes still touching"): the rhythm is the Coach tab's, exactly
-  // (YouScreen `content`: padding spacing.lg, gap spacing.lg): the title
-  // sits spacing.lg below the safe area, spacing.lg between it and the
-  // track, spacing.lg between the track and the first card, spacing.lg
-  // between cards.
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  glyphs: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  glyph: {
-    width: HEADER_GLYPH_BOX, height: HEADER_GLYPH_BOX, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
-  },
-  postCard: { marginBottom: spacing.lg },
-  dot: {
-    position: 'absolute', top: 4, right: 4, width: 8, height: 8, borderRadius: circle(8), borderWidth: 1,
-  },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: circle(16),
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  trainWith: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg, alignItems: 'flex-start' },
-  trainLine: { marginTop: spacing.xs, marginBottom: spacing.lg },
-  segmentBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
-  notice: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
-  noticeLink: { minHeight: touchTarget.minimum, justifyContent: 'center' },
-  noticeActions: { flexDirection: 'row', gap: spacing.sm },
+  // The switch under the stack header; the page side comes from `usePageSide()`.
+  segmentBar: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  notices: { paddingBottom: spacing.lg },
+  dismiss: { alignItems: 'flex-start' },
   inviteActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  hero: { paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, gap: spacing.sm },
-  receipt: { paddingHorizontal: spacing.lg },
-  browsingRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs,
-  },
+  hero: { gap: spacing.sm },
+  heroActions: { gap: spacing.xs, paddingTop: spacing.sm },
+  browsingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
   browsingLine: { flex: 1 },
-  well: {
-    minHeight: WELL_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    marginVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  wellText: { flex: 1 },
-  skeletonRow: { paddingHorizontal: spacing.lg },
-  sectionEmpty: {
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, alignItems: 'flex-start', gap: spacing.xs,
-  },
-  sectionLine: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  offline: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  // The approved compose well: one borderless grey panel holding one hairline row.
+  well: { marginTop: spacing.md, paddingHorizontal: spacing.md },
+  scopeEmpty: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'flex-start', gap: spacing.md },
+  trainWith: { alignItems: 'stretch', gap: spacing.sm, paddingBottom: spacing.lg },
+  note: { paddingBottom: spacing.sm },
   footer: { paddingVertical: spacing.lg },
 });

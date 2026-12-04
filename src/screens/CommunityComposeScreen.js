@@ -16,12 +16,10 @@
 
 import { navigateCommunity } from '../navigation/navigateCommunity';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View, StyleSheet, ScrollView,
-} from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import BackHeader from '../components/BackHeader';
+import { View, StyleSheet, ScrollView } from 'react-native';
+import Type from '../components/Type';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
@@ -33,9 +31,8 @@ import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SkeletonFormBand from '../components/community/SkeletonFormBand';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
-import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
-import { spacing } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
 import { trackNow } from '../lib/telemetry/growth';
@@ -116,6 +113,19 @@ export function composeAudienceLine(visibility, groupCount = 0) {
   return 'Only people who follow you can see this.';
 }
 
+/**
+ * The ONE line under the audience chips (F-346). It is `composeAudienceLine`,
+ * except for the Followers audience of a person nobody follows yet, where the
+ * two things that were stacked (who can see it, and that today that is only
+ * the author) are one sentence. Pure.
+ */
+export function composeAudienceExplanation(visibility, groupCount = 0, followerCount = null) {
+  if (visibility === 'followers' && followerCount === 0) {
+    return 'Only people who follow you can see this, and nobody follows you yet, so only you will see it until someone does.';
+  }
+  return composeAudienceLine(visibility, groupCount);
+}
+
 export function composeErrorLine(code) {
   if (restrictionLine(code)) return restrictionLine(code);
   if (code === 'offline') return 'Volyume could not reach Community just now. Check your connection and try again.';
@@ -136,7 +146,7 @@ export async function payloadFor({ kind, workoutId, mesocycleId, pr, milestone }
 }
 
 export default function CommunityComposeScreen({ navigation, route }) {
-  const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const params = route?.params ?? {};
   const kind = params.kind ?? null;
@@ -324,19 +334,25 @@ export default function CommunityComposeScreen({ navigation, route }) {
   // from its payload alone, caption optional, exactly as before.
   const postDisabled = posting || (kind === 'note' && !caption.trim());
 
+  // What Post is waiting for, said under it while it is disabled (F-346, F-353).
+  // Only the note kind can be waiting on the person: every other kind posts from
+  // its payload alone.
+  const postReason = kind === 'note' && !caption.trim() ? 'Write your note to continue' : undefined;
+
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={noteMode ? 'Add a note' : 'Post to Community'} />
-      {loading ? (
-        // D221 V10: the screen's true shape while it reads the session or
-        // the post: the preview row, then the caption and audience bands.
-        <View>
-          <SkeletonPostRow />
-          <BandGap />
-          <SkeletonFormBand bands={2} wells={1} />
-        </View>
-      ) : !previewPost ? (
-        <View style={[styles.centre, { paddingHorizontal: t.screenPadding }]}>
+    <CommunityListScreen title={noteMode ? 'Add a note' : 'Post to Community'}>
+      <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
+        {loading ? (
+          // D221 V10: the screen's true shape while it reads the session or
+          // the post: the preview row, then the caption and audience bands.
+          <View>
+            <SkeletonPostRow />
+            <BandGap />
+            <SkeletonFormBand bands={2} wells={1} />
+          </View>
+        ) : !previewPost ? (
+          // Inside the page, so the block takes the page's side and never runs
+          // to the screen edge (F-353).
           <EmptyState
             icon="document-outline"
             title={noteMode ? 'Nothing to add a note to' : 'Nothing to post yet'}
@@ -346,124 +362,118 @@ export default function CommunityComposeScreen({ navigation, route }) {
             actionLabel="Go back"
             onAction={() => navigation.goBack()}
           />
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Band>
-            <SectionHeader title="Preview" />
-            <PostRow item={{ post: previewPost, author: profile, myReaction: false }} />
-          </Band>
-          <BandGap />
+        ) : (
+          <>
+            <Band>
+              <SectionHeader title="Preview" />
+              {/* The post as everyone else will see it: the row's own grey, with
+                  the page's rounded corners (no box edge, no card around a row). */}
+              <View style={styles.preview}>
+                <PostRow item={{ post: previewPost, author: profile, myReaction: false }} last />
+              </View>
+            </Band>
+            <BandGap />
 
-          <Band>
-            {/* F11 (Opus adversarial review, founder order 2026-09-22
-                item 5): a note's field label reads "Your note" -- it IS
-                the whole post, not a caption on something else. Every
-                other kind's label is unchanged. */}
-            <SectionHeader title={kind === 'note' ? 'Your note' : 'Caption'} />
-            <BandBody>
-              <ComposerInput
-                well
-                value={caption}
-                onChangeText={setCaption}
-                maxLength={CAPTION_MAX}
-                minHeight={96}
-                placeholder={
-                  kind === 'note'
-                    ? 'Say hello, or something about your training.'
-                    : 'Say something about the training, if you want to.'
-                }
-                accessibilityLabel={kind === 'note' ? 'Your note' : 'Caption'}
-              />
-              <Text style={[t.type.caption, styles.counter, { color: t.colors.textMuted }]}>
-                {`${caption.length} of ${CAPTION_MAX}`}
-              </Text>
-            </BandBody>
-          </Band>
-          <BandGap />
+            <Band>
+              {/* F11 (Opus adversarial review, founder order 2026-09-22
+                  item 5): a note's field label reads "Your note" -- it IS
+                  the whole post, not a caption on something else. Every
+                  other kind's label is unchanged. */}
+              <SectionHeader title={kind === 'note' ? 'Your note' : 'Caption'} />
+              <BandBody>
+                <ComposerInput
+                  well
+                  value={caption}
+                  onChangeText={setCaption}
+                  maxLength={CAPTION_MAX}
+                  minHeight={96}
+                  placeholder={
+                    kind === 'note'
+                      ? 'Say hello, or something about your training.'
+                      : 'Say something about the training, if you want to.'
+                  }
+                  accessibilityLabel={kind === 'note' ? 'Your note' : 'Caption'}
+                />
+                <Type role="detail" tone="muted" style={styles.counter}>
+                  {`${caption.length} of ${CAPTION_MAX}`}
+                </Type>
+              </BandBody>
+            </Band>
+            <BandGap />
 
-          {/* Phase 3 (spec section 3): the audience chooser, manual posts
-              only -- a note edits an existing item whose audience was
-              already set at creation. */}
-          {!noteMode ? (
-            <>
-              <Band>
-                <SectionHeader title="Who can see it" />
-                <BandBody>
-                  <View style={styles.chipRow} accessibilityLabel="Who can see it">
-                    {visibilityOptions.map((opt) => (
-                      <Chip
-                        key={opt.value}
-                        label={opt.label}
-                        selected={visibility === opt.value}
-                        onPress={() => pickVisibility(opt.value)}
-                        accessibilityRole="radio"
-                      />
-                    ))}
-                  </View>
-                  {/* L12 (D221): the audience is said out loud, with the
-                      privacy receipt beside it, so nothing is posted to a
-                      crowd the person did not expect. */}
-                  <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                    {composeAudienceLine(visibility, groupIds.length)}
-                  </Text>
-                  {visibility === 'followers' && followerCount === 0 ? (
-                    <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
-                      Nobody follows you yet, so only you will see this until someone does.
-                    </Text>
-                  ) : null}
-                </BandBody>
-              </Band>
-              <BandGap />
-              {myGroups.length ? (
-                <>
-                  <Band>
-                    <SectionHeader title="Or share with a group" />
-                    <BandBody>
-                      <View style={styles.chipRow} accessibilityLabel="Share with a group">
-                        {myGroups.map((group) => (
-                          <Chip
-                            key={group.id}
-                            label={group.name}
-                            selected={groupIds.includes(group.id)}
-                            onPress={() => toggleGroup(group.id)}
-                            accessibilityRole="checkbox"
-                          />
-                        ))}
-                      </View>
-                    </BandBody>
-                  </Band>
-                  <BandGap />
-                </>
-              ) : null}
-              <PrivacyReceipt inBand />
-              <BandGap />
-            </>
-          ) : null}
+            {/* Phase 3 (spec section 3): the audience chooser, manual posts
+                only -- a note edits an existing item whose audience was
+                already set at creation. */}
+            {!noteMode ? (
+              <>
+                <Band>
+                  <SectionHeader title="Who can see it" />
+                  <BandBody>
+                    <View style={styles.chipRow} accessibilityLabel="Who can see it">
+                      {visibilityOptions.map((opt) => (
+                        <Chip
+                          key={opt.value}
+                          label={opt.label}
+                          selected={visibility === opt.value}
+                          onPress={() => pickVisibility(opt.value)}
+                          accessibilityRole="radio"
+                        />
+                      ))}
+                    </View>
+                    {/* L12 (D221): the audience is said out loud, once, with the
+                        privacy receipt below it, so nothing is posted to a crowd
+                        the person did not expect (F-346: one line, not two). */}
+                    <Type role="sub" tone="muted">
+                      {composeAudienceExplanation(visibility, groupIds.length, followerCount)}
+                    </Type>
+                  </BandBody>
+                </Band>
+                <BandGap />
+                {myGroups.length ? (
+                  <>
+                    <Band>
+                      <SectionHeader title="Or share with a group" />
+                      <BandBody>
+                        <View style={styles.chipRow} accessibilityLabel="Share with a group">
+                          {myGroups.map((group) => (
+                            <Chip
+                              key={group.id}
+                              label={group.name}
+                              selected={groupIds.includes(group.id)}
+                              onPress={() => toggleGroup(group.id)}
+                              accessibilityRole="checkbox"
+                            />
+                          ))}
+                        </View>
+                      </BandBody>
+                    </Band>
+                    <BandGap />
+                  </>
+                ) : null}
+                <PrivacyReceipt inBand />
+                <BandGap />
+              </>
+            ) : null}
 
-          <Band>
-            <BandBody style={styles.postBody}>
-              <Button
-                variant="emphatic"
-                title={noteMode ? 'Save' : 'Post'}
-                size="lg"
-                onPress={handlePost}
-                loading={posting}
-                disabled={postDisabled}
-              />
-            </BandBody>
-          </Band>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+            {/* The page's one main button, on the page and not in a card of its
+                own (F-346). While a note is empty it says what it is waiting for. */}
+            <Button
+              variant="primary"
+              title={noteMode ? 'Save' : 'Post'}
+              onPress={handlePost}
+              loading={posting}
+              disabled={postDisabled}
+              disabledReason={postReason}
+            />
+          </>
+        )}
+      </ScrollView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  centre: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   counter: { textAlign: 'right' },
-  postBody: { paddingTop: spacing.md },
+  preview: { overflow: 'hidden', borderRadius: radius.md },
 });

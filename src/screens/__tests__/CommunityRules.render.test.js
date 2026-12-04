@@ -42,7 +42,8 @@ describe('the rules text in bands', () => {
   test('every rule and every section is a header, the text is unchanged', async () => {
     const tree = await mount();
     const titles = headerTitles(tree);
-    for (const rule of COMMUNITY_RULES_TEXT.rules) expect(titles).toContain(rule.heading);
+    // F-438 (LOC-871): a rule is drawn without its closing full stop; the data keeps the versioned text.
+    for (const rule of COMMUNITY_RULES_TEXT.rules) expect(titles).toContain(rule.heading.replace(/\.$/, ''));
     for (const key of ['privacy', 'reporting', 'moderatorActions', 'contact']) {
       expect(titles).toContain(COMMUNITY_RULES_TEXT[key].heading);
     }

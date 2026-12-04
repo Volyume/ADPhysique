@@ -39,12 +39,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, StyleSheet, RefreshControl, ActivityIndicator, Share,
 } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Type from '../components/Type';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
@@ -55,7 +55,7 @@ import ProfileCard from '../components/community/ProfileCard';
 import PeopleFiltersSheet from '../components/community/PeopleFiltersSheet';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { colors, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import {
   findPeople, doorsFor, doorZeroState, profileUrl,
@@ -116,6 +116,7 @@ export function withFallbackDivider(rows) {
 
 export default function CommunityPeopleListScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const { me } = useCommunityMe();
   const mode = route?.params?.mode ?? 'like_me';
   const key = route?.params?.key ?? null;
@@ -200,9 +201,7 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
     <View>
       <Band style={styles.listHeader}>
         {countLine ? (
-          <Text style={[styles.countLine, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-            {countLine}
-          </Text>
+          <Type role="sub" tone="muted">{countLine}</Type>
         ) : null}
         {chips.length ? (
           <View style={styles.chips} accessibilityLabel="Applied filters">
@@ -224,7 +223,7 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
   ) : null;
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -251,9 +250,10 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
       actionAccessibilityLabel="Clear all filters"
     />
   ) : (
+    // One message, not a title and a body that say the same thing twice (F-441):
+    // the door's own sentence says what is true and what changes it.
     <EmptyState
       icon="people-outline"
-      title="Nobody here yet"
       text={doorZeroState({ ...door, key: door.key ?? key })}
       actionLabel="Share your profile link"
       onAction={async () => {
@@ -265,19 +265,18 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader
-        title={label}
-        right={filterable ? (
-          // D221 V8: one bare 48 dp glyph in `textPrimary`; an applied
-          // filter is the filled glyph, never a colour.
-          <HeaderGlyph
-            icon={filters ? 'options' : 'options-outline'}
-            label="Filters"
-            onPress={() => { haptics.selection(); setFiltersOpen(true); }}
-          />
-        ) : null}
-      />
+    <CommunityListScreen
+      title={label}
+      right={filterable ? (
+        // D221 V8: one bare 48 dp glyph in `textPrimary`; an applied
+        // filter is the filled glyph, never a colour.
+        <HeaderGlyph
+          icon={filters ? 'options' : 'options-outline'}
+          label="Filters"
+          onPress={() => { haptics.selection(); setFiltersOpen(true); }}
+        />
+      ) : null}
+    >
       {/* No ItemSeparatorComponent: every person row closes with its own
           hairline (founder defect 2026-09-14, CR-17; `20-BLUEPRINT.md`
           section 9 rule 2). A gap stacked on top of a divider is the
@@ -292,25 +291,22 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
             <Band><SectionHeader title="More people on Volyume" /></Band>
           </View>
         ) : (
-          <Band>
-            <ProfileCard
-              inBand
-              card={item.row.card}
-              reasons={item.row.reasons}
-              onPress={() => navigation.navigate('CommunityProfile', { handle: item.row.card.handle })}
-              onPressWithLayout={(rect) => navigation.navigate('CommunityProfile', {
-                handle: item.row.card.handle, __heroOrigin: rect || undefined,
-              })}
-              onFollowChange={(relationship) => patch({ ...item.row.card, relationship })}
-            />
-          </Band>
+          <ProfileCard
+            card={item.row.card}
+            reasons={item.row.reasons}
+            onPress={() => navigation.navigate('CommunityProfile', { handle: item.row.card.handle })}
+            onPressWithLayout={(rect) => navigation.navigate('CommunityProfile', {
+              handle: item.row.card.handle, __heroOrigin: rect || undefined,
+            })}
+            onFollowChange={(relationship) => patch({ ...item.row.card, relationship })}
+          />
         ))}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={empty}
         ListFooterComponent={paging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.footer} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -335,17 +331,12 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
           me={me}
         />
       ) : null}
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
   footer: { paddingVertical: spacing.lg },
-  listHeader: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  countLine: {},
+  listHeader: { gap: spacing.sm, paddingVertical: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -300,7 +300,9 @@ describe('L12 (D221): one default audience rule, said out loud', () => {
     loadMe.mockResolvedValue({ me: { profile: { user_id: 'u1', handle: 'rowan_lifts', follower_count: 0 }, is_minor: false } });
     const { tree } = await mount({ kind: 'note' });
     const text = JSON.stringify(tree.toJSON());
-    expect(text).toContain('Nobody follows you yet');
+    // LOC-871 F-346: the two stacked lines are one sentence now, so the
+    // information is the same but it no longer starts a line of its own.
+    expect(text).toContain('nobody follows you yet');
   });
 
   test('group chips sit in their own labelled row, below the audience radios', () => {

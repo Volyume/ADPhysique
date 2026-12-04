@@ -28,10 +28,9 @@
  */
 
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
+import Type from '../Type';
 import Chip from '../Chip';
-import { spacing, type, colors } from '../../styles/theme';
-import useTheme from '../../hooks/useTheme';
+import { spacing } from '../../styles/theme';
 
 /** "12 lifters" / "1 lifter" (blueprint section 6 wording). */
 export function memberLine(count) {
@@ -60,10 +59,17 @@ export function summaryLines(summary) {
   return out;
 }
 
+/** Whether the summary would draw anything under a page that already prints the gym's name (so the page can leave out an empty section). */
+export function gymSummaryHasContent(summary, countLine = null) {
+  if (!summary) return false;
+  if (countLine || Number(summary.count) > 0) return true;
+  if (summaryLines(summary).length) return true;
+  return (Array.isArray(summary.by_style) ? summary.by_style : []).some((row) => row?.label && Number(row.count) > 0);
+}
+
 export default function GymSummary({
   summary, label = null, countLine = null, hideTitle = false,
 }) {
-  const t = useTheme();
   if (!summary) return null;
 
   const title = summary.label || label || 'This gym';
@@ -75,22 +81,18 @@ export default function GymSummary({
   return (
     <View style={styles.card}>
       {hideTitle ? null : (
-        <Text style={[styles.title, { ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
-          {title}
-        </Text>
+        <Type role="labelStrong">{title}</Type>
       )}
       {countText ? (
-        <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+        <Type role="sub" tone="muted">
           {/* `countLine` (26-EARLY-DAYS-SPEC.md 1.3): the summary's count
               excludes the caller, so the page passes an honest line for a
               gym the reader belongs to ("Just you so far"). */}
           {countText}
-        </Text>
+        </Type>
       ) : null}
       {lines.map((line) => (
-        <Text key={line} style={[styles.line, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-          {line}
-        </Text>
+        <Type key={line} role="sub" tone="muted">{line}</Type>
       ))}
       {styleRows.length ? (
         <View style={styles.chips}>
@@ -109,8 +111,5 @@ export default function GymSummary({
 
 const styles = StyleSheet.create({
   card: { gap: spacing.xs },
-  title: { ...type.bodyStrong, color: colors.textPrimary },
-  count: { ...type.bodySm, color: colors.textSecondary },
-  line: { ...type.bodySm, color: colors.textSecondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2, marginTop: spacing.xs },
 });

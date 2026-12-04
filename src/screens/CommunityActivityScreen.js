@@ -27,18 +27,23 @@
  * with Accept and Decline in its trailing slot, and a connection request
  * stays a taller flat block because it carries the reasons and the note
  * the person wrote, which is the whole point of the tier.
+ *
+ * LOC-871 (LOC-855 piece 14, F-349, F-353): the screen sits on the kit page,
+ * so its empty state is inside the page side (never full bleed) with one
+ * action, and the header says "Notifications", the word the Hub row and the
+ * approved frame use. The route is still `CommunityActivity`.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList. The props are the
 // blueprint's own list contract (keyExtractor, onEndReached paging,
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
 import { setCommunityUnseen } from '../lib/community/unseen';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
@@ -50,7 +55,7 @@ import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { colors, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import {
   loadActivity, markActivitySeen, pendingFollowRequests, respondToFollow,
   respondToConnect, callCommunity,
@@ -85,6 +90,7 @@ export async function pendingConnectRequests({ limit = PAGE } = {}) {
 
 export default function CommunityActivityScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { refresh: refreshMe } = useCommunityMe();
 
@@ -200,7 +206,6 @@ export default function CommunityActivityScreen({ navigation }) {
               return (
                 <ConnectRequestRow
                   key={card.user_id}
-                  inBand
                   request={{ ...row, requester: card }}
                   busy={busyId === card.user_id}
                   onPress={() => navigation.navigate('CommunityProfile', { handle: card.handle })}
@@ -223,7 +228,6 @@ export default function CommunityActivityScreen({ navigation }) {
                 <ProfileCard
                   key={card.user_id}
                   card={card}
-                  inBand
                   showFollow={false}
                   compact
                   onPress={() => navigation.navigate('CommunityProfile', { handle: card.handle })}
@@ -268,7 +272,7 @@ export default function CommunityActivityScreen({ navigation }) {
   );
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -312,14 +316,13 @@ export default function CommunityActivityScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Activity" />
+    <CommunityListScreen title="Notifications">
       <FlashList
         data={activityRows}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <Band>
-            <ActivityRow inBand item={item} onPress={() => open(item)} />
+            <ActivityRow item={item} onPress={() => open(item)} />
           </Band>
         )}
         ListHeaderComponent={header}
@@ -327,7 +330,7 @@ export default function CommunityActivityScreen({ navigation }) {
         ListFooterComponent={paging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.footer} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -342,15 +345,11 @@ export default function CommunityActivityScreen({ navigation }) {
           />
         )}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   requestActions: { flexDirection: 'row', gap: spacing.sm },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
   footer: { paddingVertical: spacing.lg },
 });

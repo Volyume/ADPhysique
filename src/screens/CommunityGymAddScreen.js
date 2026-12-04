@@ -21,17 +21,16 @@
  */
 
 import { useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import BackHeader from '../components/BackHeader';
+import { ScrollView } from 'react-native';
+import Type from '../components/Type';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Band, { BandGap, BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
-import { spacing } from '../styles/theme';
 import { submit, isFullPostcode, normalisePostcode } from '../lib/gyms';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
 
@@ -51,6 +50,7 @@ const REFUSALS = {
 
 export default function CommunityGymAddScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const typed = route?.params?.typed ?? '';
   const onSelect = route?.params?.onSelect ?? null;
@@ -71,6 +71,11 @@ export default function CommunityGymAddScreen({ navigation, route }) {
     && town.trim().length > 0
     && postcodeValid
     && !busy;
+  // What the button is waiting for, said under it while it is disabled (F-353, F-439).
+  const missing = name.trim().length === 0 ? 'Add a gym name to continue'
+    : addressLine.trim().length === 0 ? 'Add the address line to continue'
+      : town.trim().length === 0 ? 'Add the town to continue'
+        : 'Add a full UK postcode to continue';
 
   function selectVenue(id) {
     onSelect?.({ id });
@@ -104,50 +109,24 @@ export default function CommunityGymAddScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Add your gym" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <CommunityListScreen title="Add your gym">
+      <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         {duplicate ? (
           <Band>
             <SectionHeader title="Already in the directory" />
             <BandBody>
-              <Text style={[t.type.bodyStrong, { color: t.colors.textPrimary }]}>
-                {`Did you mean ${duplicate.displayName}?`}
-              </Text>
-              <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                This looks like a gym already in the directory.
-              </Text>
-              <View style={styles.cardActions}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  fullWidth={false}
-                  title="Use this gym"
-                  onPress={() => selectVenue(duplicate.id)}
-                  accessibilityLabel={`Use ${duplicate.displayName}`}
-                />
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  title="Add it anyway"
-                  onPress={() => setDuplicate(null)}
-                  accessibilityLabel="Add a new gym anyway"
-                />
-              </View>
+              <Type role="labelStrong">{`Did you mean ${duplicate.displayName}?`}</Type>
+              <Type role="sub" tone="muted">This looks like a gym already in the directory.</Type>
             </BandBody>
           </Band>
         ) : (
           <>
-            <Band>
-              <BandBody style={styles.introBody}>
-                <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                  Only you can see it as soon as you add it. It shows for everyone once a second person
-                  confirms it, or a moderator verifies it.
-                </Text>
-              </BandBody>
-            </Band>
-            <BandGap />
+            {/* Plain copy on the page, not a card (F-439). Same meaning as before:
+                only the person who added it sees it until it is confirmed. */}
+            <Type role="sub" tone="muted">
+              When you add a gym, only you can see it at first. It shows for everyone once a
+              second person confirms it, or a moderator verifies it.
+            </Type>
 
             <Band>
               <SectionHeader title="The gym" />
@@ -186,19 +165,19 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   accessibilityLabel="Postcode"
                 />
                 {postcode.trim().length > 0 && !postcodeValid ? (
-                  <Text style={[t.type.caption, { color: t.colors.error }]}>
+                  <Type role="detail" style={{ color: t.colors.error }}>
                     That does not look like a UK postcode.
-                  </Text>
+                  </Type>
                 ) : null}
               </BandBody>
             </Band>
-            <BandGap />
 
+            {/* "Optional" is said once, by the section; the fields do not repeat it (F-439). */}
             <Band>
               <SectionHeader title="Optional" />
               <BandBody>
                 <TextField
-                  label="Website (optional)"
+                  label="Website"
                   size="sm"
                   well
                   value={website}
@@ -208,7 +187,7 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   accessibilityLabel="Website"
                 />
                 <TextField
-                  label="Gym company (optional)"
+                  label="Gym company"
                   size="sm"
                   well
                   value={operator}
@@ -217,31 +196,30 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                 />
               </BandBody>
             </Band>
-            <BandGap />
-
-            <Band>
-              <BandBody style={styles.submitBody}>
-                <Button
-                  variant="primary"
-                  title="Add gym"
-                  disabled={!canSubmit}
-                  loading={busy}
-                  onPress={send}
-                  accessibilityLabel="Add this gym"
-                />
-              </BandBody>
-            </Band>
           </>
         )}
+
+        {/* The screen's one main button: "Use this gym" when the gym is already
+            in the directory, otherwise "Add gym". */}
+        <BandGap />
+        <Button
+          variant="primary"
+          title={duplicate ? 'Use this gym' : 'Add gym'}
+          disabled={duplicate ? false : !canSubmit}
+          disabledReason={duplicate ? undefined : missing}
+          loading={busy}
+          onPress={duplicate ? () => selectVenue(duplicate.id) : send}
+          accessibilityLabel={duplicate ? `Use ${duplicate.displayName}` : 'Add this gym'}
+        />
+        {duplicate ? (
+          <Button
+            variant="tertiary"
+            title="Add it anyway"
+            onPress={() => setDuplicate(null)}
+            accessibilityLabel="Add a new gym anyway"
+          />
+        ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  introBody: { paddingTop: spacing.md },
-  submitBody: { paddingTop: spacing.md },
-  cardActions: { flexDirection: 'row', gap: spacing.sm },
-});

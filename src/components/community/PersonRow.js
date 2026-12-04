@@ -67,6 +67,9 @@
  *   onPress       opens the person
  *   onPressWithLayout  origin-aware open (D188): receives the measured row rect
  *   inBand        D221: pad the row's content by `spacing.lg` itself (default off)
+ *   chevron       true draws the decorative open-this chevron at the trailing edge INSIDE the row's one
+ *                 accessible element (LOC-871): unlike `trailing` it never splits the accessibility tree
+ *   avatarSize    the avatar's size (default 32; the "My profile" row draws 48, as the approved frame does)
  *   trailing      optional node (a small `Button secondary sm`, or a
  *                 glyph) rendered at the row's trailing edge. When present the
  *                 row is not one accessible element (round 3R, SF2): the person
@@ -79,6 +82,8 @@ import Text from '../Text';
 import PressableCard from '../PressableCard';
 import ProfileAvatarMark from '../ProfileAvatarMark';
 import ClampedName from '../ClampedName';
+import Icon from '../Icon';
+import { useInPage } from './pageContext';
 import DayDots, { currentDayKey } from './DayDots';
 import {
   spacing, type, colors, circle, withAlpha, alpha, fontScaleCaps,
@@ -95,9 +100,12 @@ const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 export default function PersonRow({
   person, metric, metricRole, days, trainedToday, rank, onPress, onPressWithLayout, trailing, inBand = false,
-  title, subtitle,
+  title, subtitle, chevron = false, avatarSize = AVATAR,
 }) {
   const t = useTheme();
+  // Inside the kit page the page token pays the side once and the reader's own row is a plain row: no
+  // negative-margin bleed and no tint (a tinted box is neither the borderless panel nor a hairline row).
+  const inPage = useInPage();
   if (!person) return null;
   const name = person.display_name || person.handle || 'Athlete';
   const heading = title || name;
@@ -129,7 +137,7 @@ export default function PersonRow({
       accessibilityRole="button"
       accessibilityLabel={a11yParts.join('. ')}
       accessible={trailing ? false : undefined}
-      style={isOwn ? [inBand ? null : styles.own, { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) }] : null}
+      style={isOwn && !inPage ? [inBand ? null : styles.own, { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) }] : null}
     >
       <View style={[styles.row, inBand && styles.inBand, inBand && { paddingHorizontal: t.screenPadding }]}>
         <View
@@ -146,8 +154,8 @@ export default function PersonRow({
               </Text>
             </View>
           ) : null}
-          <View style={styles.avatarWrap}>
-            <ProfileAvatarMark presetKey={person.avatar_preset} displayName={name} size={AVATAR} />
+          <View style={[styles.avatarWrap, avatarSize !== AVATAR && { width: avatarSize, height: avatarSize }]}>
+            <ProfileAvatarMark presetKey={person.avatar_preset} displayName={name} size={avatarSize} />
             {trainedToday ? (
               // The one ring-dot amber use this file carries (blueprint rule 5,
               // 7): filled `primary`, bordered in the ground behind it so it
@@ -187,6 +195,7 @@ export default function PersonRow({
             {metric}
           </Text>
         ) : null}
+        {chevron ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
         </View>
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
@@ -218,6 +227,7 @@ const styles = StyleSheet.create({
   own: { marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg },
   rank: { ...type.label, color: colors.textMuted },
   avatarWrap: { width: AVATAR, height: AVATAR, position: 'relative' },
+  // sweep-allow container-border: the ring that sets the trained-today dot off its avatar (a mark outline, not a container)
   ringDot: {
     position: 'absolute', right: -1, bottom: -1, width: RING, height: RING,
     borderRadius: circle(RING), borderWidth: 1.5, backgroundColor: colors.primary, borderColor: colors.background,

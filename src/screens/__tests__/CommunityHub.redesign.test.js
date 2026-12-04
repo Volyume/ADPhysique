@@ -425,10 +425,12 @@ describe('no zero counts (item 34)', () => {
   });
 });
 
-describe('source guard: the redesigned branches read the one flag through the theme', () => {
-  test('the Hub reads t.redesign and never the flag itself', () => {
+describe('source guard: the dead legacy branches are gone (LOC-871)', () => {
+  test('the Hub has no redesign conditional and never reads the flag itself', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'CommunityHubScreen.js'), 'utf8');
-    expect(src).toMatch(/\bt\.redesign\b/);
+    // The flag is on for good: the Hub draws the approved layout only, with no `redesign ? A : B`.
+    expect(src).not.toMatch(/\bt\.redesign\b/);
+    expect(src).not.toMatch(/\bredesign\s*\?/);
     expect(src).not.toMatch(/REDESIGN_ENABLED/);
     expect(src).not.toMatch(/from\s+['"][^'"]*\/preview\//);
   });

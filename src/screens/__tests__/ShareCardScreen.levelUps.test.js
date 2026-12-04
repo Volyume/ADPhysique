@@ -312,9 +312,10 @@ describe('the one amber action', () => {
     const actions = tree.root.findAll((n) => n.type === Button && ['Share image', 'Save to gallery', 'Post to Community'].includes(n.props.title));
     expect(actions.map((b) => b.props.title)).toEqual(['Share image', 'Save to gallery', 'Post to Community']);
     expect(actions.map((b) => b.props.variant)).toEqual(['emphatic', 'secondary', 'secondary']);
-    // Its icons and spoken name are unchanged.
-    expect(actions[0].props.icon).toBe('logo-instagram');
-    expect(actions[0].props.trailingIcon).toBe('logo-facebook');
+    // LOC-871 (F-347): the two brand glyphs are off the button face; the spoken
+    // name still says Instagram or Facebook Story.
+    expect(actions[0].props.icon).toBeUndefined();
+    expect(actions[0].props.trailingIcon).toBeUndefined();
     expect(actions[0].props.accessibilityLabel).toBe('Share to Instagram or Facebook Story');
     expect(tree.root.findAll((n) => n.type === Button && n.props.variant === 'emphatic')).toHaveLength(1);
   });

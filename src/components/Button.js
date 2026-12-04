@@ -159,6 +159,10 @@ export default function Button({
   // button's accessibility hint, so a screen reader hears it with the button.
   // Drawn only while the button is disabled, and never for loading/success.
   disabledReason,
+  // LOC-871: a button that is waiting on something it can still queue a press for (the share card's Play
+  // control before the tone is read) shows a small spinner in place of its icon and reports busy, but stays
+  // pressable. `loading` disables; `waiting` never does.
+  waiting = false,
   children,
 }) {
   const t = useTheme();
@@ -174,7 +178,7 @@ export default function Button({
   const mergedAccessibilityState = {
     ...(accessibilityState || {}),
     disabled: isDisabled,
-    busy: phase === 'loading',
+    busy: phase === 'loading' || waiting,
   };
 
   // Touch-target floor. A size="sm" Button draws at roughly
@@ -262,7 +266,9 @@ export default function Button({
     </>
   ) : (
     <>
-      {icon ? <Ionicons name={icon} size={s.icon} color={iconFg} /> : null}
+      {waiting ? (
+        <ActivityIndicator size="small" color={iconFg} testID={testID ? `${testID}-waiting` : undefined} />
+      ) : icon ? <Ionicons name={icon} size={s.icon} color={iconFg} /> : null}
       {title != null ? (
         <Text
           // The redesign never shrinks or cuts a label (items 61 and 62): `singleLine` only

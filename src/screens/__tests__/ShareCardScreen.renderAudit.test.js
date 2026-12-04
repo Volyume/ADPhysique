@@ -192,10 +192,11 @@ describe('3: Retry in the error box is centred', () => {
     await waitFor(() => hostsByLabel(tree, 'Retry building the preview').length > 0);
     const retry = tree.root.findAll((n) => n.type === Button && n.props.title === 'Retry')[0];
     expect(retry.props.fullWidth).toBe(false);
-    expect(flatStyle(retry.props.style).alignSelf).toBe('center');
-    // What Button draws: its own alignSelf first, the caller's style after.
-    const drawn = hostsByLabel(tree, 'Retry building the preview')[0];
-    expect(flatStyle(drawn.props.style).alignSelf).toBe('center');
+    // LOC-871 (F-347, sweep local-button-style): Button carries no style of its
+    // own here; the View around it centres it (what the Button's own style used
+    // to do), so Retry is still centred in the box, not at the start.
+    expect(retry.props.style).toBeUndefined();
+    expect(flatStyle(retry.parent.props.style).alignSelf).toBe('center');
   });
 });
 

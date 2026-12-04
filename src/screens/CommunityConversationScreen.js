@@ -24,18 +24,24 @@
  * this campaign, so the person reads and accepts it before the message
  * goes). A conversation the server has closed keeps its history and
  * takes no new message.
+ *
+ * LOC-871 (LOC-855 piece 14, F-442): the page title is the other person's name
+ * (a neutral "Conversation" only until they have loaded, never the list's
+ * name), and a closed thread says "This conversation has ended." once, in the
+ * footer; its empty list says nothing more.
  */
 
 import { useCallback, useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity,
+  View, StyleSheet,
   KeyboardAvoidingView, Platform, AppState,
 } from 'react-native';
-import Text from '../components/Text';
+import Type from '../components/Type';
+import Press from '../components/Press';
 import { FlashList } from '@shopify/flash-list';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import Button from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
@@ -48,10 +54,9 @@ import HeaderGlyph from '../components/community/HeaderGlyph';
 import MenuSheet from '../components/community/MenuSheet';
 import ReportSheet from '../components/community/ReportSheet';
 import SessionSheet from '../components/community/SessionSheet';
-import Chip from '../components/Chip';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { spacing, radius, type, colors } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import * as haptics from '../lib/haptics';
 import { postDayLabel } from '../components/community/PostCard';
@@ -79,6 +84,8 @@ export const CONVERSATION_OFFLINE_LINE = 'Volyume could not reach Community just
 export const CONVERSATION_CLOSED_LINE = 'This conversation has ended.';
 export const NOT_CONNECTED_LINE = 'You need to be connected to message';
 export const MINOR_RESTRICTED_LINE = 'Messages are available to people aged 18 and over.';
+/** The header while the other person has not loaded (F-442): a neutral word, never the list's name. */
+export const CONVERSATION_LOADING_TITLE = 'Conversation';
 
 /** The calm line for a send that did not go. */
 export function sendErrorLine(code) {
@@ -135,6 +142,7 @@ const OLDER_RETRY_MS = 5000;
 
 export default function CommunityConversationScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { me, refresh: refreshMe } = useCommunityMe();
   const isMinor = !!me?.is_minor;
@@ -425,7 +433,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
     );
   }
 
-  const name = other?.display_name || other?.handle || 'Messages';
+  const name = other?.display_name || other?.handle || CONVERSATION_LOADING_TITLE;
   const handle = other?.handle ? `@${other.handle}` : '';
   // Spec 1.3: the placeholder follows the same condition as the attach
   // itself (a ref that has not been sent THIS opening), not the row
@@ -435,10 +443,10 @@ export default function CommunityConversationScreen({ navigation, route }) {
   const canCompose = !closed && !errorCode && !sendCode;
 
   const notice = sendCode === 'not_connected' ? (
-    <View style={[styles.notice, { paddingHorizontal: t.screenPadding }, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle }]}>
-      <Text style={[styles.noticeLine, { color: t.colors.textPrimary }]}>
+    <View style={[styles.notice, { paddingHorizontal: side, borderTopColor: t.colors.borderSubtle }]}>
+      <Type role="sub" style={styles.noticeLine}>
         {NOT_CONNECTED_LINE}
-      </Text>
+      </Type>
       <Button
         variant="secondary"
         size="sm"
@@ -449,126 +457,130 @@ export default function CommunityConversationScreen({ navigation, route }) {
       />
     </View>
   ) : sendCode ? (
-    <View style={[styles.notice, { paddingHorizontal: t.screenPadding }, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle }]}>
-      <Text style={[styles.noticeLine, { color: t.colors.textPrimary }]}>
+    <View style={[styles.notice, { paddingHorizontal: side, borderTopColor: t.colors.borderSubtle }]}>
+      <Type role="sub" style={styles.noticeLine}>
         {sendErrorLine(sendCode)}
-      </Text>
+      </Type>
     </View>
   ) : null;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader
-        title={name}
-        right={other ? (
-          <HeaderGlyph
-            icon="ellipsis-horizontal"
-            label="Conversation options"
-            onPress={() => { haptics.selection(); setMenuOpen(true); }}
-          />
-        ) : null}
-      />
-
+    <CommunityListScreen
+      title={name}
+      right={other ? (
+        <HeaderGlyph
+          icon="ellipsis-horizontal"
+          label="Conversation options"
+          onPress={() => { haptics.selection(); setMenuOpen(true); }}
+        />
+      ) : null}
+    >
       {other ? (
-        <TouchableOpacity
-          style={[styles.identity, { paddingHorizontal: t.screenPadding }, { borderBottomColor: t.colors.borderSubtle }]}
+        <Press
+          style={[styles.identity, { paddingHorizontal: side }]}
           onPress={openProfile}
           disabled={!openProfile}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${name}'s profile`}
+          label={`Open ${name}'s profile`}
         >
           <ProfileAvatarMark
             presetKey={other.avatar_preset}
             displayName={name}
             size={32}
           />
-          <Text style={[styles.identityHandle, { color: t.colors.textSecondary }]} numberOfLines={1}>
+          <Type role="sub" tone="muted" numberOfLines={1}>
             {handle}
-          </Text>
-        </TouchableOpacity>
+          </Type>
+        </Press>
       ) : null}
 
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {loading ? (
-          // Bubble-shaped placeholders in the real slot messages occupy
-          // (the thread is inverted, newest at the bottom), rather than a
-          // bare spinner (styling.md "Loading states").
-          <View style={[styles.skeletonThread, { paddingHorizontal: t.screenPadding }]}>
-            <Skeleton width="52%" height={40} radius={radius.lg} style={styles.bubbleLeft} />
-            <Skeleton width={96} height={28} radius={radius.lg} style={styles.bubbleRight} />
-            <Skeleton width="60%" height={52} radius={radius.lg} style={styles.bubbleLeft} />
-            <Skeleton width="38%" height={28} radius={radius.lg} style={styles.bubbleRight} />
-          </View>
-        ) : errorCode ? (
-          <View style={[styles.centre, { paddingHorizontal: t.screenPadding }]}>
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="This is not available right now"
-              text={threadErrorLine(errorCode)}
-              actionLabel="Try again"
-              onAction={load}
-              actionAccessibilityLabel="Try opening this conversation again"
+        {/* The thread fills the space above the pinned notice, closed line and composer. */}
+        <View style={styles.flex}>
+          {loading ? (
+            // Bubble-shaped placeholders in the real slot messages occupy
+            // (the thread is inverted, newest at the bottom), rather than a
+            // bare spinner (styling.md "Loading states").
+            <View style={[styles.skeletonThread, { paddingHorizontal: side }]}>
+              <Skeleton width="52%" height={40} radius={radius.lg} style={styles.bubbleLeft} />
+              <Skeleton width={96} height={28} radius={radius.lg} style={styles.bubbleRight} />
+              <Skeleton width="60%" height={52} radius={radius.lg} style={styles.bubbleLeft} />
+              <Skeleton width="38%" height={28} radius={radius.lg} style={styles.bubbleRight} />
+            </View>
+          ) : errorCode ? (
+            <View style={[styles.centre, { paddingHorizontal: side }]}>
+              <EmptyState
+                icon="cloud-offline-outline"
+                title="This is not available right now"
+                text={threadErrorLine(errorCode)}
+                actionLabel="Try again"
+                onAction={load}
+                actionAccessibilityLabel="Try opening this conversation again"
+              />
+            </View>
+          ) : (
+            <FlashList
+              inverted
+              data={messages}
+              keyExtractor={(item) => String(item.id)}
+              estimatedItemSize={72}
+              contentContainerStyle={{ paddingHorizontal: side, paddingVertical: spacing.lg }}
+              onEndReachedThreshold={0.4}
+              onEndReached={loadOlder}
+              // F-442: a closed thread says "This conversation has ended." once, in
+              // the footer below, so its empty list says nothing more.
+              ListEmptyComponent={closed ? null : (
+                <Type role="body" tone="muted" style={styles.emptyLine}>
+                  No messages yet. Say hello, or ask about their training.
+                </Type>
+              )}
+              renderItem={({ item, index }) => {
+                const older = messages[index + 1] ?? null;
+                const boundary = !older || dayKeyOf(older.created_at) !== dayKeyOf(item.created_at);
+                return (
+                  <MessageBubble
+                    message={item}
+                    dayLabel={boundary ? postDayLabel(item.created_at) : null}
+                    onLongPress={() => {
+                      haptics.selection();
+                      if (item.mine) confirmDelete(item);
+                      else setReportTarget({ targetKind: 'message', targetId: item.id });
+                    }}
+                    onOpenRef={item.ref_kind === 'post' && item.ref?.id
+                      ? () => navigation.navigate('CommunityPost', { id: item.ref.id })
+                      : undefined}
+                    onRespondSession={item.ref_kind === 'session' && !item.mine
+                      ? (accept) => handleRespondSession(item, accept)
+                      : undefined}
+                  />
+                );
+              }}
             />
-          </View>
-        ) : (
-          <FlashList
-            inverted
-            data={messages}
-            keyExtractor={(item) => String(item.id)}
-            estimatedItemSize={72}
-            contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
-            onEndReachedThreshold={0.4}
-            onEndReached={loadOlder}
-            ListEmptyComponent={(
-              <Text style={[styles.emptyLine, { color: t.colors.textMuted }]}>
-                {closed
-                  ? CONVERSATION_CLOSED_LINE
-                  : 'No messages yet. Say hello, or ask about their training.'}
-              </Text>
-            )}
-            renderItem={({ item, index }) => {
-              const older = messages[index + 1] ?? null;
-              const boundary = !older || dayKeyOf(older.created_at) !== dayKeyOf(item.created_at);
-              return (
-                <MessageBubble
-                  message={item}
-                  dayLabel={boundary ? postDayLabel(item.created_at) : null}
-                  onLongPress={() => {
-                    haptics.selection();
-                    if (item.mine) confirmDelete(item);
-                    else setReportTarget({ targetKind: 'message', targetId: item.id });
-                  }}
-                  onOpenRef={item.ref_kind === 'post' && item.ref?.id
-                    ? () => navigation.navigate('CommunityPost', { id: item.ref.id })
-                    : undefined}
-                  onRespondSession={item.ref_kind === 'session' && !item.mine
-                    ? (accept) => handleRespondSession(item, accept)
-                    : undefined}
-                />
-              );
-            }}
-          />
-        )}
+          )}
+        </View>
 
         {notice}
 
         {closed && !errorCode ? (
-          <Text style={[styles.closedLine, { paddingHorizontal: t.screenPadding }, {
-            color: t.colors.textMuted, borderTopColor: t.colors.borderSubtle,
-          }]}
+          <Type
+            role="sub"
+            tone="muted"
+            style={[styles.closedLine, { paddingHorizontal: side, borderTopColor: t.colors.borderSubtle }]}
           >
             {CONVERSATION_CLOSED_LINE}
-          </Text>
+          </Type>
         ) : null}
 
         {canCompose && !isMinor ? (
-          <View style={[styles.sessionChipRow, { paddingHorizontal: t.screenPadding }]}>
-            <Chip
-              label="Suggest a session"
-              icon="calendar-outline"
+          <View style={[styles.sessionRow, { paddingHorizontal: side }]}>
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              style={styles.sessionAction}
+              title="Suggest a session"
               onPress={() => setSessionSheetOpen(true)}
               accessibilityLabel="Suggest a training session"
             />
@@ -624,44 +636,38 @@ export default function CommunityConversationScreen({ navigation, route }) {
         targetKind={reportTarget?.targetKind ?? 'message'}
         targetId={reportTarget?.targetId ?? null}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  centre: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  skeletonThread: { flex: 1, justifyContent: 'flex-end', padding: spacing.lg, gap: spacing.sm },
+  centre: { flex: 1, justifyContent: 'center' },
+  skeletonThread: { flex: 1, justifyContent: 'flex-end', paddingVertical: spacing.lg, gap: spacing.sm },
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
-  list: { padding: spacing.lg },
-  sessionChipRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  sessionRow: { paddingTop: spacing.sm, alignItems: 'flex-start' },
+  // The text action's own inset is paid back so its label sits on the page side like every other line.
+  sessionAction: { marginLeft: -spacing.md },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
     minHeight: touchTarget.minimum,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  identityHandle: { ...type.caption },
-  emptyLine: { ...type.caption, textAlign: 'center', paddingVertical: spacing.xl },
-  // D221 V1: a notice is a band of plain text, not a bordered box.
+  emptyLine: { paddingVertical: spacing.lg },
+  // A notice is plain text under a hairline, not a box.
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  noticeLine: { ...type.bodySm, flex: 1 },
+  noticeLine: { flex: 1 },
   closedLine: {
-    ...type.caption,
-    textAlign: 'center',
-    padding: spacing.lg,
-    borderTopWidth: 1,
+    paddingVertical: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

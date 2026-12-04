@@ -25,26 +25,32 @@
  *   scopeKey?, window? ('week'|'month'|'consistency'), label? }
  * A 'group' scope is passed in by params (lane B2b's groups screens use
  * this same screen); this lane never opens it itself.
+ *
+ * LOC-871 (LOC-855 piece 14, F-351, F-349): the name is printed once, in the
+ * header. The scope chips ("Who") and the window chips ("When") are two
+ * labelled groups that wrap onto the page instead of scrolling sideways, all
+ * three windows kept; the empty state sits inside the page side with its one
+ * action.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, StyleSheet, RefreshControl, ActivityIndicator, ScrollView,
+  View, StyleSheet, RefreshControl, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import BackHeader from '../components/BackHeader';
+import Type from '../components/Type';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
-import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
-import Band, { BandGap } from '../components/community/Band';
+import Band from '../components/community/Band';
 import Chip from '../components/Chip';
 import PersonRow from '../components/community/PersonRow';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { colors, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import {
   loadBoard, metricLabel,
   BOARD_SCOPES, BOARD_SCOPE_ORDER, BOARD_WINDOWS, BOARD_WINDOW_ORDER,
@@ -59,22 +65,22 @@ const PAGE = 20;
 function BoardRow({ row, window, onOpenPerson }) {
   return (
     <Band>
-    <PersonRow
-      inBand
-      person={{ ...row.card, isYou: row.isYou }}
-      metric={metricLabel(window, row.metric)}
-      days={row.trainedDays}
-      trainedToday={row.trainedToday}
-      rank={row.rank}
-      onPress={row.card?.handle ? () => onOpenPerson(row.card) : undefined}
-      onPressWithLayout={row.card?.handle ? (rect) => onOpenPerson(row.card, rect) : undefined}
-    />
+      <PersonRow
+        person={{ ...row.card, isYou: row.isYou }}
+        metric={metricLabel(window, row.metric)}
+        days={row.trainedDays}
+        trainedToday={row.trainedToday}
+        rank={row.rank}
+        onPress={row.card?.handle ? () => onOpenPerson(row.card) : undefined}
+        onPressWithLayout={row.card?.handle ? (rect) => onOpenPerson(row.card, rect) : undefined}
+      />
     </Band>
   );
 }
 
 export default function CommunityBoardScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const { me } = useCommunityMe();
   const scope = route?.params?.scope ?? 'gym';
   const scopeKey = route?.params?.scopeKey ?? null;
@@ -183,20 +189,15 @@ export default function CommunityBoardScreen({ navigation, route }) {
     }
   }
 
-  // D221 V1/V2/V9: the controls and the section title are one band, the
-  // ranked rows beneath it are the next. Chips are one row each, scrolling
-  // sideways when they overflow.
+  // The controls are two labelled groups of wrapping chips ("Who", "When"),
+  // never a title repeating the header's and never a sideways scroller. The
+  // chip rows keep their spoken names ("Scope", "Window").
   const listHeader = (
-    <View>
-      <Band>
-        <SectionHeader title={boardLabel} />
-        {!isGroup ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-            accessibilityLabel="Scope"
-          >
+    <View style={styles.controls}>
+      {!isGroup ? (
+        <View style={styles.group}>
+          <Type role="eyebrow" tone="muted">Who</Type>
+          <View style={styles.chipRow} accessibilityLabel="Scope">
             {scopeChips.map((key) => (
               <Chip
                 key={key}
@@ -218,14 +219,12 @@ export default function CommunityBoardScreen({ navigation, route }) {
                 })}
               />
             ) : null}
-          </ScrollView>
-        ) : null}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-          accessibilityLabel="Window"
-        >
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.group}>
+        <Type role="eyebrow" tone="muted">When</Type>
+        <View style={styles.chipRow} accessibilityLabel="Window">
           {BOARD_WINDOW_ORDER.map((key) => (
             <Chip
               key={key}
@@ -235,14 +234,13 @@ export default function CommunityBoardScreen({ navigation, route }) {
               onPress={() => setWindow(key)}
             />
           ))}
-        </ScrollView>
-      </Band>
-      <BandGap />
+        </View>
+      </View>
     </View>
   );
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -267,6 +265,7 @@ export default function CommunityBoardScreen({ navigation, route }) {
       text={sharing
         ? 'When more people share their consistency, this board fills in.'
         : 'Share your consistency to appear here.'}
+      stretch
       actionLabel={sharing ? undefined : 'Share my consistency'}
       onAction={sharing ? undefined : () => navigation.navigate('CommunityTrainingProfile')}
       actionAccessibilityLabel={sharing ? undefined : 'Share my consistency in Training profile'}
@@ -274,8 +273,7 @@ export default function CommunityBoardScreen({ navigation, route }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={boardLabel} />
+    <CommunityListScreen title={boardLabel}>
       <FlashList
         data={displayRows}
         keyExtractor={(item) => item.card.user_id}
@@ -287,7 +285,7 @@ export default function CommunityBoardScreen({ navigation, route }) {
         ListFooterComponent={paging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.footer} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -302,17 +300,13 @@ export default function CommunityBoardScreen({ navigation, route }) {
           />
         )}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  chipRow: {
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm, alignItems: 'center',
-  },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
+  controls: { gap: spacing.md, paddingBottom: spacing.md },
+  group: { gap: spacing.sm },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: { paddingVertical: spacing.lg },
 });

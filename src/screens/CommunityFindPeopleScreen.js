@@ -20,12 +20,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, RefreshControl } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Type from '../components/Type';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
@@ -33,7 +33,7 @@ import EntryRow from '../components/community/EntryRow';
 import Band, { BandGap } from '../components/community/Band';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { colors, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import {
   doorsFor, doorLine, doorZeroState, findPeople, hasProfile, COMMUNITY_DISCIPLINE_LABELS,
 } from '../lib/community';
@@ -97,20 +97,19 @@ function doorTitle(door) {
 }
 
 /**
- * One door, as a large entry row in a band (D221 law V3): 88 dp, a 44 dp
- * icon tile in `surface2`, the title at `type.title`, the line at
- * `type.bodySm`, a chevron and a hairline across the band. The line is not
- * truncated: a door that cannot work yet answers with a whole sentence
- * ("Add your gym to see who trains there") and hiding a requirement hides
- * the one thing that opens the door.
+ * One door, as a hairline entry row on the page (the approved layout, F-440):
+ * the title, the line under it and a chevron, divided from the row above by
+ * the hairline. The line is not truncated: a door that cannot work yet
+ * answers with a whole sentence ("Add your gym to see who trains there") and
+ * hiding a requirement hides the one thing that opens the door.
  */
-function DoorRow({ door, count, onPress }) {
+function DoorRow({ door, count, onPress, first }) {
   const line = lineFor(door, count);
   const title = doorTitle(door);
 
   return (
     <EntryRow
-      big
+      first={first}
       icon={GLYPH[door.mode] ?? 'people-outline'}
       title={title}
       subtitle={line}
@@ -126,6 +125,7 @@ export const FOLLOW_CONNECT_EXPLAINER =
 
 export default function CommunityFindPeopleScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const { me, loading: meLoading } = useCommunityMe();
   const joined = hasProfile(me);
 
@@ -173,7 +173,7 @@ export default function CommunityFindPeopleScreen({ navigation }) {
       // it opens Edit profile with the gym picker already up, as the Hub's
       // "Set gym" does, instead of the top of a long form.
       if (route) {
-        if (t.redesign && door.mode === 'gym') navigation.navigate(route, { openGymPicker: true });
+        if (door.mode === 'gym') navigation.navigate(route, { openGymPicker: true });
         else navigation.navigate(route);
       }
       return;
@@ -185,17 +185,17 @@ export default function CommunityFindPeopleScreen({ navigation }) {
 
   const header = (
     <View>
-      <Band style={styles.header}>
-      <SearchBar
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search by name or username"
-        accessibilityLabel="Search for people"
-        onSubmitEditing={() => {
-          const q = query.trim();
-          if (q) navigation.navigate('CommunitySearch', { q });
-        }}
-      />
+      <Band>
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search by name or username"
+          accessibilityLabel="Search for people"
+          onSubmitEditing={() => {
+            const q = query.trim();
+            if (q) navigation.navigate('CommunitySearch', { q });
+          }}
+        />
       </Band>
       <BandGap />
     </View>
@@ -208,7 +208,7 @@ export default function CommunityFindPeopleScreen({ navigation }) {
   // all. Six rows, the true row shape (`docs/rules/styling.md`,
   // "Loading states").
   const empty = meLoading ? (
-    <Band style={styles.skeletonStack}>
+    <Band>
       {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonPersonRow key={i} />)}
     </Band>
   ) : (
@@ -223,28 +223,34 @@ export default function CommunityFindPeopleScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Find people" />
+    <CommunityListScreen title="Find people">
       <FlashList
         data={joined ? doors : []}
         keyExtractor={(item) => item.mode}
-        renderItem={({ item }) => (
-          <Band>
-            <DoorRow
-              door={item}
-              count={counts[item.mode] ?? null}
-              onPress={() => openDoor(item)}
-            />
-          </Band>
-        )}
+        renderItem={({ item, index }) => {
+          // The doors are one group of hairline rows; "People you might know"
+          // is the second group, a gap apart, and starts without a hairline.
+          const startsGroup = index === 0 || item.mode === 'might_know';
+          return (
+            <View>
+              {index > 0 && item.mode === 'might_know' ? <BandGap /> : null}
+              <DoorRow
+                first={startsGroup}
+                door={item}
+                count={counts[item.mode] ?? null}
+                onPress={() => openDoor(item)}
+              />
+            </View>
+          );
+        }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={joined ? (
-          <Text style={[styles.explain, t.type.caption, { color: t.colors.textMuted }]}>
+          <Type role="detail" tone="muted" style={styles.explain}>
             {FOLLOW_CONNECT_EXPLAINER}
-          </Text>
+          </Type>
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={() => { /* six doors; there is no second page */ }}
         refreshControl={(
@@ -259,14 +265,10 @@ export default function CommunityFindPeopleScreen({ navigation }) {
           />
         )}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  skeletonStack: { paddingHorizontal: spacing.lg },
-  explain: { marginTop: spacing.lg, paddingHorizontal: spacing.lg },
+  explain: { marginTop: spacing.lg },
 });

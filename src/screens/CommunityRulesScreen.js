@@ -23,15 +23,13 @@
  */
 
 import { useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, Linking } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import BackHeader from '../components/BackHeader';
+import { View, StyleSheet, Linking } from 'react-native';
+import Type from '../components/Type';
 import Button from '../components/Button';
-import Band, { BandGap, BandBody } from '../components/community/Band';
+import CommunityScreen from '../components/community/CommunityScreen';
+import Band, { BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import { useToast } from '../components/Toast';
-import useTheme from '../hooks/useTheme';
 import { spacing } from '../styles/theme';
 import { COMMUNITY_RULES_VERSION, acceptRules, loadMe, rulesTextBehindServer } from '../lib/community';
 import { publishConsistency } from '../lib/community/trainingConsistency';
@@ -159,8 +157,12 @@ export const RULES_OUTDATED_LINE = 'The Community rules have changed. Accept the
 export const RULES_UPDATE_APP_HEADING = 'Update Volyume to continue';
 export const RULES_UPDATE_APP_LINE = 'The Community rules have changed and this version of Volyume does not carry the new text yet. Update Volyume from the store, then accept the rules here.';
 
+/** A rule's heading as drawn: the versioned text without its closing full stop. */
+function ruleHeading(heading) {
+  return heading.replace(/\.$/, '');
+}
+
 export default function CommunityRulesScreen({ navigation, route }) {
-  const t = useTheme();
   const toast = useToast();
   const text = COMMUNITY_RULES_TEXT;
   // `mustAccept` from five surfaces; `accept` from the messaging screen
@@ -217,152 +219,106 @@ export default function CommunityRulesScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={text.title} />
-      <ScrollView contentContainerStyle={styles.content}>
-        {mustAccept && !accepted && behindServer ? (
-          <>
-            <Band>
-              <SectionHeader title={RULES_UPDATE_APP_HEADING} />
-              <BandBody>
-                <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                  {RULES_UPDATE_APP_LINE}
-                </Text>
-              </BandBody>
-            </Band>
-            <BandGap />
-          </>
-        ) : null}
-        {mustAccept && !accepted && serverAnswered && !behindServer ? (
-          <>
-            <Band>
-              <SectionHeader title="The rules have changed" />
-              <BandBody>
-                <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                  {RULES_OUTDATED_LINE}
-                </Text>
-                <View style={styles.actions}>
-                  <Button
-                    variant="emphatic"
-                    size="sm"
-                    fullWidth={false}
-                    title={ACCEPT_UPDATED_RULES_LABEL}
-                    loading={busy}
-                    onPress={accept}
-                    accessibilityLabel={ACCEPT_UPDATED_RULES_LABEL}
-                  />
-                </View>
-              </BandBody>
-            </Band>
-            <BandGap />
-          </>
-        ) : null}
-
+    <CommunityScreen title={text.title}>
+      {mustAccept && !accepted && behindServer ? (
         <Band>
-          <BandBody style={styles.introBody}>
-            <Text style={[t.type.body, { color: t.colors.textSecondary }]}>
-              {text.intro}
-            </Text>
+          <SectionHeader title={RULES_UPDATE_APP_HEADING} />
+          <BandBody>
+            <Type role="sub" tone="muted">{RULES_UPDATE_APP_LINE}</Type>
           </BandBody>
         </Band>
-        <BandGap />
-
+      ) : null}
+      {mustAccept && !accepted && serverAnswered && !behindServer ? (
         <Band>
-          {text.rules.map((rule) => (
-            <View key={rule.heading}>
-              <SectionHeader title={rule.heading} />
-              <BandBody style={styles.ruleBody}>
-                <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-                  {rule.body}
-                </Text>
-              </BandBody>
+          <SectionHeader title="The rules have changed" />
+          <BandBody>
+            <Type role="sub" tone="muted">{RULES_OUTDATED_LINE}</Type>
+            <View style={styles.actions}>
+              <Button
+                variant="emphatic"
+                size="sm"
+                fullWidth={false}
+                title={ACCEPT_UPDATED_RULES_LABEL}
+                loading={busy}
+                onPress={accept}
+                accessibilityLabel={ACCEPT_UPDATED_RULES_LABEL}
+              />
             </View>
+          </BandBody>
+        </Band>
+      ) : null}
+
+      {/* The intro is plain body copy on the page, not a card (F-438). */}
+      <Type role="body" tone="muted">{text.intro}</Type>
+
+      {/* The data keeps the versioned heading text (with its full stop); a
+          heading is drawn without it (F-438), so the words are unchanged. */}
+      {text.rules.map((rule) => (
+        <Band key={rule.heading}>
+          <SectionHeader title={ruleHeading(rule.heading)} />
+          <BandBody>
+            <Type role="sub" tone="muted">{rule.body}</Type>
+          </BandBody>
+        </Band>
+      ))}
+
+      <Band>
+        <SectionHeader title={text.privacy.heading} />
+        <BandBody>
+          <Type role="sub" tone="muted">{text.privacy.intro}</Type>
+          {text.privacy.neverShown.map((line) => (
+            <Type key={line} role="sub">{line}</Type>
           ))}
-        </Band>
-        <BandGap />
+          <Type role="sub" tone="muted">{text.privacy.note}</Type>
+          <Type role="sub" tone="muted">{text.privacy.trainingProfileNote}</Type>
+        </BandBody>
+      </Band>
 
-        <Band>
-          <SectionHeader title={text.privacy.heading} />
-          <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.privacy.intro}
-            </Text>
-            {text.privacy.neverShown.map((line) => (
-              <Text key={line} style={[t.type.bodySm, { color: t.colors.textPrimary }]}>
-                {line}
-              </Text>
-            ))}
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.privacy.note}
-            </Text>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.privacy.trainingProfileNote}
-            </Text>
-          </BandBody>
-        </Band>
-        <BandGap />
+      <Band>
+        <SectionHeader title={text.reporting.heading} />
+        <BandBody>
+          {text.reporting.body.split('\n\n').map((para) => (
+            <Type key={para} role="sub" tone="muted">{para}</Type>
+          ))}
+        </BandBody>
+      </Band>
 
-        <Band>
-          <SectionHeader title={text.reporting.heading} />
-          <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.reporting.body}
-            </Text>
-          </BandBody>
-        </Band>
-        <BandGap />
+      <Band>
+        <SectionHeader title={text.moderatorActions.heading} />
+        <BandBody>
+          <Type role="sub" tone="muted">{text.moderatorActions.body}</Type>
+        </BandBody>
+      </Band>
 
-        <Band>
-          <SectionHeader title={text.moderatorActions.heading} />
-          <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.moderatorActions.body}
-            </Text>
-          </BandBody>
-        </Band>
-        <BandGap />
+      <Band>
+        <SectionHeader title={text.contact.heading} />
+        <BandBody>
+          <Type role="sub" tone="muted">{text.contact.body}</Type>
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            // Redesign (LOC-800 sweep): the address has no space to break at, so
+            // it is given break points beside its dots and wraps inside its box
+            // at the largest text size. The spoken label below stays whole.
+            title={breakAtDots(text.contact.address)}
+            onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
+            accessibilityLabel={`Email ${text.contact.address}`}
+          />
+        </BandBody>
+      </Band>
 
-        <Band>
-          <SectionHeader title={text.contact.heading} />
-          <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              {text.contact.body}
-            </Text>
-            <Button
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              // Redesign (LOC-800 sweep): the address has no space to break at, so
-              // it is given break points beside its dots and wraps inside its box
-              // at the largest text size. The spoken label below stays whole.
-              title={t.redesign ? breakAtDots(text.contact.address) : text.contact.address}
-              onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
-              accessibilityLabel={`Email ${text.contact.address}`}
-            />
-          </BandBody>
-        </Band>
-        <BandGap />
-
-        <Band>
-          <BandBody style={styles.versionBody}>
-            <Text style={[t.type.caption, { color: t.colors.textMuted }]}>
-              {text.version.label}
-            </Text>
-            <Text style={[t.type.caption, { color: t.colors.textMuted }]}>
-              {text.version.changeNote}
-            </Text>
-          </BandBody>
-        </Band>
-      </ScrollView>
-    </SafeAreaView>
+      <Band>
+        <BandBody style={styles.versionBody}>
+          <Type role="detail" tone="muted">{text.version.label}</Type>
+          <Type role="detail" tone="muted">{text.version.changeNote}</Type>
+        </BandBody>
+      </Band>
+    </CommunityScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   actions: { flexDirection: 'row' },
-  introBody: { paddingTop: spacing.md },
-  ruleBody: { paddingBottom: spacing.md },
   versionBody: { paddingTop: spacing.md },
 });
