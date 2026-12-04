@@ -52,7 +52,7 @@ describe('buildReadinessSummary', () => {
       { currentMesoWeek: BASE_MESO, lastSession: RECENT, nowMs: NOW, ...readings },
       { currentMesoWeek: BASE_MESO, gatedRecoveryState: ADAPTIVE, lastSession: sore, nowMs: NOW, ...readings },
     ]) {
-      expect(buildReadinessSummary(input)).toEqual({ tone: 'go', line: 'On track for this block.' });
+      expect(buildReadinessSummary(input)).toEqual({ tone: 'go', line: 'Training block on track' });
     }
   });
 
@@ -64,7 +64,7 @@ describe('buildReadinessSummary', () => {
   test('the default line tolerates a missing rir target', () => {
     expect(buildReadinessSummary({
       currentMesoWeek: { isDeload: false, weekIndex: 1, plannedWeeks: null, rirTarget: null }, lastSession: RECENT, nowMs: NOW,
-    })).toEqual({ tone: 'go', line: 'On track for this block.' });
+    })).toEqual({ tone: 'go', line: 'Training block on track' });
   });
 
   test('deterministic: identical inputs produce an identical result', () => {
@@ -85,5 +85,15 @@ describe('buildReadinessSummary', () => {
       expect(line).not.toMatch(/sore|sleep|energy|fatigue|recovering/i);
       expect(line).not.toMatch(/—/);
     }
+  });
+
+  test('a withheld state (calm mode, an open flag, a failed read, a positive screening score) makes no "on track" claim', () => {
+    expect(buildReadinessSummary({ currentMesoWeek: BASE_MESO, lastSession: RECENT, nowMs: NOW, neutral: true }))
+      .toEqual({ tone: 'go', line: 'How this block works' });
+  });
+
+  test('the block line carries no full stop, so it reads as a link label (F-300)', () => {
+    const { line } = buildReadinessSummary({ currentMesoWeek: BASE_MESO, lastSession: RECENT, nowMs: NOW });
+    expect(line).not.toMatch(/\.$/);
   });
 });

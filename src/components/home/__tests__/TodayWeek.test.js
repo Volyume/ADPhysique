@@ -68,8 +68,8 @@ describe('Your week (C2)', () => {
 describe('Coaching (D2)', () => {
   test('Latest review is a title and a date; Next check-in is the countdown; both open their destination', () => {
     const a = jest.fn(); const b = jest.fn();
-    const r = render(<TodayCoaching latestReview={{ date: 'Mon 23 Nov', onPress: a }} nextCheckIn={{ countdown: '3 days to your next check-in', onPress: b }} />);
-    expect(text(r)).toBe('Coaching|Latest review|Mon 23 Nov|Next check-in|3 days to your next check-in');
+    const r = render(<TodayCoaching latestReview={{ date: 'Mon 23 Nov', onPress: a }} nextCheckIn={{ countdown: 'In 3 days', onPress: b }} />);
+    expect(text(r)).toBe('Coaching|Latest review|Mon 23 Nov|Next check-in|In 3 days');
     act(() => hosts(r, (n) => n.props.testID === 'today-latest-review')[0].props.onPress());
     act(() => hosts(r, (n) => n.props.testID === 'today-next-checkin')[0].props.onPress());
     expect(a).toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe('Coaching (D2)', () => {
 
   test('each row appears only when there is something to say', () => {
     expect(render(<TodayCoaching latestReview={null} nextCheckIn={null} />).toJSON()).toBeNull();
-    const r = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is today', onPress: () => {} }} />);
-    expect(text(r)).toBe('Coaching|Next check-in|Check-in is today');
+    const r = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', onPress: () => {} }} />);
+    expect(text(r)).toBe('Coaching|Next check-in|Check-in is open');
   });
 });

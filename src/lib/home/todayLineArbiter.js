@@ -184,7 +184,9 @@ function resolveReEntry(facts) {
 function resolvePhaseMismatch(facts) {
   const f = facts?.phaseMismatch;
   if (!f?.eligible) return null;
-  const text = `Your nutrition targets are set for ${f.savedPhaseLabel}. Update them to match.`;
+  const text = f.savedPhaseLabel
+    ? `Your nutrition targets are set for ${f.savedPhaseLabel}. Update them to match.`
+    : 'Your nutrition targets do not match your current phase. Update them to match.';
   return {
     key: 'phase_mismatch',
     text,

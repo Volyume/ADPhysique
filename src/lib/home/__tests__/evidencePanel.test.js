@@ -49,7 +49,7 @@ describe('ED-safety: the suppression chain fails closed to the neutral variant',
     // person, so no state carries a coach-voiced title - null here.
     expect(panel.title).toBeNull();
     // Date-only disclosure survives; nothing numeric or weight-adjacent.
-    expect(panel.countdown).toMatch(/check-in/i);
+    expect(panel.countdown).toMatch(/^(In \d+ days|Tomorrow|Check-in is open)$/);
     expect(JSON.stringify(panel)).not.toContain('weigh-in');
     expect(JSON.stringify(panel)).not.toContain('Morning weight');
   });
@@ -194,8 +194,8 @@ describe('the folded-in morning weight (founder device order 2026-08-18)', () =>
 describe('countdown', () => {
   test('names the next check-in from the same gate maths the ledger uses', () => {
     const panel = resolveEvidencePanel(BASE);
-    // checkinDay Sunday, now Monday: "6 days to your next check-in".
-    expect(panel.countdown).toBe('6 days to your next check-in');
+    // checkinDay Sunday, now Monday: "In 6 days".
+    expect(panel.countdown).toBe('In 6 days');
   });
 });
 

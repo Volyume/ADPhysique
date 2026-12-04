@@ -9,6 +9,7 @@ import {
   buildHoldReceipt,
   formatUnlockDate,
   formatCheckinCountdown,
+  CHECKIN_OPEN_LINE,
 } from '../coachLedger';
 import {
   MIN_WEIGH_INS,
@@ -113,21 +114,22 @@ describe('formatCheckinCountdown (S3 "since your check-in" runway)', () => {
     expect(formatCheckinCountdown(null)).toBeNull();
   });
 
-  test('today and in the past both read as today (never a negative count)', () => {
+  test('the unlock day and any day past it read as open, the Coach card\'s own words (never a negative count)', () => {
     const today = new Date(WED); today.setHours(0, 0, 0, 0);
-    expect(formatCheckinCountdown(today, WED)).toBe('Check-in is today');
+    expect(formatCheckinCountdown(today, WED)).toBe('Check-in is open');
+    expect(formatCheckinCountdown(today, WED)).toBe(CHECKIN_OPEN_LINE);
     const yesterday = new Date(WED - DAY); yesterday.setHours(0, 0, 0, 0);
-    expect(formatCheckinCountdown(yesterday, WED)).toBe('Check-in is today');
+    expect(formatCheckinCountdown(yesterday, WED)).toBe('Check-in is open');
   });
 
   test('tomorrow gets its own grammar, not "1 days"', () => {
     const tomorrow = new Date(WED + DAY); tomorrow.setHours(0, 0, 0, 0);
-    expect(formatCheckinCountdown(tomorrow, WED)).toBe('Check-in is tomorrow');
+    expect(formatCheckinCountdown(tomorrow, WED)).toBe('Tomorrow');
   });
 
-  test('further out counts plural days', () => {
+  test('further out counts plural days, without repeating the row label', () => {
     const inFour = new Date(WED + 4 * DAY); inFour.setHours(0, 0, 0, 0);
-    expect(formatCheckinCountdown(inFour, WED)).toBe('4 days to your next check-in');
+    expect(formatCheckinCountdown(inFour, WED)).toBe('In 4 days');
   });
 
   test('agrees with the SAME unlockDate the ledger names for an established user', () => {
@@ -137,7 +139,7 @@ describe('formatCheckinCountdown (S3 "since your check-in" runway)', () => {
     const firstWeightAt = WED - 200 * DAY;
     const l = buildCoachLedger({ firstWeightAt, checkinDay: 0, now: WED }); // Sunday
     // WED is Wednesday 24 June 2026; next Sunday is 28 June (4 days out).
-    expect(formatCheckinCountdown(l.unlockDate, WED)).toBe('4 days to your next check-in');
+    expect(formatCheckinCountdown(l.unlockDate, WED)).toBe('In 4 days');
   });
 });
 
@@ -169,5 +171,17 @@ describe('buildHoldReceipt', () => {
   test('no data at all: honest no-date line', () => {
     const r = buildHoldReceipt({ now: WED });
     expect(r.unlockLine).toBe('Log your first morning weight and your first review date is set.');
+  });
+});
+
+describe('one set of check-in words (F-137)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  test('the Coach tab card says "open" with the same constant Today reads, never "today"', () => {
+    const you = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'YouScreen.js'), 'utf8');
+    expect(you).toMatch(/title: CHECKIN_OPEN_LINE/);
+    expect(you).not.toMatch(/title: 'Check-in is open'/);
+    const ledger = fs.readFileSync(path.join(__dirname, '..', 'coachLedger.js'), 'utf8');
+    expect(ledger).not.toMatch(/Check-in is today|days to your next check-in/);
   });
 });

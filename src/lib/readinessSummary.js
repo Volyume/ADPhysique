@@ -38,6 +38,7 @@ import { isLighterTrainingState, RECOVERY_STATE } from './recoveryState';
  *   `gatedRecoveryState`, position-gated), read ONLY for the block's planned
  *   recovery week, so this chip can never contradict the hero eyebrow.
  * @param {{startedAt?: number}|null} [input.lastSession] - the newest completed workout, read for its date only.
+ * @param {boolean} [input.neutral] - a withheld state: no "on track" claim.
  * @returns {{tone: 'go'|'recover', line: string}|null}
  */
 export function buildReadinessSummary({
@@ -46,6 +47,9 @@ export function buildReadinessSummary({
   lastSession = null,
   // C6 R-6: injectable clock for the recency bound. Pure - read once.
   nowMs = Date.now(),
+  // The weekly pane's own withhold (calm mode, an open flag, a failed read, a
+  // positive screening score): the default line then makes no "on track" claim.
+  neutral = false,
 } = {}) {
   // Nothing to say without an active training block.
   if (!currentMesoWeek) return null;
@@ -72,5 +76,5 @@ export function buildReadinessSummary({
   // Priority 3: the default block line. Founder device order 2026-08-17: a
   // block fact, never an effort instruction; the week's shape stays one tap
   // away in the block-shape sheet (C22 single-counter law).
-  return { tone: 'go', line: 'On track for this block.' };
+  return { tone: 'go', line: neutral ? 'How this block works' : 'Training block on track' };
 }

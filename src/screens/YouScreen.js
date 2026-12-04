@@ -42,7 +42,7 @@ import {
 } from '../lib/database';
 import { logError } from '../lib/errorLog';
 import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
-import { buildCoachLedger } from '../lib/coachLedger';
+import { buildCoachLedger, CHECKIN_OPEN_LINE } from '../lib/coachLedger';
 import { completedDecisionsFrom, splitCoachDecisions } from '../lib/coachDecision';
 import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
@@ -148,7 +148,7 @@ function buildPendingCoachCopy(readiness) {
     return {
       // D231: the This week card reads "Check-in is open" (it was the Weekly
       // check-in row's "Weekly check-in is open").
-      title: 'Check-in is open',
+      title: CHECKIN_OPEN_LINE,
       open: true,
       body: "Answer the weekly check-in and your coach will make this week's decision. Until then, your targets stay the same.",
     };

@@ -52,6 +52,18 @@ const PHASE_LABELS = {
   aggressive_cut: 'Lose weight (fast)',
 };
 
+/**
+ * The person-facing name of a nutrition goal key ("aggressive_cut" gives
+ * "Lose weight (fast)"), or null for a key this table does not know. Today's
+ * nutrition-phase line prints this and never the raw key (F-086). Read-only:
+ * the table above is unchanged and no target is derived here.
+ * @param {string|null|undefined} key
+ * @returns {string|null}
+ */
+export function nutritionPhaseLabel(key) {
+  return (typeof key === 'string' && Object.prototype.hasOwnProperty.call(PHASE_LABELS, key)) ? PHASE_LABELS[key] : null;
+}
+
 // Three protein approaches, user selects which fits their preference.
 //
 // standard , mainstream sports nutrition guidelines. Adequate for muscle
