@@ -84,10 +84,14 @@ describe('failures are logged and out-of-range weights are said', () => {
   test('the weight loaders and coach-output loader log a warning, not a bare catch', () => {
     const w = body(HS, 'async function loadTodayWeight(');
     expect(w).not.toMatch(/catch \(_\) \{\}/);
-    expect(w).toMatch(/logWarn\('HomeScreen\.loadTodayWeight'/);
+    // LOC-869 (F-301): the core loaders now report through noteLoadFailure, which
+    // logs the same warning (HomeScreen.load.<name>) and also remembers the failure
+    // for Today's load-error row. The warning is still logged, never swallowed.
+    expect(HS).toMatch(/function noteLoadFailure\(name, e\) \{\s*logWarn\(`HomeScreen\.load\.\$\{name\}`/);
+    expect(w).toMatch(/noteLoadFailure\('todayWeight'/);
     expect(w).toMatch(/logWarn\('HomeScreen\.loadTodayWeight\.recentWeights'/);
-    expect(HS).toMatch(/logWarn\('HomeScreen\.loadLatestCoachOutput'/);
-    expect(HS).toMatch(/logWarn\('HomeScreen\.loadFirstReviewFacts'/);
+    expect(body(HS, 'async function loadLatestCoachOutput(')).toMatch(/noteLoadFailure\('coachOutput'/);
+    expect(body(HS, 'async function loadFirstReviewFacts(', 6000)).toMatch(/noteLoadFailure\('weeklyFacts'/);
   });
   test('handleLogWeight alerts with the shared range message instead of returning silently', () => {
     expect(body(HS, 'async function handleLogWeight(')).toMatch(/appAlert\('Is that weight right\?', BODY_WEIGHT_RANGE_MESSAGE\)/);

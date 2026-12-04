@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState, useWindowDimensions,
+  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
 } from 'react-native';
 import Text from '../components/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily, redesignTokens } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily } from '../styles/theme';
+import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import HomeCommunityIntroCard from '../components/HomeCommunityIntroCard';
@@ -74,7 +75,7 @@ import {
   recordSessionResolution,
   getAllRoutineExerciseCounts, createWorkout, getRoutineExercisesWithDetails,
   getExerciseById,
-  getCurrentMesocycleWeek, getPlannedMuscleVolume, getExerciseLookup,
+  getCurrentMesocycleWeek, getPlannedMuscleVolume, getExerciseLookup, getWorkoutSetsForWorkoutIds,
   getMorningWeightToday, getMorningWeights, logMorningWeight,
   getLatestCoachOutput,
   getMorningWeightsLast14Days, getOpenEdPatternFlag,
@@ -97,6 +98,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
+import { readRemainingToday } from '../lib/food/remainingToday';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 // Campaign 22 Phase 2 Stage 1 (HOME-TODAY-UX-SPEC.md §13/§17 region R2):
 // the single unified P1 "Today line" and its pure priority arbiter.
@@ -131,6 +133,7 @@ import { prepareStartWithPlan, commitStartWithPlan } from '../lib/startWithPlan'
 import { prepareStartWithPlanOption, saveChosenProfile } from '../lib/startWithPlan';
 import PlanPreviewSheet from '../components/PlanPreviewSheet';
 import { logError, logWarn } from '../lib/errorLog';
+import { sessionSummaryParams } from '../lib/sessionReport';
 import { calculateWeeklyVolume } from '../lib/algorithms';
 import { blockWeekSpan, buildBlockProgressRows } from '../lib/blockWeekProgress';
 import { selectPlateauForBanner, plateauBannerLine } from '../lib/plateauSurfacing';
@@ -207,7 +210,9 @@ export default function HomeScreen({ navigation, route }) {
   // identical rest values. Keys with no colour/fontSize token (pure layout:
   // flex/gap/padding/width/etc.) are omitted -- there is nothing to unfreeze.
   const t = useTheme();
-  const { width: windowWidth } = useWindowDimensions();
+  // The page's side padding is the token (24, or 16 at 360 and under): the one
+  // number every screen on the Page uses, so Today's edge is the other screens' edge.
+  const pageSide = usePageSide();
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
@@ -303,6 +308,8 @@ export default function HomeScreen({ navigation, route }) {
   // re-runs loadData so the empty state swaps for real data without
   // the user navigating away and back.
   const cloudSyncVersion = useAppStore(s => s.cloudSyncVersion);
+  const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  const units = useAppStore((s) => s.units);
   // Bumped by the sync runner after a pull finishes (a weigh-in made on another
   // phone, say). Not cloudSyncVersion: that one drives the restore banner.
   const dataPulledVersion = useAppStore(s => s.dataPulledVersion);
@@ -357,6 +364,10 @@ export default function HomeScreen({ navigation, route }) {
   const [showChangeWorkout, setShowChangeWorkout] = useState(false);
   const [isStartingWorkout, setIsStartingWorkout] = useState(false);
   const [lastSession, setLastSession] = useState(null);
+  // The WorkoutSummary params for that session, from the shared producer and the shared
+  // exercise lookup (the same ones Train and History open the summary with), so the
+  // Last workout row's total and its door cannot disagree with the summary (LOC-869).
+  const [lastSessionParams, setLastSessionParams] = useState(null);
   const [blockProgress, setBlockProgress] = useState([]);
   const [currentMesoWeek, setCurrentMesoWeek] = useState(null);
   // Stage 8: block-start seed lines for the block sheet (written-plan truth).
@@ -379,6 +390,14 @@ export default function HomeScreen({ navigation, route }) {
   // the user sees structure instantly on cold launch rather than a
   // blank screen until SQLite reads complete.
   const [initialLoading, setInitialLoading] = useState(true);
+  // F-301: Today's core loaders (the plan and next workout, the week, today's
+  // weight, the weekly facts, the coach output) used to catch their own failure,
+  // log it or not, and leave their sections missing with no word said. Each now
+  // records its failure here, and one calm row with a retry says so.
+  const loadFailuresRef = useRef(new Set());
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Today's remaining calories (lib/food/remainingToday.js), for the Nutrition row.
+  const [remainingToday, setRemainingToday] = useState(null);
   useScreenReady('Home', !initialLoading);
   const [coachBannerDismissed, setCoachBannerDismissed] = useState(false);
   const [todayWeight, setTodayWeight] = useState(null);       // logged weight for today
@@ -615,6 +634,22 @@ export default function HomeScreen({ navigation, route }) {
     });
   }
 
+  /** A core loader failed: say so in the log and remember it for the load-error row. */
+  function noteLoadFailure(name, e) {
+    logWarn(`HomeScreen.load.${name}`, e?.message);
+    loadFailuresRef.current.add(name);
+  }
+
+  async function loadRemainingToday() {
+    if (!user?.id) { setRemainingToday(null); return; }
+    setRemainingToday(await readRemainingToday({
+      userId: user.id,
+      dayKey: todayLocalKey(),
+      sex: userProfile?.sex ?? null,
+      calorieBank: userProfile?.calorieBank ?? null,
+    }));
+  }
+
   async function loadData() {
     // HP-7: clear the loading spinner in a finally so a single rejected
     // loader can't leave Home spinning forever. The loaders each guard
@@ -622,6 +657,7 @@ export default function HomeScreen({ navigation, route }) {
     // throw and would otherwise skip setInitialLoading(false).
     const reqId = ++loadReqRef.current;
     const loadedForDay = todayLocalKey();
+    loadFailuresRef.current = new Set();
     try {
       // D219 lane C1b (founder Q1 = A): the first open of an active plan whose facts
       // are not version 2 rebuilds it by its kind, so every loader below reads the
@@ -645,6 +681,7 @@ export default function HomeScreen({ navigation, route }) {
         loadTodayWeight(reqId),
         loadLatestCoachOutput(),
         loadFirstReviewFacts(reqId),
+        loadRemainingToday(),
       ]);
       // Recorded even when a newer request superseded this one's weight
       // results: the worst case is one extra reload on the next resume.
@@ -661,6 +698,7 @@ export default function HomeScreen({ navigation, route }) {
         } catch (_) { /* best-effort telemetry */ }
       }
     } finally {
+      setLoadFailed(loadFailuresRef.current.size > 0);
       setInitialLoading(false);
     }
   }
@@ -688,7 +726,7 @@ export default function HomeScreen({ navigation, route }) {
         setCoachBannerDismissed(false);
       }
     } catch (e) {
-      logWarn('HomeScreen.loadLatestCoachOutput', e?.message);
+      noteLoadFailure('coachOutput', e);
     }
   }
 
@@ -785,7 +823,7 @@ export default function HomeScreen({ navigation, route }) {
         foodDays7: Number(intakeSummary?.daysLogged) || 0,
       });
     } catch (e) {
-      logWarn('HomeScreen.loadFirstReviewFacts', e?.message);
+      noteLoadFailure('weeklyFacts', e);
       setFirstReviewFacts(null);
     }
   }
@@ -1144,7 +1182,7 @@ export default function HomeScreen({ navigation, route }) {
         logWarn('HomeScreen.loadTodayWeight.recentWeights', e?.message);
       }
     } catch (e) {
-      logWarn('HomeScreen.loadTodayWeight', e?.message);
+      noteLoadFailure('todayWeight', e);
     }
   }
 
@@ -1200,6 +1238,16 @@ export default function HomeScreen({ navigation, route }) {
       const completed = allWorkouts.filter(w => w.isCompleted).sort((a, b) => b.startedAt - a.startedAt);
       setLastSession(completed[0] || null);
       setTotalSessions(completed.length);
+      setLastSessionParams(null);
+      if (completed[0]) {
+        try {
+          const [lastSets, lookup] = await Promise.all([getWorkoutSetsForWorkoutIds([completed[0].id]), getExerciseLookup()]);
+          setLastSessionParams(sessionSummaryParams(completed[0], lastSets, lookup));
+        } catch (e) {
+          // best-effort: the row then shows minutes and sets, and its door builds the summary on tap
+          logWarn('HomeScreen.loadLastSessionSummary', e?.message);
+        }
+      }
 
       // Only show the check-in nudge when the check-in screen would actually
       // let the user in. Day-of-week alone is not enough (founder repro,
@@ -1251,14 +1299,14 @@ export default function HomeScreen({ navigation, route }) {
 
       // D224: Today runs no deload check; the fatigue-based recovery-week
       // suggestion is a recovery reading and lives on Progress.
-    } catch (_e) {}
+    } catch (e) { noteLoadFailure('week', e); }
   }
 
   async function loadExerciseCounts() {
     try {
       const counts = await getAllRoutineExerciseCounts();
       setExerciseCounts(counts);
-    } catch (_e) {}
+    } catch (e) { noteLoadFailure('exerciseCounts', e); }
   }
 
   // Keyed by block AND state so each new coaching state gets its own reading.
@@ -1485,7 +1533,8 @@ export default function HomeScreen({ navigation, route }) {
         ? Math.max(0, routines.findIndex((r) => r.id === next.routineId))
         : 0;
       setNextWorkout({ routine: routines[idx], total: routines.length, idx });
-    } catch (_e) {
+    } catch (e) {
+      noteLoadFailure('plan', e);
       setNextWorkout(null);
       setPlanAllWorkouts([]);
       setSelectedWorkoutOverride(null);
@@ -2401,7 +2450,6 @@ export default function HomeScreen({ navigation, route }) {
   const redesignContent = t.redesign ? (
     <TodayRedesign
       v={{
-        weekCompleteChipLine: WEEK_COMPLETE_CHIP_LINE,
         latestCoachOutput,
         latestCoachDecisionComplete,
         navigation,
@@ -2420,7 +2468,6 @@ export default function HomeScreen({ navigation, route }) {
         planAllWorkouts,
         activePlan,
         recoveryLabel,
-        planProgress,
         circuitLine,
         isStartingWorkout,
         handleStartNextWorkout,
@@ -2459,6 +2506,13 @@ export default function HomeScreen({ navigation, route }) {
         plateauBanner,
         dismissPlateauBanner,
         todayLineItem,
+        lastSession,
+        lastSessionParams,
+        units,
+        remainingToday,
+        energyUnit,
+        loadFailed,
+        retryLoad: () => { haptics.selection(); loadDataRef.current?.().catch(() => { /* best-effort: the row stays and can be tried again */ }); },
       }}
     />
   ) : null;
@@ -2468,7 +2522,7 @@ export default function HomeScreen({ navigation, route }) {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingHorizontal: t.redesign ? redesignTokens.space.pageSide(windowWidth) : t.screenPadding }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: t.redesign ? pageSide : t.screenPadding }]}
         // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
         // auto-scroll that keeps the focused input visible, so the keyboard
         // dropped after one keystroke (founder device report 2026-07-13).

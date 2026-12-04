@@ -230,10 +230,10 @@ describe('todayLineArbiter — D231 occupants (app layout rework, batch 1)', () 
     const result = resolveTodayLine({ planChoice: { eligible: true, onPress, onDismiss } });
     expect(result).toEqual({
       key: 'plan_choice',
-      text: 'Your plan can be updated. It needs a choice from you.',
+      text: 'Your plan has an update waiting for your choice.',
       onPress,
       onDismiss,
-      accessibilityLabel: 'Your plan can be updated. It needs a choice from you. Tap to update your plan.',
+      accessibilityLabel: 'Your plan has an update waiting for your choice. Tap to update your plan.',
       wrap: true,
     });
   });

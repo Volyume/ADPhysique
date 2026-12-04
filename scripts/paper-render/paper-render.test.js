@@ -165,7 +165,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a or preview-2b, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b or today-states, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -702,6 +702,33 @@ const KIT_TRIAL_SURFACES = [
   },
 ];
 
+// ── Today's three states (PAPER_RENDER_SET=today-states, LOC-869) ──
+// Today in the light theme (the approved frames' look), each beside its frame:
+//   morning        the persona's plan, today's weigh-in not logged yet (the approved
+//                  B01 default: "Not logged today / + Log weight"), the plan update
+//                  choice set aside the way its own "Not now" does
+//   after-workout  the persona's newest finished session moved to this morning, so the
+//                  Last workout row reads "Today" (the plan choice set aside too)
+//   empty          a brand-new account with no programme (the approved B01 empty frame)
+async function clearTodaysWeighIn(seed) {
+  const database = require('../../src/lib/database');
+  const entry = await database.getMorningWeightToday(seed.userId);
+  if (entry && entry.id) await database.deleteMorningWeightById(seed.userId, entry.id);
+}
+async function moveNewestSessionToToday(seed) {
+  const database = require('../../src/lib/database');
+  const newest = (await database.getAllWorkouts(seed.userId)).filter((w) => w.isCompleted).sort((a, b) => b.startedAt - a.startedAt)[0];
+  if (!newest) return;
+  const d = await database.db();
+  const start = NOW_MS - 3 * 3600000;
+  await d.runAsync('UPDATE workouts SET started_at = ?, ended_at = ? WHERE id = ?', [start, start + (Number(newest.durationMinutes) || 50) * 60000, newest.id]);
+}
+const TODAY_STATES = [
+  { file: 'today-morning', note: 'Today, morning: weight not logged yet', prepare: async (seed) => { await setAsidePlanChoice(seed); await clearTodaysWeighIn(seed); } },
+  { file: 'today-after-workout', note: 'Today after a workout: the newest finished session was this morning', prepare: async (seed) => { await setAsidePlanChoice(seed); await moveNewestSessionToToday(seed); } },
+  { file: 'today-empty', note: 'Today with no programme: a brand-new account', dayZero: true },
+];
+
 // ── The preview kit sheet (PAPER_RENDER_SET=preview-kit, LOC-764) ──
 // src/preview/KitGallery.js: every shared building block of the Stage 2
 // design on one page, at PAPER_RENDER_WIDTH and PAPER_RENDER_FONT_SCALE. The
@@ -827,6 +854,21 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     for (const surface of KIT_TRIAL_SURFACES) {
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(surface.config(seed), seed, A11Y.prefs.theme, { note: surface.note }));
+    }
+  }
+
+  if (SET === 'today-states') {
+    for (const st of TODAY_STATES) {
+      let useSeed = seed;
+      let storeOverride;
+      if (st.dayZero) {
+        // eslint-disable-next-line no-await-in-loop
+        const dayZero = await seedDayZeroPersona();
+        useSeed = { ...seed, userId: dayZero.userId };
+        storeOverride = { userProfile: { firstName: dayZero.firstName, sex: dayZero.sex, goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'kg', coachAutonomy: 'collaborative', coachTone: 'automatic' } };
+      }
+      // eslint-disable-next-line no-await-in-loop
+      REPORT.screens.push(await processScreen({ ...planByName('HomeScreen'), label: `${st.file}${A11Y.suffix || ''}`, prepare: st.prepare }, useSeed, 'light', { note: st.note, suffix: '', storeOverride, skipCommunityMe: !!st.dayZero }));
     }
   }
 

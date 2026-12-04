@@ -12,9 +12,10 @@
  * the title and a date, never a figure or the coach's words, in every state.
  */
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../Icon';
 import { redesignTokens } from '../../styles/theme';
-import { DesignText, TodayRow } from './TodayDesign';
+import { joinSep } from '../../lib/displayFormat';
+import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
 
 const pv = redesignTokens;
 
@@ -26,7 +27,7 @@ function SectionHead({ title, linkLabel, onLinkPress }) {
       {linkLabel ? (
         <Pressable accessibilityRole="link" accessibilityLabel={linkLabel} hitSlop={pv.hit.slop(44)} onPress={onLinkPress} style={styles.link}>
           <DesignText role="link" muted>{linkLabel}</DesignText>
-          <Ionicons name="chevron-forward" size={16} color={pv.color.muted} />
+          <Icon name="chevron" role="inline" color={pv.color.muted} />
         </Pressable>
       ) : null}
     </View>
@@ -71,26 +72,71 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
 }
 
 /**
- * @param {{ latestReview: {date:string,onPress:Function}|null, nextCheckIn: {countdown:string,onPress:Function}|null }} props
+ * "Coaching" (the approved frame): the block link at the head's right ("Training
+ * block on track", opening the block-shape sheet, the production chip's own tap),
+ * the two review rows, and the coach's brief when it has a real signal (one plain
+ * row with its Dismiss, no longer standing between the workout and Start).
+ * "Next check-in" reads the one set of check-in words ("In 5 days", "Tomorrow",
+ * "Check-in is open"), and `need` is the ruled weigh-in line, handed in only when
+ * the weekly facts are not withheld (the pane that used to carry it is gone).
+ *
+ * @param {{ latestReview: {date:string,onPress:Function}|null,
+ *   nextCheckIn: {countdown:string,need?:string|null,onPress:Function}|null,
+ *   block?: {line:string,onPress:Function}|null,
+ *   brief?: {text:string,onDismiss:Function}|null }} props
  */
-export function TodayCoaching({ latestReview, nextCheckIn }) {
-  if (!latestReview && !nextCheckIn) return null;
+export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief = null }) {
+  if (!latestReview && !nextCheckIn && !block && !brief) return null;
+  const hasRows = !!(latestReview || nextCheckIn);
   return (
     <View testID="today-coaching">
-      <SectionHead title="Coaching" />
+      <SectionHead title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
       {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={latestReview.onPress} testID="today-latest-review" /> : null}
-      {nextCheckIn ? <TodayRow first={!latestReview} label="Next check-in" detail={nextCheckIn.countdown} onPress={nextCheckIn.onPress} testID="today-next-checkin" /> : null}
+      {nextCheckIn ? (
+        <TodayRow
+          first={!latestReview}
+          label="Next check-in"
+          detail={joinSep(nextCheckIn.countdown, nextCheckIn.need)}
+          onPress={nextCheckIn.onPress}
+          testID="today-next-checkin"
+        />
+      ) : null}
+      {brief ? (
+        <View style={[styles.brief, hasRows && styles.briefRule]} testID="today-coach-brief">
+          <DesignText role="detail" muted style={styles.briefText}>{brief.text}</DesignText>
+          <TodayTextAction label="Dismiss" icon={null} onPress={brief.onDismiss} accessibilityLabel="Dismiss coaching brief" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * "Last workout · Yesterday" and the one row under it (the approved frame): the
+ * finished session's name and its minutes and sets, opening that session's
+ * read-only summary. Restores the door D231 moved to Train, so the last
+ * workout's summary is reachable from Today again.
+ * @param {{ name: string, when: string, facts: string|null, onPress: Function }} props
+ */
+export function TodayLastWorkout({ name, when, facts, onPress }) {
+  return (
+    <View testID="today-last-workout">
+      <DesignText role="eyebrow" muted>{joinSep('Last workout', when)}</DesignText>
+      <TodayRow first label={name} detail={facts} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6, minHeight: 35 },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm, minHeight: 36 },
   sectionTitle: { flexShrink: 1 },
-  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
-  stat: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, flexShrink: 1 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: pv.space.sm },
+  stat: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingVertical: pv.space.xs },
   statFull: { flexBasis: '100%' },
-  statRule: { borderLeftWidth: StyleSheet.hairlineWidth * 2, borderLeftColor: pv.color.line, paddingLeft: 14 },
+  statRule: { borderLeftWidth: StyleSheet.hairlineWidth * 2, borderLeftColor: pv.color.line, paddingLeft: pv.space.md },
   statCopy: { flexShrink: 1, minWidth: 0 },
+  brief: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm, paddingVertical: pv.space.sm },
+  briefRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
+  briefText: { flexShrink: 1 },
 });

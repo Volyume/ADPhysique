@@ -333,6 +333,8 @@ afterEach(() => {
 
 // ─── Tree helpers ───────────────────────────────────────────────────────────
 
+const rowText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|').replace(/\u00A0/g, ' ');
+
 function flattenText(tree) {
   const out = [];
   (function visit(node) {
@@ -362,6 +364,8 @@ const REVIEW_WEEK = Date.now() - 86400000;
 const coachOutput = (over = {}) => ({ weekStart: REVIEW_WEEK, adjustments: { calories: { applied: true, newKcal: 2350 } }, hasEnoughData: true, ...over });
 const checkinFor = (weekStart = REVIEW_WEEK) => ({ weekStart, energyScore: 3 });
 const plateauSurfacingMod = require('../../lib/plateauSurfacing');
+const foodDbMod = require('../../lib/food/db');
+let foodRollupOriginal = null;
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 
 // FOUNDER DECISION (fully free, no tier split, no trial): HomeScreen no
@@ -394,6 +398,12 @@ const DEFAULT_DB = {
   getAllMesocyclesForUser: async () => [],
   getRoutineExercisesWithDetails: async () => [],
   getExerciseById: async () => null,
+  // LOC-869: the Nutrition row's remaining calories read these (lib/food/remainingToday.js).
+  getNutritionTargets: async () => null,
+  getLatestBodyWeight: async () => null,
+  getLatestBodyComposition: async () => null,
+  getWorkoutSetsForWorkoutIds: async () => [],
+  getExerciseLookup: async () => require('../../lib/exercise/lookup').buildExerciseLookup([]),
 };
 const DEFAULT_LIB = {
   resolveProgrammePosition: async () => null,
@@ -422,6 +432,8 @@ function applyFixture({ db = {}, lib = {} } = {}) {
     dbOriginals[key] = database[key];
     database[key] = db[key] ?? DEFAULT_DB[key];
   }
+  foodRollupOriginal = foodDbMod.getRollupForDay;
+  foodDbMod.getRollupForDay = db.getRollupForDay ?? (async () => null);
   libOriginals = {};
   for (const key of Object.keys(DEFAULT_LIB)) {
     const mod = LIB_MODULES[key];
@@ -431,6 +443,7 @@ function applyFixture({ db = {}, lib = {} } = {}) {
 }
 
 function restoreFixture() {
+  if (foodRollupOriginal) { foodDbMod.getRollupForDay = foodRollupOriginal; foodRollupOriginal = null; }
   if (dbOriginals) { for (const k of Object.keys(dbOriginals)) database[k] = dbOriginals[k]; dbOriginals = null; }
   if (libOriginals) { for (const k of Object.keys(libOriginals)) { LIB_MODULES[k][k] = libOriginals[k]; } libOriginals = null; }
 }
@@ -458,8 +471,12 @@ function withPlan() {
     getRoutinesForPlan: async () => [ROUTINE],
   };
 }
+// A resolved position carries `execution` (programmePosition.js:194, executionSummary): Today reads the
+// week's counts from it, so fixtures build it with the same producer rather than writing the counts by hand.
+const { executionSummary } = require('../../lib/blockProgression');
+const withExecution = (position) => ({ ...position, execution: executionSummary(position.sessions) });
 function programmePosition(recoveryState = null) {
-  return async () => ({
+  return async () => withExecution({
     nextSession: NEXT_SESSION,
     sessions: [{ routineId: 'r1', state: 'outstanding' }],
     activeWeekId: 'w1',
@@ -504,7 +521,7 @@ const mergeStyle = (s) => {
 /** Pressable hosts that are filled with the ink colour: the dark buttons on the page. */
 const darkButtons = (tree) => hosts(tree, (n) => n.props?.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.ink);
 const NOT_LOGGED = /Not logged today/;
-const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
+const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|').replace(/\u00A0/g, ' ');
 
 beforeEach(() => { mockRedesign = true; });
 
@@ -561,9 +578,38 @@ describe('Today, redesigned: the main card in each state', () => {
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     const text = flattenText(tree);
-    expect(text).toContain('No active plan yet');
-    expect(byLabel(tree, 'Start your first workout').length).toBeGreaterThan(0);
+    // LOC-869 (F-088): the approved empty frame, one main action. "Start your first
+    // workout" is no longer a second row: a blank workout is a quiet text action.
+    expect(text).toContain('Choose your programme');
+    expect(text).not.toContain('No active plan yet');
+    expect(byLabel(tree, 'Start a blank workout. You do not need a plan to start.').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Start your first workout')).toHaveLength(0);
     expect(darkButtons(tree)).toHaveLength(1);
+  });
+
+  test('no plan (the approved B01 empty frame, TodayScreens.js:131-132): the title, the one sentence and ONE primary, "Choose programme", that opens the library; the other two ways in are text', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const nav = makeNav();
+    const { tree, errors } = await mountHome({ navigation: nav });
+    expect(errors).toEqual([]);
+    const block = byTestID(tree, 'today-empty-block')[0];
+    const words = nodeText(block);
+    expect(words).toContain('Choose your programme');
+    expect(words).toContain('Build a plan or pick one from the library, and your next workout appears here.');
+    // The old second button and the six-week sentence are not in the block.
+    expect(words).not.toContain('Browse plans');
+    expect(words).not.toContain('six-week');
+    // ONE primary: the dark button is "Choose programme" and it goes to the library.
+    expect(darkButtons(tree)).toHaveLength(1);
+    const primary = byTestID(tree, 'today-choose-programme')[0];
+    expect(nodeText(primary)).toBe('Choose programme');
+    await TestRenderer.act(async () => { primary.props.onPress(); });
+    expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'PlanLibrary' }));
+    // Each capability the old block had keeps a place, as a quiet text action (not dark, not outlined).
+    expect(byTestID(tree, 'today-start-with-plan')).not.toHaveLength(0);
+    expect(nodeText(byTestID(tree, 'today-start-with-plan')[0])).toBe('Build a plan for me');
+    expect(byTestID(tree, 'today-start-blank')).not.toHaveLength(0);
   });
 
   test('a finished block: Choose what comes next is the one dark button, with the other choices as text', async () => {
@@ -578,26 +624,35 @@ describe('Today, redesigned: the main card in each state', () => {
     });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(flattenText(tree)).toContain('Every week of this block is done');
+    // The approved B03 block-complete frame (LOC-869): eyebrow, name, "N weeks done. Choose what comes next." and the button.
+    const txt = flattenText(tree);
+    expect(txt).toContain('Training block');
+    expect(txt).toContain('Block complete');
+    expect(txt).toContain('6 weeks done. Choose what comes next.');
+    expect(txt).toContain('Choose next block');
     expect(byLabel(tree, 'Choose what comes after this block').length).toBeGreaterThan(0);
     expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
     expect(byLabel(tree, 'Post this finished block to Community').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
   });
 
-  test('a complete week asks for nothing: no dark button, one text action for another session', async () => {
+  test('a complete week (the approved B03 frame): "This week", "Week complete", the count, one dark Start a blank workout and a text action for another session', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({
       db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
-      lib: { resolveProgrammePosition: async () => ({
+      lib: { resolveProgrammePosition: async () => withExecution({
         nextSession: null, sessions: [{ routineId: 'r1', state: 'completed' }], activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: true,
       }) },
     });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(flattenText(tree)).toContain('Every session done this week');
+    const txt = flattenText(tree);
+    expect(txt).toContain('This week');
+    expect(txt).toContain('Week complete');
+    expect(txt).toContain('1 of 1 workout done.');
+    expect(txt).toContain('Start a blank workout');
     expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
-    expect(darkButtons(tree)).toHaveLength(0);
+    expect(darkButtons(tree)).toHaveLength(1);
   });
 });
 
@@ -624,7 +679,7 @@ describe('Today, redesigned: the "needs you" line (items 46 and 50)', () => {
     // Flag on: Text shaping puts a no-break space between the figure and its unit.
     expect(words).toContain('Calories adjusted to 2350\u00A0kcal. See why.');
     expect(words).toContain('See why'); // the action word
-    expect(line.findAll((n) => n.props?.name === 'chevron-forward').length).toBeGreaterThan(0);
+    expect(line.findAll((n) => n.props?.name === 'chevron').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
   });
 });
@@ -652,8 +707,10 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     expect(errors).toEqual([]);
     const text = flattenText(tree);
     expect(text).toMatch(NOT_LOGGED);
-    expect(byTestID(tree, 'evidence-panel').length).toBeGreaterThan(0);
-    expect(text).toMatch(/morning weigh-ins? this week/);
+    // LOC-869 (F-300): the "Since your check-in" pane is not drawn; its weigh-in line rides the Next check-in row.
+    expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
+    expect(text).not.toContain('Since your check-in');
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/weigh-ins? this week/);
     // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
     expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
@@ -708,14 +765,17 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
   });
   const foodRow = (tree) => byTestID(tree, 'today-log-food')[0];
-  const rowText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
 
-  test('B2: a "Log food" row with no figures shows in every state and opens the diary', async () => {
+  // LOC-869 supersedes ruling B2 (LOC-825, "no figures, opens the diary") on the CEO's
+  // ruling for LOC-894 (2 Dec, item 8): the shortcut opens FOOD SEARCH and shows the
+  // figure the Nutrition tab shows, or it is not a shortcut.
+  const TARGETS = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
+  test('a "Log food" row shows in every state and opens food search for today, not the diary', async () => {
     const cases = [
       ['a training day', () => { useAppStore.setState(PRO_USER); trainingFixture(); }],
       ['no plan', () => { useAppStore.setState(PRO_USER); applyFixture({ db: { getActivePlan: async () => null } }); }],
       ['a workout in progress', () => { useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } }); trainingFixture(); }],
-      ['today\'s weight already logged (the weigh-in row is gone)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
+      ['today\'s weight already logged (the weigh-in row stays, with Edit)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
       ['an open ED flag', () => { useAppStore.setState(PRO_USER); trainingFixture({ getOpenEdPatternFlag: async () => true }); }],
     ];
     for (const [name, arrange] of cases) {
@@ -725,14 +785,41 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       expect({ name, errors }).toEqual({ name, errors: [] });
       const row = foodRow(tree);
       expect({ name, shown: !!row }).toEqual({ name, shown: true });
-      expect(rowText(row)).toBe('Nutrition|Log food'); // no figure, no remaining text
+      expect(rowText(row)).toBe('Nutrition|Log food'); // no stored target and nothing logged: no figure to show
       await TestRenderer.act(async () => { row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Log food')[0].props.onPress(); });
       const calls = [...nav.navigate.mock.calls, ...nav.getParent().navigate.mock.calls];
-      expect({ name, opened: calls.some((c) => c[0] === 'DiaryTab') }).toEqual({ name, opened: true });
+      const food = calls.find((c) => c[0] === 'DiaryTab');
+      expect({ name, screen: food?.[1]?.screen }).toEqual({ name, screen: 'FoodSearch' });
+      expect(food[1].params.entryDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       TestRenderer.act(() => { tree.unmount(); });
       currentTree = null;
       restoreFixture();
     }
+  });
+
+  test('the Nutrition row shows the calories remaining, the Nutrition tab\'s own figure (also under an open flag: the Diary has no gate)', async () => {
+    for (const flag of [false, true]) {
+      useAppStore.setState(PRO_USER);
+      trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 1250 }), getOpenEdPatternFlag: async () => flag });
+      const { tree } = await mountHome({});
+      expect({ flag, row: rowText(foodRow(tree)) }).toEqual({ flag, row: 'Nutrition|1,150 kcal remaining|Log food' });
+      TestRenderer.act(() => { tree.unmount(); });
+      currentTree = null;
+      restoreFixture();
+    }
+  });
+
+  test('past the target the row says over, and with no target it says what was logged', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 2500 }) });
+    let mounted = await mountHome({});
+    expect(rowText(foodRow(mounted.tree))).toBe('Nutrition|100 kcal over|Log food');
+    TestRenderer.act(() => { mounted.tree.unmount(); });
+    currentTree = null;
+    restoreFixture();
+    trainingFixture({ getRollupForDay: async () => ({ kcal_total: 800 }) });
+    mounted = await mountHome({});
+    expect(rowText(foodRow(mounted.tree))).toBe('Nutrition|800 kcal logged|Log food');
   });
 
   test('A1: the inline entry carries the frame look: last weight in the box, one "Save weight" action', async () => {
@@ -764,7 +851,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     trainingFixture({ getRoutinesForPlan: async () => [ROUTINE] });
     applyFixture({
       db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
-      lib: { resolveProgrammePosition: async () => ({
+      lib: { resolveProgrammePosition: async () => withExecution({
         nextSession: NEXT_SESSION,
         sessions: [{ routineId: 'r1', state: 'completed' }, { routineId: 'r2', state: 'completed' }, { routineId: 'r3', state: 'outstanding' }, { routineId: 'r4', state: 'outstanding' }],
         activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: false,
@@ -799,14 +886,58 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     }
   });
 
-  test('D2: "Latest review" is a title and a date, "Next check-in" the countdown, and no Last workout row (E1)', async () => {
+  test('D2: "Latest review" is a title and a date, "Next check-in" the countdown (the check-in words), and the last workout is back (LOC-869)', async () => {
     useAppStore.setState(PRO_USER);
     trainingFixture({ getAllWeeklyCheckinsForUser: async () => [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }] });
-    const { tree } = await mountHome({});
+    const nav = makeNav();
+    const { tree } = await mountHome({ navigation: nav });
     const review = rowText(byTestID(tree, 'today-latest-review')[0]);
     expect(review).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|/);
-    expect(flattenText(tree)).not.toMatch(/Last workout|kg lifted/);
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|(In \d+ days|Tomorrow|Check-in is open)/);
+    // E1 (no Last workout row) is superseded: the approved frame draws it and the brief asks for it to be reachable.
+    const last = byTestID(tree, 'today-last-workout-row')[0];
+    expect(rowText(last)).toBe('Session'); // the fixture row has no minutes or sets, so no facts line
+    expect(flattenText(tree)).toMatch(/Last workout . Yesterday/);
+    await TestRenderer.act(async () => { last.props.onPress(); });
+    expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w1', readOnly: true }));
+  });
+});
+
+describe('Today, redesigned: the last workout opens the same summary as Train (D218, LOC-869 review)', () => {
+  // Train (PlansScreen), History and "Rate your last session" all build the summary params
+  // with the shared exercise lookup. Today's door once passed null, so a dumbbell (per hand)
+  // exercise was counted as a total load: a different tonnage from the same workout.
+  test('the row says the summary\'s own total lifted, and its door opens the params built with the lookup', async () => {
+    const { buildExerciseLookup } = require('../../lib/exercise/lookup');
+    const { sessionSummaryParams } = require('../../lib/sessionReport');
+    const lookup = buildExerciseLookup([
+      { id: 'db-press', name: 'Dumbbell Shoulder Press', primaryMuscle: 'front_delts', exerciseType: 'weight_reps', loadSemantics: 'per_hand' },
+    ]);
+    const sets = [{ id: 's1', workoutId: 'w1', exerciseId: 'db-press', weight: 20, actualReps: 10, setType: 'straight', createdAt: 1, setNumber: 1 }];
+    const w = { ...completedWorkout('w1', 1), durationMinutes: 50 };
+    const withLookup = sessionSummaryParams(w, sets, lookup);
+    const withNull = sessionSummaryParams(w, sets, null);
+    expect(withLookup.tonnage).not.toBe(withNull.tonnage); // the lookup matters for this session
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: {
+        ...withPlan(),
+        getAllWorkouts: async () => [w],
+        getWorkoutSetsForWorkoutIds: async () => sets,
+        getExerciseLookup: async () => lookup,
+      },
+      lib: {},
+    });
+    const nav = makeNav();
+    const { tree } = await mountHome({ navigation: nav });
+    const last = byTestID(tree, 'today-last-workout-row')[0];
+    expect(rowText(last)).toContain(`${Math.round(withLookup.tonnage).toLocaleString('en-GB')}`);
+    expect(rowText(last)).toContain('lifted');
+    await TestRenderer.act(async () => { last.props.onPress(); });
+    const params = nav.navigate.mock.calls.find((c) => c[0] === 'WorkoutSummary')[1];
+    expect(params.tonnage).toBe(withLookup.tonnage);
+    expect(params.exerciseCount).toBe(withLookup.exerciseCount);
+    expect(params.readOnly).toBe(true);
   });
 });
 
@@ -844,6 +975,179 @@ describe('Today, redesigned: nothing changes with the flag off', () => {
 });
 
 // Last on purpose: its first load never settles, and the screen keeps a load in flight that later mounts would wait on.
+// ─── LOC-869 (piece 12): Today set back to the approved frame ───────────────
+// Each test names the register row or owner-brief bullet it pins and was run
+// against origin/main 1883e6c4e, where it fails (the row is the producer's
+// output, not a stored example).
+describe('Today, redesigned: the approved frame (LOC-869)', () => {
+  const planned = (db = {}) => applyFixture({
+    db: {
+      ...withPlan(),
+      getAllWorkouts: async () => [{ ...completedWorkout('w1', 1), routineName: 'Pull Day', durationMinutes: 52, setCount: 20 }],
+      ...db,
+    },
+    lib: { resolveProgrammePosition: programmePosition(null) },
+  });
+  const DEFERRED = { ...PRO_USER, userProfile: { ...PRO_USER.userProfile, coachingDeferred: true } };
+
+  test('owner brief: the card says "Next workout" and the programme name is not the eyebrow (programme and workout are distinct)', async () => {
+    useAppStore.setState(PRO_USER);
+    planned({ getActivePlan: async () => ({ id: 'p1', name: 'Mens Physique Off Season - Allan' }) });
+    const { tree } = await mountHome({});
+    const text = flattenText(tree);
+    expect(text).toContain('Next workout');
+    expect(text).not.toContain('Mens Physique Off Season');
+    expect(byTestID(tree, 'today-start').length).toBeGreaterThan(0);
+  });
+
+  test('owner brief: the workout-options button has a purpose, said to a screen reader, and opens the sheet', async () => {
+    useAppStore.setState(PRO_USER);
+    planned();
+    const { tree } = await mountHome({});
+    const btn = byTestID(tree, 'today-options')[0];
+    expect(btn.props.accessibilityLabel).toBe('Workout options');
+    expect(btn.props.accessibilityHint).toMatch(/view the workout.*skip.*different session/i);
+  });
+
+  test('owner brief: "On track" is the Coaching link in the approved place, never a chip above Start', async () => {
+    useAppStore.setState(PRO_USER);
+    planned({ getCurrentMesocycleWeek: async () => ({ weekIndex: 2, plannedWeeks: 6, mesocycleId: 'm1', recoveryState: null }) });
+    const { tree } = await mountHome({});
+    const text = flattenText(tree);
+    expect(text).not.toContain('On track for this block');
+    expect(text.indexOf('Coaching')).toBeGreaterThan(text.indexOf('Start workout'));
+    expect(byLabel(tree, 'Training block on track')).toHaveLength(1);
+    expect(byTestID(tree, 'readiness-chip')).toHaveLength(0);
+  });
+
+  test('F-092: a quick-start person (coaching deferred) has the weigh-in row, in the panel under the card', async () => {
+    useAppStore.setState(DEFERRED);
+    planned();
+    const { tree } = await mountHome({});
+    const panel = byTestID(tree, 'today-panel')[0];
+    expect(nodeText(panel)).toContain('Morning weight');
+    expect(byLabel(tree, 'Log morning weight').length).toBeGreaterThan(0);
+    expect(flattenText(tree).indexOf('Morning weight')).toBeGreaterThan(flattenText(tree).indexOf('Start workout'));
+  });
+
+  test('F-093: once the weight is in, the row stays with its figure and an Edit that opens the entry', async () => {
+    useAppStore.setState(PRO_USER);
+    planned({ getMorningWeightToday: async () => ({ weightKg: 182 }), getMorningWeightsLast14Days: async () => [{ weightKg: 182, loggedAt: Date.now() - 1000 }] });
+    const { tree } = await mountHome({});
+    const row = byTestID(tree, 'today-weight-logged')[0];
+    expect(row).toBeTruthy();
+    expect(nodeText(row)).toMatch(/Morning weight\|182 kg\|Edit/);
+    await TestRenderer.act(async () => { byTestID(tree, 'today-weight-edit')[0].props.onPress(); });
+    expect(byLabel(tree, 'Save weight').length).toBeGreaterThan(0);
+  });
+
+  test('F-093 safety: under an open flag the logged row says it is logged and carries no figure', async () => {
+    useAppStore.setState(PRO_USER);
+    planned({ getMorningWeightToday: async () => ({ weightKg: 82.4 }), getOpenEdPatternFlag: async () => true });
+    const { tree } = await mountHome({});
+    const row = byTestID(tree, 'today-weight-logged')[0];
+    expect(nodeText(row)).toBe('Morning weight|Logged today|Edit');
+    expect(flattenText(tree)).not.toContain('82.4');
+  });
+
+  test('F-300: no "Since your check-in" container, and the check-in is one row in Coaching with the check-in words', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({
+      db: {
+        ...withPlan(),
+        getAllWorkouts: async () => [completedWorkout('w1', 1)],
+        getAllWeeklyCheckinsForUser: async () => [{ energyScore: 3, createdAt: Date.now() - 3 * 86400000, weekStart: Date.now() - 3 * 86400000 }],
+        getMorningWeightsLast14Days: async () => [{ weightKg: 82, loggedAt: Date.now() - 1000 }],
+        getLatestCoachOutput: async () => coachOutput(),
+        getLatestCheckin: async () => checkinFor(),
+      },
+      lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: realIsCompletedCoachDecision },
+    });
+    const { tree } = await mountHome({});
+    const text = flattenText(tree);
+    expect(text).not.toContain('Since your check-in');
+    expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
+    expect(text).not.toMatch(/to your next check-in|Check-in is today/);
+    expect(nodeText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|(In \d+ days|Tomorrow|Check-in is open)/);
+  });
+
+  test('F-300: a withheld state (open flag) draws no block link in the Coaching head, as the approved frame', async () => {
+    useAppStore.setState(PRO_USER);
+    planned({ getOpenEdPatternFlag: async () => true });
+    const { tree } = await mountHome({});
+    expect(flattenText(tree)).not.toContain('How this block works');
+    expect(flattenText(tree)).not.toContain('Training block on track');
+  });
+
+  test('F-070: a person who has not set up coaching sees no check-in countdown on Today', async () => {
+    useAppStore.setState(DEFERRED);
+    planned();
+    const { tree } = await mountHome({});
+    expect(byTestID(tree, 'today-next-checkin')).toHaveLength(0);
+    expect(flattenText(tree)).not.toMatch(/check-in/i);
+  });
+
+  test('F-088: with no plan, "Set up coaching" is not said again beside the empty block', async () => {
+    useAppStore.setState(DEFERRED);
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const { tree } = await mountHome({});
+    const text = flattenText(tree);
+    expect(text).toContain('Choose your programme');
+    expect(byTestID(tree, 'coaching-setup-card')).toHaveLength(0);
+    expect(byTestID(tree, 'coaching-setup-row')).toHaveLength(0);
+    expect(text).not.toMatch(/Your current plan stays in place/);
+  });
+
+  test('last workout: the approved row is there with its day and facts, and absent with no finished session', async () => {
+    useAppStore.setState(PRO_USER);
+    planned();
+    let mounted = await mountHome({});
+    expect(rowText(byTestID(mounted.tree, 'today-last-workout-row')[0])).toBe('Pull Day|52 min · 20 sets');
+    expect(flattenText(mounted.tree)).toMatch(/Last workout . Yesterday/);
+    TestRenderer.act(() => { mounted.tree.unmount(); });
+    currentTree = null;
+    restoreFixture();
+    applyFixture({ db: { ...withPlan(), getAllWorkouts: async () => [] }, lib: { resolveProgrammePosition: programmePosition(null) } });
+    mounted = await mountHome({});
+    expect(byTestID(mounted.tree, 'today-last-workout')).toHaveLength(0);
+  });
+
+  test('F-301: a loader that fails says so in one calm row, and Try again reloads', async () => {
+    useAppStore.setState(PRO_USER);
+    let calls = 0;
+    planned({ getAllRoutineExerciseCounts: async () => { calls += 1; if (calls === 1) throw new Error('db gone'); return {}; } });
+    const { tree } = await mountHome({});
+    const row = byTestID(tree, 'today-load-error')[0];
+    expect(row).toBeTruthy();
+    expect(nodeText(row)).toBe('Some of Today did not load.|Try again');
+    await TestRenderer.act(async () => {
+      row.props.onPress();
+      for (let i = 0; i < 25; i++) await Promise.resolve();
+      await new Promise((r) => setImmediate(r));
+    });
+    expect(calls).toBeGreaterThan(1);
+    expect(byTestID(tree, 'today-load-error')).toHaveLength(0);
+  });
+
+  test('F-301: a clean load draws no error row', async () => {
+    useAppStore.setState(PRO_USER);
+    planned();
+    const { tree } = await mountHome({});
+    expect(byTestID(tree, 'today-load-error')).toHaveLength(0);
+  });
+
+  test('owner brief: the page edge is the Page token, the same number the other screens use', async () => {
+    useAppStore.setState(PRO_USER);
+    planned();
+    const { tree } = await mountHome({});
+    const scroll = tree.root.findAll((n) => n.props?.contentContainerStyle && n.props?.keyboardShouldPersistTaps === 'handled')[0];
+    expect(mergeStyle(scroll.props.contentContainerStyle).paddingHorizontal).toBe(dt.space.pageSide(412));
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'HomeScreen.js'), 'utf8');
+    expect(src).toMatch(/const pageSide = usePageSide\(\);/);
+    expect(src).not.toMatch(/space\.pageSide\(/);
+  });
+});
+
 describe('Today, redesigned: the first load pending (S11)', () => {
   test('while the first load is pending the skeleton stands in and no main card is drawn', async () => {
     useAppStore.setState(PRO_USER);

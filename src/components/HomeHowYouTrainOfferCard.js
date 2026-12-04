@@ -11,31 +11,44 @@
  * moment anything is set up. The gating lives in HomeScreen.js; this file
  * renders only the card's content, on the shared Card and Button.
  */
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, type, radius } from '../styles/theme';
+import { spacing, type, radius, redesignTokens } from '../styles/theme';
+import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
-import { TodayRow, TodayTextAction } from './home/TodayDesign';
+import { TodayRow } from './home/TodayDesign';
 
 export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
   const t = useTheme();
   if (t.redesign) {
-    // LOC-742 Step 4: a plain offer row, one action to set it up, "No thanks"
-    // to retire it for good. Same words as the card.
+    // LOC-869 (F-206, F-300): the approved frame's offer is a plain row, a short title and one
+    // sentence, with no icon, no paragraph and no second button. The longer wording lives on
+    // the Injuries & limitations screen it opens. "No thanks" is a close control at the right
+    // (it retires the offer for good, same as the card's button did).
     return (
-      <View testID="home-how-you-train-offer">
-        <TodayRow
-          first
-          leadingIcon="body-outline"
-          label="Anything Volyume should build your training around?"
-          detail="Injuries, pain, long-term conditions or disabilities. Tell Volyume once and it takes them into account when choosing exercises and building your training. Entirely optional, and you can change it any time."
-          accessibilityLabel="Anything Volyume should build your training around? Injuries, pain, long-term conditions or disabilities. Entirely optional. Set it up"
-          onPress={onSetUp}
-        />
-        <TodayTextAction label="No thanks" icon={null} onPress={onDismiss} accessibilityLabel="No thanks. Hides this offer for good." />
+      <View style={styles.offerRow} testID="home-how-you-train-offer">
+        <View style={styles.offerBody}>
+          <TodayRow
+            first
+            label="Any injuries or limitations?"
+            detail="Tell us once and your plan and swaps will work around them."
+            accessibilityLabel="Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
+            onPress={onSetUp}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="No thanks. Hides this offer for good."
+          hitSlop={redesignTokens.hit.slop(44)}
+          onPress={onDismiss}
+          style={styles.offerDismiss}
+          testID="home-how-you-train-offer-dismiss"
+        >
+          <Icon name="close" role="inline" color={redesignTokens.color.muted} />
+        </Pressable>
       </View>
     );
   }
@@ -61,6 +74,9 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
 }
 
 const styles = StyleSheet.create({
+  offerRow: { flexDirection: 'row', alignItems: 'center' },
+  offerBody: { flex: 1, minWidth: 0 },
+  offerDismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   card: { marginBottom: spacing.md },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

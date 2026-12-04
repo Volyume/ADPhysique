@@ -34,6 +34,7 @@ Where it writes (all optional; `paths.js` is the one place that decides):
 | `PAPER_RENDER_FONT_SCALE` | the phone's own text size, 0.5 to 3 (`2` is Android's largest) | `1` |
 | `PAPER_RENDER_REDESIGN=1` | draw the redesigned look (LOC-742): the Jest config maps `lib/redesign` to `redesignOn.js`, the flag on for this run only; the shipped flag in `src/lib/redesign.js` is never edited | off (the real flag decides) |
 | `PAPER_RENDER_SET=kit-trial` | the kit trial's three surfaces only (see "The kit trial") | unset |
+| `PAPER_RENDER_SET=today-states` | Today in the light theme in three states (LOC-869): `today-morning` (weigh-in not logged), `today-after-workout` (newest session this morning), `today-empty` (a new account, no programme); run with `PAPER_RENDER_REDESIGN=1`, then `shoot.js` and `clipCheck.js` | unset |
 
 Output:
 

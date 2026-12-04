@@ -544,7 +544,7 @@ describe('RB6 fixes (D97-25): the return experience holds under adversarial revi
   test('RB6-3: the Home chip states the calendar fact for an unearned recovery week', () => {
     const src = read('lib/readinessSummary.js');
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the calendar fact stays; "ease back in" told the athlete to train lighter)
-    expect(src).toMatch(/Recovery week on the calendar\. Pick up whenever suits you\./);
+    expect(src).toMatch(/Recovery week, pick up whenever suits you/);
   });
 
   // RE-ANCHORED D224 (founder order 2026-10-11, on Today: "Remove the

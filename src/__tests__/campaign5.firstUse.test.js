@@ -501,7 +501,7 @@ describe('HOME: zero history has one clear next action and claims no history (C5
       fatigueHistory: [],
       lastSession: null,
     });
-    expect(summary.line).toBe('See how this block works.');
+    expect(summary.line).toBe('See how this block works');
     expect(summary.line).not.toMatch(/\d+ of \d+/);
 
     // The default block-phase read still holds, counter-free, once a
