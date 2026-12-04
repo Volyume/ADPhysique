@@ -21,13 +21,22 @@ const pv = redesignTokens;
 /**
  * Week bar: `total` segments, `done` charcoal, the next one amber, the rest
  * grey. The words beside it ("Week 3 of 8") carry the meaning.
+ *
+ * `states` (LOC-863): one state per segment, for a bar whose segments are not a
+ * prefix: 'done' charcoal, 'current' amber, anything else ('todo', 'skipped')
+ * grey. The workout's exercise bar uses it, because a lifter can jump to the
+ * fifth exercise and the four before it are not done for having been passed.
+ * @param {{ total: number, done?: number, current?: boolean, states?: string[] }} props
  */
-export function SegmentBar({ total, done, current = true }) {
+export function SegmentBar({ total, done = 0, current = true, states }) {
   return (
     <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: total }, (_, i) => {
         let bg = pv.color.ringTrack;
-        if (i < done) bg = pv.color.ink;
+        if (states) {
+          if (states[i] === 'done') bg = pv.color.ink;
+          else if (states[i] === 'current') bg = pv.color.amber;
+        } else if (i < done) bg = pv.color.ink;
         else if (current && i === done) bg = pv.color.amber;
         return <View key={i} style={[styles.segment, { backgroundColor: bg }]} />;
       })}
@@ -60,7 +69,9 @@ export function StatusMark({ state, size = 28 }) {
 }
 
 const styles = StyleSheet.create({
+  // sweep-allow off-token-spacing: the approved segment bar's own 5 dp gap (the kit's `space.fine`), drawn here since this file is svg-free
   segments: { flexDirection: 'row', gap: 5, marginTop: 8 },
+  // sweep-allow off-token-radius: the approved segment's own 3 dp rounding (the kit's `round.track`)
   segment: { flex: 1, height: 6, borderRadius: 3 },
   mark: { alignItems: 'center', justifyContent: 'center' },
   markTodo: { borderWidth: 1.5, borderColor: pv.color.outline },

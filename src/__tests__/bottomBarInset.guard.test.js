@@ -37,11 +37,13 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
     // area; the 48 dp fallback was a band of space between the bar and the
     // keypad on Android). The spacer alone holds the inset while no well is
     // open.
-    expect(screen).not.toMatch(/<KeyboardBar[\s\S]{0,600}?safeBottom=\{safeBottom\}/);
-    expect(screen).toMatch(/<KeyboardBar[\s\S]{0,800}?safeBottom=\{0\}/);
+    expect(screen).not.toMatch(/<KeyboardBar[\s\S]{0,1000}?safeBottom=\{safeBottom\}/);
+    // RE-POINTED (LOC-863, piece 6): the bar gained its step and note props, so safeBottom sits further from the tag (window 800 to 1000).
+    expect(screen).toMatch(/<KeyboardBar[\s\S]{0,1000}?safeBottom=\{0\}/);
     expect(screen).toContain('{inputOpen ? null : <View style={{ height: safeBottom }} />}');
     const bar = read('components/workout/session/KeyboardBar.js');
-    expect(bar).toContain('{ paddingBottom: Math.max(0, safeBottom) }');
+    // RE-POINTED (LOC-863, piece 6): the bar adds the inset to its own base padding (pv.space.sm) in one style object.
+    expect(bar).toContain('paddingBottom: pv.space.sm + Math.max(0, safeBottom)');
   });
 
   test('the SafeAreaProvider actually receives initial metrics (R2 root cause)', () => {

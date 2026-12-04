@@ -54,7 +54,7 @@ import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';
 import SetRowSheet from '../components/workout/session/SetRowSheet';
 import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import HistorySheet from '../components/workout/session/HistorySheet';
-import RecordLine, { recordText, celebrateRecord } from '../components/workout/session/RecordLine';
+import RecordLine, { recordText, celebrateRecord, toastRecord } from '../components/workout/session/RecordLine';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
@@ -535,7 +535,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     celebrateRef.current = { exerciseId, key: `${record.type}|${recordText(record)}` };
     setExerciseRecords((prev) => ({ ...prev, [exerciseId]: record }));
     celebrateRecord(record, { reduceMotion: !!reduceMotion });
-  }, [reduceMotion]);
+    // The approved personal-best moment: "New personal best: 34 kg × 9" (not for a first lift, not under calm mode).
+    toastRecord(record, (message) => toast.show(message));
+  }, [reduceMotion, toast]);
   // Stage D (D220): the rest length behind a section header's timer well.
   // `restOverrides` is this session's chosen length per exercise id (so a
   // freeform slot with no plan row can still be changed); a plan row is
@@ -5941,11 +5943,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // the first. The id names the field and the row, and the accessory is
   // keyed by it, so every open well mounts its own. Every iOS well gets one,
   // the time well included (audit B2).
+  // The draft is only what the person typed: the well shows it while it still means the stored seconds. Any
+  // other writer of the entry (the Last cell, Same as last, use last session, History "Use", a warm-up or a
+  // prescription apply) moves the stored seconds away from the draft, and the well then shows what will be
+  // saved instead of a stale 45 over a stored 60 (LOC-863, review round 2). One rule at the well, so no writer
+  // can forget to clear the draft.
+  const timeDraftHoldsStored = timeDraft != null && String(parseTimeToSeconds(timeDraft)) === String(activeSource?.reps ?? '');
   const barAccessoryId = activeField ? `${LOGGER_BAR_ACCESSORY_ID}-${activeField}-${editingSet ? editingSet.id : 'next'}` : null;
   const activeInputField = activeField ? {
     field: activeField,
     value: activeIsTime
-      ? (timeDraft != null ? timeDraft : (activeSource?.reps === '' || activeSource?.reps == null ? '' : formatSeconds(activeSource.reps)))
+      ? (timeDraftHoldsStored ? timeDraft : (activeSource?.reps === '' || activeSource?.reps == null ? '' : formatSeconds(activeSource.reps)))
       : String(activeSource?.[activeField] ?? ''),
     onChangeText: handleInputChange,
     // 'numbers-and-punctuation' is an iOS keyboard; Android has no mapping
@@ -6002,6 +6010,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
       return next;
     });
+    // An open well now holds the applied value: the next key replaces it, as it does when a well opens.
+    replaceOnFirstKeyRef.current = true;
   }
   function handleUseLastSession() {
     hapticsVocab.setLogged();
@@ -6215,6 +6225,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const nextLast = isWarmupEntry
     ? lastWarmupCellFor(loggedSets.filter((x) => !isWorkingSetRow(x)).length)
     : lastCellFor(workingLogged);
+  // The "Use" action: last session's set into the wells, counted as typed (Law A: history, never the
+  // target). The Last cell and the key bar's "Same as last" key (LOC-863) both run it.
+  function applyLastSetForNext() {
+    if (!nextLast) return;
+    hapticsVocab.setLogged();
+    audit('workout.beatline.apply', { exerciseId: exercise?.id, setIndex: workingLogged });
+    applyLastSetToEntry(nextLast);
+  }
   if (nextRowShown) setTableRows.push({
     id: 'next',
     marker: markerForSet(currentSet.setType, workingLogged + 1),
@@ -6231,13 +6249,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     busy: saving,
     inputField: !editingSet ? activeInputField : null,
     onPressMarker: () => setShowSetTypePicker(true),
-    onPressLast: nextLast ? () => {
-      // The "Use" action: last session's set into the wells, counted as typed
-      // (Law A: history, never the target).
-      hapticsVocab.setLogged();
-      audit('workout.beatline.apply', { exerciseId: exercise?.id, setIndex: workingLogged });
-      applyLastSetToEntry(nextLast);
-    } : undefined,
+    onPressLast: nextLast ? applyLastSetForNext : undefined,
     onPressWell: (field) => openWell(field),
     onCheck: cluster ? finishCluster : handleCompleteSetPress,
     testIDs: { row: 'volyume-next-set-row', marker: 'volyume-set-type-btn', last: 'volyume-last-cell', weight: 'volyume-well-weight', reps: 'volyume-well-reps' },
@@ -6447,11 +6459,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const bestSetText = (() => {
     const life = recordsHistory?.records?.lifetime;
     if (!life) return null;
-    const one = (n) => String(Math.round(Number(n) * 10) / 10);
     if (setTableKind === 'reps_only') return life.mostReps ? `${life.mostReps.reps} ${Number(life.mostReps.reps) === 1 ? 'rep' : 'reps'}` : null;
     if (setTableKind === 'duration') return life.longestSet ? formatSeconds(life.longestSet.reps) : null;
     if (setTableKind === 'distance') return null;
-    return life.heaviest ? `${one(life.heaviest.weight)} ${units} × ${life.heaviest.reps}` : null;
+    return life.heaviest ? (kgByReps(life.heaviest.weight, life.heaviest.reps, { units, noLoad: null }) || null) : null;
   })();
   // The Exercises sheet: every exercise with its state; the next one that is
   // not left out names the Skip row and the Next exercise button.
@@ -6526,6 +6537,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <LoggerTopBar
           index={currentExerciseIndex}
           count={workoutExercises.length}
+          states={exerciseSheetItems.map((it) => (it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'skipped' : 'todo'))}
           startTime={workoutStartTime}
           onClose={() => { Keyboard.dismiss(); setShowLeaveSheet(true); }}
           onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}
@@ -7027,6 +7039,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : units}
                 mode={activeIsTime ? 'time' : 'number'}
                 onStep={activeField === 'reps' && !activeIsTime ? undefined : handleInputStep}
+                onSameAsLast={!editingSet && nextRowShown && nextLast ? applyLastSetForNext : undefined}
                 onNext={activeField === 'weight' ? handleInputNext : undefined}
                 onDone={editingSet ? handleInputDone : handleInputLog}
                 doneLabel={editingSet ? 'Done' : barLogLabel}
@@ -7045,6 +7058,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : units}
               mode={activeIsTime ? 'time' : 'number'}
               onStep={activeField === 'reps' && !activeIsTime ? undefined : handleInputStep}
+              onSameAsLast={!editingSet && nextRowShown && nextLast ? applyLastSetForNext : undefined}
               onNext={activeField === 'weight' ? handleInputNext : undefined}
               onDone={editingSet ? handleInputDone : handleInputLog}
               doneLabel={editingSet ? 'Done' : barLogLabel}

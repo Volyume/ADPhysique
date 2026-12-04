@@ -79,11 +79,11 @@ function render(props) {
 const buttons = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button');
 // The house Text keeps a figure with its unit by a no-break space; read it as the plain space.
 const plain = (c) => (typeof c === 'string' ? c.replace(/\u00A0/g, ' ') : c);
-const hasText = (tree, text) => tree.root.findAll((n) => plain(n.props.children) === text).length > 0;
+const hasText = (tree, text) => tree.root.findAll((n) => plain(n.props.children) === plain(text)).length > 0;
 
 const actionOf = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-line-action')[0];
 const amberDots = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && flattenStyle(n.props.style).backgroundColor === redesignTokens.color.amber);
-const textNode = (tree, text) => tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === text)[0];
+const textNode = (tree, text) => tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === plain(text))[0];
 // What the touch reaches: the drawn height plus the hit slop above and below.
 const reach = (node) => (flattenStyle(node.props.style).minHeight || 0)
   + ((node.props.hitSlop && node.props.hitSlop.top) || 0) + ((node.props.hitSlop && node.props.hitSlop.bottom) || 0);

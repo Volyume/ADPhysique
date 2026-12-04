@@ -136,7 +136,8 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   });
 
   test('it opens only from a tap', () => {
-    expect(SCREEN).toMatch(/<Chip\s+label="Add warm-up sets"[\s\S]{0,80}onPress=\{handleAddWarmups\}/);
+    // RE-POINTED (LOC-863, piece 6): the chip is the shared TextAction.
+    expect(SCREEN).toMatch(/<TextAction\s+label="Add warm-up sets"[\s\S]{0,80}onPress=\{handleAddWarmups\}/);
     expect(SCREEN.match(/handleAddWarmups\(\)/g)).toHaveLength(1); // its definition; no other caller
   });
 
