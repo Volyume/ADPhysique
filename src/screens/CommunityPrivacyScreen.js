@@ -68,6 +68,19 @@ const goCommunity = (navigation, screen, params) => (
 const CONNECT_FROM_OPTIONS = Object.entries(CONNECT_FROM_VALUES)
   .map(([value, label]) => ({ label, value }));
 
+// The sentence under the connection-request choice, all three in one map.
+// F-054: "Nobody can send you a request to connect." wrapped to a lone word
+// on a narrow phone; the short line keeps the same meaning and fits on one.
+const CONNECT_FROM_LINES = {
+  anyone: 'Anyone can send you a request to connect.',
+  followers: 'Only people who already follow you can send you a request.',
+  nobody: 'No one can ask to connect with you.',
+};
+
+// F-054: the screen said "Community", the name of the tab it is reached
+// from; it is the privacy page of Community, so it says so.
+const CONNECT_FROM_HEADING = 'Connection requests';
+
 export default function CommunityPrivacyScreen({ navigation }) {
   const t = useTheme();
   const toast = useToast();
@@ -322,7 +335,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Community" />
+      <BackHeader title="Community privacy" />
       <ScrollView contentContainerStyle={styles.content}>
         <PrivacyReceipt inBand />
         <BandGap />
@@ -367,9 +380,9 @@ export default function CommunityPrivacyScreen({ navigation }) {
             <BandGap />
 
             <Band>
-              <SectionHeader title="Who can send you connection requests" />
+              <SectionHeader title={CONNECT_FROM_HEADING} />
               <BandBody>
-                <View style={styles.chipRow} accessibilityLabel="Who can send you connection requests">
+                <View style={styles.chipRow} accessibilityLabel={CONNECT_FROM_HEADING}>
                   {CONNECT_FROM_OPTIONS.map((opt) => (
                     <Chip
                       key={opt.value}
@@ -381,11 +394,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   ))}
                 </View>
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
-                  {{
-                    anyone: 'Anyone can send you a request to connect.',
-                    followers: 'Only people who already follow you can send you a request.',
-                    nobody: 'Nobody can send you a request to connect.',
-                  }[connectFrom]}
+                  {CONNECT_FROM_LINES[connectFrom]}
                 </Text>
               </BandBody>
             </Band>

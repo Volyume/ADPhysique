@@ -81,14 +81,18 @@ describe('RootNavigator surfaces a failed local-database open as recoverable, no
 
   test('the fallback screen offers a retry action, not a dead end', () => {
     const gateIdx = src.indexOf('if (dbInitFailed) {');
-    const gateBlock = src.slice(gateIdx, gateIdx + 900);
+    // 1100 (was 900): the sweep-allow notes on the static boot frame (LOC-870)
+    // sit between the gate and the retry button.
+    const gateBlock = src.slice(gateIdx, gateIdx + 1100);
     expect(gateBlock).toMatch(/onPress=\{handleDbRetry\}/);
     expect(gateBlock).toMatch(/disabled=\{dbRetrying\}/);
   });
 
   test('the fallback UI uses static theme tokens, not the live useTheme() hook (must render even if theming itself is broken)', () => {
     const gateIdx = src.indexOf('if (dbInitFailed) {');
-    const gateBlock = src.slice(gateIdx, gateIdx + 900);
+    // 1100 (was 900): the sweep-allow notes on the static boot frame (LOC-870)
+    // sit between the gate and the retry button.
+    const gateBlock = src.slice(gateIdx, gateIdx + 1100);
     expect(gateBlock).not.toMatch(/useTheme\(\)/);
     expect(gateBlock).toMatch(/dbErrorStyles\./);
   });

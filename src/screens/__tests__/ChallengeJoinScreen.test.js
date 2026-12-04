@@ -147,9 +147,14 @@ test('shows the challenge, prizes, scoring with coaching marked, and the verbati
   const text = allText(r);
   expect(text).toContain('Volt Gym November');
   expect(text).toContain('Six months free');
-  expect(text).toContain('Weekly check-in (with coaching)');
-  expect(text).toContain('Food logging (with coaching)');
-  expect(text).toContain('Weekly weigh-in (with coaching)');
+  // F-435 (LOC-870): "with coaching" is said once, as a sub-heading over the coaching
+  // rows, not on the end of each row (these pins read 'X (with coaching)' per row).
+  expect(text).toContain('With coaching');
+  expect(text.split('With coaching').length - 1).toBe(1);
+  expect(text).not.toContain('(with coaching)');
+  expect(text).toContain('Weekly check-in');
+  expect(text).toContain('Food logging');
+  expect(text).toContain('Weekly weigh-in');
   expect(text).toContain('Coaching adds up to 20 more points. Without it you can still reach 80.');
   expect(text).toContain(CHALLENGE_CONSENT_TEXT);
   expect(CHALLENGE_CONSENT_TEXT).toBe(CONSENT);
@@ -165,7 +170,9 @@ test('the device gate alone (server silent) leaves out the food and weigh-in row
   const r = await mount();
   const text = allText(r);
   expect(text).toContain('Train to your plan');
-  expect(text).toContain('Weekly check-in (with coaching)');
+  expect(text).toContain('With coaching');
+  expect(text).toContain('Weekly check-in');
+  expect(text).not.toContain('(with coaching)');
   expect(text).not.toContain('Food logging');
   expect(text).not.toContain('Weekly weigh-in');
   expect(text).not.toContain('Coaching adds up to 20 more points');
@@ -430,6 +437,65 @@ test('with no link param it uses the pending code', async () => {
   mockPeek.mockResolvedValue(CODE);
   await mount({});
   expect(mockLookup).toHaveBeenCalledWith(CODE);
+});
+
+describe('F-435: header, panels, reasons, one main action', () => {
+  const back = (r) => r.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Go back' && typeof n.props.onPress === 'function')[0];
+
+  test('a header with a back control that does exactly what Not now does', async () => {
+    const r = await mount();
+    expect(back(r)).toBeDefined();
+    await act(async () => { await back(r).props.onPress(); });
+    expect(mockClear).toHaveBeenCalled();
+    expect(mockJoin).not.toHaveBeenCalled();
+    expect(navigation.replace).toHaveBeenCalledWith('StartChoice');
+  });
+
+  test('the back control is there in every state, not only the main view', async () => {
+    mockLookup.mockResolvedValue(null);
+    const r = await mount();
+    expect(back(r)).toBeDefined();
+    await act(async () => { await back(r).props.onPress(); });
+    expect(mockClear).toHaveBeenCalled();
+  });
+
+  test('Join says why it cannot be pressed: the 18+ tick first, then the name', async () => {
+    const r = await mount();
+    const join = () => button(r, 'Join the challenge').props;
+    expect(join().disabled).toBe(true);
+    expect(join().disabledReason).toBe('Tick the box to confirm you are 18 or over');
+    await act(async () => { tick(r).props.onPress(); });
+    expect(join().disabled).toBe(false);
+    expect(join().disabledReason).toBeUndefined();
+    await act(async () => { nameInput(r).props.onChangeText(''); });
+    expect(join().disabled).toBe(true);
+    expect(join().disabledReason).toBe('Enter a name to join');
+  });
+
+  test('Find challenge says "Enter the challenge code" until a code is typed, and is the one main button with Not now beneath', async () => {
+    mockLookup.mockResolvedValue(null);
+    const r = await mount();
+    const find = () => button(r, 'Find challenge').props;
+    expect(find().disabled).toBe(true);
+    expect(find().disabledReason).toBe('Enter the challenge code');
+    expect(find().variant).toBe('emphatic');
+    expect(button(r, 'Not now').props.variant).toBe('secondary');
+    await act(async () => { r.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Challenge code' && n.props.onChangeText)[0].props.onChangeText('volt-nov-3f9a1c2e'); });
+    expect(find().disabled).toBe(false);
+    expect(find().disabledReason).toBeUndefined();
+  });
+
+  test('source: one primary button tag, shared parts, no local button or bordered input, readable legal lines, 18+ in a panel', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'ChallengeJoinScreen.js'), 'utf8');
+    expect((src.match(/variant="emphatic"/g) || [])).toHaveLength(1);
+    expect(src).not.toMatch(/modeBtn|borderWidth|type\.caption|TouchableOpacity|components\/TextInput/);
+    expect(src).toMatch(/<BackHeader title="Gym challenge" onBack=\{notNow\} \/>/);
+    expect(src).toMatch(/<Card style=\{styles\.card\}>\s*<ConsentCheckboxRow[\s\S]*?variant="inline"/);
+    expect(src).toMatch(/\{CHALLENGE_CONSENT_TEXT\}/);
+    expect(src).toMatch(/\{FREE_FOR_LIFE_JOIN_LINE\}/);
+  });
 });
 
 test('source guards: no em dash, no billing words, no hard-coded colours', () => {

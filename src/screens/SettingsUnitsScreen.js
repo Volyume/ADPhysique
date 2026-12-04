@@ -12,9 +12,9 @@ import * as haptics from '../lib/haptics';
 // Stage 2 item 11 (owner answers): one Units screen. Body weight unit moved
 // here from Workout and Energy units moved here from Display, with their
 // stores, keys and behaviour unchanged. There is no height unit setting
-// (Profile always takes feet and inches, SettingsProfileScreen.js:82-130;
-// the metric/imperial switch in onboarding is form-local state only), so no
-// height row. Gym weights stay in kg by design.
+// (Profile takes feet and inches or cm and saves cm either way, F-043, so the
+// choice there is the unit it is typed in; the metric/imperial switch in
+// onboarding is form-local state only), so no height row. Gym weights stay in kg by design.
 //
 // LOC-742 Step 10 (review items 41 and 44): the unit is written in lower case
 // everywhere else in the app ("204 lb", "kg"), so the labels are "Stone",
@@ -57,58 +57,64 @@ export default function SettingsUnitsScreen() {
   return (
     <SettingsPage title="Units">
       <View style={[styles.section, live.section]}>
-        <Text style={[local.title, liveText.title]}>Body weight</Text>
-        <Text style={[local.sub, liveText.sub]}>
-          How your own body weight is shown. Gym weights stay in kg.
-        </Text>
-        <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-          {BODY_WEIGHT_UNIT_OPTIONS.map((opt) => {
-            const active = (bodyWeightUnits ?? 'st') === opt.value;
-            return (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={active}
-                onPress={() => { if (!active) { haptics.selection(); setBodyWeightUnits(opt.value); } }}
-                accessibilityRole="radio"
-                accessibilityLabel={opt.label}
-                style={local.segChip}
-                labelStyle={local.segLabel}
-              />
-            );
-          })}
+        <View style={local.block}>
+          <Text style={[local.title, liveText.title]}>Body weight</Text>
+          <Text style={[local.sub, liveText.sub]}>
+            How your own body weight is shown. Gym weights stay in kg.
+          </Text>
+          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
+            {BODY_WEIGHT_UNIT_OPTIONS.map((opt) => {
+              const active = (bodyWeightUnits ?? 'st') === opt.value;
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={active}
+                  onPress={() => { if (!active) { haptics.selection(); setBodyWeightUnits(opt.value); } }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={opt.label}
+                  style={local.segChip}
+                  labelStyle={local.segLabel}
+                />
+              );
+            })}
+          </View>
         </View>
       </View>
 
       <View style={[styles.section, live.section]}>
-        <Text style={[local.title, liveText.title]}>Energy</Text>
-        <Text style={[local.sub, liveText.sub]}>
-          How food energy is shown. kJ (kilojoules) matches the energy on EU food labels. This changes the
-          display only. Your targets and coaching stay the same.
-        </Text>
-        <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-          {ENERGY_OPTIONS.map((opt) => {
-            const active = currentEnergy === opt.value;
-            return (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={active}
-                onPress={() => { if (!active) { haptics.selection(); setAccessibilityPref('energyUnit', opt.value); } }}
-                accessibilityRole="radio"
-                accessibilityLabel={opt.value === 'kj' ? 'Kilojoules' : 'Kilocalories'}
-                style={local.segChip}
-                labelStyle={local.segLabel}
-              />
-            );
-          })}
+        <View style={local.block}>
+          <Text style={[local.title, liveText.title]}>Energy</Text>
+          <Text style={[local.sub, liveText.sub]}>
+            How food energy is shown. kJ (kilojoules) matches the energy on EU food labels. This changes the
+            display only. Your targets and coaching stay the same.
+          </Text>
+          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
+            {ENERGY_OPTIONS.map((opt) => {
+              const active = currentEnergy === opt.value;
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={active}
+                  onPress={() => { if (!active) { haptics.selection(); setAccessibilityPref('energyUnit', opt.value); } }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={opt.value === 'kj' ? 'Kilojoules' : 'Kilocalories'}
+                  style={local.segChip}
+                  labelStyle={local.segLabel}
+                />
+              );
+            })}
+          </View>
         </View>
       </View>
     </SettingsPage>
   );
 }
 
+// F-044 (LOC-870): inner padding, the same spacing.lg block the Your data screen uses.
 const local = StyleSheet.create({
+  block: { padding: spacing.lg },
   title: { ...type.bodyStrong, marginBottom: spacing.xs },
   sub: { marginBottom: spacing.md },
   segment: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xxs, gap: spacing.xxs },

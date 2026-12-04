@@ -17,7 +17,7 @@ const root = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8').replace(/\s+/g, ' ').replace(/&rsquo;/g, "'");
 
 describe.each([
-  ['app', read('src', 'screens', 'PrivacyPolicyScreen.js')],
+  ['app', read('src', 'components', 'PrivacyPolicyBody.js')],
   ['web', read('public', 'privacy.html')],
   ['webIndex', read('public', 'privacy', 'index.html')],
   ['docsWeb', read('docs', 'web', 'privacy.html')],

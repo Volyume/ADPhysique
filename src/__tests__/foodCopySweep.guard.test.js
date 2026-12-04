@@ -131,7 +131,7 @@ const RETIRED = [
   // LOC-742 Step 7: the redesigned Diary's outlined action button reads "Scan" beside
   // "Log food" (its accessibilityLabel is "Scan barcode"); the rule is about the headers.
   [/^Scan$/, 'both barcode headers are "Scan barcode"', ['src/screens/DiaryScreen.js']],
-  [/^Sodium$|Show milligrams of sodium/, 'UK packs print salt; the switch reads "Show salt"'],
+  [/^Sodium$|Show milligrams of sodium/, 'UK packs print salt; the switch reads "Salt" (LOC-870 F-044: the row is one word like Fibre and Sugars)'],
   [/Not certain, check this value/, 'a comma splice; now "Hard to read. Check this value."'],
   [/We match each ingredient/, 'no "we" for an app action'],
   [/^(?:OFF|OCR|Custom|CURATE|RECIPE)$/, 'one source vocabulary; no raw key or code on a chip'],
@@ -212,7 +212,9 @@ const OTHER_SENTENCES = {
   'src/screens/MyRecipesScreen.js': ['Your recipes did not load', ' added to ${..}.', 'Add to ${..}', 'Servings', 'Grams'],
   'src/screens/RecipeBuilderScreen.js': ['This recipe did not load', 'Each ingredient is matched to a food with a rough amount.'],
   'src/screens/MealPlanScreen.js': ['The meal builder did not load', ' will not be suggested again.'],
-  'src/screens/SettingsDisplayScreen.js': ['Show salt', 'Shown as salt, the way UK packs label it.'],
+  // RE-ANCHORED (LOC-870, F-044): the row title is "Salt", matching "Fibre" and
+  // "Sugars"; its sub line is unchanged.
+  'src/screens/SettingsDisplayScreen.js': ['Salt', 'Shown as salt, the way UK packs label it.'],
 };
 
 describe('the new sentences are present, whole', () => {

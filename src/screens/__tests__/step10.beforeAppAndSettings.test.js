@@ -212,14 +212,17 @@ describe('Settings landing and the retired palette options (D1)', () => {
     expect(label).toBe('Display');
     const r = render(<SettingsScreen navigation={{ navigate: jest.fn() }} />);
     const all = textsOf(r).join(' | ');
-    expect(all).toContain('Text size, motion and haptics');
+    // RE-ANCHORED (LOC-870, F-037): one short sentence, no comma list; haptics and
+    // the rest are found by the Settings search field.
+    expect(all).toContain('Text size and motion');
     expect(all).not.toMatch(/Appearance|contrast|colour-blind/i);
   });
 
   test('flag off: the Display row reads as it always did', () => {
     mockRedesignFlag = false;
     const r = render(<SettingsScreen navigation={{ navigate: jest.fn() }} />);
-    expect(textsOf(r)).toContain('Appearance, text size, contrast, colour-blind palette, motion and haptics');
+    // RE-ANCHORED (LOC-870, F-037): the old comma list is shortened in both branches.
+    expect(textsOf(r)).toContain('Appearance and contrast');
   });
 
   test('the Display screen hides Appearance, Higher contrast and the colour-blind palette while the flag is on (source)', () => {
@@ -236,10 +239,10 @@ describe('Sign-out button (item 40)', () => {
 });
 
 describe('Before the app: layout only (items 37, 38, 39)', () => {
-  test('Welcome offers no guest mode and keeps one wordmark per layout', () => {
+  test('Welcome offers no guest mode and keeps one wordmark', () => {
     const src = read('screens/WelcomeScreen.js');
-    // one wordmark in the redesign layout and one in the old one, never two on a screen
-    expect((src.match(/<VolyumeMark /g) || []).length).toBe(2);
+    // F-024: the legacy layout (and its second wordmark) is deleted, so one in the file
+    expect((src.match(/<VolyumeMark /g) || []).length).toBe(1);
     expect(src).not.toMatch(/>\s*Volyume\s*</);
     expect(src).not.toMatch(/continue as guest|guest mode|skip for now|continue without an account/i);
   });

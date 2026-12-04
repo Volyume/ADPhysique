@@ -302,7 +302,6 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     'ProSetupCompleteScreen.js',
     'ProUpgradeScreen.js',
     'Article9ConsentScreen.js',
-    'NotificationSettingsScreen.js',
     'BodyMetricsScreen.js',
     'ProgressPhotosScreen.js',
   ])('%s imports useTheme, calls it, and defines buildLiveStyles(t)', (file) => {
@@ -310,6 +309,23 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     expect(source).toMatch(/import useTheme from '\.\.\/hooks\/useTheme';/);
     expect(source).toMatch(/const t = useTheme\(\);/);
     expect(source).toMatch(/function buildLiveStyles\(t\)/);
+  });
+
+  // LOC-870 F-041: NotificationSettingsScreen left the list above. It is now
+  // built on the shared Settings page, rows and panel, which read the live theme
+  // themselves, so it has no frozen style block to mirror and no buildLiveStyles
+  // (the same reason SettingsDietaryScreen below carries none). The wiring this
+  // list pinned is pinned here in the form that now applies: it hosts a
+  // SettingsPage, takes its panel from useSettingsStyles(), and draws no static
+  // colour from the theme module.
+  test('NotificationSettingsScreen.js is a live-themed SettingsPage with no static colour island', () => {
+    const source = readScreen('NotificationSettingsScreen.js');
+    expect(source).toMatch(/import \{[^}]*SettingsPage[^}]*useSettingsStyles[^}]*\} from '\.\.\/components\/SettingsPrimitives';/);
+    expect(source).toMatch(/const live = useSettingsStyles\(\);/);
+    expect(source).toMatch(/<SettingsPage title="Notifications">/);
+    expect(source).toMatch(/import useTheme from '\.\.\/hooks\/useTheme';/);
+    expect(source).toMatch(/const t = useTheme\(\);/);
+    expect(source).not.toMatch(/import \{[^}]*\b(colors|fontSize|type)\b[^}]*\} from '\.\.\/styles\/theme';/);
   });
 
   test('SettingsDietaryScreen.js stays a no-op wrapper around the already-live SettingsPage', () => {

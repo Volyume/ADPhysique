@@ -7,6 +7,32 @@
  * All internal storage is kg. These functions convert for display/input only.
  */
 
+// ─── The one default unit (F-044, LOC-870) ────────────────────────────────────
+
+const BODY_WEIGHT_UNITS = ['st', 'kg', 'lbs'];
+
+/**
+ * The unit a helper uses when the caller did not pass a valid one. There is ONE
+ * default: the unit the person chose in Settings > Units, read from the store
+ * (`bodyWeightUnits`). Before, each helper defaulted a missing unit to stone on
+ * its own, so a caller reading the unit from a stale or empty profile copy
+ * printed "12st 13.5lb" for someone who chose kg. 'st' remains only when the
+ * store has no valid value (its own initial state) or cannot be read. An explicit
+ * valid unit always wins. The store is read lazily to avoid an import cycle.
+ *
+ * @param {string} [unit]
+ * @returns {'st'|'kg'|'lbs'}
+ */
+export function resolveBodyWeightUnit(unit) {
+  if (BODY_WEIGHT_UNITS.includes(unit)) return unit;
+  try {
+    // eslint-disable-next-line global-require
+    const fromStore = require('../store/useAppStore').default?.getState?.()?.bodyWeightUnits;
+    if (BODY_WEIGHT_UNITS.includes(fromStore)) return fromStore;
+  } catch (_) { /* store unavailable: fall through to the store's initial unit */ }
+  return 'st';
+}
+
 // ─── Conversions ──────────────────────────────────────────────────────────────
 
 // A typed number may use a comma decimal separator on a comma-locale device
@@ -49,10 +75,11 @@ export function lbsToKg(lbs) {
  * @returns {number} weight in kg, or NaN if unparseable
  */
 export function parseBodyWeightToKg(value, bodyWeightUnits, stoneLbsExtra = '0') {
-  if (bodyWeightUnits === 'st') {
+  const unit = resolveBodyWeightUnit(bodyWeightUnits);
+  if (unit === 'st') {
     return stoneLbsToKg(value, stoneLbsExtra);
   }
-  if (bodyWeightUnits === 'lbs') {
+  if (unit === 'lbs') {
     return lbsToKg(parseDecimalInput(value));
   }
   return parseDecimalInput(value); // kg
@@ -67,13 +94,14 @@ export function parseBodyWeightToKg(value, bodyWeightUnits, stoneLbsExtra = '0')
  * @param {string}  bodyWeightUnits - 'st' | 'kg' | 'lbs'
  * @returns {string}
  */
-export function formatBodyWeight(kg, bodyWeightUnits = 'st') {
+export function formatBodyWeight(kg, bodyWeightUnits) {
   if (kg == null || isNaN(kg)) return '';
-  if (bodyWeightUnits === 'st') {
+  const unit = resolveBodyWeightUnit(bodyWeightUnits);
+  if (unit === 'st') {
     const { stone, lbs } = kgToStoneLbs(kg);
     return lbs > 0 ? `${stone} st ${lbs} ${lbs === 1 ? 'lb' : 'lbs'}` : `${stone} st`;
   }
-  if (bodyWeightUnits === 'lbs') {
+  if (unit === 'lbs') {
     return `${Math.round(kgToLbs(kg))} lbs`;
   }
   return `${parseFloat(kg.toFixed(1))} kg`;
@@ -82,13 +110,14 @@ export function formatBodyWeight(kg, bodyWeightUnits = 'st') {
 /**
  * Short display for tight UI (chip/badge contexts).
  */
-export function formatBodyWeightShort(kg, bodyWeightUnits = 'st') {
+export function formatBodyWeightShort(kg, bodyWeightUnits) {
   if (kg == null || isNaN(kg)) return '';
-  if (bodyWeightUnits === 'st') {
+  const unit = resolveBodyWeightUnit(bodyWeightUnits);
+  if (unit === 'st') {
     const { stone, lbs } = kgToStoneLbs(kg);
     return `${stone}st ${lbs > 0 ? `${lbs}lb` : ''}`.trim();
   }
-  if (bodyWeightUnits === 'lbs') {
+  if (unit === 'lbs') {
     return `${Math.round(kgToLbs(kg))} lbs`;
   }
   return `${parseFloat(kg.toFixed(1))} kg`;
@@ -105,9 +134,10 @@ export function formatBodyWeightShort(kg, bodyWeightUnits = 'st') {
  * @param {'st'|'lbs'|'kg'} bodyWeightUnits
  * @returns {string} e.g. "-0.4 kg a week", "+0.9 lbs a week", "" for bad input (the app's one spelling of a rate, census P10)
  */
-export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits = 'st') {
+export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits) {
   if (kgPerWeek == null || isNaN(kgPerWeek)) return '';
-  const inLbs = bodyWeightUnits === 'st' || bodyWeightUnits === 'lbs';
+  const chosen = resolveBodyWeightUnit(bodyWeightUnits);
+  const inLbs = chosen === 'st' || chosen === 'lbs';
   const value = inLbs ? kgToLbs(kgPerWeek) : kgPerWeek;
   const unit = inLbs ? 'lbs' : 'kg';
   // Two decimals, trimmed: at one decimal a rate of 0.16 and one of 0.22 both
@@ -119,9 +149,10 @@ export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits = 'st') {
 /**
  * Returns the unit label suffix for body weight (e.g. for input placeholders).
  */
-export function bodyWeightUnitLabel(bodyWeightUnits = 'st') {
-  if (bodyWeightUnits === 'st')  return 'st / lbs';
-  if (bodyWeightUnits === 'lbs') return 'lbs';
+export function bodyWeightUnitLabel(bodyWeightUnits) {
+  const unit = resolveBodyWeightUnit(bodyWeightUnits);
+  if (unit === 'st')  return 'st / lbs';
+  if (unit === 'lbs') return 'lbs';
   return 'kg';
 }
 

@@ -1,7 +1,9 @@
-import { View, StyleSheet, TouchableOpacity, Share, Platform, Linking } from 'react-native';
+import { View, StyleSheet, Share, Platform, Linking } from 'react-native';
 import Text from '../components/Text';
 import Constants from 'expo-constants';
-import { colors, fontSize, fontWeight, spacing, radius, type, letterSpacing, fontFamily } from '../styles/theme';
+import { spacing } from '../styles/theme';
+import { designRole } from '../styles/designRole';
+import Press from '../components/Press';
 import useTheme from '../hooks/useTheme';
 import { useFeedback } from '../components/FeedbackSheet';
 import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
@@ -38,6 +40,10 @@ export default function SettingsAboutScreen({ navigation }) {
   // footer text/version and the shared section card follow a theme change.
   const t = useTheme();
   const live = useSettingsStyles();
+  // Design-system check (LOC-870): the app name, version and tagline read the
+  // approved type roles, not literal sizes and weights.
+  const nameRole = designRole('pageTitle', t.colors.textPrimary);
+  const versionRole = designRole('detail', t.colors.textMuted);
 
   return (
     <SettingsPage title="About">
@@ -89,9 +95,10 @@ export default function SettingsAboutScreen({ navigation }) {
 
       <View style={styles.about}>
         <View style={styles.appNameRow}>
-          <Text style={[styles.appName, { fontSize: t.fontSize.xl, color: t.colors.textPrimary }]}>Volyume</Text>
+          <Text maxFontSizeMultiplier={nameRole.maxFontSizeMultiplier} style={nameRole.style}>Volyume</Text>
         </View>
-        <TouchableOpacity
+        <Press
+          visual={20}
           onPress={() => {
             // EP-21/P-09: count taps on the version value first. 7 taps
             // inside DEBUG_TAP_WINDOW_MS reaches DebugLog (support-only,
@@ -139,19 +146,17 @@ export default function SettingsAboutScreen({ navigation }) {
           }}
           onLongPress={__DEV__ ? () => navigation.navigate('DebugLog') : undefined}
           delayLongPress={600}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="App version. Tap to share the build identifier."
+          label="App version. Tap to share the build identifier."
         >
-          <Text style={[styles.appVersion, { fontSize: t.fontSize.sm, color: t.colors.textMuted }]}>
+          <Text maxFontSizeMultiplier={versionRole.maxFontSizeMultiplier} style={versionRole.style}>
             v{Constants.expoConfig?.version ?? '1.2.0'}
             {' '}
             ({Platform.OS === 'ios'
               ? Constants.expoConfig?.ios?.buildNumber
               : Constants.expoConfig?.android?.versionCode})
           </Text>
-        </TouchableOpacity>
-        <Text style={[styles.tagline, { ...t.type.caption, color: t.colors.textMuted }]}>{TAGLINE}</Text>
+        </Press>
+        <Text maxFontSizeMultiplier={versionRole.maxFontSizeMultiplier} style={versionRole.style}>{TAGLINE}</Text>
       </View>
     </SettingsPage>
   );
@@ -164,19 +169,5 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xxl,
     paddingBottom: spacing.lg,
   },
-  appName: { fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary, letterSpacing: letterSpacing.wordmark },
   appNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  betaBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primaryFill,
-  },
-  betaBadgeText: {
-    fontSize: fontSize.micro,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.onPrimary,
-  },
-  appVersion: { fontSize: fontSize.sm, color: colors.textMuted },
-  tagline: { ...type.caption, color: colors.textMuted },
 });

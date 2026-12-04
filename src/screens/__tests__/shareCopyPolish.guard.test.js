@@ -80,13 +80,14 @@ describe('share copy polish', () => {
     const upgrade = read('ProUpgradeScreen.js');
     const credits = read('CreditsScreen.js');
 
-    // Founder spec 2026-09-04 (D145): Welcome's sign-in is a TEXT action,
-    // not a pill: a full touch target, no underline, and the accent only on
-    // the verb. The pin's intent (a deliberate, accessible secondary control
+    // Founder spec 2026-09-04 (D145): Welcome's sign-in is a TEXT action, not a
+    // pill. F-024 (LOC-870): it is now the shared tertiary Button (a 48 dp
+    // target of its own, no TouchableOpacity, no local link style, no
+    // underline). The pin's intent (a deliberate, accessible secondary control
     // rather than an underlined link) is unchanged.
-    expect(welcome).toMatch(/signInLink: \{ minHeight: touchTarget\.minimum/);
+    expect(welcome).toMatch(/<Button\s+variant="tertiary"[\s\S]{0,200}Already have an account\? Sign in/);
+    expect(welcome).not.toMatch(/signInLink|TouchableOpacity/);
     expect(welcome).not.toContain("textDecorationLine: 'underline'");
-    expect(welcome).toMatch(/signInAction: \{[^}]*color: colors\.primary/);
 
     expect(upgrade).toContain('title="Skip for now"');
     expect(upgrade).toContain('variant="outline"');

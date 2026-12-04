@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../../store/useAppStore';
 import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { settingsStyles, useSettingsStyles } from '../SettingsPrimitives';
 import Chip from '../Chip';
+import Icon from '../Icon';
+import { designRole } from '../../styles/designRole';
 import { DIETS } from '../../lib/food/curatedMeals';
 import { ALLERGENS } from '../../lib/food/foodRoles';
 import { CURATED_FOODS } from '../../lib/food/curatedFoods';
@@ -21,9 +22,17 @@ const DIET_LABELS = {
   vegan: 'Vegan',
 };
 
+// F-046 (LOC-870): two FSA names are too long to sit evenly in a half-width
+// chip. They are shortened for DISPLAY only: the stored tag is unchanged and
+// the chip's accessible label stays the full FSA wording (ALLERGENS label).
+const ALLERGEN_DISPLAY_LABELS = {
+  cereals_gluten: 'Cereals with gluten',
+  sulphites: 'Sulphites',
+};
+
 const DIET_OPTIONS = DIETS.map((value) => ({ value, label: DIET_LABELS[value] || value }));
 
-// A longer do-not-suggest list narrows what the meal engine can suggest from; this is
+// A longer leave-out list narrows what the meal engine can suggest from; this is
 // a quiet nudge, not a limit (founder decision 2026-07-09: tier-blind, no
 // cap, never mentions weight or calories).
 const AVOID_LIST_NUDGE_THRESHOLD = 15;
@@ -57,11 +66,15 @@ export default function DietaryPreferencesEditor() {
   // component's OWN colour/type-bearing style keys the same way.
   const t = useTheme();
   const live = useSettingsStyles();
+  // F-046: the notes and the empty-state line are the small `detail` role, the
+  // same one the section sub lines use, so none is bigger than the sub line
+  // above it (the empty line was the body role).
+  const detail = designRole('detail', t.colors.textMuted);
   const liveText = {
     block: { borderBottomColor: t.colors.borderSubtle },
     chipText: { ...t.type.label },
-    caption: { ...t.type.caption, color: t.colors.textMuted },
-    emptyRow: { ...t.type.body, color: t.colors.textMuted },
+    caption: detail.style,
+    emptyRow: detail.style,
     foodName: { ...t.type.body, color: t.colors.textPrimary },
     removeChipText: { ...t.type.label, color: t.colors.error },
   };
@@ -90,7 +103,7 @@ export default function DietaryPreferencesEditor() {
       <View style={[styles.block, liveText.block]}>
         <View style={styles.blockHeader}>
           <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Ionicons name="nutrition-outline" size={18} color={t.colors.primary} />
+            <Icon name="nutrition-outline" role="row" color={t.colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Diet</Text>
@@ -119,7 +132,7 @@ export default function DietaryPreferencesEditor() {
       <View style={[styles.block, liveText.block]}>
         <View style={styles.blockHeader}>
           <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Ionicons name="warning-outline" size={18} color={t.colors.primary} />
+            <Icon name="warning-outline" role="row" color={t.colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Allergens to avoid</Text>
@@ -132,7 +145,7 @@ export default function DietaryPreferencesEditor() {
             return (
               <Chip
                 key={tag}
-                label={label}
+                label={ALLERGEN_DISPLAY_LABELS[tag] ?? label}
                 selected={checked}
                 onPress={() => toggleAllergen(tag)}
                 accessibilityRole="checkbox"
@@ -144,7 +157,7 @@ export default function DietaryPreferencesEditor() {
             );
           })}
         </View>
-        <Text style={[styles.caption, liveText.caption]}>
+        <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
           Volyume filters the foods and meals it knows about. Packaged food data can be incomplete, so always check the label.
         </Text>
       </View>
@@ -152,20 +165,20 @@ export default function DietaryPreferencesEditor() {
       <View style={[styles.block, liveText.block, styles.lastBlock]}>
         <View style={styles.blockHeader}>
           <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Ionicons name="close-circle-outline" size={18} color={t.colors.primary} />
+            <Icon name="close-circle-outline" role="row" color={t.colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Foods we will not suggest</Text>
-            <Text style={[settingsStyles.settingSub, live.settingSub]}>Foods you have told us not to suggest. You can still search for them and log them whenever you like.</Text>
+            <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Foods to leave out</Text>
+            <Text style={[settingsStyles.settingSub, live.settingSub]}>Volyume will not suggest these. You can still search for them and log them whenever you like.</Text>
           </View>
         </View>
         {excludedFoods.length > AVOID_LIST_NUDGE_THRESHOLD ? (
-          <Text style={[styles.caption, liveText.caption]}>
+          <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
             A longer list narrows what Volyume can suggest. Keep it to foods you really won't eat.
           </Text>
         ) : null}
         {excludedFoods.length === 0 ? (
-          <Text style={[styles.emptyRow, liveText.emptyRow]}>Nothing here yet. You can tell us not to suggest a food from any meal plan.</Text>
+          <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.emptyRow, liveText.emptyRow]}>Nothing here yet. You can leave a food out from any meal plan.</Text>
         ) : (
           excludedFoods.map((foodKey) => {
             const name = CURATED_FOODS[foodKey]?.name ?? foodKey;
@@ -209,9 +222,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
+  // F-046: an even two-column grid. One basis and no growing, so a lone last
+  // chip stays half a row; `stretch` so a chip whose label wraps to two lines
+  // does not leave its neighbour shorter (Chip is `flex-start` by default).
   gridChip: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    flexBasis: '48%',
+    flexGrow: 0,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touchTarget.minimum,
@@ -221,12 +238,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   caption: {
-    ...type.caption,
     color: colors.textMuted,
     marginTop: spacing.md,
   },
   emptyRow: {
-    ...type.body,
     color: colors.textMuted,
   },
   foodRow: {

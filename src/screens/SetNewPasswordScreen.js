@@ -24,6 +24,9 @@ export default function SetNewPasswordScreen({ navigation }) {
   const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // F-444: Save waits until both fields have something in them, and says so. The
+  // checks that remain (length, match) still answer on the tap with their own words.
+  const filled = password.length > 0 && confirm.length > 0;
 
   async function save() {
     if (saving) return;
@@ -87,14 +90,15 @@ export default function SetNewPasswordScreen({ navigation }) {
           textContentType="newPassword"
         />
         {error ? (
-          <Text style={{ ...t.type.caption, color: t.colors.error }} accessibilityLiveRegion="polite">{error}</Text>
+          <Text style={{ ...t.type.bodySm, color: t.colors.error }} accessibilityLiveRegion="polite">{error}</Text>
         ) : null}
         <Button
           variant="emphatic"
           title="Save password"
           onPress={save}
           loading={saving}
-          disabled={saving}
+          disabled={saving || !filled}
+          disabledReason={!saving && !filled ? 'Enter and confirm your new password' : undefined}
           accessibilityLabel="Save password"
         />
       </View>

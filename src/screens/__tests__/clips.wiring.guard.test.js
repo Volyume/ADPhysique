@@ -236,7 +236,7 @@ describe('WorkoutHistoryScreen: the History list reads no suppression for clips'
 describe('addendum 15: the keep window is wired in', () => {
   const HOME = read('screens/HomeScreen.js');
   const SETTINGS = read('screens/SettingsDataScreen.js');
-  const POLICY = read('screens/PrivacyPolicyScreen.js');
+  const POLICY = read('components/PrivacyPolicyBody.js');
 
   test('Home sweeps the expired videos once per session, off the critical path, best effort', () => {
     expect(HOME).toMatch(/require\('\.\.\/lib\/clips\/store'\)\.sweepExpiredClips\(user\.id\)\.catch\(/);

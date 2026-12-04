@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
+import Type from '../Type';
 import Button from '../Button';
 import TextField from '../TextField';
 import useTheme from '../../hooks/useTheme';
@@ -97,8 +98,9 @@ export default function PlacePicker({
     <View style={styles.wrap}>
       {editing ? (
         <>
+          {/* F-052: no visible label of its own; the band's heading already says
+              "Place" (its accessibility name below is unchanged). */}
           <TextField
-            label="Place"
             value={query}
             onChangeText={setQuery}
             size="sm"
@@ -140,9 +142,9 @@ export default function PlacePicker({
             </View>
           ) : null}
           {!error && !preview && query.trim().length >= MIN_QUERY && !loading ? (
-            <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>
+            <Type role="detail" tone="muted">
               Not recognised as a town or postcode district yet.
-            </Text>
+            </Type>
           ) : null}
         </>
       ) : (
@@ -160,7 +162,7 @@ export default function PlacePicker({
           />
         </View>
       )}
-      <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>{HINT}</Text>
+      <Type role="detail" tone="muted">{HINT}</Type>
       {!editing && label ? (
         <Button
           variant="tertiary"
@@ -178,7 +180,6 @@ export default function PlacePicker({
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   error: { ...type.bodySm },
-  hint: { ...type.caption },
   // D221 V1: a result line in the band, not a card.
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   previewLabel: { flex: 1 },

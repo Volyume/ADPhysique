@@ -575,3 +575,36 @@ describe('D221 lane 2B: bands and switch rows', () => {
     expect(src).toMatch(/<SkeletonFormBand/);
   });
 });
+
+// LOC-870 F-054: plain intro, no duplicated heading, chips named as checkboxes.
+describe('F-054 training profile wording and roles', () => {
+  test('the intro says it in plain words and keeps the twelve-week sentence', async () => {
+    const { tree } = await mount();
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain('last twelve weeks of finished sessions');
+    expect(text).toContain('Only the ones you switch on are shared, as ranges such as 3 to 4 sessions a week, never exact figures.');
+    expect(text).not.toContain('more detailed than a band');
+  });
+
+  test('the partner section header does not repeat its switch ("Training together" over "Open to training together")', async () => {
+    const { tree } = await mount();
+    const headers = headerTitles(tree);
+    expect(headers).toContain('Training partners');
+    expect(headers).not.toContain('Training together');
+    expect(switchFor(tree, 'Open to training together')).toBeTruthy();
+  });
+
+  test('the partner day and time chips are announced as checkboxes', async () => {
+    useCommunityMe.mockReturnValue({
+      me: { ...ME, open_to_partner: true, partner_prefs: { days: ['mon'], time_bands: ['evening'], same_gym_only: false } },
+      loading: false,
+      error: null,
+      refresh: jest.fn(() => Promise.resolve()),
+    });
+    const { tree } = await mount();
+    const chips = tree.root.findAll((n) => typeof n.type === 'function' && n.props?.label && n.props?.selected !== undefined
+      && ['Mon', 'Mornings', 'Evenings'].includes(n.props.label));
+    expect(chips.length).toBeGreaterThanOrEqual(3);
+    for (const c of chips) expect(c.props.accessibilityRole).toBe('checkbox');
+  });
+});

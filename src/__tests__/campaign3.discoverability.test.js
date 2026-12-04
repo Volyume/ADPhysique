@@ -18,9 +18,17 @@ const stripComments = (src) => src
   .replace(/^\s*\/\/.*$/gm, '');
 
 describe('SETTINGS ownership', () => {
-  test('both diet surfaces render from the one shared DIETS list', () => {
-    expect(read('screens/SettingsProfileScreen.js')).toMatch(/DIETS/);
+  // RE-ANCHORED (LOC-870, F-046): Profile no longer draws its own diet chips; it
+  // shows one row with the current diet that opens Dietary needs, so the diet is
+  // edited in one place. The editor still renders from the shared DIETS list, and
+  // Profile's row names every one of those diets (a pescatarian reads Pescatarian).
+  test('the editor renders from the one shared DIETS list; Profile names every diet and opens Dietary needs', () => {
+    const profile = read('screens/SettingsProfileScreen.js');
     expect(read('components/food/DietaryPreferencesEditor.js')).toMatch(/DIETS/);
+    const { DIETS } = require('../lib/food/curatedMeals');
+    for (const d of DIETS) expect(profile).toMatch(new RegExp(`${d}: '[A-Z][a-z]+'`));
+    expect(profile).toContain("navigation?.navigate?.('SettingsDietary')");
+    expect(profile).not.toMatch(/setDietPreference/);
   });
 
   test('goal-setup seeds protein from the saved targets row, so it cannot revert an untouched choice', () => {

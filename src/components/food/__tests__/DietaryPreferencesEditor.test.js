@@ -99,7 +99,8 @@ describe('DietaryPreferencesEditor — single source of truth (same store action
     let tree;
     act(() => { tree = create(<DietaryPreferencesEditor />); });
     const text = JSON.stringify(tree.toJSON());
-    expect(text).toContain('Nothing here yet. You can tell us not to suggest a food from any meal plan.');
+    // RE-ANCHORED (LOC-870, F-046): Volyume's voice, no "tell us".
+    expect(text).toContain('Nothing here yet. You can leave a food out from any meal plan.');
     act(() => { tree.unmount(); });
   });
 });

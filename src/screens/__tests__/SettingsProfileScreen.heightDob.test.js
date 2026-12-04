@@ -121,7 +121,8 @@ describe('CP-8: SettingsProfileScreen is free-tier reachable, unlike the Pro Nut
     expect(lastTierGateBeforeProfile < lastRowBeforeProfile || lastTierGateBeforeProfile === -1).toBe(true);
     // D231 (batch 4b): the profile picture lives here now, and the field asks
     // for an age (there is no date picker), so the row's line says both.
-    expect(SETTINGS_ROOT).toMatch(/sub="Picture, name, sex, height, age and diet preference"/);
+    // RE-ANCHORED (LOC-870, F-037): one short sentence, no comma list.
+    expect(SETTINGS_ROOT).toMatch(/sub="Your picture and personal details\."/);
   });
 });
 

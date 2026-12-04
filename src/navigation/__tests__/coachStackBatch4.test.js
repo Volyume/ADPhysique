@@ -285,9 +285,12 @@ describe('3. Every plain navigate from a Coach-stack screen lands on a registere
   // from a moved row: WorkoutSummary's compose button (a read-only re-open is not
   // a posting moment; Home's stack registers it), and the quick-start setup
   // wizard's hand-off screens. Tab names bubble up to the tab navigator.
+  // LOC-870 (F-030): the wizard's step-2 Back replaces to StartChoice, a route of the
+  // first-run stack only. Like ProSetupComplete it is a full-run route: the call is
+  // guarded by `!coachingMode`, and the Coach stack's CoachingSetup is coaching mode.
   const RECORDED = {
     WorkoutSummary: ['CommunityCompose'],
-    CoachingSetup: ['ProSetupComplete', 'CommunityRules'],
+    CoachingSetup: ['ProSetupComplete', 'CommunityRules', 'StartChoice'],
   };
 
   const gaps = [];

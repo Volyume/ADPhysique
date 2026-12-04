@@ -1,10 +1,17 @@
-import { View, Platform } from 'react-native';
+import { useState } from 'react';
+import { View, Platform, StyleSheet } from 'react-native';
 import { appAlert } from '../components/AppAlert';
+import Text from '../components/Text';
+import SearchBar from '../components/SearchBar';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
+import { searchSettings } from '../lib/settingsSearchIndex';
+import { designRole } from '../styles/designRole';
+import { spacing } from '../styles/theme';
+import useTheme from '../hooks/useTheme';
 
 // Settings landing. A short list of categories, each opening its own
 // focused sub-page. The old single 1,500-line screen put every toggle on
@@ -14,13 +21,19 @@ import { REDESIGN_ENABLED } from '../lib/redesign';
 // (Hevy teardown 2026-06-29, R1/R2), breaking this screen's own "tap for a
 // sub-page" contract. Moved wholesale into SettingsWorkoutScreen.js; this
 // screen now just links to it like every other row.
+//
+// F-037 (LOC-870 piece 13): a search field over the rows AND the deeper tasks
+// (src/lib/settingsSearchIndex.js). An empty field shows the six sections as
+// before; typing replaces them with the matching entries as hairline rows. The
+// sub lines are one short sentence each and no facet is named in two of them
+// (the index carries the words that used to crowd these lines).
 export default function SettingsScreen({ navigation }) {
   // LOC-742 owner ruling D1: with the redesign on, the Appearance choice, the
   // higher-contrast switch and the colour-blind palette are retired (Display
   // no longer shows them), so the row stops naming them.
   const displaySub = REDESIGN_ENABLED
-    ? 'Text size, motion and haptics'
-    : 'Appearance, text size, contrast, colour-blind palette, motion and haptics';
+    ? 'Text size and motion'
+    : 'Appearance and contrast';
   // Volyume is fully free (founder ruling): no tier, no Pro rows to gate.
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -28,9 +41,40 @@ export default function SettingsScreen({ navigation }) {
   // CP-10 stage 3: live theme override appended after the frozen static
   // base, so this row-list card follows a theme change (SettingsPrimitives.js).
   const live = useSettingsStyles();
+  const t = useTheme();
+  const [query, setQuery] = useState('');
+  const results = searchSettings(query);
+  const searching = query.trim().length > 0;
+  const noResults = designRole('detail', t.colors.textMuted);
 
   return (
-    <SettingsPage title="Settings">
+    <SettingsPage title="Settings" keepTapsWithKeyboard>
+      <SearchBar
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search settings"
+        accessibilityLabel="Search settings"
+        style={local.search}
+      />
+      {searching ? (
+        results.length > 0 ? (
+          <View style={[styles.section, live.section]}>
+            {results.map((entry) => (
+              <SettingRow
+                key={entry.id}
+                icon={entry.icon}
+                label={entry.label}
+                sub={entry.where}
+                onPress={() => { haptics.selection(); navigation.navigate(entry.route, entry.params); }}
+              />
+            ))}
+          </View>
+        ) : (
+          <Text maxFontSizeMultiplier={noResults.maxFontSizeMultiplier} style={[noResults.style, local.none]}>
+            Nothing in Settings matches that. Try a shorter or simpler word.
+          </Text>
+        )
+      ) : (<>
       {/* Stage 2 item 11 (owner answer): six headings, rows exactly as the
           owner's table. Row mapping old -> new is in J2.md. */}
       {/* D231 (app layout rework, batch 5; amends item 11): "Injuries &
@@ -41,13 +85,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="barbell-outline"
           label="Coaching"
-          sub="Calmer coaching, session readiness and coaching preferences"
+          sub="How your coach talks and decides."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsCoaching'); }}
         />
         <SettingRow
           icon="body-outline"
           label="Workout"
-          sub="Session length, default rest timer and rest alerts"
+          sub="Rest timer and session length."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
       </View>
@@ -56,7 +100,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="leaf-outline"
           label="Dietary needs"
-          sub="Diet, allergies and foods to avoid"
+          sub="What stays out of your meal suggestions."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsDietary'); }}
         />
       </View>
@@ -65,13 +109,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="notifications-outline"
           label="Notifications"
-          sub="Training reminder, getting-started nudges, welcome-back note, Community alerts, meal-log reminders and quiet hours"
+          sub="Alerts and quiet hours."
           onPress={() => { haptics.selection(); navigation.navigate('NotificationSettings'); }}
         />
         <SettingRow
           icon="pulse-outline"
           label="Coaching reminders"
-          sub="Morning weigh-in, weekly check-in, missed check-in follow-up and planned-meal confirmation"
+          sub="Prompts for weigh-ins and check-ins."
           onPress={() => { haptics.selection(); navigation.navigate('CoachingReminders'); }}
         />
       </View>
@@ -86,14 +130,14 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="scale-outline"
           label="Units"
-          sub="Body weight and food energy"
+          sub="Body weight and food energy."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsUnits'); }}
         />
         {Platform.OS === 'android' && (
           <SettingRow
             icon="apps-outline"
             label="Home screen widget"
-            sub="Your next session, right on your home screen"
+            sub="Your next workout at a glance."
             onPress={() => { haptics.selection(); appAlert(
               'Home screen widget',
               'Volyume has two home screen widgets: your next session, and this week\'s consistency. Long-press an empty spot on your home screen, choose Widgets, then find Volyume to add one.',
@@ -107,13 +151,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="cloud-outline"
           label="Your data"
-          sub="Sync, backup, import, export"
+          sub="Backups and exports."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsData'); }}
         />
         <SettingRow
           icon="shield-checkmark-outline"
           label="Privacy and legal"
-          sub="Consent, data sharing and policy"
+          sub="Consent and legal terms."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsPrivacy'); }}
         />
         {/* Community: opens Community privacy and sharing, not the tab's root
@@ -126,7 +170,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="people-outline"
           label="Community"
-          sub="Who can follow you, what you share, and who you have blocked or muted"
+          sub="Who can follow you and what you share."
           onPress={() => { haptics.selection(); navigation.navigate('CommunityPrivacy'); }}
         />
       </View>
@@ -141,16 +185,22 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="person-outline"
           label="Profile"
-          sub="Picture, name, sex, height, age and diet preference"
+          sub="Your picture and personal details."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsProfile'); }}
         />
         <SettingRow
           icon="information-circle-outline"
           label="Help and about"
-          sub="Feedback, rating, version"
+          sub="Help and feedback."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsAbout'); }}
         />
       </View>
+      </>)}
     </SettingsPage>
   );
 }
+
+const local = StyleSheet.create({
+  search: { marginTop: spacing.sm },
+  none: { paddingHorizontal: spacing.sm, paddingTop: spacing.md },
+});

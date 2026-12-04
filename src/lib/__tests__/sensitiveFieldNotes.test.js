@@ -41,8 +41,15 @@ describe('every sensitive field renders its line', () => {
     }
     expect(SETUP).not.toContain('This stays private.');
   });
-  test('Profile: sex, height, age', () => {
-    for (const k of ['sex', 'height', 'age']) expect(PROFILE).toContain(`{SENSITIVE_NOTES.${k}}`);
+  // RE-ANCHORED (LOC-870, F-043): Profile said the same "who can see this" line
+  // under sex, height and age (three times). It is said once, at the end of the
+  // personal-details panel. Sex and height carry the identical sentence, and age
+  // is saved the same way, so the one line is true of all three. The wording in
+  // SENSITIVE_NOTES is unmodified.
+  test('Profile: the shared line, once', () => {
+    expect(PROFILE.split('{SENSITIVE_NOTES.').length - 1).toBe(1);
+    expect(PROFILE).toContain('{SENSITIVE_NOTES.sex}');
+    expect(SENSITIVE_NOTES.height).toBe(SENSITIVE_NOTES.sex);
   });
   test('Nutrition Targets: each field in both the quick card and the full form', () => {
     const count = (k) => TARGETS.split(`{CALCULATION_ONLY_NOTES.${k}}`).length - 1;

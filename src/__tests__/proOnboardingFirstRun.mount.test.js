@@ -1,0 +1,357 @@
+/**
+ * Screen mount: the first-run setup wizard, LOC-870 piece 13 (F-030, F-034,
+ * F-035, F-403).
+ *
+ * Mounts the REAL ProOnboardingScreen through the shared harness
+ * (src/__tests__/screenMountHarness.js) and presses what a person presses.
+ * Pins, each written to FAIL on the screen as it stood before this change:
+ *
+ *  - F-030  step 2 says how long setup takes, and the step count in that line
+ *           is the SAME number the step line shows (7 full run, 6 under 18,
+ *           5 coaching mode); step 2 has a Back control that replaces to the
+ *           start choice with `revisit` (the draft stays saved), Android's
+ *           hardware Back does the same, and coaching mode's Back is unchanged;
+ *           "Finish later" shows from step 4 and not before, and runs the quick
+ *           start's deferral (coachingDeferred true, land on the Train tab,
+ *           complete first run) while keeping the draft.
+ *  - F-034  a step with no group title has no orphan icon tile; "This step
+ *           sets" is one plain muted line, not a block of chips.
+ *  - F-035  the step line is "Step n of N" only (the title is not repeated),
+ *           the biological sex label and its hint use Settings' words.
+ *  - F-403  step 2 carries at most one hint per field, each "who can see this"
+ *           note sits behind an info control beside its label, and the starting
+ *           weight and height units follow the phone's region (an explicit
+ *           choice already saved is kept).
+ *
+ * What it does NOT cover: how any of this looks (the paper-render sheets do),
+ * and the sex gate itself (proOnboarding.sexGate.test.js).
+ */
+const mockLoadDraft = jest.fn();
+const mockSaveDraft = jest.fn(async () => {});
+const mockClearDraft = jest.fn(async () => {});
+const mockTrackNow = jest.fn();
+let mockLocale = 'en-GB';
+
+jest.mock('../lib/proOnboardingDraft', () => ({
+  ...jest.requireActual('../lib/proOnboardingDraft'),
+  loadDraft: (...a) => mockLoadDraft(...a),
+  saveDraft: (...a) => mockSaveDraft(...a),
+  clearDraft: (...a) => mockClearDraft(...a),
+}));
+jest.mock('../lib/telemetry/growth', () => ({
+  trackNow: (...a) => mockTrackNow(...a),
+  trackFeatureSeen: jest.fn(),
+}));
+jest.mock('../lib/onboarding/regionUnits', () => ({
+  ...jest.requireActual('../lib/onboarding/regionUnits'),
+  deviceLocale: () => mockLocale,
+}));
+
+const {
+  useAppStore,
+  mountScreen,
+  unmountTree,
+  preloadScreens,
+} = require('./screenMountHarness');
+const { BackHandler, Platform } = require('react-native');
+
+preloadScreens(['ProOnboardingScreen']);
+
+const U = { id: 'u-first-run', email: 'a@b.co', isLocal: false };
+
+function collectText(node, out = []) {
+  if (node == null) return out;
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { node.forEach((n) => collectText(n, out)); return out; }
+  if (node.children) collectText(node.children, out);
+  return out;
+}
+const textOf = (tree) => collectText(tree.toJSON()).join(' | ');
+const withLabel = (tree, label) => tree.root.findAll(
+  (n) => n.props && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+);
+const press = async (node) => {
+  const { act } = require('react-test-renderer');
+  await act(async () => { await node.props.onPress(); });
+};
+
+const ANSWERS_STEP2 = { sex: 'male', age: '30' };
+const ANSWERS_ALL = {
+  sex: 'male', age: '30', heightCm: '180', localHeightUnits: 'metric',
+  localBWUnits: 'kg', bodyWeight: '80',
+};
+
+function seed({ draft = null, profile = null } = {}) {
+  mockLoadDraft.mockResolvedValue(draft);
+  useAppStore.setState({
+    user: U,
+    session: { user: { id: U.id } },
+    tier: 'pro',
+    firstRunComplete: false,
+    healthConsent: true,
+    healthConsentChecked: true,
+    proOnboardingAccountCreated: true,
+    userProfile: profile,
+    bodyWeightUnits: 'st',
+  });
+}
+
+async function mountWizard({ route, navigation } = {}) {
+  const Screen = require('../screens/ProOnboardingScreen').default;
+  const nav = navigation || {
+    navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), setOptions: jest.fn(),
+    addListener: jest.fn(() => () => {}), canGoBack: jest.fn(() => true),
+    getParent: jest.fn(() => null), getState: jest.fn(() => ({ routes: [], index: 0 })),
+  };
+  const { tree } = await mountScreen(Screen, { navigation: nav, route: route || { params: {}, name: 'ProOnboarding' } });
+  return { tree, nav };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockLocale = 'en-GB';
+});
+
+describe('F-035 the step line is a count, not a second title', () => {
+  test('step 2 reads "Step 1 of 7" and does not repeat its heading ("Baseline")', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree } = await mountWizard();
+    try {
+      const text = textOf(tree);
+      expect(text).toMatch(/Step 1 of 7/);
+      expect(text).not.toMatch(/Step 1 of 7\s*[|]?\s*[·-]\s*Baseline/);
+      expect(text).not.toMatch(/Baseline/);
+    } finally { unmountTree(tree); }
+  });
+
+  test('step 2 uses the Settings words for sex: "Biological sex" and its calorie-floor hint', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree } = await mountWizard();
+    try {
+      const text = textOf(tree);
+      expect(text).toContain('Biological sex');
+      expect(text).toContain('Used for calorie floors and nutrition targets.');
+      expect(text).not.toContain('Used by the calorie formula and safety floors.');
+    } finally { unmountTree(tree); }
+  });
+});
+
+describe('F-030 step 2 says how long it takes, from the same count as the step line', () => {
+  test.each([
+    ['a full run', 7, { age: '30' }, {}],
+    ['under 18 (no gym step)', 6, { age: '16' }, {}],
+    ['coaching mode', 5, { age: '30' }, { params: { mode: 'coaching' }, name: 'ProOnboarding' }],
+  ])('%s: "About 2 minutes, %i short steps" and the step line agree', async (_n, total, extra, route) => {
+    seed({ draft: { step: 2, answers: { sex: 'male', ...extra } } });
+    const { tree } = await mountWizard({ route: route.name ? route : undefined });
+    try {
+      const text = textOf(tree);
+      expect(text).toContain(`About 2 minutes, ${total} short steps`);
+      expect(text).toMatch(new RegExp(`Step 1 of ${total}\\b`));
+    } finally { unmountTree(tree); }
+  });
+
+  test('it is said on step 2 only', async () => {
+    seed({ draft: { step: 3, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      expect(textOf(tree)).not.toContain('About 2 minutes');
+    } finally { unmountTree(tree); }
+  });
+});
+
+describe('F-030 step 2 has a way back to the start choice', () => {
+  test('the Back control replaces to StartChoice with revisit, and the draft is saved first', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree, nav } = await mountWizard();
+    try {
+      const back = withLabel(tree, 'Back')[0];
+      expect(back).toBeTruthy();
+      await press(back);
+      expect(nav.replace).toHaveBeenCalledWith('StartChoice', { revisit: true });
+      expect(nav.goBack).not.toHaveBeenCalled();
+      expect(mockSaveDraft).toHaveBeenCalledWith(U.id, 2, expect.objectContaining({ sex: 'male', age: '30' }));
+      expect(mockClearDraft).not.toHaveBeenCalled();
+    } finally { unmountTree(tree); }
+  });
+
+  test('coaching mode keeps its own Back: goBack, never the start choice', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree, nav } = await mountWizard({ route: { params: { mode: 'coaching' }, name: 'ProOnboarding' } });
+    try {
+      await press(withLabel(tree, 'Back')[0]);
+      expect(nav.goBack).toHaveBeenCalledTimes(1);
+      expect(nav.replace).not.toHaveBeenCalled();
+    } finally { unmountTree(tree); }
+  });
+
+  test('Android hardware Back on step 2 does what the on-screen Back does', async () => {
+    // The harness runs as Android (Platform.OS is 'android'), which is the platform that
+    // registers the hardware handler.
+    expect(Platform.OS).toBe('android');
+    const handlers = [];
+    // Swapped by hand, not jest.spyOn: the RN preset's BackHandler is already a
+    // jest.fn, and restoring a spy on it would blank its `{ remove }` return and
+    // break the next mount's cleanup.
+    const original = BackHandler.addEventListener;
+    BackHandler.addEventListener = (ev, cb) => {
+      handlers.push([ev, cb]);
+      return { remove: () => {} };
+    };
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree, nav } = await mountWizard();
+    try {
+      const hw = handlers.filter(([ev]) => ev === 'hardwareBackPress').pop();
+      expect(hw).toBeTruthy();
+      const { act } = require('react-test-renderer');
+      let handled;
+      await act(async () => { handled = hw[1](); });
+      expect(handled).toBe(true);
+      expect(nav.replace).toHaveBeenCalledWith('StartChoice', { revisit: true });
+    } finally {
+      unmountTree(tree);
+      BackHandler.addEventListener = original;
+    }
+  });
+});
+
+describe('F-030 "Finish later" from step 4 on', () => {
+  test.each([[2], [3]])('is not offered on step %i', async (step) => {
+    seed({ draft: { step, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      expect(withLabel(tree, 'Finish later')).toHaveLength(0);
+    } finally { unmountTree(tree); }
+  });
+
+  test('is offered on step 4 and runs the quick start deferral, keeping the draft', async () => {
+    const calls = [];
+    seed({ draft: { step: 4, answers: ANSWERS_ALL }, profile: { firstName: 'Sam' } });
+    useAppStore.setState({
+      saveLocalProfile: jest.fn(async (...a) => { calls.push(['save', ...a]); }),
+      setPostSetupLanding: jest.fn((v) => calls.push(['landing', v])),
+      setPostSetupOpen: jest.fn((v) => calls.push(['open', v])),
+      completeFirstRun: jest.fn(async () => { calls.push(['complete']); }),
+    });
+    const { tree } = await mountWizard();
+    try {
+      const later = withLabel(tree, 'Finish later')[0];
+      expect(later).toBeTruthy();
+      await press(later);
+      expect(calls).toEqual([
+        ['save', U.id, { firstName: 'Sam', coachingDeferred: true }],
+        ['landing', 'PlansTab'],
+        ['complete'],
+      ]);
+      expect(mockSaveDraft).toHaveBeenCalledWith(U.id, 4, expect.objectContaining({ sex: 'male', age: '30' }));
+      expect(mockClearDraft).not.toHaveBeenCalled();
+      expect(mockTrackNow).toHaveBeenCalledWith('onboarding_path_chosen', { path: 'quick_start', plan_source: 'none' });
+    } finally { unmountTree(tree); }
+  });
+
+  test('a failed save keeps the person on the step and does not complete first run', async () => {
+    seed({ draft: { step: 4, answers: ANSWERS_ALL } });
+    const completeFirstRun = jest.fn(async () => {});
+    useAppStore.setState({
+      saveLocalProfile: jest.fn().mockRejectedValue(new Error('boom')),
+      completeFirstRun,
+    });
+    const { tree } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'Finish later')[0]);
+      expect(completeFirstRun).not.toHaveBeenCalled();
+      expect(withLabel(tree, 'Finish later').length).toBeGreaterThan(0);
+    } finally { unmountTree(tree); }
+  });
+});
+
+describe('F-034 the header and the group', () => {
+  test('"This step sets" is one plain muted line, not a block of chips', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree } = await mountWizard();
+    try {
+      const text = textOf(tree);
+      expect(text).toContain('Sets: Calorie baseline, Weight trend');
+      expect(text).not.toContain('This step sets');
+    } finally { unmountTree(tree); }
+  });
+
+  test('step 2 draws no orphan icon tile: its group has no title or sub, so no glyph', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree } = await mountWizard();
+    try {
+      const glyphs = tree.root.findAll((n) => n.props && n.props.name === 'person-outline');
+      expect(glyphs).toHaveLength(0);
+    } finally { unmountTree(tree); }
+  });
+});
+
+describe('F-403 step 2 is short to read and starts in the phone\'s units', () => {
+  test('each sensitive note sits behind an info control; none is a plain text block', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { SENSITIVE_NOTES } = require('../lib/sensitiveFieldNotes');
+    const InfoTooltip = require('../components/InfoTooltip').default;
+    const { tree } = await mountWizard();
+    try {
+      const tips = tree.root.findAllByType(InfoTooltip).map((n) => n.props.text);
+      for (const k of ['sex', 'age', 'height', 'weight']) expect(tips).toContain(SENSITIVE_NOTES[k]);
+      // A plain paragraph is a Text whose children are the note and that has no
+      // InfoTooltip above it (the tooltip's own dialog text is the one allowed home).
+      const insideTip = (node) => { for (let p = node.parent; p; p = p.parent) if (p.type === InfoTooltip) return true; return false; };
+      for (const k of ['sex', 'age', 'height', 'weight']) {
+        const plain = tree.root.findAll((n) => n.props && n.props.children === SENSITIVE_NOTES[k] && !insideTip(n));
+        expect(plain).toHaveLength(0);
+      }
+    } finally { unmountTree(tree); }
+  });
+
+  test('step 2 reads at most one hint under each of its field labels', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const { tree } = await mountWizard();
+    try {
+      const text = textOf(tree);
+      // The old second hint on the weight field.
+      expect(text).not.toContain('Update it from Today once setup is complete.');
+      // The old age hint, which ran on from the sex hint.
+      expect(text).not.toContain('Used with your height and weight to set your calorie targets.');
+    } finally { unmountTree(tree); }
+  });
+
+  test.each([
+    ['en-GB', 'st', 'imperial'],
+    ['en-US', 'lbs', 'imperial'],
+    ['de-DE', 'kg', 'metric'],
+    ['fr', 'kg', 'metric'],
+  ])('a %s phone starts on %s and %s', async (locale, bw, height) => {
+    mockLocale = locale;
+    seed({ draft: null });
+    const { tree } = await mountWizard();
+    try {
+      const find = (label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
+      expect(find('Body weight units').props.value).toBe(bw);
+      expect(find('Height units').props.value).toBe(height);
+    } finally { unmountTree(tree); }
+  });
+
+  test('a unit the person already chose in Settings is kept, whatever the region', async () => {
+    mockLocale = 'en-US';
+    seed({ draft: null, profile: { bodyWeightUnits: 'kg' } });
+    useAppStore.setState({ bodyWeightUnits: 'kg' });
+    const { tree } = await mountWizard();
+    try {
+      const find = (label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
+      expect(find('Body weight units').props.value).toBe('kg');
+    } finally { unmountTree(tree); }
+  });
+
+  test('a saved draft still wins over the region', async () => {
+    mockLocale = 'en-US';
+    seed({ draft: { step: 2, answers: { ...ANSWERS_STEP2, localBWUnits: 'st', localHeightUnits: 'metric' } } });
+    const { tree } = await mountWizard();
+    try {
+      const find = (label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
+      expect(find('Body weight units').props.value).toBe('st');
+      expect(find('Height units').props.value).toBe('metric');
+    } finally { unmountTree(tree); }
+  });
+});

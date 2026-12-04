@@ -100,7 +100,8 @@ describe('fit rule 4: the JS-thread Animated API is a frozen allowlist', () => {
     'screens/ExerciseDetailScreen.js',
     'screens/ProOnboardingScreen.js',
     // ProSetupCompleteScreen left this list in E9 (staged Reanimated reveal).
-    'screens/WelcomeScreen.js',
+    // WelcomeScreen left this list in LOC-870 (F-024): its only Animated use was the
+    // legacy three-capture hero entrance, deleted with the legacy layout.
     'screens/WorkoutSummaryScreen.js',
     'screens/YearOfLiftsScreen.js',
   ];

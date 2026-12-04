@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, ScrollView, View, Linking } from 'react-native';
 import Text from '../components/Text';
-import TextInput from '../components/TextInput';
+import TextField from '../components/TextField';
+import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { radius, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
+import Chip from '../components/Chip';
 import Card from '../components/Card';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import { useToast } from '../components/Toast';
@@ -49,6 +52,7 @@ export function datesLine(startsOn, endsOn) {
 
 export default function ChallengeJoinScreen({ navigation, route }) {
   const t = useTheme();
+  const pageSide = usePageSide();
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
   const firstName = useAppStore((s) => s.userProfile?.firstName);
@@ -228,48 +232,54 @@ export default function ChallengeJoinScreen({ navigation, route }) {
   const secondary = { color: t.colors.textSecondary };
   const primary = { color: t.colors.textPrimary };
 
+  // F-435: ONE main action per state, drawn once at the foot of the body (the
+  // design system allows one primary button a screen). `body()` returns what to
+  // show and, for that state, the main action and whether "Not now" sits under it.
   function body() {
     if (phase === 'loading') {
-      return <Text style={[t.type.body, secondary]}>Loading the challenge.</Text>;
+      return { content: <Text style={[t.type.body, secondary]}>Loading the challenge.</Text> };
     }
     if (phase === 'error') {
-      return (
-        <View>
+      return {
+        content: (
           <Text style={[t.type.body, secondary]}>
             Could not load the challenge. Check your connection and try again.
           </Text>
-          <Button title="Try again" onPress={() => load(code)} style={styles.gap} />
-          <Button title="Not now" variant="secondary" onPress={notNow} style={styles.gap} />
-        </View>
-      );
+        ),
+        main: { title: 'Try again', onPress: () => load(code) },
+        notNow: true,
+      };
     }
     if (!code || phase === 'notfound') {
-      return (
-        <View>
-          <Text style={[t.type.body, secondary]}>
-            {code
-              ? 'We could not find that challenge. Check the code and try again.'
-              : 'Have a challenge code? Type it here.'}
-          </Text>
-          <TextInput
-            value={typed}
-            onChangeText={setTyped}
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder="Challenge code"
-            placeholderTextColor={t.colors.textSecondary}
-            accessibilityLabel="Challenge code"
-            style={[styles.input, { color: t.colors.textPrimary, borderColor: t.colors.border }]}
-          />
-          <Button
-            title="Find challenge"
-            onPress={() => { const c = normaliseChallengeCode(typed); if (c) { sourceRef.current = 'code'; setCode(c); } }}
-            disabled={!normaliseChallengeCode(typed)}
-            style={styles.gap}
-          />
-          <Button title="Not now" variant="secondary" onPress={notNow} style={styles.gap} />
-        </View>
-      );
+      const typedCode = normaliseChallengeCode(typed);
+      return {
+        content: (
+          <View>
+            <Text style={[t.type.body, secondary]}>
+              {code
+                ? 'We could not find that challenge. Check the code and try again.'
+                : 'Have a challenge code? Type it here.'}
+            </Text>
+            <TextField
+              value={typed}
+              onChangeText={setTyped}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="Challenge code"
+              accessibilityLabel="Challenge code"
+              surface="surface"
+              containerStyle={styles.field}
+            />
+          </View>
+        ),
+        main: {
+          title: 'Find challenge',
+          onPress: () => { const c = normaliseChallengeCode(typed); if (c) { sourceRef.current = 'code'; setCode(c); } },
+          disabled: !typedCode,
+          disabledReason: !typedCode ? 'Enter the challenge code' : undefined,
+        },
+        notNow: true,
+      };
     }
 
     const c = challenge;
@@ -278,143 +288,167 @@ export default function ChallengeJoinScreen({ navigation, route }) {
     // word. Someone who took part can still open the challenge to see where
     // they finished.
     if (isChallengeFinished(c)) {
-      return (
-        <View>
-          <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
-          <Text style={[t.type.body, styles.gapText, secondary]}>{CHALLENGE_FINISHED_LINE}</Text>
-          {inIt ? (
-            <Button title={inOnboarding ? 'Continue' : 'Go to the challenge'} onPress={openChallenge} style={styles.gap} />
-          ) : (
-            <Button title={inOnboarding ? 'Continue' : 'Go back'} onPress={notNow} style={styles.gap} />
-          )}
-        </View>
-      );
+      return {
+        content: (
+          <View>
+            <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+            <Text style={[t.type.body, styles.gapText, secondary]}>{CHALLENGE_FINISHED_LINE}</Text>
+          </View>
+        ),
+        main: inIt
+          ? { title: inOnboarding ? 'Continue' : 'Go to the challenge', onPress: openChallenge }
+          : { title: inOnboarding ? 'Continue' : 'Go back', onPress: notNow },
+      };
     }
     if (inIt) {
-      return (
-        <View>
-          <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
-          <Text style={[t.type.body, styles.gapText, secondary]}>You're already in this challenge</Text>
-          <Button title={inOnboarding ? 'Continue' : 'Go to the challenge'} onPress={openChallenge} style={styles.gap} />
-        </View>
-      );
+      return {
+        content: (
+          <View>
+            <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+            <Text style={[t.type.body, styles.gapText, secondary]}>You're already in this challenge</Text>
+          </View>
+        ),
+        main: { title: inOnboarding ? 'Continue' : 'Go to the challenge', onPress: openChallenge },
+      };
     }
 
     const scoring = joinScoring(deviceWithheld);
     const terms = termsLink(c);
 
-    return (
-      <View>
-        <Text style={[t.type.h1, primary]} accessibilityRole="header">{c.title}</Text>
-        <Text style={[t.type.body, styles.gapText, secondary]}>
-          {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
-        </Text>
+    return {
+      content: (
+        <View>
+          <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+          <Text style={[t.type.body, styles.gapText, secondary]}>
+            {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
+          </Text>
 
-        {c.prize_main || c.prize_second ? (
-        <Card style={styles.card}>
-          <Text style={[t.type.h3, primary]}>Prizes</Text>
-          {c.prize_main ? (
-            <Text style={[t.type.body, styles.gapText, secondary]}>
-              {`Main prize draw, ${c.main_threshold} points and above: ${c.prize_main}`}
-            </Text>
-          ) : null}
-          {c.prize_second ? (
-            <Text style={[t.type.body, styles.gapText, secondary]}>
-              {`Second prize draw, ${c.second_threshold} points and above: ${c.prize_second}`}
-            </Text>
-          ) : null}
-        </Card>
-        ) : null}
-
-        <Card style={styles.card}>
-          <Text style={[t.type.h3, primary]}>How you score</Text>
-          {scoring.core.map((r) => (
-            <View key={r.label} style={styles.scoreRow}>
-              <Text style={[t.type.body, primary]}>{r.label}</Text>
-              <Text style={[t.type.body, secondary]}>{r.points}</Text>
-            </View>
-          ))}
-          {scoring.coaching.map((r) => (
-            <View key={r.label} style={styles.scoreRow}>
-              <Text style={[t.type.body, primary]}>{`${r.label} (with coaching)`}</Text>
-              <Text style={[t.type.body, secondary]}>{r.points}</Text>
-            </View>
-          ))}
-          <Text style={[t.type.caption, styles.gapText, secondary]}>{scoring.note}</Text>
-          {terms ? (
-            <Button title="Read the full terms" variant="tertiary" onPress={openTerms} style={styles.gap} />
-          ) : null}
-        </Card>
-
-        <Card style={styles.card}>
-          <Text style={[t.type.h3, primary]}>How you appear on the board</Text>
-          <View style={styles.modeRow}>
-            <Button
-              title="My name"
-              variant={mode === 'name' ? 'primary' : 'secondary'}
-              onPress={() => setMode('name')}
-              accessibilityLabel="Show my first name and initial"
-              style={styles.modeBtn}
-            />
-            {profileExists && handle ? (
-              <Button
-                title="My handle"
-                variant={mode === 'handle' ? 'primary' : 'secondary'}
-                onPress={() => setMode('handle')}
-                accessibilityLabel="Show my Community handle"
-                style={styles.modeBtn}
-              />
+          {c.prize_main || c.prize_second ? (
+          <Card style={styles.card}>
+            <Text style={[t.type.h3, primary]}>Prizes</Text>
+            {c.prize_main ? (
+              <Text style={[t.type.body, styles.gapText, secondary]}>
+                {`Main prize draw, ${c.main_threshold} points and above: ${c.prize_main}`}
+              </Text>
             ) : null}
-          </View>
-          {mode === 'name' ? (
-            <View>
-              <TextInput
+            {c.prize_second ? (
+              <Text style={[t.type.body, styles.gapText, secondary]}>
+                {`Second prize draw, ${c.second_threshold} points and above: ${c.prize_second}`}
+              </Text>
+            ) : null}
+          </Card>
+          ) : null}
+
+          <Card style={styles.card}>
+            <Text style={[t.type.h3, primary]}>How you score</Text>
+            {scoring.core.map((r) => (
+              <View key={r.label} style={styles.scoreRow}>
+                <Text style={[t.type.body, primary]}>{r.label}</Text>
+                <Text style={[t.type.body, secondary]}>{r.points}</Text>
+              </View>
+            ))}
+            {/* F-435: "with coaching" is said once, over the rows it applies to,
+                not on the end of every one of them. */}
+            {scoring.coaching.length ? (
+              <Text style={[t.type.label, styles.subhead, secondary]}>With coaching</Text>
+            ) : null}
+            {scoring.coaching.map((r) => (
+              <View key={r.label} style={styles.scoreRow}>
+                <Text style={[t.type.body, primary]}>{r.label}</Text>
+                <Text style={[t.type.body, secondary]}>{r.points}</Text>
+              </View>
+            ))}
+            <Text style={[t.type.bodySm, styles.gapText, secondary]}>{scoring.note}</Text>
+            {terms ? (
+              <Button title="Read the full terms" variant="tertiary" onPress={openTerms} style={styles.gap} />
+            ) : null}
+          </Card>
+
+          <Card style={styles.card}>
+            <Text style={[t.type.h3, primary]}>How you appear on the board</Text>
+            <View style={styles.modeRow} accessibilityRole="radiogroup" accessibilityLabel="How you appear on the board">
+              <Chip
+                label="My name"
+                selected={mode === 'name'}
+                onPress={() => setMode('name')}
+                accessibilityRole="radio"
+                accessibilityLabel="Show my first name and initial"
+              />
+              {profileExists && handle ? (
+                <Chip
+                  label="My handle"
+                  selected={mode === 'handle'}
+                  onPress={() => setMode('handle')}
+                  accessibilityRole="radio"
+                  accessibilityLabel="Show my Community handle"
+                />
+              ) : null}
+            </View>
+            {mode === 'name' ? (
+              <TextField
                 value={name}
                 onChangeText={(v) => setName(v.slice(0, NAME_MAX))}
                 maxLength={NAME_MAX}
                 placeholder="First name and initial, for example Sam K"
-                placeholderTextColor={t.colors.textSecondary}
                 accessibilityLabel="Your first name and initial"
-                style={[styles.input, { color: t.colors.textPrimary, borderColor: t.colors.border }]}
+                surface="surface2"
+                containerStyle={styles.field}
               />
-              {!nameOk ? (
-                <Text style={[t.type.caption, styles.gapText, secondary]}>Enter a name to join.</Text>
-              ) : null}
-            </View>
-          ) : (
-            <Text style={[t.type.body, styles.gapText, secondary]}>{`@${handle}`}</Text>
-          )}
-        </Card>
+            ) : (
+              <Text style={[t.type.body, styles.gapText, secondary]}>{`@${handle}`}</Text>
+            )}
+          </Card>
 
-        <ConsentCheckboxRow
-          checked={adult}
-          onPress={() => setAdult((v) => !v)}
-          label="I am 18 or over"
-          size="md"
-          variant="card"
-        />
+          {/* The 18+ box sits beside its label inside a borderless panel. */}
+          <Card style={styles.card}>
+            <ConsentCheckboxRow
+              checked={adult}
+              onPress={() => setAdult((v) => !v)}
+              label="I am 18 or over"
+              size="md"
+              variant="inline"
+            />
+          </Card>
 
-        <Text style={[t.type.caption, styles.consent, secondary]}>{CHALLENGE_CONSENT_TEXT}</Text>
-        <Text style={[t.type.caption, styles.gapText, secondary]}>{FREE_FOR_LIFE_JOIN_LINE}</Text>
-
-        <Button
-          title="Join the challenge"
-          variant="emphatic"
-          onPress={join}
-          disabled={!canJoin}
-          loading={joining}
-          accessibilityLabel="Join the challenge"
-          style={styles.gap}
-        />
-        <Button title="Not now" variant="secondary" onPress={notNow} style={styles.gap} />
-      </View>
-    );
+          <Text style={[t.type.bodySm, styles.consent, secondary]}>{CHALLENGE_CONSENT_TEXT}</Text>
+          <Text style={[t.type.bodySm, styles.gapText, secondary]}>{FREE_FOR_LIFE_JOIN_LINE}</Text>
+        </View>
+      ),
+      main: {
+        title: 'Join the challenge',
+        onPress: join,
+        disabled: !canJoin,
+        loading: joining,
+        disabledReason: !adult
+          ? 'Tick the box to confirm you are 18 or over'
+          : (!nameOk ? 'Enter a name to join' : undefined),
+      },
+      notNow: true,
+    };
   }
 
+  const view = body();
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: t.colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {body()}
+      {/* F-435: a header with a back control that does exactly what "Not now" does. */}
+      <BackHeader title="Gym challenge" onBack={notNow} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]} keyboardShouldPersistTaps="handled">
+        {view.content}
+        {view.main ? (
+          <Button
+            variant="emphatic"
+            title={view.main.title}
+            onPress={view.main.onPress}
+            disabled={view.main.disabled}
+            loading={view.main.loading}
+            disabledReason={view.main.disabledReason}
+            accessibilityLabel={view.main.title}
+            style={styles.gap}
+          />
+        ) : null}
+        {view.notNow ? (
+          <Button title="Not now" variant="secondary" onPress={notNow} style={styles.gap} />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -422,19 +456,13 @@ export default function ChallengeJoinScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  content: { paddingTop: spacing.md, paddingBottom: spacing.xxl },
   card: { marginTop: spacing.md },
   gap: { marginTop: spacing.md },
   gapText: { marginTop: spacing.sm },
+  subhead: { marginTop: spacing.md },
   consent: { marginTop: spacing.md },
+  field: { marginTop: spacing.md },
   scoreRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm, gap: spacing.md },
   modeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  modeBtn: { flex: 1 },
-  input: {
-    marginTop: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
 });

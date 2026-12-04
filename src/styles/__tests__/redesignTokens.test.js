@@ -198,10 +198,12 @@ describe('touch targets and spacing', () => {
 });
 
 describe('the Display settings follow the flag', () => {
+  // RE-ANCHORED (LOC-870, F-044): the Appearance title now sits inside the padded
+  // `local.block`; the hide-while-flag-on rule is unchanged.
   test('the Appearance, Higher contrast and Colour-blind controls are hidden while the flag is on', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../screens/SettingsDisplayScreen.js'), 'utf8');
     expect(src).toMatch(/import \{ REDESIGN_ENABLED \} from '\.\.\/lib\/redesign';/);
-    expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
+    expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="contrast-outline"/);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="eye-outline"/);
   });

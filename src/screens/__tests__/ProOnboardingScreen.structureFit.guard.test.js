@@ -27,7 +27,10 @@ test('the refusal text replaces the fit card body', () => {
 });
 
 test('a refused week has no keep button', () => {
-  expect(SRC).toMatch(/\{refusalText \? null : \(\s*<>\s*<Text style=\{\[styles\.continueHint, live\.continueHint\]\}>\{keep\.detail\}<\/Text>\s*<Button variant="emphatic"\s*title=\{`Build my plan: \$\{keep\.label\}`\}/);
+  // RE-ANCHORED (LOC-870): the keep button is the step's one shared main button
+  // (StepContinue, primary) instead of a local emphatic Button; a refused week
+  // still renders none of it.
+  expect(SRC).toMatch(/\{refusalText \? null : \(\s*<>\s*<Text style=\{\[styles\.continueHint, live\.continueHint\]\}>\{keep\.detail\}<\/Text>\s*<StepContinue\s+title=\{`Build my plan: \$\{keep\.label\}`\}/);
 });
 
 test('more or fewer sessions are offered, each in plain words', () => {

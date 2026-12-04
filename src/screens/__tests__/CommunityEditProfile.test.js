@@ -490,7 +490,7 @@ describe('who can send a connection request, and the two discovery links', () =>
     return tree.root.findAll((n) => n.props?.accessibilityLabel === groupLabel)[0];
   }
   function connectChip(tree, chipLabel) {
-    return chipGroup(tree, 'Who can send you connection requests').findAll(
+    return chipGroup(tree, 'Connection requests').findAll(
       (n) => typeof n.type === 'function' && n.props?.label === chipLabel && n.props?.accessibilityRole === 'radio',
     )[0];
   }
@@ -642,5 +642,46 @@ describe('D221 lane 2B: the form is bands of wells', () => {
     const radios = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'radio' && n.props?.accessibilityState && 'checked' in n.props.accessibilityState && n.props.accessibilityLabel);
     const avatar = radios.find((n) => [].concat(n.props.style).flat().some((st) => st && st.minHeight === 48));
     expect(avatar).toBeTruthy();
+  });
+});
+
+// LOC-870 F-052: the Place heading is said once, "Add another gym" looks
+// tappable, and a blocked Save says why.
+describe('F-052 edit profile headings, outlined add-gym and the Save reason', () => {
+  test('"Place" is the band heading once; the picker field does not repeat it as a label', async () => {
+    const { tree } = await mount(CommunityEditProfileScreen);
+    const headers = tree.root
+      .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')
+      .map((n) => n.props.children);
+    expect(headers.filter((h) => h === 'Place')).toHaveLength(1);
+    const placeField = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Place' && n.props?.onChangeText)[0];
+    expect(placeField).toBeTruthy();
+    expect(placeField.props.label).toBeUndefined();
+  });
+
+  test('"Add another gym" is an outlined secondary button, not a bare text action', async () => {
+    const { tree } = await mount(CommunityEditProfileScreen);
+    expect(byLabel(tree, 'Add another gym').props.variant).toBe('secondary');
+  });
+
+  test('Save carries its reason while the username is taken or invalid, and none otherwise', async () => {
+    checkHandle.mockResolvedValue(false);
+    const { tree } = await mount(CommunityEditProfileScreen);
+    expect(byLabel(tree, 'Save profile').props.disabledReason).toBeUndefined();
+    await act(async () => { field(tree, 'Username').props.onChangeText('new_handle'); });
+    await flush();
+    expect(byLabel(tree, 'Save profile').props.disabled).toBe(true);
+    expect(byLabel(tree, 'Save profile').props.disabledReason).toBe('Pick an available username to save');
+    await act(async () => { field(tree, 'Username').props.onChangeText('x'); });
+    await flush();
+    expect(byLabel(tree, 'Save profile').props.disabledReason).toBe('Pick an available username to save');
+  });
+
+  test('no retired caption role on the screen or the place picker', () => {
+    const fs = require('fs');
+    const path = require('path');
+    for (const f of ['../CommunityEditProfileScreen.js', '../../components/community/PlacePicker.js']) {
+      expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).not.toMatch(/type\.caption/);
+    }
   });
 });

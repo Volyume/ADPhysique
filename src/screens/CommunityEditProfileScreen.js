@@ -45,6 +45,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
+import Type from '../components/Type';
 import TextField from '../components/TextField';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
 import GymPicker from '../components/community/GymPicker';
@@ -400,7 +401,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   well
                   accessibilityLabel="Username"
                 />
-                <Text style={[t.type.caption, { color: handleTone }]}>{handleLine}</Text>
+                {/* F-052: a detail role, not the retired caption. */}
+                <Type role="detail" style={{ color: handleTone }}>{handleLine}</Type>
                 <TextField
                   label="Name"
                   value={displayName}
@@ -459,6 +461,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <BandGap />
 
             <Band>
+              {/* F-052: this heading is the one "Place" on the band; the picker's
+                  own field no longer repeats it as a label. */}
               <SectionHeader title="Place" />
               <BandBody>
                 <PlacePicker
@@ -547,7 +551,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                     />
                   ) : (
                     <Button
-                      variant="tertiary"
+                      variant="secondary"
                       size="sm"
                       fullWidth={false}
                       title="Add another gym"
@@ -624,6 +628,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   variant="primary"
                   title="Save"
                   disabled={handleBlocksSave}
+                  disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
                   loading={busy}
                   onPress={save}
                   accessibilityLabel="Save profile"

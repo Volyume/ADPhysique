@@ -3,8 +3,9 @@
  * Welcome frame (`screens2a/specs.js` Welcome) has no hero: the wordmark once,
  * the headline, the support line, the three facts, "Get started". The old
  * screen draws three captures of the retired dark design (amber, coloured macro
- * bars). The design is light only (D1), so with the redesign on there is no
- * hero; with it off the screen is exactly as it was.
+ * bars). The design is light only (D1), so there is no hero. F-024 (LOC-870):
+ * the legacy layout (three captures, `SHOTS`) is deleted, because REDESIGN_ENABLED
+ * is always on; the sign-in link is a tertiary Button, not a TouchableOpacity.
  */
 import fs from 'fs';
 import path from 'path';
@@ -60,16 +61,25 @@ describe('Welcome', () => {
     expect(r.root.findAllByProps({ accessibilityLabel: 'Already have an account? Sign in' }).length).toBeGreaterThan(0);
   });
 
-  test('redesign off: the old hero of three captures is still drawn', () => {
+  test('F-024: the legacy hero is gone for good, whichever way the theme flag is read', () => {
     mockRedesign = false;
-    expect(hero(mount()).length).toBeGreaterThan(0);
+    expect(hero(mount())).toHaveLength(0);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
+    expect(src).not.toMatch(/SHOTS|assets\/welcome|Animated|LinearGradient|\bImage\b/);
+  });
+
+  test('F-024: "Sign in" is a quiet tertiary button, so Get started is the one main action', () => {
+    mockRedesign = true;
+    const src = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
+    expect(src).not.toMatch(/TouchableOpacity|signInLink/);
+    expect(src).toMatch(/variant="tertiary"[\s\S]{0,160}Already have an account\? Sign in/);
+    expect((src.match(/variant="emphatic"/g) || [])).toHaveLength(1);
   });
 });
 
 describe('Welcome copy is written once (round 2)', () => {
-  // Both layouts read one FIRST_SCREEN definition, so a wording change cannot
-  // reach one layout and miss the other, and the owner-approved coach line
-  // stays a single occurrence (campaign5.firstUse C5-P34-01 exempts it once).
+  // One FIRST_SCREEN definition, so the owner-approved coach line stays a
+  // single occurrence (campaign5.firstUse C5-P34-01 exempts it once).
   const src = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
   const count = (needle) => src.split(needle).length - 1;
   test.each([
@@ -80,18 +90,5 @@ describe('Welcome copy is written once (round 2)', () => {
     "Your coach isn't an AI chatbot. It follows fixed rules.",
   ])('"%s" appears once in the source', (sentence) => {
     expect(count(sentence)).toBe(1);
-  });
-
-  test('both layouts render the same words', () => {
-    mockRedesign = true;
-    const on = texts(mount()).join(' | ');
-    mockRedesign = false;
-    const off = texts(mount()).join(' | ');
-    ['Everything you need to build your physique.', 'Training, nutrition, progress and coaching, connected in one app.',
-      'Completely free · No ads', 'Your progress photos and workout videos stay on this phone.',
-      "Your coach isn't an AI chatbot. It follows fixed rules."].forEach((w) => {
-      expect(on).toContain(w);
-      expect(off).toContain(w);
-    });
   });
 });

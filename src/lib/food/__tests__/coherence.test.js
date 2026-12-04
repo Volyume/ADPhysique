@@ -191,7 +191,9 @@ describe('the words agree across the surfaces', () => {
     // "Avoid" stays reserved for the safety list. Collapsing the two would
     // make a taste choice and an allergen read as the same kind of thing.
     expect(EDITOR).toContain('Allergens to avoid');
-    expect(EDITOR).toContain('Foods we will not suggest');
+    // RE-ANCHORED (LOC-870, F-046): the section is "Foods to leave out" (Volyume's
+    // voice, no "we"); "Avoid" stays reserved for the allergen list above.
+    expect(EDITOR).toContain('Foods to leave out');
   });
 
   test('no em dash reaches any of this copy', () => {

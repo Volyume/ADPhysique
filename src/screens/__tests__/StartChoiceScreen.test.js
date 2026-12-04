@@ -58,9 +58,9 @@ async function cont(r) {
   await act(async () => { await byId(r.root, 'start-choice-continue').props.onPress(); });
 }
 
-async function mount() {
+async function mount(route) {
   let r;
-  await act(async () => { r = create(<StartChoiceScreen navigation={navigation} />); });
+  await act(async () => { r = create(<StartChoiceScreen navigation={navigation} route={route} />); });
   return r;
 }
 
@@ -136,7 +136,8 @@ describe('StartChoiceScreen', () => {
   });
 
   it('a challenge entrant reads that coaching adds points; nobody else does', async () => {
-    const descOf = (r) => byId(r.root, 'start-choice-coaching').props.accessibilityLabel;
+    // The row is a shared Press, which names itself through `label` (LOC-870).
+    const descOf = (r) => { const p = byId(r.root, 'start-choice-coaching').props; return p.label ?? p.accessibilityLabel; };
     mockInChallenge = false;
     expect(descOf(await mount())).not.toContain('In the challenge');
     mockInChallenge = true;
@@ -149,6 +150,26 @@ describe('StartChoiceScreen', () => {
   it('an existing draft replaces straight to ProOnboarding', async () => {
     mockLoadDraft.mockResolvedValue({ step: 3, answers: { goal: 'cut' } });
     await mount();
+    expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
+  });
+
+  // LOC-870 (F-030): step 2 of the wizard has a Back that returns here with
+  // `revisit`. The draft is still saved, and without this the redirect above
+  // would send the person straight back to step 2 (a loop with no way out).
+  it('arriving from the wizard (revisit) shows the choice and does not redirect, the draft kept', async () => {
+    mockLoadDraft.mockResolvedValue({ step: 2, answers: { sex: 'male' } });
+    const r = await mount({ params: { revisit: true } });
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(byId(r.root, 'start-choice-coaching')).toBeTruthy();
+    // Choosing coaching again goes back into the wizard, which restores the draft.
+    await choose(r, 'coaching');
+    await cont(r);
+    expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
+  });
+
+  it('without revisit the draft redirect is unchanged (a fresh route has no params)', async () => {
+    mockLoadDraft.mockResolvedValue({ step: 2, answers: { sex: 'male' } });
+    await mount({ params: {} });
     expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
   });
 });
@@ -180,25 +201,37 @@ describe('source guards', () => {
   });
 });
 
+// RE-WRITTEN (LOC-870, F-030 and the design-system sweep). This block used to
+// pin that this screen copied the wizard's LOCAL style values character for
+// character (`t.type.h2`, a `primaryBtn` style block, a bordered option row
+// with `borderWidth: 1.5`, a pill Recommended badge). Those local values are
+// exactly what the design system retires (local button styles, a bordered
+// container, a pill, `type.caption*`), so copying them is now the defect. The
+// founder's rule it protects, "MATCH WHAT IS USED EVERYWHERE", is kept in its
+// stronger form: both screens read the SAME shared parts, which this block pins.
 describe('matches the onboarding wizard (founder 2026-10-19: match what is used everywhere)', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '../StartChoiceScreen.js'), 'utf8');
   const WIZ = fs.readFileSync(path.join(__dirname, '../ProOnboardingScreen.js'), 'utf8');
   const style = (src, name) => ((src.match(new RegExp(`\\n  ${name}: (\\{[^}]*\\})`)) || [])[1] || '')
     .replace(/\s+/g, ' ').replace(/,\s*\}/, ' }');
 
-  it('the step title is the wizard title role (h2), not h1', () => {
-    expect(SRC).toMatch(/\.\.\.t\.type\.h2, color: t\.colors\.textPrimary/);
-    expect(SRC).not.toMatch(/type\.h1/);
-    expect(WIZ).toMatch(/stepTitle: \{ \.\.\.t\.type\.h2/);
+  it('the step title is the wizard title role (pageTitle), not a local size', () => {
+    expect(SRC).toMatch(/<Type role="pageTitle"/);
+    expect(WIZ).toMatch(/<Type role="pageTitle"/);
+    expect(SRC).not.toMatch(/type\.h1|type\.h2/);
   });
 
-  it('the option rows, badge, hint and button carry the wizard values', () => {
+  it('the page padding block is the wizard\'s, and the option rows, button and hint are the shared parts', () => {
     expect(style(WIZ, 'scroll')).toBe(style(SRC, 'scroll'));
-    expect(style(WIZ, 'primaryBtn')).toBe(style(SRC, 'primaryBtn'));
-    expect(SRC).toMatch(/borderRadius: radius\.md, borderWidth: 1\.5, padding: spacing\.md, minHeight: 64/);
-    expect(WIZ).toMatch(/borderWidth: 1\.5, borderColor: colors\.border, padding: spacing\.md,\s+minHeight: 64/);
+    expect(style(WIZ, 'scroll')).not.toBe('');
+    // Rows are Press with the one selected grammar; no TouchableOpacity, no local button, no pill.
+    expect(SRC).toMatch(/<Press\b/);
+    expect(SRC).toMatch(/selectedChoice\(t, active/);
+    expect(SRC).not.toMatch(/TouchableOpacity|primaryBtn|recBadge|radius\.full|borderWidth/);
     expect(SRC).toMatch(/title="Continue"\s+trailingIcon="arrow-forward"/);
     expect(SRC).not.toMatch(/variant="emphatic"/);
+    const button = SRC.slice(SRC.indexOf('<Button'), SRC.indexOf('/>', SRC.indexOf('<Button')));
+    expect(button).not.toMatch(/\bstyle=/);
   });
 
   it('says coaching is free in a full sentence, nothing redundant or clipped', async () => {

@@ -310,7 +310,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
         <Band>
           <BandBody style={styles.introBody}>
             <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              These are worked out on your phone from the last twelve weeks of finished sessions. Only the ones you switch on are shared, and never anything more detailed than a band.
+              These are worked out on your phone from the last twelve weeks of finished sessions. Only the ones you switch on are shared, as ranges such as 3 to 4 sessions a week, never exact figures.
             </Text>
           </BandBody>
         </Band>
@@ -415,7 +415,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
           <>
             <BandGap />
             <Band>
-              <SectionHeader title="Open to training together" />
+              <SectionHeader title="Training partners" />
               <BandBody>
                 <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
                   Training partner matching opens at 18.
@@ -427,7 +427,9 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
           <>
             <BandGap />
             <Band>
-              <SectionHeader title="Training together" />
+              {/* F-054: the header said "Training together" over a switch
+                  labelled "Open to training together", the same words twice. */}
+              <SectionHeader title="Training partners" />
               <SwitchRow
                 title="Open to training together"
                 subtitle="Your profile shows this, and you appear to people looking for someone to train with."
@@ -452,6 +454,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                           key={key}
                           label={label}
                           selected={partnerDays.includes(key)}
+                          accessibilityRole="checkbox"
                           onPress={() => {
                             const prev = partnerDays;
                             const next = partnerDays.includes(key)
@@ -473,6 +476,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                           key={key}
                           label={PARTNER_TIME_LABELS[key]}
                           selected={partnerBands.includes(key)}
+                          accessibilityRole="checkbox"
                           onPress={() => {
                             const prev = partnerBands;
                             const next = partnerBands.includes(key)

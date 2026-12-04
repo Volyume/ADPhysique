@@ -30,7 +30,14 @@ describe('ProOnboardingScreen premium polish guards', () => {
     // exists to pin now rests on the header sub and the field hint, both of
     // which are stronger carriers of it.
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(SOURCE).toContain('An honest estimate makes your first plan more accurate. Skip this if you are not sure.');
+    // RE-ANCHORED (LOC-870, F-035): the header sub and the field hint disagreed
+    // ("Skip this if you are not sure" / "Leave it blank only if you genuinely do
+    // not know"). There is ONE instruction, on the field, and it matches the Skip
+    // for now button that carries it out.
+    expect(SOURCE).toContain('An honest estimate makes your first plan more accurate.');
+    expect(SOURCE).not.toContain('Skip this if you are not sure.');
+    expect(SOURCE).not.toContain('Leave it blank only if you genuinely do not know.');
+    expect(SOURCE).toContain('Not sure? Choose Skip for now.');
     expect(SOURCE).not.toContain('Progress Photos can refine physique change later');
     expect(SOURCE).toContain('Enter your best current estimate or a measured value.');
     expect(SOURCE).toContain('const BODY_FAT_SOURCE_OPTIONS = [');
@@ -53,21 +60,26 @@ describe('ProOnboardingScreen premium polish guards', () => {
     expect(screenBody).not.toContain('function ProgressBar(');
   });
 
-  test('header outcome chips and dense rows are shrink-safe on phones', () => {
+  test('the header says what a step sets as one plain muted line, and dense rows are shrink-safe on phones', () => {
     // Re-pinned under Campaign 27 Pillar A (D104, founder-approved
     // 2026-08-17): the chip label's numberOfLines={1} clamp is removed -
     // wrap-first law; the chip has no fixed height and grows. The
     // shrink-safety contract (flexShrink on the label, wrap-capable rows)
     // is unchanged and still pinned below.
-    expect(SOURCE).toMatch(/<Text style=\{\[styles\.outcomeChipText, live\.outcomeChipText\]\}>/);
-    expect(SOURCE).not.toMatch(/outcomeChipText, live\.outcomeChipText\]\} numberOfLines/);
-    expect(SOURCE).toMatch(/outcomeChipText: \{[^}]*flexShrink: 1/);
+    // RE-WRITTEN (LOC-870, F-034): the outcome CHIPS (rounded, bordered-looking
+    // pills that read as tappable and were not) are one plain muted line, which
+    // wraps whole like any Text, so the chip shrink-safety pins have no subject.
+    expect(SOURCE).toContain('`Sets: ${outcomes.join(\', \')}`');
+    expect(SOURCE).not.toMatch(/outcomeChip|This step sets/);
     // D146 (2026-09-04): paired inputs share their row equally, whichever
     // pair it is, so every box on the step is the same box.
-    expect(SOURCE).toMatch(/pairRow: \{ flexDirection: 'row', gap: spacing\.md, marginTop: spacing\.md \}/);
+    // The label-to-field gap is ONE value (spacing.sm) everywhere (F-034).
+    expect(SOURCE).toMatch(/pairRow: \{ flexDirection: 'row', gap: spacing\.md, marginTop: spacing\.sm \}/);
     expect(SOURCE).toMatch(/pairHalf: \{ flex: 1 \}/);
     expect(SOURCE).toMatch(/notifCopy: \{ flex: 1, minWidth: 0 \}/);
-    expect(SOURCE).toMatch(/hourChip: \{\s*minHeight: 48/);
+    // The hour and day choices are the shared Chip (48 dp minimum, rounded rectangle).
+    expect(SOURCE).toMatch(/<Chip\s+key=\{h\}/);
+    expect(SOURCE).not.toMatch(/hourChip/);
   });
 
   test('final step title is clean and no recovery gate remains', () => {
@@ -93,16 +105,20 @@ describe('ProOnboardingScreen premium polish guards', () => {
     expect(SOURCE).not.toContain('Settings &gt; Coaching reminders');
     expect(SOURCE).toContain('morningEnabled: true');
     expect(SOURCE).toContain('checkinEnabled: true');
-    expect(SOURCE).toContain('styles.requiredPill');
     // FR-4/D7: pill copy softened to "Part of your coaching"; the reminder
     // itself stays non-optional (morningEnabled/checkinEnabled true, no
     // toggle handlers below) - tone only, gate assertions unchanged.
     // CP-10 batch G lane 1: requiredPillText gained its live-theme override.
+    // RE-WRITTEN (LOC-870, F-034): the pill (rounded, bordered) is a plain muted
+    // line; the words are unchanged.
     expect(SOURCE).toContain('<Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>');
+    expect(SOURCE).not.toContain('styles.requiredPill,');
     expect(SOURCE).toContain('accessibilityRole="radiogroup" accessibilityLabel="Morning weight reminder time"');
     expect(SOURCE).toContain('accessibilityRole="radiogroup" accessibilityLabel="Weekly check-in day"');
-    expect(SOURCE).toContain('accessibilityState={{ checked: morningHour === h }}');
-    expect(SOURCE).toContain('accessibilityState={{ checked: checkinDay === i }}');
+    // The shared Chip carries the radio state itself (`checked`, from `selected`).
+    expect(SOURCE).toContain('selected={morningHour === h}');
+    expect(SOURCE).toContain('selected={checkinDay === i}');
+    expect(SOURCE).toMatch(/accessibilityRole="radio"\s+accessibilityLabel=\{`Remind me at/);
     expect(SOURCE).not.toContain('setMorningEnabled(v => !v)');
     expect(SOURCE).not.toContain('setCheckinEnabled(v => !v)');
     expect(SOURCE).not.toContain('accessibilityLabel="Morning weight reminder"');
