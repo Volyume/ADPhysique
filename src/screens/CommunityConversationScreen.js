@@ -579,7 +579,6 @@ export default function CommunityConversationScreen({ navigation, route }) {
               variant="tertiary"
               size="sm"
               fullWidth={false}
-              style={styles.sessionAction}
               title="Suggest a session"
               onPress={() => setSessionSheetOpen(true)}
               accessibilityLabel="Suggest a training session"
@@ -647,8 +646,6 @@ const styles = StyleSheet.create({
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
   sessionRow: { paddingTop: spacing.sm, alignItems: 'flex-start' },
-  // The text action's own inset is paid back so its label sits on the page side like every other line.
-  sessionAction: { marginLeft: -spacing.md },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',

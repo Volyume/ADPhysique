@@ -55,7 +55,8 @@
  *                 numeral role numMd (P1-07), for a leaderboard's score column.
  *   title         optional text for the name line in place of the person's
  *                 name (D231: the Hub's "My profile" row). The avatar still
- *                 takes its initial from the person's own name.
+ *                 takes its initial from the person's own name. A titled own
+ *                 row takes no "You" word (it is already named for the reader).
  *   subtitle      optional line under the name that stays whatever the
  *                 days or caption do (D231: the "@username" of "My profile")
  *   days          string[] of trained day keys ('mon'..'sun'); when
@@ -110,6 +111,10 @@ export default function PersonRow({
   const name = person.display_name || person.handle || 'Athlete';
   const heading = title || name;
   const isOwn = !!person.isYou;
+  // Inside the kit page the tint is gone, so the reader's own row in a list (a board, a roster) carries a plain
+  // "You" word beside the name instead, in the spoken name too, and keeps its divider like every other row. A
+  // titled row ("My profile") is already named for the reader and is a standalone row, so it takes neither.
+  const marked = isOwn && inPage && !title;
   // Founder defect 2026-09-14 (stepped left edges): the row carries NO
   // gutter of its own. Its page already pads by `spacing.lg`, so a row
   // that padded itself again put avatars at 32 while the eyebrows and
@@ -122,6 +127,7 @@ export default function PersonRow({
   const caption = !hasDays && person.caption ? person.caption : null;
 
   const a11yParts = [heading];
+  if (marked) a11yParts.push('You');
   if (subtitle) a11yParts.push(subtitle);
   if (rank != null) a11yParts.push(`Rank ${rank}`);
   if (hasDays) a11yParts.push(`Trained ${daysLabel(DAY_ORDER.filter((k) => days.includes(k)))}`);
@@ -165,16 +171,23 @@ export default function PersonRow({
           </View>
         </View>
         <View style={styles.body}>
-          {t.redesign ? (
-            // LOC-742 Step 9: names go through ClampedName (two lines, more at
-            // large text, read whole by a screen reader). The row opens the
-            // person, so a name carries no "Show full name" control here.
-            <ClampedName name={String(heading)} role="labelStrong" expandable={false} />
-          ) : (
-            <Text style={[styles.name, { color: t.colors.textPrimary }]} numberOfLines={2}>
-              {heading}
-            </Text>
-          )}
+          <View style={styles.nameLine}>
+            <View style={styles.nameFill}>
+              {t.redesign ? (
+                // LOC-742 Step 9: names go through ClampedName (two lines, more at
+                // large text, read whole by a screen reader). The row opens the
+                // person, so a name carries no "Show full name" control here.
+                <ClampedName name={String(heading)} role="labelStrong" expandable={false} />
+              ) : (
+                <Text style={[styles.name, { color: t.colors.textPrimary }]} numberOfLines={2}>
+                  {heading}
+                </Text>
+              )}
+            </View>
+            {marked ? (
+              <Text style={[styles.you, { color: t.colors.textSecondary }]} numberOfLines={1}>You</Text>
+            ) : null}
+          </View>
           {subtitle ? (
             // Not truncated: a username is read whole at any text size (as the
             // "My profile" row's EntryRow subtitle always was).
@@ -200,8 +213,8 @@ export default function PersonRow({
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
       {/* The reader's own row is a standalone highlighted row, not a
-          member of the list below it, so it carries no divider. */}
-      {isOwn ? null : (
+          member of the list below it, so it carries no divider (a marked row inside a page is a list row). */}
+      {isOwn && !marked ? null : (
         <View style={[styles.divider, { backgroundColor: t.colors.borderSubtle }]} />
       )}
     </PressableCard>
@@ -233,6 +246,10 @@ const styles = StyleSheet.create({
     borderRadius: circle(RING), borderWidth: 1.5, backgroundColor: colors.primary, borderColor: colors.background,
   },
   body: { flex: 1, gap: spacing.xxs },
+  // Wraps, so at a large text size "You" drops under a long name instead of being cut beside it.
+  nameLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
+  nameFill: { flexShrink: 1 },
+  you: { ...type.label, color: colors.textSecondary },
   name: { ...type.bodyStrong, color: colors.textPrimary },
   caption: { ...type.bodySm, color: colors.textSecondary },
   metric: { color: colors.textPrimary },

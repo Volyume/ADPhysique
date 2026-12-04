@@ -352,3 +352,13 @@ describe('F-353 (Hub part): one filled button per state, the empty-feed action o
     expect(decline[0].props.variant).toBe('tertiary');
   });
 });
+
+// LOC-871 review round 3: a Decline text action beside Follow or Join sits at the smallest sibling gap the scale
+// allows (spacing.sm); at spacing.xs the text action's touch slop (half of spacing.sm) reached the next button.
+describe('a group invite row keeps a touch-safe gap between Decline and its neighbour', () => {
+  test('inviteActions uses spacing.sm, not xs', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'CommunityHubScreen.js'), 'utf8');
+    expect(src).toMatch(/inviteActions: \{[^}]*gap: spacing\.sm/);
+    expect(src).not.toMatch(/inviteActions: \{[^}]*gap: spacing\.xs/);
+  });
+});

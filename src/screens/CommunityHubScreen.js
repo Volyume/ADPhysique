@@ -1449,7 +1449,8 @@ const styles = StyleSheet.create({
   segmentBar: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
   notices: { paddingBottom: spacing.lg },
   dismiss: { alignItems: 'flex-start' },
-  inviteActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // The smallest sibling gap the scale allows between actions (spacing.sm): a text action's touch area reaches half of it.
+  inviteActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   hero: { gap: spacing.sm },
   heroActions: { gap: spacing.xs, paddingTop: spacing.sm },
   browsingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },

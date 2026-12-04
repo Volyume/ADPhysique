@@ -113,6 +113,9 @@ function buildSizes(fs) {
   };
 }
 
+/** Side touch slop of a bare text action: half the smallest sibling gap (spacing.sm), so neighbours never overlap. */
+export const TEXT_ACTION_SIDE_SLOP = spacing.sm / 2;
+
 // How long the success checkmark holds before onSettled fires. A hold time
 // (like Toast's per-variant HOLD values), not a motion duration, so it is
 // deliberately not a motion.* token: it paces reading the outcome, and the
@@ -191,8 +194,17 @@ export default function Button({
   // keeps it untouched.
   const drawnHeight = (s.pv * 2) + Math.round(s.font * lineHeight.snug);
   const shortfall = Math.max(0, touchTarget.minimum - drawnHeight);
-  const autoHitSlop = shortfall > 0
-    ? { top: Math.ceil(shortfall / 2), bottom: Math.ceil(shortfall / 2), left: 0, right: 0 }
+  // A tertiary button that hugs its label (the approved TextAction: no fill, no outline) has no box to
+  // pad, so it carries no horizontal padding and its first letter sits on the page side like every other
+  // line (LOC-871). The side padding it gives up is NOT made up in full in the touch area: text actions
+  // are grouped in rows (By meal, Nutrition targets, Show less; Cancel beside Save) at the smallest gap
+  // the spacing scale allows between siblings (spacing.sm), and a slop that reaches past half of that
+  // gap lands on the neighbour, which on Android is hit-tested first. So the side slop is
+  // TEXT_ACTION_SIDE_SLOP, half of spacing.sm: two neighbours at the smallest gap meet and never overlap.
+  const bareText = redesign && variant === 'tertiary' && !fullWidth;
+  const sideSlop = bareText ? TEXT_ACTION_SIDE_SLOP : 0;
+  const autoHitSlop = shortfall > 0 || sideSlop > 0
+    ? { top: Math.ceil(shortfall / 2), bottom: Math.ceil(shortfall / 2), left: sideSlop, right: sideSlop }
     : undefined;
   const effectiveHitSlop = hitSlop ?? autoHitSlop;
 
@@ -325,7 +337,7 @@ export default function Button({
           borderColor: v.border,
           borderWidth: v.border === 'transparent' ? 0 : 1,
           paddingVertical: s.pv,
-          paddingHorizontal: s.ph,
+          paddingHorizontal: bareText ? 0 : s.ph,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         // 52 tall like the approved main button; a compact one keeps its own
