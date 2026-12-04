@@ -9,7 +9,7 @@ import PeekMenu from '../components/PeekMenu';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -1321,10 +1321,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const heldSwapCount = exercises.filter(({ routineExercise }) => !!sessionSwaps[routineExercise?.id]).length;
   const listHeader = (
     <>
-      {/* F-418: this is the edit screen, so Start is a secondary choice here, not its one filled main action. */}
+      {/* LOC-918 (CEO ruling): the one primary action on this screen, the Train "Start workout" look. */}
       <Button
         title="Start this workout"
-        variant="secondary"
+        variant="primary"
         icon="play-circle"
         onPress={handleStartWorkout}
         style={styles.startAction}
@@ -1354,9 +1354,21 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // renderRow share the exact `{ item, index }` call shape) -- this already
   // branches internally on `isReordering` for its trailing action column, so
   // nothing here needs to change between the two containers below.
+  // LOC-918 rebuild (piece 7b, CEO ruling: a card per exercise is the rejected layout): the rows are ONE panel. Each
+  // row is a segment of the same surface, divided from the one above by the panel hairline (none on the first), the
+  // first and last rounding the panel's corners. The main press (edit, or re-link) and the "..." menu or move
+  // chevrons are SIBLINGS, never nested.
   const renderExerciseRow = ({ item: { routineExercise, exercise }, index }) => (
+          <View
+            style={[
+              styles.exerciseRow, live.exerciseRow,
+              index === 0 ? styles.exerciseRowFirst : { borderTopColor: redesignTokens.color.lineInPanel },
+              index === exercises.length - 1 && styles.exerciseRowLast,
+              exercise.unresolved && live.exerciseRowUnresolved,
+            ]}
+          >
           <Press
-            style={[styles.exerciseCard, live.exerciseCard, exercise.unresolved && [styles.exerciseCardUnresolved, live.exerciseCardUnresolved]]}
+            style={styles.exerciseBody}
             onPress={() => {
               if (isReordering) return;
               if (exercise.unresolved) {
@@ -1381,7 +1393,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
             accessibilityRole={isReordering ? 'text' : 'button'}
             label={isReordering ? `${exercise.name}` : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}`)}
           >
-            <View style={styles.exerciseHeadRow}>
             <View style={[styles.orderBadge, live.orderBadge, exercise.unresolved && [styles.orderBadgeUnresolved, live.orderBadgeUnresolved]]}>
               <Type role="valueSmall" tone="muted">{index + 1}</Type>
             </View>
@@ -1446,7 +1457,44 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   (exercise.primaryMuscle || '').charAt(0).toUpperCase() +
                   (exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
               </Type>
+              <View style={styles.exerciseNotes}>
+                {(() => {
+                  // C16 job 10 (completion pass): the reason the SELECTOR
+                  // recorded when it chose this exercise, read from the saved
+                  // row. It is the honest answer to "why is this here" - the
+                  // subregion template below it describes what the movement
+                  // does, which is a different question and was previously
+                  // the only answer available. The template still covers
+                  // plans generated before the reason was persisted, and
+                  // manually added exercises, which genuinely have no
+                  // engine reason.
+                  const chosen = explainSelection(routineExercise.selectionReason);
+                  const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
+                  return why ? <Type role="detail" tone="muted" style={styles.exerciseWhy}>{why}</Type> : null;
+                })()}
+                {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
+                    for a row conflicted with the user's capability rules.
+                    Resolved from the FULL library (routine rows carry partial
+                    exercise objects without demand columns). Purely
+                    informational - the row's existing Swap icon is the
+                    action path, no new button. */}
+                {(() => {
+                  // Lead tighten (W3 review): only a FULL library row is
+                  // judged - the routine row's partial exercise object has no
+                  // demand columns and would read unknown-conflicts, marking
+                  // an unresolved row with a caption it cannot earn.
+                  const fullRow = allExercisesById.get(exercise.id);
+                  const note = fullRow
+                    ? capabilityPlanCaption(
+                      planCapState, fullRow,
+                      capabilityServeOutcomes?.get(routineExercise.id) ?? null,
+                    )
+                    : null;
+                  return note ? <Type role="detail" tone="muted" style={styles.exerciseCapabilityNote}>{note}</Type> : null;
+                })()}
+              </View>
             </View>
+          </Press>
             {isReordering ? (
               <View style={styles.reorderActions}>
                 <Press
@@ -1499,44 +1547,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 <Icon name="more" role="control" color={t.colors.textMuted} />
               </Press>
             )}
-            </View>
-            <View style={styles.exerciseNotes}>
-              {(() => {
-                // C16 job 10 (completion pass): the reason the SELECTOR
-                // recorded when it chose this exercise, read from the saved
-                // row. It is the honest answer to "why is this here" - the
-                // subregion template below it describes what the movement
-                // does, which is a different question and was previously
-                // the only answer available. The template still covers
-                // plans generated before the reason was persisted, and
-                // manually added exercises, which genuinely have no
-                // engine reason.
-                const chosen = explainSelection(routineExercise.selectionReason);
-                const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                return why ? <Type role="detail" tone="muted" style={styles.exerciseWhy}>{why}</Type> : null;
-              })()}
-              {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
-                  for a row conflicted with the user's capability rules.
-                  Resolved from the FULL library (routine rows carry partial
-                  exercise objects without demand columns). Purely
-                  informational - the row's existing Swap icon is the
-                  action path, no new button. */}
-              {(() => {
-                // Lead tighten (W3 review): only a FULL library row is
-                // judged - the routine row's partial exercise object has no
-                // demand columns and would read unknown-conflicts, marking
-                // an unresolved row with a caption it cannot earn.
-                const fullRow = allExercisesById.get(exercise.id);
-                const note = fullRow
-                  ? capabilityPlanCaption(
-                    planCapState, fullRow,
-                    capabilityServeOutcomes?.get(routineExercise.id) ?? null,
-                  )
-                  : null;
-                return note ? <Type role="detail" tone="muted" style={styles.exerciseCapabilityNote}>{note}</Type> : null;
-              })()}
-            </View>
-          </Press>
+          </View>
   );
 
   const addExerciseFooter = (
@@ -1578,7 +1589,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               onReorder={handleReorderExercises}
               handleAccessibilityLabel={(item) => `Drag to reorder ${item.exercise.name}`}
               renderRow={renderExerciseRow}
-              gap={spacing.md}
+              gap={0}
               scrollRef={scrollRef}
               scrollOffset={scrollOffset}
             />
@@ -1606,7 +1617,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
               </View>
             ) : null
           }
-          ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         />
       )}
 
@@ -1733,6 +1743,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 placeholderTextColor={t.colors.textMuted}
               />
             </View>
+            {/* sweep-allow competing-primary: the edit sheet is its own surface; Save is that sheet's one main action, not a second one on the screen (Start this workout is the screen's one primary). */}
             <Button
               title="Save"
               style={styles.saveAction}
@@ -1918,20 +1929,31 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   startAction: { marginBottom: spacing.xl },
-  exerciseCard: {
-    gap: spacing.sm,
+  // One panel of hairline-divided rows (no card per exercise): the row is a segment of the panel surface.
+  exerciseRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+  },
+  exerciseRowFirst: { borderTopWidth: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  exerciseRowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  exerciseBody: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    minHeight: 48,
   },
   // Visual variant for rows whose exercise_id couldn't be resolved
   // against the local exercises table (cloud-restored from a build
   // that pre-dates deterministic canonical IDs + denormalised
   // exercise_name). The warning border tells the user this row
   // needs their attention; tapping opens the swap modal to re-link.
-  exerciseCardUnresolved: {
-    backgroundColor: colors.warningBg,
-  },
   orderBadge: {
     width: 32,
     height: 32,
@@ -1941,9 +1963,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   orderBadgeUnresolved: { backgroundColor: withAlpha(colors.warning, 0.251) },
-  exerciseHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   exerciseNotes: { gap: spacing.xxs },
-  cardOverflow: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  cardOverflow: { minWidth: 48, minHeight: 48, marginTop: spacing.xxs, alignItems: 'center', justifyContent: 'center' },
   exerciseInfo: { flex: 1, gap: spacing.xxs },
   exerciseTitleRow: {
     flexDirection: 'row',
@@ -1982,9 +2003,9 @@ const styles = StyleSheet.create({
   exerciseCapabilityNote: { marginTop: spacing.xxs },
   splitRationale: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
   divisionLine: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs },
-  exerciseStartWeight: { ...type.num('caption'), color: colors.primary },
+  exerciseStartWeight: { ...type.num('caption'), color: colors.textSecondary },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  reorderActions: { flexDirection: 'column', alignItems: 'center', gap: spacing.xs },
+  reorderActions: { flexDirection: 'column', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md, paddingRight: spacing.md },
   reorderStep: {
     width: 32,
     height: 32,
@@ -2083,8 +2104,8 @@ function buildLiveStyles(t) {
   return {
     list: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    exerciseCard: { backgroundColor: t.colors.surface },
-    exerciseCardUnresolved: { backgroundColor: t.colors.warningBg },
+    exerciseRow: { backgroundColor: t.colors.surface },
+    exerciseRowUnresolved: { backgroundColor: t.colors.warningBg },
     orderBadge: { backgroundColor: t.colors.surface2 },
     orderBadgeUnresolved: { backgroundColor: withAlpha(t.colors.warning, 0.251) },
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
@@ -2095,7 +2116,7 @@ function buildLiveStyles(t) {
     exerciseMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     splitRationale: { ...t.type.bodySm, color: t.colors.textMuted },
     divisionLine: { ...t.type.bodySm, color: t.colors.textMuted },
-    exerciseStartWeight: { ...t.type.num('caption'), color: t.colors.primary },
+    exerciseStartWeight: { ...t.type.num('caption'), color: t.colors.textSecondary },
     reorderStep: { backgroundColor: t.colors.surface2 },
     editInput: { fontSize: t.fontSize.md },
     emptyText: { ...t.type.body, color: t.colors.textMuted },

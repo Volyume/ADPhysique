@@ -8,11 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
+import { Divider } from '../components/Page';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, spacing, radius, type, withAlpha, alpha, circle } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha, alpha, circle, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows } from '../lib/database';
 import { estimateWorkoutMinutes } from '../lib/planEngine';
@@ -278,7 +279,7 @@ function PlanBadge({ label, amber }) {
 
   return (
     <View style={[styles.badge, live.badge, amber && [styles.badgeAmber, live.badgeAmber]]}>
-      <Type role="detailSmall" tone="muted" style={amber && [styles.badgeTextAmber, live.badgeTextAmber]}>{label}</Type>
+      <Type role="detailSmall" tone={amber ? 'ink' : 'muted'}>{label}</Type>
     </View>
   );
 }
@@ -593,7 +594,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
         keyExtractor={p => p.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
         contentContainerStyle={[styles.listContent, live.listContent]}
-        ItemSeparatorComponent={() => <View style={styles.planSeparator} />}
         ListHeaderComponent={
           <>
             {showQuizBanner ? (
@@ -645,7 +645,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
             </View>
           )
         }
-        renderItem={({ item: plan }) => {
+        renderItem={({ item: plan, index }) => {
           const division = getDivisionForPlan(plan);
           const isFeatured = hasTag(plan, 'featured');
           const isWomen = hasTag(plan, 'gender:women');
@@ -670,7 +670,16 @@ export default function PlanLibraryScreen({ navigation, route }) {
           const sessionMinutes = planStats.get(plan.id)?.minutes ?? null;
 
           return (
-            <Card padding="none" style={styles.planCard}>
+            // LOC-918 piece 7b: the list is ONE grey panel with hairline-divided rows (the approved Train form),
+            // not a card per plan. The list is virtualised, so each row draws its own slice of the panel: the
+            // first rounds the top, the last the bottom, and a hairline sits between neighbours.
+            <View style={[
+              styles.planRow,
+              { backgroundColor: t.colors.surface },
+              index === 0 && styles.planRowFirst,
+              index === filtered.length - 1 && styles.planRowLast,
+            ]}>
+              {index > 0 ? <Divider inPanel /> : null}
               <Press
                 style={styles.planCardMain}
                 onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
@@ -686,7 +695,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 accessibilityHint="Opens plan preview"
               >
                 {/* D4: the card name is capped at two lines so cards keep a uniform rhythm in the list. */}
-                <Text style={[styles.planName, live.planName]} numberOfLines={2}>{planHeadingName(plan.name)}</Text>
+                <Type role="label" numberOfLines={2}>{planHeadingName(plan.name)}</Type>
                   {wc || days != null || sessionMinutes != null ? (
                     <Type role="detail" tone="muted" numberOfLines={2}>
                       {days != null ? `${days} days a week` : ''}
@@ -697,7 +706,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     </Type>
                   ) : null}
                 {plan.description ? (
-                  <Text style={[styles.planDesc, live.planDesc]} numberOfLines={3}>{plan.description}</Text>
+                  <Type role="sub" tone="muted" numberOfLines={3}>{plan.description}</Type>
                 ) : null}
                 {/* F-157: the tags sit in one wrapped row under the text, so card tops are even. */}
                   <View style={styles.badgeRow}>
@@ -726,7 +735,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     <PlanBadge label={equipmentLabel} />
                   </View>
               </Press>
-            </Card>
+            </View>
           );
         }}
         />
@@ -894,7 +903,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xl,
   },
-  planSeparator: { height: spacing.sm },
 
   // Quiz banner. Card owns background/radius/padding/border here.
   quizBanner: {
@@ -909,11 +917,10 @@ const styles = StyleSheet.create({
 
   // Plan card. Card owns background/radius/border; overflow clips the
   // footer's top border to the rounded corner.
-  planCard: {
-    overflow: 'hidden',
-    marginBottom: spacing.md,
-  },
-  planCardMain: { padding: spacing.md, gap: spacing.sm },
+  planRow: { paddingHorizontal: spacing.lg },
+  planRowFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  planRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel, overflow: 'hidden' },
+  planCardMain: { paddingVertical: spacing.md, gap: spacing.sm },
   planCardTopRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
@@ -925,9 +932,6 @@ const styles = StyleSheet.create({
   },
   // The tag is a borderless panel; the featured one is told apart by its tinted fill and its words.
   badgeAmber: { backgroundColor: withAlpha(colors.primary, alpha.edge) },
-  badgeTextAmber: { color: colors.primary },
-  planName: { ...type.bodyStrong, color: colors.textPrimary },
-  planDesc: { ...type.bodySm, color: colors.textSecondary },
 
   skeletonWrap: { gap: spacing.md },
 
@@ -992,9 +996,6 @@ function buildLiveStyles(t) {
     quizBannerIcon: { backgroundColor: t.colors.primaryBg },
     badge: { backgroundColor: t.colors.surface2 },
     badgeAmber: { backgroundColor: withAlpha(t.colors.primary, alpha.edge) },
-    badgeTextAmber: { color: t.colors.primary },
-    planName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
     quizDot: { backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },
     quizResultName: { ...t.type.bodyStrong, color: t.colors.textPrimary },

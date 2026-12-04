@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
+import { Divider } from '../components/Page';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -58,6 +59,24 @@ import * as haptics from '../lib/haptics';
 // then why the volume and progression, then exercise selection and the
 // recovery / nutrition adjustments that shaped it.
 const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment', 'recovery', 'nutrition', 'weakPoints'];
+
+/** The words of one workout row: its number (a figure, not a colour), name, exercise count and circuit lines. */
+function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups }) {
+  const n = exerciseCounts[routine.id];
+  return (
+    <>
+      <Type role="valueSmall" tone="muted" style={styles.workoutNumber}>{index + 1}</Type>
+      <View style={styles.workoutInfo}>
+        <Type role="label">{routine.name}</Type>
+        <Type role="detail" tone="muted">{n ? `${n} exercise${n !== 1 ? 's' : ''}` : 'No exercises yet'}</Type>
+        {/* F-17 (evidence A10): a day that runs a circuit says so here, with its stations, rounds and round rest. */}
+        {(circuitGroups[routine.id] ?? []).map(group => (
+          <Type key={group.groupId} role="detail" tone="muted">{formatCircuitPreviewLine(group)}</Type>
+        ))}
+      </View>
+    </>
+  );
+}
 
 export default function PlanDetailScreen({ navigation, route }) {
   const { planId, isLibrary = false } = route.params || {};
@@ -672,105 +691,81 @@ export default function PlanDetailScreen({ navigation, route }) {
             // drag handle is hidden from screen readers, see
             // DragReorderList's own header comment). No blocks at the
             // day level, so this degrades to a plain single-item reorder.
-            <DragReorderList
-              items={workouts}
-              keyExtractor={(w) => w.id}
-              onReorder={handleReorderWorkouts}
-              handleAccessibilityLabel={(w) => `Drag to reorder ${w.name}`}
-              gap={spacing.md}
-              scrollRef={scrollRef}
-              scrollOffset={scrollOffset}
-              renderRow={({ item: routine, index: i }) => (
-                <Card style={styles.workoutCard}>
-                  <View style={[styles.workoutIndex, live.workoutIndex]}>
-                    <Type role="valueSmall" tone="muted">{i + 1}</Type>
-                  </View>
-                  <View style={styles.workoutInfo}>
-                    <Text style={[styles.workoutName, live.workoutName]}>{routine.name}</Text>
-                    {exerciseCounts[routine.id] ? (
-                      <Type role="detail" tone="muted">
-                        {exerciseCounts[routine.id]} exercise{exerciseCounts[routine.id] !== 1 ? 's' : ''}
-                      </Type>
-                    ) : (
-                      <Type role="detail" tone="muted">No exercises yet</Type>
-                    )}
-                    {(circuitGroups[routine.id] ?? []).map(group => (
-                      <Type key={group.groupId} role="detail" tone="muted">
-                        {formatCircuitPreviewLine(group)}
-                      </Type>
-                    ))}
-                  </View>
-                  <View style={styles.reorderActions}>
-                    <Press
-                      onPress={() => handleMoveDay(routine.id, 'up')}
-                      style={[styles.reorderStep, live.reorderStep, i === 0 && styles.reorderStepDisabled]}
-                      disabled={i === 0}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityState={{ disabled: i === 0 }}
-                      label={`Move ${routine.name} up`}
-                    >
-                      <Icon name="chevron-up" role="inline" color={i === 0 ? t.colors.border : t.colors.textMuted} />
-                    </Press>
-                    <Press
-                      onPress={() => handleMoveDay(routine.id, 'down')}
-                      style={[styles.reorderStep, live.reorderStep, i === workouts.length - 1 && styles.reorderStepDisabled]}
-                      disabled={i === workouts.length - 1}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityState={{ disabled: i === workouts.length - 1 }}
-                      label={`Move ${routine.name} down`}
-                    >
-                      <Icon name="chevron-down" role="inline" color={i === workouts.length - 1 ? t.colors.border : t.colors.textMuted} />
-                    </Press>
-                  </View>
-                </Card>
-              )}
-            />
-          ) : (
-            workouts.map((routine, i) => (
-              <Card key={routine.id} style={styles.workoutCard}>
-                <View style={[styles.workoutIndex, live.workoutIndex]}>
-                  <Type role="valueSmall" tone="muted">{i + 1}</Type>
-                </View>
-                <View style={styles.workoutInfo}>
-                  <Text style={[styles.workoutName, live.workoutName]}>{routine.name}</Text>
-                  {exerciseCounts[routine.id] ? (
-                    <Type role="detail" tone="muted">
-                      {exerciseCounts[routine.id]} exercise{exerciseCounts[routine.id] !== 1 ? 's' : ''}
-                    </Type>
-                  ) : (
-                    <Type role="detail" tone="muted">No exercises yet</Type>
-                  )}
-                  {/* F-17 (evidence A10): a day that runs a circuit says so
-                      here, with its stations, rounds and round rest, before
-                      anyone commits to the plan. */}
-                  {(circuitGroups[routine.id] ?? []).map(group => (
-                    <Type key={group.groupId} role="detail" tone="muted">
-                      {formatCircuitPreviewLine(group)}
-                    </Type>
-                  ))}
-                </View>
-                {!isLibrary && (
-                  <View style={styles.workoutActions}>
-                    <Press
-                      style={[styles.editWorkoutTap, live.editWorkoutTap]}
-                      onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      label={`Edit ${routine.name}`}
-                    >
-                      <Icon name="create-outline" role="row" color={t.colors.textSecondary} />
-                    </Press>
-                    <Press
-                      style={[styles.startWorkoutTap, live.startWorkoutTap]}
-                      onPress={() => handleStartWorkout(routine)}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      label={`Start ${routine.name}`}
-                    >
-                      <Icon name="play" role="inline" color={t.colors.primary} />
-                    </Press>
+            <Card padding="none" style={styles.panel} testID="plan-detail-workout-panel">
+              <DragReorderList
+                items={workouts}
+                keyExtractor={(w) => w.id}
+                onReorder={handleReorderWorkouts}
+                handleAccessibilityLabel={(w) => `Drag to reorder ${w.name}`}
+                gap={0}
+                scrollRef={scrollRef}
+                scrollOffset={scrollOffset}
+                renderRow={({ item: routine, index: i }) => (
+                  <View>
+                    {i > 0 ? <Divider inPanel /> : null}
+                    <View style={styles.workoutRow}>
+                      <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
+                      <View style={styles.reorderActions}>
+                        <Press
+                          onPress={() => handleMoveDay(routine.id, 'up')}
+                          style={[styles.reorderStep, i === 0 && styles.reorderStepDisabled]}
+                          disabled={i === 0}
+                          visual={24}
+                          accessibilityState={{ disabled: i === 0 }}
+                          label={`Move ${routine.name} up`}
+                        >
+                          <Icon name="chevron-up" role="inline" color={i === 0 ? t.colors.border : t.colors.textMuted} />
+                        </Press>
+                        <Press
+                          onPress={() => handleMoveDay(routine.id, 'down')}
+                          style={[styles.reorderStep, i === workouts.length - 1 && styles.reorderStepDisabled]}
+                          disabled={i === workouts.length - 1}
+                          visual={24}
+                          accessibilityState={{ disabled: i === workouts.length - 1 }}
+                          label={`Move ${routine.name} down`}
+                        >
+                          <Icon name="chevron-down" role="inline" color={i === workouts.length - 1 ? t.colors.border : t.colors.textMuted} />
+                        </Press>
+                      </View>
+                    </View>
                   </View>
                 )}
-              </Card>
-            ))
+              />
+            </Card>
+          ) : (
+            // LOC-918 piece 7b: ONE panel for the list, hairline-divided rows (the approved Train form), not a
+            // card per workout. A library plan's row is read-only; the user's own plan opens the workout on the
+            // row body and starts it from a sibling control (never nested pressables).
+            <Card padding="none" style={styles.panel} testID="plan-detail-workout-panel">
+              {workouts.map((routine, i) => (
+                <View key={routine.id}>
+                  {i > 0 ? <Divider inPanel /> : null}
+                  <View style={styles.workoutRow}>
+                    {isLibrary ? (
+                      <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
+                    ) : (
+                      <>
+                        <Press
+                          style={styles.workoutBody}
+                          onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
+                          label={`Edit ${routine.name}`}
+                        >
+                          <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
+                        </Press>
+                        <Press
+                          style={styles.workoutStart}
+                          onPress={() => handleStartWorkout(routine)}
+                          visual={20}
+                          label={`Start ${routine.name}`}
+                        >
+                          <Type role="link" tone="muted">Start</Type>
+                        </Press>
+                      </>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </Card>
           )}
         </View>
 
@@ -885,12 +880,10 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   reorderStep: {
-    width: 32,
-    height: 32,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
   },
   reorderStepDisabled: { opacity: 0.3 },
   // Card owns background/radius/padding/border here.
@@ -898,24 +891,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyCardText: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
-  workoutCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-  },
-  workoutIndex: {
-    width: 32, height: 32, borderRadius: circle(32), backgroundColor: colors.surface2,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  workoutInfo: { flex: 1, gap: spacing.xxs },
-  workoutName: { ...type.bodyStrong, color: colors.textPrimary },
-  workoutActions: { flexDirection: 'row', gap: spacing.sm },
-  editWorkoutTap: {
-    width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-  },
-  startWorkoutTap: {
-    width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-  },
+  panel: { paddingHorizontal: spacing.lg },
+  workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
+  workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  workoutNumber: { width: 28 },
+  workoutInfo: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  workoutStart: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: spacing.sm },
   // Card owns background/radius/border here; overflow clips row dividers to
   // the rounded corner.
   manageCard: {
@@ -952,12 +933,7 @@ function buildLiveStyles(t) {
     activeBadge: { backgroundColor: t.colors.primaryBg },
     featuredBadge: { backgroundColor: t.colors.primaryFill },
     planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    reorderStep: { backgroundColor: t.colors.surface2 },
     emptyCardText: { ...t.type.bodySm, color: t.colors.textMuted },
-    workoutIndex: { backgroundColor: t.colors.surface2 },
-    workoutName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    editWorkoutTap: { backgroundColor: t.colors.surface2 },
-    startWorkoutTap: { backgroundColor: t.colors.surface2 },
     manageRow: { borderBottomColor: t.colors.borderSubtle },
     manageRowText: { ...t.type.body, color: t.colors.textPrimary },
     whyBullet: { backgroundColor: t.colors.primary },

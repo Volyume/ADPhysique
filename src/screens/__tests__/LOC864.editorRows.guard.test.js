@@ -26,18 +26,27 @@ describe('F-418, F-447: the workout editor card', () => {
     expect(src).toMatch(/cardOverflow: \{ minWidth: 48, minHeight: 48/);
   });
 
-  test('the notes (why, capability) sit below the head row, full width, not beside the controls', () => {
-    const head = row.indexOf('styles.exerciseHeadRow');
+  // RE-POINTED (LOC-918 rebuild, piece 7b): the exercises are one hairline-divided panel, not a card per exercise.
+  // The notes now wrap whole under the row's own text column, and the "..." menu is a SIBLING of the main press.
+  test('the notes (why, capability) wrap whole under the row text; the menu is a sibling of the main press', () => {
+    const body = row.indexOf('styles.exerciseBody');
     const notes = row.indexOf('styles.exerciseNotes');
-    expect(head).toBeGreaterThan(-1);
-    expect(notes).toBeGreaterThan(head);
+    const overflow = row.indexOf('styles.cardOverflow');
+    expect(body).toBeGreaterThan(-1);
+    expect(notes).toBeGreaterThan(body);
+    expect(overflow).toBeGreaterThan(notes);
+    expect(row).toContain('styles.exerciseRow');
+    expect(row).not.toContain('styles.exerciseCard');
     expect(row.indexOf('styles.exerciseWhy')).toBeGreaterThan(notes);
     expect(row.indexOf('styles.exerciseCapabilityNote')).toBeGreaterThan(notes);
   });
 
-  test('the routine is named in the header, Start is not the filled primary, the muscle chips wrap', () => {
+  // RE-POINTED (LOC-918 rebuild, piece 7b): CEO ruling, Start this workout is the screen's one dark primary Button
+  // (the Train "Start workout" look); Add exercise stays secondary.
+  test('the routine is named in the header, Start is the one primary, the muscle chips wrap', () => {
     expect(src).toContain("<BackHeader title={routine?.name || 'Edit workout'}");
-    expect(src).toMatch(/title="Start this workout"\s+variant="secondary"/);
+    expect(src).toMatch(/title="Start this workout"\s+variant="primary"/);
+    expect(src).toMatch(/title="Add exercise"\s+icon="add"\s+variant="secondary"/);
     const chips = src.slice(src.indexOf('function MuscleTagRow'), src.indexOf('export default function RoutineDetailScreen'));
     expect(chips).not.toMatch(/<ScrollView[^>]*horizontal/);
     expect(src).toMatch(/chipRow: \{[^}]*flexWrap: 'wrap'/);
