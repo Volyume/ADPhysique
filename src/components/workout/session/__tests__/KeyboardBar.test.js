@@ -1,18 +1,18 @@
 /**
- * KeyboardBar (register D220, addenda 18 and 21). Pins: the four actions and
- * their test ids (step down, step up, Next only when onNext is given, and the
- * last action), the step labels and their spoken forms (number mode and the
- * fixed 5 s of time mode), the signed values handed to onStep, Next and the
- * last action each calling their callback once, the Log / Done label and its
- * spoken form (Log set / Done), the 20 dp glyphs in primary ink, the 48 dp
- * unboxed action rows, the bar's own hairline, fill and padding, and the
- * token-only source guard.
+ * KeyboardBar (register D220, addenda 18 and 21; rebuilt to the approved keyboard
+ * frame under LOC-863, piece 6 of LOC-855). Pins: the keys and their test ids (step
+ * down, step up, "Same as last" only when onSameAsLast is given, Next only when
+ * onNext is given, and the last action), the signed step labels ("\u22122.5", "+2.5")
+ * and their spoken forms (number mode and the fixed 5 s of time mode), the signed
+ * values handed to onStep, each key calling its callback once, the Log / Done label
+ * and its spoken form, the order of the keys, the look (outlined keys 48 dp high that
+ * wrap, the last action the one filled ink key, the page side padding from the
+ * token) and the token-only source guard.
  */
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { resolveTheme, iconSize, spacing } from '../../../../styles/theme';
-import { touchTarget } from '../../../../styles/layout';
+import { redesignTokens as pv } from '../../../../styles/theme';
 import KeyboardBar from '../KeyboardBar';
 
 function render(props) {
@@ -20,9 +20,6 @@ function render(props) {
   act(() => { tree = create(<KeyboardBar {...props} />); });
   return tree;
 }
-// Flag on (LOC-852): the bar draws from the live theme (the redesign's one
-// light palette), not the static dark module-level `colors`.
-const colors = resolveTheme({}).colors;
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byId = (tree, id) => hosts(tree, (p) => p.testID === id);
 const one = (list) => { expect(list).toHaveLength(1); return list[0]; };
@@ -35,7 +32,6 @@ function words(node) {
   return words(node.children);
 }
 const labelOf = (node) => node.findAll((n) => n.type === 'Text').map((n) => words(n).join('')).join('');
-const glyphOf = (node) => one(node.findAll((n) => n.type === 'Ionicons'));
 // The bar is the host that carries the hairline.
 const barOf = (tree) => one(hosts(tree, (p) => flat(p.style).borderTopWidth === 1));
 
@@ -63,8 +59,8 @@ describe('KeyboardBar actions', () => {
     const tree = render({ step: 2.5, unit: 'kg', onStep: jest.fn(), onDone: jest.fn() });
     const down = one(byId(tree, 'volyume-bar-step-down'));
     const up = one(byId(tree, 'volyume-bar-step-up'));
-    expect(labelOf(down)).toBe('2.5');
-    expect(labelOf(up)).toBe('2.5');
+    expect(labelOf(down)).toBe('\u22122.5');
+    expect(labelOf(up)).toBe('+2.5');
     expect(down.props.accessibilityLabel).toBe('Remove 2.5 kilograms');
     expect(up.props.accessibilityLabel).toBe('Add 2.5 kilograms');
   });
@@ -74,8 +70,8 @@ describe('KeyboardBar actions', () => {
     const tree = render({ step: 4, stepDown: 2, unit: 'kg', onStep, onDone: jest.fn() });
     const down = one(byId(tree, 'volyume-bar-step-down'));
     const up = one(byId(tree, 'volyume-bar-step-up'));
-    expect(labelOf(down)).toBe('2');
-    expect(labelOf(up)).toBe('4');
+    expect(labelOf(down)).toBe('\u22122');
+    expect(labelOf(up)).toBe('+4');
     expect(down.props.accessibilityLabel).toBe('Remove 2 kilograms');
     press(down);
     press(up);
@@ -98,8 +94,8 @@ describe('KeyboardBar actions', () => {
     const tree = render({ mode: 'time', step: 2.5, unit: 'kg', onStep, onDone: jest.fn() });
     const down = one(byId(tree, 'volyume-bar-step-down'));
     const up = one(byId(tree, 'volyume-bar-step-up'));
-    expect(labelOf(down)).toBe('5 s');
-    expect(labelOf(up)).toBe('5 s');
+    expect(labelOf(down)).toBe('\u22125 s');
+    expect(labelOf(up)).toBe('+5 s');
     expect(down.props.accessibilityLabel).toBe('Remove 5 seconds');
     expect(up.props.accessibilityLabel).toBe('Add 5 seconds');
     press(down);
@@ -179,58 +175,69 @@ describe('KeyboardBar actions', () => {
   });
 });
 
+describe('KeyboardBar: Same as last', () => {
+  test('with onSameAsLast a "Same as last" key sits between the steps and Next and calls it once; without, there is none', () => {
+    const onSameAsLast = jest.fn();
+    const onDone = jest.fn();
+    const tree = render({ onStep: jest.fn(), onSameAsLast, onNext: jest.fn(), onDone });
+    const key = one(byId(tree, 'volyume-bar-same-as-last'));
+    expect(labelOf(key)).toBe('Same as last');
+    expect(key.props.accessibilityLabel).toBe("Same as last session's set");
+    expect(key.props.accessibilityHint).toBe("Puts last session's weight and reps in this set");
+    const order = hosts(tree, (p) => typeof p.testID === 'string' && p.testID.startsWith('volyume-bar-')).map((n) => n.props.testID);
+    expect(order).toEqual(['volyume-bar-step-down', 'volyume-bar-step-up', 'volyume-bar-same-as-last', 'volyume-bar-next', 'volyume-bar-done']);
+    press(key);
+    expect(onSameAsLast).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(byId(render({ onStep: jest.fn(), onDone: jest.fn() }), 'volyume-bar-same-as-last')).toHaveLength(0);
+  });
+});
+
 describe('KeyboardBar look', () => {
-  const GLYPHS = [
-    ['volyume-bar-step-down', 'remove'],
-    ['volyume-bar-step-up', 'add'],
-    ['volyume-bar-next', 'arrow-forward'],
-    ['volyume-bar-done', 'checkmark'],
-  ];
+  const ALL = ['volyume-bar-step-down', 'volyume-bar-step-up', 'volyume-bar-same-as-last', 'volyume-bar-next', 'volyume-bar-note', 'volyume-bar-ok', 'volyume-bar-done'];
+  const full = () => render({ onStep: jest.fn(), onSameAsLast: jest.fn(), onNext: jest.fn(), onNote: jest.fn(), onDismiss: jest.fn(), onDone: jest.fn() });
 
-  test('the glyphs are remove, add, arrow-forward and checkmark, 20 dp, in primary ink', () => {
-    const tree = render({ onStep: jest.fn(), onNext: jest.fn(), onDone: jest.fn() });
-    GLYPHS.forEach(([id, name]) => {
-      const glyph = glyphOf(one(byId(tree, id)));
-      expect(glyph.props.name).toBe(name);
-      expect(glyph.props.size).toBe(iconSize.md);
-      expect(glyph.props.size).toBe(20);
-      expect(glyph.props.color).toBe(colors.textPrimary);
-    });
-  });
-
-  test('each action is a 48 dp minimum-height button row with no fill or border', () => {
-    const tree = render({ onStep: jest.fn(), onNext: jest.fn(), onDone: jest.fn() });
-    GLYPHS.forEach(([id]) => {
-      const action = one(byId(tree, id));
-      const s = flat(action.props.style);
-      expect(s.minHeight).toBe(touchTarget.minimum);
+  test('every key is a 48 dp button that sizes to its words: no glyphs, no fit-scaling', () => {
+    const tree = full();
+    ALL.forEach((id) => {
+      const key = one(byId(tree, id));
+      const s = flat(key.props.style);
       expect(s.minHeight).toBe(48);
-      expect(s.flexDirection).toBe('row');
-      expect(s.alignItems).toBe('center');
-      expect(s.backgroundColor).toBeUndefined();
-      expect(s.borderWidth).toBeUndefined();
-      expect(s.borderColor).toBeUndefined();
-      expect(s.borderRadius).toBeUndefined();
-      expect(action.props.accessibilityRole).toBe('button');
+      expect(s.flexShrink).toBe(0);
+      expect(s.flexGrow).toBe(1);
+      expect(key.props.accessibilityRole).toBe('button');
+      expect(key.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
+      key.findAll((n) => n.type === 'Text').forEach((t) => expect(t.props.adjustsFontSizeToFit).toBeUndefined());
     });
   });
 
-  test('the bar: a 1 dp top border in borderSubtle, the background fill, 16 dp left and 8 dp right padding', () => {
-    const s = flat(barOf(render({ onStep: jest.fn(), onDone: jest.fn() })).props.style);
-    expect(s.borderTopWidth).toBe(1);
-    expect(s.borderTopColor).toBe(colors.borderSubtle);
-    expect(s.backgroundColor).toBe(colors.background);
-    expect(s.paddingLeft).toBe(spacing.lg);
-    expect(s.paddingLeft).toBe(16);
-    expect(s.paddingRight).toBe(spacing.sm);
-    expect(s.paddingRight).toBe(8);
-    expect(s.flexDirection).toBe('row');
-    expect(s.minHeight).toBe(touchTarget.minimum);
+  test('the keys are outlined (the control outline, 3:1) and the last action is the one filled ink key', () => {
+    const tree = full();
+    ALL.filter((id) => id !== 'volyume-bar-done').forEach((id) => {
+      const s = flat(one(byId(tree, id)).props.style);
+      expect(s.borderWidth).toBe(1);
+      expect(s.borderColor).toBe(pv.color.outline);
+      expect(s.backgroundColor).toBe(pv.color.paper);
+      expect(s.borderRadius).toBe(pv.round.secondary);
+    });
+    const done = flat(one(byId(tree, 'volyume-bar-done')).props.style);
+    expect(done.backgroundColor).toBe(pv.color.ink);
+    expect(done.borderWidth).toBeUndefined();
   });
 
-  test('paddingBottom is safeBottom: 0 by default, the given inset when passed', () => {
-    expect(flat(barOf(render({ onStep: jest.fn(), onDone: jest.fn() })).props.style).paddingBottom).toBe(0);
-    expect(flat(barOf(render({ safeBottom: 34, onStep: jest.fn(), onDone: jest.fn() })).props.style).paddingBottom).toBe(34);
+  test('the bar wraps rather than clipping, sits on the paper with a hairline above and the page side padding', () => {
+    const s = flat(barOf(render({ onStep: jest.fn(), onDone: jest.fn() })).props.style);
+    expect(s.flexDirection).toBe('row');
+    expect(s.flexWrap).toBe('wrap');
+    expect(s.borderTopWidth).toBe(1);
+    expect(s.borderTopColor).toBe(pv.color.line);
+    expect(s.backgroundColor).toBe(pv.color.paper);
+    expect([16, 24]).toContain(s.paddingHorizontal);
+  });
+
+  test('paddingBottom is the scale step plus safeBottom: nothing extra by default, the given inset when passed', () => {
+    expect(flat(barOf(render({ onStep: jest.fn(), onDone: jest.fn() })).props.style).paddingBottom).toBe(pv.space.sm);
+    expect(flat(barOf(render({ safeBottom: 34, onStep: jest.fn(), onDone: jest.fn() })).props.style).paddingBottom).toBe(pv.space.sm + 34);
   });
 });
 

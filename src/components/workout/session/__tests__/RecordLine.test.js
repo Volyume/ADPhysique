@@ -94,7 +94,7 @@ describe('the record is a line of the card, not a floating surface', () => {
     expect(style.justifyContent).toBeUndefined();
     expect(style.borderBottomWidth).toBeUndefined();
     // The logger's own grammar ("72.5 kg × 8"), never detectPR's summary label.
-    const texts = tree.root.findAll((n) => plain(n.props.children) === RECORD_TEXT);
+    const texts = tree.root.findAll((n) => plain(n.props.children) === plain(RECORD_TEXT));
     expect(texts.length).toBeGreaterThan(0);
     expect(tree.root.findAll((n) => n.props.children === RECORD.label)).toHaveLength(0);
     act(() => { tree.unmount(); });
@@ -110,7 +110,7 @@ describe('the record is a line of the card, not a floating surface', () => {
     const dot = flat(dots[0].props.style);
     expect(dot.width).toBe(8);
     expect(dot.height).toBe(8);
-    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === RECORD_TEXT)[0];
+    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === plain(RECORD_TEXT))[0];
     const w = flat(word.props.style);
     expect(w.color).toBe(colors.textPrimary);
     // The 'sub' role at ink, from the shared Type.
@@ -208,7 +208,7 @@ describe('the record is a line of the card, not a floating surface', () => {
     expect(tree.root.findAll((n) => n.type === 'Ionicons')).toHaveLength(0);
     // No amber dot: a first lift is not a record.
     expect(tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === redesignTokens.color.amber)).toHaveLength(0);
-    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === FIRST_TEXT)[0];
+    const word = tree.root.findAll((n) => n.type === 'Text' && plain(n.props.children) === plain(FIRST_TEXT))[0];
     expect(flat(word.props.style).color).toBe(colors.textMuted);
     const line = tree.root.findByProps({ testID: 'volyume-record-line' });
     expect(line.props.accessibilityLabel).toBe(FIRST_TEXT);
@@ -239,5 +239,64 @@ describe('exports the screen relies on', () => {
     expect(recordGlyph('1rm_estimate')).toBe('trophy');
     expect(recordGlyph('heaviest_weight')).toBe('barbell');
     expect(recordGlyph('most_reps_at_weight')).toBe('flash');
+  });
+});
+
+// LOC-863 (review of piece 6): the approved personal-best moment, "New personal best: 34 kg × 9".
+describe('the personal-best toast', () => {
+  const { recordSetText, toastRecord } = require('../RecordLine');
+  const tick = () => new Promise((r) => setImmediate(r));
+  const HEAVIEST = { type: 'heaviest_weight', weight: 34, reps: 9, units: 'kg' };
+
+  test('the set is worded as the approved toast words it; an estimated max names itself', () => {
+    // The set comes from the one producer (kgByReps): no-break space before the unit, thin spaces round the cross.
+    expect(recordSetText(HEAVIEST)).toBe('34\u00A0kg\u2009\u00D7\u20099');
+    expect(recordSetText({ type: '1rm_estimate', value: 129.4, units: 'kg' })).toBe('129.4\u00A0kg estimated max');
+    expect(recordSetText(null)).toBe('');
+    expect(recordSetText({ type: 'heaviest_weight' })).toBe('');
+  });
+
+  test('a real record shows "New personal best: ..." once', async () => {
+    const show = jest.fn();
+    toastRecord(HEAVIEST, show);
+    await tick();
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show.mock.calls[0][0]).toBe('New personal best: 34\u00A0kg\u2009\u00D7\u20099');
+  });
+
+  test('a first lift stays quiet, and nothing without words to say', async () => {
+    const show = jest.fn();
+    toastRecord({ type: 'first_lift', weight: 20, reps: 10, units: 'kg' }, show);
+    toastRecord(null, show);
+    toastRecord({ type: 'heaviest_weight' }, show);
+    await tick();
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  test('under calm mode there is no toast', async () => {
+    jest.resetModules();
+    jest.doMock('../../../../lib/wellbeing', () => ({ getWellbeingMode: () => Promise.resolve('calm'), isCalm: (m) => m === 'calm' }));
+    const { toastRecord: calmToast } = require('../RecordLine');
+    const show = jest.fn();
+    calmToast(HEAVIEST, show);
+    await tick();
+    expect(show).not.toHaveBeenCalled();
+    jest.dontMock('../../../../lib/wellbeing');
+  });
+
+  test('a failed calm-mode read shows no toast (fails closed)', async () => {
+    jest.resetModules();
+    jest.doMock('../../../../lib/wellbeing', () => ({ getWellbeingMode: () => Promise.reject(new Error('read failed')), isCalm: () => false }));
+    const { toastRecord: failToast } = require('../RecordLine');
+    const show = jest.fn();
+    failToast(HEAVIEST, show);
+    await tick();
+    expect(show).not.toHaveBeenCalled();
+    jest.dontMock('../../../../lib/wellbeing');
+  });
+
+  test('the screen shows it where a record is earned (noteRecord), through the toast', () => {
+    const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'screens', 'ActiveWorkoutScreen.js'), 'utf8');
+    expect(SRC).toContain('toastRecord(record, (message) => toast.show(message));');
   });
 });

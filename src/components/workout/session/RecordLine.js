@@ -99,6 +99,38 @@ export function recordText(record) {
   }
 }
 
+/**
+ * The set or figure of a record as the approved toast words it ("34 kg × 9"), or '' when the record has
+ * none to name (LOC-863: "New personal best: 34 kg × 9").
+ */
+export function recordSetText(record) {
+  if (!record) return '';
+  const u = record.units || 'kg';
+  const w = num(record.weight);
+  const r = record.reps != null ? String(record.reps) : null;
+  if (record.type === '1rm_estimate') {
+    const v = num(record.value);
+    return v != null ? `${kg(record.value, { units: u, maxDp: 1 })} estimated max` : '';
+  }
+  return w != null && r != null ? (kgByReps(record.weight, r, { units: u, noLoad: null }) || '') : '';
+}
+
+/**
+ * The approved personal-best toast ("New personal best: 34 kg × 9", LOC-863): shown once a real record is
+ * earned, never for a first lift (that stays quiet) and never under calm mode (the read fails closed: a
+ * failed read shows nothing). `show` is the toast's own show().
+ * @param {any} record
+ * @param {(message: string) => void} show
+ */
+export function toastRecord(record, show) {
+  if (!record || record.type === 'first_lift' || typeof show !== 'function') return;
+  const text = recordSetText(record);
+  if (!text) return;
+  getWellbeingMode()
+    .then((m) => { if (!isCalm(m)) show(`New personal best: ${text}`); })
+    .catch(() => { /* a failed read shows no toast: calm mode fails closed */ });
+}
+
 export function recordGlyph(type) {
   return type === 'first_lift' ? 'barbell-outline'
     : type === '1rm_estimate' ? 'trophy'

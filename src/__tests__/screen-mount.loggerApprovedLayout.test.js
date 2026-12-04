@@ -131,6 +131,20 @@ describe('the approved logger: one focused exercise', () => {
   });
 });
 
+describe('the approved logger: the progress bar reports real progress', () => {
+  test('on exercise 3, with exercise 1 finished and exercise 2 untouched, only segment 1 reads done', async () => {
+    const full = [1, 2, 3].map((n) => ({ id: `sa${n}`, exerciseId: 'exA', workoutId: 'w-approved', setNumber: n, setType: 'straight', actualReps: 10, weight: 60, rir: 2, rpe: null }));
+    const pv = require('../styles/theme').redesignTokens;
+    await withScreen({ currentExerciseIndex: 2 }, async (tree) => {
+      await flush(() => useAppStore.setState((st) => ({ workoutExercises: st.workoutExercises.map((e, i) => (i === 0 ? { ...e, sets: full } : e)) })));
+      const bar = hosts(tree, (p) => p.accessibilityElementsHidden && p.importantForAccessibility === 'no-hide-descendants')
+        .find((n) => (n.children || []).length === 3);
+      const colours = bar.children.map((c) => (Array.isArray(c.props.style) ? Object.assign({}, ...c.props.style.flat(3).filter(Boolean)) : c.props.style).backgroundColor);
+      expect(colours).toEqual([pv.color.ink, pv.color.ringTrack, pv.color.amber]);
+    });
+  });
+});
+
 describe('the approved logger: secondary actions are organised, not crowded', () => {
   test('the exercise menu offers Swap, Add set, Exercise info, Rest timer, Session note and More options; Previous only after the first exercise', async () => {
     await withScreen({}, async (tree) => {

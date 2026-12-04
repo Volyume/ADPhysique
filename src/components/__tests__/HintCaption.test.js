@@ -4,9 +4,14 @@
  * previously accessibilityHint/accessibilityLabel only. Pins its contract in
  * isolation: renders the given text, renders a "Got it" dismiss link, and
  * calls onDismiss when it's tapped.
+ *
+ * RE-PINNED (LOC-863, review of piece 6): the caption is drawn in the kit's roles
+ * (reading `sub` copy, "Got it" a Press text action with a 48 dp hit area, side
+ * padding from the page token); the dismiss is found by its spoken name, not by
+ * the retired TouchableOpacity.
  */
 import { create, act } from 'react-test-renderer';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
 import HintCaption from '../HintCaption';
 
 test('renders the given caption text', () => {
@@ -18,10 +23,14 @@ test('renders the given caption text', () => {
 test('renders a "Got it" dismiss link that calls onDismiss', () => {
   const onDismiss = jest.fn();
   const root = create(<HintCaption text="Hold to add 500 ml." onDismiss={onDismiss} />).root;
-  const dismissBtn = root.findAllByType(TouchableOpacity).find(
-    (b) => b.props.accessibilityLabel === 'Got it, dismiss this hint',
-  );
+  const dismissBtn = root.findAll(
+    (n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Got it, dismiss this hint' && typeof n.props.onPress === 'function',
+  )[0];
   expect(dismissBtn).toBeTruthy();
+  // A 48 dp target, reached through the hit slop so the row stays as compact as the caption was.
+  const drawn = Math.max(...[dismissBtn.props.style].flat(3).filter(Boolean).map((x) => x.minHeight || 0));
+  const slop = dismissBtn.props.hitSlop;
+  expect(drawn + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
   act(() => { dismissBtn.props.onPress(); });
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });

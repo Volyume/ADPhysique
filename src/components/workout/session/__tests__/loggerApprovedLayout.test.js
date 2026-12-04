@@ -69,6 +69,19 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(bar).toBeTruthy();
   });
 
+  // The segment bar reports what is really done (review of LOC-863): jumping ahead must not make the
+  // exercises passed on the way read as finished.
+  test('segments follow each exercise\'s real state: only a finished exercise is ink, the current one is amber, the rest grey', () => {
+    const pv = require('../../../../styles/theme').redesignTokens;
+    const segments = (tree) => hosts(tree, (p) => p.accessibilityElementsHidden && p.importantForAccessibility === 'no-hide-descendants')
+      .find((n) => (n.children || []).length === 5).children.map((c) => flat(c.props.style).backgroundColor);
+    const states = ['done', 'todo', 'current', 'skipped', 'todo'];
+    const tree = render(<LoggerTopBar {...props()} index={2} count={5} states={states} />);
+    expect(segments(tree)).toEqual([pv.color.ink, pv.color.ringTrack, pv.color.amber, pv.color.ringTrack, pv.color.ringTrack]);
+    // Without states the bar is the old prefix: everything before the current one reads done.
+    expect(segments(render(<LoggerTopBar {...props()} index={2} count={5} />))).toEqual([pv.color.ink, pv.color.ink, pv.color.amber, pv.color.ringTrack, pv.color.ringTrack]);
+  });
+
   test('the position never runs past the count', () => {
     const tree = render(<LoggerTopBar {...props()} index={9} count={3} />);
     expect(allText(tree)).toContain('Exercise 3 of 3');
@@ -192,6 +205,16 @@ describe('LoggerSheets', () => {
       expect(fn).toHaveBeenCalledTimes(1);
     }
     expect(h.onClose).toHaveBeenCalledTimes(4);
+  });
+
+  test('LeaveSheet has a close X in its header, as the approved frame draws it; the other sheets have none', () => {
+    const onClose = jest.fn();
+    const tree = render(<LeaveSheet visible nextName={null} onClose={onClose} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
+    const x = byId(tree, 'volyume-sheet-close');
+    expect(x.props.accessibilityLabel).toBe('Close');
+    act(() => x.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(byId(render(<ExerciseMenu visible onClose={jest.fn()} name="x" rows={[]} />), 'volyume-sheet-close')).toBeUndefined();
   });
 
   test('LeaveSheet: no Skip row when there is no next exercise', () => {

@@ -9,9 +9,10 @@
  * same weight as a timer (F-186, F-184).
  *
  * The middle is one button: it opens the list of exercises, which is how an
- * earlier exercise is revisited. The segment bar fills up to the current
- * exercise and marks it in amber; the words beside it carry the position, so
- * the bar is never the only carrier. Close does not discard: it opens the
+ * earlier exercise is revisited. The segment bar marks each exercise by its
+ * real state (finished in ink, the current one in amber, the rest grey), so
+ * jumping ahead never makes passed exercises read as done; the words beside it
+ * carry the position, so the bar is never the only carrier. Close does not discard: it opens the
  * leave sheet (Skip, Minimise, Finish now, Discard).
  *
  * Presentation only: every action is a callback the screen owns, so the cancel
@@ -21,6 +22,8 @@
  *
  * Props
  *   index, count   the current exercise (0-based) and how many there are
+ *   states         one state per exercise ('done', 'current', 'todo', 'skipped'): the
+ *                  bar shows what is really done, not how far along the list you are
  *   startTime      epoch ms the session started, for the clock; none, no clock
  *   onClose, onExercises, onFinish
  *   finishBusy
@@ -36,7 +39,7 @@ import SessionClock from './SessionClock';
 
 const pv = redesignTokens;
 
-export default function LoggerTopBar({ index, count, startTime, onClose, onExercises, onFinish, finishBusy = false }) {
+export default function LoggerTopBar({ index, count, states, startTime, onClose, onExercises, onFinish, finishBusy = false }) {
   const side = usePageSide();
   const busy = !!finishBusy;
   const position = `Exercise ${Math.min(index + 1, count)} of ${count}`;
@@ -66,7 +69,7 @@ export default function LoggerTopBar({ index, count, startTime, onClose, onExerc
           </Press>
           {startTime ? <SessionClock startTime={startTime} /> : null}
         </View>
-        <SegmentBar total={count} done={index} />
+        <SegmentBar total={count} done={index} states={states} />
       </View>
       <Press
         testID="volyume-workout-finish"

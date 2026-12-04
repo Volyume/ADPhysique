@@ -58,11 +58,19 @@ function Row({ row, onClose }) {
 /**
  * @param {{ visible: boolean, onClose: Function, title: string, subtitle?: string, rows: any[], testID?: string }} props
  */
-export function RowsSheet({ visible, onClose, title, subtitle, rows, testID }) {
+export function RowsSheet({ visible, onClose, title, subtitle, rows, testID, closeControl = false }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel={title}>
       <View testID={testID} style={styles.sheet}>
-        <Type role="sheetTitle" accessibilityRole="header">{title}</Type>
+        <View style={styles.titleLine}>
+          <View style={styles.titleText}><Type role="sheetTitle" accessibilityRole="header">{title}</Type></View>
+          {/* The approved "Skip or end early" frame has a close X in its header. */}
+          {closeControl ? (
+            <Press testID="volyume-sheet-close" label="Close" onPress={onClose} visual={24} style={styles.close}>
+              <Icon name="close" role="control" />
+            </Press>
+          ) : null}
+        </View>
         {subtitle ? <Type role="detail" tone="muted" style={styles.subtitle}>{subtitle}</Type> : null}
         <ScrollView style={styles.rows} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {rows.map((row) => <Row key={row.key} row={row} onClose={onClose} />)}
@@ -82,7 +90,7 @@ export function LeaveSheet({ visible, onClose, nextName = null, onSkip, onMinimi
   rows.push({ key: 'minimise', label: 'Minimise', detail: 'Keep the workout running and come back to it from the bar above the tabs.', onPress: onMinimise, testID: 'volyume-leave-minimise' });
   rows.push({ key: 'finish', label: 'Finish workout now', detail: 'Save what you have logged.', onPress: onFinish, testID: 'volyume-leave-finish' });
   rows.push({ key: 'discard', label: 'Discard workout', detail: 'Delete this workout. Your plan will not move on.', onPress: onDiscard, testID: 'volyume-leave-discard' });
-  return <RowsSheet visible={visible} onClose={onClose} title="Skip or end early" rows={rows} testID="volyume-leave-sheet" />;
+  return <RowsSheet visible={visible} onClose={onClose} title="Skip or end early" rows={rows} testID="volyume-leave-sheet" closeControl />;
 }
 
 /**
@@ -124,6 +132,9 @@ export function ExerciseMenu({ visible, onClose, name, rows }) {
 
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
+  titleLine: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', columnGap: pv.space.sm },
+  titleText: { flex: 1, minWidth: 0 },
+  close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   subtitle: { marginTop: pv.space.xs },
   rows: { marginTop: pv.space.sm, maxHeight: 480 },
   row: {

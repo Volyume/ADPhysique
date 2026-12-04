@@ -1,13 +1,15 @@
 /**
  * KeyboardBar
  *
- * The thin bar docked above the phone's numeric keyboard while a well is
- * being typed into (founder decision 2026-10-09, D220 addendum 18: the
- * phone's keyboard is the input; the invented keypad is gone). It carries the
- * four things the keyboard lacks, in the footer action's grammar (a 20 dp
- * glyph and a semibold label, 48 dp targets, no boxes): step down, step up,
- * Next (weight to reps) and Done. The screen owns every action; the bar is
- * stateless.
+ * The bar docked above the phone's numeric keyboard while a well is being
+ * typed into (founder decision 2026-10-09, D220 addendum 18: the phone's
+ * keyboard is the input; the invented keypad is gone). Drawn as the approved
+ * keyboard frame draws it (LOC-863, piece 6 of LOC-855; src/preview/screens2a/
+ * Logger.js): outlined keys, 48 dp high, that wrap rather than clip: the signed
+ * steps (-2.5, +2.5), "Same as last", Next, and the last action. The last action
+ * (Log set, Done, Finish) is the one filled ink key, so it reads as the one that
+ * matters; OK and Note stay as outlined keys. The screen owns every action; the
+ * bar is stateless.
  *
  * Props
  *   step        the step size shown on the step keys ("2.5"); in time mode
@@ -19,6 +21,9 @@
  *               reps well has nothing to step (founder, 2026-10-09: "What's
  *               the -1 and +1? It makes no sense at all"); the weight well
  *               steps by the plate, the time well by 5 s (D220 addendum 24)
+ *   onSameAsLast when given, a "Same as last" key puts last session's set into
+ *               both wells (the Last cell's own action, one tap; the screen
+ *               gives it on the next row when there is a last set to use)
  *   onNext      when given, a Next action moves the keyboard to the next
  *               well
  *   onDone      the last action; it reads "Done" unless `doneLabel` says
@@ -50,15 +55,15 @@
  * mechanism every numeric TextField in the app uses). Nothing here measures
  * the keyboard.
  */
-import { useMemo } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import Text from '../../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import useTheme from '../../../hooks/useTheme';
-import { iconSize, spacing, fontScaleCaps } from '../../../styles/theme';
-import { touchTarget } from '../../../styles/layout';
+import { StyleSheet, View } from 'react-native';
+import Type from '../../Type';
+import Press from '../../Press';
+import { usePageSide } from '../../Page';
+import { redesignTokens } from '../../../styles/theme';
 
+const pv = redesignTokens;
 const TIME_STEP = 5;
+const MINUS = '\u2212';
 
 function spokenUnit(unit) {
   if (unit === 'kg') return 'kilograms';
@@ -68,32 +73,24 @@ function spokenUnit(unit) {
   return unit || '';
 }
 
-function Action({ testID, icon, label, spoken, hint, onPress, glyphColor, labelStyle }) {
+// An outlined key; the last action is the one filled ink key.
+function Key({ testID, label, spoken, hint, onPress, strong }) {
   return (
-    <TouchableOpacity
+    <Press
       testID={testID}
-      style={styles.action}
+      style={[styles.key, strong ? styles.keyStrong : styles.keyOutline]}
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
+      visual={48}
+      label={spoken}
       accessibilityHint={hint}
     >
-      <Ionicons name={icon} size={iconSize.md} color={glyphColor} />
-      <Text style={labelStyle} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{label}</Text>
-    </TouchableOpacity>
+      <Type role="action" tone={strong ? 'onInk' : 'ink'} style={styles.keyText}>{label}</Type>
+    </Press>
   );
 }
 
-export default function KeyboardBar({ step = 1, stepDown = null, unit = 'kg', mode = 'number', onStep, onNext, onDone, onDismiss, onNote, doneLabel = 'Done', safeBottom = 0 }) {
-  const t = useTheme();
-  const live = useMemo(() => ({
-    bar: { backgroundColor: t.colors.background, borderTopColor: t.colors.borderSubtle },
-    // Founder, 2026-10-15: the bar's words read "quite small and kind of
-    // inconsequential"; one step up for every action, and the last action
-    // (Log set, Done, Finish) bold so it reads as the one that matters.
-    label: { ...t.type.w(t.type.num('body'), 'semibold'), color: t.colors.textPrimary },
-    labelStrong: { ...t.type.w(t.type.num('body'), 'bold'), color: t.colors.textPrimary },
-  }), [t]);
+export default function KeyboardBar({ step = 1, stepDown = null, unit = 'kg', mode = 'number', onStep, onSameAsLast, onNext, onDone, onDismiss, onNote, doneLabel = 'Done', safeBottom = 0 }) {
+  const side = usePageSide();
   const isTime = mode === 'time';
   const delta = isTime ? TIME_STEP : step;
   // The step down can differ from the step up (a bell steps down to the
@@ -103,104 +100,58 @@ export default function KeyboardBar({ step = 1, stepDown = null, unit = 'kg', mo
   const stepDownText = isTime ? `${TIME_STEP} s` : String(downDelta);
   const stepSpoken = isTime ? `${TIME_STEP} seconds` : `${step} ${spokenUnit(unit)}`;
   const stepDownSpoken = isTime ? `${TIME_STEP} seconds` : `${downDelta} ${spokenUnit(unit)}`;
-  const ink = t.colors.textPrimary;
 
   return (
-    <View style={[styles.bar, live.bar, { paddingBottom: Math.max(0, safeBottom) }]}>
+    <View style={[styles.bar, { paddingHorizontal: side, paddingBottom: pv.space.sm + Math.max(0, safeBottom) }]}>
       {onStep ? (
-        <Action
-          testID="volyume-bar-step-down"
-          icon="remove"
-          label={stepDownText}
-          spoken={`Remove ${stepDownSpoken}`}
-          onPress={() => onStep(-downDelta)}
-          glyphColor={ink}
-          labelStyle={live.label}
-        />
+        <Key testID="volyume-bar-step-down" label={`${MINUS}${stepDownText}`} spoken={`Remove ${stepDownSpoken}`} onPress={() => onStep(-downDelta)} />
       ) : null}
       {onStep ? (
-        <Action
-          testID="volyume-bar-step-up"
-          icon="add"
-          label={stepText}
-          spoken={`Add ${stepSpoken}`}
-          onPress={() => onStep(delta)}
-          glyphColor={ink}
-          labelStyle={live.label}
+        <Key testID="volyume-bar-step-up" label={`+${stepText}`} spoken={`Add ${stepSpoken}`} onPress={() => onStep(delta)} />
+      ) : null}
+      {onSameAsLast ? (
+        <Key
+          testID="volyume-bar-same-as-last"
+          label="Same as last"
+          spoken="Same as last session's set"
+          hint="Puts last session's weight and reps in this set"
+          onPress={onSameAsLast}
         />
       ) : null}
-      <View style={styles.gap} />
-      {onNext ? (
-        <Action
-          testID="volyume-bar-next"
-          icon="arrow-forward"
-          label="Next"
-          spoken="Next"
-          onPress={onNext}
-          glyphColor={ink}
-          labelStyle={live.label}
-        />
-      ) : null}
-      {onNote ? (
-        <Action
-          testID="volyume-bar-note"
-          icon="create-outline"
-          label="Note"
-          spoken="Note"
-          hint="Adds a note to this set"
-          onPress={onNote}
-          glyphColor={ink}
-          labelStyle={live.label}
-        />
-      ) : null}
+      {onNext ? <Key testID="volyume-bar-next" label="Next" spoken="Next" onPress={onNext} /> : null}
+      {onNote ? <Key testID="volyume-bar-note" label="Note" spoken="Note" hint="Adds a note to this set" onPress={onNote} /> : null}
       {onDismiss ? (
-        <Action
-          testID="volyume-bar-ok"
-          icon="chevron-down"
-          label="OK"
-          spoken="OK"
-          hint="Puts the keyboard away and keeps what you typed"
-          onPress={onDismiss}
-          glyphColor={ink}
-          labelStyle={live.label}
-        />
+        <Key testID="volyume-bar-ok" label="OK" spoken="OK" hint="Puts the keyboard away and keeps what you typed" onPress={onDismiss} />
       ) : null}
-      <Action
-        testID="volyume-bar-done"
-        icon="checkmark"
-        label={doneLabel}
-        spoken={doneLabel}
-        onPress={onDone}
-        glyphColor={ink}
-        labelStyle={live.labelStrong}
-      />
+      <Key testID="volyume-bar-done" label={doneLabel} spoken={doneLabel} onPress={onDone} strong />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // The rest strip's row: 48 dp, a hairline above, the page's 16 dp left
-  // margin and the 8 dp right inset that puts the last word on the margin.
-  // The row wraps rather than clip: with the weight well's five actions at
-  // the phone's largest text the bar is wider than a phone, and a second line
-  // is better than a cut-off label (the actions keep their right edge).
+  // The approved bar: the page's paper, a hairline above, keys that size to their
+  // words and wrap to a second row when the row is full (so "Same as last" never
+  // breaks inside its key, and nothing is cut at the largest text).
   bar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    minHeight: touchTarget.minimum,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
-    gap: spacing.md,
+    gap: pv.space.sm,
+    paddingTop: pv.space.sm,
+    backgroundColor: pv.color.paper,
     borderTopWidth: 1,
+    borderTopColor: pv.color.line,
   },
-  action: {
-    minHeight: touchTarget.minimum,
-    flexDirection: 'row',
+  key: {
+    flexGrow: 1,
+    flexShrink: 0,
+    minHeight: 48,
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingRight: spacing.sm,
+    justifyContent: 'center',
+    paddingHorizontal: pv.space.md,
+    borderRadius: pv.round.secondary,
   },
-  gap: { flex: 1 },
+  // sweep-allow container-border: the approved outlined key on the number bar, design system rule 5
+  keyOutline: { borderWidth: 1, borderColor: pv.color.outline, backgroundColor: pv.color.paper },
+  keyStrong: { backgroundColor: pv.color.ink },
+  keyText: { flexShrink: 0 },
 });

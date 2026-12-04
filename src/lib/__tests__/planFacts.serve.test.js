@@ -582,7 +582,8 @@ describe('one number everywhere', () => {
       expect(src).toMatch(/const outlineItemsShown = planServedV2[\s\S]*?weeklyAllocation\?\.\[workoutExercises\[i\]\?\.exercise\?\.id\]/);
       // Logger rebuild stage A (D220): the served rows feed the session
       // sheet's section headers instead of the outline strip.
-      expect(src).toContain('const item = outlineItemsShown[i];');
+      // RE-POINTED (LOC-863, piece 6): the served rows feed the Exercises sheet's rows (exerciseSheetItems).
+      expect(src).toContain('const exerciseSheetItems = outlineItemsShown.map((item, i) => ({');
       // The current exercise still reads the allocated base (the older pin, unchanged).
       expect(src).toContain('weeklyAllocation?.[exercise?.id] ?? routineExercise?.recommendedSets');
     });
