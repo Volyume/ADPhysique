@@ -84,10 +84,13 @@ describe('Find people: the gym door opens the gym picker', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile');
   });
 
-  test('redesign off: the gym door is unchanged', async () => {
+  // LOC-871 (piece 14): the flag is on for good and the screen's legacy branch is gone, so the
+  // gym door opens the picker whatever the theme says.
+  test('the gym door opens the picker with no redesign conditional left in the screen', async () => {
     mockRedesign = false;
     const navigation = await openDoor(door('gym'));
-    expect(navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile');
+    expect(navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile', { openGymPicker: true });
+    expect(read('CommunityFindPeopleScreen.js')).not.toMatch(/t\.redesign/);
   });
 });
 
@@ -100,9 +103,9 @@ describe('source guards', () => {
     expect(src).not.toMatch(/REDESIGN_ENABLED/);
   });
 
-  test('the rules contact address gets break points only under the redesign, and its label stays whole', () => {
+  test('the rules contact address gets break points (the redesign branch, the legacy one is gone), and its label stays whole', () => {
     const src = read('CommunityRulesScreen.js');
-    expect(src).toMatch(/title=\{t\.redesign \? breakAtDots\(text\.contact\.address\) : text\.contact\.address\}/);
+    expect(src).toMatch(/title=\{breakAtDots\(text\.contact\.address\)\}/);
     expect(src).toMatch(/accessibilityLabel=\{`Email \$\{text\.contact\.address\}`\}/);
     expect(src).not.toMatch(/REDESIGN_ENABLED/);
   });

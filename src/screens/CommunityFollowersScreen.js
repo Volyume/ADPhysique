@@ -19,13 +19,14 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import BackHeader from '../components/BackHeader';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
@@ -34,7 +35,7 @@ import MenuSheet from '../components/community/MenuSheet';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
-import { colors, spacing, iconSize } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { listFollowers, removeFollower } from '../lib/community';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
@@ -48,6 +49,7 @@ const REFUSALS = {
 
 export default function CommunityFollowersScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
 
   const [rows, setRows] = useState([]);
@@ -134,7 +136,7 @@ export default function CommunityFollowersScreen({ navigation }) {
   }] : [];
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -158,8 +160,7 @@ export default function CommunityFollowersScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Followers" />
+    <CommunityListScreen title="Followers">
       <FlashList
         data={rows}
         keyExtractor={(row) => cardOf(row).user_id}
@@ -169,7 +170,6 @@ export default function CommunityFollowersScreen({ navigation }) {
             <Band>
               <ProfileCard
                 card={card}
-                inBand
                 showFollow={false}
                 compact
                 onPress={() => navigation.navigate('CommunityProfile', { userId: card.user_id })}
@@ -178,20 +178,19 @@ export default function CommunityFollowersScreen({ navigation }) {
                 })}
                 trailing={(
                   // D221 V8: a bare 48 dp glyph, no container behind it.
-                  <Pressable
+                  <Press
                     onPress={() => setMenuCard(card)}
                     style={styles.kebab}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Options for @${card.handle}`}
+                    label={`Options for @${card.handle}`}
                   >
-                    <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={t.colors.textPrimary} />
-                  </Pressable>
+                    <Icon name="more" role="control" color={t.colors.textPrimary} />
+                  </Press>
                 )}
               />
             </Band>
           );
         }}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={listContent(side)}
         ListEmptyComponent={empty}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
@@ -208,15 +207,11 @@ export default function CommunityFollowersScreen({ navigation }) {
         title={menuCard ? `@${menuCard.handle}` : 'Options'}
         rows={menuRows}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  loading: { paddingTop: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
   footer: { paddingVertical: spacing.lg, alignItems: 'center' },
   kebab: {
     width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center',

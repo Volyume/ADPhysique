@@ -49,20 +49,29 @@
  * as a fallback when no board is available (a legacy free-text gym that
  * is not the viewer's own), read alongside `loadDimension` and best
  * effort: the page still works as a plain list if the summary read fails.
+ *
+ * LOC-871 (LOC-855 piece 14, F-350, F-349, F-353): the page sits on the kit page.
+ * The title is printed once (the header; the gym summary draws its lines
+ * without a title of its own), "People" (or "Trained this week") is the
+ * heading directly above its own empty block, a count of zero is never written
+ * ("0 lifters", "0 members"), the empty copy names the kind of page it is on,
+ * and "This month and consistency" is the row after the empty section as well
+ * as in the roster.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Linking, Share,
+  View, StyleSheet, RefreshControl, ActivityIndicator, Linking, Share,
 } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Type from '../components/Type';
+import Press from '../components/Press';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList. The props are the
 // blueprint's own list contract (keyExtractor, onEndReached paging,
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import CommunityScreen, { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
@@ -71,7 +80,7 @@ import EntryRow from '../components/community/EntryRow';
 import PersonRow from '../components/community/PersonRow';
 import PostRow from '../components/community/PostRow';
 import RespectAllRow from '../components/community/RespectAllRow';
-import GymSummary from '../components/community/GymSummary';
+import GymSummary, { gymSummaryHasContent } from '../components/community/GymSummary';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
 import Chip from '../components/Chip';
@@ -82,9 +91,7 @@ import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
 import { readEdOrCalmSuppressed } from '../hooks/usePhotoSuppression';
 import { getEdSupportLink } from '../lib/whyThisTemplates';
-import {
-  colors, spacing,
-} from '../styles/theme';
+import { spacing } from '../styles/theme';
 import {
   loadDimension, loadDimensionRecent, gymSummary, loadBoard, metricLabel, reactToPost,
   COMMUNITY_STYLE_KEYS, PHYSIQUE_DISCIPLINE_KEYS, TP_AGE_BANDS,
@@ -150,6 +157,28 @@ function normalisePostRow(row) {
   };
 }
 
+/** The noun a kind of page is, for its empty line (F-350: never a bare "this"). */
+const KIND_NOUN = Object.freeze({
+  gym: 'gym', discipline: 'discipline', area: 'area', style: 'style', age_band: 'age group',
+});
+
+/** "When other people choose this gym, they appear here." in the page's own noun. */
+export function dimensionEmptyLine(kind) {
+  return `When other people choose this ${KIND_NOUN[kind] ?? 'page'}, they appear here.`;
+}
+
+/**
+ * The count line, or null when it would only say that nobody is here (F-350:
+ * never "0 lifters" or "0 members"). A reader who belongs keeps "Just you so
+ * far"; any count above zero, and anyone who trained today, keeps the line.
+ */
+export function dimensionCountLine({ own, others, rosterMode, trainedToday }) {
+  const n = Math.max(0, Number(others) || 0);
+  const k = Math.max(0, Number(trainedToday) || 0);
+  if (!own && n === 0 && k === 0) return null;
+  return cohortCountLine({ own, others, rosterMode, trainedToday });
+}
+
 /**
  * Task 6(a): the standing Beat UK signpost, every physique-division page,
  * shown regardless of calm mode (and the ONLY content left when calm mode
@@ -161,7 +190,7 @@ function normalisePostRow(row) {
  * the helper's locale-varying name, so this row never reads "NEDA" on a
  * US-locale device for a UK-built signpost.
  */
-function BeatSignpostRow() {
+function BeatSignpostRow({ first = false }) {
   async function open() {
     const link = getEdSupportLink(
       (() => {
@@ -172,6 +201,7 @@ function BeatSignpostRow() {
   }
   return (
     <EntryRow
+      first={first}
       icon="heart-outline"
       title="Support with eating and body image: Beat"
       onPress={open}
@@ -187,7 +217,6 @@ function BeatSignpostRow() {
  * legacy free-text gym has no venue row in the directory to report.
  */
 function GymReportSheet({ visible, onClose, venueId }) {
-  const t = useTheme();
   const toast = useToast();
   const [kind, setKind] = useState(null);
   const [detail, setDetail] = useState('');
@@ -215,9 +244,9 @@ function GymReportSheet({ visible, onClose, venueId }) {
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Report a problem with this gym">
       <ModalHeader title="Report a problem" onClose={onClose} />
       <View style={styles.reportBody}>
-        <Text style={[styles.sub, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+        <Type role="sub" tone="muted">
           Pick the closest reason. Two matching reports send this for a moderator to check.
-        </Text>
+        </Type>
         <View style={styles.reportChips}>
           {Object.entries(REPORT_KINDS).map(([key, label]) => (
             <Chip
@@ -241,6 +270,7 @@ function GymReportSheet({ visible, onClose, venueId }) {
           variant="primary"
           title="Send report"
           disabled={!kind}
+          disabledReason="Choose a reason first."
           loading={busy}
           onPress={send}
           accessibilityLabel="Send report"
@@ -252,6 +282,7 @@ function GymReportSheet({ visible, onClose, venueId }) {
 
 export default function CommunityDimensionScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { me } = useCommunityMe();
   const kind = route?.params?.kind ?? null;
@@ -538,22 +569,20 @@ export default function CommunityDimensionScreen({ navigation, route }) {
   // honest line and the one thing that changes it.
   if (ageBandLocked) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <BackHeader title={paramLabel || 'Your age group'} />
-        <Band style={styles.gateWrap}>
-          <Text style={[styles.gateLine, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-            Share your age group in your training profile to see people your age.
-          </Text>
-        </Band>
+      <CommunityScreen title={paramLabel || 'Your age group'}>
+        <Type role="body" tone="muted" style={styles.gateLine}>
+          Share your age group in your training profile to see people your age.
+        </Type>
         <Band>
           <EntryRow
+            first
             icon="options-outline"
             title="Training profile"
             onPress={() => navigation.navigate('CommunityTrainingProfile')}
             accessibilityLabel="Open Training profile"
           />
         </Band>
-      </SafeAreaView>
+      </CommunityScreen>
     );
   }
 
@@ -561,71 +590,94 @@ export default function CommunityDimensionScreen({ navigation, route }) {
   // -- the header, the Beat row and one calm line, nothing else.
   if (isPhysique && suppressed) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <BackHeader title={label || 'Community'} />
+      <CommunityScreen title={label || 'Community'}>
         <Band>
-          <BeatSignpostRow />
-          <Text style={[styles.gateLine, styles.gateWrap, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+          <BeatSignpostRow first />
+          <Type role="body" tone="muted" style={styles.gateLine}>
             This page is resting just now.
-          </Text>
+          </Type>
         </Band>
-      </SafeAreaView>
+      </CommunityScreen>
     );
   }
 
-  // D221 V1: the summary is one band, the people another.
+  // The count line, never a zero (F-350). A gym page shows the summary's own
+  // lines WITHOUT its title, which the page header already prints (F-350).
+  const countLine = dimensionCountLine({
+    own: ownCohort,
+    others: memberCount,
+    rosterMode,
+    trainedToday: displayRows.filter((r) => r.trainedToday).length,
+  });
+  const summaryCountLine = ownCohort && summary ? cohortCountLine({ own: true, others: summary.count }) : null;
+  // A summary that would draw nothing under the page's own title (zero count, no lines) is not a section: no
+  // empty block and no gap above "People" (review of LOC-871, pair 09).
+  const showSummary = isGym && !!summary && !rosterMode && gymSummaryHasContent(summary, summaryCountLine);
+  const hasConfirm = !!venueId && isPendingVenue(venue);
+  const hasSummaryBlock = showSummary || !!countLine || !!venueId;
+
+  // "This month and consistency": the roster's own row, and the row after the
+  // empty section when there is no roster (F-350, the approved frame).
+  const boardRow = (
+    <EntryRow
+      first
+      title="This month and consistency"
+      onPress={() => navigation.navigate('CommunityBoard', {
+        scope: kind, scopeKey: boardScopeKey, window: 'month', label,
+      })}
+      accessibilityLabel="This month and consistency"
+    />
+  );
+
+  // The summary, then the people: flat sections on the page, "People" directly
+  // above its own empty block.
   const header = (
     <View>
-      {isPhysique ? <Band><BeatSignpostRow /></Band> : null}
+      {isPhysique ? <Band><BeatSignpostRow first /></Band> : null}
       {isPhysique ? <BandGap /> : null}
-      <Band style={styles.header}>
-        {isGym && summary && !rosterMode ? (
-          <GymSummary
-            summary={summary}
-            label={label}
-            countLine={ownCohort ? cohortCountLine({ own: true, others: summary.count }) : null}
-          />
-        ) : (
-          <Text style={[t.type.label, { color: t.colors.textSecondary }]}>
-            {cohortCountLine({
-              own: ownCohort,
-              others: memberCount,
-              rosterMode,
-              trainedToday: displayRows.filter((r) => r.trainedToday).length,
-            })}
-          </Text>
-        )}
-        {venueId && isPendingVenue(venue) ? (
-          <Button
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            title="Is this gym real? Confirm it"
-            onPress={confirmVenue}
-            disabled={confirmBusy}
-            accessibilityLabel="Is this gym real? Confirm it"
-          />
-        ) : null}
-        {venueId ? (
-          <Pressable
-            onPress={() => setReportOpen(true)}
-            style={styles.reportTarget}
-            accessibilityRole="button"
-            accessibilityLabel="Report a problem with this gym"
-          >
-            <Text style={[styles.reportLink, t.type.bodySm, { color: t.colors.textMuted }]}>
-              Report a problem with this gym
-            </Text>
-          </Pressable>
-        ) : null}
-      </Band>
-      <BandGap />
+      {hasSummaryBlock ? (
+        <Band style={styles.header}>
+          {showSummary ? (
+            <GymSummary
+              hideTitle
+              summary={summary}
+              label={label}
+              countLine={summaryCountLine}
+            />
+          ) : countLine ? (
+            <Type role="label" tone="muted">{countLine}</Type>
+          ) : null}
+          {hasConfirm ? (
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title="Is this gym real? Confirm it"
+              onPress={confirmVenue}
+              disabled={confirmBusy}
+              accessibilityLabel="Is this gym real? Confirm it"
+            />
+          ) : null}
+          {venueId ? (
+            <Press
+              onPress={() => setReportOpen(true)}
+              style={styles.reportTarget}
+              label="Report a problem with this gym"
+            >
+              <Type role="link" tone="muted" style={styles.reportLink}>
+                Report a problem with this gym
+              </Type>
+            </Press>
+          ) : null}
+        </Band>
+      ) : null}
+      {hasSummaryBlock ? <BandGap /> : null}
       <Band><SectionHeader title={rosterMode ? 'Trained this week' : 'People'} /></Band>
     </View>
   );
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -644,19 +696,22 @@ export default function CommunityDimensionScreen({ navigation, route }) {
       actionAccessibilityLabel="Try loading this again"
     />
   ) : rosterMode ? null : (
-    <EmptyState
-      icon="people-outline"
-      title="Nobody here yet"
-      text="When other people choose this, they appear here."
-      actionLabel="Find people"
-      onAction={() => navigation.navigate('CommunityFindPeople')}
-      actionAccessibilityLabel="Find people to follow"
-    />
+    <View>
+      <EmptyState
+        icon="people-outline"
+        title="Nobody here yet"
+        text={dimensionEmptyLine(kind)}
+        stretch
+        actionLabel="Find people"
+        onAction={() => navigation.navigate('CommunityFindPeople')}
+        actionAccessibilityLabel="Find people to follow"
+      />
+      {showBoard ? <Band style={styles.boardRow}>{boardRow}</Band> : null}
+    </View>
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={label || 'Community'} />
+    <CommunityListScreen title={label || 'Community'}>
       <FlashList
         data={listData}
         keyExtractor={(item) => item.key}
@@ -666,9 +721,9 @@ export default function CommunityDimensionScreen({ navigation, route }) {
               <View>
                 <Band>
                   {rosterThin ? (
-                    <Text style={[styles.coldStart, t.type.bodySm, { color: t.colors.textSecondary }]}>
+                    <Type role="sub" tone="muted" style={styles.coldStart}>
                       No one else here is sharing yet.
-                    </Text>
+                    </Type>
                   ) : null}
                   {/* Early days (spec 1.4): the one action beside the honest
                       line, only on a cohort the reader belongs to. */}
@@ -695,13 +750,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
                       hasTrainedToday={displayRows.some((row) => row.trainedToday && !row.isYou)}
                     />
                   ) : null}
-                  <EntryRow
-                    title="This month and consistency"
-                    onPress={() => navigation.navigate('CommunityBoard', {
-                      scope: kind, scopeKey: boardScopeKey, window: 'month', label,
-                    })}
-                    accessibilityLabel="This month and consistency"
-                  />
+                  {boardRow}
                 </Band>
                 <BandGap />
                 <Band><SectionHeader title="Recent" /></Band>
@@ -730,7 +779,6 @@ export default function CommunityDimensionScreen({ navigation, route }) {
             <Band>
               {rosterMode ? (
                 <PersonRow
-                  inBand
                   person={{ ...item.row.card, isYou: item.row.isYou }}
                   metric={metricLabel('week', item.row.metric)}
                   days={item.row.trainedDays}
@@ -741,7 +789,6 @@ export default function CommunityDimensionScreen({ navigation, route }) {
                 />
               ) : (
                 <PersonRow
-                  inBand
                   person={{ ...card, caption: personCaption(card) }}
                   onPress={() => openProfile(card)}
                   onPressWithLayout={(rect) => openProfile(card, rect)}
@@ -755,7 +802,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
         ListFooterComponent={recentPaging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.pagingFooter} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -777,27 +824,23 @@ export default function CommunityDimensionScreen({ navigation, route }) {
           venueId={venueId}
         />
       ) : null}
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  // One app (founder verdict 2026-10-08): a post is a Card, spacing.md apart.
+  // A post is a row on the page, a gap apart.
   postCard: { marginBottom: spacing.lg },
-  header: { gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  header: { gap: spacing.xs, paddingVertical: spacing.md },
   reportLink: { textDecorationLine: 'underline' },
   reportTarget: { minHeight: 48, justifyContent: 'center' },
-  coldStart: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  bandAction: { paddingHorizontal: spacing.lg, alignItems: 'flex-start' },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
+  coldStart: { paddingVertical: spacing.md },
+  bandAction: { alignItems: 'flex-start' },
+  boardRow: { marginTop: spacing.md },
   pagingFooter: { paddingVertical: spacing.lg },
   reportBody: { gap: spacing.md, paddingBottom: spacing.md },
   reportChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
   // The age-band lock and the calm-mode resting state (task 6): one line,
   // never a paragraph (presentation rule 9).
-  gateWrap: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  gateLine: { color: colors.textSecondary },
+  gateLine: { paddingVertical: spacing.md },
 });

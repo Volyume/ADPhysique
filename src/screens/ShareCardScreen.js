@@ -31,18 +31,20 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Image, Platform,
+  View, StyleSheet, ScrollView, Switch, ActivityIndicator, Image, Platform,
   useWindowDimensions, Share,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, fontFamily, fontScaleCaps } from '../styles/theme';
-import { touchTarget } from '../styles/layout';
+import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
+import Chip from '../components/Chip';
+import { selectedChoice } from '../styles/selected';
 import SectionLabel from '../components/SectionLabel';
 import BottomSheet from '../components/BottomSheet';
 import SharePhotoFramer from '../components/SharePhotoFramer';
@@ -705,7 +707,9 @@ export default function ShareCardScreen({ navigation, route }) {
   const systemTypefaces = useMemo(() => {
     if (!Skia || !matchFont) return null;
     try {
+      // sweep-allow non-role-type: the typeface the exported Skia canvas draws with, not UI type
       const bold = matchFont({ fontFamily: FONT_FAMILY, fontWeight: 'bold' }).getTypeface();
+      // sweep-allow non-role-type: the typeface the exported Skia canvas draws with, not UI type
       const regular = matchFont({ fontFamily: FONT_FAMILY, fontWeight: 'normal' }).getTypeface();
       return (bold && regular) ? { bold, regular } : null;
     } catch (_) { return null; }
@@ -2308,6 +2312,12 @@ export default function ShareCardScreen({ navigation, route }) {
   // way out. A result that lands after anything changed anyway is never
   // handed on (renderVideoToFile).
   const locked = makingVideo;
+  // What Share is waiting for, said under it while it is disabled (F-353). The
+  // button's own disabled conditions are unchanged; this only names the first.
+  const shareReason = makingVideo ? 'Making your video'
+    : makingPreview ? 'Making your preview'
+      : !cardReady ? 'Getting your card ready'
+        : undefined;
   // Play waits for the tone (item 1): pressed or not, it shows so.
   const playWaiting = !playingPreview && (!toneReady || waitingFor === 'play');
   const lockedA11y = (state) => (locked ? { ...(state || {}), disabled: true } : state);
@@ -2335,29 +2345,28 @@ export default function ShareCardScreen({ navigation, route }) {
           >
             {availableTypes.map(({ type: tType, label }) => {
               const active = cardType === tType;
+              const choice = selectedChoice(t, active, { horizontal: spacing.xs, vertical: spacing.xs });
               return (
-                <TouchableOpacity
+                <Press
                   key={tType}
-                  style={[styles.templateTile, live.templateTile, active && [styles.templateTileActive, live.templateTileActive], locked && styles.lockedControl]}
+                  label={label}
+                  style={[styles.templateTile, choice.box, locked && styles.lockedControl]}
                   onPress={() => setCardType(tType)}
                   disabled={locked}
-                  accessibilityRole="button"
                   accessibilityState={lockedA11y({ selected: active })}
-                  accessibilityLabel={label}
                 >
+                  {/* A labelled tile: the live thumbnail when there is one, and
+                      when there is not, the label alone (F-347: no grey icon
+                      box standing in for a picture). */}
                   {thumbs[tType] ? (
                     <Image
                       source={{ uri: `data:image/png;base64,${thumbs[tType]}` }}
                       style={styles.templateThumb}
                       resizeMode="cover"
                     />
-                  ) : (
-                    <View style={[styles.templateThumb, styles.templateThumbEmpty, live.templateThumbEmpty]}>
-                      <Ionicons name="image-outline" size={18} color={t.colors.textMuted} />
-                    </View>
-                  )}
-                  <Text style={[styles.templateLabel, live.templateLabel, active && [styles.templateLabelActive, live.templateLabelActive]]}>{label}</Text>
-                </TouchableOpacity>
+                  ) : null}
+                  <Type role={active ? 'labelStrong' : 'detail'} tone={active ? 'ink' : 'muted'} style={styles.tileLabel}>{label}</Type>
+                </Press>
               );
             })}
           </ScrollView>
@@ -2383,7 +2392,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="Gallery, choose a photo or video"
               active={(!!bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery'}
               onPress={pickGymPhoto}
-              icon={<Ionicons name="images-outline" size={15} color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery' ? t.colors.primary : t.colors.textMuted} />}
+              icon={<Icon name="images-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery' ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
             />
             <SegmentBtn
@@ -2392,7 +2401,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="Camera, take a photo or record a video"
               active={(!!bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen}
               onPress={() => setCameraChoiceOpen((o) => !o)}
-              icon={<Ionicons name="camera-outline" size={15} color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen ? t.colors.primary : t.colors.textMuted} />}
+              icon={<Icon name="camera-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
             />
             {suppress && !videoSlotSettled ? (
@@ -2405,7 +2414,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 accessibilityLabel="Video, choose a video"
                 active={!!clip && clip.source !== 'gallery' && clip.source !== 'camera'}
                 onPress={() => setVideoSheetOpen(true)}
-                icon={<Ionicons name="videocam-outline" size={15} color={clip && clip.source !== 'gallery' && clip.source !== 'camera' ? t.colors.primary : t.colors.textMuted} />}
+                icon={<Icon name="videocam-outline" role="inline" color={clip && clip.source !== 'gallery' && clip.source !== 'camera' ? t.colors.textPrimary : t.colors.textMuted} />}
                 stacked={bgStacked}
               />
             ) : null}
@@ -2415,7 +2424,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="None, no photo"
               active={!bgPhoto && !cameraChoiceOpen}
               onPress={clearPhoto}
-              icon={<Ionicons name="close-circle-outline" size={15} color={!bgPhoto && !cameraChoiceOpen ? t.colors.primary : t.colors.textMuted} />}
+              icon={<Icon name="close-circle-outline" role="inline" color={!bgPhoto && !cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
             />
           </View>
@@ -2428,9 +2437,9 @@ export default function ShareCardScreen({ navigation, route }) {
             </View>
           ) : null}
           {liveClip && !suppress ? (
-            <Text style={[styles.formatHint, live.formatHint]} testID="share-using-video">
+            <Type role="detail" tone="muted" testID="share-using-video">
               {`Using: ${(typeof liveClip.exerciseName === 'string' && liveClip.exerciseName.trim()) || 'your video'}, ${secondsWords(shareWindowMs)}`}
-            </Text>
+            </Type>
           ) : null}
           {/* Addendum 17 (founder: "There should still be the ability to see
               the videos created in session ... visible in the share screen"):
@@ -2438,7 +2447,7 @@ export default function ShareCardScreen({ navigation, route }) {
               in the template strip's own style. */}
           {!suppress && workoutClips.length ? (
             <View style={styles.videoStrip}>
-              <Text style={[styles.videoStripLabel, live.videoStripLabel]}>Your videos from this workout</Text>
+              <Type role="detail" tone="muted">Your videos from this workout</Type>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -2448,14 +2457,13 @@ export default function ShareCardScreen({ navigation, route }) {
                   const active = isSameVideo(clip, row);
                   const opening = pendingClipKey === videoKeyOf(row);
                   return (
-                    <TouchableOpacity
+                    <Press
                       key={row.id}
-                      style={[styles.templateTile, live.templateTile, active && [styles.templateTileActive, live.templateTileActive], locked && styles.lockedControl]}
+                      label={`Use video: ${clipDisplayName(row)}, ${secondsWords(row.durationMs)}`}
+                      style={[styles.templateTile, selectedChoice(t, active, { horizontal: spacing.xs, vertical: spacing.xs }).box, locked && styles.lockedControl]}
                       onPress={() => { acceptClip(row).catch((e) => { logError('ShareCardScreen.chooseVideo', e); }); }}
                       disabled={locked}
-                      accessibilityRole="button"
                       accessibilityState={lockedA11y(opening ? { selected: active, busy: true } : { selected: active })}
-                      accessibilityLabel={`Use video: ${clipDisplayName(row)}, ${secondsWords(row.durationMs)}`}
                     >
                       <View>
                         {clipThumbs[row.id] ? (
@@ -2466,7 +2474,7 @@ export default function ShareCardScreen({ navigation, route }) {
                           />
                         ) : (
                           <View style={[styles.templateThumb, styles.templateThumbEmpty, live.templateThumbEmpty]}>
-                            <Ionicons name="videocam-outline" size={18} color={t.colors.textMuted} />
+                            <Icon name="videocam-outline" role="row" color={t.colors.textMuted} />
                           </View>
                         )}
                         {opening ? (
@@ -2475,11 +2483,11 @@ export default function ShareCardScreen({ navigation, route }) {
                           </View>
                         ) : null}
                       </View>
-                      <Text style={[styles.templateLabel, live.templateLabel, active && [styles.templateLabelActive, live.templateLabelActive]]} numberOfLines={1}>
+                      <Type role={active ? 'labelStrong' : 'detail'} tone={active ? 'ink' : 'muted'} numberOfLines={1} style={styles.tileLabel}>
                         {clipDisplayName(row)}
-                      </Text>
-                      <Text style={[styles.templateLabel, live.templateLabel]}>{formatClipDuration(row.durationMs)}</Text>
-                    </TouchableOpacity>
+                      </Type>
+                      <Type role="detail" tone="muted" style={styles.tileLabel}>{formatClipDuration(row.durationMs)}</Type>
+                    </Press>
                   );
                 })}
               </ScrollView>
@@ -2487,9 +2495,9 @@ export default function ShareCardScreen({ navigation, route }) {
           ) : null}
           {clip && !suppress ? (
             <View style={styles.videoStartRow}>
-              <Text style={[styles.photoHint, live.photoHint]}>
+              <Type role="detail" tone="muted" style={styles.hintCentre}>
                 {`A share is ${MAX_VIDEO_MS / 1000} seconds at the longest. Slide the window to the part you want, or drag its ends to make it shorter.`}
-              </Text>
+              </Type>
               <VideoTrimBar
                 uri={clip.uri}
                 durationMs={clipDurationMs}
@@ -2512,26 +2520,25 @@ export default function ShareCardScreen({ navigation, route }) {
             the gallery, or the camera now. */}
         {/* Never open under calm mode or an open flag (audit item 8). */}
         <BottomSheet visible={videoSheetOpen && !suppress} onClose={() => setVideoSheetOpen(false)} accessibilityLabel="Choose a video">
-          <Text style={[styles.sheetTitle, live.sheetTitle]} accessibilityRole="header">Choose a video</Text>
+          <Type role="sheetTitle" style={styles.sheetTitle} accessibilityRole="header">Choose a video</Type>
           {workoutClips.length ? (
             <>
               <SectionLabel style={styles.sheetGroupLabel}>From this workout</SectionLabel>
               {workoutClips.map((row) => {
                 const chosen = isSameVideo(clip, row);
                 return (
-                  <TouchableOpacity
+                  <Press
                     key={row.id}
+                    label={`${clipDisplayName(row)}, ${secondsWords(row.durationMs)}`}
                     style={[styles.sheetRow, live.sheetRow, locked && styles.lockedControl]}
                     onPress={() => { acceptClip(row).catch((e) => { logError('ShareCardScreen.chooseVideo', e); }); }}
                     disabled={locked}
-                    accessibilityRole="button"
                     accessibilityState={lockedA11y({ selected: chosen })}
-                    accessibilityLabel={`${clipDisplayName(row)}, ${secondsWords(row.durationMs)}`}
                   >
-                    <Ionicons name="videocam-outline" size={18} color={chosen ? t.colors.primary : t.colors.textMuted} />
-                    <Text style={[styles.sheetRowText, live.sheetRowText]} numberOfLines={2}>{clipDisplayName(row)}</Text>
-                    <Text style={[styles.sheetRowMeta, live.sheetRowMeta]}>{formatClipDuration(row.durationMs)}</Text>
-                  </TouchableOpacity>
+                    <Icon name="videocam-outline" role="row" color={chosen ? t.colors.textPrimary : t.colors.textMuted} />
+                    <Type role="body" style={styles.sheetRowText} numberOfLines={2}>{clipDisplayName(row)}</Type>
+                    <Type role="label" tone="muted">{formatClipDuration(row.durationMs)}</Type>
+                  </Press>
                 );
               })}
             </>
@@ -2543,9 +2550,9 @@ export default function ShareCardScreen({ navigation, route }) {
             <Button title="Film now" variant="secondary" icon="videocam-outline" onPress={workoutId ? filmNow : filmShareOnly} disabled={locked} />
           </View>
           {workoutId && keepDays != null ? (
-            <Text style={[styles.formatHint, live.formatHint, styles.keepLine]} testID="share-film-keep-line">
+            <Type role="detail" tone="muted" style={styles.keepLine} testID="share-film-keep-line">
               {settingsKeepSub(keepDays)}
-            </Text>
+            </Type>
           ) : null}
         </BottomSheet>
 
@@ -2556,57 +2563,36 @@ export default function ShareCardScreen({ navigation, route }) {
             word. */}
         <View style={styles.section}>
           <SectionLabel>Format</SectionLabel>
-          <View style={[styles.segmentRow, live.segmentRow]}>
-            <SegmentBtn
-              disabled={locked}
-              label="Story"
-              stacked
-              active={format === 'story'}
-              onPress={() => setFormat('story')}
-              icon={<Ionicons name="phone-portrait-outline" size={15} color={format === 'story' ? t.colors.primary : t.colors.textMuted} />}
-            />
-            <SegmentBtn
-              disabled={locked}
-              label="Full screen"
-              stacked
-              active={format === 'full'}
-              onPress={() => setFormat('full')}
-              icon={<Ionicons name="expand-outline" size={15} color={format === 'full' ? t.colors.primary : t.colors.textMuted} />}
-            />
-            <SegmentBtn
-              disabled={locked}
-              label="Feed"
-              stacked
-              active={format === 'portrait'}
-              onPress={() => setFormat('portrait')}
-              icon={<Ionicons name="tablet-portrait-outline" size={15} color={format === 'portrait' ? t.colors.primary : t.colors.textMuted} />}
-            />
-            <SegmentBtn
-              disabled={locked}
-              label="Square"
-              stacked
-              active={format === 'square'}
-              onPress={() => setFormat('square')}
-              icon={<Ionicons name="square-outline" size={15} color={format === 'square' ? t.colors.primary : t.colors.textMuted} />}
-            />
-            <SegmentBtn
-              disabled={locked}
-              label="Sticker"
-              stacked
-              active={isSticker}
-              onPress={() => setFormat('sticker')}
-              icon={<Ionicons name="pricetag-outline" size={15} color={isSticker ? t.colors.primary : t.colors.textMuted} />}
-            />
+          {/* One wrapping group of chips, the shared selected grammar (F-347):
+              "Full screen" no longer wraps inside a five-way box. Every format
+              and the default stay. */}
+          <View style={styles.chipRow} accessibilityLabel="Format">
+            {[
+              { label: 'Story', value: 'story' },
+              { label: 'Full screen', value: 'full' },
+              { label: 'Feed', value: 'portrait' },
+              { label: 'Square', value: 'square' },
+              { label: 'Sticker', value: 'sticker' },
+            ].map((opt) => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                selected={format === opt.value}
+                disabled={locked}
+                accessibilityRole="radio"
+                onPress={() => setFormat(opt.value)}
+              />
+            ))}
           </View>
           {isSticker ? (
-            <Text style={[styles.formatHint, live.formatHint]}>
+            <Type role="detail" tone="muted">
               A small transparent panel to place on your own story photo.
-            </Text>
+            </Type>
           ) : null}
           {isSticker && clip ? (
-            <Text style={[styles.formatHint, live.formatHint]} testID="share-sticker-video-hint">
+            <Type role="detail" tone="muted" testID="share-sticker-video-hint">
               Your video is not used on a sticker. Switch format to bring it back.
-            </Text>
+            </Type>
           ) : null}
         </View>
 
@@ -2622,14 +2608,14 @@ export default function ShareCardScreen({ navigation, route }) {
               label="Dark"
               active={shareTheme === 'dark'}
               onPress={() => setShareTheme('dark')}
-              icon={<Ionicons name="moon-outline" size={15} color={shareTheme === 'dark' ? t.colors.primary : t.colors.textMuted} />}
+              icon={<Icon name="moon-outline" role="inline" color={shareTheme === 'dark' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
             <SegmentBtn
               disabled={locked}
               label="Light"
               active={shareTheme === 'light'}
               onPress={() => setShareTheme('light')}
-              icon={<Ionicons name="sunny-outline" size={15} color={shareTheme === 'light' ? t.colors.primary : t.colors.textMuted} />}
+              icon={<Icon name="sunny-outline" role="inline" color={shareTheme === 'light' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
           </View>
         </View>
@@ -2652,14 +2638,13 @@ export default function ShareCardScreen({ navigation, route }) {
             {PHOTO_LOOKS.map((look) => {
               const active = photoLook === look.key;
               return (
-                <TouchableOpacity
+                <Press
                   key={look.key}
-                  style={[styles.lookTile, live.lookTile, active && [styles.lookTileActive, live.lookTileActive], locked && styles.lockedControl]}
+                  label={`${look.name}: ${look.description}`}
+                  style={[styles.lookTile, selectedChoice(t, active, { horizontal: spacing.xs, vertical: spacing.xs }).box, locked && styles.lockedControl]}
                   onPress={() => chooseLook(look.key)}
                   disabled={locked}
-                  accessibilityRole="button"
                   accessibilityState={lockedA11y({ selected: active })}
-                  accessibilityLabel={`${look.name}: ${look.description}`}
                 >
                   {lookThumbs[look.key] ? (
                     <Image
@@ -2670,13 +2655,15 @@ export default function ShareCardScreen({ navigation, route }) {
                   ) : (
                     <View style={[styles.lookThumb, styles.lookThumbEmpty, live.lookThumbEmpty]} />
                   )}
-                  <Text
-                    style={[styles.lookName, live.lookName, active && [styles.lookNameActive, live.lookNameActive]]}
+                  <Type
+                    role={active ? 'labelStrong' : 'detail'}
+                    tone={active ? 'ink' : 'muted'}
                     numberOfLines={1}
+                    style={styles.lookName}
                   >
                     {look.name}
-                  </Text>
-                </TouchableOpacity>
+                  </Type>
+                </Press>
               );
             })}
           </ScrollView>
@@ -2684,8 +2671,8 @@ export default function ShareCardScreen({ navigation, route }) {
             <>
               <View style={[styles.togglesCard, live.togglesCard, styles.strengthCard]}>
                 <View style={styles.strengthRow}>
-                  <Text style={[styles.toggleLabel, live.toggleLabel]}>Strength</Text>
-                  <Text style={[styles.strengthValue, live.strengthValue]}>{strengthDisplayPct}%</Text>
+                  <Type role="label">Strength</Type>
+                  <Type role="label">{strengthDisplayPct}%</Type>
                 </View>
                 <LookStrengthSlider
                   value={strengthDisplayPct}
@@ -2708,26 +2695,25 @@ export default function ShareCardScreen({ navigation, route }) {
           <View style={styles.section}>
             <SectionLabel>{chosenLifts.length > 1 ? 'Top lifts' : 'Top lift'}</SectionLabel>
             <View style={[styles.togglesCard, live.togglesCard]}>
-              <TouchableOpacity
+              <Press
+                label={liftRowLabel}
                 style={[styles.pickerRow, locked && styles.lockedControl]}
                 onPress={() => setLiftSheetOpen(true)}
                 disabled={locked}
-                accessibilityRole="button"
-                accessibilityLabel={liftRowLabel}
                 accessibilityState={lockedA11y(undefined)}
               >
                 <View style={styles.pickerText}>
-                  <Text style={[styles.pickerValue, live.pickerValue]} numberOfLines={1}>{liftRowValue}</Text>
-                  <Text style={[styles.pickerSub, live.pickerSub]} numberOfLines={1}>{liftRowSub}</Text>
+                  <Type role="label" numberOfLines={1}>{liftRowValue}</Type>
+                  <Type role="detail" tone="muted" numberOfLines={1}>{liftRowSub}</Type>
                 </View>
-                <Text style={[styles.pickerAction, live.pickerAction]}>Change</Text>
-                <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
-              </TouchableOpacity>
+                <Type role="action">Change</Type>
+                <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+              </Press>
             </View>
             {shownLiftCount < chosenLifts.length ? (
-              <Text style={[styles.privacyNote, live.privacyNote]}>
+              <Type role="detail" tone="muted">
                 {`Only ${shownLiftCount} of your ${chosenLifts.length} lifts fit on this image.`}
-              </Text>
+              </Type>
             ) : null}
           </View>
         ) : null}
@@ -2753,7 +2739,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 );
               })}
             </View>
-            <Text style={[styles.privacyNote, live.privacyNote]}>Optional. From your workout summary.</Text>
+            <Type role="detail" tone="muted">Optional. From your workout summary.</Type>
           </View>
         ) : null}
 
@@ -2763,25 +2749,29 @@ export default function ShareCardScreen({ navigation, route }) {
           <View style={styles.section}>
             <SectionLabel>Quote or caption</SectionLabel>
             <View style={[styles.togglesCard, live.togglesCard]}>
-              <TouchableOpacity
+              <Press
+                label={quote ? `Quote or caption: ${quote.text}${quote.by ? `, ${quote.by}` : ''}. Change` : 'Quote or caption: none. Choose one'}
                 style={[styles.pickerRow, locked && styles.lockedControl]}
                 onPress={() => { setCaptionDraft(quote && !quote.by && !SHARE_LINES.includes(quote.text) ? quote.text : ''); setQuoteSheetOpen(true); }}
                 disabled={locked}
                 accessibilityState={lockedA11y(undefined)}
-                accessibilityRole="button"
-                accessibilityLabel={quote ? `Quote or caption: ${quote.text}${quote.by ? `, ${quote.by}` : ''}. Change` : 'Quote or caption: none. Choose one'}
               >
+                {/* Never the raw word "None" (F-347): empty says what the row is
+                    for, in the muted value; "Add" is the action. A chosen line
+                    shows its text, and "Change" is the action. */}
                 <View style={styles.pickerText}>
-                  <Text style={[styles.pickerValue, live.pickerValue]} numberOfLines={2}>
-                    {quote ? quote.text : 'None'}
-                  </Text>
-                  <Text style={[styles.pickerSub, live.pickerSub]} numberOfLines={1}>
-                    {quote ? (quote.by || 'Under the title') : 'Add a line under the title if you like.'}
-                  </Text>
+                  <Type role="label" tone={quote ? 'ink' : 'muted'} numberOfLines={2}>
+                    {quote ? quote.text : 'Add a line under the title'}
+                  </Type>
+                  {quote ? (
+                    <Type role="detail" tone="muted" numberOfLines={1}>
+                      {quote.by || 'Under the title'}
+                    </Type>
+                  ) : null}
                 </View>
-                <Text style={[styles.pickerAction, live.pickerAction]}>{quote ? 'Change' : 'Add'}</Text>
-                <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
-              </TouchableOpacity>
+                <Type role="action">{quote ? 'Change' : 'Add'}</Type>
+                <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+              </Press>
             </View>
           </View>
         ) : null}
@@ -2792,23 +2782,22 @@ export default function ShareCardScreen({ navigation, route }) {
             <>
               <SectionLabel>Which PR</SectionLabel>
               <View style={[styles.togglesCard, live.togglesCard]}>
-                <TouchableOpacity
+                <Press
+                  label={`Personal record: ${selectedPrName}. Change`}
                   style={[styles.pickerRow, locked && styles.lockedControl]}
                   onPress={() => setPrSheetOpen(true)}
                   disabled={locked}
                   accessibilityState={lockedA11y(undefined)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Personal record: ${selectedPrName}. Change`}
                 >
                   <View style={styles.pickerText}>
-                    <Text style={[styles.pickerValue, live.pickerValue]} numberOfLines={1}>{selectedPrName}</Text>
+                    <Type role="label" numberOfLines={1}>{selectedPrName}</Type>
                     {selectedPrDetail ? (
-                      <Text style={[styles.pickerSub, live.pickerSub]} numberOfLines={1}>{selectedPrDetail}</Text>
+                      <Type role="detail" tone="muted" numberOfLines={1}>{selectedPrDetail}</Type>
                     ) : null}
                   </View>
-                  <Text style={[styles.pickerAction, live.pickerAction]}>Change</Text>
-                  <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
-                </TouchableOpacity>
+                  <Type role="action">Change</Type>
+                  <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+                </Press>
               </View>
             </>
           ) : null}
@@ -2822,11 +2811,11 @@ export default function ShareCardScreen({ navigation, route }) {
               </View>
             </>
           ) : null}
-          <Text style={[styles.privacyNote, live.privacyNote]}>
+          <Type role="detail" tone="muted">
             {isWeekly
               ? "Only this week's progress, lifts and sessions are shown. Your measurements and private notes are never included."
               : 'Name, bodyweight, measurements and private notes are never included.'}
-          </Text>
+          </Type>
         </View>
 
         {/* The preview, UNDER the options (founder 2026-10-17: "The preview
@@ -2841,9 +2830,9 @@ export default function ShareCardScreen({ navigation, route }) {
           testID="share-preview-card"
         >
           {playingPreview && AvVideo ? (
-            <TouchableOpacity
+            <Press
+              label="Pause the video"
               onPress={pausePreview}
-              activeOpacity={1}
               accessible={false}
               testID="share-preview-video"
               style={[styles.previewVideoFrame, live.previewVideoFrame, { width: previewW, height: previewH }]}
@@ -2858,7 +2847,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 useNativeControls={false}
                 onError={previewPlayFailed}
               />
-            </TouchableOpacity>
+            </Press>
           ) : livePhoto ? (
             <SharePhotoFramer
               photoUri={framerPhoto.uri}
@@ -2881,17 +2870,18 @@ export default function ShareCardScreen({ navigation, route }) {
             />
           ) : previewStatus === 'error' ? (
             <View style={[styles.previewPlaceholder, live.previewPlaceholder, styles.previewErrorBox, { width: previewW, height: previewH }]}>
-              <Ionicons name="alert-circle-outline" size={24} color={t.colors.textMuted} />
-              <Text style={[styles.previewErrorText, live.previewErrorText]}>Could not build the preview.</Text>
-              <Button
-                title="Retry"
-                onPress={renderPreview}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={styles.retryButton}
-                accessibilityLabel="Retry building the preview"
-              />
+              <Icon name="alert-circle-outline" role="control" color={t.colors.textMuted} />
+              <Type role="sub" tone="muted" style={styles.previewErrorText}>Could not build the preview.</Type>
+              <View style={styles.retryWrap}>
+                <Button
+                  title="Retry"
+                  onPress={renderPreview}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  accessibilityLabel="Retry building the preview"
+                />
+              </View>
             </View>
           ) : (
             <View style={[styles.previewPlaceholder, live.previewPlaceholder, { width: previewW, height: previewH }]}>
@@ -2916,9 +2906,9 @@ export default function ShareCardScreen({ navigation, route }) {
         </View>
         </View>
         {makingVideo ? (
-          <Text style={[styles.photoHint, live.photoHint]} testID="share-making-video-top" accessibilityLiveRegion="polite">
+          <Type role="detail" tone="muted" style={styles.hintCentre} testID="share-making-video-top" accessibilityLiveRegion="polite">
             Making your video… Keep Volyume open.
-          </Text>
+          </Type>
         ) : null}
         {(showPlay || showPhotoHint) ? (
           <View
@@ -2929,54 +2919,43 @@ export default function ShareCardScreen({ navigation, route }) {
             makingPreview ? (
               <View style={styles.makingRow} testID="share-making-preview">
                 <ActivityIndicator color={t.colors.primary} />
-                <Text style={[styles.photoHint, live.photoHint, styles.makingText]}>
+                <Type role="detail" tone="muted" style={[styles.hintCentre, styles.makingText]}>
                   {`Making your preview, ${Math.round(Math.max(0, Math.min(1, previewProgress)) * 100)}%`}
-                </Text>
+                </Type>
                 <Button title="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={cancelVideo} accessibilityLabel="Cancel making the preview" />
               </View>
             ) : (
               // Before the tone for this window is read, Play shows a small
               // spinner and says so; a press waits and plays by itself once
-              // the tone is here (audit item 1), so no tap is lost. Built on a
-              // TouchableOpacity in Button's secondary dress, because the
-              // waiting state must stay pressable while it reads busy, which
-              // Button's loading state does not allow.
-              <TouchableOpacity
-                onPress={playingPreview ? pausePreview : () => { playPreview().catch((e) => { logError('ShareCardScreen.play', e); }); }}
-                disabled={!playingPreview && makingVideo}
-                accessibilityRole="button"
+              // the tone is here (audit item 1), so no tap is lost. The kit
+              // Button's `waiting` state keeps it pressable while it reads busy.
+              <Button
+                variant="secondary"
+                size="lg"
+                title={playingPreview ? 'Pause' : playWaiting ? 'Getting your video ready' : 'Play with your look'}
                 accessibilityLabel={playingPreview ? 'Pause the video' : playWaiting ? 'Getting your video ready' : 'Play with your look'}
-                accessibilityState={playWaiting && !makingVideo ? { disabled: false, busy: true } : { disabled: !playingPreview && makingVideo }}
-                style={[styles.playButton, live.playButton, !playingPreview && makingVideo ? styles.lockedControl : null]}
-                activeOpacity={0.85}
+                icon={playingPreview ? 'pause' : 'play'}
+                waiting={playWaiting && !makingVideo}
+                disabled={!playingPreview && makingVideo}
+                onPress={playingPreview ? pausePreview : () => { playPreview().catch((e) => { logError('ShareCardScreen.play', e); }); }}
                 testID="share-play-control"
-              >
-                {playWaiting ? (
-                  <ActivityIndicator size="small" color={t.colors.primary} testID="share-play-waiting" />
-                ) : (
-                  <Ionicons name={playingPreview ? 'pause' : 'play'} size={18} color={t.colors.textSecondary} />
-                )}
-                <Text style={[styles.playButtonLabel, live.playButtonLabel]} maxFontSizeMultiplier={fontScaleCaps.chrome}>
-                  {playingPreview ? 'Pause' : playWaiting ? 'Getting your video ready' : 'Play with your look'}
-                </Text>
-              </TouchableOpacity>
+              />
             )
           ) : null}
           {showPhotoHint ? (
             <View style={styles.photoHintRow}>
-              <Text style={[styles.photoHint, live.photoHint]}>{clip ? 'Drag to move your video. Pinch to resize it. Press play to watch it with your look.' : 'Drag to move your photo. Pinch to resize it.'}</Text>
+              <Type role="detail" tone="muted" style={styles.hintCentre}>{clip ? 'Drag to move your video. Pinch to resize it. Press play to watch it with your look.' : 'Drag to move your photo. Pinch to resize it.'}</Type>
               {!isCentreCrop(photoCrop) ? (
-                <TouchableOpacity
+                <Press
                   onPress={() => setPhotoCrop(null)}
+                  label={clip ? 'Reset the video to the centre' : 'Reset the photo to the centre'}
                   disabled={locked}
-                  accessibilityRole="button"
-                  accessibilityLabel={clip ? 'Reset the video to the centre' : 'Reset the photo to the centre'}
                   accessibilityState={lockedA11y(undefined)}
                   style={locked ? styles.lockedControl : null}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  visual={20}
                 >
-                  <Text style={[styles.pickerAction, live.pickerAction]}>Reset</Text>
-                </TouchableOpacity>
+                  <Type role="action">Reset</Type>
+                </Press>
               ) : null}
             </View>
           ) : null}
@@ -3000,27 +2979,30 @@ export default function ShareCardScreen({ navigation, route }) {
         {makingVideo ? (
           <View style={styles.makingRow} testID="share-making-video">
             <ActivityIndicator color={t.colors.primary} />
-            <Text style={[styles.photoHint, live.photoHint, styles.makingText]}>
+            <Type role="detail" tone="muted" style={[styles.hintCentre, styles.makingText]}>
               {`Making your video, ${Math.round(Math.max(0, Math.min(1, videoProgress)) * 100)}%. Keep Volyume open.`}
-            </Text>
+            </Type>
             <Button title="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={cancelVideo} accessibilityLabel="Cancel making the video" />
           </View>
         ) : null}
         {/* While that row says it, Share and Save show disabled, not a
             spinner of their own (lead ruling 6: one indicator per place). */}
+        {/* The one filled button on the page. The two brand glyphs are off its
+            face (F-347): the spoken name still says Instagram or Facebook Story.
+            While it cannot be pressed it says why, under it (F-353). */}
         <Button
           title={liveClip ? 'Share video' : 'Share image'}
-          icon="logo-instagram"
-          trailingIcon="logo-facebook"
           onPress={handleShareToStories}
           disabled={sharingToStories || !cardReady || makingVideo || makingPreview}
+          disabledReason={shareReason}
           loading={(sharingToStories || waitingFor === 'share') && !makingVideo}
           accessibilityLabel={liveClip ? 'Share your video to Instagram or Facebook Story' : 'Share to Instagram or Facebook Story'}
           variant="emphatic"
           size="lg"
-          style={styles.secondaryAction}
         />
 
+        {/* Everything else is outlined and quiet, in one column under it. */}
+        <View style={styles.secondaryColumn}>
         {/* Save to gallery: writes the image straight to the device
             gallery. Only shown when the media-library package is in the build. */}
         {MediaLibrary ? (
@@ -3033,7 +3015,6 @@ export default function ShareCardScreen({ navigation, route }) {
           accessibilityLabel="Save to gallery"
           variant="secondary"
           size="lg"
-          style={styles.secondaryAction}
         />
         ) : null}
 
@@ -3050,11 +3031,10 @@ export default function ShareCardScreen({ navigation, route }) {
             accessibilityLabel="Set as your lock screen wallpaper"
             variant="secondary"
             size="lg"
-            style={styles.secondaryAction}
           />
         ) : null}
         {isFullScreen && !clip && Platform.OS === 'ios' ? (
-          <Text style={[styles.wallpaperHint, live.wallpaperHint]}>Save it, then set it from Photos.</Text>
+          <Type role="sub" tone="muted" style={styles.wallpaperHint}>Save it, then set it from Photos.</Type>
         ) : null}
 
         {/* Community entry point 7 (social-discovery blueprint section 1):
@@ -3075,9 +3055,9 @@ export default function ShareCardScreen({ navigation, route }) {
             accessibilityLabel="Post this to Community"
             variant="secondary"
             size="lg"
-            style={styles.secondaryAction}
           />
         ) : null}
+        </View>
       </ScrollView>
       </GestureDetector>
       </View>
@@ -3093,8 +3073,8 @@ export default function ShareCardScreen({ navigation, route }) {
         accessibilityLabel="Choose your top lifts"
         scroll
       >
-        <Text style={[styles.sheetTitle, live.sheetTitle]}>Top lifts</Text>
-        <Text style={[styles.sheetSub, live.sheetSub]}>Choose which lifts to show on your image. You can choose more than one if they fit.</Text>
+        <Type role="sheetTitle" style={styles.sheetTitle}>Top lifts</Type>
+        <Type role="sub" tone="muted" style={styles.sheetSub}>Choose which lifts to show on your image. You can choose more than one if they fit.</Type>
         {liftOptions.map((o, i) => {
           const on = liftPicks.includes(i);
           const room = on || liftHasRoom(i);
@@ -3118,7 +3098,7 @@ export default function ShareCardScreen({ navigation, route }) {
           last
         />
         <View style={styles.sheetDone}>
-          <Button title="Done" onPress={() => setLiftSheetOpen(false)} />
+          <Button title="Done" variant="secondary" onPress={() => setLiftSheetOpen(false)} />
         </View>
       </BottomSheet>
 
@@ -3129,8 +3109,8 @@ export default function ShareCardScreen({ navigation, route }) {
         accessibilityLabel="Choose which personal record to show"
         scroll
       >
-        <Text style={[styles.sheetTitle, live.sheetTitle]}>Which PR</Text>
-        <Text style={[styles.sheetSub, live.sheetSub]}>Choose the record to show on your image.</Text>
+        <Type role="sheetTitle" style={styles.sheetTitle}>Which PR</Type>
+        <Type role="sub" tone="muted" style={styles.sheetSub}>Choose the record to show on your image.</Type>
         {prs.map((pr, i) => (
           <OptionRow
             key={`${prName(pr)}-${i}`}
@@ -3151,8 +3131,8 @@ export default function ShareCardScreen({ navigation, route }) {
         accessibilityLabel="Choose a quote or caption"
         scroll
       >
-        <Text style={[styles.sheetTitle, live.sheetTitle]}>Quote or caption</Text>
-        <Text style={[styles.sheetSub, live.sheetSub]}>Optional. It sits under the title on your image.</Text>
+        <Type role="sheetTitle" style={styles.sheetTitle}>Quote or caption</Type>
+        <Type role="sub" tone="muted" style={styles.sheetSub}>Optional. It sits under the title on your image.</Type>
         <SectionLabel>Your own words</SectionLabel>
         <View style={styles.captionRow}>
           <TextField
@@ -3166,6 +3146,7 @@ export default function ShareCardScreen({ navigation, route }) {
           />
           <Button
             title="Use"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             disabled={!cleanCaption(captionDraft)}
@@ -3216,21 +3197,21 @@ function OptionRow({ title, meta, note, selected, onPress, last, disabled = fals
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
-    <TouchableOpacity
+    <Press
+      label={[title, meta, note].filter(Boolean).join(', ')}
       style={[styles.optionRow, live.optionRow, last && styles.optionRowLast, selected && [styles.optionRowActive, live.optionRowActive], disabled && styles.optionRowDisabled]}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={multi ? 'checkbox' : 'button'}
       accessibilityState={multi ? { checked: !!selected, disabled: !!disabled } : { selected: !!selected }}
-      accessibilityLabel={[title, meta, note].filter(Boolean).join(', ')}
     >
       <View style={styles.pickerText}>
-        <Text style={[styles.optionName, live.optionName]} numberOfLines={2}>{title}</Text>
-        {meta ? <Text style={[styles.optionMeta, live.optionMeta]}>{meta}</Text> : null}
-        {note ? <Text style={[styles.optionNote, live.optionNote]}>{note}</Text> : null}
+        <Type role="labelStrong" numberOfLines={2}>{title}</Type>
+        {meta ? <Type role="detail" tone="muted">{meta}</Type> : null}
+        {note ? <Type role="detail">{note}</Type> : null}
       </View>
-      {selected ? <Ionicons name="checkmark" size={20} color={t.colors.primary} /> : null}
-    </TouchableOpacity>
+      {selected ? <Icon name="check" role="row" color={t.colors.textPrimary} /> : null}
+    </Press>
   );
 }
 
@@ -3249,7 +3230,8 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
-    <TouchableOpacity accessibilityRole="button"
+    <Press
+      label={accessibilityLabel || label}
       style={[styles.segment, stacked && styles.segmentStacked, active && [styles.segmentActive, live.segmentActive], disabled && styles.lockedControl]}
       onPress={onPress}
       disabled={disabled}
@@ -3259,18 +3241,19 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
       // (accessibilityState={{ selected }}) and the Settings body-weight-unit
       // segmented control (SettingsWorkoutScreen.js).
       accessibilityState={disabled ? { selected: active, disabled: true } : { selected: active }}
-      accessibilityLabel={accessibilityLabel || label}
     >
       {icon}
-      <Text
-        style={[styles.segmentText, live.segmentText, stacked && styles.segmentTextStacked, active && [styles.segmentTextActive, live.segmentTextActive]]}
+      <Type
+        role={active ? 'labelStrong' : 'label'}
+        tone={active ? 'ink' : 'muted'}
+        style={stacked ? styles.segmentTextStacked : undefined}
         numberOfLines={stacked ? 2 : undefined}
         adjustsFontSizeToFit={stacked}
         maxFontSizeMultiplier={fontScaleCaps.chrome}
       >
         {label}
-      </Text>
-    </TouchableOpacity>
+      </Type>
+    </Press>
   );
 }
 
@@ -3279,7 +3262,7 @@ function ToggleRow({ label, value, onChange, last, disabled = false }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
     <View style={[styles.toggleRow, live.toggleRow, last && styles.toggleRowLast]}>
-      <Text style={[styles.toggleLabel, live.toggleLabel, disabled && styles.toggleLabelDisabled]}>{label}</Text>
+      <Type role="label" style={disabled && styles.toggleLabelDisabled}>{label}</Type>
       <Switch
         value={value}
         onValueChange={onChange}
@@ -3298,7 +3281,6 @@ const styles = StyleSheet.create({
   // Addendum 17: the video's start row, the video chooser's rows.
   videoStartRow: { marginTop: spacing.sm, gap: spacing.sm },
   videoStrip: { marginTop: spacing.sm, gap: spacing.xs },
-  videoStripLabel: { ...type.captionTight, color: colors.textMuted },
   // A long video name wraps to two lines and the row grows to fit, the
   // duration staying on the right (render audit 2026-10-16, lead ruling 5).
   sheetRow: {
@@ -3323,39 +3305,35 @@ const styles = StyleSheet.create({
   // type picker. Tiles are quiet cards; the active tile carries the accent
   // border the segmented control used to express with a fill.
   templateStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
-  templateTile: {
-    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
-    backgroundColor: colors.surface, padding: spacing.xs, gap: spacing.xs,
-    alignItems: 'center',
-  },
-  templateTileActive: { borderColor: colors.primary, backgroundColor: colors.primaryBg },
+  // A labelled tile: its edge and fill come from the shared selected grammar
+  // (`selectedChoice`), never a box edge of its own (F-347).
+  templateTile: { gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
+  tileLabel: { textAlign: 'center' },
+  hintCentre: { textAlign: 'center' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  secondaryColumn: { gap: spacing.md },
+  retryWrap: { alignSelf: 'center' },
+  sheetTitle: { marginBottom: spacing.xs },
+  sheetSub: { marginBottom: spacing.lg },
+  previewErrorText: { textAlign: 'center' },
   templateThumb: { width: 96, height: 96, borderRadius: radius.sm },
   templateThumbEmpty: {
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface2,
   },
-  templateLabel: { ...type.caption, color: colors.textMuted },
-  templateLabelActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  formatHint: { ...type.captionTight, color: colors.textMuted },
   // Photo look strip: the same quiet-card-plus-accent-border language as the
   // template strip above, at a smaller tile size for eight looks in a row.
   lookStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
-  lookTile: {
-    width: 72, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
-    backgroundColor: colors.surface, padding: spacing.xs, gap: spacing.xs,
-    alignItems: 'center',
-  },
-  lookTileActive: { borderColor: colors.primary, backgroundColor: colors.primaryBg },
+  lookTile: { width: 72, gap: spacing.xs, alignItems: 'center' },
   lookThumb: { width: 56, height: 56, borderRadius: radius.sm },
   lookThumbEmpty: { backgroundColor: colors.surface2 },
-  lookName: { ...type.caption, color: colors.textMuted, textAlign: 'center' },
-  lookNameActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+  lookName: { textAlign: 'center' },
   // The strength control in the screen's card, padded like its rows.
   strengthCard: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   strengthRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  strengthValue: { ...type.label, color: colors.primary },
+  // sweep-allow container-border: a segmented switch track is a control outline (the design allows it), not a container
   segmentRow: {
     flexDirection: 'row', gap: spacing.xs,
     backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.xs,
@@ -3372,8 +3350,6 @@ const styles = StyleSheet.create({
   // The Format row's five: the icon over the word, centred.
   segmentStacked: { flexDirection: 'column', gap: spacing.xxs, paddingHorizontal: spacing.xxs },
   segmentActive: { backgroundColor: colors.surface3 },
-  segmentText: { fontSize: fontSize.sm, color: colors.textMuted, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  segmentTextActive: { color: colors.textPrimary },
   segmentTextStacked: { textAlign: 'center' },
   // The preview's player (founder follow-up 2026-10-16). Its Play/Pause is
   // a secondary button under the preview, the first thing in the page
@@ -3381,15 +3357,8 @@ const styles = StyleSheet.create({
   // the base surface, the same border, a softer semibold label.
   previewVideoFrame: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
   previewControls: { gap: spacing.md },
-  playButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    minHeight: touchTarget.minimum, paddingVertical: spacing.md, paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
-  },
-  playButtonLabel: { fontFamily: fontFamily.semibold, fontSize: fontSize.md, color: colors.textSecondary, textAlign: 'center', flexShrink: 1 },
   // Retry, centred in the error box (Button's fullWidth={false} sets its
   // own alignSelf to the start).
-  retryButton: { alignSelf: 'center' },
   // A control that cannot be used while the share's video is being made
   // (audit item 2): the house disabled treatment, Button's one opacity.
   lockedControl: { opacity: 0.5 },
@@ -3406,15 +3375,13 @@ const styles = StyleSheet.create({
   previewPlaceholder: {
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
   },
   // EP-17/UI-05: the compact error card shown in place of an endlessly
   // spinning preview when the card can't be rendered.
   previewErrorBox: { gap: spacing.sm, padding: spacing.md },
-  previewErrorText: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
+  // The one grey panel, borderless (F-347); its rows are divided by the hairline.
   togglesCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
+    backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
   },
   toggleRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -3427,8 +3394,6 @@ const styles = StyleSheet.create({
   captionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   captionField: { flex: 1 },
   sheetGroupLabel: { marginTop: spacing.md },
-  toggleLabel: { fontSize: fontSize.sm, color: colors.textPrimary },
-  privacyNote: { ...type.captionTight, color: colors.textMuted },
   // The top-lift and which-PR rows: one row in a card that opens its list
   // (the "Which PR" pill strip is retired, founder order 2026-09-26).
   pickerRow: {
@@ -3436,16 +3401,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
   pickerText: { flex: 1, gap: spacing.xxs },
-  pickerValue: { ...type.bodyStrong, color: colors.textPrimary },
-  pickerSub: { ...type.caption, color: colors.textSecondary },
-  pickerAction: { ...type.label, color: colors.primary },
   photoHintRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
   },
   cameraChoice: { gap: spacing.sm, marginTop: spacing.sm },
-  photoHint: { ...type.captionTight, color: colors.textMuted, textAlign: 'center' },
-  sheetTitle: { ...type.h3, color: colors.textPrimary, marginBottom: spacing.xs },
-  sheetSub: { fontSize: fontSize.sm, color: colors.textMuted, marginBottom: spacing.lg },
   optionRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
@@ -3458,12 +3417,9 @@ const styles = StyleSheet.create({
     marginHorizontal: -spacing.xl,
     paddingHorizontal: spacing.xl,
   },
-  optionName: { ...type.bodyStrong, color: colors.textPrimary },
-  optionMeta: { ...type.caption, color: colors.textMuted },
-  optionNote: { ...type.caption, color: colors.primary },
-  secondaryAction: { marginTop: spacing.md },
   // The iOS line under Full screen, where the wallpaper action would sit.
-  wallpaperHint: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.md },
+  wallpaperHint: { textAlign: 'center', marginTop: spacing.md },
+  // The iOS line under Full screen, where the wallpaper action would sit.
 });
 
 // CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
@@ -3478,49 +3434,19 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     sheetRow: { borderBottomColor: t.colors.borderSubtle },
-    videoStripLabel: { ...t.type.captionTight, color: t.colors.textMuted },
     previewVideoFrame: { backgroundColor: t.colors.surface },
-    playButton: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    playButtonLabel: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
     previewBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },
     thumbBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },
     sheetRowText: { ...t.type.body, color: t.colors.textPrimary },
     sheetRowMeta: { ...t.type.num('label'), color: t.colors.textMuted },
     content: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    templateTile: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    templateTileActive: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
     templateThumbEmpty: { backgroundColor: t.colors.surface2 },
-    templateLabel: { ...t.type.caption, color: t.colors.textMuted },
-    templateLabelActive: { color: t.colors.primary },
-    formatHint: { ...t.type.captionTight, color: t.colors.textMuted },
-    lookTile: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    lookTileActive: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
     lookThumbEmpty: { backgroundColor: t.colors.surface2 },
-    lookName: { ...t.type.caption, color: t.colors.textMuted },
-    lookNameActive: { color: t.colors.primary },
-    strengthValue: { ...t.type.label, color: t.colors.primary },
     segmentRow: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     segmentActive: { backgroundColor: t.colors.surface3 },
-    segmentText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    segmentTextActive: { color: t.colors.textPrimary },
-    previewPlaceholder: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    previewErrorText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    togglesCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     toggleRow: { borderBottomColor: t.colors.borderSubtle },
-    toggleLabel: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    privacyNote: { ...t.type.captionTight, color: t.colors.textMuted },
-    pickerValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    pickerSub: { ...t.type.caption, color: t.colors.textSecondary },
-    pickerAction: { ...t.type.label, color: t.colors.primary },
-    photoHint: { ...t.type.captionTight, color: t.colors.textMuted },
-    sheetTitle: { ...t.type.h3, color: t.colors.textPrimary },
-    sheetSub: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
     optionRow: { borderBottomColor: t.colors.borderSubtle },
     optionRowActive: { backgroundColor: t.colors.primaryBg },
-    optionName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    optionMeta: { ...t.type.caption, color: t.colors.textMuted },
-    optionNote: { ...t.type.caption, color: t.colors.primary },
-    wallpaperHint: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

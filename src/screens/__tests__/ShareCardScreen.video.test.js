@@ -556,7 +556,8 @@ describe('playing the video in the preview (founder follow-up 2026-10-16)', () =
     const { tree } = await mount({ ...SESSION, clipId: 'c2' });
     await press(buttonTitled(tree, 'Share video')[0]);
     const play = hostsByLabel(tree, 'Play with your look')[0];
-    expect(play.props.accessibilityState).toEqual({ disabled: true });
+    // LOC-871: Play is the kit Button now, which always reports its busy flag (false here).
+    expect(play.props.accessibilityState).toEqual({ disabled: true, busy: false });
     await press(play);
     expect(mockEngine.exportShareVideo).toHaveBeenCalledTimes(1);
     await TestRenderer.act(async () => { finish({ uri: 'file:///cache/volyume-share.mp4' }); });

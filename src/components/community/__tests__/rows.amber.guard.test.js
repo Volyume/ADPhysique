@@ -126,7 +126,7 @@ const AMBER_COUNTS = [
   ['PeopleFiltersSheet.js', 2], // a Switch's track (at half alpha) and thumb colours
   ['PlacePicker.js', 0],
   ['PostCard.js', 0],
-  ['PostRow.js', 4], // the ring dot fill, the PR mark's fill and ink, the given-Respect heart
+  ['PostRow.js', 3], // the ring dot fill, the PR mark's fill, the given-Respect heart (LOC-871: the PR label is ink, amber is never a text colour)
   ['PrivacyReceipt.js', 0], // D221 V7 (lane 2B): the shield glyph is textPrimary, not a permanent amber glyph
   ['ProfileCard.js', 0],
   ['ProfileMenuSheet.js', 0],

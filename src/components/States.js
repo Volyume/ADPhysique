@@ -51,11 +51,18 @@ export function OfflineNotice({ children }) {
  * "Check-in due", "Your plan can be updated": a plain row with an optional action.
  * @param {{ children: string, actionLabel?: string, onAction?: () => void }} props
  */
+/** The spoken name: the sentence, then the action. A sentence that already ends in a stop, question or exclamation mark is not given a second one (a screen reader read "...unless you change it.. Change who sees this"). */
+export function attentionLabel(children, actionLabel) {
+  const sentence = String(children).trim();
+  if (!actionLabel) return sentence;
+  return `${sentence}${/[.!?]$/.test(sentence) ? '' : '.'} ${actionLabel}`;
+}
+
 export function AttentionLine({ children, actionLabel, onAction }) {
   const t = useTheme();
   return (
     <Press
-      label={actionLabel ? `${children}. ${actionLabel}` : String(children)}
+      label={attentionLabel(children, actionLabel)}
       onPress={onAction}
       disabled={!onAction}
       testID="attention-line"

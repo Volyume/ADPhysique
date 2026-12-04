@@ -25,18 +25,18 @@
 
 import { useCallback, useState } from 'react';
 import { StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 // E8 (founder decision 2026-07-02): every list renders through FlashList.
 import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect } from '@react-navigation/native';
-import BackHeader from '../components/BackHeader';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState from '../components/EmptyState';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
 import ConversationRow from '../components/community/ConversationRow';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { colors, spacing } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import { listConversations, markRead } from '../lib/community';
 import { restrictionLine } from '../lib/community/restriction';
 
@@ -57,6 +57,7 @@ export function conversationsErrorLine(code) {
 
 export default function CommunityConversationsScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const { refresh: refreshMe } = useCommunityMe();
 
   const [rows, setRows] = useState([]);
@@ -114,7 +115,7 @@ export default function CommunityConversationsScreen({ navigation }) {
   }, [navigation, refreshMe]);
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -141,22 +142,21 @@ export default function CommunityConversationsScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Messages" />
+    <CommunityListScreen title="Messages">
       <FlashList
         data={rows}
         keyExtractor={(item) => String(item.id)}
         estimatedItemSize={ROW_HEIGHT}
         renderItem={({ item }) => (
           <Band>
-            <ConversationRow inBand conversation={item} onPress={() => open(item)} />
+            <ConversationRow conversation={item} onPress={() => open(item)} />
           </Band>
         )}
         ListEmptyComponent={empty}
         ListFooterComponent={paging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.footer} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -171,14 +171,10 @@ export default function CommunityConversationsScreen({ navigation }) {
           />
         )}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
   footer: { paddingVertical: spacing.lg },
 });

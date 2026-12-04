@@ -688,8 +688,10 @@ describe('You', () => {
   // Text labelled with the bare name inside the row button (PersonRow.js), so header-role
   // nodes are left out: the count pinned here is rows (buttons), not the words inside them.
   const labelsOf = (view) => view.all
+    // LOC-871: a row that draws a trailing mark (the My profile chevron) is a labelled group a screen
+    // reader lands on, inside a pressable that is itself `accessible={false}`; count what is reached once.
     .flatMap((tr) => tr.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string'
-      && n.props.accessibilityRole !== 'header'))
+      && n.props.accessibilityRole !== 'header' && n.props.accessible !== false))
     .map((n) => n.props.accessibilityLabel);
 
   // RE-POINTED (D231, app layout rework batch 5): the You row and the "My
@@ -855,7 +857,8 @@ describe('account notices', () => {
     asMember({ rules_version: 3, accepted_rules_version: 2 });
     const view = await render();
     expect(view.text).toContain('The Community rules have changed.');
-    await press(view, 'Read and accept the updated Community rules');
+    // LOC-871 (F-341): the notice is one AttentionLine; its spoken name is its words then its action.
+    await press(view, 'The Community rules have changed. Your training at your gym stops updating until you read and accept them. Read the rules');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityRules', { mustAccept: true });
   });
 
@@ -969,11 +972,12 @@ describe('source guards', () => {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
-  test('no Eyebrow, Card or SectionLabel import remains in the Hub', () => {
+  test('no Eyebrow or SectionLabel import remains in the Hub, and Card is only the borderless grey panel', () => {
     expect(source).not.toMatch(/import\s+Eyebrow\b/);
-    expect(source).not.toMatch(/import\s+Card\b/);
     expect(source).not.toMatch(/import\s+SectionLabel\b/);
-    expect(source).not.toMatch(/<Card\b/);
+    // LOC-871: the approved layout draws the hero and the compose well as the ONE borderless grey panel
+    // (`Card`); the old ban was on boxed, toned and bordered cards, which stays banned.
+    expect(source).not.toMatch(/<Card\b[^>]*\b(tone|elevated|surface|borderless)\b/);
     expect(source).not.toMatch(/<Eyebrow\b/);
     expect(source).not.toMatch(/ActivityItemRow/);
   });
@@ -981,6 +985,6 @@ describe('source guards', () => {
   test('the Hub declares no band of its own: Band and BandGap come from the shared component (founder verdict 2026-10-08)', () => {
     expect(source).not.toMatch(/const BAND\s*=/);
     expect(source).not.toMatch(/function Band\b/);
-    expect(source).toMatch(/import Band, \{ BandGap \} from '\.\.\/components\/community\/Band'/);
+    expect(source).toMatch(/import Band, \{ BandGap(, BandLine)? \} from '\.\.\/components\/community\/Band'/);
   });
 });

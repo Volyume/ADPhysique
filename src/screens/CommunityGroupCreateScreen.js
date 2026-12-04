@@ -20,16 +20,15 @@
 
 import { useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import BackHeader from '../components/BackHeader';
+import Type from '../components/Type';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Band, { BandGap, BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import Chip from '../components/Chip';
 import { useToast } from '../components/Toast';
-import useTheme from '../hooks/useTheme';
 import { spacing } from '../styles/theme';
 import {
   createGroup, updateGroup, GROUP_NAME_MAX, GROUP_BLURB_MAX, GROUP_ACCESS, GROUP_ACCESS_ORDER,
@@ -48,7 +47,7 @@ const REFUSALS = {
 };
 
 export default function CommunityGroupCreateScreen({ navigation, route }) {
-  const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const editing = route?.params?.mode === 'edit';
   const editGroup = editing ? route?.params?.group ?? null : null;
@@ -84,23 +83,12 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={editing ? 'Edit group' : 'New group'} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <CommunityListScreen title={editing ? 'Edit group' : 'New group'}>
+      <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         {/* Founder order 2026-09-22 item 8 (audit A-13): what a group is
-            FOR, in CREATE mode only -- an editor already knows. One
-            register with the Hub's own empty-groups line
-            (CommunityHubScreen.js). */}
-        {!editing ? (
-          <>
-            <Band>
-              <BandBody style={styles.purposeBody}>
-                <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{GROUP_PURPOSE_LINE}</Text>
-              </BandBody>
-            </Band>
-            <BandGap />
-          </>
-        ) : null}
+            FOR, in CREATE mode only -- an editor already knows. Plain muted
+            copy under the title (F-436), as the approved frame draws it. */}
+        {!editing ? <Type role="sub" tone="muted">{GROUP_PURPOSE_LINE}</Type> : null}
 
         <Band>
           <SectionHeader title="The group" />
@@ -113,9 +101,10 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
               well
               accessibilityLabel="Group name"
             />
-            <Text style={[t.type.caption, styles.counter, { color: t.colors.textMuted }]}>
-              {`${name.length}/${GROUP_NAME_MAX}`}
-            </Text>
+            {/* One counter format across the app: "N of MAX" (Compose's). */}
+            <Type role="detail" tone="muted" style={styles.counter}>
+              {`${name.length} of ${GROUP_NAME_MAX}`}
+            </Type>
 
             <TextField
               label="About this group (optional)"
@@ -126,12 +115,11 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
               well
               accessibilityLabel="About this group"
             />
-            <Text style={[t.type.caption, styles.counter, { color: t.colors.textMuted }]}>
-              {`${blurb.length}/${GROUP_BLURB_MAX}`}
-            </Text>
+            <Type role="detail" tone="muted" style={styles.counter}>
+              {`${blurb.length} of ${GROUP_BLURB_MAX}`}
+            </Type>
           </BandBody>
         </Band>
-        <BandGap />
 
         <Band>
           <SectionHeader title="Who can join" />
@@ -147,37 +135,30 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
                 />
               ))}
             </View>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
+            <Type role="sub" tone="muted">
               {access === 'open'
                 ? 'Anyone can join straight away.'
                 : 'People request to join and an admin approves them.'}
-            </Text>
+            </Type>
           </BandBody>
         </Band>
-        <BandGap />
 
-        <Band>
-          <BandBody style={styles.submitBody}>
-            <Button
-              variant="primary"
-              title={editing ? 'Save' : 'Create'}
-              disabled={!canSubmit}
-              loading={busy}
-              onPress={send}
-              accessibilityLabel={editing ? 'Save group' : 'Create group'}
-            />
-          </BandBody>
-        </Band>
+        <BandGap />
+        <Button
+          variant="primary"
+          title={editing ? 'Save' : 'Create'}
+          disabled={!canSubmit}
+          disabledReason="Add a group name to continue"
+          loading={busy}
+          onPress={send}
+          accessibilityLabel={editing ? 'Save group' : 'Create group'}
+        />
       </ScrollView>
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  purposeBody: { paddingTop: spacing.md },
-  submitBody: { paddingTop: spacing.md },
   counter: { textAlign: 'right' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
 });

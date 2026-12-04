@@ -342,7 +342,7 @@ describe('1: Play, Share and Save wait for the tone, and nothing finished is thr
     const waiting = playControl(tree);
     expect(waiting.props.accessibilityLabel).toBe('Getting your video ready');
     expect(waiting.props.accessibilityState).toEqual({ disabled: false, busy: true });
-    expect(byTestID(tree, 'share-play-waiting')).toHaveLength(1);
+    expect(byTestID(tree, 'share-play-control-waiting')).toHaveLength(1);
     // Pressed straight away, before the reading: it waits.
     await press(waiting);
     expect(mockEngine.exportShareVideo).not.toHaveBeenCalled();
@@ -360,7 +360,7 @@ describe('1: Play, Share and Save wait for the tone, and nothing finished is thr
     const { tree } = await mount({ ...SESSION, clipId: 'c2' });
     await settleTone();
     expect(playControl(tree).props.accessibilityLabel).toBe('Play with your look');
-    expect(byTestID(tree, 'share-play-waiting')).toHaveLength(0);
+    expect(byTestID(tree, 'share-play-control-waiting')).toHaveLength(0);
   });
 
   test('Save before the tone waits and saves by itself, made with the read tone', async () => {

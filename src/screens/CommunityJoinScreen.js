@@ -44,13 +44,12 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import {
-  View, StyleSheet, ScrollView, Pressable,
-} from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import BackHeader from '../components/BackHeader';
+import { View, StyleSheet, ScrollView } from 'react-native';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Chip from '../components/Chip';
@@ -65,7 +64,7 @@ import GymDetailSheet from '../components/community/GymDetailSheet';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { spacing, iconSize } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { AVATAR_PRESETS } from '../lib/profileAvatarPresets';
 import { setGyms, venueLine } from '../lib/gyms';
@@ -149,6 +148,7 @@ export function joinAgeState({ me, meLoading, meError, settle, expired }) {
 
 export default function CommunityJoinScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   // F12 fix: `loading` (renamed `meLoading`) gates the "Under 18" copy
   // below -- `emptyMe()` now defaults `is_minor` to true (unknown means
@@ -448,6 +448,17 @@ export default function CommunityJoinScreen({ navigation, route }) {
     // being read.
     && !ageLoading;
 
+  // What the main button is waiting for, in the form's order (F-345, F-353): the
+  // first missing thing, said under it while it is disabled. Same conditions as
+  // `canCreate` above; nothing here changes when Create is available.
+  const createReason = handleState === 'idle' ? 'Choose a username to continue'
+    : handleState === 'invalid' ? 'Use 3 to 20 letters, numbers or underscores for your username to continue'
+      : handleState === 'checking' ? 'Checking your username'
+        : handleState === 'taken' ? 'That username is taken. Choose another to continue'
+          : displayName.trim().length === 0 ? 'Add your name to continue'
+            : ageLoading ? 'Your details are still loading'
+              : undefined;
+
   const create = useCallback(async () => {
     if (!canCreate) return;
     setBusy(true);
@@ -521,9 +532,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
   ]);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Join Community" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <CommunityListScreen title="Join Community">
+      <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         <PrivacyReceipt inBand />
         <BandGap />
 
@@ -540,7 +550,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
               well
               accessibilityLabel="Username"
             />
-            <Text style={[t.type.caption, { color: handleTone }]}>{handleLine}</Text>
+            <Type role="detail" style={{ color: handleTone }}>{handleLine}</Type>
             <TextField
               label="Name"
               value={displayName}
@@ -558,13 +568,13 @@ export default function CommunityJoinScreen({ navigation, route }) {
           <BandBody>
             <View style={styles.presets}>
               {AVATAR_PRESETS.map((p) => (
-                <Pressable
+                <Press
                   key={p.key}
+                  label={p.label}
                   onPress={() => setPreset(p.key)}
                   style={styles.preset}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: preset === p.key }}
-                  accessibilityLabel={p.label}
                 >
                   <ProfileAvatarMark
                     presetKey={p.key}
@@ -572,7 +582,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
                     size={AVATAR_PICK}
                     selected={preset === p.key}
                   />
-                </Pressable>
+                </Press>
               ))}
             </View>
           </BandBody>
@@ -581,15 +591,22 @@ export default function CommunityJoinScreen({ navigation, route }) {
 
         {gymStep === 'picking' ? (
           <Band>
-            <BandBody style={styles.pickBody}>
+            {/* One section heading like the rest (F-345): the finder no longer
+                draws a sentence title of its own. */}
+            <SectionHeader title="Where do you train?" />
+            <BandBody>
+              <Type role="sub" tone="muted">
+                Choose your main gym so you can find people who train there and see people who
+                train like you.
+              </Type>
               <GymPicker
                 navigation={navigation}
-                header
                 onSelect={(venue) => requestGymConfirm(
                   venue,
                   (v) => { setPrimaryGym(v); setGymStep('picked'); },
                 )}
               />
+              {/* A text action on the page, not a button in a card (F-345). */}
               <Button
                 variant="tertiary"
                 size="sm"
@@ -604,9 +621,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
           <Band>
             <SectionHeader title="Where do you train?" />
             <BandBody>
-              <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+              <Type role="sub" tone="muted">
                 Not chosen yet. You can add this any time from Edit profile.
-              </Text>
+              </Type>
               <Button
                 variant="tertiary"
                 size="sm"
@@ -625,6 +642,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
             <Band>
               <SectionHeader title="Your main gym" />
               <EntryRow
+                first
                 icon="business-outline"
                 title={venueLine(primaryGym).primary}
                 subtitle={[primaryGym.town, primaryGym.outward].filter(Boolean).join(' · ') || undefined}
@@ -641,9 +659,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
                 )}
               />
               <BandBody style={styles.noteBody}>
-                <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+                <Type role="sub" tone="muted">
                   Only the gym you choose. Never your location. Can be added later from Edit profile.
-                </Text>
+                </Type>
               </BandBody>
             </Band>
             <BandGap />
@@ -651,24 +669,24 @@ export default function CommunityJoinScreen({ navigation, route }) {
             <Band>
               <SectionHeader title="Other gyms" />
               <BandBody style={styles.noteBody}>
-                <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+                <Type role="sub" tone="muted">
                   {`Up to ${MAX_OTHER_GYMS} more gyms you train at.`}
-                </Text>
+                </Type>
               </BandBody>
-              {otherGyms.map((venue) => (
+              {otherGyms.map((venue, i) => (
                 <EntryRow
                   key={venue.id}
+                  first={i === 0}
                   icon="business-outline"
                   title={venueLine(venue).primary}
                   trailing={(
-                    <Pressable
+                    <Press
+                      label={`Remove ${venueLine(venue).primary}`}
                       onPress={() => setOtherGyms((prev) => prev.filter((g) => g.id !== venue.id))}
                       style={styles.removeGym}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${venueLine(venue).primary}`}
                     >
-                      <Ionicons name="close" size={iconSize.sm} color={t.colors.textMuted} />
-                    </Pressable>
+                      <Icon name="close" role="inline" color={t.colors.textMuted} />
+                    </Press>
                   )}
                 />
               ))}
@@ -702,9 +720,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
         <Band>
           <SectionHeader title="What do you train for?" />
           <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+            <Type role="sub" tone="muted">
               Optional. Helps people like you find you.
-            </Text>
+            </Type>
             <View style={styles.chipRow} accessibilityLabel="What do you train for?">
               {COMMUNITY_DISCIPLINE_KEYS.map((key) => (
                 <Chip
@@ -726,7 +744,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
             {ageLoading ? (
               /* D228 addendum Q3-A: not the under-18 layout, not the adult
                  one: the choice appears when the age is known. */
-              <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>{AGE_LOADING_LINE}</Text>
+              <Type role="sub" tone="muted">{AGE_LOADING_LINE}</Type>
             ) : (
               <>
                 {/* An under-18 profile is followers-only, server-side. A control
@@ -748,25 +766,25 @@ export default function CommunityJoinScreen({ navigation, route }) {
                     />
                   </View>
                 )}
-                <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+                <Type role="sub" tone="muted">
                   {visibility === 'public' && !isMinor
                     ? 'Anyone signed in can follow you and see what you post.'
                     : 'You approve every follower before they see what you post.'}
-                </Text>
+                </Type>
                 {ageUnknown ? (
                   /* D228 addendum Q3-A: the age could not be read, which is
                      not the same as being under 18, so it is not said as
                      that. One line, above the sharing rows below. */
-                  <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{AGE_UNKNOWN_LINE}</Text>
+                  <Type role="sub">{AGE_UNKNOWN_LINE}</Type>
                 ) : (
                   <>
                     {/* F12 fix: never shown until `me` has genuinely loaded --
                         `isMinor` alone defaults true (unknown means minor) and
                         would otherwise flash this at an adult on first render. */}
                     {!meLoading && isMinor ? (
-                      <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
+                      <Type role="sub">
                         Under 18: your profile is followers-only and does not appear in search.
-                      </Text>
+                      </Type>
                     ) : null}
                   </>
                 )}
@@ -779,19 +797,19 @@ export default function CommunityJoinScreen({ navigation, route }) {
         <Band>
           <SectionHeader title="Your training profile" />
           <BandBody>
-            <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
+            <Type role="sub">
               Worked out on your phone from your last twelve weeks of finished sessions. Only the ones you switch on are shared, and never anything more detailed than a band.
-            </Text>
+            </Type>
             {ageLoading ? (
-              <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>{AGE_LOADING_LINE}</Text>
+              <Type role="sub" tone="muted">{AGE_LOADING_LINE}</Type>
             ) : (
               <View style={styles.preview}>
-                <Text style={[t.type.caption, { color: t.colors.textMuted }]}>
+                <Type role="detail" tone="muted">
                   What other people would see
-                </Text>
-                <Text style={[t.type.body, { color: t.colors.textPrimary }]}>
+                </Type>
+                <Type role="body">
                   {tpPreview || NOTHING_SHARED_LINE}
-                </Text>
+                </Type>
               </View>
             )}
           </BandBody>
@@ -820,9 +838,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
                   {isShareSessions && effectiveShare.share_sessions ? (
                     isMinor ? (
                       <BandBody style={styles.noteBody}>
-                        <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+                        <Type role="sub" tone="muted">
                           Shared with people who follow you.
-                        </Text>
+                        </Type>
                       </BandBody>
                     ) : (
                       <BandBody style={styles.noteBody}>
@@ -842,9 +860,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
                             a doomed, silent choice -- say so rather than
                             letting it look like a working option. */}
                         {hasGroups ? null : (
-                          <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
+                          <Type role="sub" tone="muted">
                             You are not in any groups yet.
-                          </Text>
+                          </Type>
                         )}
                       </BandBody>
                     )
@@ -859,14 +877,12 @@ export default function CommunityJoinScreen({ navigation, route }) {
           <SectionHeader title="Four rules" />
           <BandBody>
             {COMMUNITY_RULES_SUMMARY.map((line) => (
-              <Text key={line} style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
+              <Type key={line} role="body">
                 {line}
-              </Text>
+              </Type>
             ))}
             <Button
               variant="secondary"
-              size="sm"
-              fullWidth={false}
               title="Community rules and contact"
               onPress={() => navigation.navigate('CommunityRules')}
               accessibilityLabel="Read the Community rules and contact"
@@ -875,18 +891,17 @@ export default function CommunityJoinScreen({ navigation, route }) {
         </Band>
         <BandGap />
 
-        <Band>
-          <BandBody style={styles.createBody}>
-            <Button
-              variant="emphatic"
-              title="Create profile"
-              disabled={!canCreate}
-              loading={busy}
-              onPress={create}
-              accessibilityLabel="Create my Community profile"
-            />
-          </BandBody>
-        </Band>
+        {/* The screen's one main button. While it cannot be pressed it says
+            what it is waiting for, in the form's order (F-345, F-353). */}
+        <Button
+          variant="primary"
+          title="Create profile"
+          disabled={!canCreate}
+          disabledReason={createReason}
+          loading={busy}
+          onPress={create}
+          accessibilityLabel="Create my Community profile"
+        />
       </ScrollView>
 
       <GymDetailSheet
@@ -895,7 +910,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
         onClose={() => setPendingGym(null)}
         onConfirm={(venue) => { pendingGym?.commit?.(venue); setPendingGym(null); }}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
@@ -904,14 +919,10 @@ export default function CommunityJoinScreen({ navigation, route }) {
 const AVATAR_PICK = 56;
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  pickBody: { paddingTop: spacing.md },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
-  createBody: { paddingTop: spacing.md },
   preview: { gap: spacing.xxs },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 });

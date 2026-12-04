@@ -134,7 +134,9 @@ describe('the honest lines come from the shared helpers', () => {
   test('the cohort page counts through cohortCountLine and gates the action on isOwnCohort', () => {
     expect(DIM).toContain('cohortCountLine({');
     expect(DIM).toMatch(/isOwnCohort\(\{\s*kind, key, me, venueId, ownGymByLabel: isOwnGym, label: route\?\.params\?\.label \?\? paramLabel,\s*\}\)/);
-    expect(DIM).toContain('countLine={ownCohort ? cohortCountLine({ own: true, others: summary.count }) : null}');
+    // LOC-871: the count line is one variable the summary and its visibility check share.
+    expect(DIM).toContain('ownCohort && summary ? cohortCountLine({ own: true, others: summary.count }) : null');
+    expect(DIM).toContain('countLine={summaryCountLine}');
     expect(DIM).toContain('{rosterThin && ownCohort ? (');
     expect(DIM).toContain('No one else here is sharing yet.');
     expect(DIM).not.toMatch(/\$\{memberCount\} \$\{memberCount === 1 \? 'member' : 'members'\}/);

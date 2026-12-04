@@ -37,14 +37,14 @@ import { designRole } from '../styles/designRole';
 // screen's one charcoal button) and, when given, the outlined secondary. `size` is the old look's
 // "md"; the redesign takes the Button default.
 function EmptyActions({
-  containerStyle, size, actionLabel, onAction, actionAccessibilityLabel, busy,
+  containerStyle, size, stretch, actionLabel, onAction, actionAccessibilityLabel, busy,
   secondaryLabel, onSecondary, secondaryAccessibilityLabel,
 }) {
   if (!actionLabel && !secondaryLabel) return null;
   return (
     <View style={containerStyle}>
       {actionLabel && onAction && (
-        <Button title={actionLabel} onPress={onAction} size={size} fullWidth={false} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
+        <Button title={actionLabel} onPress={onAction} size={size} fullWidth={!!stretch} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
       )}
       {secondaryLabel && onSecondary && (
         <Button title={secondaryLabel} onPress={onSecondary} variant="secondary" size={size} fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
@@ -67,6 +67,9 @@ export default function EmptyState({
   onDismiss,
   compact = false,
   busy = false,
+  // The approved empty block's one main action spans the page (Dimension and Board frames); the default stays
+  // the compact left-aligned button every other empty state draws.
+  stretch = false,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -91,7 +94,8 @@ export default function EmptyState({
         {!!title && <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text>}
         {!!text && <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, styles.designText]}>{text}</Text>}
         <EmptyActions
-          containerStyle={styles.designActions}
+          containerStyle={[styles.designActions, stretch && styles.designActionsStretch]}
+          stretch={stretch}
           actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
           secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
         />
@@ -198,6 +202,7 @@ const styles = StyleSheet.create({
   // A column, not a wrapping row: at the largest text size a long label ("Share my consistency") held its
   // one-line width and ran past the page edge (clip check, LOC-871); a column lets it wrap inside the page.
   designActions: { alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.lg },
+  designActionsStretch: { alignSelf: 'stretch', alignItems: 'stretch' },
   designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 

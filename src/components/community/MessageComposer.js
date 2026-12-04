@@ -20,13 +20,14 @@
  *   maxLength    the ceiling; defaults to the DM ceiling, a group chat passes 500
  */
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
+import Type from '../Type';
 import Button from '../Button';
 import ComposerInput from './ComposerInput';
 import useTheme from '../../hooks/useTheme';
-import { spacing, type } from '../../styles/theme';
+import { PageSideContext } from '../Page';
+import { spacing } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { MESSAGE_MAX } from '../../lib/community';
 
@@ -37,6 +38,8 @@ export default function MessageComposer({
   placeholder = 'Write a message', onSend, disabled = false, maxLength = MESSAGE_MAX,
 }) {
   const t = useTheme();
+  // Inside the kit page the composer takes the page side; outside it keeps its own gutter.
+  const pageSide = useContext(PageSideContext);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const trimmed = body.trim();
@@ -56,7 +59,7 @@ export default function MessageComposer({
 
   return (
     <View style={[styles.composer, {
-      borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.surface,
+      borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide ?? spacing.lg,
     }]}
     >
       <View style={styles.field}>
@@ -71,12 +74,14 @@ export default function MessageComposer({
           accessibilityLabel="Message"
         />
         {showCount ? (
-          <Text style={[styles.count, { color: t.colors.textMuted }]}>
+          <Type role="detail" tone="muted" style={styles.count}>
             {`${body.length} of ${maxLength}`}
-          </Text>
+          </Type>
         ) : null}
       </View>
+      {/* sweep-allow disabled-no-reason: Send is dimmed while the field above it is empty, which is the reason, in view */}
       <Button
+        variant="secondary"
         title="Send"
         size="sm"
         fullWidth={false}
@@ -94,10 +99,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   field: { flex: 1, gap: spacing.xxs },
-  count: { ...type.caption, textAlign: 'right' },
+  count: { textAlign: 'right' },
 });

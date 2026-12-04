@@ -181,9 +181,10 @@ describe('the receipt shows once, with the real audience', () => {
     const view = await render();
     expect(view.text).toContain(TITLE);
     expect(view.text).toContain('Your sessions are shared with everyone on Community unless you change it.');
-    const change = findByLabel(view, 'Change who sees your sessions');
+    // LOC-871 (F-341): the notice is one AttentionLine, whose spoken name is its words then its action.
+    const change = findByLabel(view, `${TITLE}. Your sessions are shared with everyone on Community unless you change it. ${CHANGE}`);
     expect(change).toBeTruthy();
-    expect(flattenText(change.children)).toBe(CHANGE);
+    expect(flattenText(change.children)).toContain(CHANGE);
     expect(flattenText(findByLabel(view, 'Dismiss this notice about your sessions').children)).toBe('Dismiss');
   });
 
@@ -201,7 +202,7 @@ describe('the receipt shows once, with the real audience', () => {
 
   test('the change link opens the Privacy screen and settles the receipt for good', async () => {
     const view = await render();
-    await press(view, 'Change who sees your sessions');
+    await press(view, `${TITLE}. Your sessions are shared with everyone on Community unless you change it. ${CHANGE}`);
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityPrivacy');
     expect(await AsyncStorage.getItem(KEY)).toBe('1');
     expect(view.text).not.toContain(TITLE);

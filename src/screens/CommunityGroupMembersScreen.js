@@ -13,14 +13,13 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-  StyleSheet, ActivityIndicator, RefreshControl, Pressable,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import BackHeader from '../components/BackHeader';
 import EmptyState from '../components/EmptyState';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
+import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import PersonRow from '../components/community/PersonRow';
@@ -29,7 +28,7 @@ import Button from '../components/Button';
 import MenuSheet from '../components/community/MenuSheet';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
-import { colors, spacing, iconSize } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import {
   listGroupMembers, approveGroupRequest, removeGroupMember, promoteGroupMember,
@@ -70,25 +69,21 @@ function MemberRow({ t, row, myRole, onOpenMenu, onApprove, busy }) {
     );
   } else if (myRole === 'admin') {
     trailing = (
-      <Pressable
+      <Press
         onPress={() => onOpenMenu(row)}
         style={styles.action}
-        accessibilityRole="button"
-        accessibilityLabel={`More actions for ${name}`}
+        label={`More actions for ${name}`}
       >
-        <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={t.colors.textPrimary} />
-      </Pressable>
+        <Icon name="more" role="control" color={t.colors.textPrimary} />
+      </Press>
     );
   }
-  return (
-    <Band>
-      <PersonRow inBand person={{ ...card, caption }} trailing={trailing} />
-    </Band>
-  );
+  return <PersonRow person={{ ...card, caption }} trailing={trailing} />;
 }
 
 export default function CommunityGroupMembersScreen({ route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const groupId = route?.params?.id ?? null;
   const groupName = route?.params?.name ?? 'Group';
@@ -186,7 +181,7 @@ export default function CommunityGroupMembersScreen({ route }) {
   ] : [];
 
   const empty = loading ? (
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -208,8 +203,7 @@ export default function CommunityGroupMembersScreen({ route }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title={`${groupName} members`} />
+    <CommunityListScreen title={groupName}>
       <FlashList
         data={rows}
         keyExtractor={(item) => item.card.user_id}
@@ -228,7 +222,7 @@ export default function CommunityGroupMembersScreen({ route }) {
         ListFooterComponent={paging ? (
           <ActivityIndicator color={t.colors.primary} style={styles.footer} />
         ) : null}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
         onEndReached={onEndReached}
         refreshControl={(
@@ -249,15 +243,11 @@ export default function CommunityGroupMembersScreen({ route }) {
         title={menuRow?.card?.display_name || menuRow?.card?.handle || 'Member'}
         rows={menuRows}
       />
-    </SafeAreaView>
+    </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
-  skeleton: { paddingHorizontal: spacing.lg },
   footer: { paddingVertical: spacing.lg },
   action: {
     width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center',

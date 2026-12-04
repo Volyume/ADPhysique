@@ -34,6 +34,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Text from '../Text';
+import Type from '../Type';
 // UI-thread scale for the Respect tap (motion fit rule 4: no JS-thread Animated).
 import Reanimated, { useSharedValue, useAnimatedStyle, withSequence, withTiming } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -50,6 +51,7 @@ import { todayLocalKey, localDayKey } from '../../lib/dayKey';
 import { formatNumber, formatWithUnit, kg, kgByReps } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
 import { respectFailureLine } from '../../lib/community/restriction';
+import { useInPage } from './pageContext';
 
 const AVATAR = 36;
 const RING = 10;
@@ -158,6 +160,8 @@ export default function PostRow({
   item, onPress, onPressWithLayout, onRespect, onRespectBlocked, onRespected, onOpenPerson, detail = false, last = false,
 }) {
   const t = useTheme();
+  // Inside the kit page the page token pays the side once (LOC-871); outside it the row keeps its own gutter.
+  const inPage = useInPage();
   const toast = useToast();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const post = item?.post;
@@ -235,7 +239,7 @@ export default function PostRow({
       accessible={false}
       style={{ backgroundColor: t.colors.surface }}
     >
-      <View style={styles.body}>
+      <View style={[styles.body, inPage && styles.bodyFlush]}>
         <View style={styles.identity}>
           <Pressable
             style={styles.avatarWrap}
@@ -260,7 +264,7 @@ export default function PostRow({
               {name}
             </Text>
             {timeLabel ? (
-              <Text style={[t.type.caption, { color: t.colors.textMuted }]} numberOfLines={1}>{timeLabel}</Text>
+              <Type role="detail" tone="muted" numberOfLines={1}>{timeLabel}</Type>
             ) : null}
           </View>
         </View>
@@ -278,7 +282,7 @@ export default function PostRow({
             </Text>
             {record ? (
               <View style={[styles.prMark, { backgroundColor: withAlpha(t.colors.primary, alpha.soft) }]}>
-                <Text style={[t.type.captionStrong, { color: t.colors.primary }]}>PR</Text>
+                <Type role="detailSmall">PR</Type>
               </View>
             ) : null}
           </View>
@@ -333,8 +337,10 @@ export default function PostRow({
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  bodyFlush: { paddingHorizontal: 0 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatarWrap: { width: AVATAR, height: AVATAR },
+  // sweep-allow container-border: the ring that sets the trained-today dot off its avatar (a mark outline, not a container)
   ringDot: {
     position: 'absolute',
     right: -1,
