@@ -32,7 +32,9 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n
 describe('the band words come from the one judgement', () => {
   test('the badge prints the judgement\'s word, from the role-aware band function', () => {
     expect(SRC).toMatch(/import \{ judgeWeek, roleFor, toneColors \} from '\.\.\/lib\/volumeJudgement';/);
-    expect(SECTION).toContain('{judgement.label}</Text>');
+    // RE-POINTED (LOC-868, F-212): the status word is drawn through Type, once per row (or once for
+    // the list when every muscle shares it), beside the muscle's name.
+    expect(SECTION).toMatch(/judgement\.label\}<\/Type>/);
     expect(SECTION).toContain('role: roleFor(planRoles, muscle)');
     // No engine verdict on the judging card, and no warning or error token on a band.
     expect(code(SECTION)).not.toMatch(/getVolumeStatus|buildVolumeStatusColor|volumeBandLabel\(/);

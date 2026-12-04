@@ -107,8 +107,9 @@ describe('summary: Done is the primary, Share is not (item 17)', () => {
     expect(src).toMatch(/title=\{saving \? 'Saving' : 'Done'\}\s+variant="primary"/);
   });
   test('Share is a secondary or a text action, never primary', () => {
-    expect(src).toMatch(/variant=\{videoReadyForShare \? 'secondary' : 'tertiary'\}/);
-    const share = src.slice(src.indexOf('title="Share"'), src.indexOf('title="Share"') + 400);
+    // RE-POINTED (LOC-868): the footer Share is always the outlined secondary ("Share workout").
+    expect(src).toMatch(/title="Share workout"[\s\S]{0,120}variant="secondary"/);
+    const share = src.slice(src.indexOf('title="Share workout"'), src.indexOf('title="Share workout"') + 400);
     expect(share).not.toMatch(/variant="primary"/);
   });
 });

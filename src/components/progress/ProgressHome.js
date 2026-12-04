@@ -54,7 +54,7 @@ import {
 } from '../../lib/progress/progressHome';
 import { logError } from '../../lib/errorLog';
 import { joinSep } from '../../lib/displayFormat';
-import { recentMonthRecapParams, recapBannerText, RECAP_GATE, YEAR_MS } from '../../lib/progress/recapDoor';
+import { recentMonthRecapParams, recapBannerText, recapDoorRows, RECAP_GATE } from '../../lib/progress/recapDoor';
 
 // How long a `focusWeightTrend` arrival waits for the sections to lay out before Bodyweight is measured and scrolled to.
 const FOCUS_BODY_DELAY_MS = 350;
@@ -209,9 +209,6 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
   // Recaps and Year of lifts, as the Coach tab's "Looking back" has them (same gate, same invitation, same storage key).
   const sessionsRead = !loading && !loadError;
-  const recapUnlocked = sessionsRead && sessionCount >= RECAP_GATE;
-  const recapToGo = Math.max(0, RECAP_GATE - sessionCount);
-  const yearOfLiftsUnlocked = !!earliestWorkoutAt && (Date.now() - earliestWorkoutAt) >= YEAR_MS;
   const [recapCardHidden, setRecapCardHidden] = useState(true);
   const recapMonthKey = format(new Date(), 'yyyy-MM');
   useEffect(() => {
@@ -220,16 +217,15 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       .then(v => setRecapCardHidden(v === 'dismissed'))
       .catch(() => setRecapCardHidden(false));
   }, [sessionCount, recapMonthKey]);
-  const recapInvite = recapUnlocked && !recapCardHidden
+  // F-240: both doors are always visible; a locked one says what it waits for
+  // (one helper, shared with the Coach tab's rows).
+  const recapInvite = sessionsRead && sessionCount >= RECAP_GATE && !recapCardHidden
     ? recapBannerText(recentMonthRecapParams(earliestWorkoutAt).monthLabel)
     : null;
-  const recapSub = recapInvite
-    ?? (recapUnlocked || !sessionsRead ? null : `${recapToGo} session${recapToGo === 1 ? '' : 's'} to go`);
+  const doors = recapDoorRows({ sessionsRead, sessionCount, earliestWorkoutAt, invite: recapInvite });
   const openRecap = () => {
-    if (!recapUnlocked) {
-      toast.show(sessionsRead
-        ? `Your first monthly recap is ready after ${RECAP_GATE} logged sessions. ${recapToGo} to go.`
-        : `Your first monthly recap is ready after ${RECAP_GATE} logged sessions.`, { variant: 'info' });
+    if (!doors.recap.unlocked) {
+      toast.show(doors.recap.lockedMessage, { variant: 'info' });
       return;
     }
     if (recapInvite) {
@@ -237,6 +233,13 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       AsyncStorage.setItem(`@volyume_recap_card_${recapMonthKey}`, 'dismissed').catch(() => {});
     }
     navigation.navigate('RecapStory', recentMonthRecapParams(earliestWorkoutAt));
+  };
+  const openYear = () => {
+    if (!doors.year.unlocked) {
+      toast.show(doors.year.lockedMessage, { variant: 'info' });
+      return;
+    }
+    navigation.navigate('YearOfLifts');
   };
 
   if (loading) {
@@ -338,8 +341,8 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         <SectionHead title="Looking back" />
         <NavGroup>
           <NavRow icon="pulse" label="Consistency" onPress={go('Consistency')} />
-          <NavRow icon="newspaper-outline" label="Recaps" sub={recapSub} onPress={openRecap} />
-          {yearOfLiftsUnlocked ? <NavRow icon="calendar-outline" label="Year of lifts" onPress={go('YearOfLifts')} /> : null}
+          <NavRow icon="newspaper-outline" label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
+          <NavRow icon="calendar-outline" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
           {/* Snapshots and the weekly story live in the Coach tab's stack (they are
               not registered in the Progress stack), so they open through the one
               sanctioned cross-tab jump rather than a bare navigate (the F4 dead-tap class). */}

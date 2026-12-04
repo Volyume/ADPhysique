@@ -165,7 +165,8 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // on the screen the mini-bar would return you to). The check must follow
   // every hook above (stable hook order).
   const nested = getFocusedRouteNameFromRoute(state.routes[state.index]);
-  if (nested === 'ActiveWorkout') return null;
+  // F-244: the Year of lifts / recap story is a full-screen deck with its own close control.
+  if (nested === 'ActiveWorkout' || nested === 'YearOfLifts' || nested === 'RecapStory') return null;
 
   return (
     <View>

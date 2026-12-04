@@ -141,4 +141,15 @@ describe('VolyumeTabBar, redesign shell', () => {
     ];
     expect(render(0, makeNav(), onSession).toJSON()).toBeNull();
   });
+  // F-244 (LOC-868): the Year of lifts / recap story is a full-screen deck with its
+  // own close control; the tab bar used to show underneath it.
+  test.each(['YearOfLifts', 'RecapStory'])('the bar hides while the %s story is focused, and shows on the screen under it', (story) => {
+    setStore();
+    const on = (top) => [
+      { key: 'HomeTab-1', name: 'HomeTab', state: { index: 1, routes: [{ name: 'Home' }, { name: top }] } },
+      ...routes.slice(1),
+    ];
+    expect(render(0, makeNav(), on(story)).toJSON()).toBeNull();
+    expect(render(0, makeNav(), on('Home')).toJSON()).not.toBeNull();
+  });
 });

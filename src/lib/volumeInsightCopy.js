@@ -15,8 +15,11 @@
  */
 
 /**
- * At-a-glance insight line for a muscle row: the set count and the band's
- * words, "27 sets · Focus range". Null for a muscle with no judgement.
+ * At-a-glance insight line for a muscle row: the set count, "27 sets". The
+ * band's word ("Focus range") is the row's status and is printed once, by the
+ * status beside the muscle's name; this line used to repeat it ("27 sets ·
+ * Focus range" under a "Focus range" badge, LOC-868 F-212), so it states the
+ * count only. Null for a muscle with no judgement.
  *
  * @param {{ sets: number, label: string }|null} judgement  volumeJudgement.judgeWeek's result
  * @returns {string|null}
@@ -24,8 +27,7 @@
 export function getVolumeInsight(judgement) {
   if (!judgement) return null;
   const n = Math.round(judgement.sets);
-  const count = `${n} ${n === 1 ? 'set' : 'sets'}`;
-  return judgement.label ? `${count} · ${judgement.label}` : count;
+  return `${n} ${n === 1 ? 'set' : 'sets'}`;
 }
 
 /**

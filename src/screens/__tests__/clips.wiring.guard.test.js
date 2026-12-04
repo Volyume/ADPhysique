@@ -130,19 +130,17 @@ describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
     expect(rowSource()).toContain('sub={clipRowCopy.sub}');
   });
 
-  test('addendum 14: with a video the share can use, the footer Share steps up (secondary, plain "Share") behind the same calm and flag gate as the row, and always opens the normal share screen', () => {
-    expect(SUMMARY).toMatch(/const videoReadyForShare = !!clipRowCopy\.newest && summaryClipRowVisible\(\{\s*readOnly, workoutId, settled: calmKnown, suppressed: calmSuppressed, shareable: displayWorkingSets > 0,\s*\}\);/);
-    // Founder 2026-10-17: the label is always plain "Share".
-    expect(SUMMARY).toMatch(/title="Share"\s+icon="share-social-outline"/);
+  // RE-POINTED (LOC-868): the footer Share is always the outlined secondary "Share workout" (the approved
+  // frame); it no longer steps up when a video is ready, so `videoReadyForShare` is gone. It still always
+  // opens the normal share screen (founder 2026-10-17), never pre-selecting a video. The video row keeps
+  // its calm and flag gate (pinned below).
+  test('the footer Share is the secondary "Share workout" and always opens the normal share screen', () => {
+    expect(SUMMARY).not.toContain('videoReadyForShare');
+    expect(SUMMARY).toMatch(/title="Share workout"\s+icon="share-social-outline"\s+variant="secondary"/);
     expect(SUMMARY).not.toContain('Share with your video');
-    expect(SUMMARY).toMatch(/variant=\{videoReadyForShare \? 'secondary' : 'tertiary'\}/);
-    // Founder 2026-10-17: the footer button ALWAYS opens the normal share
-    // screen; it never pre-selects a set video (the video row may).
-    const footer = SUMMARY.slice(SUMMARY.indexOf('testID="summary-share-footer"') - 900, SUMMARY.indexOf('testID="summary-share-footer"'));
+    const footer = SUMMARY.slice(SUMMARY.indexOf('testID="summary-share-footer"') - 600, SUMMARY.indexOf('testID="summary-share-footer"'));
     expect(footer).toMatch(/onPress=\{handleShareCard\}/);
     expect(footer).not.toContain('handleUseClip');
-    // Done stays the one primary: the share never becomes a second amber.
-    expect(SUMMARY).not.toMatch(/variant=\{videoReadyForShare \? 'primary'/);
   });
 
   test("its words come from the one rule, and change with the workout's videos and its PRs", () => {
@@ -174,11 +172,10 @@ describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
     expect(rowSource()).toContain("clipFlow.openRecorder({ source: 'summary' })");
   });
 
-  test('the footer gains no third control: Done and Share only, and no recorder from here (addendum 14 changes Share, never adds a button)', () => {
-    const footer = SUMMARY.slice(footerAt, SUMMARY.indexOf('{/* Template name prompt.'));
+  test('the footer is Done and Share workout only, and no recorder from here', () => {
+    const footer = SUMMARY.slice(SUMMARY.indexOf('<View style={[styles.stickyFooter'), SUMMARY.indexOf('<SaveWorkoutSheet'));
     expect(footer.match(/<Button/g)).toHaveLength(2);
     expect(footer).not.toMatch(/openRecorder|handleRecordClip|clipFlow\./);
-    expect(footer).toContain('videoReadyForShare');
   });
 
   test("gated by the fail-closed rule over the screen's own settled calm and flag read, the read-only flag and a Share to use", () => {
@@ -204,37 +201,38 @@ describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
     expect(SUMMARY).not.toContain('toast.show(CLIP_STRINGS.saved,');
   });
 
-  test('the footer Share: the video form takes the secondary variant\'s own look (no amber overrides), at a named width floor', () => {
-    expect(SUMMARY).toMatch(/style=\{videoReadyForShare \? styles\.shareFooterBtnVideo : \[styles\.shareFooterBtn, live\.shareFooterBtn\]\}/);
-    expect(SUMMARY).toMatch(/textStyle=\{videoReadyForShare \? undefined : \[styles\.shareFooterBtnText, live\.shareFooterBtnText\]\}/);
-    const video = SUMMARY.slice(SUMMARY.indexOf('shareFooterBtnVideo: {'), SUMMARY.indexOf('exerciseList: {'));
-    expect(video).not.toMatch(/borderColor|backgroundColor|primary/);
-    expect(SUMMARY).toContain('const SHARE_FOOTER_MIN_WIDTH = spacing.xxxl * 2;');
-    expect(SUMMARY).not.toMatch(/minWidth: 108/);
-  });
-
   test('the sheets render once', () => {
     expect(SUMMARY.split('{clipFlow.sheets}').length - 1).toBe(1);
   });
 });
 
-describe('WorkoutHistoryScreen: the Videos row', () => {
-  test('sits in the expanded detail, before "View summary", keyed to the workout', () => {
-    const rowAt = HISTORY.indexOf('<HistoryClipsRow userId={user?.id} workoutId={workout.id} />');
-    expect(rowAt).toBeGreaterThan(-1);
-    const expandedAt = HISTORY.indexOf('{/* Expanded detail */}');
-    expect(rowAt).toBeGreaterThan(expandedAt);
-    expect(rowAt).toBeLessThan(HISTORY.indexOf('{/* View summary */}', rowAt));
-    expect(HISTORY.split('<HistoryClipsRow').length - 1).toBe(1);
+// RE-POINTED (LOC-868, D3): the expanded History card is gone; the videos recorded for a workout are
+// on the past session's summary (where the card's per-exercise rows, notes and tonnage went), as the
+// same HistoryClipsRow, and it is still never read through calm mode or an open ED flag.
+describe('WorkoutSummaryScreen: the Videos row on a past session', () => {
+  test('a past session mounts HistoryClipsRow, keyed to the workout, once', () => {
+    expect(SUMMARY).toContain("import HistoryClipsRow from '../components/clips/HistoryClipsRow';");
+    expect(SUMMARY).toContain('{readOnly ? <HistoryClipsRow userId={user?.id} workoutId={workoutId} /> : null}');
+    expect(SUMMARY.split('<HistoryClipsRow').length - 1).toBe(1);
   });
 
-  test('the screen reads no suppression for it: viewing and deleting your own clips is never withheld', () => {
+  test('the row is not gated by calm mode, an open ED flag or any suppression read: viewing and deleting your own clips is never withheld', () => {
+    const at = SUMMARY.indexOf('<HistoryClipsRow');
+    const line = SUMMARY.slice(SUMMARY.lastIndexOf('\n', at), SUMMARY.indexOf('\n', at));
+    expect(line).not.toMatch(/calm|suppress|Suppress|safety|getOpenEdPatternFlag/);
+    // The gate the LIVE video row uses is for recording and sharing, and requires a live finish.
+    expect(SUMMARY).not.toMatch(/usePhotoSuppression|useSafetyState/);
+    const gated = SUMMARY.slice(SUMMARY.indexOf('summaryClipRowVisible({\n          readOnly'), SUMMARY.indexOf('title="Save this workout to reuse"'));
+    expect(gated).not.toContain('HistoryClipsRow');
+  });
+});
+
+describe('WorkoutHistoryScreen: the History list reads no suppression for clips', () => {
+  test('the screen reads no suppression for them: viewing and deleting your own clips is never withheld', () => {
     expect(HISTORY).not.toMatch(/usePhotoSuppression|useSafetyState|safetyState|getOpenEdPatternFlag/);
   });
 });
 
-// D229 addendum 15 (the founder: videos must not fill the phone): the keep
-// window's wiring, outside the clip store's own suite.
 describe('addendum 15: the keep window is wired in', () => {
   const HOME = read('screens/HomeScreen.js');
   const SETTINGS = read('screens/SettingsDataScreen.js');

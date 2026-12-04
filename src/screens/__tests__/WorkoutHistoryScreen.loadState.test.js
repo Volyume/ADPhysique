@@ -13,7 +13,7 @@ jest.mock('../../components/PeekMenu', () => {
   // components above so this render-only suite stays hermetic.
   return React.forwardRef(() => null);
 });
-jest.mock('../../components/BackHeader', () => {
+jest.mock('../../components/ScreenHeader', () => {
   const React = require('react');
   const { Text } = require('react-native');
   return ({ title }) => React.createElement(Text, null, title);
@@ -61,11 +61,6 @@ jest.mock('../../components/Skeleton', () => {
   return { SkeletonRow: () => React.createElement(Text, null, 'loading row') };
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
-jest.mock('../../components/AnimatedEntrance', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return ({ children }) => React.createElement(View, null, children);
-});
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@shopify/flash-list', () => ({
@@ -117,7 +112,7 @@ jest.mock('../../lib/database', () => ({
 jest.mock('../../lib/syncQueue', () => ({ enqueueSyncOp: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 
-import WorkoutHistoryScreen, { formatHistoryExerciseSummary } from '../WorkoutHistoryScreen';
+import WorkoutHistoryScreen from '../WorkoutHistoryScreen';
 import { getRecentCompletedWorkouts, getWorkoutSetsForWorkoutIds, getAllExercises } from '../../lib/database';
 import { logError } from '../../lib/errorLog';
 import SearchBar from '../../components/SearchBar';
@@ -447,68 +442,31 @@ describe('WorkoutHistoryScreen load states', () => {
   });
 });
 
+// LOC-868 (piece 11): the expanded card, its per-card buttons and its own set
+// formatter are gone. These source guards keep the rules they stood for, on the
+// new row: no button on every row, one options control, one description of a
+// logged set (src/lib/sessionSetFormat.js), the copy the actions say, and a
+// calendar reset that is a named quiet action.
 describe('WorkoutHistoryScreen summary polish', () => {
-  test('expanded exercise summaries keep zero-load and bodyweight working sets readable', () => {
-    expect(formatHistoryExerciseSummary([
-      { setType: 'straight', weight: 0, actualReps: 10 },
-      { setType: 'straight', weight: 0, actualReps: 8 },
-    ])).toBe('2\u2009×\u20090\u00a0kg\u2009×\u200910, 8');
-
-    expect(formatHistoryExerciseSummary([
-      { setType: 'straight', weight: '', actualReps: 12 },
-      { setType: 'straight', weight: null, actual_reps: 10 },
-    ])).toBe('2\u2009×\u2009bodyweight\u2009×\u200912, 10');
+  test('F-233: the screen has no set formatter of its own (a logged set is described only by sessionSetFormat)', () => {
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('formatHistoryExerciseSummary');
+    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/formatLoggedSet|workoutHelpers|actualReps|set_type|setType/);
+    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/'bodyweight'|reps not logged|warm-ups only/);
   });
 
-  test('exercise-type summaries do not read distance or reps-only sets as kg lifts', () => {
-    expect(formatHistoryExerciseSummary([
-      { setType: 'straight', weight: 400, actualReps: 90 },
-    ], 'distance')).toBe('1 working set · 400m · 1:30');
-
-    expect(formatHistoryExerciseSummary([
-      { setType: 'straight', weight: 0, actualReps: 12 },
-    ], 'reps_only')).toBe('1 working set · 12 reps');
-  });
-
-  test('history cards expose expansion state and use one summary action label', () => {
-    expect(WORKOUT_HISTORY_SOURCE).toContain('accessibilityState={{ expanded: isExpanded }}');
-    expect(WORKOUT_HISTORY_SOURCE).toContain('Double-tap to show or hide the exercise breakdown');
-    expect(WORKOUT_HISTORY_SOURCE).toContain('accessibilityLabel="View summary"');
-    // old -> new (design-usability-audit-2026-07-09 Batch 2 wave B, Button
-    // adoption): both "View summary" actions now render through the shared
-    // Button primitive (title prop, not a raw <Text> child), reusing the
-    // SAME viewBtnText/fullSummaryBtnText style objects via Button's
-    // textStyle prop, so this pins the Button call sites instead of the JSX.
-    // 2026-07-10 (campaign item 8, history + cardio theme migration): style/
-    // textStyle now carry a live-theme override alongside the frozen style
-    // (`[styles.viewBtn, live.viewBtn]`), so the pin matches the array form
-    // instead of the bare `styles.viewBtn` reference. Same call sites,
-    // same frozen style object, still asserted below.
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/title="View summary"[\s\S]*?style=\{\[styles\.viewBtn, live\.viewBtn\]\}[\s\S]*?textStyle=\{\[styles\.viewBtnText, live\.viewBtnText\]\}/);
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/title="View summary"[\s\S]*?trailingIcon="arrow-forward"/);
+  test('F-231: no View summary, Repeat or Delete button on a row; the row is one tap and one options control', () => {
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('title="View summary"');
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('title="Repeat"');
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('accessibilityLabel="Delete workout"');
+    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/expandedId|expandedSets|handleToggleExpand|accessibilityState=\{\{ expanded/);
+    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/TouchableOpacity|PressableCard from/);
+    expect(WORKOUT_HISTORY_SOURCE).toContain('<RecentSessionCard');
+    expect(WORKOUT_HISTORY_SOURCE).toContain('onOptions={() => openOptions(item.workout)}');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('View Details');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('View full summary');
   });
 
-  test('summary and repeat actions use contained neutral controls, not amber text links', () => {
-    // old -> new: the arrow-forward/refresh-outline icons are now Button's
-    // `icon`/`trailingIcon` prop rather than a literal <Ionicons>, so Button
-    // (not the screen) now renders them at its own computed size/colour.
-    // Button gives icon and label the SAME foreground colour (no separate
-    // icon-tint slot), so the previous icon-vs-label two-tone (icon
-    // textSecondary, label textPrimary) collapses to one colour; both stay
-    // neutral (textPrimary via variant="secondary"), never amber, which is
-    // this guard's real intent.
-    expect(WORKOUT_HISTORY_SOURCE).toContain('trailingIcon="arrow-forward"');
-    expect(WORKOUT_HISTORY_SOURCE).toContain('icon="refresh-outline"');
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/fullSummaryBtn: \{[\s\S]*minHeight: 40,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/repeatBtn: \{[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(WORKOUT_HISTORY_SOURCE).toContain('fullSummaryBtnText: {\n    ...type.label,\n    color: colors.textPrimary,');
-    expect(WORKOUT_HISTORY_SOURCE).toContain('repeatBtnText: {\n    ...type.label,\n    color: colors.textPrimary,');
-    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/repeatBtnText: \{[\s\S]*color: colors\.primary/);
-  });
-
-  test('L01-B37: history-card repeat/delete copy is normalised to "workout" (the app\'s dominant term), not mixed with "session"', () => {
+  test('L01-B37: the options menu and its copy say "workout" (the app\'s dominant term), not mixed with "session"', () => {
     // Source-level guard: pins the actual strings the repeat and delete
     // handlers show the user, so a future edit cannot silently reintroduce
     // the same-card "Repeat session" / "Delete workout" drift the audit
@@ -521,32 +479,16 @@ describe('WorkoutHistoryScreen summary polish', () => {
     );
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The session and all its sets are removed');
-    // The repeat/delete action labels themselves already said "workout"
-    // before this fix; pin them too so the whole action group stays aligned.
-    expect(WORKOUT_HISTORY_SOURCE).toContain("accessibilityLabel=\"Repeat workout\"");
-    expect(WORKOUT_HISTORY_SOURCE).toContain("accessibilityLabel=\"Delete workout\"");
+    // The three menu entries, named for what they do.
+    expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'Repeat as-is'");
+    expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'View in Plans'");
+    expect(WORKOUT_HISTORY_SOURCE).toMatch(/label: 'Delete', destructive: true/);
   });
 
-  test('R2 (2026-07-11) design-cohesion census: control radius + date tabular', () => {
-    // Control class -> radius.md (FOOD-DESIGN-STANDARD.md section 4): the
-    // header list/calendar toggle joins the control/input/icon-backing family.
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/toggleBtn: \{[\s\S]*?borderRadius: radius\.md/);
-    // The card date ("7 Jul 2026") is a data readout, so it carries tabular
-    // figures like every other numeral on this screen. Both the frozen style
-    // and its live-theme twin.
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/cardDate: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/cardDate: \{ fontSize: t\.fontSize\.md, color: t\.colors\.textPrimary, fontVariant: \['tabular-nums'\] \}/);
-    // Theme gap held (not fixed): cardDate keeps its raw fontSize.md +
-    // fontWeight.bold pair because no md+bold type role exists; the weight is
-    // preserved rather than de-emphasised.
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/cardDate: \{[\s\S]*?fontWeight: fontWeight\.bold/);
-  });
-
-  test('calendar reset uses a contained neutral control', () => {
-    // old -> new: same Button icon/textStyle migration as above.
-    expect(WORKOUT_HISTORY_SOURCE).toContain('icon="calendar-clear-outline"');
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/clearDayBtn: \{[\s\S]*minHeight: 40,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(WORKOUT_HISTORY_SOURCE).toContain('clearDayText: {\n    ...type.label,\n    color: colors.textPrimary,');
-    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/clearDayText: \{[\s\S]*color: colors\.primary/);
+  test('the calendar reset is a quiet named action ("Show all this month"), not a local button style', () => {
+    expect(WORKOUT_HISTORY_SOURCE).toContain('title="Show all this month"');
+    expect(WORKOUT_HISTORY_SOURCE).toContain('accessibilityLabel="Show all this month"');
+    expect(WORKOUT_HISTORY_SOURCE).toMatch(/title="Show all this month"[\s\S]*?variant="tertiary"/);
+    expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/clearDayBtn|repeatBtn|viewBtn|deleteBtn|toggleBtn/);
   });
 });

@@ -161,7 +161,9 @@ describe('2. The strip: the pure model, one tap target, one legend (moved to Tra
 describe('3. Ink icons (PR-17) and the untouched Body row', () => {
   test('the pillar icon is ink: textSecondary, never amber or primary', () => {
     const row = stripComments(functionSource(SCREEN, 'PillarRow'));
-    expect(row).toMatch(/<Ionicons name=\{icon\} size=\{22\} color=\{t\.colors\.textSecondary\} \/>/);
+    // LOC-868: the icon is drawn through the shared Icon at the row role (the
+    // sweep forbids a literal size); the colour pin is the point of this test.
+    expect(row).toMatch(/<Icon name=\{icon\} role="row" color=\{t\.colors\.textSecondary\} \/>/);
     expect(row).not.toMatch(/primary|amber|warning/i);
   });
 
@@ -199,14 +201,22 @@ describe('4. The doors: NavRows in one NavGroup, in the plan\'s order', () => {
     expect(CODE).not.toMatch(/navigate\('VolumeHeatmap'|navigate\('WorkoutHistory'/);
     expect(PLANS).toContain("navigation.navigate('VolumeHeatmap', { windowWeeks: 1 })");
     expect(PLANS).toContain("navigation.navigate('WorkoutHistory')");
-    // Year of lifts is the only conditional door, as before.
-    expect(SCREEN).toMatch(/yearOfLiftsUnlocked \? \(\s*<NavRow icon="calendar-outline" label="Year of lifts"/);
+    // RE-POINTED (LOC-868, F-240): Year of lifts is no longer a conditional door.
+    // It was hidden for the first year, so a new user never learned it existed.
+    // It is always rendered; the sub line and the tap come from the one shared
+    // helper (recapDoorRows), the same one ProgressHome reads.
+    expect(SCREEN).not.toMatch(/yearOfLiftsUnlocked \?/);
+    expect(SCREEN).toMatch(/<NavRow\s+icon="calendar-outline"\s+label="Year of lifts"\s+sub=\{doors\.year\.sub\}/);
+    expect(SCREEN).toContain('recapDoorRows({');
   });
 
   test('Recaps\' gate text and its invitation read the sessions milestone\'s count (PR-12)', () => {
     expect(SCREEN).toContain('const loggedSessionCount = sessionCount;');
+    // RE-POINTED (LOC-868, F-240): the invitation still reads the same count
+    // against RECAP_GATE; the locked wording now comes from recapDoorRows.
     expect(SCREEN).toContain('loggedSessionCount >= RECAP_GATE');
     expect(SCREEN).toContain('loggedSessionCount < RECAP_GATE');
+    expect(SCREEN).toMatch(/recapDoorRows\(\{ sessionsRead, sessionCount: loggedSessionCount,/);
     expect(CODE).not.toMatch(/completedWorkoutCount >= |completedWorkoutCount < /);
   });
 });
@@ -306,8 +316,11 @@ describe('D214 addendum 6: wiring pins', () => {
   test('the Recaps gate text waits for the session read and is withheld on a failed load', () => {
     expect(SRC).toMatch(/const sessionsRead = !loading && !loadError;/);
     expect(SRC).toMatch(/const recapUnlocked = sessionsRead && loggedSessionCount >= RECAP_GATE;/);
-    // D231: the sub line is the recap invitation in the window, else the gate text.
-    expect(SRC).toMatch(/\?\? \(recapUnlocked \|\| !sessionsRead \? null/);
+    // RE-POINTED (LOC-868, F-240): the sub line (the invitation in the window,
+    // else the gate text) is built by recapDoorRows, which takes sessionsRead so
+    // a failed read still prints no count; pinned on the helper.
+    expect(SRC).toMatch(/recapDoorRows\(\{ sessionsRead,/);
+    expect(read('../../lib/progress/recapDoor.js')).toMatch(/\?\? \(recapUnlocked \|\| !sessionsRead \? null/);
   });
   test('a finished block claims no live plan week on the first card', () => {
     expect(TRAIN_HOOK).toMatch(/finished: !!currentMesoWeek\?\.awaitingDecision/);

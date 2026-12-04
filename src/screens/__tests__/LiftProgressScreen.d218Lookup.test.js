@@ -36,10 +36,13 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../components/Sparkline', () => () => null);
 jest.mock('../../components/VolyumeChart', () => () => null);
+// The trend control (LOC-868: one control replaced the four metric chips) opens
+// the peek menu with the lenses; the test reads the menu it opened.
+let capturedPeekMenuOpen = null;
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
   return React.forwardRef((_props, ref) => {
-    React.useImperativeHandle(ref, () => ({ open: () => {}, close: () => {} }));
+    React.useImperativeHandle(ref, () => ({ open: (args) => { capturedPeekMenuOpen = args; }, close: () => {} }));
     return null;
   });
 });
@@ -106,21 +109,29 @@ function renderedText(element) {
   return out.join('');
 }
 
-function findMetricChip(headerTree, label) {
-  return headerTree.root.findAll(
-    (n) => n.props && n.props.accessibilityLabel === `Show ${label} trend` && typeof n.props.onPress === 'function',
+let screenTree = null;
+
+// Opens the one trend control's menu and picks a lens, the way a person does.
+function pressMetric(label) {
+  const control = screenTree.root.findAll(
+    (n) => n.props && n.props.testID === 'lift-metric-control' && typeof n.props.onPress === 'function',
   )[0];
+  act(() => { control.props.onPress(); });
+  const item = capturedPeekMenuOpen.items.find((i) => i.label === label);
+  act(() => { item.onPress(); });
 }
 
 async function mountWith(sets) {
   getCompletedWorkoutSets.mockResolvedValue(sets);
-  await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
+  await act(async () => { screenTree = create(<LiftProgressScreen navigation={nav} />); });
   await flush();
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   capturedListProps = null;
+  capturedPeekMenuOpen = null;
+  screenTree = null;
   useAppStore.mockImplementation((selector) => (typeof selector === 'function' ? selector(store) : store));
   getAllExercises.mockResolvedValue(FILTERED);
   getExerciseLookup.mockResolvedValue(buildExerciseLookup(UNFILTERED));
@@ -153,9 +164,7 @@ describe('Lift Progress rows come from the shared lookup (D218, F-4 and F-13)', 
       set({ exerciseId: RETIRED_ID, workoutId: 'w1', weight: 30, reps: 12, at: 1000 }),
       set({ exerciseId: SURVIVOR_ID, workoutId: 'w2', weight: 25, reps: 10, at: 2000 }),
     ]);
-    let headerTree;
-    act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
-    act(() => { findMetricChip(headerTree, 'Heaviest weight').props.onPress(); });
+    pressMetric('Heaviest weight');
     const text = renderedText(capturedListProps.renderItem({ item: capturedListProps.data[0], index: 0 }));
     expect(text).toContain('30\u00a0kg');
     expect(text).toContain('heaviest');

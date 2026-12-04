@@ -153,8 +153,13 @@ describe('PR comprehension', () => {
       const src = read(p);
       expect(src).not.toContain("'Est. 1RM'");
       expect(src).not.toContain("'Heaviest set'");
-      expect(src).not.toContain("label: 'Best set'");
+      // RE-POINTED (LOC-868, F-236): the exercise page's lead is the approved "Best set" (the set that
+      // gave the estimated max, a set and not a record type), drawn as its eyebrow and a stat. The
+      // record rows keep the three canonical labels, pinned below for this screen.
+      if (p !== 'screens/ExerciseDetailScreen.js') expect(src).not.toContain("label: 'Best set'");
     }
+    const detail = read('screens/ExerciseDetailScreen.js');
+    for (const word of ["'Est. max'", "'Heaviest weight'", "'Most reps'"]) expect(detail).toContain(word);
   });
 });
 

@@ -26,7 +26,7 @@ jest.mock('../../components/PeekMenu', () => {
     return null;
   });
 });
-jest.mock('../../components/BackHeader', () => {
+jest.mock('../../components/ScreenHeader', () => {
   const React = require('react');
   const { Text } = require('react-native');
   return ({ title }) => React.createElement(Text, null, title);
@@ -74,17 +74,12 @@ jest.mock('../../components/Skeleton', () => {
   return { SkeletonRow: () => React.createElement(Text, null, 'loading row') };
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
-jest.mock('../../components/AnimatedEntrance', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return ({ children }) => React.createElement(View, null, children);
-});
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 // No local @shopify/flash-list mock: the global moduleNameMapper mock
 // (__mocks__/shopify-flash-list.js) maps FlashList to react-native's real
 // FlatList, which DOES render renderItem for each data row - needed here
-// since the "Repeat workout" button lives inside a row. Matches
+// since the row's options control lives inside a row. Matches
 // screen-mount.test.js's convention for this same screen.
 jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
 const mockStartWorkout = jest.fn();
@@ -127,6 +122,7 @@ jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 import { create, act } from 'react-test-renderer';
 import { FlatList } from 'react-native';
 import WorkoutHistoryScreen from '../WorkoutHistoryScreen';
+import PressableCard from '../../components/PressableCard';
 import {
   getRecentCompletedWorkouts, getWorkoutSetsForWorkoutIds, getAllExercises,
   createWorkout, getWorkoutSetsForWorkout,
@@ -181,26 +177,33 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     // The global @shopify/flash-list mock maps FlashList -> react-native's
     // real FlatList, which in this test renderer does not render its rows
     // (virtualization never measures layout), so the "Repeat workout"
-    // button is never in the mounted tree to find directly. Pull the
+    // options control is never in the mounted tree to find directly. Pull the
     // screen's own renderItem straight off the FlatList element instead
     // (same real closure the list would have called) and mount its output
-    // standalone - the row's handlers are the real ones either way.
+    // standalone - the row's handlers are the real ones either way. The list
+    // is a month heading, then the session row.
     const list = tree.root.findByType(FlatList);
-    expect(list.props.data.length).toBe(1);
-    const rowElement = list.props.renderItem({ item: list.props.data[0], index: 0 });
+    const rowEntry = list.props.data.find((e) => e.type === 'row');
+    expect(list.props.data.filter((e) => e.type === 'row').length).toBe(1);
+    const rowElement = list.props.renderItem({ item: rowEntry, index: 1 });
     let rowTree;
     await act(async () => { rowTree = create(rowElement); });
 
-    // Open the repeat menu (PeekMenu is mocked; capture what it was asked
+    // Open the options menu (PeekMenu is mocked; capture what it was asked
     // to open with) then invoke the "Repeat as-is" item's onPress directly,
-    // the same as a real tap through the peek sheet would.
-    const repeatBtn = rowTree.root.findByProps({ accessibilityLabel: 'Repeat workout' });
-    await act(async () => { repeatBtn.props.onPress(); });
+    // the same as a real tap through the peek sheet would. The row has no
+    // Repeat button of its own (LOC-868, D2): the one named options control
+    // opens the menu that holds Repeat as-is, View in Plans and Delete.
+    const optionsBtn = rowTree.root.find(
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
+    );
+    await act(async () => { optionsBtn.props.onPress(); });
 
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const config = mockPeekOpen.mock.calls[0][0];
     const repeatAsIsItem = config.items.find((i) => i.label === 'Repeat as-is');
     expect(repeatAsIsItem).toBeTruthy();
+    expect(config.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
 
     await act(async () => { await repeatAsIsItem.onPress(); });
     await flush();

@@ -136,3 +136,42 @@ describe('seriesDeltaPct', () => {
     expect(seriesDeltaPct([50, Infinity])).toBeNull();
   });
 });
+
+// LOC-868 (F-230): "what did I lift last time" needs the reps of the latest
+// session's top set, not only its weight. The row carried `latestWeight` with no
+// reps, so the Lifts screen could only say "Last time: 60 kg".
+describe('buildLiftProgressRows: the latest session\'s top set carries its reps (F-230)', () => {
+  test('latestReps is the reps of the heaviest working set of the most recent session', () => {
+    const sets = [
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 100, reps: 5, at: 1000 }),
+      // latest session: three working sets, the heaviest is 80 x 6
+      set({ exerciseId: 'bench', workoutId: 'w2', weight: 70, reps: 10, at: 2000 }),
+      set({ exerciseId: 'bench', workoutId: 'w2', weight: 80, reps: 6, at: 2100 }),
+      set({ exerciseId: 'bench', workoutId: 'w2', weight: 75, reps: 8, at: 2200 }),
+    ];
+    const [row] = buildLiftProgressRows(sets, EXERCISES);
+    expect(row.latestWeight).toBe(80);
+    expect(row.latestReps).toBe(6);
+  });
+
+  test('two sets at the top weight read the one with more reps', () => {
+    const sets = [
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 5, at: 1000 }),
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 8, at: 1100 }),
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 7, at: 1200 }),
+    ];
+    const [row] = buildLiftProgressRows(sets, EXERCISES);
+    expect(row.latestWeight).toBe(60);
+    expect(row.latestReps).toBe(8);
+  });
+
+  test('a warm-up never sets the last-time line', () => {
+    const sets = [
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 100, reps: 3, at: 1000 }),
+      set({ exerciseId: 'bench', workoutId: 'w1', weight: 120, reps: 1, at: 1100, setType: 'warmup' }),
+    ];
+    const [row] = buildLiftProgressRows(sets, EXERCISES);
+    expect(row.latestWeight).toBe(100);
+    expect(row.latestReps).toBe(3);
+  });
+});

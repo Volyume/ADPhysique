@@ -184,12 +184,11 @@ describe('the render: one quiet line, secondary text style, independent of readO
     expect(constraintIdx).toBeGreaterThan(showLinksCloseIdx); // sibling, after the links block closes
   });
 
-  test('secondary text style (bodySm + textSecondary, adjustedSummaryText\'s exact pairing), never a bordered banner', () => {
-    expect(SRC).toContain('constraintEffectLine: { ...type.bodySm, color: colors.textSecondary },');
-    expect(SRC).toContain('constraintEffectLine: { ...t.type.bodySm, color: t.colors.textSecondary },');
-    // No backgroundColor/borderWidth on the line's own container - the
-    // banner treatment this line must never take.
-    expect(SRC).toContain('constraintEffectSection: { gap: spacing.xs },');
+  // RE-POINTED (LOC-868): the line is the kit's `sub` role (plain text, no banner, no border); the old
+  // bodySm style pair went with the frozen/live style maps.
+  test('secondary text style (the `sub` role), never a bordered banner', () => {
+    expect(SRC).toMatch(/<Type role="sub" paragraph>\s*\{buildConstraintSummaryLine\(/);
+    expect(SRC).not.toMatch(/constraintEffectSection/);
   });
 
   test('the "What changed" toggle only renders when there is a resolved detail line to show', () => {
@@ -202,15 +201,10 @@ describe('the render: one quiet line, secondary text style, independent of readO
     expect(SRC).toContain('accessibilityLabel="Injuries & limitations"');
   });
 
+  // RE-POINTED (LOC-868): the link is a SummaryRow (48 dp tall, on the touch-target token), pinned there.
   test('R12-5 (J2): the onward link meets the 48dp minimum, on the scale, never an off-scale literal', () => {
-    // The campaign's only touch-target pin covered one style on one
-    // screen; this link into the capability lane shipped at 40dp with
-    // no hitSlop - under docs/rules/styling.md's minimum for exactly
-    // this app's stated use (gym, sweaty hands).
-    const site = SRC.indexOf('onwardLink: {');
-    expect(site).toBeGreaterThan(-1);
-    const block = SRC.slice(site, SRC.indexOf('},', site));
-    expect(block).toContain('minHeight: spacing.xxxl');
-    expect(block).not.toMatch(/minHeight: \d/);
+    const row = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'summary', 'SummaryRow.js'), 'utf8');
+    expect(row).toContain('minHeight: touchTarget.minimum');
+    expect(row).not.toMatch(/minHeight: \d/);
   });
 });

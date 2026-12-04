@@ -368,7 +368,8 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
 
   test('the former Progress jumps go to the Coach tab (flag off; the shell table sends them to Progress with the flag on): Exercise Detail, Lift Progress, Progress photos, Recap story, the trend arrival', () => {
     const at = (file) => read(file);
-    expect(at('screens/WorkoutHistoryScreen.js')).toContain("navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail'");
+    // LOC-868 (D3): the per-exercise jump moved from the history card to the
+    // past-session summary, so the summary half below carries it.
     const summary = at('screens/WorkoutSummaryScreen.js');
     for (const screen of ['ExerciseDetail', 'LiftProgress', 'ProgressPhotos', 'RecapStory']) {
       expect(summary).toContain(`navigateCrossTab(navigation, 'ProfileTab', '${screen}'`);

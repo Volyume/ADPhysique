@@ -41,7 +41,10 @@ describe('CoachProgress cohesion census (R2)', () => {
     // role; the session meta line keeps its own.
     expect(STRIP).toMatch(/stripLine:\s*\{\s*\.\.\.type\.num\('bodySm'\)/);
     expect(STRIP).toMatch(/stripLine:\s*\{\s*\.\.\.t\.type\.num\('bodySm'\)/);
-    expect(SESSION_CARD).toMatch(/sessionMeta:\s*\{\s*\.\.\.type\.num\('caption'\)/);
+    // LOC-868 (piece 11): the session row's facts line is the kit's `detail` role
+    // with tabular figures (the row is the shared hairline row, no local style block).
+    expect(SESSION_CARD).toMatch(/<Type role="detail" tone="muted" style=\{styles\.tabular\}>/);
+    expect(SESSION_CARD).toContain("tabular: { fontVariant: ['tabular-nums'] }");
     // Campaign 23 (§27: "Lifetime totals panel | REHOME to Recaps/YearOfLifts
     // family"): the 3-cell lifetimeValue panel this used to pin left
     // AnalyticsScreen entirely -- it is not a like-for-like style move, the
@@ -59,10 +62,13 @@ describe('CoachProgress cohesion census (R2)', () => {
     expect(SRC).not.toMatch(/fontWeight: fontWeight\.semibold[^}]*navTile/);
   });
 
-  test('the difficulty chip is a quiet pill printing the person\'s own word in ink (PR-1)', () => {
-    expect(SESSION_CARD).toMatch(/diffChip:\s*\{[^}]*borderRadius: radius\.full[^}]*backgroundColor: colors\.surface2/);
-    expect(SESSION_CARD).toMatch(/diffText:\s*\{\s*\.\.\.type\.captionStrong,\s*color: colors\.textSecondary/);
-    expect(SESSION_CARD).toMatch(/diffText:\s*\{\s*\.\.\.t\.type\.captionStrong,\s*color: t\.colors\.textSecondary/);
+  // RE-WRITTEN (LOC-868, piece 11, F-231, F-323): the pill is retired (buttons and
+  // chips are rounded rectangles, never pills); the row prints the person's own
+  // word as quiet muted text, still with no warning or error tone.
+  test('the difficulty word is quiet text printing the person\'s own word, no pill and no warning tone (PR-1)', () => {
+    expect(SESSION_CARD).toContain('testID="session-difficulty-chip"');
+    expect(SESSION_CARD).toMatch(/<Type role="detail" tone="muted" testID="session-difficulty-chip">\{diffWord\}<\/Type>/);
+    expect(SESSION_CARD).not.toMatch(/diffChip|diffText|radius\.full|borderRadius/);
     // No warning or error tone (the old thresholds, 6 and 8, never fire on a 1 to 5 rating).
     expect(SESSION_CARD).not.toMatch(/buildDiffChip|errorBg|warningBg/);
     // And the Progress screen no longer carries the chip at all.

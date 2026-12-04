@@ -1359,8 +1359,11 @@ describe('VOCABULARY: the words are glossed where they are first met (C5-P34-*, 
     // session with several new bests on the same lift. The gloss stays
     // attached to whatever that line now says - its own opening words are
     // "a new best for you on an exercise", so it still explains it.
-    expect(stripComments(summary)).toMatch(/\{prLine\}<\/Text>[\s\S]{0,120}<InfoTooltip text=\{GLOSSARY\.pr\} size=\{13\} \/>/);
-    expect(summary).toMatch(/New bests on \$\{detectedPRs\.length\} lifts/);
+    // RE-POINTED (LOC-868, piece 11): the summary draws one row per lift under a "Personal bests"
+    // heading, and the gloss is attached to that heading; the count, where there is more than one
+    // lift, still says LIFTS (sharePRs is one entry per lift on the live finish and a past session).
+    expect(stripComments(summary)).toMatch(/Personal bests<\/SectionLabel>[\s\S]{0,900}<InfoTooltip text=\{GLOSSARY\.pr\} \/>/);
+    expect(summary).toMatch(/New bests on \$\{sharePRs\.length\} lifts/);
     expect(stripComments(summary)).not.toMatch(/new PR\{/);
     // The in-session celebration labels stay plain English, unabbreviated.
     const celebration = read('components/workout/session/RecordLine.js');

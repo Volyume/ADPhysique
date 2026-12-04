@@ -254,28 +254,27 @@ describe('buildBlockCards', () => {
 });
 
 describe('YearOfLiftsScreen — R2 (2026-07-11) design-cohesion census (chrome only)', () => {
+  // RE-POINTED (LOC-868, F-244 / sweep): the list rank and the list headline moved from
+  // hand-written styles to the shared type roles (`value` is tabular by token, `section`
+  // is the headline role), because the design-system sweep forbids a literal fontWeight and
+  // an amber rank. The rank keeps tabular figures through its role; the hero value and the
+  // per-row secondary keep theirs as written.
   test('every pure numeric readout carries tabular figures (frozen + live twin)', () => {
-    // The hero stat value, the list rank (1-5) and the per-row secondary
-    // ("12 sets"/"100.0kg") are pure data numerals; each now aligns as tabular
-    // (FOOD-DESIGN-STANDARD.md section 5). Prose headlines stay untouched.
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/statValue: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
-    expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listRank: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listSecondary: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/statValue: \{ color: t\.colors\.textPrimary, fontVariant: \['tabular-nums'\] \}/);
-    expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listRank: \{ fontSize: t\.fontSize\.lg, color: t\.colors\.primary, fontVariant: \['tabular-nums'\] \}/);
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listSecondary: \{ fontSize: t\.fontSize\.sm, color: t\.colors\.textSecondary, fontVariant: \['tabular-nums'\] \}/);
+    // The rank is the tabular `value` role, in ink (amber is never text).
+    expect(YEAR_OF_LIFTS_SOURCE).toMatch(/<Type role="value" tone="muted" style=\{styles\.listRank\}>\{i \+ 1\}<\/Type>/);
+    expect(require('../../styles/theme').redesignTokens.text.value.tabular).toBe(true);
   });
 
-  test('the black hero pairs keep their weight (prose headlines get no tabular)', () => {
-    // Theme gap held (not fixed): no display/xxl/44px + black type role exists,
-    // so the raw weight is preserved rather than de-emphasised. heroHeadline /
-    // listHeadline render prose, so they close on `color: colors.textPrimary`
-    // with NO fontVariant line (structural match to the block's own closing).
+  test('the hero headline keeps its black weight; the list headline is the section role', () => {
+    // Theme gap held for the 96/44 hero pair (no display role at that size), each carried by
+    // a reasoned sweep-allow. heroHeadline renders prose, so it has NO fontVariant line.
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(
-      /heroHeadline: \{[\s\S]*?fontWeight: fontWeight\.black,\n {4}color: colors\.textPrimary,\n {2}\},/,
+      /heroHeadline: \{[\s\S]*?fontWeight: fontWeight\.black,[\s\S]*?color: colors\.textPrimary,\n {2}\},/,
     );
-    expect(YEAR_OF_LIFTS_SOURCE).toMatch(
-      /listHeadline: \{[\s\S]*?fontWeight: fontWeight\.black,\n {4}color: colors\.textPrimary,\n {2}\},/,
-    );
+    expect(YEAR_OF_LIFTS_SOURCE).toMatch(/<Type role="section" style=\{styles\.listHeadline\}>\{card\.headline\}<\/Type>/);
   });
 });

@@ -1,16 +1,12 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity,
-  Animated,
+  View, StyleSheet, Animated,
   useWindowDimensions,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { safeDate, safeFormatDate, finiteOr } from '../lib/safeFormat';
 import VolyumeChart from '../components/VolyumeChart';
-import WindowChips from '../components/WindowChips';
 import SegmentedControl from '../components/SegmentedControl';
 import DisplayFigure from '../components/DisplayFigure';
 import {
@@ -19,17 +15,26 @@ import {
 } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, motion, fontFamily } from '../styles/theme';
+import { redesignTokens, motion } from '../styles/theme';
+import { designRole } from '../styles/designRole';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
-import BackHeader from '../components/BackHeader';
+import Page, { usePageSide } from '../components/Page';
+import ScreenHeader from '../components/ScreenHeader';
 import Button from '../components/Button';
-import Card from '../components/Card';
+import Chip from '../components/Chip';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Type from '../components/Type';
 import EmptyState from '../components/EmptyState';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
+import { SkeletonPage, AttentionLine } from '../components/States';
+import { StatPair, DetailRow, FactRow, Disclosure } from '../components/exercise/DetailParts';
+import {
+  detailDate, lockupSet, plateauTitle, scoreWords, sentenceCase, chartYTicks, chartSeries,
+} from '../components/exercise/detailFormat';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { SkeletonCard } from '../components/Skeleton';
-import AnimatedEntrance from '../components/AnimatedEntrance';
 import {
   getExerciseById, getCompletedSetHistoryForExercise, getAllExercises, getExerciseLookup,
   getExerciseGoal, saveExerciseGoal, markGoalAchieved, deleteExerciseGoal,
@@ -54,16 +59,9 @@ import InfoTooltip from '../components/InfoTooltip';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BottomSheet from '../components/BottomSheet';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { DOT_JOIN, kgByReps, kg } from '../lib/format';
-import SetLockup from '../components/SetLockup';
-
-// A records-list row keeps its trailing word ("30 kg × 10 reps"): the set is
-// written by the one formatter, the word "reps" is this list's own wording.
-function prSetWithReps(pr, opts) {
-  const set = kgByReps(pr.value, pr.reps, opts);
-  if (!set) return '-';
-  return pr.reps != null && pr.reps !== '' ? `${set} reps` : set;
-}
+import { kg } from '../lib/format';
+import { formatCount, formatRange } from '../lib/displayFormat';
+import { summariseExerciseSets } from '../lib/sessionSetFormat';
 
 // Loose date parser, accepts "Dec 2025", "December 2025", "2025-12", "12/2025" etc.
 // Returns unix timestamp (ms) for the 1st of the parsed month, or null.
@@ -112,11 +110,12 @@ function parseLooseDate(str) {
 // matching LiftProgressScreen's row lens rename; the two stay distinct
 // (session sum vs single best set).
 const CHART_METRICS = [
-  { key: 'e1rm', label: 'Est. max' },
+  { key: 'e1rm', label: 'Estimated max' },
   { key: 'heaviest', label: 'Max weight' },
   { key: 'reps', label: 'Total reps' },
   { key: 'volume', label: 'Total lifted' },
-  { key: 'bestSetVolume', label: 'Best-set lifted' },
+  // F-242: was "Best-set lifted", an orphan of a name.
+  { key: 'bestSetVolume', label: 'Top set lifted' },
 ];
 
 // D218 (founder order 2026-10-03, audit F-9): on an assistance machine the
@@ -303,15 +302,10 @@ export default function ExerciseDetailScreen({ navigation, route }) {
   // Live-subscribing so a resize (e.g. Android split-screen/freeform) picks
   // up the correct chart width, matching RestTimer.js's useWindowDimensions
   // pattern rather than a frozen module-scope Dimensions.get().
-  const { width: windowWidth, fontScale } = useWindowDimensions();
-  // Stacking rule (L13): at 1.3x text and above a records-list row stacks its
-  // icon, set and date, so the set has the full width instead of the narrow
-  // column left beside the date (the same threshold ShareCardScreen and
-  // ArchetypePicker use).
-  const prRowStacked = (Number(fontScale) || 1) >= 1.3;
+  const { width: windowWidth } = useWindowDimensions();
+  const pageSide = usePageSide();
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const [exercise, setExercise] = useState(null);
   const [loadingExercise, setLoadingExercise] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -327,6 +321,8 @@ export default function ExerciseDetailScreen({ navigation, route }) {
   // weight" default; persisted so the choice survives a reopen (mirrors how the
   // window key is persisted). The other lenses recompute from the same sets.
   const [chartMetric, setChartMetric] = useState('heaviest');
+  // "About this exercise" is closed until asked for (F-236).
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   // Goal state
   const [goal, setGoal] = useState(null);
@@ -482,7 +478,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
           if (!mostReps || s.actualReps > mostReps.actualReps) mostReps = s;
         }
         computedBest1RM = best1RMVal;
-        if (best1RMSet) computedPRs.push({ id: 'pr_1rm', record_type: '1rm_estimate', value: best1RMVal, reps: best1RMSet.actualReps, achieved_date: best1RMSet.createdAt });
+        if (best1RMSet) computedPRs.push({ id: 'pr_1rm', record_type: '1rm_estimate', value: best1RMVal, reps: best1RMSet.actualReps, achieved_date: best1RMSet.createdAt, weight: best1RMSet.weight });
         if (heaviest)   computedPRs.push({ id: 'pr_heavy', record_type: 'heaviest_weight', value: heaviest.weight, reps: heaviest.actualReps, achieved_date: heaviest.createdAt });
         if (mostReps && mostReps !== heaviest) computedPRs.push({ id: 'pr_reps', record_type: 'most_reps', value: mostReps.weight, reps: mostReps.actualReps, achieved_date: mostReps.createdAt });
       } else if (exSemantics === 'assisted' && repsAndWeight) {
@@ -697,42 +693,31 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
   if (!exercise && loadError) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Exercise" />
-        <View style={[styles.loadErrorWrap, { paddingHorizontal: t.screenPadding }]}>
-          <Card padding="xl" style={styles.loadErrorCard} accessibilityRole="alert" accessibilityLabel="Exercise details could not be loaded">
-            <View style={[styles.loadErrorIcon, live.loadErrorIcon]}>
-              <Ionicons name="alert-circle-outline" size={22} color={t.colors.warning} />
-            </View>
-            <Text style={[styles.loadErrorTitle, live.loadErrorTitle]}>Could not load exercise details</Text>
-            <Text style={[styles.loadErrorText, live.loadErrorText]}>
-              Could not load this on your device. Try again. Your workout history has not been changed.
-            </Text>
-            <Button
-              title="Try again"
-              onPress={loadData}
-              loading={loadingExercise}
-              disabled={loadingExercise}
-              accessibilityLabel="Try loading exercise details again"
-              style={styles.loadErrorButton}
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <Page header={<ScreenHeader variant="stack" title="Exercise" onBack={() => navigation.goBack()} />}>
+          <View style={styles.loadErrorWrap} accessibilityLiveRegion="polite">
+            <EmptyState
+              title="Could not load exercise details"
+              text="Could not load this on your device. Try again. Your workout history has not been changed."
+              actionLabel="Try again"
+              onAction={() => loadData()}
+              actionAccessibilityLabel="Try loading exercise details again"
+              busy={loadingExercise}
             />
-          </Card>
-        </View>
+          </View>
+        </Page>
       </SafeAreaView>
     );
   }
 
   if (!exercise) {
-    // Content-shaped skeletons during the initial DB load, instead of a bare
+    // Content-shaped skeleton during the initial DB load, instead of a bare
     // spinner, so it reads as the screen filling in rather than stalling.
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Exercise" />
-        <View style={{ padding: spacing.md, gap: spacing.md }}>
-          <SkeletonCard height={120} />
-          <SkeletonCard height={180} />
-          <SkeletonCard height={92} />
-        </View>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <Page header={<ScreenHeader variant="stack" title="Exercise" onBack={() => navigation.goBack()} />}>
+          <SkeletonPage />
+        </Page>
       </SafeAreaView>
     );
   }
@@ -841,272 +826,152 @@ export default function ExerciseDetailScreen({ navigation, route }) {
     // control's chart_window_changed above IS catalogued and still sends.
   }
 
+  // LOC-868 (F-236): the lift's own numbers lead. The best set is the set that
+  // gave the estimated max (the one the lifts list calls the best set); an
+  // assistance machine's is its least assistance. Every figure below is
+  // written once, in one place.
+  const bestSetPR = prs.find((p) => p.record_type === '1rm_estimate')
+    ?? prs.find((p) => p.record_type === 'least_assistance');
+  const bestSetText = bestSetPR
+    ? lockupSet(
+      { weight: bestSetPR.weight ?? bestSetPR.value, reps: bestSetPR.reps },
+      { units, exerciseType: detailType, assisted: bestSetPR.record_type === 'least_assistance' },
+    )
+    : '';
+  const aboutFacts = [
+    ['Main muscle', primaryMuscle ? sentenceCase(primaryMuscle) : ''],
+    ['Also works', secondaryMuscles.map((m) => {
+      const key = m.muscle || m;
+      return sentenceCase(MUSCLE_DISPLAY_NAMES[key] || key);
+    }).join(', ')],
+    ['Region', subregionLabel ? sentenceCase(subregionLabel) : ''],
+    ['Equipment', equipmentLabel ? sentenceCase(equipmentLabel) : ''],
+    ['Type', exercise.compoundIsolation ? sentenceCase(exercise.compoundIsolation) : ''],
+    ['Level', difficultyLabel ? sentenceCase(difficultyLabel) : ''],
+  ].filter(([, v]) => v);
+  const loadNote = exercise.loadSemantics === 'per_hand'
+    ? 'Weights are entered per hand, one dumbbell or kettlebell of the pair.'
+    : exercise.loadSemantics === 'assisted'
+      ? 'The weight entered here is the assistance. Less assistance means a stronger set.'
+      : exercise.loadSemantics === 'added_bodyweight'
+        ? 'The weight entered here is what you add on top of your own bodyweight.'
+        : '';
+  const chartData = chartSeries(windowedPoints, activeYKey);
+  const chartTicks = chartYTicks(chartData.map((d) => d.value));
+  const chartMetricLabel = chartMetrics.find(m => m.key === shownMetric)?.label ?? 'Strength';
+
+  function openSession(workoutId) {
+    // F-224: a history row opens that session's summary. The summary reads the
+    // rest of the session from the id alone.
+    navigation.navigate('WorkoutSummary', { workoutId, readOnly: true });
+  }
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={exercise.name} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
-        {/* Overview. A stand-in (D218, F-5: sets logged on an exercise the
-            library cannot resolve) has no muscle, equipment or ratings to show,
-            so it carries one muted line saying why instead of invented
-            placeholders. */}
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <Page header={<ScreenHeader variant="stack" title={exercise.name} onBack={() => navigation.goBack()} />}>
+        {/* A stand-in (D218, F-5: sets logged on an exercise the library
+            cannot resolve) has no muscle, equipment or ratings to show, so it
+            carries one muted line saying why instead of invented placeholders. */}
         {exercise.unresolved ? (
-          <Text style={[styles.secMuscleLabel, live.secMuscleLabel]}>
+          <Type role="detail" tone="muted">
             This exercise is not in your library on this device. Its logged sets are shown here.
-          </Text>
-        ) : (
-        <AnimatedEntrance index={0}>
-        <Card style={styles.overviewCard}>
-          <View style={styles.tags}>
-            <View style={[styles.tag, live.tag]}><Text style={[styles.tagText, live.tagText]}>{primaryMuscle}</Text></View>
-            {subregionLabel && (
-              <View style={[styles.tag, live.tag, styles.tagSecondary, live.tagSecondary]}>
-                <Text style={[styles.tagText, live.tagText, styles.tagTextSecondary, live.tagTextSecondary]}>{subregionLabel}</Text>
-              </View>
-            )}
-            {equipmentLabel && (
-              <View style={[styles.tag, live.tag, styles.tagSecondary, live.tagSecondary]}>
-                <Text style={[styles.tagText, live.tagText, styles.tagTextSecondary, live.tagTextSecondary]}>{equipmentLabel}</Text>
-              </View>
-            )}
-            {exercise.compoundIsolation && (
-              <View style={[styles.tag, live.tag, styles.tagSecondary, live.tagSecondary]}>
-                <Text style={[styles.tagText, live.tagText, styles.tagTextSecondary, live.tagTextSecondary]}>
-                  {exercise.compoundIsolation.charAt(0).toUpperCase() + exercise.compoundIsolation.slice(1)}
-                </Text>
-              </View>
-            )}
-            {difficultyLabel && (
-              <View style={[styles.tag, live.tag, styles.tagSecondary, live.tagSecondary]}>
-                <Text style={[styles.tagText, live.tagText, styles.tagTextSecondary, live.tagTextSecondary]}>{difficultyLabel}</Text>
-              </View>
-            )}
-          </View>
-
-          {secondaryMuscles.length > 0 && (
-            <View style={styles.secMuscles}>
-              <Text style={[styles.secMuscleLabel, live.secMuscleLabel]}>Also works</Text>
-              {secondaryMuscles.map((m, i) => {
-                const key = m.muscle || m;
-                const label = MUSCLE_DISPLAY_NAMES[key] || key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ');
-                return (
-                  <View key={i} style={[styles.tag, live.tag, styles.tagSecondary, live.tagSecondary]}>
-                    <Text style={[styles.tagText, live.tagText, styles.tagTextSecondary, live.tagTextSecondary]}>{label}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-
-          {/* D107-2: the weight-entry convention, stated in one sentence for
-              any exercise whose entered number is not simply the total load.
-              Neutral copy - "assistance", never anything body-referencing. */}
-          {(exercise.loadSemantics === 'per_hand' || exercise.loadSemantics === 'assisted' || exercise.loadSemantics === 'added_bodyweight') && (
-            <Text style={[styles.secMuscleLabel, live.secMuscleLabel]}>
-              {exercise.loadSemantics === 'per_hand'
-                ? 'Weights are entered per hand, one dumbbell or kettlebell of the pair.'
-                : exercise.loadSemantics === 'assisted'
-                  ? 'The weight entered here is the assistance. Less assistance means a stronger set.'
-                  : 'The weight entered here is what you add on top of your own bodyweight.'}
-            </Text>
-          )}
-
-          {best1RM > 0 && (
-            <View style={[styles.est1RM, live.est1RM]}>
-              <Ionicons name="trophy-outline" size={16} color={t.colors.gold} />
-              {/* D88: an estimate is never exact. One convention everywhere:
-                  hedged and whole, matching the session rows below. */}
-              <Text style={[styles.est1RMText, live.est1RMText]}>Estimated max: ~{kg(Math.round(best1RM), { units })}</Text>
-              <InfoTooltip text="Your estimated max lift: the most weight you could lift for a single rep, calculated from the sets you have logged. It updates automatically as you get stronger." size={12} />
-            </View>
-          )}
-
-          <View style={[styles.sfrRow, live.sfrRow]}>
-            <View style={styles.sfrItem}>
-              <Text style={[styles.sfrValue, live.sfrValue]}>{exercise.stimulusToFatigueRatio || 3}/5</Text>
-              <View style={styles.sfrLabelRow}>
-                <Text style={[styles.sfrLabel, live.sfrLabel]}>Quality</Text>
-                <InfoTooltip text="Quality: how much growth this exercise produces relative to how tiring it is overall. 5/5 means you get a lot of growth for how tiring it is. 3/5 is moderate. 1/5 means it is very demanding for what you get back." size={11} />
-              </View>
-            </View>
-            <View style={[styles.sfrDivider, live.sfrDivider]} />
-            <View style={styles.sfrItem}>
-              <Text style={[styles.sfrValue, live.sfrValue]}>{exercise.fatigueCost || 3}/5</Text>
-              <View style={styles.sfrLabelRow}>
-                <Text style={[styles.sfrLabel, live.sfrLabel]}>Fatigue</Text>
-                <InfoTooltip text="How much fatigue this exercise creates on your whole body, not just the muscle it works. 5/5 = very demanding (deadlift). 1/5 = minimal fatigue. High-fatigue exercises need more recovery between sessions." size={11} />
-              </View>
-            </View>
-            <View style={[styles.sfrDivider, live.sfrDivider]} />
-            <View style={styles.sfrItem}>
-              <Text style={[styles.sfrValue, live.sfrValue]}>{exercise.defaultRepMin || 6}-{exercise.defaultRepMax || 12}</Text>
-              <Text style={[styles.sfrLabel, live.sfrLabel]}>Rep range</Text>
-            </View>
-          </View>
-        </Card>
-        </AnimatedEntrance>
-        )}
-
-        {/* Personal Record highlight card */}
-        {prs.length > 0 && (() => {
-          const pr1rm   = prs.find(p => p.record_type === '1rm_estimate');
-          const prHeavy = prs.find(p => p.record_type === 'heaviest_weight');
-          // D218 (F-14): an assistance machine's headline is the LEAST
-          // assistance (D107-2: less is stronger), never an estimated max.
-          const prAssist = prs.find(p => p.record_type === 'least_assistance');
-          const prReps  = prs.find(p => p.record_type === 'most_reps');
-          const displayPR = pr1rm || prHeavy || prAssist;
-          if (!displayPR) return null;
-          return (
-            <Card tone="primary" style={styles.prHighlightCard}>
-              <View style={styles.prHighlightHeader}>
-                <Ionicons name="trophy" size={18} color={t.colors.primary} />
-                <SectionLabel tone="muted">Personal records</SectionLabel>
-                {/* D93 (Campaign 2, Phase 3): the records surfaces carry the
-                    PR definition; the celebration toast stays clean. */}
-                <InfoTooltip text={GLOSSARY.pr} size={12} />
-              </View>
-              {/* The headline record is the screen's hero number. It used to
-                  sit as one of up to three flex:1 cells in the row below,
-                  where a ~104dp cell caps the type at `title` (17px) before
-                  "142.5 kg × 8" wraps -- so the one figure this whole screen
-                  exists to report rendered at list size. It now takes its own
-                  full-width line at `display`, which DESIGN_SYSTEM.md reserves
-                  for exactly this ("the one hero number on a screen", one per
-                  screen, and this screen had none). The supporting records
-                  keep the compact row underneath, so the hierarchy reads
-                  headline first, detail second. */}
-              {displayPR && (
-                <View style={styles.prHeroStat}>
-                  {t.redesign ? (
-                    // LOC-742 Step 6 (review items 3, 60, 61): the hero figure is a wrapping row of whole
-                    // pieces ("100.5" then "kg"), grown with the text size and never shrunk to fit.
-                    <DisplayFigure role="big" testID="pr-hero-figure">{kg(displayPR.value, { units, maxDp: 1, fallback: '-' })}</DisplayFigure>
-                  ) : (
-                    <Text style={[styles.prHeroValue, live.prHeroValue]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                      {kg(displayPR.value, { units, maxDp: 1, fallback: '-' })}
-                    </Text>
-                  )}
-                  <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>
-                    {displayPR.record_type === '1rm_estimate' ? 'Est. max'
-                      : displayPR.record_type === 'least_assistance' ? 'Least assistance' : 'Heaviest weight'}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.prHighlightRow}>
-                {prHeavy && displayPR !== prHeavy && (
-                  <View style={[styles.prHighlightStat, live.prHighlightStatBordered]}>
-                    <Text style={[styles.prHighlightStatValue, live.prHighlightStatValue]}>
-                      {kgByReps(prHeavy.value, prHeavy.reps, { units }) ? <SetLockup weight={prHeavy.value} reps={prHeavy.reps} units={units} style={[styles.prHighlightStatValue, live.prHighlightStatValue]} /> : '-'}
-                    </Text>
-                    <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>Heaviest weight</Text>
-                  </View>
-                )}
-                {prReps && (
-                  <View style={[styles.prHighlightStat, prHeavy && displayPR !== prHeavy ? styles.prHighlightStatBordered : null, live.prHighlightStatBordered]}>
-                    {/* Review of D218 (NIT 13): on an assistance machine the
-                        number is the help, so it says so; "50 kg × 12" read as
-                        a load. */}
-                    <Text style={[styles.prHighlightStatValue, live.prHighlightStatValue]}>
-                      {kgByReps(prReps.value, prReps.reps, { units, assisted: detailSemantics === 'assisted' })
-                        ? <SetLockup weight={prReps.value} reps={prReps.reps} units={units} assisted={detailSemantics === 'assisted'} style={[styles.prHighlightStatValue, live.prHighlightStatValue]} />
-                        : '-'}
-                    </Text>
-                    <Text style={[styles.prHighlightStatLabel, live.prHighlightStatLabel]}>Most reps</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.prHighlightDate, live.prHighlightDate]}>
-                Achieved {safeFormatDate(displayPR.achieved_date, 'MMM d yyyy')}
-              </Text>
-            </Card>
-          );
-        })()}
+          </Type>
+        ) : null}
 
         {/* Congratulatory banner, shown briefly when goal is auto-detected as achieved */}
         {congratsBanner && (
-          <Animated.View style={[styles.congratsBanner, live.congratsBanner, { opacity: congratsOpacity }]}>
-            <Ionicons name="checkmark-circle" size={18} color={t.colors.primary} />
-            <Text style={[styles.congratsText, live.congratsText]}>You have hit your target. Set a new one.</Text>
+          <Animated.View style={[styles.congratsBanner, { backgroundColor: t.colors.surface, opacity: congratsOpacity }]}>
+            <Icon name="check" role="row" color={t.colors.textPrimary} />
+            <Type role="label" style={styles.congratsText}>You have hit your target. Set a new one.</Type>
           </Animated.View>
         )}
 
-        {/* Goal section. D218 (F-5, F-14): a target is an estimated max, so it
-            is offered and shown only for an exercise that has one (weight and
-            reps, not an assistance machine) and a real exercise row: a stand-in
-            has none to hang a target on, and a distance or timed exercise or an
-            assistance machine would read "- to 100kg, 100kg to go". */}
-        {!goal && goalEligible && (
-          <Button
-            title="Set a target weight"
-            icon="flag-outline"
-            variant="outline"
-            size="sm"
-            fullWidth={false}
-            onPress={openGoalSheet}
-            style={styles.goalSetLink}
-            accessibilityLabel="Set a target weight"
-          />
+        {/* The lift's own numbers first (F-236): the best set, the one
+            estimated-max line, and two stats. */}
+        {bestSetText ? (
+          <View>
+            <SectionLabel>Best set</SectionLabel>
+            <DisplayFigure role="big" testID="pr-hero-figure" style={styles.heroFigure}>{bestSetText}</DisplayFigure>
+            {best1RM > 0 ? (
+              <View style={styles.estLine}>
+                <Type role="sub" tone="muted" style={styles.estText}>{`Estimated one-rep max ${kg(best1RM, { units, maxDp: 1 })}`}</Type>
+                {/* D88: an estimate is never exact; the word says so. */}
+                <InfoTooltip text="Your estimated max lift: the most weight you could lift for a single rep, calculated from the sets you have logged. It updates automatically as you get stronger." />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {allSessions.length > 0 ? (
+          <View style={styles.section}>
+            <StatPair
+              items={[
+                ...(bestSetText ? [{ value: bestSetText, label: 'Best set', testID: 'stat-best-set' }] : []),
+                { value: formatCount(allSessions.length), label: 'Times logged', testID: 'stat-times-logged' },
+              ]}
+            />
+          </View>
+        ) : null}
+
+        {/* F-241: the title says how long, never "stalled"; the body copy is the
+            engine's own. */}
+        {plateau ? (
+          <View style={styles.section}>
+            <AttentionLine>{plateau.message ? `${plateauTitle(plateau)}. ${plateau.message}` : plateauTitle(plateau)}</AttentionLine>
+          </View>
+        ) : null}
+
+        {/* History: the last sessions' sets, above the chart (F-230); each row opens that session (F-224). */}
+        {history.length > 0 && (
+          <View style={styles.section}>
+            <SectionLabel variant="title" heading>History</SectionLabel>
+            {allSessions.length > history.length ? (
+              <Type role="detail" tone="muted">{`Latest ${history.length} of ${formatCount(allSessions.length)} sessions`}</Type>
+            ) : null}
+            <View style={styles.rows}>
+              {history.map((sessionSets, i) => {
+                const workoutId = sessionSets[0]?.workoutId ?? sessionSets[0]?.workout_id ?? null;
+                const dateText = detailDate(latestSetDate(sessionSets));
+                // Logged order, oldest set first (the read returns newest first).
+                const ordered = [...sessionSets].sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+                const setsText = summariseExerciseSets(ordered, { units, exerciseType: detailType });
+                return workoutId != null ? (
+                  <DetailRow
+                    key={workoutId}
+                    title={dateText}
+                    detail={setsText}
+                    label={`${dateText}, open session. ${setsText}`}
+                    onPress={() => openSession(workoutId)}
+                    testID={`history-row-${i}`}
+                  />
+                ) : (
+                  <FactRow key={`session-${i}`} label={dateText} value={setsText} />
+                );
+              })}
+            </View>
+          </View>
         )}
 
-        {goal && goalEligible && (
-          <Card style={styles.goalCard}>
-            <View style={styles.goalCardHeader}>
-              <View style={styles.goalCardLeft}>
-                <Ionicons name="flag" size={14} color={t.colors.primary} />
-                <SectionLabel tone="muted">Target</SectionLabel>
-              </View>
-              <TouchableOpacity onPress={openGoalSheet} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Edit target">
-                <Ionicons name="pencil-outline" size={14} color={t.colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.goalWeightRow}>
-              <View style={styles.goalWeightItem}>
-                <Text style={[styles.goalWeightValue, live.goalWeightValue]}>{best1RM > 0 ? kg(best1RM, { units, maxDp: 1 }) : '-'}</Text>
-                <Text style={[styles.goalWeightLabel, live.goalWeightLabel]}>Current est. max</Text>
-              </View>
-              <Ionicons name="arrow-forward" size={14} color={t.colors.textMuted} />
-              <View style={styles.goalWeightItem}>
-                <Text style={[styles.goalWeightValue, live.goalWeightValue, { color: t.colors.primary }]}>
-                  {kg(goal.targetWeight, { units, fallback: '-' })}
-                </Text>
-                <Text style={[styles.goalWeightLabel, live.goalWeightLabel]}>
-                  Target{goal.targetDate && safeDate(goal.targetDate) ? `${DOT_JOIN}by ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : ''}
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.goalBarTrack, live.goalBarTrack]}>
-              <View style={[styles.goalBarFill, live.goalBarFill, { width: `${Math.round(goalProgress * 100)}%` }]} />
-            </View>
-
-            <Text style={[
-              styles.goalBarCaption,
-              live.goalBarCaption,
-              goalProgress >= 1 && { color: t.colors.primary },
-            ]}>
-              {goalProgress >= 1
-                ? 'Goal reached.'
-                : `${kg(goalKgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
-            </Text>
-          </Card>
-        )}
-
-        {plateau && (
-          <View style={[styles.plateauBanner, live.plateauBanner]}>
-            <Ionicons name="analytics-outline" size={18} color={t.colors.warning} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.plateauTitle, live.plateauTitle]}>Progress has stalled</Text>
-              <Text style={[styles.plateauBody, live.plateauBody]}>{plateau.message}</Text>
-            </View>
+        {/* History empty state */}
+        {history.length === 0 && exercise && (
+          <View style={styles.section}>
+            <EmptyState
+              compact
+              icon="time-outline"
+              title="You have not logged this exercise yet"
+              text="Add it to a session to start tracking your progress."
+              actionLabel="Start workout"
+              onAction={() => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
+              actionAccessibilityLabel="Start a workout"
+            />
           </View>
         )}
 
         {/* Strength trend chart */}
         {allChartPoints.length >= 2 && (
-          <View style={styles.chartSection}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-              <Text style={[styles.chartLabel, live.chartLabel]}>Strength trend</Text>
+          <View style={styles.section}>
+            <View style={styles.headingLine}>
+              <SectionLabel variant="title" heading>Strength trend</SectionLabel>
               {/* T24/O20: plain-English gloss for the total-lifted lenses.
                   Not GLOSSARY.volume -- that entry describes the app's
                   OTHER "Volume" (weekly hard sets), a different concept. */}
@@ -1115,220 +980,182 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   text={shownMetric === 'volume'
                     ? "Total weight moved: each set's weight times reps, added up."
                     : "Your single heaviest set that session: its weight times reps."}
-                  size={11}
                 />
               )}
             </View>
-            {t.redesign ? (
-              // LOC-742 Step 6 (review item 49): the time range is a selector with a
-              // visible selected state (the Step 2 SegmentedControl), not a bar that
-              // reads as progress. Same windows and keys, same handler; the labels are
-              // the words the weight chart already uses (WEIGHT_WINDOWS), not "1M 3M 6M Y".
-              <SegmentedControl
-                options={TREND_WINDOWS.map(w => ({ label: WEIGHT_WINDOWS.find(x => x.key === w.key)?.label ?? w.label, value: w.key }))}
-                value={chartWindowKey}
-                onChange={selectChartWindow}
-                accessibilityLabel="Strength trend window"
-              />
-            ) : (
-              <WindowChips windows={TREND_WINDOWS} selectedKey={chartWindowKey} onSelect={selectChartWindow}
-                accessibilityPrefix="strength trend window" />
-            )}
-            {!!chartTakeaway && <Text style={[styles.chartTakeaway, live.chartTakeaway]}>{chartTakeaway}</Text>}
-            <View style={styles.chartToggle}>
+            {/* The range is a selector with a visible selected state, in words
+                (WEIGHT_WINDOWS), over the same windows and keys the choice is stored under. */}
+            <SegmentedControl
+              options={TREND_WINDOWS.map(w => ({ label: WEIGHT_WINDOWS.find(x => x.key === w.key)?.label ?? w.label, value: w.key }))}
+              value={chartWindowKey}
+              onChange={selectChartWindow}
+              accessibilityLabel="Strength trend window"
+            />
+            {!!chartTakeaway && <Type role="sub" style={styles.chartTakeaway}>{chartTakeaway}</Type>}
+            <View style={styles.chipRow}>
               {chartMetrics.map(m => (
-                <TouchableOpacity
+                <Chip
                   key={m.key}
-                  style={[styles.chartToggleBtn, live.chartToggleBtn, shownMetric === m.key && [styles.chartToggleBtnActive, live.chartToggleBtnActive]]}
+                  label={m.label}
+                  selected={shownMetric === m.key}
                   onPress={() => selectChartMetric(m.key)}
-                  accessibilityRole="button"
+                  accessibilityRole="radio"
                   accessibilityLabel={m.label}
-                  accessibilityState={{ selected: shownMetric === m.key }}
-                >
-                  <Text style={[styles.chartToggleBtnText, live.chartToggleBtnText, shownMetric === m.key && [styles.chartToggleBtnTextActive, live.chartToggleBtnTextActive]]}>
-                    {m.label}
-                  </Text>
-                </TouchableOpacity>
+                />
               ))}
             </View>
             {windowedPoints.length >= 2 ? (
-              <View style={[styles.chartContainer, live.chartContainer]}>
-                <VolyumeChart
-                  data={windowedPoints.map(d => ({ value: d[activeYKey] }))}
-                  width={windowWidth - spacing.lg * 2 - spacing.md * 2}
-                  height={96}
-                  color={t.colors.primary}
-                  thickness={2}
-                  area
-                  areaTopColor={t.colors.chartFill}
-                  areaBottomColor={t.colors.chartFill}
-                  curved
-                  interactive
-                  highlightIndices={prHighlightIndices}
-                  accessibilityLabel={`${chartMetrics.find(m => m.key === shownMetric)?.label ?? 'Strength'} trend chart`}
-                  formatTooltip={(i) => {
-                    const p = windowedPoints[i];
-                    if (!p) return null;
-                    // T24/O20: volume/bestSetVolume are kg totals that can
-                    // run into five figures, so they get the unit AND an
-                    // en-GB thousands separator, same as the
-                    // LiftProgressScreen headline for the equivalent lens.
-                    const raw = p[activeYKey];
-                    const showsLoad = activeMetricIsWeight || LOAD_TOTAL_METRICS.has(shownMetric);
-                    const title = showsLoad ? kg(Math.round(raw), { units }) : `${Math.round(raw)}`;
-                    return {
-                      title,
-                      sub: p.date ? safeFormatDate(p.date, 'MMM d', '') : '',
-                    };
-                  }}
-                />
+              <View>
+                <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }]}>
+                  <VolyumeChart
+                    data={chartData}
+                    width={windowWidth - pageSide * 2 - redesignTokens.space.md * 2}
+                    height={CHART_HEIGHT}
+                    color={t.colors.primary}
+                    thickness={2}
+                    area
+                    areaTopColor={t.colors.chartFill}
+                    areaBottomColor={t.colors.chartFill}
+                    curved
+                    interactive
+                    sections={3}
+                    yTicks={chartTicks || undefined}
+                    highlightIndices={prHighlightIndices}
+                    accessibilityLabel={`${chartMetricLabel} trend chart`}
+                    formatTooltip={(i) => {
+                      const p = windowedPoints[i];
+                      if (!p) return null;
+                      // T24/O20: volume/bestSetVolume are kg totals that can
+                      // run into five figures, so they get the unit AND an
+                      // en-GB thousands separator, same as the
+                      // LiftProgressScreen headline for the equivalent lens.
+                      const raw = p[activeYKey];
+                      const showsLoad = activeMetricIsWeight || LOAD_TOTAL_METRICS.has(shownMetric);
+                      const title = showsLoad ? kg(Math.round(raw), { units }) : `${Math.round(raw)}`;
+                      return {
+                        title,
+                        sub: p.date ? detailDate(p.date) : '',
+                      };
+                    }}
+                  />
+                </View>
+                {/* F-163: the long press that reads a point is not guessable. */}
+                <Type role="detail" tone="muted" style={styles.holdCaption}>Hold to read</Type>
               </View>
             ) : (
-              <Text style={[styles.chartEmptyHint, live.chartEmptyHint]}>Not enough data in this window yet.</Text>
+              <Type role="detail" tone="muted">Not enough data in this window yet.</Type>
             )}
             {shownMetric === 'e1rm' && (
-              <Text style={[styles.e1rmNote, live.e1rmNote]}>
+              <Type role="detail" tone="muted">
                 Estimated from your top set using standard strength formulas. Best for rep ranges 2 to 10.
-              </Text>
+              </Type>
             )}
           </View>
         )}
 
-        {/* History */}
-        {history.length > 0 && (
+        {/* Goal section. D218 (F-5, F-14): a target is an estimated max, so it
+            is offered and shown only for an exercise that has one (weight and
+            reps, not an assistance machine) and a real exercise row: a stand-in
+            has none to hang a target on, and a distance or timed exercise or an
+            assistance machine would read "- to 100kg, 100kg to go". */}
+        {!goal && goalEligible && (
           <View style={styles.section}>
-            <SectionLabel>History (last {history.length} sessions)</SectionLabel>
-            {history.map((sessionSets, i) => {
-              const firstSet = sessionSets[0];
-              // EL-7: ballistic sets never estimate a one-rep max. D218 (F-14):
-              // nor does any row isEstimatedMaxRow refuses (warm-up, myo-reps,
-              // rest-pause, a distance or duration set, an assistance machine),
-              // the rows the records card and the overview read.
-              const e1rmSets = sessionSets.filter(s => !isBallisticEvidenceRow(s));
-              const estSets = e1rmSets.filter(s => isEstimatedMaxRow(s, detailType, detailSemantics));
-              const sessionEst1RM = estSets.length ? Math.max(...estSets.map(s => calculate1RM(s.weight || 0, s.actualReps || 0))) : 0;
-              return (
-                <Card radius="md" style={styles.historyCard} key={i}>
-                  <Text style={[styles.historyDate, live.historyDate]}>{safeFormatDate(firstSet.createdAt, 'MMM d')}</Text>
-                  <View style={styles.historySets}>
-                    {sessionSets.map((s, j) => (
-                      <Text key={j} style={[styles.historySetText, live.historySetText]}>
-                        <SetLockup weight={s.weight} reps={s.actualReps} units={units} style={[styles.historySetText, live.historySetText]} />
-                        {s.set_type === 'warmup' || s.setType === 'warmup' ? ', Warm-up' : ''}
-                        {s.set_type === 'dropset' || s.setType === 'dropset' ? ', Drop set' : ''}
-                        {/* EL-7: truthful label only, same mechanism as warm-up/drop-set above. */}
-                        {(s.evidenceClass ?? s.evidence_class) === 'circuit_ballistic' ? ', Circuit, Ballistic'
-                          : (s.evidenceClass ?? s.evidence_class) === 'circuit' ? ', Circuit'
-                          : (s.evidenceClass ?? s.evidence_class) === 'ballistic' ? ', Ballistic' : ''}
-                      </Text>
-                    ))}
-                  </View>
-                  {sessionEst1RM > 0 && (
-                    <Text style={[styles.historyEst, live.historyEst]}>Est. max: ~{kg(sessionEst1RM, { units, maxDp: 0 })}</Text>
-                  )}
-                </Card>
-              );
-            })}
+            <Button
+              title="Set a target weight"
+              icon="flag-outline"
+              variant="outline"
+              size="sm"
+              fullWidth={false}
+              onPress={openGoalSheet}
+              style={styles.goalSetLink}
+              accessibilityLabel="Set a target weight"
+            />
           </View>
         )}
 
-        {/* History empty state */}
-        {history.length === 0 && exercise && (
-          <EmptyState
-            compact
-            icon="time-outline"
-            title="You have not logged this exercise yet"
-            text="Add it to a session to start tracking your progress."
-            actionLabel="Start workout"
-            onAction={() => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
-            actionAccessibilityLabel="Start a workout"
-          />
+        {goal && goalEligible && (
+          <View style={styles.section}>
+            <View style={styles.headingLine}>
+              <SectionLabel variant="title" heading>Target</SectionLabel>
+              {/* F-195: a 16 dp glyph in a 48 dp control. */}
+              <Press label="Edit target" onPress={openGoalSheet} style={styles.editTarget}>
+                <Icon name="pencil-outline" role="inline" color={t.colors.textMuted} />
+              </Press>
+            </View>
+            <FactRow
+              label="Target weight"
+              value={kg(goal.targetWeight, { units, fallback: '-' })}
+              detail={goal.targetDate && safeDate(goal.targetDate) ? `By ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : undefined}
+            />
+            <View style={[styles.goalBarTrack, { backgroundColor: t.colors.surface2 }]}>
+              <View style={[styles.goalBarFill, { backgroundColor: t.colors.primaryFill, width: `${Math.round(goalProgress * 100)}%` }]} />
+            </View>
+            <Type role="detail" tone="muted" style={styles.goalCaption}>
+              {goalProgress >= 1
+                ? 'Goal reached.'
+                : `${kg(goalKgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
+            </Type>
+          </View>
         )}
 
         {/* PRs */}
         {prs.length > 0 && (
           <View style={styles.section}>
             {/* D88: was "All-time bests" beside a "Personal records" card on
-                the same screen, for one list. One name. D93 (Phase 3): both
-                records sections carry the same PR definition. */}
-            <View style={styles.prListHeader}>
-              <SectionLabel>Personal records</SectionLabel>
-              <InfoTooltip text={GLOSSARY.pr} size={12} />
+                the same screen, for one list. One name. D93 (Phase 3): the
+                records section carries the PR definition. */}
+            <View style={styles.headingLine}>
+              <SectionLabel variant="title" heading>Personal records</SectionLabel>
+              <InfoTooltip text={GLOSSARY.pr} />
             </View>
             {prs.slice(0, 5).map((pr) => (
-              // LOC-742 Step 6 (no clipping at 2.0x): with the redesign on the date drops under the record
-              // when the row is too narrow for both, instead of squeezing "100.5kg" past its box.
-              <Card radius="md" style={[styles.prRow, t.redesign && styles.prRowWrap, !t.redesign && prRowStacked && styles.prRowStacked]} key={pr.id}>
-                <Ionicons
-                  name={pr.record_type === '1rm_estimate' ? 'trophy-outline' :
-                   pr.record_type === 'heaviest_weight' || pr.record_type === 'least_assistance' ? 'barbell-outline' : 'repeat-outline'}
-                  size={22}
-                  color={t.colors.gold}
-                />
-                <View style={[styles.prInfo, t.redesign && styles.prInfoWrap, !t.redesign && prRowStacked && styles.prInfoStacked]}>
-                  <Text style={[styles.prLabel, live.prLabel]}>
-                    {pr.record_type === '1rm_estimate' ? 'Est. max' :
-                     pr.record_type === 'heaviest_weight' ? 'Heaviest weight' :
-                     pr.record_type === 'least_assistance' ? 'Least assistance' : 'Most reps'}
-                  </Text>
-                  <Text style={[styles.prValue, live.prValue]}>
-                    {pr.record_type === '1rm_estimate' ? kg(pr.value, { units, maxDp: 1, fallback: '-' }) :
-                     pr.record_type === 'most_reps' && detailSemantics === 'assisted'
-                       ? prSetWithReps(pr, { units, assisted: true })
-                       : prSetWithReps(pr, { units })}
-                  </Text>
-                </View>
-                <Text style={[styles.prDate, live.prDate]}>{safeFormatDate(pr.achieved_date, 'MMM d yyyy')}</Text>
-              </Card>
+              <FactRow
+                key={pr.id}
+                label={pr.record_type === '1rm_estimate' ? 'Est. max' :
+                  pr.record_type === 'heaviest_weight' ? 'Heaviest weight' :
+                    pr.record_type === 'least_assistance' ? 'Least assistance' : 'Most reps'}
+                detail={detailDate(pr.achieved_date)}
+                value={pr.record_type === '1rm_estimate'
+                  ? kg(pr.value, { units, maxDp: 1, fallback: '-' })
+                  : (lockupSet({ weight: pr.value, reps: pr.reps }, {
+                    units,
+                    exerciseType: detailType,
+                    assisted: pr.record_type === 'least_assistance' || (pr.record_type === 'most_reps' && detailSemantics === 'assisted'),
+                    repsWord: true,
+                  }) || '-')}
+              />
             ))}
           </View>
         )}
 
-        {/* Similar exercises, horizontal scroll of small cards */}
+        {/* Similar exercises: rows that open that exercise */}
         {substitutes.length > 0 && (
           <View style={styles.section}>
-            <SectionLabel>Similar exercises</SectionLabel>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.subScrollContent}
-            >
+            <SectionLabel variant="title" heading>Similar exercises</SectionLabel>
+            <View style={styles.rows}>
               {substitutes.map(({ exercise: sub }) => {
                 const subPrimary = MUSCLE_DISPLAY_NAMES[(sub.primaryMuscle || '').toLowerCase()] || sub.primaryMuscle;
                 return (
-                  <Card
+                  <DetailRow
                     key={sub.id}
+                    title={sub.name}
+                    detail={sentenceCase(sub.equipment || subPrimary || '')}
+                    label={`View ${sub.name}`}
                     // Origin-aware hero zoom (D31): pushing to the substitute's
-                    // own detail grows it from this small card's measured rect;
+                    // own detail grows it from this row's measured rect;
                     // a null rect falls back to the app's centre zoom.
                     onPressWithLayout={(rect) => navigation.push('ExerciseDetail', { exerciseId: sub.id, exerciseName: sub.name, __heroOrigin: rect || undefined })}
-                    surface="surface2"
-                    radius="md"
-                    padding="md"
-                    style={styles.subCard}
-                    accessibilityLabel={`View ${sub.name}`}
-                  >
-                    <Text style={[styles.subCardName, live.subCardName]} numberOfLines={2}>{sub.name}</Text>
-                    <View style={styles.subCardFooter}>
-                      {sub.equipment ? (
-                        <Ionicons name="barbell-outline" size={11} color={t.colors.textMuted} />
-                      ) : null}
-                      <Text style={[styles.subCardEquipment, live.subCardEquipment]} numberOfLines={1}>
-                        {sub.equipment || subPrimary || ''}
-                      </Text>
-                    </View>
-                  </Card>
+                  />
                 );
               })}
-            </ScrollView>
+            </View>
           </View>
         )}
 
         {/* D151: structured instructions from the corpus, the same three
             fields the active-workout sheet shows (Setup / Execution / Watch)
             so the two surfaces never disagree. A custom exercise (no corpus
-            row) keeps the numbered-steps rendering of its own notes. The
-            separate amber "cue" card is gone: it repeated this text. */}
+            row) keeps the numbered-steps rendering of its own notes. */}
         {(() => {
           const instructions = instructionsFor(exercise);
           if (instructions) {
@@ -1339,15 +1166,15 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             ].filter(Boolean);
             return (
               <View style={styles.section}>
-                <SectionLabel>How to do it</SectionLabel>
-                <Card radius="md" style={styles.notesCard}>
-                  {blocks.map(([label, text], i) => (
-                    <View key={label} style={i > 0 ? styles.stepRowSpaced : null}>
-                      <Text style={[styles.adaptedLabel, live.adaptedLabel]} accessibilityRole="header">{label}</Text>
-                      <Text style={[styles.stepText, live.stepText]}>{text}</Text>
+                <SectionLabel variant="title" heading>How to do it</SectionLabel>
+                <View style={styles.prose}>
+                  {blocks.map(([label, text]) => (
+                    <View key={label}>
+                      <Type role="labelStrong" accessibilityRole="header">{label}</Type>
+                      <Type role="body" tone="muted" paragraph>{text}</Type>
                     </View>
                   ))}
-                </Card>
+                </View>
               </View>
             );
           }
@@ -1356,21 +1183,19 @@ export default function ExerciseDetailScreen({ navigation, route }) {
           const steps = splitInstructionSteps(instructionText);
           return (
             <View style={styles.section}>
-              <SectionLabel>How to do it</SectionLabel>
-              <Card radius="md" style={styles.notesCard}>
+              <SectionLabel variant="title" heading>How to do it</SectionLabel>
+              <View style={styles.prose}>
                 {steps.length >= 2 ? (
                   steps.map((step, i) => (
-                    <View key={i} style={[styles.stepRow, i > 0 && styles.stepRowSpaced]}>
-                      <View style={[styles.stepNumber, live.stepNumber]}>
-                        <Text style={[styles.stepNumberText, live.stepNumberText]}>{i + 1}</Text>
-                      </View>
-                      <Text style={[styles.stepText, live.stepText]}>{step}</Text>
+                    <View key={i} style={styles.stepRow}>
+                      <Type role="labelStrong" style={styles.stepNumber}>{`${i + 1}.`}</Type>
+                      <Type role="body" tone="muted" paragraph style={styles.stepText}>{step}</Type>
                     </View>
                   ))
                 ) : (
-                  <Text style={[styles.notesText, live.notesText]}>{instructionText}</Text>
+                  <Type role="body" tone="muted" paragraph>{instructionText}</Type>
                 )}
-              </Card>
+              </View>
             </View>
           );
         })()}
@@ -1382,22 +1207,40 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             first-class. */}
         {adaptedLines.length > 0 && (
           <View style={styles.section}>
-            <SectionLabel>Ways to set this up</SectionLabel>
-            <Card radius="md" style={styles.notesCard}>
-              {adaptedLines.map((line, i) => (
-                <View key={line.context} style={i > 0 ? styles.stepRowSpaced : null}>
-                  <Text
-                    style={[styles.adaptedLabel, live.adaptedLabel]}
-                    accessibilityRole="header"
-                  >
-                    {line.label}
-                  </Text>
-                  <Text style={[styles.notesText, live.notesText]}>{line.text}</Text>
+            <SectionLabel variant="title" heading>Ways to set this up</SectionLabel>
+            <View style={styles.prose}>
+              {adaptedLines.map((line) => (
+                <View key={line.context}>
+                  <Type role="labelStrong" accessibilityRole="header">{line.label}</Type>
+                  <Type role="body" tone="muted" paragraph>{line.text}</Type>
                 </View>
               ))}
-            </Card>
+            </View>
           </View>
         )}
+
+        {/* About this exercise (F-236): the library's facts about the movement,
+            below the lift's own numbers and closed until asked for. A stand-in
+            has none to show. */}
+        {!exercise.unresolved ? (
+          <View style={styles.section}>
+            <Disclosure title="About this exercise" open={aboutOpen} onToggle={() => setAboutOpen((o) => !o)}>
+              {aboutFacts.map(([label, value]) => <FactRow key={label} label={label} value={value} />)}
+              {loadNote ? <Type role="body" tone="muted" paragraph style={styles.loadNote}>{loadNote}</Type> : null}
+              <FactRow
+                label="Quality"
+                value={scoreWords(exercise.stimulusToFatigueRatio || 3)}
+                tooltip="Quality: how much growth this exercise produces relative to how tiring it is overall. 5 of 5 means you get a lot of growth for how tiring it is. 3 of 5 is moderate. 1 of 5 means it is very demanding for what you get back."
+              />
+              <FactRow
+                label="Fatigue"
+                value={scoreWords(exercise.fatigueCost || 3)}
+                tooltip="How much fatigue this exercise creates on your whole body, not just the muscle it works. 5 of 5 is very demanding (deadlift). 1 of 5 is minimal fatigue. High-fatigue exercises need more recovery between sessions."
+              />
+              <FactRow label="Rep range" value={formatRange(exercise.defaultRepMin || 6, exercise.defaultRepMax || 12)} />
+            </Disclosure>
+          </View>
+        ) : null}
 
         {/* EL-18: delete is only ever reachable for a CUSTOM exercise, from
             its own detail screen - never for a canonical/built-in row. */}
@@ -1414,7 +1257,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             />
           </View>
         ) : null}
-      </ScrollView>
+      </Page>
 
       {/* Goal-setting bottom sheet.
           D36a (item 17 modal tails, 2026-07-10): migrated off a hand-rolled
@@ -1433,15 +1276,14 @@ export default function ExerciseDetailScreen({ navigation, route }) {
         keyboardAvoiding
         accessibilityLabel={goal ? 'Edit target' : 'Set a target weight'}
       >
-            <Text style={[styles.modalTitle, live.modalTitle]}>{goal ? 'Edit target' : 'Set a target weight'}</Text>
-            <Text style={[styles.modalSubtitle, live.modalSubtitle]}>
+            <Type role="sheetTitle" accessibilityRole="header">{goal ? 'Edit target' : 'Set a target weight'}</Type>
+            <Type role="sub" tone="muted" paragraph>
               Based on your estimated max. Progress will be shown each time you open this exercise.
-            </Text>
+            </Type>
 
             <TextField
               label={`Target weight (${units})`}
-              fieldStyle={styles.weightField}
-              inputStyle={[styles.weightInput, live.weightInput]}
+              inputStyle={[designRole('big', t.colors.textPrimary).style, styles.weightInput]}
               value={goalWeightInput}
               onChangeText={setGoalWeightInput}
               keyboardType="decimal-pad"
@@ -1452,8 +1294,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
             <TextField
               label="Target date (optional)"
-              fieldStyle={styles.dateField}
-              inputStyle={[styles.dateInput, live.dateInput]}
+              inputStyle={designRole('body', t.colors.textPrimary).style}
               value={goalDateInput}
               onChangeText={setGoalDateInput}
               placeholder="e.g. Dec 2025"
@@ -1465,10 +1306,9 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
             <Button
               title="Save goal"
-              style={styles.saveGoalBtn}
-              textStyle={[styles.saveGoalBtnText, live.saveGoalBtnText]}
               onPress={handleSaveGoal}
               disabled={goalSaving || !goalWeightInput}
+              disabledReason="Enter a target weight"
               loading={goalSaving}
               accessibilityLabel="Save goal"
               accessibilityState={{ disabled: goalSaving || !goalWeightInput }}
@@ -1491,396 +1331,52 @@ export default function ExerciseDetailScreen({ navigation, route }) {
   );
 }
 
+/** The newest readable date among a session's sets (null when none reads). */
+function latestSetDate(sets) {
+  let best = null;
+  for (const s of sets) {
+    const d = safeDate(s.createdAt ?? s.created_at);
+    if (d && (best == null || d.getTime() > best)) best = d.getTime();
+  }
+  return best;
+}
+
+const S = redesignTokens.space;
+const CHART_HEIGHT = 140;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
-  overviewCard: {
-    gap: spacing.md,
-  },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  tag: {
-    backgroundColor: colors.primaryBg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-  },
-  tagText: { ...type.label, color: colors.primary },
-  tagSecondary: { backgroundColor: colors.surface2 },
-  tagTextSecondary: { color: colors.textSecondary },
-  secMuscles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  secMuscleLabel: { ...type.label, color: colors.textMuted },
-  est1RM: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: withAlpha(colors.gold, 0.082),
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-  },
-  est1RMText: { ...type.bodyStrong, color: colors.gold },
-  sfrRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-  },
-  sfrItem: { flex: 1, alignItems: 'center', gap: spacing.xxs },
-  sfrValue: { ...type.num('title'), color: colors.textPrimary },
-  sfrLabel: { ...type.caption, color: colors.textMuted },
-  sfrLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  sfrDivider: { width: 1, height: 36, backgroundColor: colors.border },
-  chartSection: { gap: spacing.sm },
-  chartTakeaway: { ...type.bodySm, color: colors.textSecondary },
-  chartEmptyHint: { ...type.caption, color: colors.textMuted, fontStyle: 'italic', paddingVertical: spacing.md },
-  chartLabel: {
-    ...type.captionStrong,
-    color: colors.textMuted,
-  },
-  chartToggle: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'flex-start' },
-  loadErrorWrap: { flex: 1, padding: spacing.lg, justifyContent: 'center' },
-  loadErrorCard: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  loadErrorIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: withAlpha(colors.warning, 0.12),
-    marginBottom: spacing.xs,
-  },
-  loadErrorTitle: { ...type.title, color: colors.textPrimary, textAlign: 'center' },
-  loadErrorText: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
-  loadErrorButton: { marginTop: spacing.md, alignSelf: 'stretch' },
-  chartToggleBtn: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chartToggleBtnActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  chartToggleBtnText: { fontSize: fontSize.xs, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  chartToggleBtnTextActive: { color: colors.primary },
-  e1rmNote: { ...type.caption, color: colors.textMuted, marginTop: spacing.xs, fontStyle: 'italic' },
-  chartContainer: {
-    height: 120,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    overflow: 'hidden',
-  },
-  section: { gap: spacing.md },
-  historyCard: {
-    gap: spacing.sm,
-  },
-  historyDate: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  historySets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  historySetText: { fontSize: fontSize.sm, color: colors.textSecondary },
-  historyEst: { ...type.num('caption'), color: colors.textMuted },
-  prRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  prRowStacked: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-  },
-  prInfo: { flex: 1 },
-  prRowWrap: { flexWrap: 'wrap' },
-  prInfoWrap: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
-  // Legacy look, 1.3x text and up: the column has no height to share out, so the info block sizes to its content and takes the full width.
-  prInfoStacked: { flex: 0, alignSelf: 'stretch' },
-  prLabel: { fontSize: fontSize.sm, color: colors.textMuted },
-  prValue: { ...type.num('bodyStrong'), color: colors.textPrimary },
-  prDate: { ...type.num('caption'), color: colors.textMuted },
-  // Similar exercises, horizontal scroll cards
-  subScrollContent: {
-    gap: spacing.sm,
-    paddingRight: spacing.lg,
-  },
-  subCard: {
-    width: 140,
-    height: 72,
-    justifyContent: 'space-between',
-  },
-  subCardName: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    lineHeight: 17,
-  },
-  subCardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  subCardEquipment: {
-    ...type.caption,
-    color: colors.textMuted,
-    flex: 1,
-  },
-  // PR highlight card
-  prHighlightCard: {
-    gap: spacing.sm,
-  },
-  prHighlightHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  prListHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  prHighlightRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  prHighlightStat: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  prHighlightStatBordered: {
-    paddingLeft: spacing.md,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.border,
-  },
-  // The hero record: full width, so it is not capped by a flex:1 cell.
-  prHeroStat: { gap: spacing.xxs, marginBottom: spacing.sm },
-  prHeroValue: {
-    ...type.num('display'),
-    color: colors.primary,
-  },
-  prHighlightStatValue: {
-    ...type.num('title'),
-    color: colors.primary,
-  },
-  prHighlightStatLabel: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  prHighlightDate: {
-    ...type.caption,
-    color: colors.textMuted,
-    fontStyle: 'italic',
-  },
-  notesCard: {},
-  notesText: { ...type.bodySm, color: colors.textSecondary },
-  adaptedLabel: { ...type.captionStrong, color: colors.textPrimary, marginBottom: 2 },
-  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  stepRowSpaced: { marginTop: spacing.md },
-  stepNumber: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.hair,
-  },
-  stepNumberText: { fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.primary },
-  stepText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  plateauBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.warningBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  plateauTitle: {
-    ...type.label,
-    color: colors.warning,
-    marginBottom: spacing.xxs,
-  },
-  plateauBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  // Goal section
-  goalSetLink: {
-    alignSelf: 'flex-start',
-  },
-  goalCard: {
-    gap: spacing.sm,
-  },
-  goalCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  goalCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  goalWeightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  goalWeightItem: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  goalWeightValue: {
-    ...type.num('title'),
-    color: colors.textPrimary,
-  },
-  goalWeightLabel: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  goalBarTrack: {
-    height: 6,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-  },
-  goalBarFill: {
-    height: 6,
-    backgroundColor: colors.primaryFill,
-    borderRadius: radius.sm,
-  },
-  goalBarCaption: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  // Congrats banner
+  safe: { flex: 1 },
+  section: { marginTop: S.xl, gap: S.sm },
+  rows: { marginTop: S.xs },
+  headingLine: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs, minHeight: touchTarget.minimum },
+  heroFigure: { marginTop: S.xs },
+  estLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.xs, marginTop: S.xs },
+  estText: { flexShrink: 1 },
+  chartTakeaway: { marginTop: S.xs },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.sm, rowGap: S.sm },
+  chartPanel: { borderRadius: redesignTokens.round.panel, padding: S.md },
+  holdCaption: { marginTop: S.xs },
+  prose: { gap: S.md },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.md },
+  stepNumber: { minWidth: S.xl },
+  stepText: { flex: 1 },
+  loadNote: { paddingVertical: S.sm },
+  loadErrorWrap: { marginTop: S.xl },
+  skeletonWrap: { marginTop: S.md },
+  goalSetLink: { alignSelf: 'flex-start' },
+  editTarget: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  goalBarTrack: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },
+  goalBarFill: { height: S.sm, borderRadius: S.xs },
+  goalCaption: { marginTop: S.xs },
   congratsBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, 0.251),
+    columnGap: S.sm,
+    borderRadius: redesignTokens.round.panel,
+    padding: S.md,
+    marginBottom: S.lg,
   },
-  congratsText: {
-    ...type.label,
-    flex: 1,
-    color: colors.primary,
-  },
-  // Goal modal. BottomSheet supplies the backdrop, panel chrome and drag
-  // handle now (D36a migration) -- only the content-level styles remain.
-  modalTitle: {
-    ...type.title,
-    color: colors.textPrimary,
-  },
-  modalSubtitle: {
-    ...type.bodySm,
-    color: colors.textMuted,
-  },
-  weightField: {
-    borderRadius: radius.md,
-  },
-  weightInput: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    textAlign: 'center',
-  },
-  dateField: {
-    borderRadius: radius.md,
-  },
-  dateInput: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.md,
-  },
-  saveGoalBtn: {
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    marginTop: spacing.sm,
-  },
-  saveGoalBtnText: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  removeGoalLink: {
-    alignSelf: 'center',
-  },
+  congratsText: { flex: 1 },
+  weightInput: { textAlign: 'center' },
+  removeGoalLink: { alignSelf: 'center' },
 });
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/height/overflow/borderWidth, no token) are
-// correctly omitted -- there is nothing to unfreeze for them. Same pattern
-// as AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    tag: { backgroundColor: t.colors.primaryBg },
-    tagText: { ...t.type.label, color: t.colors.primary },
-    tagSecondary: { backgroundColor: t.colors.surface2 },
-    tagTextSecondary: { color: t.colors.textSecondary },
-    secMuscleLabel: { ...t.type.label, color: t.colors.textMuted },
-    est1RM: { backgroundColor: withAlpha(t.colors.gold, 0.082) },
-    est1RMText: { ...t.type.bodyStrong, color: t.colors.gold },
-    sfrRow: { borderTopColor: t.colors.borderSubtle },
-    sfrValue: { ...t.type.num('title'), color: t.colors.textPrimary },
-    sfrLabel: { ...t.type.caption, color: t.colors.textMuted },
-    sfrDivider: { backgroundColor: t.colors.border },
-    chartTakeaway: { ...t.type.bodySm, color: t.colors.textSecondary },
-    chartEmptyHint: { ...t.type.caption, color: t.colors.textMuted },
-    chartLabel: { ...t.type.captionStrong, color: t.colors.textMuted },
-    loadErrorIcon: { backgroundColor: withAlpha(t.colors.warning, 0.12) },
-    loadErrorTitle: { ...t.type.title, color: t.colors.textPrimary },
-    loadErrorText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    chartToggleBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    chartToggleBtnActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    chartToggleBtnText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    chartToggleBtnTextActive: { color: t.colors.primary },
-    e1rmNote: { ...t.type.caption, color: t.colors.textMuted },
-    chartContainer: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    historyDate: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    historySetText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    historyEst: { ...t.type.num('caption'), color: t.colors.textMuted },
-    prLabel: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    prValue: { ...t.type.num('bodyStrong'), color: t.colors.textPrimary },
-    prDate: { ...t.type.num('caption'), color: t.colors.textMuted },
-    subCardName: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    subCardEquipment: { ...t.type.caption, color: t.colors.textMuted },
-    prHighlightStatBordered: { borderLeftColor: t.colors.border },
-    prHeroValue: { ...t.type.num('display'), color: t.colors.primary },
-    prHighlightStatValue: { ...t.type.num('title'), color: t.colors.primary },
-    prHighlightStatLabel: { ...t.type.caption, color: t.colors.textMuted },
-    prHighlightDate: { ...t.type.caption, color: t.colors.textMuted },
-    notesText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    adaptedLabel: { ...t.type.captionStrong, color: t.colors.textPrimary },
-    stepNumber: { backgroundColor: t.colors.primaryBg },
-    stepNumberText: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    stepText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    plateauBanner: { backgroundColor: t.colors.warningBg },
-    plateauTitle: { ...t.type.label, color: t.colors.warning },
-    plateauBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    goalWeightValue: { ...t.type.num('title'), color: t.colors.textPrimary },
-    goalWeightLabel: { ...t.type.caption, color: t.colors.textMuted },
-    goalBarTrack: { backgroundColor: t.colors.surface2 },
-    goalBarFill: { backgroundColor: t.colors.primaryFill },
-    goalBarCaption: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    congratsBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.251) },
-    congratsText: { ...t.type.label, color: t.colors.primary },
-    modalTitle: { ...t.type.title, color: t.colors.textPrimary },
-    modalSubtitle: { ...t.type.bodySm, color: t.colors.textMuted },
-    weightInput: { fontSize: t.fontSize.xxl },
-    dateInput: { fontSize: t.fontSize.md },
-    saveGoalBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-  };
-}

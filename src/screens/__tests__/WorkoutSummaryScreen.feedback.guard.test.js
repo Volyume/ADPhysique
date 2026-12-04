@@ -8,65 +8,38 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     expect(SOURCE).toContain("const values = field === 'jointDiscomfort'");
     expect(SOURCE).toContain('? [0, 1, 2, 3]');
     expect(SOURCE).toContain(': Array.from({ length: max }, (_, i) => i + 1);');
-    expect(SOURCE).toContain('hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}');
-    expect(SOURCE).toMatch(/ratingBtns: \{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing\.xs, minHeight: 44 \}/);
-    expect(SOURCE).toMatch(/ratingBtn: \{\s*width: touchTarget\.minimum, height: touchTarget\.minimum, minWidth: touchTarget\.minimum,/);
+    // RE-POINTED (LOC-868): each rating value is a kit Chip (48 dp minimum height, its own tick for the
+    // selected one, radio role) in a wrapping row, instead of a hand-sized bordered button with a
+    // hitSlop; the stable values above are unchanged.
+    expect(SOURCE).toMatch(/<Chip\s+key=\{i\}\s+label=\{String\(i\)\}\s+selected=\{value === i\}/);
+    expect(SOURCE).toMatch(/ratingChoices: \{ flexDirection: 'row', flexWrap: 'wrap'/);
+    expect(SOURCE).toContain('accessibilityRole="radio"');
   });
 
+  // RE-POINTED (LOC-868): the footer is the approved frame's two stacked full-width actions: "Done" the
+  // solid ink primary, "Share workout" the outlined secondary (always, no video step-up). The footer
+  // keeps its flat bottom token, its own hairline and no measured height (the contract
+  // bottomBarInset.guard pins); the old doneBtn/shareFooterBtn style objects are gone.
   test('keeps completed-workout footer compact and stable', () => {
-    // old -> new (design-usability-audit-2026-07-09 Batch 2 wave B, Button
-    // adoption): Close/Share were hand-rolled TouchableOpacity elements; they
-    // now render through the shared Button primitive (variant="secondary" /
-    // "tertiary"), passing the SAME doneBtn/shareFooterBtn/*Text style
-    // objects via Button's style/textStyle props, so the pinned literal
-    // style assertions below are unchanged. The "Saving"/"Close" text swap
-    // and the share icon are now Button props (title/icon), not raw JSX, so
-    // those two assertions are re-pointed at the Button call sites.
-    // Coherence pass (2026-09-03): Close became the primary "Done" (the
-    // terminal action of the core loop, same register as Today's Start
-    // workout); doneBtn keeps its layout keys and drops its own fill.
-    expect(SOURCE).toMatch(/stickyFooter: \{[\s\S]*paddingTop: spacing\.sm,[\s\S]*minHeight: 68/);
-    // CP-10 stage 3 (theming FINAL batch, 2026-07-10): WorkoutSummaryScreen
-    // now reads a live theme (src/hooks/useTheme.js); stickyFooter gained a
-    // live.stickyFooter override ahead of the inline paddingBottom object.
-    // The frozen `styles.stickyFooter` definition (asserted above) is
-    // byte-identical -- mechanical only.
-    // R2-6 (remediation 2026-07-11, founder device walk build 2684): the
-    // footer no longer measures its own height. It is a normal-flow sibling
-    // below the scroll (never an overlay), so the scroll content's bottom
-    // padding is independent of it and the onLayout/setFooterHeight plumbing
-    // is gone. The flat spacing.lg token STAYS (the tab band below owns the
-    // system inset; bottomBarInset.guard pins the full contract).
+    expect(SOURCE).toMatch(/stickyFooter: \{\s*borderTopWidth: StyleSheet\.hairlineWidth,\s*paddingTop: spacing\.sm,/);
     expect(SOURCE).toMatch(/<View style=\{\[styles\.stickyFooter, live\.stickyFooter, \{ paddingBottom: spacing\.lg \}\]\}>/);
     expect(SOURCE).not.toMatch(/setFooterHeight/);
-    expect(SOURCE).toContain('<TouchableOpacity');
+    expect(SOURCE).not.toContain('<TouchableOpacity');
     expect(SOURCE).toContain("title={saving ? 'Saving' : 'Done'}");
     expect(SOURCE).toMatch(/title=\{saving \? 'Saving' : 'Done'\}[\s\S]*?variant="primary"/);
-    // D229 addendum 14: the footer's Share steps up to the ink-filled
-    // secondary with the video glyph when the workout holds a video the
-    // share can use; its plain form is unchanged (the tertiary text link).
-    expect(SOURCE).toMatch(/title="Share"\s+icon="share-social-outline"[\s\S]*?variant=\{videoReadyForShare \? 'secondary' : 'tertiary'\}[\s\S]*?size="sm"/);
-    expect(SOURCE).toMatch(/doneBtn: \{[\s\S]*paddingVertical: spacing\.md/);
-    expect(SOURCE).toMatch(/shareFooterBtn: \{[\s\S]*paddingVertical: spacing\.md/);
-    expect(SOURCE).toMatch(/doneBtn: \{[\s\S]*flex: 1/);
-    expect(SOURCE).toMatch(/doneBtn: \{[\s\S]*minHeight: touchTarget\.minimum/);
-    expect(SOURCE).toMatch(/shareFooterBtn: \{[\s\S]*flexShrink: 0,[\s\S]*minWidth: SHARE_FOOTER_MIN_WIDTH,[\s\S]*minHeight: touchTarget\.minimum/);
-    // The width floor is a named token multiple (2 x spacing.xxxl), not a raw 108.
-    expect(SOURCE).toContain('const SHARE_FOOTER_MIN_WIDTH = spacing.xxxl * 2;');
-    expect(SOURCE).not.toMatch(/shareFooterBtn: \{\s*flex: 1,/);
-    // Done's label typography now comes from Button variant="primary"; the
-    // screen no longer carries a doneBtnText override of its own.
-    expect(SOURCE).not.toMatch(/doneBtnText/);
-    expect(SOURCE).toMatch(/shareFooterBtnText: \{\s*\.\.\.type\.label,/);
+    expect(SOURCE).toMatch(/title="Share workout"\s+icon="share-social-outline"\s+variant="secondary"/);
+    expect(SOURCE).toMatch(/footerStack: \{ rowGap: spacing\.sm \}/);
+    expect(SOURCE).not.toMatch(/doneBtn|shareFooterBtn|SHARE_FOOTER_MIN_WIDTH/);
   });
 
+  // RE-POINTED (LOC-868): the save-template prompt is SaveWorkoutSheet, on the shared BottomSheet, with
+  // one primary Save and a quiet Cancel, in the kit's type roles.
   test('save-template modal follows the same compact completion styling', () => {
-    expect(SOURCE).toContain('templateModalTitle: {');
-    expect(SOURCE).toContain('...type.title, color: colors.textPrimary');
-    expect(SOURCE).toContain('templateModalCancelText: { ...type.label, color: colors.textSecondary }');
-    // D148 (2026-09-04): routine primary is the standard primary, not an amber fill.
-    expect(SOURCE).toMatch(/templateModalSave: \{[\s\S]*backgroundColor: colors\.surface2/);
-    expect(SOURCE).not.toContain('templateModalSave: {\n    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,\n    borderRadius: radius.md, backgroundColor: colors.primary,');
+    const sheet = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'summary', 'SaveWorkoutSheet.js'), 'utf8');
+    expect(sheet).toContain('<Type role="sheetTitle">Save this workout to reuse</Type>');
+    expect(sheet).toMatch(/title="Save"[\s\S]*?disabledReason=/);
+    expect(sheet).toMatch(/title="Cancel"\s+variant="tertiary"/);
+    expect(SOURCE).toMatch(/<SaveWorkoutSheet\s+visible=\{templateModalVisible\}/);
   });
 
   test('keeps optional post-workout ratings collapsed until the user opens them', () => {
@@ -78,7 +51,7 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     // CP-10 stage 3 (theming FINAL batch, 2026-07-10): sectionTitle gained a
     // live.sectionTitle override (source: useTheme.js); frozen style
     // byte-identical.
-    expect(SOURCE).toContain('<Text style={[styles.sectionTitle, live.sectionTitle]}>Workout feedback</Text>');
+    expect(SOURCE).toContain('>Workout feedback</SectionLabel>');
     expect(SOURCE).toContain('Rate this workout');
     expect(SOURCE).toContain('placeholder="Anything notable from this session"');
     // Re-pinned (Campaign 24 Wave A, WAVE-A-FINDINGS.md COPY_DEFECT :1744):
@@ -101,20 +74,14 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     expect(revealSource).not.toContain('Animated.timing');
   });
 
+  // RE-POINTED (LOC-868): the "Why this status?" toggle and the calm recap row are a Press row and a
+  // SummaryRow in the kit's neutral roles (ink and muted); neither names a primary or tinted colour.
   test('keeps optional explanation and calm recap actions neutral, not cheap amber links', () => {
-    const whyToggleStyle = SOURCE.match(/volumeWhyToggle: \{[\s\S]*?\n  \},/)?.[0] || '';
-    const whyToggleTextStyle = SOURCE.match(/volumeWhyToggleText: \{[\s\S]*?\n  \},/)?.[0] || '';
-    const recapStyle = SOURCE.match(/blockRecapRow: \{[\s\S]*?\n  \},/)?.[0] || '';
-    expect(SOURCE).toMatch(/volumeWhyToggle: \{[\s\S]*minHeight: 40,[\s\S]*backgroundColor: colors\.surface2,[\s\S]*borderColor: colors\.border/);
-    expect(SOURCE).toContain('volumeWhyToggleText: {');
-    expect(SOURCE).toContain('...type.caption, color: colors.textSecondary');
-    // CP-10 stage 3 (theming FINAL batch, 2026-07-10): inline colour prop
-    // moved from the frozen `colors.*` singleton to `t.colors.*`.
-    expect(SOURCE).toContain('name="film-outline" size={16} color={t.colors.textSecondary}');
-    expect(SOURCE).toMatch(/blockRecapRow: \{[\s\S]*backgroundColor: colors\.surface2,[\s\S]*borderColor: colors\.border/);
-    expect(SOURCE).toContain('blockRecapText: { flex: 1, ...type.label, color: colors.textPrimary }');
-    expect(whyToggleStyle).not.toContain('colors.primary');
-    expect(whyToggleTextStyle).not.toContain('colors.primary');
-    expect(recapStyle).not.toContain('colors.primaryBg');
+    const why = SOURCE.slice(SOURCE.indexOf("label={expandedVolumeWhy ? 'Hide explanation' : 'Why this status?'}"), SOURCE.indexOf('{volumeNotes.map'));
+    expect(why).toContain('<Type role="action">');
+    expect(why).not.toMatch(/colors\.primary|primaryBg/);
+    expect(SOURCE).toContain('leading={<Icon name="film-outline" role="row" color={chevronColor} />}');
+    const recap = SOURCE.slice(SOURCE.indexOf('COMP-005 + D2: block-end recap'), SOURCE.indexOf('D2: phase-completion'));
+    expect(recap).not.toMatch(/colors\.primary|primaryBg/);
   });
 });

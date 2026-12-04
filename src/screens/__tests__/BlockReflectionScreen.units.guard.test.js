@@ -84,18 +84,23 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
     });
   });
 
-  test('the "Total lifted" stat tile shows lbs, never kg, for an lbs user', async () => {
+  test('the "Total weight lifted" stat tile shows lbs, never kg, for an lbs user', async () => {
     const tree = await render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('42,000\u00a0lbs');
     expect(text).not.toContain('42,000\u00a0kg');
   });
 
-  test('the block narrative line shows lbs, never kg, for an lbs user', async () => {
+  // RE-POINTED (LOC-868, F-245): the narrative used to carry its own tonnage
+  // sentence ("42,000 lbs lifted in total"), which restated the "Total weight
+  // lifted" stat. The sentence is gone, so the unit rule is pinned where the
+  // figure now lives (above) and by the narrative no longer printing a second,
+  // separately formatted copy of it.
+  test('the narrative no longer carries a second tonnage figure (only the stat does)', async () => {
     const tree = await render();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('42,000\u00a0lbs lifted in total');
-    expect(text).not.toContain('42,000\u00a0kg lifted in total');
+    expect(text).not.toContain('lifted in total');
+    expect(text.match(/42,000/g) || []).toHaveLength(1);
   });
 
   test('the "Best session" volume shows lbs, never kg, for an lbs user', async () => {

@@ -33,6 +33,14 @@
  *    progress and each History session's line) read the same gated rows, so
  *    one screen cannot show two different bests (B5's pinned rule).
  * Each test is written to fail against the code it replaces.
+ *
+ * LOC-868 (piece 11, F-236, F-233): the screen leads with the lift's own numbers
+ * (best set, ONE "Estimated one-rep max" line, two stats), then History, then the
+ * chart, then the Personal records rows. The pins below that named the old
+ * layout (a "History (last N sessions)" heading, a duplicate "Estimated max: ~N"
+ * line, a per-session "Est. max" line, the records card cells) are re-pinned to
+ * the same BEHAVIOUR on the new layout: which rows feed which figure is
+ * unchanged, only where it is drawn moved.
  */
 import { create, act } from 'react-test-renderer';
 
@@ -43,7 +51,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../components/VolyumeChart', () => 'VolyumeChart');
 jest.mock('../../components/WindowChips', () => 'WindowChips');
-jest.mock('../../components/Skeleton', () => ({ SkeletonCard: 'SkeletonCard' }));
+// LOC-868: the loading state is the kit's SkeletonPage, which draws the shared Skeleton.
+jest.mock('../../components/Skeleton', () => ({ SkeletonCard: 'SkeletonCard', Skeleton: 'Skeleton' }));
 jest.mock('../../components/AnimatedEntrance', () => 'AnimatedEntrance');
 jest.mock('../../components/InfoTooltip', () => 'InfoTooltip');
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
@@ -116,6 +125,12 @@ async function flush() {
     await Promise.resolve();
   });
 }
+
+// The numeral lockups the screen draws (a record row's value, a stat), by the text a
+// screen reader gets, so a pin reads the figure and not how the pieces are laid out.
+const lockups = (tree) => tree.root
+  .findAll((n) => typeof n.type === 'string' && (n.props.testID === 'numeral' || n.props.testID === 'display-figure'))
+  .map((n) => String(n.props.accessibilityLabel).replace(/[\u00a0\u2009]/g, ' '));
 
 const BENCH = {
   id: 'e1', name: 'Barbell Bench Press', primaryMuscle: 'chest', secondaryMuscles: [],
@@ -193,7 +208,7 @@ describe('F-5: an exercise with no library row but logged sets still opens', () 
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Landmine Press');
     expect(text).toContain('This exercise is not in your library on this device. Its logged sets are shown here.');
-    expect(text).toContain('History (last 2 sessions)');
+    expect(text).toContain('History');
     expect(text).toContain('62.5\u00a0kg\u2009×\u20098');
     expect(text).toContain('Personal records');
     expect(text).toContain(calculate1RM(62.5, 8).toFixed(1));
@@ -206,7 +221,7 @@ describe('F-5: an exercise with no library row but logged sets still opens', () 
     const text = flattenText(tree.toJSON());
     // The stand-in screen is what rendered (so the absences below mean something).
     expect(text).toContain('Landmine Press');
-    expect(text).toContain('History (last 2 sessions)');
+    expect(text).toContain('History');
     expect(text).not.toContain('Set a target weight');
     expect(text).not.toContain('Edit target');
     expect(text).not.toContain('Delete exercise');
@@ -259,7 +274,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     const text = flattenText(tree.toJSON());
     expect(text).toContain(e1(calculate1RM(60, 5)));
     expect(text).not.toContain(e1(calculate1RM(50, 27)));
-    expect(text).toContain('40\u00a0kg\u2009×\u200912\u00a0reps');
+    expect(lockups(tree)).toContain('40 kg × 12 reps');
     // The records read "<weight> x <reps> reps"; the logged set itself still
     // lists in the History card ("50\u00a0kg\u2009×\u200927").
     expect(text).not.toContain('x 27 reps');
@@ -291,7 +306,7 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
       expect(text).not.toContain('Estimated max');
       expect(text).not.toContain('Heaviest weight');
       // The history is still listed.
-      expect(text).toContain('History (last 2 sessions)');
+      expect(text).toContain('History');
     }
   });
 
@@ -308,22 +323,19 @@ describe('F-14: the Personal records card reads only estimated-max rows', () => 
     const text = plainText(tree);
     expect(text).toContain('Personal records');
     expect(text).toContain('Least assistance');
-    expect(text).toContain('30 kg');
-    expect(text).toContain('30 kg\u2009×\u200910 reps');
     expect(text).toContain('Most reps');
-    // Review of D218 (NIT 13): the number is the help, and says so, in the
-    // card and in the list; "50 kg\u2009×\u200912" alone read as a load.
-    expect(text).toContain('50 kg assistance\u2009×\u200912Most reps');
-    expect(text).toContain('Most reps50 kg assistance\u2009×\u200912 reps');
-    expect(text).not.toContain('50 kg\u2009×\u200912Most reps');
-    expect(text).not.toContain('Most reps50 kg\u2009×\u200912 reps');
-    // The hero and the list: no Est. max, no Heaviest weight, no overview line
-    // and no per-session line (the chart's lens chips keep their own labels).
-    expect(text).toContain('Personal records30 kgLeast assistance');
-    expect(text).toContain('Personal recordsLeast assistance30 kg\u2009×\u200910 reps');
-    expect(text).not.toContain('Personal recordsEst. max');
-    expect(text).not.toContain('Est. max:');
-    expect(text).not.toContain('Estimated max');
+    // Review of D218 (NIT 13): the number is the help, and says so, in the lead
+    // figure and in the records list; "50 kg × 12" alone read as a load.
+    const figures = lockups(tree);
+    expect(figures).toContain('30 kg assistance × 10');
+    expect(figures).toContain('30 kg assistance × 10 reps');
+    expect(figures).toContain('50 kg assistance × 12 reps');
+    expect(figures).not.toContain('50 kg × 12 reps');
+    expect(figures).not.toContain('30 kg × 10 reps');
+    // No Est. max, no Heaviest weight, no estimated-max line (the chart's lens
+    // chips keep their own labels).
+    expect(text).not.toContain('Est. max');
+    expect(text).not.toContain('Estimated one-rep max');
     expect(text).not.toContain('Heaviest weight');
   });
 
@@ -380,38 +392,45 @@ describe('F-14: goal auto-achievement runs only on the gated best', () => {
   });
 });
 
-describe('the screen shows ONE best: the overview line, the goal card and each session read the same rows', () => {
-  test('the overview "Estimated max" and the goal card\'s current figure ignore a myo-reps row', async () => {
+describe('the screen shows ONE best: the estimated-max line, the goal row and the records read the same rows', () => {
+  test('the "Estimated one-rep max" line and the goal row ignore a myo-reps row, and the line is said once', async () => {
     const tree = await mount({
       exercise: BENCH,
       sets: [row('w2', 50, 27, 2000, { setType: 'myo_reps' }), row('w1', 60, 5, 1000)],
       goal: { id: 'g1', targetWeight: 200, targetDate: null, achievedAt: null },
     });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(`Estimated max: ~${Math.round(calculate1RM(60, 5))}`);
-    expect(text).not.toContain(`Estimated max: ~${Math.round(calculate1RM(50, 27))}`);
-    // Goal card "Current est. max" (1 decimal) is the genuine best.
-    expect(text).toContain(`${e1(calculate1RM(60, 5))}`);
+    expect(text).toContain(`Estimated one-rep max ${e1(calculate1RM(60, 5))}`);
+    expect(text).not.toContain(`Estimated one-rep max ${e1(calculate1RM(50, 27))}`);
+    // F-236: the estimated max is said ONCE as a sentence (the records row is the figure, labelled Est. max).
+    expect(text.match(/Estimated one-rep max/g)).toHaveLength(1);
+    expect(text).not.toContain('Estimated max:');
+    expect(text).not.toContain('Current est. max');
+    // The goal row's "to go" is measured from the genuine best.
+    expect(text).toContain(`${e1(200 - calculate1RM(60, 5))} to go`);
     expect(text).not.toContain(`${e1(calculate1RM(50, 27))}`);
   });
 
-  test('an assistance machine has no overview Est. max and no session Est. max line; a distance exercise neither', async () => {
+  test('an assistance machine has no estimated-max line and no Est. max anywhere; a distance exercise neither', async () => {
     for (const exercise of [ASSISTED, DISTANCE]) {
       const tree = await mount({ exercise, sets: [row('w1', 30, 8, 1000)] });
       const text = flattenText(tree.toJSON());
-      expect(text).not.toContain('Estimated max');
+      expect(text).not.toContain('Estimated one-rep max');
       expect(text).not.toContain('Est. max');
     }
   });
 
-  test('each History session\'s Est. max ignores a myo-reps row in that session', async () => {
+  test('a History row prints its sets only, never a per-session estimated max, and a myo-reps row is named for what it is', async () => {
     const tree = await mount({
       exercise: BENCH,
       sets: [row('w1', 50, 27, 1002, { setType: 'myo_reps' }), row('w1', 60, 5, 1001)],
     });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(`Est. max: ~${kg(calculate1RM(60, 5), { maxDp: 0 })}`);
-    expect(text).not.toContain(`Est. max: ~${kg(calculate1RM(50, 27), { maxDp: 0 })}`);
+    expect(text).not.toContain('Est. max:');
+    expect(text).toContain('60\u00a0kg\u2009×\u20095, 50\u00a0kg\u2009×\u200927 (myo-reps)');
+    // The only estimated figure is the genuine best's.
+    expect(text).toContain(e1(calculate1RM(60, 5)));
+    expect(text).not.toContain(e1(calculate1RM(50, 27)));
   });
 });
 
@@ -432,7 +451,7 @@ describe('lead review: truthful chart lenses and target card', () => {
     expect(text).toContain('Total reps');
     expect(text).not.toContain('Max weight');
     expect(text).not.toContain('Total lifted');
-    expect(text).not.toContain('Best-set lifted');
+    expect(text).not.toContain('Top set lifted');
     expect(text).not.toMatch(/best \d+/i);
   });
 
@@ -442,7 +461,7 @@ describe('lead review: truthful chart lenses and target card', () => {
       sets: [row('w2', 100, 5, 2000), row('w1', 90, 5, 1000)],
     });
     const text = flattenText(tree.toJSON());
-    for (const label of ['Est. max', 'Max weight', 'Total reps', 'Total lifted', 'Best-set lifted']) expect(text).toContain(label);
+    for (const label of ['Estimated max', 'Max weight', 'Total reps', 'Total lifted', 'Top set lifted']) expect(text).toContain(label);
   });
 
   test('no target card or button on a distance exercise or an assistance machine, even with a stored target', async () => {

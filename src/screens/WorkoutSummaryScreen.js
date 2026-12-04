@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated, useWindowDimensions } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 // Campaign item 14 (D25): react-native-keyboard-controller for the main
 // content scroll's inline notes fields (which previously had NO keyboard
 // avoidance at all). KeyboardAwareScrollView replaces the main content
 // ScrollView; KeyboardGestureArea adds interactive (drag-to-dismiss) keyboard
 // handling on Android to match iOS's native interactive dismiss. The
-// template-name prompt is now the shared BottomSheet (below), which owns its
-// own keyboard avoidance (keyboardAvoiding prop) - no separate
+// template-name prompt is the shared BottomSheet (SaveWorkoutSheet), which owns
+// its own keyboard avoidance (keyboardAvoiding prop) - no separate
 // KeyboardAvoidingView needed.
 import {
   KeyboardAwareScrollView,
@@ -15,29 +14,36 @@ import {
 } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, motion, iconSize, fontFamily, fontScaleCaps } from '../styles/theme';
+import { spacing, motion } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import BackHeader from '../components/BackHeader';
 import RollingNumber from '../components/RollingNumber';
 import BlockShapeCard from '../components/BlockShapeCard';
 import Button from '../components/Button';
 import Card from '../components/Card';
-import BottomSheet from '../components/BottomSheet';
+import Chip from '../components/Chip';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Type from '../components/Type';
+import SectionLabel from '../components/SectionLabel';
+import ScreenHeader from '../components/ScreenHeader';
+import EmptyState from '../components/EmptyState';
+import { SkeletonPage } from '../components/States';
+import { PageSideContext, usePageSide } from '../components/Page';
 import TextField from '../components/TextField';
 import { useFeedback } from '../components/FeedbackSheet';
 import { shouldPrompt } from '../lib/feedback';
 import {
   getCompletedWorkoutSets, getAllExercises, getAllWorkouts, updateWorkout, getExerciseLookup,
-  getActivePlan, getRoutinesForPlan,
+  getActivePlan, getRoutinesForPlan, getWorkoutSetsForWorkout, getAllCompletedSetsForExercise,
   createAdaptationEvent, getCurrentMesocycleWeek,
   saveWeeklyCheckin, saveNextTimeNote, getRoutineWorkoutTonnages,
   getRoutineById, getWorkoutById, getOpenEdPatternFlag,
   getSessionConstraintEffect,
 } from '../lib/database';
-import { groupSessionExercises, uncreditedSessionSets, uncreditedSetNotes } from '../lib/sessionReport';
+import { groupSessionExercises, uncreditedSessionSets, uncreditedSetNotes, sessionSummaryParams } from '../lib/sessionReport';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import { claimMilestones } from '../lib/milestones';
 import { selection as hapticSelection, prAchieved as hapticMilestone } from '../lib/haptics';
@@ -58,6 +64,9 @@ import {
   compareWithPriorSessions,
 } from '../lib/sessionShareData';
 import { pastWorkoutPRs } from '../lib/pastWorkoutPRs';
+import {
+  personalBestRows, comparisonCopy, pastSessionTitle, sessionDateText,
+} from '../lib/pastSessionSummary';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
@@ -65,8 +74,7 @@ import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
 import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
-import { formatNumber, formatWithUnit, DOT_JOIN, TIMES } from '../lib/format';
-import SetLockup from '../components/SetLockup';
+import { formatNumber, formatWithUnit, DOT_JOIN } from '../lib/format';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { logError } from '../lib/errorLog';
 import { touchTarget } from '../styles/layout';
@@ -82,14 +90,19 @@ import { readFirstPostConfirmed } from '../lib/community/firstPost';
 // "Use your video on the share").
 import { NavRow, NavGroup } from '../components/NavRow';
 import useClipRecorder from '../components/clips/useClipRecorder';
+import HistoryClipsRow from '../components/clips/HistoryClipsRow';
 import {
   CLIP_STRINGS, KEEP_DAYS_KEY, savedLine, summaryClipRowCopy, summaryClipRowVisible,
 } from '../lib/clips/rules';
 import { deleteClip } from '../lib/clips/store';
+// LOC-868 (piece 11): the summary's own parts (rows, exercise rows, the share
+// offer, the sets' loading/failure/empty states and the save sheet).
+import SummaryRow from '../components/workout/summary/SummaryRow';
+import SummaryExerciseRows from '../components/workout/summary/SummaryExerciseRows';
+import ShareOfferRow from '../components/workout/summary/ShareOfferRow';
+import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
+import PastSetsState from '../components/workout/summary/PastSetsState';
 
-// COMP-008: soreness, energy and sleep moved to the pre-workout intent prompt
-// (captured where they are accurate). The post-workout block keeps only the
-// three session-response ratings plus fatigue.
 const RATING_LABELS = {
   sessionDifficulty: ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal'],
   overallPump: ['', 'None', 'Mild', 'Good'],
@@ -134,11 +147,6 @@ function joinNames(names) {
 }
 
 function RatingRow({ label, field, value, max, onChange, hint }) {
-  // CP-10 stage 3 (theming FINAL batch): live theme (src/hooks/useTheme.js).
-  // See buildLiveStyles' header comment (defined further down this
-  // file, after the frozen `styles` block -- see the comment there for why).
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   const labels = RATING_LABELS[field];
   const values = field === 'jointDiscomfort'
     ? [0, 1, 2, 3]
@@ -146,25 +154,20 @@ function RatingRow({ label, field, value, max, onChange, hint }) {
   return (
     <View style={styles.ratingRow}>
       <View style={styles.ratingLabelRow}>
-        <Text style={[styles.ratingLabel, live.ratingLabel]}>{label}</Text>
-        {labels?.[value] ? <Text style={[styles.ratingValueLabel, live.ratingValueLabel]}>{labels[value]}</Text> : null}
+        <Type role="label" tone="muted">{label}</Type>
+        {labels?.[value] ? <Type role="detail">{labels[value]}</Type> : null}
       </View>
-      {hint ? <Text style={[styles.ratingHint, live.ratingHint]}>{hint}</Text> : null}
-      <View style={styles.ratingBtns} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {hint ? <Type role="detail" tone="muted">{hint}</Type> : null}
+      <View style={styles.ratingChoices} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {values.map((i) => (
-          <TouchableOpacity
+          <Chip
             key={i}
-            style={[styles.ratingBtn, live.ratingBtn, value === i && [styles.ratingBtnActive, live.ratingBtnActive]]}
+            label={String(i)}
+            selected={value === i}
             onPress={() => onChange(i)}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="radio"
-            accessibilityState={{ selected: value === i }}
             accessibilityLabel={labels?.[i] ? `${i}, ${labels[i]}` : String(i)}
-          >
-            <Text style={[styles.ratingBtnText, live.ratingBtnText, value === i && [styles.ratingBtnTextActive, live.ratingBtnTextActive]]}>
-              {i}
-            </Text>
-          </TouchableOpacity>
+          />
         ))}
       </View>
     </View>
@@ -172,22 +175,40 @@ function RatingRow({ label, field, value, max, onChange, hint }) {
 }
 
 export default function WorkoutSummaryScreen({ navigation, route }) {
+  const params = route.params || {};
   const {
-    workoutId, durationMinutes, exerciseCount, setCount, workingSetCount, tonnage,
-    exerciseNames = [], readOnly = false,
+    workoutId, exerciseNames: passedExerciseNames = [], readOnly = false,
     // P3(a) (progress-tab audit 2026-09-24, D200-2): the "Rate your last
     // session" reopen from Consistency. Honoured ONLY together with
     // readOnly: true -- see handleDone and the prefill/rating-card effects
     // below, every one of which treats a stray allowRating on the live
     // route (readOnly false) as inert.
     allowRating = false,
-    routineId = null, routineName: passedRoutineName = null,
+    routineId: passedRoutineId = null, routineName: passedRoutineName = null,
     detectedPRs = [], exerciseData = [],
-    startedAt = null, endedAt = null,
     // COMP-015: the session's nonzero adjustments, passed from the finish flow
     // ([{ muscle, setDelta }]). Live path only; history (readOnly) has none.
     sessionAdjustments = [],
-  } = route.params || {};
+  } = params;
+  // LOC-868 (F-224): a past session opens from its workout id alone (a deep
+  // link, an Exercise Detail history row). When the caller passes none of the
+  // session's own facts the screen reads the stored workout and its sets and
+  // builds the same facts sessionSummaryParams hands every other door.
+  const hasSessionFacts = ['durationMinutes', 'startedAt', 'endedAt', 'tonnage', 'setCount', 'workingSetCount', 'exerciseCount']
+    .some((k) => params[k] != null);
+  const needsSessionLoad = readOnly && !!workoutId && !hasSessionFacts;
+  const [loadedSession, setLoadedSession] = useState(null);
+  // idle -> failed (a read error, can retry) | missing (no such workout on this phone)
+  const [sessionLoadState, setSessionLoadState] = useState('idle');
+  const [sessionLoadTick, setSessionLoadTick] = useState(0);
+  const sessionFacts = loadedSession ?? params;
+  const {
+    durationMinutes, exerciseCount, setCount, workingSetCount, tonnage,
+    startedAt = null, endedAt = null,
+  } = sessionFacts;
+  const exerciseNames = loadedSession ? loadedSession.exerciseNames : passedExerciseNames;
+  const routineId = loadedSession ? loadedSession.routineId : passedRoutineId;
+  const sessionReady = !needsSessionLoad || loadedSession != null;
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, units, session, hasUnseenCoachChange } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -203,13 +224,18 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // See buildLiveStyles' header comment (defined further down this
   // file, after the frozen `styles` block -- see the comment there for why).
   const t = useTheme();
-  // LOC-742 Step 11 (S2): with the flag on a figure and its unit are joined by a
-  // no-break space, so "58 min" cannot wrap inside a third-width tile and ran
-  // past the page at 360 wide, 2.0x text. From 1.5x text the three tiles stack
-  // one under another, each full width. Flag on only.
+  // LOC-742 Step 11 (S2): a figure and its unit are joined by a no-break space,
+  // so "52 min" cannot wrap inside a half-width cell. From 1.5x text the four
+  // stats stack one under another, each full width, so a large figure is never
+  // cut. LOC-868: the page gutter is the Page token (24, or 16 at 360 and under).
   const { fontScale } = useWindowDimensions();
   const stackStats = !!t.redesign && fontScale >= 1.5;
-  const live = buildLiveStyles(t);
+  const pageSide = usePageSide();
+  const live = {
+    safe: { backgroundColor: t.colors.background },
+    content: { paddingHorizontal: pageSide },
+    stickyFooter: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide },
+  };
   const toast = useToast();
   // D229: the video row's videos, primer and sheet. The camera is opened with
   // source 'summary'; on a save it comes back here with `clipId` merged into
@@ -321,6 +347,14 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const [expandedVolumeWhy, setExpandedVolumeWhy] = useState(null);
   const [adaptiveDecisions, setAdaptiveDecisions] = useState({});
   const [readOnlyExerciseData, setReadOnlyExerciseData] = useState([]);
+  // LOC-868 (F-234): a past session's sets are loading, loaded, or failed to
+  // load. The failure used to be swallowed, so a failed read looked like a
+  // session with nothing in it.
+  const [pastSetsState, setPastSetsState] = useState(readOnly ? 'loading' : 'ready');
+  // LOC-868 (F-227): the stored session note, shown on a past session. Display
+  // only: the editable notes field is the live finish's, and a past session's
+  // rating reopen never writes notes.
+  const [pastNotes, setPastNotes] = useState('');
   // D90 #3 (2026-08-06): the ONE landmark precedence (adapted > plan > profile
   // > research; the manual layer that used to head it is retired, D219 founder
   // answer 2026-10-05) resolved once per load. D219 (design 5.3): the volume card no
@@ -423,10 +457,53 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // LOC-868 (F-224, F-227): a past session reads its stored workout once. Its
+  // note is shown; when it was opened from its id alone, its duration, dates,
+  // routine and the counts come from the workout and its sets.
   useEffect(() => {
-    loadVolumeAndHistory();
+    if (!readOnly || !workoutId) return undefined;
+    let cancelled = false;
+    setSessionLoadState('idle');
+    (async () => {
+      try {
+        const w = await getWorkoutById(workoutId);
+        if (cancelled) return;
+        if (!w) {
+          if (needsSessionLoad) setSessionLoadState('missing');
+          return;
+        }
+        setPastNotes(typeof w.notes === 'string' ? w.notes.trim() : '');
+        if (!needsSessionLoad) return;
+        const [rows, lookup] = await Promise.all([
+          getWorkoutSetsForWorkout(workoutId),
+          getExerciseLookup().catch(() => null),
+        ]);
+        if (cancelled) return;
+        const facts = sessionSummaryParams(w, rows, lookup);
+        if (facts.durationMinutes == null && Number(w.startedAt) > 0 && Number(w.endedAt) > 0) {
+          facts.durationMinutes = Math.max(0, Math.round((Number(w.endedAt) - Number(w.startedAt)) / 60000));
+        }
+        setLoadedSession(facts);
+      } catch (e) {
+        logError('WorkoutSummary.loadPastSession', e, { workoutId });
+        if (!cancelled && needsSessionLoad) setSessionLoadState('failed');
+      }
+    })();
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [readOnly, workoutId, sessionLoadTick]);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    // LOC-868 review (F-234): the weekly-volume reads can fail or return early
+    // (no user yet); a past session's sets must not wait on them, or a failed
+    // volume read leaves the sets on their skeleton with no Try again.
+    loadVolumeAndHistory().catch((e) => {
+      logError('WorkoutSummary.loadVolumeAndHistory', e, { workoutId });
+    });
+    if (readOnly && workoutId) loadPastSets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionReady]);
 
   // Communities revamp phase 3 (spec section 2): on workout completion,
   // when "Share what I did" is on and the ED/calm gate allows,
@@ -968,33 +1045,42 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     const completed = allWorkouts.filter(w => w.isCompleted && w.startedAt >= fourWeeksAgo);
     setCompletedWorkoutCount(completed.length);
 
+    // The wellbeing read, taken in BOTH modes (LOC-868, F-226). It used to be
+    // taken only for the live summary, so `calmSuppressed` was never set on a
+    // past session and its comparison with the 4-week average, now drawn,
+    // would have reached a person in calm mode or with an open flag. Calm-mode
+    // / open-ED flag suppress the comparison and, on the live summary, the
+    // first-session line, the milestone and the share offer. When suppressed we
+    // skip the milestone claim entirely, so a rung crossed during a wellbeing
+    // hold is caught and shown later rather than silently consumed.
+    let calm = false;
+    let edFlag = null;
+    try {
+      // Fail CLOSED: read the raw wellbeing flag rather than the memoised
+      // getWellbeingMode() helper (which swallows storage errors down to
+      // 'unspecified'). A genuine read failure here must suppress, not
+      // silently fall through to an unsuppressed surface.
+      const [mode, flag] = await Promise.all([
+        AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
+        user?.id ? getOpenEdPatternFlag(user.id).catch(() => 'read_failed') : Promise.resolve(null),
+      ]);
+      calm = isCalm(mode) || mode === 'read_failed';
+      edFlag = flag;
+    } catch (_) {
+      // A read that cannot even be started is a read that failed: withhold.
+      calm = true;
+    }
+    const suppressed = calm || !!edFlag;
+    setCalmSuppressed(suppressed);
+    setCalmKnown(true);
+
     // COMP-013 + D1: the first-session line and the early-win milestone ladder
-    // share one wellbeing read. Live summary only (never the read-only history
+    // share that read. Live summary only (never the read-only history
     // view). The just-finished workout is already marked complete by the time
     // this runs, so it is counted here.
     if (!readOnly) {
       const completedWorkouts = allWorkouts.filter(w => w.isCompleted);
       const totalCompleted = completedWorkouts.length;
-      // Calm-mode / open-ED flag suppress BOTH surfaces. When suppressed we
-      // skip the milestone claim entirely, so a rung crossed during a wellbeing
-      // hold is caught and shown later rather than silently consumed.
-      let calm = false;
-      let edFlag = null;
-      try {
-        // Fail CLOSED: read the raw wellbeing flag rather than the memoised
-        // getWellbeingMode() helper (which swallows storage errors down to
-        // 'unspecified'). A genuine read failure here must suppress, not
-        // silently fall through to an unsuppressed surface.
-        const [mode, flag] = await Promise.all([
-          AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
-          user?.id ? getOpenEdPatternFlag(user.id).catch(() => 'read_failed') : Promise.resolve(null),
-        ]);
-        calm = isCalm(mode) || mode === 'read_failed';
-        edFlag = flag;
-      } catch (_) {}
-      const suppressed = calm || !!edFlag;
-      setCalmSuppressed(suppressed);
-      setCalmKnown(true);
       // Communities revamp phase 3 (Q2): eligibility only, not the
       // decision to show -- that also needs the device-recorded seen
       // flag and a Community profile, both read async in their own
@@ -1041,58 +1127,87 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       }
     }
 
-    // For readOnly (history) view, load and group sets by exercise
-    if (readOnly && workoutId) {
-      try {
-        const { getWorkoutSetsForWorkout } = await import('../lib/database');
-        const wSets = await getWorkoutSetsForWorkout(workoutId);
-        // D218 (founder order 2026-10-03, audit F-1, F-10): every exercise
-        // with a logged set is listed, named through the shared lookup (row,
-        // then the set's own name snapshot, then "Exercise"), never skipped;
-        // this skipped any exercise the filtered library could not resolve
-        // while the tiles above still counted its sets. Each set carries its
-        // evidence class and exercise type, so the share image's lift options
-        // leave explosive, distance and duration sets out, as at the finish.
-        const exerciseById = Object.fromEntries(lookup?.byId ?? []);
-        const seen = [];
-        for (const s of wSets) {
-          if (!seen.includes(s.exerciseId)) seen.push(s.exerciseId);
-        }
-        const grouped = groupSessionExercises(wSets, lookup ?? exerciseById).map((g) => ({
-          exerciseId: g.exerciseId,
-          name: g.name,
-          loggedSets: g.loggedSets,
-        }));
-        setReadOnlyExerciseData(grouped);
+    // A readOnly (history) view's sets load on their own, from the effect that
+    // calls this function (LOC-868 review, F-234).
+  }
 
-        // The workout's own records, for its share image (historyPRs above):
-        // each exercise's sets from before this workout, the bar the logger
-        // judged against. Anything logged from this workout's first set on
-        // belongs to it or to a later workout. Best effort: a failed read
-        // means no records on the image, never a broken summary.
-        try {
-          const { getAllCompletedSetsForExercise } = await import('../lib/database');
-          const firstLogged = Math.min(...wSets.map((s) => Number(s.createdAt ?? s.created_at)).filter((n) => n > 0));
-          const cutoff = Number.isFinite(firstLogged) ? firstLogged : (Number(startedAt) || 0);
-          const priorSetsByExercise = {};
-          for (const exId of seen) {
-            // eslint-disable-next-line no-await-in-loop
-            const rows = await getAllCompletedSetsForExercise(exId, workoutId);
-            priorSetsByExercise[exId] = cutoff > 0
-              ? (rows || []).filter((r) => Number(r.createdAt ?? r.created_at) < cutoff)
-              : [];
-          }
-          setHistoryPRs(pastWorkoutPRs({
-            sets: wSets, priorSetsByExercise, exerciseById: lookup ?? exerciseById, units: units === 'lbs' ? 'lbs' : 'kg', date: startedAt ?? endedAt ?? null,
-          }));
-        } catch (e) {
-          logError('WorkoutSummary.historyPRs', e);
+  // A past session's sets, their exercises, and the records the workout set.
+  // LOC-868 (F-234): this is its own function so a failed read can say so and
+  // be tried again; the failure used to be swallowed by an empty catch, and a
+  // session whose read failed looked like one with nothing in it.
+  async function loadPastSets(knownLookup = null) {
+    if (!readOnly || !workoutId) return;
+    setPastSetsState('loading');
+    try {
+      const lookup = knownLookup ?? await getExerciseLookup().catch(() => null);
+      const wSets = await getWorkoutSetsForWorkout(workoutId);
+      // D218 (founder order 2026-10-03, audit F-1, F-10): every exercise
+      // with a logged set is listed, named through the shared lookup (row,
+      // then the set's own name snapshot, then "Exercise"), never skipped;
+      // this skipped any exercise the filtered library could not resolve
+      // while the tiles above still counted its sets. Each set carries its
+      // evidence class and exercise type, so the share image's lift options
+      // leave explosive, distance and duration sets out, as at the finish.
+      const exerciseById = Object.fromEntries(lookup?.byId ?? []);
+      const seen = [];
+      for (const s of wSets) {
+        if (!seen.includes(s.exerciseId)) seen.push(s.exerciseId);
+      }
+      const grouped = groupSessionExercises(wSets, lookup ?? exerciseById).map((g) => ({
+        exerciseId: g.exerciseId,
+        name: g.name,
+        exerciseType: g.exerciseType,
+        loggedSets: g.loggedSets,
+      }));
+      setReadOnlyExerciseData(grouped);
+      setPastSetsState('ready');
+
+      // The workout's own records, for its share image and now for the screen
+      // (historyPRs above): each exercise's sets from before this workout, the
+      // bar the logger judged against. Anything logged from this workout's
+      // first set on belongs to it or to a later workout. Best effort: a failed
+      // read means no records, never a broken summary.
+      try {
+        const firstLogged = Math.min(...wSets.map((s) => Number(s.createdAt ?? s.created_at)).filter((n) => n > 0));
+        const cutoff = Number.isFinite(firstLogged) ? firstLogged : (Number(startedAt) || 0);
+        const priorSetsByExercise = {};
+        for (const exId of seen) {
+          // eslint-disable-next-line no-await-in-loop
+          const rows = await getAllCompletedSetsForExercise(exId, workoutId);
+          priorSetsByExercise[exId] = cutoff > 0
+            ? (rows || []).filter((r) => Number(r.createdAt ?? r.created_at) < cutoff)
+            : [];
         }
-      } catch (_e) {}
+        setHistoryPRs(pastWorkoutPRs({
+          sets: wSets, priorSetsByExercise, exerciseById: lookup ?? exerciseById, units: units === 'lbs' ? 'lbs' : 'kg', date: startedAt ?? endedAt ?? null,
+        }));
+      } catch (e) {
+        logError('WorkoutSummary.historyPRs', e);
+      }
+    } catch (e) {
+      logError('WorkoutSummary.pastSets', e, { workoutId });
+      setPastSetsState('error');
     }
   }
 
+  // LOC-868 review: every entry point to the finish write chain (the footer
+  // Done and the header back) goes through this one latch, so a double tap, or
+  // Done then back, cannot write the adaptation events, the session count and
+  // the sync a second time. It stays latched once the screen is leaving and is
+  // released only when a save failed and the person can try again.
+  const doneInFlightRef = useRef(false);
   async function handleDone() {
+    if (doneInFlightRef.current) return;
+    doneInFlightRef.current = true;
+    let stay = true;
+    try {
+      stay = (await finishAndLeave()) === 'retry';
+    } finally {
+      if (stay) doneInFlightRef.current = false;
+    }
+  }
+
+  async function finishAndLeave() {
     // allowRating (D200-2/P3(a) section 3(iv)): a "Rate your last session"
     // reopen. Saves ONLY the touched rating keys through the same
     // updateWorkout call the live path uses below, never a notes key
@@ -1116,7 +1231,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         setSaving(false);
         setSaveError('Could not save your session notes and ratings on your device. Try Close again.');
         toast.show('Could not save your session yet. Try Close again.', { variant: 'error' });
-        return;
+        return 'retry';
       }
       setSaving(false);
       navigation.goBack();
@@ -1154,7 +1269,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       setSaving(false);
       setSaveError('Could not save your session notes and ratings on your device. Try Close again.');
       toast.show('Could not save your session yet. Try Close again.', { variant: 'error' });
-      return;
+      return 'retry';
     }
 
     // Contribute this session's sleep-quality rating to the week's recovery
@@ -1472,13 +1587,6 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       // Logged in the store; a miss here only means the video follows the rule.
     });
   }, [user?.id, workoutId, readOnly, clipFlow.clips, sharePRs]);
-  // Addendum 14: a video the share can use is on this workout (the video
-  // row's own gate: not read-only, the calm and flag read settled and not
-  // suppressed, a session with working sets to share).
-  const videoReadyForShare = !!clipRowCopy.newest && summaryClipRowVisible({
-    readOnly, workoutId, settled: calmKnown, suppressed: calmSuppressed, shareable: displayWorkingSets > 0,
-  });
-
   // CO-3 (cohesion audit 2026-07-09, docs/ux-world-class-audit-2026-07-09/
   // cohesion-01-flow-language.md): quiet onward links so workout completion
   // gestures at the rest of the app instead of dead-ending. Live path only,
@@ -1514,29 +1622,34 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         ? `pb:${workoutId}`
         : null;
 
-  // The session's own day (when it was trained/completed), NOT the moment this
-  // screen is opened. Viewing a past workout used to show today's date because
-  // this read new Date(); now it reads the workout's ended/started time.
-  const completionDate = new Date(workoutDayMs({ startedAt, endedAt })).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  });
-
-  const prExerciseNames = detectedPRs
-    .slice(0, 3)
-    .map(pr => pr.exerciseName || pr.exercise || '')
-    .filter(Boolean)
-    .join(', ');
+  // The records this screen draws: the finish flow's own list on the live path,
+  // the workout's records worked out again on a past session (sharePRs, one
+  // per lift). LOC-868 (F-226): both are rows now, the past session's no longer
+  // only an input of its share image.
+  const unitLabel = units === 'lbs' ? 'lbs' : 'kg';
+  const recordRows = personalBestRows(sharePRs, unitLabel);
 
   // Founder ruling 2026-08-23, after "it's oddly saying I only had 1 PR
-  // when I had about 10". detectedPRs is bestPRPerExercise's output, so it
+  // when I had about 10". sharePRs is bestPRPerExercise's output, so it
   // has always been one entry per LIFT, not one per record: working up
   // through three new bests on the same lift is one entry. Read as "1 new
   // PR" that flatly contradicted the three celebrations the session had
   // just given. The founder's call was to keep the list at one per lift
-  // and say what the number actually counts.
-  const prLine = detectedPRs.length === 1
-    ? `New best on ${prExerciseNames || '1 lift'}`
-    : `New bests on ${detectedPRs.length} lifts${prExerciseNames ? `${DOT_JOIN}${prExerciseNames}` : ''}`;
+  // and say what the number actually counts. With rows (one per lift, each
+  // naming its lift) the count is stated only when there is more than one;
+  // a single lift is named by its own row.
+  const prCountLine = sharePRs.length > 1 ? `New bests on ${sharePRs.length} lifts` : null;
+
+  // The 4-week comparison. The live finish keeps what it always did: the
+  // established verdicts show, and the 'first' line is withheld under calm mode
+  // or an open flag. A past session is stricter (register F-226: suppressed
+  // under calm mode or the ED flag): the whole line waits for the wellbeing
+  // read to settle and is withheld when it found calm mode, an open flag, or
+  // could not be read, since that session has no first-time beat to protect
+  // and the line is only a comparison of training volume with its own past.
+  const comparisonLine = readOnly
+    ? (calmKnown && !calmSuppressed ? comparisonCopy(shareComparison, { past: true }) : null)
+    : comparisonCopy(comparison, { calmSuppressed });
 
   // Founder order 2026-09-22: what the Community share strip under the
   // hero says (see the render comment there). Null until the auto-share
@@ -1585,6 +1698,50 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     return null;
   })();
 
+  // LOC-868 (piece 11): the title and eyebrow. A fresh finish is titled
+  // "Workout complete" under its routine's name; a past session is titled by
+  // its own name and dated, with no success tick (F-227).
+  const headerTitle = readOnly ? pastSessionTitle(routineName, startedAt ?? endedAt) : 'Workout complete';
+  const eyebrowText = readOnly ? sessionDateText({ startedAt, endedAt }) : routineName;
+  const sessionState = needsSessionLoad && !sessionReady ? sessionLoadState : null;
+
+  // Every card on this page is the kit's one grey panel; rows are hairlines.
+  const chevronColor = t.colors.textMuted;
+
+  function renderStats() {
+    return (
+      <View style={styles.stats}>
+        <View style={stackStats ? styles.statsStacked : styles.statsRow}>
+          <StatBox
+            // WAVE-A-FINDINGS.md UNIT_DEFECT (:1220-1226): hard-coded 'kg'
+            // regardless of the store's units, mislabelling an lbs user's
+            // total. Matches the already-fixed ShareCard sibling (R8/M5,
+            // :936: `units === 'lbs' ? 'lbs' : 'kg'`).
+            value={formatWithUnit(formatNumber(Math.round(tonnage || 0)), units === 'lbs' ? 'lbs' : 'kg')}
+            label="Total weight lifted"
+            tooltip={'Sets x reps x weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
+            animateOrder={0}
+            stacked={stackStats}
+          />
+          <StatBox value={`${durationMinutes || 0} min`} label="Time" animateOrder={1} stacked={stackStats} />
+        </View>
+        <View style={stackStats ? styles.statsStacked : styles.statsRow}>
+          <StatBox
+            value={String(displayWorkingSets)}
+            label="Sets"
+            // D218 (audit F-17): the rule this tile applies. It used to call
+            // itself "the sets counted in your weekly totals", but those
+            // totals leave explosive lifts out and this tile does not.
+            tooltip={'Every set you logged in this workout except warm-ups, however it felt. The weekly muscle totals leave out explosive lifts like swings.'}
+            animateOrder={2}
+            stacked={stackStats}
+          />
+          <StatBox value={String(exerciseCount || 0)} label="Exercises" animateOrder={3} stacked={stackStats} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     // R2-5 (remediation 2026-07-11, founder device walk build 2684): edges is
     // ['top'] only, NOT ['top', 'bottom']. This screen always renders INSIDE a
@@ -1599,8 +1756,30 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // (The inverse case, ActiveWorkout, where the band HIDES, is the one that
     // owns its own bottom inset - bottomBarInset.guard.test.js pins both sides.)
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      {readOnly ? <BackHeader title="Workout summary" /> : null}
-      <KeyboardGestureArea interpolator="ios" style={{ flex: 1 }}>
+      <PageSideContext.Provider value={pageSide}>
+        <ScreenHeader variant="stack" title={headerTitle} onBack={handleDone} />
+      </PageSideContext.Provider>
+      {sessionState ? (
+        <View style={[styles.content, live.content]}>
+          {sessionState === 'idle' ? <SkeletonPage /> : null}
+          {sessionState === 'failed' ? (
+            <EmptyState
+              title="Could not load this session"
+              text="Your sessions are saved on this phone. Try again in a moment."
+              actionLabel="Try again"
+              onAction={() => setSessionLoadTick((n) => n + 1)}
+            />
+          ) : null}
+          {sessionState === 'missing' ? (
+            <EmptyState
+              title="Could not find this session"
+              text="It is not saved on this phone, so there is nothing to show."
+            />
+          ) : null}
+        </View>
+      ) : (
+      <>
+      <KeyboardGestureArea interpolator="ios" style={styles.flex}>
       <KeyboardAwareScrollView
         // R2-6 (remediation 2026-07-11): the scroll content's bottom padding is
         // its OWN rhythm (styles.content -> paddingBottom: spacing.xxxl), NOT a
@@ -1617,116 +1796,98 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.completionHeader}>
-          <View style={styles.checkRow}>
-            <Ionicons name="checkmark-circle" size={28} color={t.colors.success} />
-            <Text style={[styles.completionTitle, live.completionTitle]}>Workout complete</Text>
-          </View>
-          <Text style={[styles.completionDate, live.completionDate]}>{completionDate}</Text>
-          {firstSessionLine ? (
-            <Text style={[styles.firstSessionLine, live.firstSessionLine]}>{firstSessionLine}</Text>
-          ) : null}
+        <View style={styles.intro}>
+          {eyebrowText ? <SectionLabel>{eyebrowText}</SectionLabel> : null}
+          {!readOnly ? <Type role="subject">Nice work</Type> : null}
+          {firstSessionLine ? <Type role="sub" tone="muted" paragraph>{firstSessionLine}</Type> : null}
         </View>
 
-        {/* D1 (int-04 F1): the early-win milestone card, the celebratory beat
-            for a beginner crossing first week / 5 / 10 / 25 / 50 / 100 sessions.
-            Sits at the top emotional peak, only rendered on the rare session a
-            rung is crossed (and never under calm/ED). Calm in tone, not loud. */}
+        {/* D3 (design audit 03) and F-213: the total weight lifted leads the
+            screen, then how long, how many sets and exercises; the record
+            follows at once. The old amber milestone card above it, and the
+            banner-weight cards between, are quiet rows below. */}
+        {renderStats()}
+
+        {/* 4-week comparison verdict. Renders once we have a prior session to
+            compare against, or (live finish only) the 'first' verdict: a
+            session with nothing to compare against still deserves an honest
+            line about what was saved, rather than silence. The 'first' line
+            is withheld under calm mode / an open ED flag, exactly like
+            firstSessionLine. A past session draws its own comparison only past
+            that same read, never before it has settled (F-226). */}
+        {comparisonLine ? (
+          <View style={styles.comparison} accessible accessibilityLabel={`${comparisonLine.headline}. ${comparisonLine.sub}`}>
+            <Icon name={comparisonLine.icon} role="inline" color={chevronColor} />
+            <View style={styles.flex1}>
+              <Type role="labelStrong">{comparisonLine.headline}</Type>
+              <Type role="detail" tone="muted">{comparisonLine.sub}</Type>
+            </View>
+          </View>
+        ) : null}
+
+        {recordRows.length > 0 ? (
+          <RevealSection delay={1340}>
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <SectionLabel variant="title" heading>Personal bests</SectionLabel>
+                {/* C5-P34-02 (D96): this is where a novice meets the term for
+                    the first time (the in-session celebration labels are plain
+                    English and stay that way). GLOSSARY.pr was authored for
+                    exactly this and had one consumer, a screen only reachable
+                    after a whole block has finished. Same tooltip primitive and
+                    same string as BlockReflectionScreen; no new copy and no
+                    PR-maths change. */}
+                <InfoTooltip text={GLOSSARY.pr} />
+              </View>
+              {prCountLine ? <Type role="detail" tone="muted">{prCountLine}</Type> : null}
+              <View>
+                {recordRows.map((row, i) => (
+                  <SummaryRow
+                    key={row.key}
+                    first={i === 0}
+                    label={row.name}
+                    detail={row.detail}
+                    onPress={row.exerciseId
+                      ? () => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: row.exerciseId })
+                      : undefined}
+                  />
+                ))}
+              </View>
+            </View>
+          </RevealSection>
+        ) : null}
+
+        {/* D1 (int-04 F1): the early-win milestone, the celebratory beat for a
+            beginner crossing first week / 5 / 10 / 25 / 50 / 100 sessions.
+            Only rendered on the rare session a rung is crossed (and never
+            under calm/ED). Calm in tone, a quiet panel with one text action,
+            not a coloured card at the top. */}
         {milestone ? (
           <RevealSection delay={120}>
-            <Card tone="gold" style={styles.milestoneCard}>
-              <View style={[styles.milestoneIconWrap, live.milestoneIconWrap]}>
-                <Ionicons name={milestone.icon} size={22} color={t.colors.gold} />
+            <Card style={styles.panel}>
+              <View style={styles.panelHead}>
+                <Icon name={milestone.icon} role="row" color={chevronColor} />
+                <View style={styles.flex1}>
+                  <Type role="labelStrong">{milestone.title}</Type>
+                  <Type role="sub" tone="muted" paragraph>{milestone.body}</Type>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.milestoneTitle, live.milestoneTitle]}>{milestone.title}</Text>
-                <Text style={[styles.milestoneBody, live.milestoneBody]}>{milestone.body}</Text>
-              </View>
-              <TouchableOpacity
-                style={[styles.milestoneShareBtn, live.milestoneShareBtn]}
+              <Button
+                title="Share milestone"
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
                 onPress={handleShareMilestone}
-                accessibilityRole="button"
                 accessibilityLabel="Share this milestone"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="share-social-outline" size={18} color={t.colors.gold} />
-              </TouchableOpacity>
+              />
             </Card>
           </RevealSection>
         ) : null}
 
-        {/* D3 (design audit 03): tonnage is THE headline. One elevated hero
-            card carrying the display-size animated counter, with the 4-week
-            comparison verdict fused into it; the remaining three stats step
-            down to a compact row below. The hero is the screen's single
-            amber object (the numeral); everything else is neutral or tint. */}
-        <Card elevated padding="xl" style={styles.heroCard}>
-          <StatBox
-            hero
-            // WAVE-A-FINDINGS.md UNIT_DEFECT (:1220-1226): hard-coded 'kg'
-            // regardless of the store's units, mislabelling an lbs user's
-            // total. Matches the already-fixed ShareCard sibling (R8/M5,
-            // :936: `units === 'lbs' ? 'lbs' : 'kg'`).
-            value={formatWithUnit(formatNumber(Math.round(tonnage || 0)), units === 'lbs' ? 'lbs' : 'kg')}
-            label="Total lifted"
-            tooltip={'Sets x reps x weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
-          />
-          {/* 4-week comparison verdict, fused into the hero so "your number"
-              and "how it compares" read as one statement. Renders once we
-              have either a prior session to compare against, or the 'first'
-              verdict (no prior session at all - lead ruling: a session with
-              nothing to compare against still deserves an honest line about
-              what was saved, rather than silence). The 'first' line alone is
-              suppressed under calm mode / an open ED flag, exactly like
-              firstSessionLine; the established comparison verdicts keep their
-              existing behaviour. Comparison itself is never computed in
-              readOnly mode, so this is already live-summary-only. */}
-          {comparison && (comparison.priorCount > 0 || (comparison.verdict === 'first' && !calmSuppressed)) && (() => {
-            const { verdict, pct, position, total, priorCount } = comparison;
-            let headline, sub, accent;
-            if (verdict === 'first') {
-              headline = 'First time on this session';
-              sub = 'Every set is saved. Next time, these numbers show as Last session while you lift.';
-              accent = t.colors.textPrimary;
-            } else if (verdict === 'best') {
-              headline = `Strongest workout in 4 weeks`;
-              sub = `Top of ${total} sessions logged for this routine.`;
-              accent = t.colors.gold;
-            } else if (verdict === 'up') {
-              headline = `${pct >= 0 ? '+' : ''}${pct}% vs your 4-week average`;
-              sub = `Position ${position} of ${total} sessions in the window.`;
-              accent = t.colors.success;
-            } else if (verdict === 'down') {
-              headline = `${pct}% vs your 4-week average`;
-              sub = `Sessions vary with recovery, sleep and stress. The 4-week trend tells you more than any single session.`;
-              accent = t.colors.textSecondary;
-            } else {
-              headline = `On pace with your last ${priorCount} session${priorCount !== 1 ? 's' : ''}`;
-              sub = 'Within about 10% of your 4-week average. Consistency is the goal.';
-              // Neutral, not amber: the hero numeral is this screen's one
-              // amber object (design audit 03 amber-inflation rule).
-              accent = t.colors.textPrimary;
-            }
-            return (
-              <View style={[styles.verdictRow, live.verdictRow]}>
-                <Ionicons
-                  name={verdict === 'best' ? 'trophy-outline' : verdict === 'up' ? 'trending-up-outline' : verdict === 'down' ? 'trending-down-outline' : 'analytics-outline'}
-                  size={16}
-                  color={accent}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.verdictHeadline, live.verdictHeadline, { color: accent }]}>{headline}</Text>
-                  <Text style={[styles.verdictSub, live.verdictSub]}>{sub}</Text>
-                </View>
-              </View>
-            );
-          })()}
-        </Card>
-
         {/* Founder order 2026-09-22 ("we can't have story sharing hidden all
             the way down the screen as an optional; we need more
             encouragement"): the Community share surface sits here, right
-            under the session's headline number, on every live summary that
+            under the session's headline numbers, on every live summary that
             is not under calm mode or an open ED flag. What it says follows
             what actually happened to this session:
               - shared by "Share what I did" (on by default since this
@@ -1734,27 +1895,32 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               - queued offline: says so, and offers no second button, since
                 a manual post now would duplicate the queued one when it
                 flushes;
-              - no Community profile on this device: the invitation, routed
-                through CommunityCompose, which sends a non-member to Join
-                first;
-              - a member with sharing off (or a refused attempt): the manual
-                post, plus the one-tap route to sharing every session.
-            Under suppression the quiet button further down stays exactly
-            as it was: the gate exists so a flagged person is never pressed
-            to share, and this strip never appears for them. */}
+              - a refused attempt: said plainly, with the route to the settings.
+            Under suppression nothing appears: the gate exists so a flagged
+            person is never pressed to share. The "Add a note" action is the
+            summary's one Community text action (decision D6: the approved
+            frame's "Post to Community" maps to it; posting itself stays
+            automatic). It sits on this row, beside the confirmation it belongs
+            to, rather than in the sticky footer. */}
         {!readOnly && workoutId && calmKnown && !calmSuppressed && shareStripState ? (
           <RevealSection delay={260}>
-            <Card style={styles.shareStrip}>
-              <View style={styles.shareStripBody}>
-                <Text style={[styles.shareStripTitle, { ...t.type.bodyStrong, color: t.colors.textPrimary }]}>
-                  {shareStripState.title}
-                </Text>
-                <Text style={[styles.shareStripSub, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-                  {shareStripState.sub}
-                </Text>
+            <Card style={styles.panel}>
+              <View style={styles.stripBody}>
+                <Type role="labelStrong">{shareStripState.title}</Type>
+                <Type role="sub" tone="muted" paragraph>{shareStripState.sub}</Type>
               </View>
               {shareStripState.action || shareStripState.link ? (
-                <View style={styles.shareStripActions}>
+                <View style={styles.actions}>
+                  {shareStripState.action ? (
+                    <Button
+                      variant="tertiary"
+                      size="sm"
+                      fullWidth={false}
+                      title={shareStripState.action.title}
+                      onPress={shareStripState.action.onPress}
+                      accessibilityLabel={shareStripState.action.a11y}
+                    />
+                  ) : null}
                   {shareStripState.link ? (
                     <Button
                       variant="tertiary"
@@ -1765,97 +1931,33 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       accessibilityLabel={shareStripState.link.a11y}
                     />
                   ) : null}
-                  {shareStripState.action ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      fullWidth={false}
-                      icon="people-outline"
-                      title={shareStripState.action.title}
-                      onPress={shareStripState.action.onPress}
-                      accessibilityLabel={shareStripState.action.a11y}
-                    />
-                  ) : null}
                 </View>
               ) : null}
             </Card>
           </RevealSection>
         ) : null}
 
-        <View style={stackStats ? styles.statsGridStacked : styles.statsGrid}>
-          <StatBox icon="barbell-outline" value={String(exerciseCount || 0)} label="Exercises" animateOrder={0} stacked={stackStats} />
-          <StatBox
-            icon="layers-outline"
-            value={String(displayWorkingSets)}
-            label="Working sets"
-            // D218 (audit F-17): the rule this tile applies. It used to call
-            // itself "the sets counted in your weekly totals", but those
-            // totals leave explosive lifts out and this tile does not.
-            tooltip={'Every set you logged in this workout except warm-ups, however it felt. The weekly muscle totals leave out explosive lifts like swings.'}
-            animateOrder={1}
-            stacked={stackStats}
-          />
-          <StatBox icon="time-outline" value={`${durationMinutes || 0} min`} label="Duration" animateOrder={2} stacked={stackStats} />
-        </View>
-
         {/* Communities revamp phase 3 (spec section 1, Q2; lead ruling,
             safety verdict R3): the once-only day-level-only offer, after
             the very first completed workout ever. One line, two buttons,
             plus a tertiary link to the fuller "Share what I did" toggle
             (its own express act, with its own full wording); never shown
-            again once answered either way. */}
+            again once answered either way. F-211: "Show them" is the solid
+            primary, listed first; "Not now" the quiet text action. */}
         {!readOnly && showShareOffer ? (
           <RevealSection delay={1130}>
-            <Card style={styles.shareOfferCard}>
-              <Text style={[styles.shareOfferLine, { ...t.type.body, color: t.colors.textPrimary }]}>
-                Show people who follow you which days you trained? Never your weight, food or photos.
-              </Text>
-              <View style={styles.shareOfferButtons}>
-                <Button
-                  title="Not now"
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={declineNow}
-                  accessibilityLabel="Not now"
-                />
-                <Button
-                  title="Show them"
-                  variant="primary"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={acceptShareOffer}
-                  accessibilityLabel="Show people who follow you which days you trained"
-                />
-              </View>
-              <TouchableOpacity
-                onPress={() => navigateCrossTab(navigation, 'CommunityTab', 'CommunityTrainingProfile')}
-                accessibilityRole="button"
-                accessibilityLabel="Share your workouts from your training profile"
-              >
-                <Text style={[styles.shareOfferLink, { ...t.type.bodySm, color: t.colors.textMuted }]}>
-                  You can also share your workouts from your training profile.
-                </Text>
-              </TouchableOpacity>
-            </Card>
+            <ShareOfferRow
+              text="Show people who follow you which days you trained? Never your weight, food or photos."
+              linkText="You can also share your workouts from your training profile."
+              onAccept={acceptShareOffer}
+              onDecline={declineNow}
+              onOpenSettings={() => navigateCrossTab(navigation, 'CommunityTab', 'CommunityTrainingProfile')}
+            />
           </RevealSection>
         ) : null}
 
-        {/* Community entry point 6 (social-discovery blueprint section 1):
-            where the retired Partners "share with your partner" beat used
-            to sit, because
-            this is the moment a session is worth telling someone about.
-            Always shown: CommunityCompose routes to Join first when there is
-            no profile yet. The read-only re-open of an old summary is not a
-            posting moment, so it is the one state without it.
-            Phase 3 (spec section 2): once sharing has put an ambient item
-            on this workout, the button becomes "Add a note" on that same
-            row instead of opening a fresh manual compose.
-            Founder order 2026-09-22: for everyone else this moved up to the
-            share strip under the hero; this quiet button survives only for
-            a summary under calm mode or an open ED flag, where the strip
-            never appears and nothing new presses anyone to share. */}
-        {/* D228 addendum Q1 (founder, 2026-10-15): under calm mode or an open
+        {/* Community entry point 6 (social-discovery blueprint section 1) and
+            D228 addendum Q1 (founder, 2026-10-15): under calm mode or an open
             ED flag nothing on this summary offers a post. The quiet button
             that used to survive here is gone with the strip: a flagged
             person is not pressed to share, and the server withholds their
@@ -1867,10 +1969,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             block. Reuses the same BlockShapeCard as Home and Consistency. */}
         {!readOnly && !calmSuppressed && mesoWeek?.plannedWeeks >= 2 && (
           <RevealSection delay={1160}>
-            <Card style={styles.blockArcSection}>
-              <Text style={[styles.sectionTitle, live.sectionTitle]}>Your block</Text>
+            <View style={styles.section}>
+              <SectionLabel variant="title" heading>Your block</SectionLabel>
               {mesoWeek.mesoName ? (
-                <Text style={[styles.blockArcName, live.blockArcName]}>{mesoWeek.mesoName}</Text>
+                <Type role="labelStrong">{mesoWeek.mesoName}</Type>
               ) : null}
               <BlockShapeCard
                 weekIndex={mesoWeek.weekIndex}
@@ -1886,104 +1988,36 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   Today..." tail read as nonsense on device - the session
                   name alone says everything. */}
               {nextSessionName ? (
-                <Text style={[styles.blockArcName, live.blockArcName]}>
+                <Type role="sub" tone="muted">
                   Next up: {nextSessionName}.
-                </Text>
+                </Type>
               ) : null}
-            </Card>
-          </RevealSection>
-        )}
-
-        <RevealSection delay={1220}>{(() => {
-          const display = readOnly
-            ? readOnlyExerciseData
-            : exerciseData.length > 0 ? exerciseData : [];
-          if (!display.length) return null;
-          return (
-            <Card padding="none" style={styles.exerciseList}>
-              {display.map((ex, i) => {
-                const workingSets = (ex.loggedSets ?? []).filter(
-                  s => (s.setType ?? 'straight') !== 'warmup'
-                );
-                return (
-                  <View key={ex.exerciseId || i} style={[styles.exerciseListRow, live.exerciseListRow]}>
-                    <Text style={[styles.exerciseListName, live.exerciseListName]} numberOfLines={1}>{ex.name}</Text>
-                    {workingSets.length > 0 ? (
-                      <View style={styles.exerciseSetsList}>
-                        {workingSets.map((s, si) => (
-                          <SetLockup key={si} weight={s.weight} reps={s.reps} units={units} style={[styles.exerciseSetChip, live.exerciseSetChip]} />
-                        ))}
-                      </View>
-                    ) : (
-                      <Text style={[styles.exerciseListMeta, live.exerciseListMeta]}>
-                        {/* D218 (audit F-1, F-7): the list holds only exercises
-                            with a logged set, so this branch is an exercise
-                            with warm-ups only; it printed a target ("3 x 8-12",
-                            or " x -" from History) as if sets were done. */}
-                        {(ex.loggedSets ?? []).length > 0
-                          ? `${(ex.loggedSets ?? []).length} warm-up ${(ex.loggedSets ?? []).length === 1 ? 'set' : 'sets'}`
-                          : (ex.recommendedSets ? `${ex.recommendedSets}${TIMES}${ex.repsMin}-${ex.repsMax}` : '')}
-                      </Text>
-                    )}
-                  </View>
-                );
-              })}
-            </Card>
-          );
-        })()}</RevealSection>
-
-        {detectedPRs.length > 0 && (
-          <RevealSection delay={1340}>
-          <View style={[styles.prRow, live.prRow]}>
-            <Ionicons name="trophy-outline" size={18} color={t.colors.warning} />
-            <Text style={[styles.prRowText, live.prRowText]}>{prLine}</Text>
-            {/* C5-P34-02 (D96): this is where a novice meets the term for
-                the first time (the in-session celebration labels are plain
-                English and stay that way). GLOSSARY.pr was authored for
-                exactly this and had one consumer, a screen only reachable
-                after a whole block has finished. Its own first words are
-                "a new best for you on an exercise", so it still explains
-                the line above it after the 2026-08-23 reword. Same tooltip
-                primitive and same string as BlockReflectionScreen; no new
-                copy and no PR-maths change. */}
-            <InfoTooltip text={GLOSSARY.pr} size={13} />
-          </View>
+            </View>
           </RevealSection>
         )}
 
         {/* CO-3 (cohesion audit 2026-07-09): quiet onward links, so workout
             completion gestures at the rest of the app instead of dead-ending.
-            Same register as CoachOutputScreen's "See your updated plan" link
-            (CO-2): a quiet pill, not a banner. Training-only copy, no weight/
-            body/intake references. Each link appears only under its own
-            genuinely-relevant state (see showProgressLink/showCoachLink
-            above), never as a generic upsell. */}
+            Hairline rows, not banners. Training-only copy. Each link appears
+            only under its own genuinely-relevant state (see
+            showProgressLink/showCoachLink above), never as a generic upsell. */}
         {(showProgressLink || showCoachLink) && (
           <RevealSection delay={1360}>
-            <View style={styles.onwardLinksRow}>
+            <View>
               {showProgressLink && (
-                <TouchableOpacity
-                  style={[styles.onwardLink, live.onwardLink]}
-                  activeOpacity={0.85}
+                <SummaryRow
+                  first
+                  label={progressLinkLabel}
                   onPress={handleSeeProgress}
-                  accessibilityRole="button"
-                  accessibilityLabel={progressLinkLabel}
-                >
-                  <Ionicons name="trending-up-outline" size={14} color={t.colors.textSecondary} />
-                  <Text style={[styles.onwardLinkText, live.onwardLinkText]}>{progressLinkLabel}</Text>
-                </TouchableOpacity>
+                />
               )}
               {showCoachLink && (
-                <TouchableOpacity
-                  style={[styles.onwardLink, live.onwardLink]}
-                  activeOpacity={0.85}
-                  onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}
-                  accessibilityRole="button"
+                <SummaryRow
+                  first={!showProgressLink}
+                  label="See this week&apos;s coaching decision"
                   accessibilityLabel="See this week's coaching decision"
-                >
-                  <Ionicons name="pulse-outline" size={14} color={t.colors.textSecondary} />
-                  <Text style={[styles.onwardLinkText, live.onwardLinkText]}>See this week&apos;s coaching decision</Text>
-                </TouchableOpacity>
+                  onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}
+                />
               )}
             </View>
           </RevealSection>
@@ -2004,22 +2038,14 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             offers the plan update itself. "Just today" saves nothing. */}
         {!readOnly && declinedToday.length > 0 ? (
           <RevealSection delay={1360}>
-            <Card style={styles.shareOfferCard}>
-              <Text style={[styles.shareOfferLine, { ...t.type.body, color: t.colors.textPrimary }]}>
+            <Card style={styles.panel}>
+              <Type role="body" paragraph>
                 {`You could not do ${joinNames(declinedToday)} today. Was that a one-off, or should Volyume add ${declinedToday.length === 1 ? 'it' : 'them'} to Injuries & limitations and adjust your plan?`}
-              </Text>
-              <View style={styles.shareOfferButtons}>
-                <Button
-                  title="Just today"
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={() => { hapticSelection(); setDeclinedToday([]); }}
-                  accessibilityLabel="It was just today"
-                />
+              </Type>
+              <View style={styles.actions}>
                 <Button
                   title="Add it"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   fullWidth={false}
                   onPress={() => {
@@ -2030,54 +2056,52 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   }}
                   accessibilityLabel="Add it to Injuries and limitations"
                 />
+                <Button
+                  title="Just today"
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => { hapticSelection(); setDeclinedToday([]); }}
+                  accessibilityLabel="It was just today"
+                />
               </View>
             </Card>
           </RevealSection>
         ) : null}
         {constraintEffect ? (
           <RevealSection delay={1380}>
-            <View style={styles.constraintEffectSection}>
-              <Text style={[styles.constraintEffectLine, live.constraintEffectLine]}>
+            <View style={styles.section}>
+              <Type role="sub" paragraph>
                 {buildConstraintSummaryLine(constraintEffect.substituted, constraintEffect.omitted, constraintEffect.userChosen)}
-              </Text>
+              </Type>
               {constraintEffect.lines.length > 0 && (
                 <>
-                  <TouchableOpacity
+                  <Press
+                    label={constraintDetailExpanded ? 'Hide what changed' : 'What changed'}
                     onPress={() => setConstraintDetailExpanded((v) => !v)}
-                    accessibilityRole="button"
                     accessibilityState={{ expanded: constraintDetailExpanded }}
-                    accessibilityLabel={constraintDetailExpanded ? 'Hide what changed' : 'What changed'}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    style={[styles.volumeWhyToggle, live.volumeWhyToggle]}
+                    style={styles.toggleRow}
                   >
-                    <Text style={[styles.volumeWhyToggleText, live.volumeWhyToggleText]}>
+                    <Type role="action">
                       {constraintDetailExpanded ? 'Hide what changed' : 'What changed'}
-                    </Text>
-                    <Ionicons
-                      name={constraintDetailExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={14}
-                      color={t.colors.textSecondary}
-                    />
-                  </TouchableOpacity>
+                    </Type>
+                    <Icon name={constraintDetailExpanded ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
+                  </Press>
                   {constraintDetailExpanded && (
-                    <View style={styles.constraintEffectDetail}>
+                    <View style={styles.detailLines}>
                       {constraintEffect.lines.map((line) => (
-                        <Text key={line.key} style={[styles.volumeWhyBody, live.volumeWhyBody]}>{line.text}</Text>
+                        <Type key={line.key} role="sub" tone="muted">{line.text}</Type>
                       ))}
                     </View>
                   )}
                 </>
               )}
-              <TouchableOpacity
-                style={[styles.onwardLink, live.onwardLink]}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('HowYouTrain')}
-                accessibilityRole="button"
+              <SummaryRow
+                first
+                label="Injuries & limitations"
                 accessibilityLabel="Injuries & limitations"
-              >
-                <Ionicons name="body-outline" size={14} color={t.colors.textSecondary} />
-                <Text style={[styles.onwardLinkText, live.onwardLinkText]}>Injuries & limitations</Text>
-              </TouchableOpacity>
+                onPress={() => navigation.navigate('HowYouTrain')}
+              />
             </View>
           </RevealSection>
         ) : null}
@@ -2096,20 +2120,67 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         ) : null}
 
-        <View style={[styles.divider, live.divider]} />
+        <RevealSection delay={1220}>{(() => {
+          const display = readOnly
+            ? readOnlyExerciseData
+            : exerciseData.length > 0 ? exerciseData : [];
+          // A past session says which of its three states its sets are in (F-234).
+          if (readOnly && pastSetsState !== 'ready') {
+            return (
+              <View style={styles.section}>
+                <SectionLabel variant="title" heading>Your sets</SectionLabel>
+                <PastSetsState state={pastSetsState} onRetry={() => loadPastSets()} />
+              </View>
+            );
+          }
+          if (!display.length) {
+            return readOnly ? (
+              <View style={styles.section}>
+                <SectionLabel variant="title" heading>Your sets</SectionLabel>
+                <PastSetsState state="empty" />
+              </View>
+            ) : null;
+          }
+          return (
+            <View style={styles.section}>
+              <SectionLabel variant="title" heading>Your sets</SectionLabel>
+              <SummaryExerciseRows
+                exercises={display}
+                units={unitLabel}
+                onOpenExercise={readOnly
+                  ? (exerciseId) => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId })
+                  : undefined}
+              />
+            </View>
+          );
+        })()}</RevealSection>
+
+        {/* F-227: a past session's own note, shown. Display only. */}
+        {readOnly && pastNotes ? (
+          <View style={styles.section}>
+            <SectionLabel variant="title" heading>Notes</SectionLabel>
+            <Type role="body" paragraph>{pastNotes}</Type>
+          </View>
+        ) : null}
+
+        {/* D3: the videos recorded for this workout, which the History card's
+            expanded view used to hold. NEVER withheld by calm mode or an open
+            ED flag: a person's own videos on their own phone are theirs to
+            view and delete, so there is no suppression read for it here. */}
+        {readOnly ? <HistoryClipsRow userId={user?.id} workoutId={workoutId} /> : null}
 
         {musclesWorked.length > 0 && (
           <RevealSection delay={1460}>
           <View style={styles.section}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <View style={styles.sectionHead}>
               {/* O16: a history reopen shows the SESSION's week, so the
                   heading must not claim the current one. */}
-              <Text style={[styles.sectionTitle, live.sectionTitle]}>{readOnly ? "That week's volume" : "This week's volume"}</Text>
+              <SectionLabel variant="title" heading>{readOnly ? "That week's volume" : "This week's volume"}</SectionLabel>
               {/* D219 (design 5.3, lane A5): the (i) names the bands of the one
                   judgement, in the Volume heatmap's own words, and says what the
                   plan's role does. Nothing says a muscle has too much, and no
                   line tells anyone to do less (D204: a surface describes). */}
-              <InfoTooltip size={11} text={
+              <InfoTooltip text={
                 `${readOnly ? 'How many sets you did for each muscle group.' : 'How much you\'ve trained each muscle group this week.'}\n\n` +
                 `${volumeGroupLines()}\n\n` +
                 `${volumeToneLine()}\n\n` +
@@ -2120,84 +2191,101 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 counts below read as a week under way rather than a verdict
                 on a finished one. */}
             {!readOnly && weekProgress.inProgress && weekProgress.planned != null ? (
-              <Text style={[styles.volumeInsightText, live.volumeInsightText]}>
+              <Type role="detail" tone="muted">
                 Week in progress: {weekProgress.logged} of {weekProgress.planned} sessions logged.
-              </Text>
+              </Type>
             ) : null}
-            {/* D3: one compressed card, hairline dividers between muscles,
-                instead of a stack of same-weight bordered cards. */}
-            <Card padding="none" style={styles.volumeCard}>
-            {musclesWorked.map((muscle, mi) => {
-              const data = weeklyVolume[muscle];
-              // D219: the ONE judgement, on the figure shown (the week's credit
-              // rounded once), with this muscle's role in the active plan.
-              const judgement = judgeWeek({
-                muscle, sets: Math.round(data.workingSets), role: roleFor(planRoles, muscle),
+            {/* D3: hairline rows between muscles, no card per muscle. F-212:
+                each muscle's status word is printed ONCE (beside its name),
+                and when every muscle shares the same word it is said once for
+                the list, not once per row; the count under the name never
+                repeats it. One "Why this status?" disclosure serves the list. */}
+            {(() => {
+              const rows = musclesWorked.map((muscle) => {
+                const data = weeklyVolume[muscle];
+                // D219: the ONE judgement, on the figure shown (the week's credit
+                // rounded once), with this muscle's role in the active plan.
+                const judgement = judgeWeek({
+                  muscle, sets: Math.round(data.workingSets), role: roleFor(planRoles, muscle),
+                });
+                // CP-10 stage 3 (theming FINAL batch, 2026-07-10): the tone colours
+                // come from this screen's own t.colors so the muscle-volume tone
+                // stays in step with the rest of this screen's theme generation.
+                // D219: no warning or error token; the highest band is a note.
+                const color = toneColors(t.colors)[judgement.tone];
+                // C5-P16-01 (D96): mid-week, the band line and its explanation
+                // are withheld in favour of the neutral count line this card
+                // already has as its fallback branch. The status word is
+                // unchanged; only the explanation waits until the week is one
+                // that can be judged.
+                const weekJudgeable = readOnly || !weekProgress.inProgress;
+                // D219: the line and the explanation come from the SAME judgement
+                // the status word was read from, so they cannot disagree.
+                // S4: advice waits when this muscle also did work the read
+                // excluded; the count line then says so instead.
+                const hasExcludedWork = (excludedVolume?.[muscle]?.excludedSets ?? 0) > 0;
+                const adviceAllowed = weekJudgeable && !hasExcludedWork;
+                const insight = adviceAllowed ? getVolumeInsight(judgement) : null;
+                const why = adviceAllowed ? getVolumeWhy(judgement) : null;
+                const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+                const detail = insight
+                  || `${Math.round(data.workingSets)} ${Math.round(data.workingSets) === 1 ? 'set' : 'sets'} ${weekJudgeable ? 'this week' : 'so far this week'}${hasExcludedWork ? '. Explosive lifts like swings are not counted here.' : ''}`;
+                return { muscle, name, judgement, color, detail, why };
               });
-              // CP-10 stage 3 (theming FINAL batch, 2026-07-10): the tone colours
-              // come from this screen's own t.colors so the muscle-volume tone
-              // stays in step with the rest of this screen's theme generation.
-              // D219: no warning or error token; the highest band is a note.
-              const color = toneColors(t.colors)[judgement.tone];
-              // C5-P16-01 (D96): mid-week, the band line and its explanation
-              // are withheld in favour of the neutral count line this card
-              // already has as its fallback branch. The status badge and its
-              // colour are unchanged; only the explanation waits until the
-              // week is one that can be judged.
-              const weekJudgeable = readOnly || !weekProgress.inProgress;
-              // D219: the line and the explanation come from the SAME judgement
-              // the badge two lines up was read from, so they cannot disagree.
-              // S4: advice waits when this muscle also did work the read
-              // excluded; the count line then says so instead.
-              const hasExcludedWork = (excludedVolume?.[muscle]?.excludedSets ?? 0) > 0;
-              const adviceAllowed = weekJudgeable && !hasExcludedWork;
-              const insight = adviceAllowed ? getVolumeInsight(judgement) : null;
-              const why = adviceAllowed ? getVolumeWhy(judgement) : null;
-              const isExpanded = expandedVolumeWhy === muscle;
+              const uniform = new Set(rows.map((r) => r.judgement.label)).size === 1;
+              const withWhy = rows.filter((r) => r.why);
               return (
-                <View key={muscle} style={[styles.volumeRow, live.volumeRow, mi === musclesWorked.length - 1 && styles.volumeRowLast]}>
-                  <View style={styles.volumeRowMain}>
-                    <Text style={[styles.muscleName, live.muscleName]}>{MUSCLE_DISPLAY_NAMES[muscle] || muscle}</Text>
-                    <View style={[styles.statusBadge, t.redesign && styles.statusBadgeShrinks, { backgroundColor: withAlpha(color, 0.133) }]}>
-                      <Text style={[styles.statusText, live.statusText, { color }]}>{judgement.label}</Text>
+                <>
+                  {uniform ? (
+                    <View style={styles.statusLine}>
+                      <View style={[styles.toneDot, { backgroundColor: rows[0].color }]} />
+                      <Type role="labelStrong">{rows[0].judgement.label}</Type>
                     </View>
+                  ) : null}
+                  <View>
+                    {rows.map((r, mi) => (
+                      <SummaryRow
+                        key={r.muscle}
+                        first={mi === 0}
+                        label={r.name}
+                        detail={r.detail}
+                        trailing={uniform ? null : (
+                          <View style={styles.statusWrap}>
+                            <View style={[styles.toneDot, { backgroundColor: r.color }]} />
+                            <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
+                          </View>
+                        )}
+                      />
+                    ))}
                   </View>
-                  {insight ? (
-                    <Text style={[styles.volumeInsightText, live.volumeInsightText]}>{insight}</Text>
-                  ) : (
-                    <Text style={[styles.volumeInsightText, live.volumeInsightText]}>
-                      {Math.round(data.workingSets)} {Math.round(data.workingSets) === 1 ? 'set' : 'sets'} {weekJudgeable ? 'this week' : 'so far this week'}{hasExcludedWork ? '. Explosive lifts like swings are not counted here.' : ''}
-                    </Text>
-                  )}
-                  {why && (
+                  {withWhy.length > 0 ? (
                     <>
-                      <TouchableOpacity
-                        onPress={() => setExpandedVolumeWhy(isExpanded ? null : muscle)}
-                        accessibilityRole="button"
-                        accessibilityLabel={isExpanded ? `Hide why ${MUSCLE_DISPLAY_NAMES[muscle] || muscle} sits here` : `Why ${MUSCLE_DISPLAY_NAMES[muscle] || muscle} sits here`}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        style={[styles.volumeWhyToggle, live.volumeWhyToggle]}
-                        >
-                        <Text style={[styles.volumeWhyToggleText, live.volumeWhyToggleText]}>
-                          {isExpanded ? 'Hide explanation' : 'Why this status?'}
-                        </Text>
-                        <Ionicons
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                          size={14}
-                          color={t.colors.textSecondary}
-                        />
-                      </TouchableOpacity>
-                      {isExpanded && (
-                        <Text style={[styles.volumeWhyBody, live.volumeWhyBody]}>{why}</Text>
-                      )}
+                      <Press
+                        label={expandedVolumeWhy ? 'Hide explanation' : 'Why this status?'}
+                        onPress={() => setExpandedVolumeWhy(expandedVolumeWhy ? null : 'all')}
+                        accessibilityState={{ expanded: !!expandedVolumeWhy }}
+                        style={styles.toggleRow}
+                      >
+                        <Type role="action">{expandedVolumeWhy ? 'Hide explanation' : 'Why this status?'}</Type>
+                        <Icon name={expandedVolumeWhy ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
+                      </Press>
+                      {expandedVolumeWhy ? (
+                        <View style={styles.detailLines}>
+                          {withWhy.map((r) => (
+                            <View key={r.muscle} style={styles.whyBlock}>
+                              <Type role="labelStrong">{r.name}</Type>
+                              <Type role="sub" tone="muted" paragraph>{r.why}</Type>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
                     </>
-                  )}
-                </View>
+                  ) : null}
+                </>
               );
-            })}
-            </Card>
+            })()}
             {volumeNotes.map((note) => (
-              <Text key={note} style={[styles.volumeInsightText, live.volumeInsightText]}>{note}</Text>
+              <Type key={note} role="detail" tone="muted">{note}</Type>
             ))}
           </View>
           </RevealSection>
@@ -2206,9 +2294,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             why the volume card has nothing to show for it. */}
         {musclesWorked.length === 0 && volumeNotes.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, live.sectionTitle]}>{readOnly ? "That week's volume" : "This week's volume"}</Text>
+            <SectionLabel variant="title" heading>{readOnly ? "That week's volume" : "This week's volume"}</SectionLabel>
             {volumeNotes.map((note) => (
-              <Text key={note} style={[styles.volumeInsightText, live.volumeInsightText]}>{note}</Text>
+              <Type key={note} role="detail" tone="muted">{note}</Type>
             ))}
           </View>
         )}
@@ -2217,67 +2305,58 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             neutral link (the recap is still reachable, no celebration cues). */}
         {!readOnly && blockStory && calmSuppressed && (
           <RevealSection delay={1480}>
-            <TouchableOpacity
-              style={[styles.blockRecapRow, live.blockRecapRow]}
-              activeOpacity={0.85}
-              onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'RecapStory', { variant: 'block', mesocycleId: blockStory.mesocycleId, blockName: blockStory.name })}
-              accessibilityRole="button"
+            <SummaryRow
+              first
+              leading={<Icon name="film-outline" role="row" color={chevronColor} />}
+              label="You&apos;ve finished this block. Have a look back at how it went."
               accessibilityLabel="Watch your block story"
-            >
-              <Ionicons name="film-outline" size={16} color={t.colors.textSecondary} />
-              <Text style={[styles.blockRecapText, live.blockRecapText]}>You&apos;ve finished this block. Have a look back at how it went.</Text>
-              <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-            </TouchableOpacity>
+              onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'RecapStory', { variant: 'block', mesocycleId: blockStory.mesocycleId, blockName: blockStory.name })}
+            />
           </RevealSection>
         )}
 
-        {/* D2: phase-completion celebration card, the full beat when a block's
-            final week closes (recap line + what's next), with the block story
-            and a free share artefact (decision 4b). Suppressed under calm/ED,
-            which falls back to the neutral link above. */}
+        {/* D2: phase-completion, the full beat when a block's final week
+            closes (recap line + what's next), with the block story and a free
+            share artefact (decision 4b). Suppressed under calm/ED, which falls
+            back to the neutral link above. */}
         {!readOnly && blockStory && !calmSuppressed && (
           <RevealSection delay={1480}>
-            <Card tone="gold" style={styles.phaseCard}>
-              <View style={styles.phaseHeaderRow}>
-                <Ionicons name="flag" size={18} color={t.colors.gold} />
-                <Text style={[styles.phaseTitle, live.phaseTitle]}>Block finished</Text>
-              </View>
+            <Card style={styles.panel}>
+              <Type role="labelStrong">Block finished</Type>
               {blockStory.name ? (
-                <Text style={[styles.phaseName, live.phaseName]}>{blockStory.name}</Text>
+                <Type role="label">{blockStory.name}</Type>
               ) : null}
-              <Text style={[styles.phaseRecap, live.phaseRecap]}>
+              <Type role="sub" tone="muted" paragraph>
                 {Number.isFinite(mesoWeek?.plannedWeeks)
                   ? `${mesoWeek.plannedWeeks} weeks completed, including your recovery week.`
                   : 'A full training block completed.'}
-              </Text>
+              </Type>
               {/* Stage 1 honesty (2026-08-09): the old line promised
                   "sensible progressions from this one" which the app does
                   not make yet (seeding is a fresh ramp until the Stage 6
                   ledger); point to the real decision instead. */}
-              <Text style={[styles.phaseNext, live.phaseNext]}>
+              <Type role="sub" tone="muted" paragraph>
                 What comes next: choose your next block from the Train tab when you are ready.
-              </Text>
-              <View style={styles.phaseActions}>
+              </Type>
+              <View style={styles.actions}>
                 <Button
                   title="Watch your block story"
                   icon="sparkles"
                   variant="tertiary"
                   size="sm"
+                  fullWidth={false}
                   onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'RecapStory', { variant: 'block', mesocycleId: blockStory.mesocycleId, blockName: blockStory.name })}
-                  style={[styles.phaseActionBtn, live.phaseActionBtn, { backgroundColor: 'transparent' }]}
-                  textStyle={[styles.phaseActionText, live.phaseActionText]}
                   accessibilityLabel="Watch your block story"
                 />
-                <TouchableOpacity
-                  style={[styles.phaseShareBtn, live.phaseShareBtn]}
-                  activeOpacity={0.85}
+                <Button
+                  title="Share block"
+                  icon="share-social-outline"
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
                   onPress={handleShareBlock}
-                  accessibilityRole="button"
                   accessibilityLabel="Share block finished"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="share-social-outline" size={18} color={t.colors.primary} />
-                </TouchableOpacity>
+                />
               </View>
             </Card>
           </RevealSection>
@@ -2287,21 +2366,20 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             is about to give the next round of feedback. Live path only. */}
         {!readOnly && sessionAdjustments.length > 0 && (
           <RevealSection delay={1520}>
-            <View style={[styles.adjustedSummaryRow, live.adjustedSummaryRow]}>
-              <Ionicons name="sparkles" size={15} color={t.colors.primary} />
-              <Text style={[styles.adjustedSummaryText, live.adjustedSummaryText]}>
+            <View style={styles.adjustedLine}>
+              <Icon name="sparkles" role="inline" color={chevronColor} />
+              <Type role="sub" style={styles.flex1}>
                 Adjusted today: {sessionAdjustments.map(a =>
                   `${(MUSCLE_DISPLAY_NAMES[a.muscle] || a.muscle).toLowerCase()}, ${a.setDelta < 0 ? '1 set fewer' : '1 set added'}`,
                 ).join(DOT_JOIN)}
-              </Text>
+              </Type>
             </View>
           </RevealSection>
         )}
 
         {/* D3 (design audit 03): the "tell the coach" zone, the session's
-            inputs grouped into ONE distinct card at the end, separated from
-            the celebratory "what happened" zone above. Same controls, same
-            handlers; only the grouping and header treatment changed. */}
+            inputs grouped at the end, separated from the "what happened" zone
+            above. Same controls, same handlers; only the grouping changed. */}
         {/* allowRating (D200-2/P3(a) section 3(ii)): a "Rate your last
             session" reopen renders ONLY the toggle + four RatingRows below,
             never the header/purpose copy or either notes field. Notes are
@@ -2310,44 +2388,38 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             editable notes box here would silently discard whatever was
             typed into it. */}
         {(!readOnly || allowRating) && (
-          <Card style={styles.coachZoneCard}>
+          <View style={styles.section}>
             {!readOnly && (
               <>
-                <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.sectionTitle, live.sectionTitle]}>Workout feedback</Text>
-                  <Text style={[styles.optionalLabel, live.optionalLabel]}>optional</Text>
+                <View style={styles.sectionHead}>
+                  <SectionLabel variant="title" heading>Workout feedback</SectionLabel>
+                  <Type role="detail" tone="muted">optional</Type>
                 </View>
-                <Text style={[styles.coachZoneSubHeading, live.coachZoneSubHeading]}>How did the session feel?</Text>
+                <Type role="label">How did the session feel?</Type>
                 {/* C5-P17-03 (D96): the purpose sentence sat INSIDE the
                     expander, so the user had to decide to rate before being
                     told why rating matters. That is the opposite order to the
                     pre-session prompt, which leads with its purpose line before
                     any control. Same sentence, same words, moved above the
                     toggle. */}
-                <Text style={[styles.feedbackPurpose, live.feedbackPurpose]}>
+                <Type role="sub" tone="muted" paragraph>
                   Your answers shape how your recovery is read and, when coaching is active, whether next session's workload still makes sense. Skip anything you are not sure about.
-                </Text>
+                </Type>
               </>
             )}
-            <TouchableOpacity
-              style={[styles.feedbackToggleBtn, live.feedbackToggleBtn]}
+            <Press
+              label={feedbackExpanded ? 'Hide workout rating' : 'Rate this workout'}
               onPress={() => setFeedbackExpanded(e => !e)}
-              activeOpacity={0.7}
-              accessibilityRole="button"
               accessibilityState={{ expanded: feedbackExpanded }}
-              accessibilityLabel={feedbackExpanded ? 'Hide workout rating' : 'Rate this workout'}
+              style={styles.toggleRow}
             >
-              <Text style={[styles.feedbackToggleBtnText, live.feedbackToggleBtnText]}>
+              <Type role="labelStrong">
                 {feedbackExpanded ? 'Hide workout rating' : 'Rate this workout'}
-              </Text>
-              <Ionicons
-                name={feedbackExpanded ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={t.colors.textSecondary}
-              />
-            </TouchableOpacity>
+              </Type>
+              <Icon name={feedbackExpanded ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
+            </Press>
             {feedbackExpanded && (
-              <View style={styles.feedbackCard}>
+              <View style={styles.feedbackBlock}>
                 {/* COMP-008: Soreness, Energy and Sleep moved to the
                     pre-workout intent prompt. The block keeps the three session
                     responses you can only judge once the work is done, plus
@@ -2370,8 +2442,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 <RatingRow label="Fatigue" field="fatigueLevel" value={realFieldsRef.current.has('fatigueLevel') ? feedback.fatigueLevel : null} max={5} onChange={rateFeedback('fatigueLevel')} />
                 {!readOnly && (
                   <TextField accessibilityLabel="Workout feedback notes"
-                    fieldStyle={styles.notesField}
-                    inputStyle={[styles.notesInput, live.notesInput]}
+                    inputStyle={styles.notesInput}
                     value={notes}
                     onChangeText={(t) => { notesDirtyRef.current = true; setNotes(t); }}
                     placeholder="Anything notable from this session"
@@ -2383,11 +2454,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             )}
             {!readOnly && (
               <>
-                <View style={[styles.coachZoneDivider, live.coachZoneDivider]} />
-                <Text style={[styles.coachZoneSubHeading, live.coachZoneSubHeading]}>Notes for next time</Text>
+                <Type role="label">Notes for next time</Type>
                 <TextField accessibilityLabel="Notes for next time"
-                  fieldStyle={styles.nextTimeNoteField}
-                  inputStyle={[styles.nextTimeNoteInput, live.nextTimeNoteInput]}
+                  inputStyle={styles.notesInput}
                   value={nextTimeNote}
                   onChangeText={setNextTimeNote}
                   // WAVE-A-FINDINGS.md COPY_DEFECT (:1744): the example hard-coded
@@ -2400,7 +2469,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 />
               </>
             )}
-          </Card>
+          </View>
         )}
 
         {/* D229 addendum 5: the video row, a plain NavRow in the scroll body
@@ -2431,17 +2500,15 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
 
         {!readOnly && !routineId && exerciseData.length > 0 && (
           <RevealSection delay={1700}>
-          <View style={styles.secondaryActions}>
             <Button
               title="Save this workout to reuse"
-              variant="secondary"
+              variant="tertiary"
+              size="sm"
               icon="bookmark-outline"
-              style={styles.templateBtn}
-              textStyle={[styles.templateBtnText, live.templateBtnText]}
+              fullWidth={false}
               onPress={handleSaveAsTemplate}
               accessibilityLabel="Save this workout to reuse"
             />
-          </View>
           </RevealSection>
         )}
       </KeyboardAwareScrollView>
@@ -2457,17 +2524,17 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           pins it. R2-6 (2026-07-11): the footer no longer measures its own
           height - the scroll padding is independent of it (the footer never
           overlays the scroll), so the onLayout/footerHeight plumbing is gone.
-          R6 (2026-07-11): the earlier dead band beside Close was doneBtn's
-          flex: 1 being discarded by PressableCard's old two-view shape; fixed at
-          the primitive, pinned in pressableCard.rowLayout.guard.test.js. */}
+          LOC-868: the approved frame's two actions, stacked and full width:
+          "Done" is the solid ink primary (the terminal action of the training
+          loop), "Share workout" the outlined secondary. */}
       <View style={[styles.stickyFooter, live.stickyFooter, { paddingBottom: spacing.lg }]}>
         {saveError ? (
-          <View style={[styles.saveErrorCard, live.saveErrorCard]}>
-            <Ionicons name="warning-outline" size={16} color={t.colors.error} />
-            <Text style={[styles.saveErrorText, live.saveErrorText]}>{saveError}</Text>
+          <View style={styles.saveError}>
+            <Icon name="warning-outline" role="inline" color={t.colors.textPrimary} />
+            <Type role="sub" style={styles.flex1}>{saveError}</Type>
           </View>
         ) : null}
-        <View style={styles.footerRow}>
+        <View style={styles.footerStack}>
           {/* Coherence pass: the terminal action of the core training loop
               is the screen's primary CTA, in the same register as Today's
               "Start workout" that began it. "Done" closes the loop; "Close"
@@ -2477,7 +2544,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             variant="primary"
             onPress={handleDone}
             disabled={saving}
-            style={styles.doneBtn}
+            disabledReason="Saving your workout on this phone"
             accessibilityLabel="Done"
             accessibilityState={{ disabled: saving }}
           />
@@ -2489,88 +2556,48 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               at all, ever again, unlike every other progress surface's
               "share your own evidence" standing capability. handleShareCard
               now reads readOnlyExerciseData in readOnly mode (above), so the
-              !readOnly guard is no longer needed here. */}
-          {/* D229 addendum 14 (founder: "highlight the share button when they
-              have [a video] in some elegant way post workout"): when the
-              workout holds a video the share can use (the same calm and
-              flag gate as the video row), the footer's Share steps up from
-              a text link to the ink-filled secondary button. It reads plain
-              "Share" and ALWAYS opens the normal share screen (founder
-              2026-10-17: the person picks the background there; a set video
-              is never pre-selected by this button). Done stays the
-              one primary (the terminal action of the training loop), so
-              the screen keeps its one amber. */}
+              !readOnly guard is no longer needed here. The footer's Share
+              always opens the normal share screen (founder 2026-10-17: the
+              person picks the background there; a video is never
+              pre-selected by this button). */}
           {displayWorkingSets > 0 && (
             <Button
-              title="Share"
+              title="Share workout"
               icon="share-social-outline"
-              variant={videoReadyForShare ? 'secondary' : 'tertiary'}
-              size="sm"
-              fullWidth={false}
+              variant="secondary"
               onPress={handleShareCard}
-              style={videoReadyForShare ? styles.shareFooterBtnVideo : [styles.shareFooterBtn, live.shareFooterBtn]}
-              textStyle={videoReadyForShare ? undefined : [styles.shareFooterBtnText, live.shareFooterBtnText]}
-              accessibilityLabel="Share session"
+              accessibilityLabel="Share workout"
               testID="summary-share-footer"
             />
           )}
+          {/* F-234: a live finish with no working sets says why there is no
+              Share instead of silently dropping it. (A past session says it in
+              its sets, above.) */}
+          {!readOnly && displayWorkingSets === 0 ? (
+            <Type role="detail" tone="muted">Nothing to share: this workout has no sets logged.</Type>
+          ) : null}
         </View>
       </View>
 
       {/* Template name prompt. Compliance pass (remediation 2026-07-11, food
-          design standard section 5): migrated off the raw RN modal onto the
-          shared BottomSheet chrome - one sheet chrome app-wide, never a
-          hand-rolled sheet (checklist item 9). Plain bold title line, the
-          TextField, then a secondary Cancel beside a primary Save that takes the
-          remaining width (item 10). BottomSheet owns the scrim, drag handle,
-          radius.xl top corners and keyboard avoidance (keyboardAvoiding). */}
-      <BottomSheet
+          design standard section 5): the shared BottomSheet chrome, never a
+          hand-rolled sheet (checklist item 9). It owns the scrim, drag handle
+          and keyboard avoidance (SaveWorkoutSheet). */}
+      <SaveWorkoutSheet
         visible={templateModalVisible}
         onClose={() => setTemplateModalVisible(false)}
-        keyboardAvoiding
-        accessibilityLabel="Save this workout to reuse"
-      >
-        <Text style={[styles.templateModalTitle, live.templateModalTitle]}>Save this workout to reuse</Text>
-        <TextField accessibilityLabel="Workout name"
-          fieldStyle={styles.templateModalField}
-          inputStyle={[styles.templateModalInput, live.templateModalInput]}
-          value={templateName}
-          onChangeText={setTemplateName}
-          placeholder="Workout name"
-          placeholderTextColor={t.colors.textMuted}
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={confirmSaveTemplate}
-          selectTextOnFocus
-        />
-        <View style={styles.templateModalBtns}>
-          <Button
-            title="Cancel"
-            variant="secondary"
-            fullWidth={false}
-            style={[styles.templateModalCancel, live.templateModalCancel]}
-            onPress={() => setTemplateModalVisible(false)}
-            accessibilityLabel="Cancel"
-            textStyle={[styles.templateModalCancelText, live.templateModalCancelText]}
-          />
-          <Button
-            title="Save"
-            fullWidth={false}
-            style={[styles.templateModalSave, live.templateModalSave]}
-            onPress={confirmSaveTemplate}
-            disabled={!templateName.trim()}
-            accessibilityLabel="Save workout"
-            accessibilityState={{ disabled: !templateName.trim() }}
-            textStyle={[styles.templateModalSaveText, live.templateModalSaveText]}
-          />
-        </View>
-      </BottomSheet>
+        name={templateName}
+        onChangeName={setTemplateName}
+        onConfirm={confirmSaveTemplate}
+      />
       {/* D2: gold burst over the summary for the 50/100-session rungs. Set
           only inside the calm/ED-suppressed-free branch; renders nothing
           under reduce-motion; never blocks taps. */}
       {milestoneBurst ? <MilestoneBurst onDone={() => setMilestoneBurst(false)} /> : null}
       {/* D229: the video primer and the videos sheet (at three videos). */}
       {clipFlow.sheets}
+      </>
+      )}
     </SafeAreaView>
   );
 }
@@ -2582,16 +2609,16 @@ function RevealSection({ children }) {
   return <View>{children}</View>;
 }
 
-// StatBox renders a single stat. When the value is a pure
-// number-like string (no letters), the value animates from 0 up to
-// the target across ~900ms with an ease-out curve. The user sees
-// "Total kg: 4,000 → 8,432 → 12,800" tick by rather than the number
-// just appearing, gives the summary a cinematic beat. Reduce-motion
-// users get the final value immediately.
+// StatBox renders a single stat: the figure in the `stat` role (tabular by
+// construction, the role's own text-size cap), its unit smaller and muted
+// beside it, and its label under it. When the value is a pure number-like string
+// (a number with an optional unit) the figure animates from 0 up to the target
+// across ~900ms; the user sees "Total: 4,000 -> 8,432 -> 14,120" tick by rather
+// than the number just appearing. Reduce-motion users get the final value
+// immediately.
 //
-// D3: `hero` renders the same animated counter at display size for the
-// screen's one headline number (tonnage), without the box chrome; the
-// three compact boxes below keep the original treatment.
+// LOC-868: no box, no icon. The four stats sit on the page as figures with
+// labels, as in the approved summary.
 //
 // Named export (CP-10 stage 3, theming FINAL batch, 2026-07-10): this screen
 // as a whole is impractical to mount in a test (SQLite, wellbeing reads,
@@ -2600,22 +2627,18 @@ function RevealSection({ children }) {
 // (reduceMotion), so it is exported purely so the live-theme flip contract
 // can be pinned against a real mounted instance (see
 // cp10Stage3WorkoutShellsLiveTheme.test.js). No behaviour change.
-export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = false, stacked = false }) {
-  // CP-10 stage 3 (theming FINAL batch): live theme (src/hooks/useTheme.js).
-  // See buildLiveStyles' header comment (defined further down this
-  // file, after the frozen `styles` block -- see the comment there for why).
+export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = false }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   // Parse the value to detect whether it's "10,432 kg" (number with
-  // optional suffix) or "12m" (number + unit) or "8" (pure number).
-  // We keep the suffix and animate only the number.
+  // optional suffix) or "52 min" (number + unit) or "8" (pure number).
+  // We keep the suffix as the unit and animate only the number.
   const parsed = React.useMemo(() => {
     const m = String(value || '').match(/^([\d,]+(?:\.\d+)?)(.*)$/);
     if (!m) return null;
     const cleanNum = parseFloat(m[1].replace(/,/g, ''));
     if (!Number.isFinite(cleanNum)) return null;
-    return { num: cleanNum, suffix: m[2] };
+    return { num: cleanNum, unit: m[2].trim() };
   }, [value]);
 
   const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -2624,9 +2647,7 @@ export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = 
 
   useEffect(() => {
     if (reduceMotion) return;
-    // Staggered reveal, each StatBox starts ~80ms after the previous
-    // one. Gives the grid a left-to-right shimmer rather than four
-    // boxes appearing simultaneously.
+    // Staggered reveal, each StatBox starts ~80ms after the previous one.
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: motion.enter, delay, useNativeDriver: true }),
       Animated.timing(translateY, { toValue: 0, duration: motion.enter, delay, useNativeDriver: true }),
@@ -2637,506 +2658,79 @@ export function StatBox({ icon, value, label, tooltip, animateOrder = 0, hero = 
   // E9/E15-4: the count-up rides RollingNumber on the UI thread (the old
   // requestAnimationFrame counter re-rendered this box every frame).
   // Non-numeric values render static, as before.
-  // CP-10 stage 3 (theming FINAL batch, 2026-07-10): numeral now takes the
-  // frozen style AND its live override separately (rather than one
-  // `textStyle` prop) so both call sites below can pass `styles.KEY` plus
-  // `live.KEY` through to the actual Text/RollingNumber `style` array --
-  // the mechanical styles.KEY->styles.KEY, live.KEY substitution elsewhere
-  // in this file would otherwise have silently changed numeral's arity
-  // without this fix.
-  // D1 (pre-release sweep 2026-07-27, LANE D): optional font-scale ceiling,
-  // passed only for the tonnage HERO numeral below. RollingNumber's
-  // maxFontSizeMultiplier stayed optional (D6) rather than required, this is
-  // the call site that needed capping, the compact statBox numerals did not.
-  const numeral = (frozenStyle, liveStyle, maxFontSizeMultiplier) => (parsed ? (
-    <RollingNumber
-      value={parsed.num}
-      from={0}
-      delayMs={delay}
-      suffix={parsed.suffix}
-      style={[frozenStyle, liveStyle]}
-      accessibilityLabel={String(value)}
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
-    />
-  ) : (
-    <Text style={[frozenStyle, liveStyle]} maxFontSizeMultiplier={maxFontSizeMultiplier}>{value}</Text>
-  ));
-
-  if (hero) {
-    return (
-      <Animated.View style={[styles.heroValueWrap, { opacity, transform: [{ translateY }] }]}>
-        {numeral(styles.heroValue, live.heroValue, fontScaleCaps.chrome)}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
-          <Text style={[styles.heroValueLabel, live.heroValueLabel]}>{label}</Text>
-          {tooltip ? <InfoTooltip size={11} text={tooltip} /> : null}
-        </View>
-      </Animated.View>
-    );
-  }
+  const figure = designRole('stat', t.colors.textPrimary);
 
   return (
-    <Animated.View style={[styles.statBox, live.statBox, stacked && styles.statBoxStacked, { opacity, transform: [{ translateY }] }]}>
-      <Ionicons name={icon} size={20} color={t.colors.textSecondary} />
-      {numeral(styles.statValue, live.statValue, fontScaleCaps.numeral)}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
-        <Text style={[styles.statLabel, live.statLabel]}>{label}</Text>
-        {tooltip ? <InfoTooltip size={10} text={tooltip} /> : null}
+    <Animated.View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      style={[styles.statCell, stacked && styles.statCellStacked, { opacity, transform: [{ translateY }] }]}
+    >
+      {parsed ? (
+        <View style={styles.figureRow}>
+          <RollingNumber
+            value={parsed.num}
+            from={0}
+            delayMs={delay}
+            style={figure.style}
+            accessibilityLabel={String(value)}
+            maxFontSizeMultiplier={figure.maxFontSizeMultiplier}
+          />
+          {parsed.unit ? <Type role="detail" tone="muted">{parsed.unit}</Type> : null}
+        </View>
+      ) : (
+        <Type role="stat">{value}</Type>
+      )}
+      <View style={styles.statLabelRow}>
+        <Type role="detail" tone="muted">{label}</Type>
+        {tooltip ? <InfoTooltip text={tooltip} /> : null}
       </View>
     </Animated.View>
   );
 }
 
-// The footer Share button keeps this width floor so "Share" and "Share with
-// your video" sit as the same-sized secondary beside Done: two of the
-// largest spacing step (spacing.xxxl, 48 dp), the nearest token multiple to
-// the 108 dp it replaces.
-const SHARE_FOOTER_MIN_WIDTH = spacing.xxxl * 2;
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxxl },
-  completionHeader: { gap: spacing.xs, paddingVertical: spacing.md },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  completionTitle: { ...type.h2, color: colors.textPrimary },
-  completionDate: { fontSize: fontSize.sm, color: colors.textMuted },
-  firstSessionLine: { fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.primary, marginTop: spacing.xs },
-  // D1 early-win milestone card. Gold accent (an achievement beat, kin to the
-  // PR row) but calm: a soft surface card, no confetti, no full-screen takeover.
-  milestoneCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  flex1: { flex: 1, minWidth: 0 },
+  content: { gap: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
+  intro: { gap: spacing.xs },
+  stats: { gap: spacing.lg },
+  statsRow: { flexDirection: 'row', columnGap: spacing.lg },
+  statsStacked: { flexDirection: 'column', rowGap: spacing.lg },
+  // Stacked (1.5x text and up): a column item must not use flex: 1, which gives
+  // it no height in a column that sizes to its content.
+  statCell: { flex: 1, minWidth: 0, gap: spacing.xs },
+  statCellStacked: { flex: 0, alignSelf: 'stretch' },
+  figureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.xs },
+  statLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
+  comparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
+  section: { gap: spacing.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
+  panel: { gap: spacing.md },
+  panelHead: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
+  stripBody: { gap: spacing.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  toggleRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
+    minHeight: touchTarget.minimum,
   },
-  milestoneIconWrap: {
-    width: 40, height: 40, borderRadius: circle(40),
-    backgroundColor: withAlpha(colors.gold, 0.125),
-    alignItems: 'center', justifyContent: 'center',
-  },
-  milestoneTitle: { fontSize: fontSize.md, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  milestoneBody: { ...type.captionTight, color: colors.textSecondary, marginTop: spacing.xxs },
-  milestoneShareBtn: {
-    width: 36, height: 36, borderRadius: circle(36),
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: withAlpha(colors.gold, 0.125),
-  },
-  // D2 phase-completion celebration card.
-  phaseCard: {
-    gap: spacing.sm,
-  },
-  phaseHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  phaseTitle: { fontSize: fontSize.md, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  phaseName: { fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.primary },
-  phaseRecap: { ...type.bodySm, color: colors.textSecondary },
-  phaseNext: { ...type.captionTight, color: colors.textMuted },
-  phaseActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xxs },
-  phaseActionBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
-    paddingVertical: spacing.md, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.376),
-  },
-  phaseActionText: { fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.primary },
-  phaseShareBtn: {
-    width: touchTarget.minimum, height: touchTarget.minimum, borderRadius: radius.md,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.376),
-  },
-  // D2 programme-arc strip wrapper, surface card matching the other summary
-  // sections, holding the reused BlockShapeCard (dots + effort word).
-  blockArcSection: {
-    gap: spacing.sm,
-  },
-  // Founder order 2026-09-22: the Community share strip under the hero.
-  shareStrip: { gap: spacing.md },
-  shareStripBody: { gap: spacing.xxs },
-  shareStripTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  shareStripSub: { ...type.bodySm, color: colors.textSecondary },
-  shareStripActions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end', alignItems: 'center' },
-  // Communities revamp phase 3 (Q2): the once-only share offer card.
-  shareOfferCard: { gap: spacing.md },
-  shareOfferLine: { ...type.body, color: colors.textPrimary },
-  shareOfferButtons: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
-  shareOfferLink: { ...type.bodySm, color: colors.textMuted },
-  blockArcName: { fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textPrimary },
-  // D3 hero: the one elevated object on the screen (surfaceElevated ranks
-  // the hero, design audit 03 rule 4), carrying the display-size tonnage.
-  heroCard: {
-    gap: spacing.md,
-    alignItems: 'center',
-  },
-  heroValueWrap: { alignItems: 'center', gap: spacing.xs },
-  heroValue: { ...type.numHero, color: colors.primary },
-  heroValueLabel: { ...type.caption, color: colors.textSecondary },
-  verdictRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    alignSelf: 'stretch',
-    borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-    paddingTop: spacing.md,
-  },
-  verdictHeadline: { ...type.bodyStrong },
-  verdictSub: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
-  // The three remaining stats step down to one compact row under the hero.
-  statsGrid: { flexDirection: 'row', gap: spacing.md },
-  statsGridStacked: { flexDirection: 'column', gap: spacing.md },
-  // Compliance pass (remediation 2026-07-11, food design standard section 2 /
-  // checklist 1): the three stat tiles are card-class surfaces, so radius.lg
-  // (16, the one card radius), colors.surface, 1px border - matching Card.
-  statBox: {
-    flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.borderSubtle,
-  },
-  // Stacked (flag on, 1.5x text and up): a column item must not use flex: 1,
-  // which gives it no height in a column that sizes to its content.
-  statBoxStacked: { flex: 0, alignSelf: 'stretch' },
-  statValue: { ...type.numLg, color: colors.textPrimary },
-  statLabel: { ...type.caption, color: colors.textSecondary },
-  prRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.warningBg, borderRadius: radius.md, padding: spacing.md,
-    borderWidth: 1, borderColor: withAlpha(colors.warning, 0.251),
-  },
-  prRowText: { ...type.label, flex: 1, color: colors.warning },
-  // CO-3: quiet onward links, same register as CoachOutputScreen's
-  // planEditLink ("See your updated plan") -- a neutral pill, never amber.
-  onwardLinksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  onwardLink: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    // Round 12 (R12-5, J2): 48 effective (spacing.xxxl), per
-    // docs/rules/styling.md - the old 40 was both under the minimum and
-    // an off-scale literal. Shared by three onward links on this screen.
-    alignSelf: 'flex-start', gap: spacing.xs, minHeight: spacing.xxxl,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-    borderRadius: radius.full, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  // Round 13 (J5): the in-row wrapping bound, ADAPTED from R2-12's
-  // choiceLabelInRow (that one is flex: 1, minWidth: 0 - correct in a
-  // full-width row; here flexShrink replaces flex because a
-  // flex-basis-0 label would collapse this content-sized pill to icon
-  // width). Without a bound a long label at large accessibility type
-  // had nothing to shrink or wrap against inside its pill.
-  onwardLinkText: { ...type.label, color: colors.textPrimary, flexShrink: 1, minWidth: 0 },
-  // CC33 W3 (D112 R5): the post-workout constraint-effect line, secondary
-  // text style (adjustedSummaryText's exact pairing), never a banner.
-  constraintEffectSection: { gap: spacing.xs },
-  constraintEffectLine: { ...type.bodySm, color: colors.textSecondary },
-  constraintEffectDetail: { gap: spacing.xxs, marginTop: spacing.xxs },
-  divider: { height: 1, backgroundColor: colors.border },
-  section: { gap: spacing.md },
-  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // D3: real section headers (design audit 03 rule 3), the D0 `title` role,
-  // not a body-sized label.
-  sectionTitle: { ...type.title, color: colors.textPrimary },
-  optionalLabel: { ...type.caption, color: colors.textMuted },
-  // D3: the weekly-volume rows live in ONE card with hairline dividers.
-  volumeCard: {
-    overflow: 'hidden',
-  },
-  volumeRow: {
-    flexDirection: 'column', gap: spacing.xs,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  volumeRowLast: { borderBottomWidth: 0 },
-  volumeRowMain: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-  },
-  muscleName: { flex: 1, ...type.bodyStrong, color: colors.textPrimary },
-  volumeInsightText: { fontSize: fontSize.xs, color: colors.textMuted, lineHeight: 18 },
-  volumeWhyToggle: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs, borderRadius: radius.full,
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-  },
-  volumeWhyToggleText: {
-    ...type.caption, color: colors.textSecondary,
-  },
-  volumeWhyBody: {
-    fontSize: fontSize.xs, color: colors.textSecondary, lineHeight: 19,
-    // R2 (lead ruling): small surface, radius.md per the standard.
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    padding: spacing.sm, marginTop: spacing.xxs,
-  },
-  // R2 (lead ruling): a badge is a pill, per the standard's pill class.
-  statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, borderRadius: radius.full },
-  // LOC-742 Step 11 (S2): at the largest text size "Holds your size" was wider
-  // than the row and ran 34 px past the page. Flag on, the badge may shrink and
-  // the label wraps inside it.
-  statusBadgeShrinks: { flexShrink: 1 },
-  statusText: { ...type.captionStrong },
-  // D3 "tell the coach" zone: the session's inputs as one distinct card.
-  coachZoneCard: {
-    gap: spacing.md,
-  },
-  coachZoneSubHeading: { ...type.label, color: colors.textSecondary },
-  coachZoneDivider: { height: 1, backgroundColor: colors.borderSubtle },
-  feedbackToggleBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.surface2, borderRadius: radius.lg, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  feedbackToggleBtnText: { ...type.bodyStrong, color: colors.textSecondary },
-  feedbackCard: { gap: spacing.md, paddingTop: spacing.xs },
-  // COMP-015 confirmation row
-  adjustedSummaryRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.primaryBg, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.251),
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, marginBottom: spacing.md,
-  },
-  adjustedSummaryText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  // COMP-005 block-end recap row
-  blockRecapRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, marginBottom: spacing.md,
-  },
-  blockRecapText: { flex: 1, ...type.label, color: colors.textPrimary },
-  ratingRow: { gap: spacing.xs2 },
-  ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  ratingLabel: { ...type.label, color: colors.textSecondary },
-  ratingHint: { ...type.caption, color: colors.textMuted },
-  feedbackPurpose: { ...type.caption, color: colors.textMuted },
-  ratingBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, minHeight: 44 },
-  ratingBtn: {
-    width: touchTarget.minimum, height: touchTarget.minimum, minWidth: touchTarget.minimum, borderRadius: radius.md, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border,
-  },
-  // D3: selected state uses the app-wide chip grammar (tint + amber edge,
-  // see components/Chip.js), not a full amber fill.
-  ratingBtnActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  ratingBtnText: { fontSize: fontSize.md, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textSecondary },
-  ratingBtnTextActive: { color: colors.primary },
-  ratingValueLabel: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  notesField: { borderRadius: radius.md },
-  notesInput: { ...type.body, padding: spacing.lg, minHeight: 80, textAlignVertical: 'top' },
-  nextTimeNoteField: { borderRadius: radius.md },
-  nextTimeNoteInput: {
-    fontSize: fontSize.sm,
-    padding: spacing.lg,
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  secondaryActions: { gap: spacing.sm },
-  templateBtn: {
-    borderRadius: radius.lg,
-    paddingVertical: spacing.md,
-  },
-  templateBtnText: { ...type.label, color: colors.textSecondary },
+  detailLines: { gap: spacing.sm },
+  whyBlock: { gap: spacing.xxs },
+  statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
+  statusWrap: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
+  statusText: { flexShrink: 1 },
+  toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },
+  adjustedLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
+  feedbackBlock: { gap: spacing.md },
+  ratingRow: { gap: spacing.xs },
+  ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
+  ratingChoices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },
+  notesInput: { minHeight: 72, textAlignVertical: 'top' },
   stickyFooter: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingHorizontal: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.sm,
-    minHeight: 68,
-    backgroundColor: colors.background,
   },
-  saveErrorCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    // Compliance pass (remediation 2026-07-11, food design standard section 2 /
-    // checklist 1): card-class surface -> radius.lg (the one card radius).
-    borderRadius: radius.lg,
-    backgroundColor: withAlpha(colors.error, 0.12),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.error, 0.28),
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  saveErrorText: { ...type.caption, color: colors.textPrimary, flex: 1, lineHeight: 18 },
-  footerRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'center',
-  },
-  // D3: Close owns the footer. Share stays available, but compact, so the
-  // completion action does not become two competing large buttons.
-  // Fill, radius and label typography come from the shared Button primitive
-  // (variant="primary"); the local layout keys survive.
-  doneBtn: {
-    flex: 1,
-    minHeight: touchTarget.minimum,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareFooterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    flexShrink: 0,
-    minWidth: SHARE_FOOTER_MIN_WIDTH,
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.strong),
-    backgroundColor: colors.primaryBg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  shareFooterBtnText: {
-    ...type.label,
-    color: colors.primary,
-  },
-  // The video form takes the secondary variant's own look (its surface,
-  // border and ink); only the width floor and the 48 dp target are set here.
-  shareFooterBtnVideo: {
-    flexShrink: 0,
-    minWidth: SHARE_FOOTER_MIN_WIDTH,
-    minHeight: touchTarget.minimum,
-  },
-  exerciseList: {
-    overflow: 'hidden',
-  },
-  exerciseListRow: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-    gap: spacing.xs,
-  },
-  exerciseListName: {
-    ...type.label,
-    color: colors.textPrimary,
-  },
-  exerciseListMeta: {
-    ...type.num('caption'),
-    color: colors.textSecondary,
-  },
-  exerciseSetsList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  exerciseSetChip: {
-    ...type.num('caption'),
-    color: colors.textSecondary,
-    backgroundColor: colors.surface2 ?? colors.background,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    // R2 (lead ruling): a chip is a pill, per the standard's chip idiom.
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-
-  // Template-name prompt (now inside the shared BottomSheet; the sheet owns the
-  // scrim + panel, so no templateModalBg/Card wrapper here). Title line, field,
-  // then a Cancel-beside-Save row where Save takes the remaining width per the
-  // food design standard's sheet action-row idiom (section 5 / checklist 10).
-  templateModalTitle: {
-    ...type.title, color: colors.textPrimary,
-  },
-  templateModalField: { borderRadius: radius.md },
-  templateModalInput: { ...type.body, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2 },
-  templateModalBtns: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  templateModalCancel: {
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  templateModalCancelText: { ...type.label, color: colors.textSecondary },
-  templateModalSave: {
-    flex: 1,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-    borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-  },
-  templateModalSaveText: { ...type.label, color: colors.textPrimary },
+  saveError: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, paddingBottom: spacing.sm },
+  footerStack: { rowGap: spacing.sm },
 });
-
-// CP-10 stage 3 (theming FINAL batch, 2026-07-10): buildLiveStyles is the
-// shared "frozen base + live override" map for this screen's three
-// function-component scopes (RatingRow, WorkoutSummaryScreen, StatBox) --
-// each calls `const t = useTheme(); const live = buildLiveStyles(t);` and
-// appends `live.KEY` after `styles.KEY` in every style array, same pattern
-// as ActiveWorkoutScreen.js's buildLiveStyles (this batch) and batch
-// 1/2's buildBriefIconColor. Extracted to one function so the three
-// scopes can never drift out of step with each other or with the frozen
-// `styles` block above -- every key here mirrors only the colour/
-// fontSize/type-bearing sub-properties of the matching frozen style, at
-// identical rest values; pure layout keys (flex/gap/padding/width, no
-// token) are correctly omitted, there is nothing to unfreeze for them.
-// RevealSection has no colour/fontSize/type tokens at all, so it stays
-// untouched -- there is nothing for it to unfreeze.
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    completionTitle: { ...t.type.h2, color: t.colors.textPrimary },
-    completionDate: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    firstSessionLine: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    milestoneIconWrap: { backgroundColor: withAlpha(t.colors.gold, 0.125) },
-    milestoneTitle: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    milestoneBody: { ...t.type.captionTight, color: t.colors.textSecondary },
-    milestoneShareBtn: { backgroundColor: withAlpha(t.colors.gold, 0.125) },
-    phaseTitle: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    phaseName: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    phaseRecap: { ...t.type.bodySm, color: t.colors.textSecondary },
-    phaseNext: { ...t.type.captionTight, color: t.colors.textMuted },
-    phaseActionBtn: { borderColor: withAlpha(t.colors.primary, 0.376) },
-    phaseActionText: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    phaseShareBtn: { borderColor: withAlpha(t.colors.primary, 0.376) },
-    blockArcName: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    heroValue: { ...t.type.numHero, color: t.colors.primary },
-    heroValueLabel: { ...t.type.caption, color: t.colors.textSecondary },
-    verdictRow: { borderTopColor: t.colors.borderSubtle },
-    verdictHeadline: { ...t.type.bodyStrong },
-    verdictSub: { ...t.type.captionTight, color: t.colors.textMuted },
-    statBox: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    statValue: { ...t.type.numLg, color: t.colors.textPrimary },
-    statLabel: { ...t.type.caption, color: t.colors.textSecondary },
-    prRow: { backgroundColor: t.colors.warningBg, borderColor: withAlpha(t.colors.warning, 0.251) },
-    prRowText: { ...t.type.label, color: t.colors.warning },
-    onwardLink: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    onwardLinkText: { ...t.type.label, color: t.colors.textPrimary },
-    constraintEffectLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    divider: { backgroundColor: t.colors.border },
-    sectionTitle: { ...t.type.title, color: t.colors.textPrimary },
-    optionalLabel: { ...t.type.caption, color: t.colors.textMuted },
-    volumeRow: { borderBottomColor: t.colors.borderSubtle },
-    muscleName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    volumeInsightText: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    volumeWhyToggle: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    volumeWhyToggleText: { ...t.type.caption, color: t.colors.textSecondary },
-    volumeWhyBody: { fontSize: t.fontSize.xs, color: t.colors.textSecondary, backgroundColor: t.colors.surface2 },
-    statusText: { ...t.type.captionStrong },
-    coachZoneSubHeading: { ...t.type.label, color: t.colors.textSecondary },
-    coachZoneDivider: { backgroundColor: t.colors.borderSubtle },
-    feedbackToggleBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    feedbackToggleBtnText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    adjustedSummaryRow: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.251) },
-    adjustedSummaryText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockRecapRow: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    blockRecapText: { ...t.type.label, color: t.colors.textPrimary },
-    ratingLabel: { ...t.type.label, color: t.colors.textSecondary },
-    ratingHint: { ...t.type.caption, color: t.colors.textMuted },
-    feedbackPurpose: { ...t.type.caption, color: t.colors.textMuted },
-    ratingBtn: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    ratingBtnActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    ratingBtnText: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
-    ratingBtnTextActive: { color: t.colors.primary },
-    ratingValueLabel: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    notesInput: { ...t.type.body },
-    nextTimeNoteInput: { fontSize: t.fontSize.sm },
-    templateBtnText: { ...t.type.label, color: t.colors.textSecondary },
-    stickyFooter: { borderTopColor: t.colors.border, backgroundColor: t.colors.background },
-    saveErrorCard: { backgroundColor: withAlpha(t.colors.error, 0.12), borderColor: withAlpha(t.colors.error, 0.28) },
-    saveErrorText: { ...t.type.caption, color: t.colors.textPrimary },
-    shareFooterBtn: { borderColor: withAlpha(t.colors.primary, alpha.strong), backgroundColor: t.colors.primaryBg },
-    shareFooterBtnText: { ...t.type.label, color: t.colors.primary },
-    exerciseListRow: { borderBottomColor: t.colors.borderSubtle },
-    exerciseListName: { ...t.type.label, color: t.colors.textPrimary },
-    exerciseListMeta: { ...t.type.num('caption'), color: t.colors.textSecondary },
-    exerciseSetChip: { ...t.type.num('caption'), color: t.colors.textSecondary, backgroundColor: t.colors.surface2 ?? t.colors.background, borderColor: t.colors.border },
-    templateModalTitle: { ...t.type.title, color: t.colors.textPrimary },
-    templateModalInput: { ...t.type.body },
-    templateModalCancel: { borderColor: t.colors.border },
-    templateModalCancelText: { ...t.type.label, color: t.colors.textSecondary },
-    templateModalSave: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    templateModalSaveText: { ...t.type.label, color: t.colors.textPrimary },
-  };
-}

@@ -31,7 +31,7 @@
  */
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -41,6 +41,8 @@ import { colors, spacing, type, iconSize } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import * as haptics from '../../lib/haptics';
 import Card from '../Card';
+import Press from '../Press';
+import Icon from '../Icon';
 import SectionLabel from '../SectionLabel';
 import { SkeletonCard } from '../Skeleton';
 import AnimatedEntrance from '../AnimatedEntrance';
@@ -59,7 +61,7 @@ import {
 } from '../../lib/progress/pillars';
 
 import {
-  RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText,
+  RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText, recapDoorRows,
 } from '../../lib/progress/recapDoor';
 
 // LOC-742 Step 6: the recap door's pure rules moved to lib/progress/recapDoor.js
@@ -205,8 +207,6 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
   // door carries no claim and the toast says only when recaps open.
   const sessionsRead = !loading && !loadError;
   const recapUnlocked = sessionsRead && loggedSessionCount >= RECAP_GATE;
-  const recapToGo = Math.max(0, RECAP_GATE - loggedSessionCount);
-  const yearOfLiftsUnlocked = !!earliestWorkoutAt && (Date.now() - earliestWorkoutAt) >= YEAR_MS;
 
   // COMP-005: the monthly recap invitation, for the first 7 days of the month,
   // once the user has unlocked recaps and until they open it (it was a banner
@@ -259,8 +259,9 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
   const recapInvite = recapUnlocked && !recapCardHidden
     ? recapBannerText(recentMonthRecapParams(earliestWorkoutAt).monthLabel)
     : null;
-  const recapSub = recapInvite
-    ?? (recapUnlocked || !sessionsRead ? null : `${recapToGo} session${recapToGo === 1 ? '' : 's'} to go`);
+  // F-240: both doors are always visible; a locked one says what it waits for
+  // (one helper, shared with the Progress tab's rows).
+  const doors = recapDoorRows({ sessionsRead, sessionCount: loggedSessionCount, earliestWorkoutAt, invite: recapInvite });
 
   return (
     <>
@@ -378,27 +379,35 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
           <NavRow
             icon="newspaper-outline"
             label="Recaps"
-            sub={recapSub}
+            sub={doors.recap.sub}
             onPress={() => {
-              if (!recapUnlocked) {
+              if (!doors.recap.unlocked) {
                 // R9 (D70): a blocking alert for purely informational
                 // copy diverged from the house rule (toast for
                 // non-destructive feedback; alerts for destructive
                 // confirms only).
-                toast.show(sessionsRead
-                  ? `Your first monthly recap is ready after ${RECAP_GATE} logged sessions. ${recapToGo} to go.`
-                  : `Your first monthly recap is ready after ${RECAP_GATE} logged sessions.`, { variant: 'info' });
+                toast.show(doors.recap.lockedMessage, { variant: 'info' });
                 return;
               }
               if (recapInvite) dismissRecapCard();
               navigation.navigate('RecapStory', recentMonthRecapParams(earliestWorkoutAt));
             }}
           />
-          {/* Year of Lifts: the annual crown, shown only once unlocked, so it
-              is never shown dimmed for a year. */}
-          {yearOfLiftsUnlocked ? (
-            <NavRow icon="calendar-outline" label="Year of lifts" onPress={() => navigation.navigate('YearOfLifts')} />
-          ) : null}
+          {/* Year of Lifts: the annual crown. F-240: always visible; until the
+              first session is a year old the row says when it opens
+              ("Opens on 3 Mar 2027") and a tap explains once in a toast. */}
+          <NavRow
+            icon="calendar-outline"
+            label="Year of lifts"
+            sub={doors.year.sub}
+            onPress={() => {
+              if (!doors.year.unlocked) {
+                toast.show(doors.year.lockedMessage, { variant: 'info' });
+                return;
+              }
+              navigation.navigate('YearOfLifts');
+            }}
+          />
         </NavGroup>
       </View>
     </>
@@ -418,14 +427,13 @@ function PillarRow({ icon, label, stateText, evidenceText, onPress }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const a11y = spokenRowLabel(label, stateText, evidenceText);
   return (
-    <TouchableOpacity
+    <Press
       style={styles.pillarRow}
       onPress={() => { haptics.selection(); onPress?.(); }}
-      activeOpacity={0.75}
-      accessibilityRole="button"
       accessibilityLabel={a11y}
+      label={a11y}
     >
-      <Ionicons name={icon} size={22} color={t.colors.textSecondary} />
+      <Icon name={icon} role="row" color={t.colors.textSecondary} />
       <View style={styles.pillarTextWrap}>
         <View style={styles.pillarLabelRow}>
           <Text style={[styles.pillarLabel, live.pillarLabel]}>{label}</Text>
@@ -438,7 +446,7 @@ function PillarRow({ icon, label, stateText, evidenceText, onPress }) {
         {evidenceText ? <Text style={[styles.pillarEvidence, live.pillarEvidence]}>{evidenceText}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-    </TouchableOpacity>
+    </Press>
   );
 }
 

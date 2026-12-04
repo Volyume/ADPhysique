@@ -6,11 +6,13 @@
  */
 import { format } from 'date-fns/format';
 import { DOT_JOIN } from '../format';
+import { formatDate } from '../displayFormat';
 
 // Recaps unlock after this many logged sessions (COMP-005, ~a fortnight); the
 // one number the door row, its toast and the recap invitation all read.
 export const RECAP_GATE = 10;
-// Year of lifts appears once the first session is a year old (as it always has).
+// Year of lifts opens once the first session is a year old. F-240: the row is
+// always shown; until then it says when it opens.
 export const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 // COMP-005: which monthly recap the Recaps row opens. The last completed
@@ -54,3 +56,38 @@ export function recapBannerText(monthLabel) {
     : `Your ${monthLabel} recap is ready${DOT_JOIN}45 seconds`;
 }
 
+
+// F-240: the two doors' rows, from ONE place (CoachProgress and ProgressHome
+// both read this, so the Coach tab and the Progress tab cannot drift). Both
+// rows are always visible; a locked row says what it waits for and a tap on it
+// explains once in a toast (never a dead tap).
+//   sessionsRead: the session read has landed without error (a count of 0 from
+//     a failed read must not print "10 sessions to go").
+//   invite: the recap invitation text when it is showing (it is the Recaps
+//     row's sub line in the first days of a month), else null.
+// Returns { recap, year }, each { unlocked, sub, lockedMessage }.
+export function recapDoorRows({ sessionsRead, sessionCount, earliestWorkoutAt, invite = null, now = Date.now() }) {
+  const recapUnlocked = !!sessionsRead && sessionCount >= RECAP_GATE;
+  const recapToGo = Math.max(0, RECAP_GATE - sessionCount);
+  const recap = {
+    unlocked: recapUnlocked,
+    sub: invite ?? (recapUnlocked || !sessionsRead ? null : `${recapToGo} session${recapToGo === 1 ? '' : 's'} to go`),
+    lockedMessage: sessionsRead
+      ? `Your first monthly recap is ready after ${RECAP_GATE} logged sessions. ${recapToGo} to go.`
+      : `Your first monthly recap is ready after ${RECAP_GATE} logged sessions.`,
+  };
+
+  const yearUnlocked = !!earliestWorkoutAt && (now - earliestWorkoutAt) >= YEAR_MS;
+  let ySub = null;
+  let yMessage = 'Year of lifts opens once your first session is a year old.';
+  if (!yearUnlocked && sessionsRead) {
+    if (earliestWorkoutAt) {
+      const opens = formatDate(new Date(earliestWorkoutAt + YEAR_MS), 'short-year');
+      ySub = `Opens on ${opens}`;
+      yMessage = `Year of lifts opens on ${opens}, a year after your first session.`;
+    } else {
+      ySub = 'Opens after a year of training';
+    }
+  }
+  return { recap, year: { unlocked: yearUnlocked, sub: ySub, lockedMessage: yMessage } };
+}

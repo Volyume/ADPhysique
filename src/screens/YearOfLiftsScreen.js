@@ -18,12 +18,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, FlatList, Pressable, TouchableOpacity, useWindowDimensions, StatusBar, Animated,
+  View, StyleSheet, FlatList, Pressable, useWindowDimensions, StatusBar, Animated,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, fontWeight, spacing, radius, type, circle, withAlpha, fontFamily } from '../styles/theme';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Type from '../components/Type';
 import useTheme from '../hooks/useTheme';
 // M4 (audit 03b §2.2 item 1): the story tap zones were the flagship dead
 // tap, no pressed state, no haptic. The tick goes through the self-gating
@@ -36,6 +38,7 @@ import {
   getLifetimeTonnage, getLifetimeWorkoutStats,
 } from '../lib/database';
 import { safeDate } from '../lib/safeFormat';
+import { formatDate } from '../lib/displayFormat';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
@@ -50,18 +53,27 @@ import { joinDot, int, kg } from '../lib/format';
 // How long each story card holds before auto-advancing (Instagram-story feel).
 const STORY_MS = 5000;
 
-const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
-];
+const NBSP = '\u00a0';
 
+// F-244: the app's one date format ("1 Oct 2026", displayFormat.formatDate,
+// three-letter month like every other screen). Each date is one unbreakable
+// unit so a long line wraps between dates, never inside one.
 function fmtDate(ms) {
   // EP-23/UI-11: a malformed/legacy ms value (bad restore/sync) would print
   // "NaN undefined NaN" through the manual getters below; guard it to an
   // omitted date, matching the empty-string fallback for a missing value.
   const d = safeDate(ms);
   if (!d) return '';
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return formatDate(d, 'short-year').replace(/ /g, NBSP);
+}
+
+// The intro's date line: "1 Oct 2026 to 31 Oct 2026". "to" is tied to the end
+// date, so the only place it can wrap is before "to": two whole dates, never a
+// stranded year or month on a line of its own. One date alone prints alone.
+function periodLine(startMs, endMs) {
+  const from = fmtDate(startMs);
+  const to = fmtDate(endMs);
+  return from && to ? `${from} to${NBSP}${to}` : (from || to);
 }
 
 /**
@@ -84,7 +96,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
     icon: 'sparkles',
     tone: 'gold',
     headline: 'Your year of lifts',
-    subline: `${fmtDate(data.yearStart)} to ${fmtDate(data.yearEnd)}`,
+    subline: periodLine(data.yearStart, data.yearEnd),
   });
 
   // 2. Sessions
@@ -231,7 +243,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
   cards.push({
     type: 'intro', icon: 'sparkles', tone: 'gold',
     headline: `${label}, in numbers.`,
-    subline: `${fmtDate(data.startMs)} to ${fmtDate(data.endMs - 86400000)}`,
+    subline: periodLine(data.startMs, data.endMs - 86400000),
   });
 
   const content = [];
@@ -324,7 +336,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
   cards.push({
     type: 'intro', icon: 'sparkles', tone: 'gold',
     headline: `${label}, in numbers.`,
-    subline: `${fmtDate(data.startMs)} to ${fmtDate(data.endMs - 86400000)}`,
+    subline: periodLine(data.startMs, data.endMs - 86400000),
   });
 
   const content = [];
@@ -413,7 +425,7 @@ export function buildBlockCards(data, units) {
   const weeks = data.meso?.plannedWeeks;
   const shapeBits = [];
   if (weeks) shapeBits.push(`${weeks} week${weeks === 1 ? '' : 's'}`);
-  if (startMs && endMs) shapeBits.push(`${fmtDate(startMs)} to ${fmtDate(endMs)}`);
+  if (startMs && endMs) shapeBits.push(periodLine(startMs, endMs));
   cards.push({ type: 'intro', icon: 'sparkles', tone: 'gold', headline: name, subline: joinDot(shapeBits) });
 
   // FB-17 (D96): the figure now compares the first week with the last
@@ -481,7 +493,7 @@ function StoryCard({ card, width }) {
         style={styles.card}
       >
         <View style={[styles.iconWrap, live.iconWrap]}>
-          <Ionicons name={card.icon} size={32} color={t.colors.textPrimary} />
+          <Icon name={card.icon} role="feature" color={t.colors.textPrimary} />
         </View>
 
         {card.type === 'stat' && (
@@ -503,12 +515,12 @@ function StoryCard({ card, width }) {
 
         {card.type === 'list' && (
           <View style={styles.listWrap}>
-            <Text style={[styles.listHeadline, live.listHeadline]}>{card.headline}</Text>
+            <Type role="section" style={styles.listHeadline}>{card.headline}</Type>
             <Text style={[styles.listSubline, live.listSubline]}>{card.subline}</Text>
             <View style={styles.listRows}>
               {card.rows.map((row, i) => (
                 <View key={i} style={styles.listRow}>
-                  <Text style={[styles.listRank, live.listRank]}>{i + 1}</Text>
+                  <Type role="value" tone="muted" style={styles.listRank}>{i + 1}</Type>
                   <Text style={[styles.listPrimary, live.listPrimary]} numberOfLines={1}>{row.primary}</Text>
                   <Text style={[styles.listSecondary, live.listSecondary]}>{row.secondary}</Text>
                 </View>
@@ -728,27 +740,25 @@ export default function YearOfLiftsScreen({ navigation, route }) {
           </View>
         ))}
         {!loading && cards.length > 0 && (
-          <TouchableOpacity
-            style={styles.shareBtn}
+          <Press
+            style={styles.pipAction}
             onPress={handleShareYear}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
+            visual={24}
             // R9/M9 (share-card audit 2026-07-27): entry points into the share
             // flow standardise on "Create share image" across the app.
-            accessibilityLabel="Create share image"
+            label="Create share image"
           >
-            <Ionicons name="share-outline" size={18} color={t.colors.textPrimary} />
-          </TouchableOpacity>
+            <Icon name="share-outline" role="control" color={t.colors.textPrimary} />
+          </Press>
         )}
-        <TouchableOpacity
-          style={styles.closeBtn}
+        <Press
+          style={styles.pipAction}
           onPress={() => navigation.goBack()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
+          visual={24}
+          label="Close"
         >
-          <Ionicons name="close" size={20} color={t.colors.textPrimary} />
-        </TouchableOpacity>
+          <Icon name="close" role="control" color={t.colors.textPrimary} />
+        </Press>
       </View>
 
       {loading && (
@@ -859,14 +869,10 @@ const styles = StyleSheet.create({
   },
   pipFill: { height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
   pipFillFull: { height: '100%', width: '100%', borderRadius: radius.hair, backgroundColor: colors.textSecondary },
-  shareBtn: {
+  // The share and close controls on the pips row: 24 dp drawn, 48 dp to touch (Press).
+  pipAction: {
     marginLeft: spacing.sm,
-    width: 30, height: 30,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  closeBtn: {
-    marginLeft: spacing.xs,
-    width: 30, height: 30,
+    width: 24, height: 24,
     alignItems: 'center', justifyContent: 'center',
   },
 
@@ -883,12 +889,12 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    minHeight: '100%',
+    // F-244: the content starts at the top of the card. It used to be centred in
+    // a minHeight 100% card, which left half the screen empty above and below.
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xxl + spacing.md,
     paddingBottom: spacing.xxl,
     gap: spacing.lg,
-    justifyContent: 'center',
   },
   iconWrap: {
     width: 64, height: 64,
@@ -903,10 +909,11 @@ const styles = StyleSheet.create({
     // Theme gap: no display-size + black type role exists; the raw hero pair
     // stays (96px + black weight preserved). R2 (2026-07-11): the hero value is
     // a data readout (sessions/tonnage/sets), so it gains tabular figures.
+    // sweep-allow non-role-type: the story's marquee figure; no 96 px display role exists in the type roles
     // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts hero number, 96px by design
-    fontSize: 96,
+    fontSize: 96, fontWeight: fontWeight.black,
     lineHeight: 100,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
+    fontFamily: fontFamily.heavy,
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
@@ -925,10 +932,11 @@ const styles = StyleSheet.create({
     // Theme gap: no 44px + black type role exists; the raw hero pair stays
     // (weight preserved). R2 (2026-07-11): intro/outro headlines render prose
     // ("Your year of lifts", block names), not a pure readout, so no tabular.
+    // sweep-allow non-role-type: the story's headline; no 44 px display role exists in the type roles
     // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts secondary hero number
-    fontSize: 44,
+    fontSize: 44, fontWeight: fontWeight.black,
     lineHeight: 48,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
+    fontFamily: fontFamily.heavy,
     color: colors.textPrimary,
   },
   heroSubline: {
@@ -938,14 +946,8 @@ const styles = StyleSheet.create({
 
   // List layout
   listWrap: { gap: spacing.md },
-  listHeadline: {
-    // Theme gap: no xxl + black type role exists; the raw pair stays (weight
-    // preserved). R2 (2026-07-11): list headlines render prose ("Your top
-    // lifts", "Personal records"), not a pure readout, so no tabular.
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary,
-  },
+  // The list headline ("Your top lifts") is the `section` type role (Type).
+  listHeadline: {},
   listSubline: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
@@ -957,15 +959,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  // The rank (1-5) is a readout: the `value` type role (tabular), ink not amber (amber is never text).
   listRank: {
     width: 24,
-    // Theme gap: no lg + black type role exists; the raw pair stays (weight
-    // preserved). R2 (2026-07-11): the rank (1-5) is a pure readout -> tabular.
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.primary,
     textAlign: 'center',
-    fontVariant: ['tabular-nums'],
   },
   listPrimary: {
     ...type.bodyStrong,
@@ -1024,9 +1021,7 @@ function buildLiveStyles(t) {
     statCaption: { ...t.type.body, color: t.colors.textSecondary },
     heroHeadline: { color: t.colors.textPrimary },
     heroSubline: { ...t.type.body, color: t.colors.textSecondary },
-    listHeadline: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
     listSubline: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    listRank: { fontSize: t.fontSize.lg, color: t.colors.primary, fontVariant: ['tabular-nums'] },
     listPrimary: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     listSecondary: { fontSize: t.fontSize.sm, color: t.colors.textSecondary, fontVariant: ['tabular-nums'] },
     tapPressed: { backgroundColor: withAlpha(t.colors.textPrimary, 0.08) },

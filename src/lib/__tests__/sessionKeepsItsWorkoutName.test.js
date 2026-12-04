@@ -67,9 +67,12 @@ describe('every route into the summary carries its routine', () => {
   const SRC = read('screens/WorkoutHistoryScreen.js');
   const SUMMARY = read('screens/WorkoutSummaryScreen.js');
 
-  test('both View summary routes carry the routine through', () => {
-    const passes = SRC.match(/routineId: workout\.routineId \?\? null,\s*\n\s*routineName: workout\.routineName \?\? null,/g) || [];
-    expect(passes.length).toBe(2);
+  // LOC-868: a history row is one door now (no View summary button on every
+  // card), and it carries the routine through sessionSummaryParams plus the
+  // routine pair spelled out.
+  test('the history row route carries the routine through', () => {
+    const passes = SRC.match(/routineId: item\.workout\.routineId \?\? null,\s*\n\s*routineName: item\.workout\.routineName \?\? null,/g) || [];
+    expect(passes.length).toBe(1);
   });
 
   // Enumerated rather than listed. Fixing the two routes that were reported
@@ -98,14 +101,25 @@ describe('every route into the summary carries its routine', () => {
       const calls = src.match(/navigation\.(?:navigate|replace)\('WorkoutSummary',\s*\{[\s\S]*?\n\s*\}\)/g) || [];
       seen += calls.length;
       for (const call of calls) {
-        if (!/routineId:/.test(call)) offenders.push(path.relative(root, file));
+        // LOC-868 (F-224): a door that passes only the workout id
+        // (`{ workoutId, readOnly: true }`) is allowed: the summary reads the
+        // stored workout and takes its routine from it (pinned below).
+        const idOnly = /\{\s*workoutId[^,]*,\s*readOnly: true,?\s*\}/.test(call);
+        if (!/routineId:/.test(call) && !idOnly) offenders.push(path.relative(root, file));
       }
     }
-    // Non-vacuity: the sweep must actually be finding the routes. Four exist
-    // today (two in history, one in analytics, the live finish); a regex that
-    // silently stopped matching would otherwise pass this test forever.
-    expect(seen).toBeGreaterThanOrEqual(4);
+    // Non-vacuity: the sweep must actually be finding the routes. Three or more
+    // exist today (the history row, analytics, the live finish, and the
+    // exercise detail history rows); a regex that silently stopped matching
+    // would otherwise pass this test forever.
+    expect(seen).toBeGreaterThanOrEqual(3);
     expect(offenders).toEqual([]);
+  });
+
+  test('a summary opened from its workout id alone takes the routine from the stored workout', () => {
+    expect(SUMMARY).toContain('const needsSessionLoad = readOnly && !!workoutId && !hasSessionFacts;');
+    expect(SUMMARY).toContain('const facts = sessionSummaryParams(w, rows, lookup);');
+    expect(SUMMARY).toContain('const routineId = loadedSession ? loadedSession.routineId : passedRoutineId;');
   });
 
   test('the summary uses the name it is handed, and still fetches when it is not', () => {

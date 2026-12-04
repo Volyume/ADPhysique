@@ -588,10 +588,15 @@ describe('the Community share strip under the hero (founder order 2026-09-22, so
   const SOURCE = fs.readFileSync(path.join(__dirname, '../screens/WorkoutSummaryScreen.js'), 'utf8');
 
   test('the strip renders before the stats grid, only once the calm read, the outcome and the membership are known, and never under suppression', () => {
-    const strip = SOURCE.indexOf('styles.shareStrip}');
-    const grid = SOURCE.indexOf('styles.statsGrid}');
-    expect(strip).toBeGreaterThan(-1);
-    expect(strip).toBeLessThan(grid);
+    // RE-POINTED (LOC-868, piece 11): the summary leads with its four stats (the total weight lifted
+    // first, F-213) and the strip is the quiet panel directly under them and the record, before the
+    // once-only offer; it is no longer a card above a stats grid. The gate is unchanged.
+    const stats = SOURCE.indexOf('{renderStats()}');
+    const strip = SOURCE.indexOf('{!readOnly && workoutId && calmKnown && !calmSuppressed && shareStripState ? (');
+    const offer = SOURCE.indexOf('{!readOnly && showShareOffer ? (');
+    expect(stats).toBeGreaterThan(-1);
+    expect(strip).toBeGreaterThan(stats);
+    expect(strip).toBeLessThan(offer);
     expect(SOURCE).toMatch(/\{!readOnly && workoutId && calmKnown && !calmSuppressed && shareStripState \? \(/);
     expect(SOURCE).toMatch(/setCalmSuppressed\(suppressed\);\n\s*setCalmKnown\(true\);/);
   });

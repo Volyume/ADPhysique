@@ -244,6 +244,11 @@ describe('EL-7: ExerciseDetailScreen inline e1RM sites honour evidence classes',
   });
   test('the PR list and the session e1RM exclude ballistic rows', () => {
     expect(src).toMatch(/!== 'warmup' && !isBallisticEvidenceRow\(s\) && \(s\.weight \|\| 0\) > 0/);
-    expect(src).toMatch(/const e1rmSets = sessionSets\.filter\(s => !isBallisticEvidenceRow\(s\)\);/);
+    // RE-POINTED (LOC-868, F-236): the per-session "Est. max" line is gone (the estimated max is said
+    // once, under the best set, from rows isEstimatedMaxRow accepts), so there is no per-session
+    // e1RM left to exclude ballistic rows from. A History row prints its sets by name instead
+    // ("Ballistic", "Circuit"), pinned in sessionSetFormat.test.js.
+    expect(src).not.toMatch(/sessionEst1RM|e1rmSets/);
+    expect(src).toMatch(/if \(!isEstimatedMaxRow\(s, detailType, detailSemantics\)\) return best;/);
   });
 });

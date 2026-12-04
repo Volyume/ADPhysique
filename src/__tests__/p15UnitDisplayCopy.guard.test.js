@@ -20,7 +20,9 @@ function read(rel) {
 }
 
 const FORMAT = read('lib/format.js');
-const WORKOUT_HISTORY = read('screens/WorkoutHistoryScreen.js');
+// LOC-868 (piece 11): the tonnage on a history row is worded in lib/historyGroups.js
+// (`sessionFactParts`), the one place the row's facts are written; the screen only draws it.
+const WORKOUT_HISTORY = read('lib/historyGroups.js');
 const WORKOUT_SUMMARY = read('screens/WorkoutSummaryScreen.js');
 const RECAP_PAYLOAD = read('lib/shareCard/recapPayload.js');
 // D231: the Athlete profile is retired; its strength-standard ratio line (the "body weight" noun rule) lives on Lift Progress.
@@ -49,7 +51,7 @@ describe('format.js exposes the central NBSP unit-display helper', () => {
 // central formatter, never a bare toLocaleString) is unchanged.
 describe('Workout History tonnage chip uses the central formatter (P-15)', () => {
   test('routes through formatNumber + formatWithUnit, not a bare toLocaleString + no-space "kg"', () => {
-    expect(WORKOUT_HISTORY).toMatch(/import \{ formatNumber, formatWithUnit(?:, \w+)* \} from '\.\.\/lib\/format';/);
+    expect(WORKOUT_HISTORY).toMatch(/import \{ formatNumber, formatWithUnit(?:, \w+)* \} from '\.\/format';/);
     // T4 (comprehension-trust-audit-2026-08-06): the second argument was a
     // hardcoded 'kg' literal (a latent lie - gym units are kg-only today by
     // founder design, so this was never visible, but the code claimed a
@@ -59,7 +61,7 @@ describe('Workout History tonnage chip uses the central formatter (P-15)', () =>
     // guard pins - central formatter, not a raw toLocaleString - is
     // unchanged and still asserted below.
     expect(WORKOUT_HISTORY).toMatch(
-      /\{formatWithUnit\(formatNumber\(Math\.round\(tonnage\)\), units\)\} lifted/,
+      /`\$\{formatWithUnit\(formatNumber\(Math\.round\(tonnage\)\), units\)\} lifted`/,
     );
     expect(WORKOUT_HISTORY).not.toMatch(/\{Math\.round\(tonnage\)\.toLocaleString\('en-GB'\)\}kg lifted/);
   });
@@ -111,11 +113,15 @@ describe('Recap share-card payload aligns tonnage/count formatting to the shared
 
 describe('Lift Progress uses the noun form "body weight", not compounded "bodyweight" (P-15)', () => {
   // Re-pointed under D231 from the retired Athlete profile: the same rule
-  // (two words, "x ... body weight" / "% ... body weight") on the screen that now
+  // (two words, "x ... body weight") on the screen that now
   // carries the strength-standard ratio line. Its own wording keeps "your".
-  test('strength-standard ratio line reads "x your body weight" / "% of your body weight"', () => {
+  // LOC-868 (F-243): the ratio is written in ONE format. The old pair, "x your
+  // body weight" at one and above and "% of your body weight" below, was
+  // mixed in one list ("1.95x ..." beside "72% ..."), so only the "x" form
+  // is pinned now; the noun form ("body weight", two words) is unchanged.
+  test('strength-standard ratio line reads "x your body weight", one format', () => {
     expect(LIFT_PROGRESS).toMatch(/\$\{level\.ratio\.toFixed\(2\)\}x your body weight/);
-    expect(LIFT_PROGRESS).toMatch(/\$\{Math\.round\(level\.ratio \* 100\)\}% of your body weight/);
+    expect(LIFT_PROGRESS).not.toMatch(/% of your body weight/);
     expect(LIFT_PROGRESS).not.toMatch(/x bodyweight/);
     expect(LIFT_PROGRESS).not.toMatch(/x your bodyweight/);
     expect(LIFT_PROGRESS).not.toMatch(/% bodyweight/);

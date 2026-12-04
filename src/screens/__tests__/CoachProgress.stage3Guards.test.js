@@ -166,8 +166,10 @@ describe('§24 density budget: primary evidence container ceiling, source-counte
     expect(ANALYTICS_SRC).not.toMatch(/recapCard\b|recapCardText|newspaper-outline"\s+size/);
     expect(ANALYTICS_SRC).not.toMatch(/tonnageLandmark/);
     expect(ANALYTICS_SRC).toMatch(/const recapInvite = recapUnlocked && !recapCardHidden\s*\? recapBannerText\(/);
-    expect(ANALYTICS_SRC).toMatch(/sub=\{recapSub\}/);
-    expect(ANALYTICS_SRC).toMatch(/const recapSub = recapInvite\s*\?\? /);
+    // RE-POINTED (LOC-868, F-240): the row's sub line (invitation, else "N sessions to go")
+    // is built by the shared recapDoorRows helper, which takes the invitation as `invite`.
+    expect(ANALYTICS_SRC).toMatch(/sub=\{doors\.recap\.sub\}/);
+    expect(ANALYTICS_SRC).toMatch(/recapDoorRows\(\{[^}]*invite: recapInvite/);
   });
 
   // RE-ANCHORED under D214 lane 3 (plan 7.1 item 6): the NavTile grid is

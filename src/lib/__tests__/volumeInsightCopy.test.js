@@ -8,8 +8,9 @@
  * status ("Near the limit", "Too much"). The copy now comes from the one
  * judgement every surface shares (volumeJudgement.judgeWeek), and no line
  * instructs in either direction (D204). This suite pins:
- *   - the at-a-glance line: "27 sets · Focus range" for a muscle the plan raised,
- *     "27 sets · Above the usual range" for the same number on a muscle it did not;
+ *   - the at-a-glance line: the set count, "27 sets" (LOC-868 F-212: the band's
+ *     word is the row's status and is printed once, by the status, never again
+ *     in this line);
  *   - the explanation behind a tap: the reason for a raised muscle ("Biceps are
  *     your focus this block. 27 sets a week is the higher range for a focus (20 to 30)."), the
  *     evidence sentence for the band, the plan target only when the week is above
@@ -27,27 +28,39 @@ describe('getVolumeInsight', () => {
     expect(getVolumeInsight(undefined)).toBeNull();
   });
 
-  test('rounds the set count and reads the band word, for any role', () => {
-    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 12.4, role: 'standard' }))).toBe('12 sets · Usual range for growth');
-    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 1, role: 'standard' }))).toBe('1 set · Too few to hold size');
+  // LOC-868 F-212: the band's word is the row's status, printed once beside the
+  // muscle's name; the line under it states the count and never repeats the word
+  // ("Focus range" under a "Focus range" badge). It failed before: the line read
+  // "27 sets · Higher range for a focus".
+  test('rounds the set count and states the count only, for any role', () => {
+    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 12.4, role: 'standard' }))).toBe('12 sets');
+    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 1, role: 'standard' }))).toBe('1 set');
+    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 27, role: 'focus' }))).toBe('27 sets');
+    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 27, role: 'standard' }))).toBe('27 sets');
   });
 
-  test("the founder's case: 27 sets reads as the focus range on a muscle the plan raised, not as a fault", () => {
-    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 27, role: 'focus' }))).toBe('27 sets · Higher range for a focus');
-    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 27, role: 'raised' }))).toBe('27 sets · Higher range for a focus');
-    expect(getVolumeInsight(judgeWeek({ muscle: 'biceps', sets: 27, role: 'standard' }))).toBe('27 sets · Above the usual range');
+  test('the line never carries the band word the status already prints, at any total or role', () => {
+    for (const role of ['focus', 'raised', 'standard', 'maintenance']) {
+      for (const n of [0, 4, 8, 14, 24, 35, 50]) {
+        const judgement = judgeWeek({ muscle: 'chest', sets: n, role });
+        const line = getVolumeInsight(judgement);
+        expect(line).not.toContain(judgement.label);
+        expect(line).not.toMatch(NEVER);
+        expect(line).not.toMatch(/\b(\w+)\s+\1\b/i);
+      }
+    }
   });
 
-  test('every band says its own word, and none says "too much" or "near the limit"', () => {
-    const words = [0, 4, 8, 14, 24, 35, 50].map((n) => getVolumeInsight(judgeWeek({ muscle: 'chest', sets: n, role: 'standard' })));
+  test('the band word is still the judgement\'s own, said once by the status', () => {
+    const words = [0, 4, 8, 14, 24, 35, 50].map((n) => judgeWeek({ muscle: 'chest', sets: n, role: 'standard' }).label);
     expect(words).toEqual([
-      '0 sets · Too few to hold size',
-      '4 sets · Holds your size',
-      '8 sets · Holds size, some growth',
-      '14 sets · Usual range for growth',
-      '24 sets · Above the usual range',
-      '35 sets · Close to the upper limit',
-      '50 sets · More than needed',
+      'Too few to hold size',
+      'Holds your size',
+      'Holds size, some growth',
+      'Usual range for growth',
+      'Above the usual range',
+      'Close to the upper limit',
+      'More than needed',
     ]);
     for (const w of words) expect(w).not.toMatch(NEVER);
   });

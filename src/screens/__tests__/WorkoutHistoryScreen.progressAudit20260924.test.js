@@ -23,9 +23,14 @@
  * added as kilograms. Pins that exerciseTypeById (built from allExercises,
  * same shape LiftProgressScreen.js builds) now excludes them.
  *
- * A5: the collapsed row's accessibilityLabel exposed only the expand state,
- * dropping the visible duration and set-count chips from screen readers.
- * Pins that the label now carries both, in the same wording.
+ * A5: the row's accessibilityLabel exposed only the expand state, dropping the
+ * visible duration and set-count chips from screen readers. Pins that the
+ * label carries both, in the same wording.
+ *
+ * LOC-868 (piece 11): the card became a hairline row. The tonnage is on the row
+ * itself (no expand), the label no longer carries an expand state, a single-
+ * session day in the calendar opens that session, and Delete is in the row's
+ * options menu. Each assertion below keeps its original intent.
  */
 // C6 (audit 2026-10-17): the screen reloads on focus; outside a navigator the
 // focus hook runs its effect once on mount.
@@ -33,11 +38,15 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+const mockPeekOpen = jest.fn();
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
-  return React.forwardRef(() => null);
+  return React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ open: mockPeekOpen }));
+    return null;
+  });
 });
-jest.mock('../../components/BackHeader', () => {
+jest.mock('../../components/ScreenHeader', () => {
   const React = require('react');
   const { Text } = require('react-native');
   return ({ title }) => React.createElement(Text, null, title);
@@ -85,11 +94,6 @@ jest.mock('../../components/Skeleton', () => {
   return { SkeletonRow: () => React.createElement(Text, null, 'loading row') };
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
-jest.mock('../../components/AnimatedEntrance', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return ({ children }) => React.createElement(View, null, children);
-});
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 // A3(b)/A4/A5: unlike the loadState.test.js mock (which only needs the
@@ -179,9 +183,9 @@ function workout(id, overrides = {}) {
   };
 }
 
-async function mount() {
+async function mount(navigate = jest.fn()) {
   let tree;
-  await act(async () => { tree = create(<WorkoutHistoryScreen navigation={{ navigate: jest.fn() }} />); });
+  await act(async () => { tree = create(<WorkoutHistoryScreen navigation={{ navigate }} />); });
   await flush();
   return tree;
 }
@@ -292,7 +296,8 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
       return [workout('w-month-old', { startedAt: d.getTime(), endedAt: d.getTime(), durationMinutes: 77 })];
     });
 
-    const tree = await mount();
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
 
     const toggle = tree.root.findByProps({ accessibilityLabel: 'Switch to calendar view' });
     await act(async () => { toggle.props.onPress(); });
@@ -309,15 +314,15 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
     // in the rendered list, not just a dot with nothing behind it.
     expect(findCardsWithLabel(tree, '77 min').length).toBe(1);
 
-    // Tapping the dotted day lists it -- never "No session on <date>" for a
-    // day the grid itself just said was trained.
+    // Tapping the dotted day opens its one session (F-225) -- never "No
+    // session on <date>" for a day the grid itself just said was trained.
     const day5 = tree.root.findAll(
       (n) => typeof n.props?.accessibilityLabel === 'string' && /^5 \w+, trained$/.test(n.props.accessibilityLabel),
     )[0];
     await act(async () => { day5.props.onPress(); });
     await flush();
 
-    expect(findCardsWithLabel(tree, '77 min').length).toBe(1);
+    expect(navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w-month-old', readOnly: true }));
     const text = flattenText(tree.toJSON());
     expect(text).not.toMatch(/No session on/);
   });
@@ -377,13 +382,20 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
     expect(findCardsWithLabel(tree, '77 min').length).toBe(1);
     const callsBeforeDelete = getCompletedWorkoutsBetween.mock.calls.length;
 
-    // Drive the delete path: tap the card's own Delete control, then the
+    // Drive the delete path: choose Delete in the row's menu, then the
     // confirm dialog's "Delete" action (appAlert is mocked, so its buttons
     // never fire themselves -- the confirm action is invoked directly, the
     // same way handleDeleteWorkout's appAlert(...) call wires it).
     monthHasTheSession = false;
-    const deleteBtn = tree.root.findByProps({ accessibilityLabel: 'Delete workout' });
-    await act(async () => { deleteBtn.props.onPress(); });
+    // The row has no Delete button (D2): its options menu holds it.
+    const options = tree.root.find(
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
+    );
+    await act(async () => { options.props.onPress(); });
+    const menu = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
+    const deleteItem = menu.items.find((i) => i.label === 'Delete');
+    expect(deleteItem.destructive).toBe(true);
+    await act(async () => { deleteItem.onPress(); });
     expect(appAlert).toHaveBeenCalled();
     const [, , buttons] = appAlert.mock.calls[appAlert.mock.calls.length - 1];
     const deleteAction = buttons.find((b) => b.text === 'Delete');
@@ -417,20 +429,17 @@ describe('A4: tonnage excludes distance/duration sets via exerciseTypeById', () 
 
     const tree = await mount();
 
-    const card = tree.root.findByType(PressableCard);
-    await act(async () => { card.props.onPress(); }); // expand -- the tonnage chip only shows expanded
-    await flush();
-
+    // The tonnage is on the row itself now (nothing to expand).
     const text = flattenText(tree.toJSON());
     expect(text).toContain(`${formatWithUnit(formatNumber(1000), 'kg')} lifted`);
     expect(text).not.toContain('1,201,000');
   });
 });
 
-describe('A5: collapsed-row accessibility label carries duration and set count', () => {
+describe('A5: the row\'s accessibility label carries duration and set count', () => {
   afterEach(() => jest.clearAllMocks());
 
-  test('the label matches the visible chips (duration, working-set count), before the expand state', async () => {
+  test('the label matches the visible facts (duration, working-set count)', async () => {
     getRecentCompletedWorkouts.mockResolvedValue([workout('w1', { durationMinutes: 45 })]);
     getCompletedWorkoutCount.mockResolvedValue(1);
     getWorkoutSetsForWorkoutIds.mockResolvedValue([
@@ -443,14 +452,16 @@ describe('A5: collapsed-row accessibility label carries duration and set count',
 
     const tree = await mount();
 
-    const card = tree.root.findByType(PressableCard);
-    // 2 working sets (the warmup is excluded from workingSetCount), 45 min.
-    expect(card.props.accessibilityLabel).toMatch(/^Workout on \d{1,2} \w+ \d{4}, 45 min, 2 sets, collapsed$/);
-
-    await act(async () => { card.props.onPress(); });
-    await flush();
-    expect(tree.root.findByType(PressableCard).props.accessibilityLabel).toMatch(
-      /^Workout on \d{1,2} \w+ \d{4}, 45 min, 2 sets, expanded$/,
+    const row = tree.root.find(
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
     );
+    // 2 working sets (the warmup is excluded from workingSetCount), 45 min, and
+    // the 960 kg lifted, in the same order the row prints them.
+    expect(row.props.accessibilityLabel).toMatch(
+      /^View summary for Session w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 45 min, 2 sets, 960\u00a0kg lifted$/,
+    );
+    // And no expand state: the row opens the session, it does not unfold.
+    expect(row.props.accessibilityLabel).not.toMatch(/expanded|collapsed/);
+    expect(row.props.accessibilityState).toBeUndefined();
   });
 });
