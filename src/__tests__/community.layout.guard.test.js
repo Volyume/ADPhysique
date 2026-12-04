@@ -191,7 +191,10 @@ describe('the reader\'s own row sits on the same left edge as everyone else', ()
   });
 
   test('and it carries no divider: it is a standalone row, not a list member', () => {
-    expect(SRC).toContain('isOwn ? null : (');
+    // LOC-871: inside a page the row has no tint but carries the "You" word, so it is a list row and keeps its
+    // divider; only an own row with neither (the tinted bleed outside a page, a titled "My profile") has none.
+    expect(SRC).toContain('isOwn && !marked ? null : (');
+    expect(SRC).toContain('const marked = isOwn && inPage && !title;');
   });
 });
 

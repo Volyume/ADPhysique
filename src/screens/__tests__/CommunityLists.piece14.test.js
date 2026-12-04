@@ -393,3 +393,49 @@ describe('F-350: the gym page leaves no empty section, and the empty action span
     expect(empty).toMatch(/designActionsStretch: \{ alignSelf: 'stretch', alignItems: 'stretch' \}/);
   });
 });
+
+// LOC-871 review round 2, finding 4: the gym page drew a "Recent" heading with nothing under it. A heading is
+// drawn only over posts. Written to FAIL on the old screen (the break item always drew its heading).
+describe('the gym page draws "Recent" only over recent posts', () => {
+  const GYM = { kind: 'gym', key: 'gym:venue-1', label: 'Ironworks Gym, Leeds' };
+  const BOARD = {
+    rows: [{
+      card: { user_id: 'u2', handle: 'priya_kb', display_name: 'Priya K' }, metric: 3, rank: 1, isYou: false, trainedDays: [], trainedToday: false,
+    }],
+    you: null, count: 1, thresholdMet: true, cursor: null,
+  };
+  const breakText = (tree) => {
+    const list = listOf(tree);
+    const item = list.props.data.find((i) => i.type === 'sectionBreak');
+    return { item, text: texts(renderPart(list.props.renderItem({ item })).toJSON()) };
+  };
+
+  test('with no recent posts the break item draws no "Recent" heading', async () => {
+    loadBoard.mockResolvedValue(BOARD);
+    const { tree } = await mountScreen(CommunityDimensionScreen, GYM);
+    const { item, text } = breakText(tree);
+    expect(item.hasRecent).toBe(false);
+    expect(text).not.toContain('Recent');
+  });
+
+  test('with a recent post it draws the heading', async () => {
+    loadBoard.mockResolvedValue(BOARD);
+    loadDimensionRecent.mockResolvedValue({
+      posts: [{ post: { id: 'p1', kind: 'note', body: 'Heavy day', created_at: Date.now() }, author: BOARD.rows[0].card }], cursor: null,
+    });
+    const { tree } = await mountScreen(CommunityDimensionScreen, GYM);
+    const { item, text } = breakText(tree);
+    expect(item.hasRecent).toBe(true);
+    expect(text).toContain('Recent');
+  });
+});
+
+// LOC-871 review round 2, finding 3: "Suggest a session" was put on the page side by a local negative margin
+// at its call site. The producer is the Button: a tertiary text action that hugs its label has no box to pad.
+describe('"Suggest a session" sits on the page side without a local style', () => {
+  test('the call site has no negative margin and no style on the button', () => {
+    const src = read('CommunityConversationScreen.js');
+    expect(src).not.toMatch(/sessionAction/);
+    expect(src).not.toMatch(/marginLeft: -spacing/);
+  });
+});

@@ -559,7 +559,8 @@ export default function CommunityDimensionScreen({ navigation, route }) {
       return people.map((row) => ({ type: 'person', key: (row.card ?? row).user_id, row }));
     }
     const items = displayRows.map((row) => ({ type: 'person', key: row.card.user_id, row }));
-    items.push({ type: 'sectionBreak', key: 'section-break' });
+    // "Recent" is a heading over its posts: with none to show it is not drawn (a title standing alone).
+    items.push({ type: 'sectionBreak', key: 'section-break', hasRecent: recent.length > 0 });
     for (const r of recent) items.push({ type: 'recent', key: r.post.id, row: r });
     return items;
   }, [rosterMode, displayRows, people, recent]);
@@ -752,8 +753,12 @@ export default function CommunityDimensionScreen({ navigation, route }) {
                   ) : null}
                   {boardRow}
                 </Band>
-                <BandGap />
-                <Band><SectionHeader title="Recent" /></Band>
+                {item.hasRecent ? (
+                  <>
+                    <BandGap />
+                    <Band><SectionHeader title="Recent" /></Band>
+                  </>
+                ) : null}
               </View>
             );
           }
