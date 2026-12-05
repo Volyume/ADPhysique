@@ -14,16 +14,44 @@
  * and none of the current week's range. A review that handed the screen no
  * week (the fault on main 541118a9e) lands on the current week, which fails
  * these assertions.
+ *
+ * LOC-866 (the clock): the whole path runs on EACH of the seven weekdays (the
+ * clock is faked per case, and only Date: every timer and promise stays real).
+ * It used to fail from Friday to Sunday: the decision screen re-ran the engine
+ * on today's clock for a PAST week, last week's weigh-ins had left the 7-day
+ * window, the screen drew "Not enough to go on yet" and then SAVED that hold
+ * over the week's real decision. The same past week must read the same on every
+ * day, and opening it must never rewrite what was stored for it.
  */
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { startOfWeek } from 'date-fns/startOfWeek';
-import { format } from 'date-fns/format';
+
+// Only Date is faked (jest.setSystemTime per case); every timer and promise stays real.
+jest.useFakeTimers({
+  doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+});
 
 const mockNavigation = { getParent: () => ({ addListener: () => () => {} }), navigate: jest.fn(), setOptions: jest.fn() };
 const DAY = 24 * 60 * 60 * 1000;
-const THIS_MONDAY = startOfWeek(new Date(), { weekStartsOn: 1 }).getTime();
-const LAST_MONDAY = startOfWeek(new Date(THIS_MONDAY - 3 * DAY), { weekStartsOn: 1 }).getTime();
+// The seven days the whole path must read the same on: Monday 30 Nov to Sunday 6 Dec 2026.
+const WEEKDAYS = [
+  ['Monday', new Date(2026, 10, 30, 10, 0, 0)],
+  ['Tuesday', new Date(2026, 11, 1, 10, 0, 0)],
+  ['Wednesday', new Date(2026, 11, 2, 10, 0, 0)],
+  ['Thursday', new Date(2026, 11, 3, 10, 0, 0)],
+  ['Friday', new Date(2026, 11, 4, 10, 0, 0)],
+  ['Saturday', new Date(2026, 11, 5, 10, 0, 0)],
+  ['Sunday evening', new Date(2026, 11, 6, 23, 30, 0)],
+];
+let THIS_MONDAY;
+let LAST_MONDAY;
+function setClock(date) {
+  jest.setSystemTime(date);
+  THIS_MONDAY = startOfWeek(new Date(), { weekStartsOn: 1 }).getTime();
+  LAST_MONDAY = startOfWeek(new Date(THIS_MONDAY - 3 * DAY), { weekStartsOn: 1 }).getTime();
+  global.__lastMonday = LAST_MONDAY;
+}
 
 jest.mock('../../lib/database', () => {
   const actual = jest.requireActual('../../lib/database');
@@ -64,6 +92,17 @@ jest.mock('../../lib/database', () => {
     getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
     getNextMesocycleWeek: jest.fn(() => Promise.resolve(null)),
     getPlannedMuscleVolume: jest.fn(() => Promise.resolve([])),
+    // The stored decisions, in memory, with the real database's reads: newest week before `beforeWeekStart`.
+    saveCoachOutput: jest.fn(async (_userId, data) => {
+      global.__coachStore.set(Number(data.weekStart), JSON.parse(JSON.stringify(data)));
+      return 'row';
+    }),
+    getLatestCoachOutput: jest.fn(async (_userId, { beforeWeekStart } = {}) => {
+      const weeks = [...global.__coachStore.keys()]
+        .filter((w) => !Number.isFinite(beforeWeekStart) || w < beforeWeekStart)
+        .sort((x, y) => y - x);
+      return weeks.length ? JSON.parse(JSON.stringify(global.__coachStore.get(weeks[0]))) : null;
+    }),
   };
 });
 jest.mock('../../hooks/useTheme', () => ({
@@ -99,7 +138,8 @@ jest.mock('@shopify/react-native-skia', () => ({
   useFont: () => null, useImage: () => null,
 }));
 
-global.__lastMonday = LAST_MONDAY;
+global.__coachStore = new Map();
+setClock(WEEKDAYS[1][1]);
 
 import CoachReviewScreen from '../CoachReviewScreen';
 import CoachOutputScreen from '../CoachOutputScreen';
@@ -131,17 +171,11 @@ const texts = (tree) => tree.root.findAllByType(Text).map((n) => {
   const c = n.props.children;
   return Array.isArray(c) ? c.join('') : String(c);
 });
-// CoachOutput prints its range as "23 Nov to 29 Nov 2026".
-const decisionRangeFor = (mondayMs) => {
-  const start = new Date(mondayMs);
-  const end = new Date(mondayMs + 6 * DAY);
-  return `${format(start, 'd MMM')} to ${format(end, 'd MMM')} ${format(end, 'yyyy')}`;
-};
-const reviewRangeFor = (mondayMs) => {
-  const start = new Date(mondayMs);
-  const end = new Date(mondayMs + 6 * DAY);
-  return `${format(start, 'd MMM')} – ${format(end, 'd MMM')} ${format(end, 'yyyy')}`;
-};
+// RE-PINNED (LOC-866, F-135): the decision writes its week range as the weekly check-in does
+// ("Mon 23 Nov – Sun 29 Nov", checkinDerive.formatWeekRange, no year), not "23 Nov to 29 Nov 2026".
+const decisionRangeFor = (mondayMs) => require('../../lib/checkinDerive').formatWeekRange(new Date(mondayMs));
+// RE-PINNED (LOC-866, F-136): the review writes its week as the weekly check-in does ("Mon 23 Nov – Sun 29 Nov").
+const reviewRangeFor = (mondayMs) => require('../../lib/checkinDerive').formatWeekRange(new Date(mondayMs));
 const joined = (tree) => texts(tree).join('\n').replace(/[\u00a0\u202f]/g, ' ');
 
 describe('Coach review row -> coaching decision, for the week that was advertised', () => {
@@ -149,16 +183,25 @@ describe('Coach review row -> coaching decision, for the week that was advertise
 
   beforeEach(() => {
     jest.clearAllMocks();
+    global.__coachStore.clear();
     useAppStore.setState({
       user: { id: 'u1', email: 't@e.com', isLocal: false },
       session: { user: { id: 'u1' } },
       tier: 'pro',
       firstRunComplete: true,
-      userProfile: { firstName: 'Test', goal: 'lean_gain', units: 'metric', sex: 'male', phaseStartedAt: LAST_MONDAY - 28 * DAY },
     });
   });
 
-  test('last week\'s review, its decision row, then last week\'s decision with its content', async () => {
+  // The clock for one case, then the profile that depends on it.
+  function startOn(date) {
+    setClock(date);
+    useAppStore.setState({
+      userProfile: { firstName: 'Test', goal: 'lean_gain', units: 'metric', sex: 'male', phaseStartedAt: LAST_MONDAY - 28 * DAY },
+    });
+  }
+
+  test.each(WEEKDAYS)('on %s: last week\'s review, its decision row, then last week\'s decision with its content', async (_day, date) => {
+    startOn(date);
     // 1. the review opens for the advertised week, not the current one
     const review = await mount(<CoachReviewScreen route={{ params: { weekStart: LAST_MONDAY } }} />);
     expect(texts(review)).toContain(reviewRangeFor(LAST_MONDAY));
@@ -190,12 +233,18 @@ describe('Coach review row -> coaching decision, for the week that was advertise
     expect(text).toMatch(/Confidence: \w+\./);
     expect(text).toContain('2 of 4'); // last week's sessions
     expect(text).toContain('Very high'); // last week's soreness
-    // next steps and the coaching history
+    // next steps and the past decisions
+    // RE-PINNED (LOC-866, F-135): the history row is named "Past decisions" (the Coach home row and its screen use that name).
     expect(text).toContain('Next');
-    expect(text).toContain('Coaching history');
+    expect(text).toContain('Past decisions');
+    // and the decision that was saved for it is the real one, not a hold for want of weigh-ins
+    const saved = require('../../lib/database').saveCoachOutput.mock.calls.filter(([, d]) => d.weekStart === LAST_MONDAY);
+    expect(saved.length).toBeGreaterThan(0);
+    for (const [, d] of saved) expect(d.hasEnoughData).toBe(true);
   });
 
-  test('the current week, which has no check-in, is not where the advertised review leads', async () => {
+  test.each(WEEKDAYS)('on %s: the current week, which has no check-in, is not where the advertised review leads', async (_day, date) => {
+    startOn(date);
     // What main 541118a9e effectively did: land on 30 Nov to 6 Dec. That week
     // has no decision, so none of last week's decision content may be there.
     const decision = await mount(<CoachOutputScreen navigation={mockNavigation} route={{ name: 'CoachOutput', params: { weekStart: THIS_MONDAY } }} />);
@@ -203,5 +252,36 @@ describe('Coach review row -> coaching decision, for the week that was advertise
     expect(text).not.toContain('Pull back 2 sets per muscle group');
     expect(text).not.toContain('Your recovery dipped this week');
     expect(text).not.toContain(decisionRangeFor(LAST_MONDAY));
+  });
+  test('a past week\'s stored decision survives reopening it later in the week, byte for byte', async () => {
+    // First opened early in the week: the decision is computed for last week and stored.
+    startOn(WEEKDAYS[1][1]); // Tuesday
+    const params = () => ({ weekStart: LAST_MONDAY });
+    const first = await mount(<CoachOutputScreen navigation={mockNavigation} route={{ name: 'CoachOutput', params: params() }} />);
+    expect(joined(first)).toContain('Pull back 2 sets per muscle group');
+    const database = require('../../lib/database');
+    // a mark only the stored record carries: a re-run and re-save would drop it
+    global.__coachStore.get(LAST_MONDAY).testMark = 'stored on the Tuesday';
+    const storedAtFirstOpen = JSON.parse(JSON.stringify(global.__coachStore.get(LAST_MONDAY)));
+    expect(storedAtFirstOpen.hasEnoughData).toBe(true);
+    database.saveCoachOutput.mockClear();
+
+    // Reopened on each later day: nothing is written for that week, and what is stored is unchanged.
+    for (const [, date] of WEEKDAYS.slice(2)) {
+      setClock(date);
+      const again = await mount(<CoachOutputScreen navigation={mockNavigation} route={{ name: 'CoachOutput', params: params() }} />);
+      expect(joined(again)).toContain('Pull back 2 sets per muscle group');
+      expect(joined(again)).not.toContain('Not enough to go on yet');
+    }
+    expect(database.saveCoachOutput.mock.calls.filter(([, d]) => d.weekStart === LAST_MONDAY)).toHaveLength(0);
+    expect(global.__coachStore.get(LAST_MONDAY)).toEqual(storedAtFirstOpen);
+  });
+
+  test('a past week that was checked in but never opened is computed for THAT week, whatever the day it is first opened', async () => {
+    // Nothing stored. First opened on Sunday evening: the decision is the one the week earned.
+    startOn(WEEKDAYS[6][1]);
+    const first = await mount(<CoachOutputScreen navigation={mockNavigation} route={{ name: 'CoachOutput', params: { weekStart: LAST_MONDAY } }} />);
+    expect(joined(first)).toContain('Pull back 2 sets per muscle group');
+    expect(global.__coachStore.get(LAST_MONDAY).hasEnoughData).toBe(true);
   });
 });

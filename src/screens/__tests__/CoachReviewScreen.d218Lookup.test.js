@@ -173,7 +173,7 @@ describe('D218 (F-3): the Training review credits every logged set through the u
   test('a lookup that resolves nothing never crashes the review: the sessions card still renders, never the error state', async () => {
     database.getExerciseLookup.mockImplementation(() => Promise.resolve(undefined));
     const t = texts(await mount());
-    expect(t).toContain('Sessions this week');
+    expect(t).toContain('This week'); // RE-PINNED (LOC-866, F-136): the stats panel's heading
     expect(t).not.toContain("Couldn't load your review");
   });
 
@@ -181,7 +181,7 @@ describe('D218 (F-3): the Training review credits every logged set through the u
     database.getExerciseLookup.mockImplementation(() => Promise.reject(new Error('exercises unreadable')));
     const t = texts(await mount());
     expect(t).toContain("Couldn't load your review");
-    expect(t).not.toContain('Sessions this week');
+    expect(t).not.toContain('This week'); // RE-PINNED (LOC-866, F-136)
   });
 
   test('source guard: the screen reads the lookup and no longer reads the filtered library', () => {

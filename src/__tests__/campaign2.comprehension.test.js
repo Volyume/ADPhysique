@@ -216,7 +216,7 @@ describe('NUTRITION comprehension', () => {
   test('Methodology never publishes the absolute calorie floors', () => {
     const src = stripComments(read('screens/MethodologyScreen.js'));
     expect(src).not.toMatch(/\b1[,.]?[25]00\b/);
-    expect(src).toMatch(/fixed minimum[\s\S]{0,20}below which Precision Coaching never suggests cutting/);
+    expect(src).toMatch(/fixed minimum[\s\S]{0,20}below which your coach never suggests cutting/);
   });
 });
 
@@ -239,6 +239,7 @@ describe('AUTOMATION comprehension', () => {
 
   test('holds are stated as the coach WORKING, not asleep (not-changing is a decision)', () => {
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(read('screens/MethodologyScreen.js')).toMatch(/A week with no changes is Precision Coaching working, not asleep/);
+    // RE-ANCHORED (LOC-866, F-138): the brand term is "your coach" on this page; same sentence.
+    expect(read('screens/MethodologyScreen.js')).toMatch(/A week with no changes is your coach working, not asleep/);
   });
 });

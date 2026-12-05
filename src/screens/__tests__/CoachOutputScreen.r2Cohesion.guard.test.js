@@ -70,9 +70,10 @@ describe('CoachOutputScreen R2 radius cohesion', () => {
     // content is the decision card, the "Your week" rows and the "Next"
     // rows now); the census is the cards that remain, plus the decision
     // card that replaced the hold hero.
+    // RE-PINNED (LOC-866, F-135): the decision card became DecisionPanel (the shared Card with
+    // padding "none", components/coachOutput/CoachOutputCards.js), so it is checked there.
     for (const card of [
       'planEditCard',
-      'decisionCard',
       'countdownCard',
     ]) {
       const body = styleBodyOf(card);
@@ -80,18 +81,29 @@ describe('CoachOutputScreen R2 radius cohesion', () => {
       expect(body).not.toMatch(/borderRadius/);
       expect(rendersThroughCard(card)).toBe(true);
     }
+    expect(SOURCE).toMatch(/<DecisionPanel footer=\{decisionFooter\}>/);
+    const CARDS = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coachOutput', 'CoachOutputCards.js'), 'utf8');
+    expect(CARDS).toMatch(/export function DecisionPanel[\s\S]*?<Card padding="none"/);
+    expect(CARDS).not.toMatch(/borderRadius/);
   });
 
-  test('the recorded ED-safety Banner class keeps radius.md (not "fixed")', () => {
-    expect(radiusOf('edLockoutCard')).toBe('md');
-    expect(radiusOf('edClearedCard')).toBe('md');
+  // RE-PINNED (LOC-866, F-135): the ED lockout, cleared and rapid-loss blocks were the recorded
+  // "Banner class" (warning-bordered boxes at radius.md). They are now plain ink text on the one
+  // grey Held panel, so there is no box of their own left to hold at a radius: the style keys are
+  // gone, and no container in the file draws a box edge.
+  test('the ED-safety blocks no longer draw a bordered box of their own', () => {
+    expect(radiusOf('edLockoutCard')).toBeNull();
+    expect(radiusOf('edClearedCard')).toBeNull();
+    expect(SOURCE).not.toMatch(/edLockoutCard|edClearedCard/);
+    expect(SOURCE).not.toMatch(/borderWidth|borderColor|borderRadius/);
   });
 
   // R2 lead-ruled one-liner (2026-07-11, coach/home lane): the adjustment
-  // icon-backing joins the control/input/icon-backing family at radius.md
-  // (FOOD-DESIGN-STANDARD.md section 4). Was radius.sm. Pinned so it cannot
-  // drift back to the tighter corner.
-  test('the adjustment icon-backing uses the icon-backing radius (md)', () => {
-    expect(radiusOf('adjustmentIconWrap')).toBe('md');
+  // icon-backing joined the icon-backing family at radius.md. RE-PINNED (LOC-866, F-135): the amber
+  // icon tile behind an adjustment is gone with the approved Decision frame (no tile, no amber
+  // box), so there is no icon-backing left to give a radius.
+  test('the adjustment draws no icon tile', () => {
+    expect(radiusOf('adjustmentIconWrap')).toBeNull();
+    expect(SOURCE).not.toMatch(/adjustmentIconWrap|iconName/);
   });
 });

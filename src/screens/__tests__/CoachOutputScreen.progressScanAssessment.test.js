@@ -92,11 +92,14 @@ describe('CoachOutputScreen v2 assessment receipt: packet composition', () => {
     expect(SCREEN).toMatch(/heldDecisions: result\.heldDecisions,\s*\n\s*loadSignal: result\.loadSignal,/);
   });
 
-  test('anchored to the run\'s own moment (Date.now()), never weekStart', () => {
+  test('anchored to the run\'s own moment (analysisNowMs: Date.now() for the live week), never weekStart', () => {
     const start = SCREEN.indexOf('composeScanEvidencePacket({');
     expect(start).toBeGreaterThan(-1);
     const body = matchingParenSlice(SCREEN, start + 'composeScanEvidencePacket'.length);
-    expect(body).toMatch(/nowMs: Date\.now\(\),/);
+    // RE-PINNED (LOC-866): the run's moment is one value, analysisNowMs, for the engine and the receipt alike:
+    // Date.now() for the live week, the end of that week for a past one (the same week reads the same on every day).
+    expect(body).toMatch(/nowMs: analysisNowMs,/);
+    expect(SCREEN).toMatch(/const analysisNowMs = viewingCurrentWeek \? Date\.now\(\) : localWeekEndMs\(weekStart\) - 1;/);
     expect(body).not.toMatch(/nowMs: weekStart/);
   });
 

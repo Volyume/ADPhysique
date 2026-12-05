@@ -130,6 +130,14 @@ describe('AC-3: the numeral roles', () => {
     expect(read(file)).toMatch(TABULAR);
   });
 
+  // RE-POINTED (LOC-866, F-135): the Coach "Your week" rows are LabelValueRow now (the Numeral lockup:
+  // tabular `valueSmall` figure, smaller unit), so the proof moves from a local value style to the shared row.
+  test('the Coach "Your week" rows draw their figures through the tabular numeral lockup', () => {
+    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/<LabelValueRow label=\{label\} value=\{value\} \/>/);
+    expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
+    expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
+  });
+
   test('the check-in summary value and the Coach row value use the live numeral roles', () => {
     // RE-POINTED (LOC-866, F-075): the check-in summary rows are LabelValueRow now,
     // whose value is the Numeral lockup (tabular `valueSmall`, the figure in its own
@@ -137,7 +145,6 @@ describe('AC-3: the numeral roles', () => {
     expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/<LabelValueRow label=\{row\.label\} value=\{row\.value\}/);
     expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
     expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
-    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/rowValue: \{ \.\.\.t\.type\.numBody/);
     expect(read('src/screens/ChallengeScreen.js')).toMatch(/t\.type\.numHero/);
   });
 });

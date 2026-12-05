@@ -85,7 +85,7 @@ describe('CoachOutputScreen wiring: run-time corroboration (D99 source guard)', 
   });
 
   test('the basis is built pre-run from the suppression-aware bounded summary and fed into runWeeklyCoach', () => {
-    expect(SCREEN).toMatch(/const photoCorroborationBasis = buildPhotoCorroborationBasis\(scanCoachSummary, \{ nowMs: Date\.now\(\) \}\);/);
+    expect(SCREEN).toMatch(/const photoCorroborationBasis = buildPhotoCorroborationBasis\(scanCoachSummary, \{ nowMs: analysisNowMs \}\);/); // RE-PINNED (LOC-866): analysisNowMs is Date.now() for the live week, the week's end for a past one
     const start = SCREEN.indexOf('runWeeklyCoach(');
     expect(start).toBeGreaterThan(-1);
     const body = matchingParenSlice(SCREEN, start + 'runWeeklyCoach'.length);

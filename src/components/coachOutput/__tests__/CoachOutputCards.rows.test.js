@@ -1,30 +1,45 @@
 /**
  * CoachOutputCards.rows.test.js
  *
- * D206 redesign: pins the Coaching decision screen's row parts. A WeekRow
- * shows the fact's name, its value and at most one mark, and speaks all of
- * it; WeekRowsCard renders nothing for no rows; a TextRow speaks its title
- * and reason as one sentence; a LinkRow is a button at least 44 dp tall.
- * Source guard: none of these parts reads the accent colour (amber on this
- * screen means a row that takes you somewhere, and the committing Apply).
+ * D206 redesign, RE-PINNED (LOC-866, LOC-855 piece 9, register row F-135): pins the Coaching decision
+ * screen's row parts as the approved Decision frame draws them.
+ *
+ *  - A WeekRow is a LabelValueRow: the label and the value are never cut (no line clamp anywhere),
+ *    a long value wraps, and the row speaks its name and value together. It has no leading glyph
+ *    (the old 18 dp tile column that squeezed "Coaching trend" to "Coachin..." is gone). A row's own
+ *    mark (a tick, or a "worth a look" glyph) or its own (i) sits in ONE narrow column at the end;
+ *    every row of a card reserves that column when any row uses it, so the values keep one straight edge.
+ *  - A TextRow speaks its title and reason as one sentence.
+ *  - The hairline row "How this decision was made" is a button with a spoken name and a 48 dp floor,
+ *    drawn by the shared NavRow (the old LinkRow was a TouchableOpacity).
+ *  - A panel title carries at most one (i), beside it.
+ * Source guard: none of these parts reads the accent colour, a literal icon size, a literal type size
+ * or a box edge.
+ *
+ * RE-PINNED because the old suite pinned the old look: leading Ionicons glyphs, success/warning mark
+ * colours, a two-line value clamp and a LinkRow with a 44 dp floor.
  */
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 
-jest.mock('@expo/vector-icons/Ionicons', () => {
-  const { Text: RNText } = require('react-native');
-  return ({ name }) => <RNText>{`icon:${name}`}</RNText>;
-});
 jest.mock('../../../store/useAppStore', () => ({
   __esModule: true,
   default: (sel) => sel({ user: { id: 'u1' }, accessibility: { reduceMotion: true } }),
 }));
-jest.mock('../../InfoTooltip', () => () => null);
+jest.mock('../../InfoTooltip', () => {
+  const { Text: RNText } = require('react-native');
+  return ({ text }) => <RNText accessibilityRole="button" accessibilityLabel="More information">{`tip:${String(text).slice(0, 12)}`}</RNText>;
+});
+jest.mock('../../../hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
+}));
+jest.mock('../../../lib/haptics', () => ({ selection: jest.fn() }));
 
 import {
-  WeekRow, WeekRowsCard, TextRow, LinkRow,
+  WeekRow, WeekRowsCard, TextRow, CardTitle, DecisionFooter, DecisionPanel, DecisionEyebrow, RapidLossAlert,
 } from '../CoachOutputCards';
 
 function render(el) {
@@ -32,32 +47,60 @@ function render(el) {
   act(() => { tree = create(el); });
   return tree;
 }
-const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/[  ]/g, ' '));
+const glyphs = (tree) => tree.root.findAllByType(Text).filter((n) => n.props.accessibilityLabel === 'More information');
+const styleOf = (n) => Object.assign({}, ...[].concat(n.props.style).flat(3).filter(Boolean));
 
 describe('WeekRow', () => {
-  test('name, value, the mark glyph, and one spoken sentence', () => {
-    const tree = render(<WeekRow icon="barbell-outline" label="Sessions" value="2 of 4" mark="attention" first />);
-    const all = texts(tree);
-    expect(all).toEqual(expect.arrayContaining(['icon:barbell-outline', 'Sessions', '2 of 4', 'icon:alert-circle']));
-    const node = tree.root.findByProps({ accessibilityLabel: 'Sessions: 2 of 4, worth a look' });
-    expect(node.props.accessibilityRole).toBe('text');
+  test('name and value, and one spoken sentence for them', () => {
+    const tree = render(<WeekRow label="Sessions" value="2 of 4" first />);
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Sessions', '2 of 4']));
+    expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Sessions, 2 of 4').length).toBeGreaterThan(0);
   });
 
-  test('a good mark is the check-in\'s tick; no mark draws no glyph', () => {
-    expect(texts(render(<WeekRow icon="flash-outline" label="PRs" value="7" mark="good" first />))).toContain('icon:checkmark-circle');
-    const none = texts(render(<WeekRow icon="arrow-up-outline" label="7-day trend" value="+1.1 lbs" first />));
-    expect(none.some((t) => /checkmark|alert/.test(t))).toBe(false);
+  test('no leading glyph: an `icon` prop is accepted and drawn nowhere', () => {
+    const tree = render(<WeekRow icon="barbell-outline" label="Sessions" value="2 of 4" first />);
+    expect(texts(tree).some((t) => /icon:|barbell/.test(t))).toBe(false);
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/barbell/);
+  });
+
+  test('a mark is a glyph with its own spoken word: a tick is "on plan", the other "worth a look"; none draws no glyph', () => {
+    const good = render(<WeekRow label="PRs" value="7" mark="good" first />);
+    expect(good.root.findAll((n) => n.props?.accessibilityLabel === 'on plan').length).toBeGreaterThan(0);
+    const attention = render(<WeekRow label="Sessions" value="2 of 4" mark="attention" first />);
+    expect(attention.root.findAll((n) => n.props?.accessibilityLabel === 'worth a look').length).toBeGreaterThan(0);
+    const none = render(<WeekRow label="Food logged" value="5 of 7 days" first />);
+    expect(none.root.findAll((n) => n.props?.accessibilityLabel === 'on plan' || n.props?.accessibilityLabel === 'worth a look')).toHaveLength(0);
+  });
+
+  test('a row with a tooltip carries its own (i) in the end column, one per row', () => {
+    const tree = render(<WeekRow label="Coaching trend" value="Steady" tooltip="The rate this decision was made from." first />);
+    expect(glyphs(tree)).toHaveLength(1);
+  });
+
+  test('a long value wraps: no line clamp on any text in the row, at any text size', () => {
+    const sentence = 'Your weigh-ins are kept in Body metrics, where you can read them when you want to.';
+    for (const props of [{ wrap: true }, {}]) {
+      const tree = render(<WeekRow icon="scale-outline" label="Body weight" value={sentence} first {...props} />);
+      expect(tree.root.findAllByType(Text).filter((n) => n.props.numberOfLines != null)).toHaveLength(0);
+      expect(texts(tree)).toContain(sentence);
+    }
   });
 });
 
-describe('WeekRow wrap (D228 item 2, tier c)', () => {
-  const clamp = (tree) => tree.root.findAll((n) => n.props?.numberOfLines !== undefined || n.props?.children === 'Your weigh-ins are kept here.')
-    .find((n) => n.props?.children === 'Your weigh-ins are kept here.');
-  test('a row marked wrap lets its value run to as many lines as the text size needs; any other row keeps its two-line clamp', () => {
-    const wrapped = render(<WeekRow icon="scale-outline" label="Body weight" value="Your weigh-ins are kept here." wrap first />);
-    expect(clamp(wrapped).props.numberOfLines).toBeUndefined();
-    const plain = render(<WeekRow icon="scale-outline" label="Body weight" value="Your weigh-ins are kept here." first />);
-    expect(clamp(plain).props.numberOfLines).toBe(2);
+describe('WeekRow at the largest text size (F-135: "Coachin..." and "M..." at 200%)', () => {
+  test('at 2.0x the value drops under its label and both are drawn whole', () => {
+    const RN = require('react-native');
+    const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 2 });
+    try {
+      const tree = render(<WeekRow label="Coaching trend" value="+0.28 lbs a week" first />);
+      const stacked = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'column' && styleOf(n).alignItems === 'flex-start');
+      expect(stacked.length).toBeGreaterThan(0);
+      expect(texts(tree)).toContain('Coaching trend');
+      expect(tree.root.findAllByType(Text).filter((n) => n.props.numberOfLines != null)).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -74,34 +117,85 @@ describe('WeekRowsCard', () => {
     const all = texts(tree);
     expect(all.indexOf('Sessions')).toBeLessThan(all.indexOf('PRs'));
   });
+
+  test('when any row has a glyph every row reserves the end column, so the values share one edge', () => {
+    const tree = render(<WeekRowsCard rows={[
+      { key: 'sessions', label: 'Sessions', value: '2 of 4', mark: 'attention', tooltip: null },
+      { key: 'food', label: 'Food logged', value: '5 of 7 days', mark: null, tooltip: null },
+    ]} />);
+    const columns = tree.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24 && styleOf(n).alignItems === 'center');
+    expect(columns).toHaveLength(2);
+    // And with no glyph anywhere there is no empty column at all.
+    const plain = render(<WeekRowsCard rows={[
+      { key: 'a', label: 'Sessions', value: '2 of 4', mark: null, tooltip: null },
+      { key: 'b', label: 'Food logged', value: '5 of 7 days', mark: null, tooltip: null },
+    ]} />);
+    expect(plain.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24)).toHaveLength(0);
+  });
 });
 
-describe('TextRow and LinkRow', () => {
+describe('TextRow, the title and the footer row', () => {
   test('a TextRow speaks its title and reason together', () => {
     const tree = render(<TextRow icon="pause-circle-outline" title="Calories held." sub="Trend is on target." first />);
     expect(tree.root.findByProps({ accessibilityLabel: 'Calories held. Trend is on target.' })).toBeTruthy();
   });
 
-  test('a LinkRow is a button with a 44 dp floor', () => {
-    const onPress = jest.fn();
-    const tree = render(<LinkRow icon="information-circle-outline" label="How this decision was made" onPress={onPress} />);
-    const button = tree.root.findByProps({ accessibilityRole: 'button', accessibilityLabel: 'How this decision was made' });
-    act(() => { button.props.onPress(); });
-    expect(onPress).toHaveBeenCalledTimes(1);
-    const style = Object.assign({}, ...[].concat(button.props.style).filter(Boolean));
-    expect(style.minHeight).toBeGreaterThanOrEqual(44);
+  test('a panel title has at most one (i), beside it', () => {
+    expect(glyphs(render(<CardTitle title="Training next week" tooltip="Volume gloss" />))).toHaveLength(1);
+    expect(glyphs(render(<CardTitle title="Nutrition" />))).toHaveLength(0);
+    const title = render(<CardTitle title="Nutrition" />).root.findByProps({ accessibilityRole: 'header' });
+    expect(title).toBeTruthy();
+  });
+
+  test('"How this decision was made" is a named hairline button at least 48 dp tall, with no haptic', () => {
+    const onWhy = jest.fn();
+    const tree = render(<DecisionFooter onWhy={onWhy}><Text>note</Text></DecisionFooter>);
+    const row = tree.root.findAll((n) => n.props?.accessibilityLabel === 'How this decision was made' && typeof n.props.onPress === 'function' && styleOf(n).minHeight != null)[0];
+    act(() => { row.props.onPress(); });
+    expect(onWhy).toHaveBeenCalledTimes(1);
+    expect(require('../../../lib/haptics').selection).not.toHaveBeenCalled();
+    expect(styleOf(row).minHeight).toBeGreaterThanOrEqual(48);
+    expect(styleOf(row).borderTopWidth).toBeGreaterThan(0); // the hairline, not a box
+    expect(styleOf(row).borderWidth).toBeUndefined();
+  });
+
+  test('the eyebrow is one sentence-case line, with the age note under it only when there is one', () => {
+    const tree = render(<DecisionEyebrow weekLine="Week 1 · Maintenance · Mon 7 Sep – Sun 13 Sep" />);
+    expect(texts(tree)).toEqual(['Week 1 · Maintenance · Mon 7 Sep – Sun 13 Sep']);
+    const old = render(<DecisionEyebrow weekLine="Week 1" ageNote="This decision covers the dates above and has not been updated since." />);
+    expect(texts(old)).toHaveLength(2);
+  });
+
+  test('the panel is the shared grey card with no box edge, and its footer runs full width', () => {
+    const tree = render(<DecisionPanel footer={<Text>foot</Text>}><Text>body</Text></DecisionPanel>);
+    const all = texts(tree);
+    expect(all).toEqual(['body', 'foot']);
+    const boxes = tree.root.findAll((n) => n.type === 'View' && styleOf(n).borderRadius === 12);
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const b of boxes) expect(styleOf(b).borderWidth).toBe(0);
+  });
+
+  test('the rapid-loss alert is ink text on the grey card: its sentences are unchanged, no alarm colour', () => {
+    const tree = render(<RapidLossAlert />);
+    const all = texts(tree);
+    expect(all).toContain('Weight dropping quickly');
+    expect(all.join(' ')).toContain('Your weight is falling more than 1.5% of your body weight per week and your energy is low.');
+    expect(all.join(' ')).toContain('Eating a little more this week protects muscle while you lose.');
+    const tones = tree.root.findAllByType(Text).map((n) => styleOf(n).color).filter(Boolean);
+    const theme = require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
+    for (const c of tones) expect([theme.colors.textPrimary, theme.colors.textMuted]).toContain(c);
   });
 });
 
 describe('source guard', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'CoachOutputCards.js'), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  test('the row parts never read the accent colour', () => {
-    const rowsCode = code.slice(code.indexOf('export function WeekRow('), code.indexOf('export function RapidLossAlert('));
-    expect(rowsCode.length).toBeGreaterThan(0);
-    expect(rowsCode).not.toMatch(/colors\.primary/);
+  test('the row parts never read the accent colour, a literal icon or type size, a touchable opacity or a box edge', () => {
+    expect(code).not.toMatch(/colors\.primary|\.warning|\.success|\.error/);
+    expect(code).not.toMatch(/<Ionicons|TouchableOpacity|fontSize|fontWeight|textTransform|numberOfLines|borderRadius/);
+    expect(code).not.toMatch(/borderWidth: [1-9]/);
   });
-  test('the retired chips, ledger and why block are gone', () => {
-    expect(code).not.toMatch(/export function (StatChip|LedgerCard|WhyBlock)\b/);
+  test('the retired chips, ledger, why block and link row are gone', () => {
+    expect(code).not.toMatch(/export function (StatChip|LedgerCard|WhyBlock|LinkRow)\b/);
   });
 });

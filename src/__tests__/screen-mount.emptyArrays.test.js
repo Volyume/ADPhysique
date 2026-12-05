@@ -125,9 +125,10 @@ describe('Edge: empty arrays in expected-populated state', () => {
         // Progress tab and no longer repeats Progress's empty state (the
         // row's sub-line fails closed under calm mode / ED / screening, pinned
         // in YouScreen.redesign.test.js).
-        const { PROGRESS_ROW_LABEL, PROGRESS_ROW_OPEN } = require('../lib/coachHomeCopy');
-        expect(text).toContain(PROGRESS_ROW_LABEL);
-        expect(text).toContain(PROGRESS_ROW_OPEN);
+        // RE-POINTED (LOC-866, owner brief section 7): the Progress link row is removed (Progress is its own
+        // tab), so Coach says nothing about Progress at all.
+        expect(text).not.toContain('Training, body, photos');
+        expect(text).toContain('No weekly review yet');
         expect(text).not.toContain('No sessions logged yet');
         expect(text).not.toContain('No training trends yet');
         expect(text).not.toContain('Start a workout');

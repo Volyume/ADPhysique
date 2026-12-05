@@ -110,8 +110,11 @@ describe('AY-4: RoutineDetailScreen modal isolation', () => {
 describe('AY-5: EngineLog announces expanded/collapsed state', () => {
   test('the collapsible header carries accessibilityState={{ expanded }}', () => {
     const source = read('components/EngineLog.js');
+    // RE-POINTED (LOC-866, piece 9): the header is a `Press` (the shared tappable, no TouchableOpacity) that
+    // still announces expanded or collapsed state; the contract the finding pinned is unchanged.
     expect(source).toMatch(
-      /<TouchableOpacity accessibilityRole="button" accessibilityState=\{\{ expanded: open \}\} style=\{styles\.header\}/,
+      /<Press\s+label=\{`Coaching log, \$\{count\} recent coaching decisions`\}\s+accessibilityRole="button"\s+accessibilityState=\{\{ expanded: open \}\}/,
     );
+    expect(source).not.toMatch(/TouchableOpacity/);
   });
 });

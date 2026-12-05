@@ -118,8 +118,9 @@ describe('the Coach tab no longer carries a "Volume targets" row', () => {
     // The coaching setup group itself, from its heading to the next group, has
     // no Community row and no cross-tab helper. Step 8's one flag-gated Community
     // row lives in its own group (LOC-847 combine, CEO ruling 1 Dec).
-    const setupAt = YOU.indexOf('<SectionLabel>Your coaching setup</SectionLabel>');
-    const nextAt = YOU.indexOf('<SectionLabel>Safety checks</SectionLabel>', setupAt);
+    // RE-POINTED (LOC-866): section titles are `<SectionLabel variant="title" heading>`.
+    const setupAt = YOU.indexOf('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>');
+    const nextAt = YOU.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>', setupAt);
     expect(setupAt).toBeGreaterThan(-1);
     expect(nextAt).toBeGreaterThan(setupAt);
     const SETUP_GROUP = YOU.slice(setupAt, nextAt);

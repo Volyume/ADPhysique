@@ -27,6 +27,16 @@ export function useHeaderSide(fallback) {
   return fromPage != null ? fromPage : fallback;
 }
 
+/**
+ * Gives a header the page side, for a screen that lays out its own scroller with `usePageSide()` and so draws
+ * its header outside a `Page`: the header and the content under it share one edge (LOC-866).
+ * @param {{ children?: any }} props
+ */
+export function PageHeader({ children }) {
+  const { width } = useWindowDimensions();
+  return <PageSideContext.Provider value={redesignTokens.space.pageSide(width)}>{children}</PageSideContext.Provider>;
+}
+
 /** The page's side padding at the current width. */
 export function usePageSide() {
   const { width } = useWindowDimensions();
@@ -35,9 +45,10 @@ export function usePageSide() {
 
 /**
  * Scrolling page on the page colour with the approved side padding.
- * @param {{ children?: any, header?: any, footer?: any, testID?: string }} props
+ * `scrollRef` reaches the ScrollView for a screen that scrolls to the top on a re-tap of its tab.
+ * @param {{ children?: any, header?: any, footer?: any, testID?: string, scrollRef?: any }} props
  */
-export default function Page({ children, header, footer, testID }) {
+export default function Page({ children, header, footer, testID, scrollRef }) {
   const t = useTheme();
   const side = usePageSide();
   return (
@@ -45,6 +56,7 @@ export default function Page({ children, header, footer, testID }) {
       <View style={[styles.page, { backgroundColor: t.colors.background }]} testID={testID}>
         {header}
         <ScrollView
+          ref={scrollRef}
           style={footer ? styles.scroll : undefined}
           contentContainerStyle={[styles.content, { paddingHorizontal: side }]}
           showsVerticalScrollIndicator={false}

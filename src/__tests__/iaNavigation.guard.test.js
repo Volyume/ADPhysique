@@ -57,7 +57,9 @@ describe('premium tab IA', () => {
     // goes"), so the header carries the title and the gear and nothing else.
     expect(COACH).not.toContain('Weekly coaching based on what you log.');
     expect(COACH).not.toMatch(/<ScreenHeader[^>]*subtitle=/);
-    expect(COACH).toMatch(/<ScreenHeader\s+title="Coach"\s+right=/);
+    // RE-POINTED (LOC-866, F-337): no gear any more, Settings is the "Your profile" row.
+    expect(COACH).toMatch(/<ScreenHeader title="Coach" \/>/);
+    expect(COACH).not.toMatch(/<ScreenHeader[^>]*right=/);
     // Same-meaning re-anchor (C5-P7-08, D96): the Free pitch used to describe
     // the coach in the present tense ("Your coach reads your logs..."), on the
     // tab that then tells a Free user coaching is Pro. It now says what the
@@ -68,7 +70,8 @@ describe('premium tab IA', () => {
     // sentence are replaced by the one This week card, which reads "This week's
     // decision · See why" once the decision exists.
     expect(COACH).not.toContain('What your coach changed this week, what stayed the same, and why.');
-    expect(COACH).toContain("This week's decision \\u00B7 See why");
+    // RE-POINTED (LOC-866, F-069): the row's label is "This week's decision" and its line says whether the plan changed.
+    expect(COACH).toContain("const THIS_WEEK_DECISION_TITLE = \"This week's decision\";");
     // 'On Pro this tab carries your weekly check-in' pinned the Free-vs-Pro
     // pitch copy on this card. D137 (fully free product) retired that whole
     // branch -- YouScreen.js:474-476 says so directly ("the Free pitch

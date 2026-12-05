@@ -13,8 +13,14 @@
  *    acknowledgement and trend read, the working/off ledger, the why block,
  *    the focus cue, the pre-commitment line, the story's
  *    happened/means/staying lists) are not rendered here again;
- *  - rows that take you somewhere are the shared SettingRow; the method
+ *  - rows that take you somewhere are the shared row; the method
  *    link lives once, on the decision.
+ *
+ * RE-PINNED (LOC-866, F-135): the screen was rebuilt to the approved Decision frame. The scroller is
+ * the shared Page (so the render block ends at `</Page>`), section titles are `SectionLabel
+ * variant="title"`, the decision's title is a Type role (no h2 style is left on the screen), and
+ * "Plan ahead" is hairline NavRows with no amber tile, the history row renamed "Past decisions".
+ * Every order and one-voice rule below is unchanged in meaning.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +30,7 @@ const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').r
 
 function renderBlock() {
   const start = CODE.lastIndexOf('<BackHeader title="Coaching decision" onBack={handleClose} />');
-  const end = CODE.indexOf('</ScrollView>', start);
+  const end = CODE.indexOf('</Page>', start);
   return CODE.slice(start, end);
 }
 
@@ -40,10 +46,10 @@ describe('the order of the screen', () => {
       at('{heroCardEl ?? ('),
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md;
       // lead review: the heading names safety blocks when they show).
-      at('<SectionLabel heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'),
-      at('<SectionLabel heading>Your week</SectionLabel>'),
-      at('<SectionLabel heading>Next</SectionLabel>'),
-      at('<SectionLabel heading>Plan ahead</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Your week</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Next</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Plan ahead</SectionLabel>'),
       at('title="Done"'),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -52,8 +58,8 @@ describe('the order of the screen', () => {
   test('the safety blocks stay directly under the decision, never collapsed', () => {
     const r = renderBlock();
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(r.indexOf('<RapidLossAlert />')).toBeLessThan(r.indexOf('<SectionLabel heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'));
-    expect(r.indexOf('zones.dietBreakInSafety ? dietBreakCardEl : null')).toBeLessThan(r.indexOf('<SectionLabel heading>Your week</SectionLabel>'));
+    expect(r.indexOf('<RapidLossAlert />')).toBeLessThan(r.indexOf('<SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'));
+    expect(r.indexOf('zones.dietBreakInSafety ? dietBreakCardEl : null')).toBeLessThan(r.indexOf('<SectionLabel variant="title" heading>Your week</SectionLabel>'));
   });
 
   test('the held section heading says what is actually in it', () => {
@@ -67,11 +73,11 @@ describe('the order of the screen', () => {
 });
 
 describe('one loud line', () => {
-  test('the decision title is the only h2 on the screen', () => {
-    const styles = CODE.slice(CODE.indexOf('const styles = StyleSheet.create({'));
-    const h2 = styles.match(/\.\.\.(t\.)?type\.h2\b/g) || [];
-    expect(h2).toHaveLength(2); // the frozen decisionTitle and its live twin
-    expect(styles).toMatch(/decisionTitle: \{ \.\.\.type\.h2, color: colors\.textPrimary \}/);
+  test('no heading style of the screen\'s own is left: titles are Type roles, the decision title is a section title', () => {
+    // RE-PINNED (LOC-866, F-135): there is no h2 (or h3) style on the screen any more; the decision
+    // title is Type role "section" (18 semibold) in the panel, and every other title is the same role.
+    expect(CODE).not.toMatch(/type\.h[123]\b|\.\.\.t\.type/);
+    expect(CODE).toMatch(/<Type role="section" accessibilityRole="header">\s*\{heldDecisions && heldDecisions\.length > 0/);
   });
 });
 
@@ -96,12 +102,15 @@ describe('each fact once', () => {
 });
 
 describe('rows that take you somewhere are the shared row', () => {
-  test('Plan ahead is SettingRows inside one card', () => {
+  test('Plan ahead is hairline NavRows on the page, no amber tile', () => {
     const r = renderBlock();
-    const plan = r.slice(r.indexOf('<SectionLabel heading>Plan ahead</SectionLabel>'), r.indexOf('title="Done"'));
-    expect((plan.match(/<SettingRow\b/g) || []).length).toBe(3);
+    const plan = r.slice(r.indexOf('<SectionLabel variant="title" heading>Plan ahead</SectionLabel>'), r.indexOf('title="Done"'));
+    expect((plan.match(/<NavRow\b/g) || []).length).toBe(3);
     expect(plan).toMatch(/label="Plan next week's meals"/);
-    expect(plan).toMatch(/label="Coaching history"/);
-    expect(plan).toMatch(/\{greatWeek \? \(\s*<SettingRow/);
+    expect(plan).toMatch(/label="Past decisions"/);
+    expect(plan).not.toMatch(/Coaching history/);
+    expect(plan).toMatch(/\{greatWeek \? \(\s*<NavRow/);
+    expect(plan).not.toMatch(/SettingRow|icon=/);
+    expect(CODE).not.toMatch(/SettingRow/);
   });
 });

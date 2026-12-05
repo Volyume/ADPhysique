@@ -1,10 +1,16 @@
 /**
  * coachHomeCopy (LOC-742 Step 8): the redesigned Coach home's words and small
  * decisions. Pins the Progress row's fail-closed line (S15), the limitations
- * line (S7), the week range, and that the status block states no verdict.
+ * line (S7), the week range, and the status block.
+ *
+ * RE-PINNED (LOC-866, LOC-855 piece 9, F-069 and owner brief section 7): the status block used to state
+ * no verdict. The approved Coach picture reads "Current training status / Training on track / Latest weekly
+ * review", so the block now reads a verdict from the saved decision, and still states none whenever the
+ * state is not known to be clear (calm mode, open ED flag, positive screening score, failed read).
  */
 const {
   progressRowDetail, limitationsLine, reviewWeekRange, buildCoachHomeCopy,
+  trainingVerdict, decisionVerdictLine, checkinDueLine,
   PROGRESS_ROW_OPEN, PROGRESS_ROW_QUIET, PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL,
 } = require('../coachHomeCopy');
 
@@ -45,12 +51,58 @@ describe('reviewWeekRange and the status block', () => {
     expect(reviewWeekRange(0)).toBeNull();
     expect(reviewWeekRange('x')).toBeNull();
   });
-  test('the status block names the review, never a verdict on the person\'s training', () => {
-    const copy = buildCoachHomeCopy({ weekStart: new Date(2026, 10, 16).getTime() });
-    expect(copy.action).toBe(REVIEW_BUTTON_LABEL);
+  const WEEK = new Date(2026, 10, 16).getTime();
+  test('F-069: a clear state reads the approved status: one overline, the verdict, the review it came from', () => {
+    const copy = buildCoachHomeCopy({ weekStart: WEEK }, { suppressed: false });
+    expect(copy.eyebrow).toBe('Current training status');
+    expect(copy.title).toBe('Training on track');
+    expect(copy.sub).toBe('Latest weekly review · 16 Nov – 22 Nov');
     expect(copy.action).toBe('View coaching review');
-    expect(JSON.stringify(copy)).not.toMatch(/on track|off track|behind|ahead/i);
-    expect(buildCoachHomeCopy(null).sub).toBeNull();
+  });
+  test('F-069: the heading is printed once, never "Coaching review" then "Latest weekly review"', () => {
+    for (const opts of [{ suppressed: false }, { suppressed: true }, undefined]) {
+      const copy = buildCoachHomeCopy({ weekStart: WEEK }, opts);
+      expect(`${copy.eyebrow}|${copy.title}`).not.toMatch(/Coaching review/);
+      expect(copy.eyebrow).not.toBe(copy.title);
+    }
+  });
+  test('a decision that asks for a recovery week or lighter training says so, not "on track"', () => {
+    expect(buildCoachHomeCopy({ weekStart: WEEK, deloadSuggested: true }, { suppressed: false }).title).toBe('Recovery week suggested');
+    expect(buildCoachHomeCopy({ weekStart: WEEK, adjustments: { training: { signal: 'reduce' } } }, { suppressed: false }).title).toBe('Lighter training suggested');
+  });
+  test('fails closed: suppressed, unknown (the default) and an ED lockout state no verdict about training', () => {
+    const neutral = [
+      buildCoachHomeCopy({ weekStart: WEEK }),
+      buildCoachHomeCopy({ weekStart: WEEK }, { suppressed: true }),
+      buildCoachHomeCopy({ weekStart: WEEK, heldDecisions: [{ type: 'ed_pattern_lockout' }] }, { suppressed: false }),
+    ];
+    for (const copy of neutral) {
+      expect(copy.title).toBe('Latest weekly review');
+      expect(copy.eyebrow).toBe('Coaching');
+      expect(JSON.stringify(copy)).not.toMatch(/on track|off track|behind|ahead|lighter|recovery week/i);
+    }
+    expect(trainingVerdict(null)).toBeNull();
+  });
+  test('no review yet: a plain line, no date, the button still opens the current week', () => {
+    const copy = buildCoachHomeCopy(null, { suppressed: false });
+    expect(copy.title).toBe('No weekly review yet');
+    expect(copy.action).toBe(REVIEW_BUTTON_LABEL);
+  });
+  test('F-069: the decision row says whether the plan changed, and nothing when suppressed', () => {
+    expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: null } }, { suppressed: false })).toBe('No changes this week');
+    expect(decisionVerdictLine({ volumeSignal: 1, adjustments: { calories: null } }, { suppressed: false })).toBe('Training adjusted');
+    expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: { change: -150 } } }, { suppressed: false })).toBe('Calories adjusted');
+    expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: { change: 0 } } }, { suppressed: false })).toBe('No changes this week');
+    expect(decisionVerdictLine({ volumeSignal: -1, adjustments: { calories: { change: 100 } } }, { suppressed: false })).toBe('Calories and training adjusted');
+    expect(decisionVerdictLine({ volumeSignal: 1, adjustments: { calories: { change: 100 } } })).toBeNull();
+    expect(decisionVerdictLine(null, { suppressed: false })).toBeNull();
+  });
+  test('F-069: the check-in row names its real due day', () => {
+    const now = new Date(2026, 11, 1, 9).getTime();
+    expect(checkinDueLine(new Date(2026, 11, 6), now)).toBe('Due in 5 days');
+    expect(checkinDueLine(new Date(2026, 11, 2), now)).toBe('Due tomorrow');
+    expect(checkinDueLine(new Date(2026, 11, 1), now)).toBe('Due today');
+    expect(checkinDueLine(null, now)).toBeNull();
   });
   test('the profile line is neutral (S8)', () => {
     expect(PROFILE_ROW_SUB).toBe('Account, settings and privacy');

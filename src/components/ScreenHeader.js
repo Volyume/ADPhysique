@@ -122,6 +122,9 @@ export function SheetHeader({ title, onClose, closePosition = 'right', rightAcce
 }
 
 export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory }) {
+  // A tab header inside a Page pads its sides by the page token, so the title and the content under it
+  // share one edge (LOC-866); outside a Page it has no side padding, as it always drew.
+  const pageSide = useHeaderSide(0);
   // CP-10 stage 1: live theme instead of the static colors/type imports, so
   // this shared tab-screen header re-renders correctly on a theme change.
   const t = useTheme();
@@ -137,7 +140,7 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
     const date_ = designRole('link', t.colors.textMuted);
     const sub_ = designRole('sub', t.colors.textMuted);
     return (
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, { paddingHorizontal: pageSide }]}>
         <View style={styles.designRow}>
           <Text
             accessibilityRole="header"

@@ -1101,7 +1101,8 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     // RE-POINTED (D231, batch 4): the "Weekly coaching decision" card and its body
     // sentence are replaced by the one This week card, which reads "This week's
     // decision · See why" once the decision exists.
-    expect(coach).toContain("This week's decision \\u00B7 See why");
+    // RE-POINTED (LOC-866, F-069): the label is "This week's decision" and its line says whether the plan changed.
+    expect(coach).toContain("const THIS_WEEK_DECISION_TITLE = \"This week's decision\";");
   });
 
   test('the free column carries the tier word, never a hardcoded currency (C5-P8-01)', () => {
@@ -1151,11 +1152,11 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
 
   test('the safety screener is reachable on every tier (W-8 / C5-P7-07)', () => {
     const coach = read('screens/YouScreen.js');
-    const section = coach.slice(coach.indexOf('<SectionLabel>Safety checks</SectionLabel>') - 600);
+    const section = coach.slice(coach.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>') - 600);
     // YouScreen is the ONLY route to the wellbeing screener in the app, and
     // it sat inside the isPro branch. Guardrails never consult tier.
     expect(section).toContain("navigation.navigate('WellbeingCheck')");
-    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel>Safety checks<\/SectionLabel>/);
+    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel[^>]*>Safety checks<\/SectionLabel>/);
     // Both destinations are registered ungated, so the rows cannot dead-end.
     const nav = read('navigation/RootNavigator.js');
     expect(nav).toMatch(/name="WellbeingCheck" component=\{WellbeingCheckScreen\}/);

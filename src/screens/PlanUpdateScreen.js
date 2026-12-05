@@ -14,7 +14,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
 import { NavRow } from '../components/NavRow';
-import { usePageSide } from '../components/Page';
+import { usePageSide, PageHeader } from '../components/Page';
 import { weakPointDisplayLabel } from '../lib/weakPointLabels';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -591,7 +591,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Adjust training" />
+      <PageHeader><BackHeader title="Adjust training" /></PageHeader>
 
       <ScrollView
         ref={scrollRef}

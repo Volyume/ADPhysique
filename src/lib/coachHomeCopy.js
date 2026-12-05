@@ -13,10 +13,12 @@
  *    cannot say "body" or "photos" in any of those states, so it fails closed:
  *    the quiet line is drawn unless the state is known and clear.
  *  - The Injuries and limitations line (S7) exists only when one is recorded.
+ *  - The status block is the approved "Current training status" (LOC-866, owner brief section 7): a verdict read from
+ *    the saved decision, neutral under calm mode, an open ED flag, a positive screening score and a failed read.
  *  - The profile line (S8) is neutral: "Account, settings and privacy".
  */
 import { format } from 'date-fns/format';
-import { DASH } from './displayFormat';
+import { DASH, joinSep } from './displayFormat';
 
 export const PROGRESS_ROW_LABEL = 'Progress';
 /**
@@ -43,8 +45,20 @@ export const PROGRESS_ROW_QUIET = 'Training and recovery';
 export const PROFILE_ROW_LABEL = 'Your profile';
 export const PROFILE_ROW_SUB = 'Account, settings and privacy';
 export const REVIEW_BUTTON_LABEL = 'View coaching review';
-export const STATUS_EYEBROW = 'Coaching review';
+/**
+ * The approved status block (Approved-Coach.png, `Home.js`): the overline names what the block is, the
+ * subject is the verdict, the sub line names the review it came from. One heading, never "Coaching review"
+ * followed by "Latest weekly review" (owner brief section 7, F-069).
+ */
+export const STATUS_EYEBROW = 'Current training status';
+export const STATUS_ON_TRACK = 'Training on track';
+export const STATUS_RECOVERY_WEEK = 'Recovery week suggested';
+export const STATUS_LIGHTER = 'Lighter training suggested';
+/** Calm mode, an open ED flag, a positive screening score and a failed or unsettled read draw no verdict. */
+export const STATUS_EYEBROW_NEUTRAL = 'Coaching';
 export const STATUS_TITLE = 'Latest weekly review';
+export const STATUS_NONE_TITLE = 'No weekly review yet';
+export const STATUS_NONE_SUB = 'Your first one follows your first check-in.';
 /** The review's row to the decision: the Coach home card's own title for this week, a neutral one for a completed earlier week. */
 export const REVIEW_DECISION_THIS_WEEK = "This week's decision \u00B7 See why";
 export const REVIEW_DECISION_EARLIER = 'Coaching decision \u00B7 See why';
@@ -83,18 +97,85 @@ export function reviewWeekRange(weekStartMs) {
 }
 
 /**
- * The status block under the header: a plain line about the latest weekly
- * review and the button that opens it. It states no verdict about the person's
- * training (no "on track"): the review itself says what it found.
- * @param {{ weekStart?: number }|null} decision this week's or the latest earlier decision
+ * What the saved decision says about training, in words: a recovery week, a lighter week, or on track.
+ * Read from the decision's own saved fields (`deloadSuggested`, `adjustments.training.signal`), never
+ * recomputed. Null when there is nothing to read or when the verdict must stay neutral.
+ * @param {object|null} decision
+ * @returns {'recovery_week'|'lighter'|'on_track'|null}
  */
-export function buildCoachHomeCopy(decision) {
+export function trainingVerdict(decision) {
+  if (!decision || typeof decision !== 'object') return null;
+  const held = Array.isArray(decision.heldDecisions) ? decision.heldDecisions : [];
+  if (held.some((h) => h?.type === 'ed_pattern_lockout')) return null;
+  if (decision.deloadSuggested) return 'recovery_week';
+  if (decision.adjustments?.training?.signal === 'reduce') return 'lighter';
+  return 'on_track';
+}
+
+const VERDICT_TITLE = {
+  recovery_week: STATUS_RECOVERY_WEEK,
+  lighter: STATUS_LIGHTER,
+  on_track: STATUS_ON_TRACK,
+};
+
+/**
+ * The status block under the header: the approved "Current training status" with its verdict and the
+ * week of the review it comes from, and the button that opens that review. `suppressed` is the same
+ * verdict the check-in line uses (calm mode, an open ED flag, a positive screening score, a failed or
+ * unsettled read): then the block states no judgement about training and says only which review is
+ * the latest, as it did before.
+ * @param {{ weekStart?: number }|null} decision this week's or the latest earlier decision
+ * @param {{ suppressed?: boolean }} [opts] defaults to suppressed so nothing is judged until the state is known
+ */
+export function buildCoachHomeCopy(decision, { suppressed = true } = {}) {
+  const range = reviewWeekRange(decision?.weekStart);
+  if (!decision) {
+    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
+  }
+  const verdict = suppressed ? null : trainingVerdict(decision);
+  if (!verdict) {
+    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_TITLE, sub: range, action: REVIEW_BUTTON_LABEL };
+  }
   return {
     eyebrow: STATUS_EYEBROW,
-    title: STATUS_TITLE,
-    sub: reviewWeekRange(decision?.weekStart),
+    title: VERDICT_TITLE[verdict],
+    sub: range ? joinSep(STATUS_TITLE, range) : STATUS_TITLE,
     action: REVIEW_BUTTON_LABEL,
   };
+}
+
+/**
+ * The line under "This week's decision": whether the plan changed (F-069). Read from the saved decision;
+ * empty when suppressed, because a calorie change is weight-adjacent and the state is not known to be clear.
+ * @param {object|null} decision
+ * @param {{ suppressed?: boolean }} [opts]
+ * @returns {string|null}
+ */
+export function decisionVerdictLine(decision, { suppressed = true } = {}) {
+  if (!decision || suppressed) return null;
+  const calories = Number(decision.adjustments?.calories?.change) !== 0 && decision.adjustments?.calories != null;
+  const training = Number(decision.volumeSignal) > 0 || Number(decision.volumeSignal) < 0 || !!decision.deloadSuggested;
+  if (calories && training) return 'Calories and training adjusted';
+  if (calories) return 'Calories adjusted';
+  if (training) return 'Training adjusted';
+  return 'No changes this week';
+}
+
+/**
+ * The check-in row's status once a person is past their first check-in and this week's is not open yet:
+ * the real due day ("Due in 5 days", "Due tomorrow", "Due today"). Day count only, so it reads the same
+ * under calm mode and an open flag. Null when the due date is unknown.
+ * @param {Date|null} dueDate the next check-in day
+ * @param {number} [now] epoch ms, injectable for tests
+ */
+export function checkinDueLine(dueDate, now = Date.now()) {
+  if (!(dueDate instanceof Date) || Number.isNaN(dueDate.getTime())) return null;
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const days = Math.round((dueDate.getTime() - midnight.getTime()) / DAY_MS);
+  if (days <= 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  return `Due in ${days} days`;
 }
 
 /** @param {boolean} isCurrentWeek */

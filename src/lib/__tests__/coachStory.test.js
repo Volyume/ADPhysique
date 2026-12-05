@@ -322,6 +322,7 @@ describe('THE USER ACTUALLY SEES IT', () => {
     // the duplicate."). A
     // stepping change is one row: the change as its title, its own why as
     // the line under it.
-    expect(SCREEN).toMatch(/icon="trending-up-outline" title=\{c\.text\} sub=\{c\.why\}/);
+    // RE-ANCHORED (LOC-866, F-135): the row's glyph is the kit's own `trendUp` (Icon, row role).
+    expect(SCREEN).toMatch(/icon="trendUp" title=\{c\.text\} sub=\{c\.why\}/);
   });
 });

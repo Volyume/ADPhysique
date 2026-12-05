@@ -26,7 +26,13 @@ function styleBlock(src, key) {
 }
 
 describe('every tab root leaves the same gap under ScreenHeader', () => {
-  test.each(['HomeScreen.js', 'YouScreen.js'])(
+  // RE-POINTED (LOC-866, piece 9): YouScreen now lays out through `Page` (the page-side token, the one gap
+  // under the header), so it has no `content:` style of its own to pin; the pin is that it uses Page.
+  test('YouScreen.js uses Page under its ScreenHeader, which owns the gap and the side padding', () => {
+    expect(read('YouScreen.js')).toMatch(/<Page scrollRef=\{scrollRef\} header=\{<ScreenHeader title="Coach" \/>\}/);
+  });
+
+  test.each(['HomeScreen.js'])(
     '%s spaces its content with spacing.lg',
     (f) => {
       expect(read(f)).toMatch(/^ {2}content: \{ padding: spacing\.lg, gap: spacing\.lg,/m);

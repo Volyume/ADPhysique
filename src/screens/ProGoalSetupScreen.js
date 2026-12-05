@@ -26,7 +26,7 @@ import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { NavRow } from '../components/NavRow';
-import { usePageSide } from '../components/Page';
+import { usePageSide, PageHeader } from '../components/Page';
 import { useToast } from '../components/Toast';
 import {
   TRAINING_PHASES,
@@ -461,7 +461,7 @@ export default function ProGoalSetupScreen({ navigation }) {
   if (!coachingSetUp) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Update goal and phase" />
+        <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
         <View style={{ paddingHorizontal: side }}>
           <CoachingSetupCard surface="goal_setup" onPress={() => navigation.navigate('CoachingSetup')} />
         </View>
@@ -471,7 +471,7 @@ export default function ProGoalSetupScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Update goal and phase" />
+      <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): standardise on the app's
           KeyboardAvoidingView pattern for consistency, no fixed footer was

@@ -24,7 +24,7 @@ import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import ReadinessCards from '../components/ReadinessCards';
 import { NavRow, NavGroup } from '../components/NavRow';
-import { usePageSide } from '../components/Page';
+import { usePageSide, PageHeader } from '../components/Page';
 import useAppStore from '../store/useAppStore';
 
 export default function RecoveryScreen({ navigation }) {
@@ -35,7 +35,7 @@ export default function RecoveryScreen({ navigation }) {
   const side = usePageSide();
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
-      <BackHeader title="Recovery" />
+      <PageHeader><BackHeader title="Recovery" /></PageHeader>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         <ReadinessCards
           userId={user?.id}

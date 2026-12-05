@@ -153,7 +153,7 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     expect(text).not.toContain('Consider making next week a lighter recovery week');
     // The rest of the review still renders (non-deload alternative state,
     // not a screen-wide suppression).
-    expect(text).toContain('Sessions this week');
+    expect(text).toContain('This week'); // RE-PINNED (LOC-866, F-136): the stats panel's heading
   });
 
   test('in a finished block awaiting its decision, the suggestion is suppressed', async () => {

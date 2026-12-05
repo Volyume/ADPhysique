@@ -8,7 +8,7 @@ import SectionLabel from '../components/SectionLabel';
 import BackHeader from '../components/BackHeader';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
-import { usePageSide } from '../components/Page';
+import { usePageSide, PageHeader } from '../components/Page';
 import { labelFor, gramsText, gramsChangeWords } from '../lib/goalChangeLabels';
 import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
 import { phaseDisplayName } from '../lib/coachGoalLabel';
@@ -234,7 +234,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           BlockReflectionScreen) via BackHeader, not a ModalHeader X-close.
           F-433: the header is the one title, "What changed"; the panel under it does not
           print a second "Goals updated" heading. */}
-      <BackHeader title="What changed" onBack={handleDone} />
+      <PageHeader><BackHeader title="What changed" onBack={handleDone} /></PageHeader>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
         {/* F-433: the borderless grey panel with ink text. No green card and no success tint:

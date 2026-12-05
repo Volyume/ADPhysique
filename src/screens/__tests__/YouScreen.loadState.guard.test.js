@@ -3,6 +3,12 @@ const path = require('path');
 
 const { liveShellSource } = require('../../__tests__/redesignSource');
 
+// RE-POINTED (LOC-866, LOC-855 piece 9): Coach is rebuilt to the approved frame from the shared parts. The
+// load-failure retry is the shared AttentionLine ("Try again", it was a tap-to-retry card), the one panel row
+// replaced the "This week" section label, section titles are `<SectionLabel variant="title" heading>`,
+// the screen has no `t.redesign` gate (the flag is permanently on) and no Progress section, and the
+// Settings gear was retired with the redesign (Settings is the "Your profile" row, pinned in the mounted
+// suites). Every rule about what is read, never presented as a decision, and kept reachable is unchanged.
 // REWRITTEN under D232 (LOC-742 Step 3, decisions register
 // docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the redesign's
 // Coach tab carries a Community row while the one redesign flag is on. `source`
@@ -29,7 +35,7 @@ describe('YouScreen coach hub load state', () => {
     expect(source).toMatch(/const \[loadError, setLoadError\] = useState\(false\);/);
     expect(source).toMatch(/Promise\.allSettled\(/);
     expect(source).toMatch(/Could not refresh Coach/);
-    expect(source).toMatch(/Tap to try again/);
+    expect(source).toMatch(/actionLabel="Try again"/);
     expect(source).toMatch(/setReloadKey\(\(n\) => n \+ 1\)/);
     // A partial failure never clears what was already read (RE-POINTED: the
     // decision state replaces the old latest-review / history flags).
@@ -50,7 +56,7 @@ describe('YouScreen coach hub load state', () => {
     expect(DECISION).toMatch(/Number\(checkin\?\.weekStart\) === Number\(output\.weekStart\)/);
     expect(DECISION).toMatch(/checkin\?\.energyScore != null/);
     expect(DECISION).toMatch(/if \(isCompletedCoachDecision\(row, checkin\)\) out\.push\(row\);/);
-    expect(source).toContain("This week's decision \\u00B7 See why");
+    expect(source).toContain("const THIS_WEEK_DECISION_TITLE = \"This week's decision\";");
     expect(CODE).not.toContain('Latest coaching decision');
     expect(CODE).not.toContain('Weekly coaching decision');
   });
@@ -60,9 +66,8 @@ describe('YouScreen coach hub load state', () => {
     // RE-POINTED (D231): no subtitle; "Setup" is "Your coaching setup".
     expect(source).not.toContain('subtitle=');
     expect(source).not.toContain('Weekly coaching based on what you log.');
-    expect(source).toMatch(/<SectionLabel>This week<\/SectionLabel>/);
-    expect(source).toMatch(/<SectionLabel>Your coaching setup<\/SectionLabel>/);
-    expect(source).toMatch(/<SectionLabel>Safety checks<\/SectionLabel>/);
+    expect(source).toMatch(/<SectionLabel variant="title" heading>Your coaching setup<\/SectionLabel>/);
+    expect(source).toMatch(/<SectionLabel variant="title" heading>Safety checks<\/SectionLabel>/);
     expect(source).not.toMatch(/<SectionLabel>Setup<\/SectionLabel>/);
     expect(source).not.toMatch(/<SectionLabel>Coach actions<\/SectionLabel>/);
     expect(source).not.toMatch(/<SectionLabel>Safety<\/SectionLabel>/);
@@ -82,11 +87,10 @@ describe('YouScreen coach hub load state', () => {
     const rowAt = source.indexOf('label="Community"');
     expect(rowAt).toBeGreaterThan(-1);
     expect(source.indexOf('label="Community"', rowAt + 1)).toBe(-1);
-    const groupAt = source.lastIndexOf('<SectionLabel>Community and profile</SectionLabel>', rowAt);
+    const groupAt = source.lastIndexOf('<SectionLabel variant="title" heading>Community and profile</SectionLabel>', rowAt);
     expect(groupAt).toBeGreaterThan(-1);
-    // The group is drawn only on the redesigned path, and comes after Safety checks.
-    expect(source.lastIndexOf('{t.redesign ? (', groupAt)).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
-    expect(rowAt).toBeGreaterThan(source.indexOf('<SectionLabel>Safety checks</SectionLabel>'));
+    // The group comes after Safety checks.
+    expect(groupAt).toBeGreaterThan(source.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'));
   });
 
   // RE-POINTED (LOC-847 combine of Steps 3 and 8, CEO ruling 1 Dec): Step 3's
@@ -96,20 +100,20 @@ describe('YouScreen coach hub load state', () => {
   test('D232: the one Community row on Coach exists only behind the redesign flag', () => {
     expect(FULL_SOURCE.split('label="Community"')).toHaveLength(2);
     const rowAt = FULL_SOURCE.indexOf('label="Community"');
-    expect(FULL_SOURCE.lastIndexOf('{t.redesign ? (', rowAt)).toBeGreaterThan(-1);
-    const gateAt = FULL_SOURCE.lastIndexOf('{t.redesign ? (', rowAt);
-    // The gate has not closed before the row: no `) : null}` sits between them.
-    expect(FULL_SOURCE.slice(gateAt, rowAt)).not.toContain(') : null}');
+    // The flag is permanently on: the screen carries no `t.redesign` gate at all.
+    expect(FULL_SOURCE).not.toMatch(/t\.redesign/);
     expect(FULL_SOURCE.slice(rowAt, rowAt + 200)).toContain('navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)');
   });
 
-  test('the sections run in the spec\'s order: This week, Your progress and Looking back, Your coaching setup, Safety checks', () => {
+  test('the sections run in the approved order: status, the panel row, Your week, Your coaching setup, Safety checks, Community and profile', () => {
     const at = (needle) => source.indexOf(needle);
     const order = [
-      at('<SectionLabel>This week</SectionLabel>'),
-      at('<CoachProgress'),
-      at('<SectionLabel>Your coaching setup</SectionLabel>'),
-      at('<SectionLabel>Safety checks</SectionLabel>'),
+      at('testID="coach-status"'),
+      at('<Card padding="md" style={styles.panel}>'),
+      at('label="Your week"'),
+      at('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Community and profile</SectionLabel>'),
     ];
     for (const i of order) expect(i).toBeGreaterThan(-1);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -120,41 +124,37 @@ describe('YouScreen coach hub load state', () => {
 // tab's root (YouScreen) must lead with coach content, not account chrome.
 // Settings moves to a header gear (a secondary entry point, never removed).
 describe('Audit item 3: Coach-tab root leads with coach content, not settings', () => {
-  test('Settings moves to a header gear, not a first-class row', () => {
-    // The old flat "App settings" section/NavRow is gone...
+  test('Settings is one door, the "Your profile" row; no header gear and no App settings section', () => {
     expect(source).not.toMatch(/<SectionLabel>App settings<\/SectionLabel>/);
-    expect(source).not.toMatch(/label="Settings"\s*\n\s*sub="Account, units, notifications, data, billing and privacy\."/);
-    // ...replaced by a header-right gear that still reaches the same route.
-    expect(source).toMatch(/accessibilityLabel="Settings"/);
-    expect(source).toMatch(/name="settings-outline"/);
-    expect(source).toMatch(/onPress={\(\) => navigation\.navigate\('Settings'\)}/);
+    expect(source).not.toMatch(/accessibilityLabel="Settings"/);
+    expect(source).not.toMatch(/settings-outline/);
+    expect(source).toMatch(/label=\{PROFILE_ROW_LABEL\}/);
+    expect(source).toMatch(/onPress=\{\(\) => navigation\.navigate\('Settings'\)\}/);
   });
 
-  // RE-POINTED (D231, batch 4): the founder's 2026-07-09 order put the athlete
-  // profile card first; the owner's 2026-10-22 rework retires the Athlete profile
-  // and its card ("Retire it, move its parts"), so the first content under the
-  // header is the This week card.
-  test('there is no profile card; the This week card is the first content under the header', () => {
+  // RE-POINTED (D231, batch 4): the owner's 2026-10-22 rework retires the Athlete profile and its card; the
+  // first content under the header is the setup card or load notice, then the status block and the panel row.
+  test('there is no profile card; the status block and the panel row are the first content under the header', () => {
     expect(source).not.toContain('styles.profileCard');
     expect(source).not.toContain("navigate('AthleteProfile')");
     expect(source).not.toContain('ProfileAvatarMark');
     const header = source.indexOf('<ScreenHeader');
-    const thisWeek = source.indexOf('<SectionLabel>This week</SectionLabel>');
+    const status = source.indexOf('testID="coach-status"');
     const setupCard = source.indexOf('<CoachingSetupCard');
     const loadError = source.indexOf('Could not refresh Coach');
     expect(header).toBeGreaterThan(-1);
     expect(setupCard).toBeGreaterThan(header);
     expect(loadError).toBeGreaterThan(setupCard);
-    expect(thisWeek).toBeGreaterThan(loadError);
+    expect(status).toBeGreaterThan(loadError);
   });
 
-  test('the This week card renders before the coaching setup and the safety checks, which render before nothing settings-shaped', () => {
-    const thisWeekIdx = source.indexOf('styles.statusCard');
-    const setupIdx = source.indexOf('<SectionLabel>Your coaching setup</SectionLabel>');
+  test('the panel row renders before the coaching setup and the safety checks, which render before nothing settings-shaped', () => {
+    const panelIdx = source.indexOf('<Card padding="md" style={styles.panel}>');
+    const setupIdx = source.indexOf('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>');
     const appSettingsIdx = source.indexOf('App settings');
-    expect(thisWeekIdx).toBeGreaterThan(-1);
+    expect(panelIdx).toBeGreaterThan(-1);
     expect(setupIdx).toBeGreaterThan(-1);
-    expect(thisWeekIdx).toBeLessThan(setupIdx);
+    expect(panelIdx).toBeLessThan(setupIdx);
     expect(appSettingsIdx).toBe(-1);
   });
 });

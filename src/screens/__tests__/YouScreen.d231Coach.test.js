@@ -1,4 +1,15 @@
 /**
+ * RE-PINNED (LOC-866, LOC-855 piece 9, owner brief section 7): Coach is rebuilt to the approved frame
+ * (Approved-Coach.png). What changed in the pins: the Progress link row is gone (Progress is its own tab);
+ * the status block reads "Current training status" with a verdict from the saved decision; the check-in row
+ * is a grey-panel row whose line is its real status or due day ("Due in 5 days", an established person
+ * never reads a long sentence); "This week's decision" is the row's label and its line says whether the plan
+ * changed; "Past decisions" opens the coaching history list (the one list, one name, F-139) instead of one
+ * past decision (a week's decision stays one tap away from that list, pinned in CoachHeldHistory tests); the
+ * old code had a `{t.redesign ? ...}` gate and a CoachProgress hand-off, which no longer exist because the
+ * redesign flag is permanently on. Safety variants, the failed-read retry and the check-in first-time
+ * states keep their pins unchanged.
+ *
  * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
  * DECISIONS-2026-07-09.md) and RE-PINNED for LOC-852 (the redesign ships ON in
  * 4.0.0, src/lib/redesign.js): the mounted tests now run the live Coach with
@@ -430,7 +441,7 @@ async function arrange({
 
 // Flag on, the one check-in row: "Weekly check-in. <state>" until this week's
 // decision exists, then the row is labelled with the decision title alone.
-const THIS_WEEK_CARD = /^Weekly check-in\. |^This week's decision \u00B7 See why$/;
+const THIS_WEEK_CARD = /^Weekly check-in|^Open this week's coaching decision$/;
 const cardText = (tree) => byLabel(tree, THIS_WEEK_CARD)[0]?.props.accessibilityLabel;
 
 // ─── 1. The order, and what left ──────────────────────────────────────────
@@ -447,8 +458,8 @@ describe('Coach: top to bottom', () => {
     const { tree } = await mountCoach();
     const text = flattenText(tree);
     const order = [
-      'Coaching review', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week',
-      'Progress', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
+      'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week',
+      'Your coaching setup', 'Goal and phase', 'Nutrition targets',
       'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and profile', 'Community', 'Your profile',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
@@ -457,11 +468,11 @@ describe('Coach: top to bottom', () => {
     // The Progress tab's rows are not repeated on Coach, and the old section
     // labels are gone.
     for (const gone of [
-      'This week', 'Your progress', 'Looking back', 'Progress photos', 'Recovery', 'Consistency', 'Recaps',
+      'This week', 'Your progress', 'Looking back', 'Progress photos', 'Recovery', 'Consistency', 'Recaps', 'Progress',
     ]) {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
-    expect(byLabel(tree, /^Progress\. /)).toHaveLength(1);
+    expect(byLabel(tree, /^Progress/)).toHaveLength(0);
     expect(byLabel(tree, /^Training\b|^Body\b/)).toHaveLength(0);
   });
 
@@ -473,10 +484,8 @@ describe('Coach: top to bottom', () => {
     const full = require('fs').readFileSync(require('path').join(__dirname, '..', 'YouScreen.js'), 'utf8');
     expect(redesignShellBlocks(full)).toHaveLength(0);
     expect((full.match(/label="Community"/g) || [])).toHaveLength(1);
-    const rowAt = full.indexOf('label="Community"');
-    const gateAt = full.lastIndexOf('{t.redesign ? (', rowAt);
-    expect(gateAt).toBeGreaterThan(-1);
-    expect(full.slice(gateAt, rowAt)).not.toContain(') : null}');
+    // The flag is permanently on, so the screen has no `t.redesign` gate at all.
+    expect(full).not.toMatch(/t\.redesign/);
     expect(require('../../lib/redesign').REDESIGN_ENABLED).toBe(true);
   });
 
@@ -607,8 +616,11 @@ describe('Coach: the This week card changes through the week', () => {
   test('state 3, this week\'s decision exists: "This week\'s decision · See why", opening CoachOutput for that week', async () => {
     await arrange({ history: [output(THIS_WEEK)], checkins: [checkin(THIS_WEEK)] });
     const { tree, nav } = await mountCoach();
-    expect(cardText(tree)).toBe("This week's decision \u00B7 See why");
-    expect(flattenText(tree)).toContain("This week's decision · See why");
+    expect(cardText(tree)).toBe("Open this week's coaching decision");
+    expect(flattenText(tree)).toContain("This week's decision");
+    expect(flattenText(tree)).not.toContain('See why');
+    // F-069: the row says whether the plan changed (this fixture's decision changes nothing).
+    expect(flattenText(tree)).toContain('No changes this week');
     expect(flattenText(tree)).not.toContain('Check-in is open');
     expect(flattenText(tree)).not.toMatch(/First check-in/);
     press(tree, THIS_WEEK_CARD);
@@ -691,31 +703,35 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
     const { tree, nav } = await mountCoach();
     expect(byLabel(tree, 'Past decisions')).toHaveLength(1);
     press(tree, 'Past decisions');
-    expect(nav.navigate).toHaveBeenCalledWith('CoachOutput', { weekStart: LAST_WEEK });
+    // F-139: one name, one list: the row opens the coaching history, titled the same.
+    expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
-  test('several earlier decisions: the row opens the MOST RECENT earlier week', async () => {
+  test('several earlier decisions: still one row, opening the history list', async () => {
     await arrange({
       history: [output(THIS_WEEK), output(LAST_WEEK), output(TWO_WEEKS_AGO)],
       checkins: [checkin(THIS_WEEK), checkin(LAST_WEEK), checkin(TWO_WEEKS_AGO)],
     });
     const { tree, nav } = await mountCoach();
+    expect(byLabel(tree, 'Past decisions')).toHaveLength(1);
     press(tree, 'Past decisions');
-    expect(nav.navigate).toHaveBeenCalledWith('CoachOutput', { weekStart: LAST_WEEK });
+    expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
   test('a person past their first check-in never reads "First check-in": before the check-in opens the card asks about the week', async () => {
     const tomorrow = localMidnight(1);
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], checkinDay: new Date(tomorrow).getDay() });
     const { tree } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. Answer a few questions so your coach knows how your week went.');
+    // The real due day, not a long sentence (F-069).
+    expect(cardText(tree)).toBe('Weekly check-in. Due tomorrow');
     expect(flattenText(tree)).not.toContain('First check-in');
   });
 
   test('the same under an open ED flag: the established line, never a date or weigh-in wording', async () => {
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], checkinDay: new Date().getDay(), edFlag: { id: 'f1', userId: 'u1' } });
     const { tree } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. Answer a few questions so your coach knows how your week went.');
+    expect(cardText(tree)).toBe('Weekly check-in. Due today');
+    expect(cardText(tree)).not.toMatch(/weigh-in|morning weight|First check-in/i);
     expect(flattenText(tree)).not.toContain('Check-in is open');
   });
 
@@ -724,7 +740,7 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
     const { tree, nav } = await mountCoach();
     expect(cardText(tree)).toMatch(/^Weekly check-in\. /);
     press(tree, 'Past decisions');
-    expect(nav.navigate).toHaveBeenCalledWith('CoachOutput', { weekStart: LAST_WEEK });
+    expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
   test('earlier outputs that were never decisions (no check-in behind them, or baseline weeks) do not count', async () => {
@@ -786,10 +802,10 @@ describe('Coach: arriving with focusWeightTrend', () => {
     expect(nav.setParams).not.toHaveBeenCalled();
   });
 
-  test('the screen hands the param, the scroll ref and the clearing callback to Your progress', () => {
+  test('Coach draws no Progress section and still scrolls to the top on a re-tap of its tab', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'YouScreen.js'), 'utf8');
-    expect(src).toMatch(/const focusWeightTrend = !!route\?\.params\?\.focusWeightTrend;/);
-    expect(src).toMatch(/<CoachProgress\s+navigation=\{navigation\}\s+scrollRef=\{scrollRef\}\s+focusBody=\{focusWeightTrend\}\s+onFocusBodyDone=\{clearFocusWeightTrend\}\s*\/>/);
+    expect(src).not.toMatch(/CoachProgress/);
+    expect(src).not.toMatch(/focusBody|PROGRESS_TARGET/);
     expect(src).toMatch(/useScrollToTop\(scrollRef\)/);
   });
 });

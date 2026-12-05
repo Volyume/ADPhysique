@@ -85,14 +85,21 @@ describe('D15: adherence-why once-ever line', () => {
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md). The founder's newer order (2026-09-26, "a sweep and a correction
     // on any language like this") supersedes the D15 approved wording:
     // "reads best" was coach shorthand. The meaning is unchanged.
-    expect(block).toContain(
-      'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.',
+    // RE-PINNED (LOC-866, F-135): the line is one string constant (ADHERENCE_WHY_TEXT) used for the
+    // visible text and its spoken label, drawn as a small muted line with a bulb glyph (Type role
+    // "detail"); the approved wording is unchanged and is pinned on the constant.
+    expect(block).toMatch(/\{ADHERENCE_WHY_TEXT\}/);
+    expect(SCREEN).toContain(
+      "const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';",
     );
   });
 
   test('the line never mentions weight, body composition or calories/intake (training/logging-only framing)', () => {
     const renderMatch = SCREEN.match(/\{showAdherenceWhy \? \([\s\S]*?\) : null\}/);
-    const block = renderMatch[0].toLowerCase();
+    // RE-PINNED (LOC-866, F-135): the words live in the ADHERENCE_WHY_TEXT constant now, so the
+    // block and the constant are both held to the same rule.
+    const constant = SCREEN.match(/const ADHERENCE_WHY_TEXT = '([^']*)';/)[1];
+    const block = `${renderMatch[0]} ${constant}`.toLowerCase();
     expect(block).not.toMatch(/\bweight\b|\bbodyweight\b|\bcalorie|\bintake\b/);
     expect(block).not.toMatch(/—/);
   });
