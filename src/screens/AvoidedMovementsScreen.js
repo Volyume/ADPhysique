@@ -4,10 +4,9 @@
  * movements' row in the Plans screen's Plan tools section, opening a simple
  * list with per-row removal; set/clear stays on the exercise long-press."
  *
- * This screen is a READ + REMOVE surface only. New constraints are set from
- * RoutineDetailScreen's exercise long-press ("Avoid this movement
- * pattern..."), never here — matching how the plain per-exercise exclusion
- * works (openAvoidSheet lives on the exercise, not on a settings screen).
+ * LOC-864 (F-399): this screen lists, removes AND adds. A movement pattern can be chosen here ("Add a movement to
+ * avoid": the pattern, then how long), as well as from an exercise's options in the workout editor. Both write the
+ * same constraint through setMovementPatternAvoid.
  *
  * Calm, non-clinical copy throughout: no diagnosis vocabulary, no pain
  * scales. A constraint is a preference about future SUGGESTIONS, exactly
@@ -33,7 +32,11 @@ import { getActiveBlock, EXERCISE_INTENT } from '../lib/database';
 import {
   loadExerciseIntentState, listActiveMovementConstraints,
 } from '../lib/exercise/intent';
-import { clearMovementPatternAvoid } from '../lib/exercise/movementConstraints';
+import { clearMovementPatternAvoid, setMovementPatternAvoid } from '../lib/exercise/movementConstraints';
+import { listMovementFamilies } from '../lib/exercise/movementFamily';
+import BottomSheet from '../components/BottomSheet';
+import Button from '../components/Button';
+import Type from '../components/Type';
 import useAppStore from '../store/useAppStore';
 import { useToast } from '../components/Toast';
 import { logError } from '../lib/errorLog';
@@ -64,6 +67,9 @@ export default function AvoidedMovementsScreen({ navigation }) {
   // or empty even though constraints exist. Never presented as "nothing is
   // avoided" — a visible notice instead.
   const [unavailable, setUnavailable] = useState(false);
+  // The add flow: null (closed), then { family } once a pattern is chosen and the length is asked.
+  const [adding, setAdding] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!user?.id) { setRows([]); setLoading(false); return; }
@@ -82,6 +88,23 @@ export default function AvoidedMovementsScreen({ navigation }) {
   }, [user?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function handleAdd(family, duration) {
+    if (!user?.id) return;
+    haptics.selection();
+    setAddOpen(false);
+    setAdding(null);
+    try {
+      const block = await getActiveBlock(user.id).catch(() => null);
+      const id = await setMovementPatternAvoid(user.id, family.key, duration, { activeMesocycleId: block?.id ?? null });
+      if (!id) throw new Error('not saved');
+      toast.show(`Volyume will leave out ${family.label}.`, { variant: 'success' });
+      await load();
+    } catch (e) {
+      logError('AvoidedMovementsScreen.handleAdd', e, { userId: user.id, family: family.key });
+      toast.show('That did not save. Please try again.', { variant: 'error' });
+    }
+  }
 
   async function handleRemove(row) {
     if (!user?.id) return;
@@ -112,10 +135,10 @@ export default function AvoidedMovementsScreen({ navigation }) {
         onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
         style={[styles.crossLaneRow, { paddingHorizontal: t.screenPadding }]}
         accessibilityRole="button"
-        accessibilityLabel="Injuries, pain, conditions and disabilities live under Injuries & limitations"
+        accessibilityLabel="For an injury, pain or a condition, use Injuries & limitations"
       >
         <Text style={[styles.crossLaneText, live.crossLaneText]}>
-          Injuries, pain, conditions and disabilities live under Injuries & limitations.
+          For an injury, pain or a condition, use Injuries & limitations.
         </Text>
         <Ionicons name="chevron-forward" size={14} color={t.colors.textMuted} />
       </TouchableOpacity>
@@ -132,6 +155,14 @@ export default function AvoidedMovementsScreen({ navigation }) {
           reach it. It scrolls now, on the same content padding the Settings
           family uses. */}
       <ScrollView contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}>
+        <Button
+          variant="secondary"
+          title="Add a movement to avoid"
+          icon="add"
+          fullWidth={false}
+          onPress={() => { setAdding(null); setAddOpen(true); }}
+          accessibilityLabel="Add a movement to avoid"
+        />
         {loading ? (
           <>
             <Skeleton height={64} radius={radius.lg} />
@@ -141,7 +172,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
           <EmptyState
             icon="shield-checkmark-outline"
             title="Nothing avoided"
-            text="When you avoid a movement pattern from an exercise's options, it shows up here so you can see what's active and remove it any time."
+            text="Movements you choose to leave out show up here, and you can allow them again any time."
           />
         ) : (
           /* Restyle 2026-09-02: each avoided movement was its own bordered
@@ -177,12 +208,33 @@ export default function AvoidedMovementsScreen({ navigation }) {
           </View>
         )}
       </ScrollView>
+      <BottomSheet visible={addOpen} onClose={() => { setAddOpen(false); setAdding(null); }} accessibilityLabel="Add a movement to avoid" scroll>
+        {adding ? (
+          <View style={styles.sheet}>
+            <Type role="sheetTitle" accessibilityRole="header">{`Avoid ${adding.label}`}</Type>
+            <Type role="body" tone="muted">How long should Volyume leave it out? Your logged sets, records and progress stay exactly as they are.</Type>
+            {[{ t: '7 days', d: 7 }, { t: '14 days', d: 14 }, { t: '30 days', d: 30 }, { t: 'For this training block', d: 'this_block' }, { t: 'Until I allow it again', d: 'indefinite' }].map((o) => (
+              <Button key={o.t} variant="secondary" title={o.t} onPress={() => handleAdd(adding, o.d)} accessibilityLabel={`${o.t}, avoid ${adding.label}`} />
+            ))}
+          </View>
+        ) : (
+          <View style={styles.sheet}>
+            <Type role="sheetTitle" accessibilityRole="header">Which movement?</Type>
+            {listMovementFamilies()
+              .filter((f) => !rows.some((r) => r.family === f.key))
+              .map((f) => (
+                <Button key={f.key} variant="secondary" title={f.label.charAt(0).toUpperCase() + f.label.slice(1)} onPress={() => setAdding(f)} accessibilityLabel={`Avoid ${f.label}`} />
+              ))}
+          </View>
+        )}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  sheet: { gap: spacing.md },
   list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
   crossLaneRow: {
     // The row is a real control (it routes to Injuries & limitations), and a caption

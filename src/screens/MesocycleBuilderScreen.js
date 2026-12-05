@@ -31,6 +31,8 @@ import { calculateTonnage } from '../lib/algorithms';
 import { setMapsFor } from '../lib/sessionReport';
 import { computeRecoveryEMAs } from '../lib/recoveryEMA';
 import { planHeadingName } from '../lib/planDisplay';
+import { splitName, focusName, recoveryReading } from '../lib/trainDisplay';
+import Type from '../components/Type';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
@@ -237,7 +239,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
                   <Text style={[styles.planCardName, live.planCardName]}>{planHeadingName(activePlan.name)}</Text>
                 )}
                 <Text style={[styles.planCardMeta, live.planCardMeta]}>
-                  {activePlan.splitType ? `${activePlan.splitType} · ` : ''}
+                  {activePlan.splitType ? `${splitName(activePlan.splitType)} · ` : ''}
                   {activePlan.workoutCount} workout{activePlan.workoutCount !== 1 ? 's' : ''}
                 </Text>
                 {activeStats?.active && (() => {
@@ -308,6 +310,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
                 stats={activeStats}
                 currentWeek={getCurrentWeek(activeStats.active)}
                 finished={isBlockFinished(activeStats.active)}
+                showIdentity={!activePlan}
               />
             )}
 
@@ -322,11 +325,6 @@ export default function MesocycleBuilderScreen({ navigation }) {
           const totalWeeks = meso.durationWeeks || 4;
           return (
             <View style={[styles.mesoCard, live.mesoCard, isActive && [styles.mesoCardActive, live.mesoCardActive]]}>
-              {isActive && (
-                <View style={[styles.activeBadge, live.activeBadge]}>
-                  <Text style={[styles.activeBadgeText, live.activeBadgeText]}>Active</Text>
-                </View>
-              )}
               <Text style={[styles.mesoName, live.mesoName]}>{meso.name}</Text>
               <View style={styles.mesoMeta}>
                 {meso.startDate && safeDate(meso.startDate) && (
@@ -335,7 +333,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
                     {meso.endDate && safeDate(meso.endDate) ? ` · ${safeFormatDate(meso.endDate, 'MMM d')}` : ''}
                   </Text>
                 )}
-                {meso.focus ? <Text style={[styles.metaItem, live.metaItem]}>{meso.focus}</Text> : null}
+                {meso.focus ? <Text style={[styles.metaItem, live.metaItem]}>{focusName(meso.focus)}</Text> : null}
               </View>
               {!isActive && (
                 <Button
@@ -437,41 +435,41 @@ export default function MesocycleBuilderScreen({ navigation }) {
 // `live`/`t` from MesocycleBuilderScreen), so its own useTheme() call is
 // cleaner than threading two extra props through. Same shared
 // buildLiveStyles(t) as the parent screen.
-function ActiveMesoDashboard({ stats, currentWeek, finished = false }) {
+function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentity = false }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const { tonnageBars, recovery, active } = stats;
   const totalWeeks = active.durationWeeks || 4;
   const progress = Math.min(1, (currentWeek - 1) / Math.max(totalWeeks - 1, 1));
   const progressPct = `${Math.round(progress * 100)}%`;
-
   const hasTonnage = tonnageBars.some(b => b.value > 0);
 
   return (
     <View style={[styles.dashCard, live.dashCard]}>
-      {/* Header */}
-      <View style={styles.dashHeader}>
-        <View style={[styles.activeBadge, live.activeBadge]}>
-          <Text style={[styles.activeBadgeText, live.activeBadgeText]}>Active</Text>
-        </View>
-        <Ionicons name="layers" size={16} color={t.colors.primary} />
-      </View>
-      {t.redesign ? (
-        // The block's name is the plan's heading name (activatePlanWithBlock is given planHeadingName),
-        // so it reads the same here as on Train and Plan detail, and is no longer cut to one line.
-        <ClampedName testID="mesocycle-block-name" name={planHeadingName(active.name)} role="section" />
+      {/* F-158: with a plan on screen the plan card above already names the plan and its week, so this card carries
+          only what is new (the block's weekly load and recovery) and no longer repeats the name, an Active badge
+          and the week. A block with no plan card (the plan was archived or removed) keeps its name and week here,
+          so nothing is lost. */}
+      {showIdentity ? (
+        <>
+          {t.redesign ? (
+            // The block's name is the plan's heading name (activatePlanWithBlock is given planHeadingName), so it reads
+            // the same here as on Train and Plan detail, and is no longer cut to one line.
+            <ClampedName testID="mesocycle-block-name" name={planHeadingName(active.name)} role="section" />
+          ) : (
+            <Text style={[styles.dashName, live.dashName]} numberOfLines={1}>{active.name}</Text>
+          )}
+          <Text style={[styles.dashWeek, live.dashWeek]}>
+            {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}`}
+            {active.focus ? `  ·  ${focusName(active.focus)}` : ''}
+          </Text>
+          <View style={[styles.progTrack, live.progTrack]}>
+            <View style={[styles.progFill, live.progFill, { width: progressPct }]} />
+          </View>
+        </>
       ) : (
-        <Text style={[styles.dashName, live.dashName]} numberOfLines={1}>{active.name}</Text>
+        <Type role="label" accessibilityRole="header">{active.focus ? `This block: ${focusName(active.focus).toLowerCase()}` : 'This block'}</Type>
       )}
-      <Text style={[styles.dashWeek, live.dashWeek]}>
-        {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}`}
-        {active.focus ? `  ·  ${active.focus}` : ''}
-      </Text>
-
-      {/* Progress track */}
-      <View style={[styles.progTrack, live.progTrack]}>
-        <View style={[styles.progFill, live.progFill, { width: progressPct }]} />
-      </View>
 
       {/* Weekly tonnage BarChart */}
       {hasTonnage && (
@@ -518,19 +516,19 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false }) {
           <View style={styles.recovRow}>
             {recovery.soreness != null && (
               <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recovery.soreness.toFixed(1)}</Text>
+                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.soreness)}</Text>
                 <Text style={[styles.recovLabel, live.recovLabel]}>Soreness</Text>
               </View>
             )}
             {recovery.fatigue != null && (
               <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recovery.fatigue.toFixed(1)}</Text>
+                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.fatigue)}</Text>
                 <Text style={[styles.recovLabel, live.recovLabel]}>Fatigue</Text>
               </View>
             )}
             {recovery.joint != null && (
               <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recovery.joint.toFixed(1)}</Text>
+                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.joint)}</Text>
                 <Text style={[styles.recovLabel, live.recovLabel]}>Joints</Text>
               </View>
             )}
@@ -566,8 +564,10 @@ const styles = StyleSheet.create({
   tonnageLabel: { ...type.caption, color: colors.textMuted },
   recovWrap: { gap: spacing.xs },
   recovHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  recovRow:   { flexDirection: 'row', gap: spacing.lg },
-  recovItem:  { alignItems: 'center', gap: spacing.xxs },
+  // F-158: each reading is a label and its figure on one row (the figure now carries its scale and a word, which
+  // did not fit three across at the largest text size), the label first, wrapping rather than cutting.
+  recovRow:   { gap: spacing.sm },
+  recovItem:  { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   recovValue: { ...type.num('bodyStrong'), color: colors.textPrimary },
   recovLabel: { fontSize: fontSize.micro, color: colors.textMuted },
 

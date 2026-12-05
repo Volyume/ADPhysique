@@ -13,7 +13,7 @@ import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import {
   getProgrammeById, getRoutinesForPlan, getAllRoutineExerciseCounts,
-  activatePlanWithBlock, archivePlan, copyPlanFromLibrary, isAuthoredBlockRunning,
+  activatePlanWithBlock, archivePlan, isAuthoredBlockRunning,
   createWorkout, getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
   updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock,
 } from '../lib/database';
@@ -31,9 +31,10 @@ import { fixedPlanNote } from '../lib/structure/messages';
 import { planHeadingName, planEquipmentLabel } from '../lib/planDisplay';
 import { getPlanDays } from '../lib/onboarding/freeStarter';
 import {
-  BLOCK_START_SENTENCE, AUTHORED_BLOCK_START_SENTENCE, ACTIVATION_MEANING_SENTENCE, isAuthoredPlanTags,
+  BLOCK_START_SENTENCE, AUTHORED_BLOCK_START_SENTENCE, isAuthoredPlanTags,
 } from '../lib/blockExplain';
 import Button from '../components/Button';
+import useAddLibraryPlan from '../hooks/useAddLibraryPlan';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import BackHeader from '../components/BackHeader';
 import useAppStore from '../store/useAppStore';
@@ -70,6 +71,7 @@ export default function PlanDetailScreen({ navigation, route }) {
   // C6 P9-04 (D97): the one activation entry point RB-3 missed - the
   // same synchronous guard as PlansScreen/PlanLibrary/ManualBuilder.
   const activatingRef = useRef(false);
+  const { requestAdd, addElement } = useAddLibraryPlan({ navigation, userId: user?.id });
   const [plan, setPlan] = useState(null);
   const [workouts, setWorkouts] = useState([]);
   const [exerciseCounts, setExerciseCounts] = useState({});
@@ -303,58 +305,16 @@ export default function PlanDetailScreen({ navigation, route }) {
     setRefreshing(false);
   }
 
-  async function handleAddToMyPlans() {
-    // C4: one decision, one dialog. Both choices copy the plan; only what
-    // happens after the copy differs, so each button owns its own copy call
-    // and error handling (matches the copy-failure toast either way).
-    // C5-P10-01 / C5-P10-08 (D96): the same tier-blind pair of sentences
-    // every activation decision point now states -- activation creates a
-    // training block, and this is what else changes.
-    appAlert(
-      'Add this plan?',
-      `Copy "${plan?.name}" into your plans. Make it active now, or just add it for later.`
-      + `\n\n${(isAuthoredPlanTags(plan?.tags) ? AUTHORED_BLOCK_START_SENTENCE : BLOCK_START_SENTENCE)} ${ACTIVATION_MEANING_SENTENCE}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Save for later',
-          onPress: async () => {
-            try {
-              await copyPlanFromLibrary(planId, user.id);
-              navigation.goBack();
-            } catch (_e) {
-              toast.show('Could not copy your plan. Please try again.', { variant: 'error' });
-            }
-          },
-        },
-        {
-          text: 'Add and start this plan',
-          onPress: async () => {
-            if (activatingRef.current) return;
-            activatingRef.current = true;
-            try {
-              let copy;
-              try {
-                copy = await copyPlanFromLibrary(planId, user.id);
-              } catch (_e) {
-                toast.show('Could not copy your plan. Please try again.', { variant: 'error' });
-                return;
-              }
-              const ok = await confirmPlanSwitchMidBlock(user.id, { newPlanName: plan?.name, blockSentence: (isAuthoredPlanTags(plan?.tags) ? AUTHORED_BLOCK_START_SENTENCE : BLOCK_START_SENTENCE) });
-              if (!ok) { navigation.goBack(); return; }
-              await activatePlanWithBlock(user.id, copy.id, plan?.name ?? 'Training Plan');
-              // C5-P10-05 (D96): every activation entry point confirms
-              // identically. This one used to be a silent goBack(), the same
-              // transition "Save for later" makes.
-              toast.show(`"${plan?.name}" is now your active plan`, { variant: 'success' });
-              navigation.goBack();
-            } finally {
-              activatingRef.current = false;
-            }
-          },
-        },
-      ],
-    );
+  // F-147, F-148: the one commit path for a library plan (src/hooks/useAddLibraryPlan.js). The card opens this
+  // preview and the add is decided here, with the week and the plan it replaces in view.
+  function handleAddToMyPlans() {
+    requestAdd(plan, {
+      currentPlanName: activePlan?.name ?? null,
+      workouts: workouts.map((w) => ({
+        name: w.name,
+        detail: exerciseCounts[w.id] ? `${exerciseCounts[w.id]} exercises` : '',
+      })),
+    });
   }
 
   async function handleSetActive() {
@@ -893,6 +853,7 @@ export default function PlanDetailScreen({ navigation, route }) {
           </View>
         )}
       </ScrollView>
+      {addElement}
     </SafeAreaView>
   );
 }

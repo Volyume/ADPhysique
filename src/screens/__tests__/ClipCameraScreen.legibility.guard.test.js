@@ -123,8 +123,10 @@ describe('recording state', () => {
 describe('hint copy: one action per line', () => {
   test('idle, countdown, recording, saving', () => {
     expect(CLIP_STRINGS.recordHint).toBe('Tap to start, or press and hold to film.');
-    expect(autoStopLine(90)).toBe('Stops by itself at 90 s');
-    expect(autoStopLine(120)).toBe('Stops by itself at 2 min');
+    // RE-POINTED (LOC-864, F-428): the length is the Length control's to say; the line says only that the end is automatic.
+    expect(autoStopLine(90)).toBe('Stops by itself when the time is up');
+    expect(autoStopLine(120)).toBe('Stops by itself when the time is up');
+    expect(autoStopLine(90)).not.toMatch(/\d/);
     expect(CLIP_STRINGS.countdownHint).toBe('Tap to cancel.');
     expect(CLIP_STRINGS.recordingHintTap).toBe('Tap to stop.');
     expect(CLIP_STRINGS.recordingHintHold).toBe('Let go to stop.');

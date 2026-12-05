@@ -86,9 +86,11 @@ describe('T1-12: every generation entry reveals capability effects', () => {
     const site = SOURCE.indexOf('if (planResult.partial) {');
     expect(site).toBeGreaterThan(-1);
     const block = SOURCE.slice(site, site + 900);
-    expect(block).toMatch(/appAlert\('Plan ready', planShortfallNote\(planResult\.missedCount\)\);/);
+    // RE-POINTED (LOC-864, F-145): each note is its own line on the payoff card, still independent of the other
+    // (a clash note is pushed whether or not `partial` fired); neither is a blocking alert any more.
+    expect(block).toMatch(/notes\.push\(planShortfallNote\(planResult\.missedCount\)\);/);
     expect(block).toMatch(/if \(planResult\.capabilityBlockedCount > 0\) \{/);
-    expect(block).toMatch(/appAlert\('Plan ready', capabilityBlockedNote\(planResult\.capabilityBlockedCount\)\);/);
+    expect(block).toMatch(/notes\.push\(capabilityBlockedNote\(planResult\.capabilityBlockedCount\)\);/);
   });
 
   test('capabilityBlockedNote is a local pure helper with the exact singular/plural copy', () => {

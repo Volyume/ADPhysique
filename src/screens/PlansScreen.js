@@ -73,8 +73,6 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 // D134 (founder 2026-09-03): the Injuries & limitations row's live line.
 import { loadCapabilityState } from '../lib/capability/store';
 import { howYouTrainSummary } from '../lib/capability/summary';
-import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
-import { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
@@ -568,13 +566,6 @@ export default function PlansScreen({ navigation }) {
         }
         // A hold at the pre-flight leaves the empty state in place to try
         // again, and says nothing extra: the choice was the athlete's.
-        if (prep.reason === 'profile_incomplete') {
-          // F-089, F-452: a quick start has no goal or body details yet, so the plan cannot be built. Say why and
-          // open the existing coaching set-up; never the generic failure, never a way round the set-up.
-          toast.show(COACHING_SETUP_COPY.planNeedsSetup, { variant: 'info', duration: 6000 });
-          openCoachingSetup(navigation);
-          return;
-        }
         if (prep.reason === 'dry_run_failed') {
           logError('PlansScreen.startWithPlanPreview', new Error(prep.error ?? 'plan_generation_failed'), { userId: user?.id });
           toast.show("Could not start your plan. Please try again.", { variant: 'error', duration: 5000 });
@@ -1516,6 +1507,7 @@ export default function PlansScreen({ navigation }) {
               onAction={handleStartWithPlanPress}
               actionAccessibilityLabel="Start with a plan built from your setup"
               busy={preparingPlan}
+              stretch
             />
             {noPlanWeekText ? <Type role="sub" tone="muted" testID="train-plan-week">{noPlanWeekText}</Type> : null}
           </View>
@@ -1613,6 +1605,7 @@ export default function PlansScreen({ navigation }) {
 
         {/* Programme management: one entry per destination, each under a name of its own. */}
         {!planUnknown ? (
+          <>
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
             <SectionHead title={activePlan ? 'Manage programme' : 'Plans'} />
             <NavGroup>
@@ -1681,11 +1674,28 @@ export default function PlansScreen({ navigation }) {
               {hasArchived && archivedExpanded ? (
                 <View style={styles.planList}>{renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })}</View>
               ) : null}
-              <NavRow label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
-              {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
-              <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
+              {/* With a plan, Injuries & limitations is the last row of the one Manage programme list. */}
+              {activePlan ? (
+                <>
+                  <NavRow label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+                  {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
+                  <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
+                </>
+              ) : null}
             </NavGroup>
           </View>
+          {/* The approved empty state keeps the setup apart from the plans: Injuries & limitations is its own
+              "Your setup" group, with the same section spacing as Plans above it. */}
+          {!activePlan ? (
+            <View style={styles.section}>
+              <SectionHead title="Your setup" />
+              <NavGroup>
+                <NavRow first label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+                <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
+              </NavGroup>
+            </View>
+          ) : null}
+          </>
         ) : null}
           </>
         ) : null}

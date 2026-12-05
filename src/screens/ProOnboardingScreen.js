@@ -357,11 +357,13 @@ export function setupStepCount(step, { skipGym = false, coaching = false } = {})
   return displayStepOf(step, skipGym);
 }
 
-function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false }) {
+// `stepLabel` names a screen that sits inside a step but asks its own question (F-146: the plan-fit review sits in
+// step 8 and used to wear its "Check-in rhythm" label and that step's "Sets:" line); it then carries no "Sets:" line.
+function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false, stepLabel: stepLabelOverride = null }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const stepLabel = STEP_LABELS[step - 1] || 'Setup';
-  const outcomes = (STEP_OUTCOMES[step] || []).map((o) => o.label);
+  const stepLabel = stepLabelOverride || STEP_LABELS[step - 1] || 'Setup';
+  const outcomes = stepLabelOverride ? [] : (STEP_OUTCOMES[step] || []).map((o) => o.label);
   const { n, total } = setupStepCount(step, { skipGym, coaching });
   return (
     <View style={styles.headerBlock}>
@@ -760,6 +762,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // The payoff is laid out invisibly from the start and measured, so the
   // card reserves the taller of the two contents before anything moves.
   const [payoffH, setPayoffH] = useState(0);
+  // F-145: the plan notes (equipment shortfall, a clash with a limitation, the kit line) said on the payoff card.
+  const [payoffNotes, setPayoffNotes] = useState([]);
   // Guards a synchronous double-tap on Continue: in sequence mode the button is
   // covered by the overlay rather than disabled by `busy`, so a fast second tap
   // before the overlay commits could fire two plan generations.
@@ -2499,12 +2503,14 @@ export default function ProOnboardingScreen({ navigation, route }) {
           // F-16 REVISED: ONE line, and it never claims the plan was
           // generated for them. `partial` / capability shortfall notes below
           // describe generation and cannot apply to a hand-authored plan.
-          appAlert('Plan ready', libraryKitInstalledLine(libraryKit, planResult.planName));
+          // F-145: said on the payoff card, not in a blocking alert ahead of it.
+          setPayoffNotes([libraryKitInstalledLine(libraryKit, planResult.planName)]);
         } else {
+          const notes = [];
           if (planResult.partial) {
             // FF-003: the plan generated but couldn't fulfil every requested
             // move (typically constrained equipment). Tell the user plainly.
-            appAlert('Plan ready', planShortfallNote(planResult.missedCount));
+            notes.push(planShortfallNote(planResult.missedCount));
           }
           // D112 R5 (closes audit T1-12): every generation entry reveals
           // capability effects. Independent of the `partial` (equipment)
@@ -2512,8 +2518,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
           // PlanUpdateScreen's dry-run preview, which shows both separately
           // when both apply.
           if (planResult.capabilityBlockedCount > 0) {
-            appAlert('Plan ready', capabilityBlockedNote(planResult.capabilityBlockedCount));
+            notes.push(capabilityBlockedNote(planResult.capabilityBlockedCount));
           }
+          // F-145: the shortfall and the clash notes sit on the payoff card the person is about to read, so there
+          // is one success message and no extra tap before it (they were blocking alerts above the build screen).
+          setPayoffNotes(notes);
         }
       }
       // CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 8): the
@@ -3582,6 +3591,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
               title="Plan fit"
+              stepLabel="Plan fit"
               sub="Here is how your week looks against the plan your coach would build for you."
               onBack={() => setFitReview(null)}
             />
@@ -3774,6 +3784,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     {planLine2 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={2}>{planLine2}</Text> : null}
                     {planLine3 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={1}>{planLine3}</Text> : null}
                   </View>
+                  {payoffNotes.map((note, i) => (
+                    <Text key={`payoff-note-${i}`} style={[styles.seqSub, live.seqSub]}>{note}</Text>
+                  ))}
                   <Text style={[styles.seqSub, live.seqSub]}>Your targets and weekly check-in are ready too.</Text>
                   <View style={styles.seqPayoffCta}>
                     <StepContinue title="See my plan" onPress={seePlan} />

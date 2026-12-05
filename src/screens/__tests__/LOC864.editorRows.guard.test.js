@@ -1,0 +1,105 @@
+/**
+ * LOC-864 (piece 7): the workout editor, Avoided movements, Create workout, the camera and the reorder sheet rows
+ * of the register (F-399, F-413, F-418, F-427, F-428, F-447). These screens pull the whole SQLite and sync graph,
+ * so, as with the neighbouring screen guards, the claims are pinned at the source; each was written to fail on the
+ * code it replaced.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+
+describe('F-418, F-447: the workout editor card', () => {
+  const src = read('screens/RoutineDetailScreen.js');
+  const row = src.slice(src.indexOf('const renderExerciseRow ='), src.indexOf('const addExerciseFooter'));
+
+  test('one overflow replaces the four icons; delete is only inside it', () => {
+    expect(row).toContain('label={`Options for ${exercise.name}`}');
+    expect(row).toContain("label: 'Remove from workout', destructive: true");
+    // No always-visible red delete icon, and no row of four 20 dp icon buttons.
+    expect(row).not.toMatch(/name="trash-outline" size=\{20\}/);
+    expect(row).not.toContain('styles.cardActions');
+    expect(row).not.toMatch(/accessibilityLabel=\{`Remove \$\{exercise\.name\}`\}/);
+  });
+
+  test('the overflow is a 48 dp control', () => {
+    expect(src).toMatch(/cardOverflow: \{ minWidth: 48, minHeight: 48/);
+  });
+
+  test('the notes (why, capability) sit below the head row, full width, not beside the controls', () => {
+    const head = row.indexOf('styles.exerciseHeadRow');
+    const notes = row.indexOf('styles.exerciseNotes');
+    expect(head).toBeGreaterThan(-1);
+    expect(notes).toBeGreaterThan(head);
+    expect(row.indexOf('styles.exerciseWhy')).toBeGreaterThan(notes);
+    expect(row.indexOf('styles.exerciseCapabilityNote')).toBeGreaterThan(notes);
+  });
+
+  test('the routine is named in the header, Start is not the filled primary, the muscle chips wrap', () => {
+    expect(src).toContain("<BackHeader title={routine?.name || 'Edit workout'}");
+    expect(src).toMatch(/title="Start this workout"\s+variant="secondary"/);
+    const chips = src.slice(src.indexOf('function MuscleTagRow'), src.indexOf('export default function RoutineDetailScreen'));
+    expect(chips).not.toMatch(/<ScrollView[^>]*horizontal/);
+    expect(src).toMatch(/chipRow: \{[^}]*flexWrap: 'wrap'/);
+  });
+});
+
+describe('F-399: avoiding a movement', () => {
+  const screen = read('screens/AvoidedMovementsScreen.js');
+  test('the stop-suggesting choice is in every exercise row\'s overflow, named plainly', () => {
+    expect(read('screens/RoutineDetailScreen.js')).toContain("label: 'Stop suggesting this exercise'");
+  });
+  test('the Avoided movements screen can add as well as remove, through the same writer as the exercise route', () => {
+    expect(screen).toContain('title="Add a movement to avoid"');
+    expect(screen).toMatch(/setMovementPatternAvoid\(user\.id, family\.key, duration/);
+    expect(screen).toContain('clearMovementPatternAvoid(user.id, row.family)');
+    expect(screen).not.toContain('live under');
+  });
+  test('the pattern list offers the labelled families once each, in label order', () => {
+    const { listMovementFamilies } = require('../../lib/exercise/movementFamily');
+    const list = listMovementFamilies();
+    expect(list.length).toBeGreaterThan(10);
+    expect(new Set(list.map((f) => f.key)).size).toBe(list.length);
+    expect(list.map((f) => f.key)).not.toContain('side');
+    expect(list.map((f) => f.label)).toEqual([...list.map((f) => f.label)].sort((a, b) => a.localeCompare(b)));
+    const { familyLabel } = require('../../lib/exercise/movementFamily');
+    for (const f of list) expect(familyLabel(f.key)).toBe(f.label);
+  });
+});
+
+describe('F-427: Create workout', () => {
+  const src = read('screens/BuildWorkoutScreen.js');
+  test('one name for the screen, and the empty workout says what to do', () => {
+    expect(src).toContain('<BackHeader title="New workout" />');
+    expect(src).not.toContain('title="Create workout"');
+    expect(src).toContain('testID="build-workout-empty"');
+    expect(src).toContain('Nothing added yet');
+  });
+});
+
+describe('F-428: the camera', () => {
+  test('a setting reads as one phrase, not two fragments', () => {
+    const src = read('screens/ClipCameraScreen.js');
+    const control = src.slice(src.indexOf('function ValueControl'), src.indexOf('export default function ClipCameraScreen'));
+    expect((control.match(/<Text /g) || []).length).toBe(2);
+    expect(control).toMatch(/\{caption\}\s*\n\s*\{' '\}\s*\n\s*<Text style=\{valueStyle\}/);
+  });
+  test('the length is said once: the hint line carries no figure', () => {
+    const { autoStopLine, lengthLabel } = require('../../lib/clips/rules');
+    expect(lengthLabel(90)).toBe('90 s');
+    expect(autoStopLine(90)).not.toMatch(/\d/);
+  });
+  test('the tab bar does not draw over the camera', () => {
+    expect(read('components/VolyumeTabBar.js')).toMatch(/nested === 'ActiveWorkout' \|\| nested === 'YearOfLifts' \|\| nested === 'RecapStory' \|\| nested === 'ClipCamera'/);
+  });
+});
+
+describe('F-413: the reorder sheet chevrons are 48 dp each, side by side, with no overlapping slop', () => {
+  const src = read('components/workout/session/SessionSheets.js');
+  test('geometry', () => {
+    expect(src).toMatch(/reorderSheetChevrons: \{ flexDirection: 'row'/);
+    expect(src).toMatch(/reorderSheetChevronBtn: \{[^}]*width: 48, height: 48/);
+    const sheet = src.slice(src.indexOf('<View style={styles.reorderSheetChevrons}>'), src.indexOf('</View>', src.indexOf('<View style={styles.reorderSheetChevrons}>') + 1500));
+    expect(sheet).not.toContain('hitSlop');
+  });
+});

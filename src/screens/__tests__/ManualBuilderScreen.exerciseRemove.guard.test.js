@@ -96,11 +96,12 @@ describe('ManualBuilderScreen exercise row has a visible remove control (source)
   test('a per-exercise-row trash icon button calls the same remove handler as the long press', () => {
     // Visible button, distinct accessibilityLabel per exercise (mirrors the
     // day-level `Remove ${day.name}` pattern at handleRemoveDay's row).
-    expect(src).toMatch(/accessibilityLabel=\{`Remove \$\{ex\.name\}`\}/);
+    // RE-POINTED (LOC-864, F-412): the control is a shared Press (48 dp hit area from a 16 dp icon), named by `label`.
+    expect(src).toMatch(/label=\{`Remove \$\{ex\.name\}`\}/);
     // Wired to the exact same handler the long press already used - no
     // second removal code path, no new state.
     expect(src).toMatch(
-      /onPress=\{\(\) => handleLongPressExercise\(dayIdx, ex\.localId, ex\.name\)\}\s*\n\s*hitSlop=\{\{[^}]+\}\}\s*\n\s*accessibilityRole="button"\s*\n\s*accessibilityLabel=\{`Remove \$\{ex\.name\}`\}/,
+      /<Press\s*\n\s*onPress=\{\(\) => handleLongPressExercise\(dayIdx, ex\.localId, ex\.name\)\}\s*\n\s*visual=\{16\}\s*\n\s*label=\{`Remove \$\{ex\.name\}`\}/,
     );
   });
 
@@ -120,6 +121,7 @@ describe('ManualBuilderScreen exercise row has a visible remove control (render)
       n => n.props && n.props.placeholder === 'e.g. My Push Pull Legs',
     )[0];
     act(() => { nameInput.props.onChangeText('Remove Test'); });
+    press(tree, 'Build muscle');
     press(tree, '2 training days per week');
     await act(async () => { press(tree, 'Create plan and add workouts'); });
 

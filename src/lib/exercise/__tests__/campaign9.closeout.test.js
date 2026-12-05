@@ -62,7 +62,8 @@ describe('a slot with no valid exercise left asks the user', () => {
 
 describe('a chosen published plan that contains a set-aside exercise', () => {
   const sheet = read('components/ExerciseConflictSheet.js');
-  const screen = read('screens/PlanLibraryScreen.js');
+  // RE-POINTED (LOC-864, F-147, F-148): the library's add path is the one hook the plan preview calls.
+  const screen = read('hooks/useAddLibraryPlan.js');
 
   test('both copy paths surface the conflict before leaving the screen', () => {
     expect((screen.match(/await surfaceConflicts\(copy\.id\)/g) ?? []).length).toBe(2);

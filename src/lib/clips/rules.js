@@ -288,9 +288,13 @@ export function lengthLabel(lengthSeconds) {
   return n >= 120 && n % 60 === 0 ? `${n / 60} min` : `${n} s`;
 }
 
-/** The idle hint's second line: "Stops by itself at 90 s" (the length control's own text). */
-export function autoStopLine(lengthSeconds) {
-  return `Stops by itself at ${lengthLabel(lengthSeconds)}`;
+/**
+ * The idle hint's second line. It no longer repeats the length (F-428: "90 s" was said twice, once on the Length
+ * control and again here); the Length control beside it says how long, this says only that the end is automatic.
+ * `lengthSeconds` is kept so a caller does not change.
+ */
+export function autoStopLine(lengthSeconds) { // eslint-disable-line no-unused-vars
+  return 'Stops by itself when the time is up';
 }
 
 /** The length control's accessibility label. */

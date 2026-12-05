@@ -1000,7 +1000,6 @@ function SessionSheets({
                           onPress={() => handleSheetMoveExercise(index, 'up')}
                           disabled={!canUp}
                           style={[styles.reorderSheetChevronBtn, live.reorderSheetChevronBtn, !canUp && styles.reorderSheetChevronBtnDisabled]}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityRole="button"
                           accessibilityState={{ disabled: !canUp }}
                           accessibilityLabel={`Move ${item.exercise?.name ?? 'exercise'} up`}
@@ -1011,7 +1010,6 @@ function SessionSheets({
                           onPress={() => handleSheetMoveExercise(index, 'down')}
                           disabled={!canDown}
                           style={[styles.reorderSheetChevronBtn, live.reorderSheetChevronBtn, !canDown && styles.reorderSheetChevronBtnDisabled]}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           accessibilityRole="button"
                           accessibilityState={{ disabled: !canDown }}
                           accessibilityLabel={`Move ${item.exercise?.name ?? 'exercise'} down`}
@@ -1463,10 +1461,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2, alignSelf: 'flex-start', marginTop: spacing.xxs,
   },
   reorderSheetSupersetChipText: { ...type.captionStrong, color: colors.textSecondary },
-  reorderSheetChevrons: { flexDirection: 'column', alignItems: 'center', gap: spacing.xxs },
+  // F-413: the two chevrons sit side by side, each a full 48 dp control (the stacked 28 dp boxes relied on a
+  // slop of 8 that reached 44 and let the two regions overlap and steal each other's taps).
+  reorderSheetChevrons: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   reorderSheetChevronBtn: {
     // R2 compliance: icon button -> radius.md.
-    width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
+    width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
     borderRadius: radius.md, backgroundColor: colors.surface2,
   },
   reorderSheetChevronBtnDisabled: { opacity: 0.3 },

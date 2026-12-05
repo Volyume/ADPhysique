@@ -95,6 +95,7 @@ async function buildOneExercisePlan() {
   let tree;
   act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
   setPlanName(tree, 'Nudge Plan');
+  press(tree, 'Build muscle');
   press(tree, '2 training days per week');
   await act(async () => { press(tree, 'Create plan and add workouts'); });
 

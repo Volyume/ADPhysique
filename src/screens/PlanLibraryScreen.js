@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 // E8 perf: the vertical plans list recycles via FlashList; the small
@@ -13,19 +12,12 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, iconSize, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows, copyPlanFromLibrary, activatePlanWithBlock, getActiveBlock, updateRoutineExerciseExercise, recordExerciseSwap } from '../lib/database';
+import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows } from '../lib/database';
 import { estimateWorkoutMinutes } from '../lib/planEngine';
 import { styleKeyFromTags, styleLabelFor } from '../lib/exercise/stylePools';
-import { loadExerciseIntentState, findPlanIntentConflicts } from '../lib/exercise/intent';
-import { SWAP_SCOPE } from '../lib/exercise/swapScope';
-import ExerciseConflictSheet from '../components/ExerciseConflictSheet';
-import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
 import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
 import { planHeadingName, planEquipmentLabel } from '../lib/planDisplay';
 import { getPlanDays, planEquipmentAllows, scorePlanRecommendation } from '../lib/onboarding/freeStarter';
-import {
-  BLOCK_START_SENTENCE, AUTHORED_BLOCK_START_SENTENCE, ACTIVATION_MEANING_SENTENCE, isAuthoredPlanTags,
-} from '../lib/blockExplain';
 import { SkeletonCard } from '../components/Skeleton';
 import SearchBar from '../components/SearchBar';
 import Card from '../components/Card';
@@ -33,7 +25,6 @@ import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { useToast } from '../components/Toast';
 import BottomSheet from '../components/BottomSheet';
 
 // ─── Collections ─────────────────────────────────────────────────────────────
@@ -354,7 +345,6 @@ function DivisionGrid({ selectedDivision, onSelectDivision }) {
 const COLLECTION_KEYS = new Set(COLLECTIONS.map(c => c.key));
 
 export default function PlanLibraryScreen({ navigation, route }) {
-  const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -371,8 +361,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
   const [compatibility, setCompatibility] = useState(null);
   // C9 closeout item 3: a copied published plan may contain exercises the
   // user has set aside. Both facts stand, so they choose.
-  const [planConflicts, setPlanConflicts] = useState(null);
-  const [conflictIntentState, setConflictIntentState] = useState(null);
   const [workoutCounts, setWorkoutCounts] = useState({});
   // EL-12 (09-STYLE-PLANS.md section 4): planId -> { minutes, implements }.
   // Best-effort - a read failure just leaves cards without this line,
@@ -389,10 +377,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
   const [activeCollection, setActiveCollection] = useState(initialCollection);
   const [selectedDivision, setSelectedDivision] = useState(null);
   const listRef = useRef(null);
-  // RB-3 (D96, Review B): appAlert queues, so two taps on a plan card used
-  // to queue two dialogs and run two copies + two activations. One
-  // synchronous guard across the whole add flow.
-  const addingRef = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // FF-004: distinguish a real load/init failure from a genuinely empty library
@@ -471,84 +455,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
     setRefreshing(false);
   }
 
-  async function handleAddToMyPlans(plan) {
-    if (!user?.id) {
-      toast.show('Your profile is still being set up. Please try again in a moment.', { variant: 'info' });
-      return;
-    }
-    if (addingRef.current) return;
-    addingRef.current = true;
-    // C4: one decision, one dialog. Both choices copy the plan; only what
-    // happens after the copy differs, so each button owns its own copy call
-    // and error handling (matches the copy-failure toast either way).
-    //
-    // The `fromFirstRun` variants that stood here (different alert body,
-    // "Start training" instead of "Add and start this plan", a skipped
-    // mid-block confirm, and a navigate to ProSetupComplete) were dead: no
-    // caller anywhere passed the param, and the two onboarding stacks that
-    // registered this screen never reached it. Removed under D95
-    // (AUDIT-ROUTES 5.7); the surviving path is the one that always ran.
-    // C5-P10-01 / C5-P10-08 (D96): "Make it active now" was the entire
-    // explanation of activation. Nothing on any first-plan path said that
-    // activating creates a six-week training block with a scheduled
-    // recovery week, or what else changes. Both sentences are tier-blind
-    // and shared with every other activation decision point.
-    appAlert(
-      'Add this plan?',
-      `Copy "${planHeadingName(plan.name)}" into your plans. Make it active now, or just add it for later.`
-      + `\n\n${(isAuthoredPlanTags(plan?.tags) ? AUTHORED_BLOCK_START_SENTENCE : BLOCK_START_SENTENCE)} ${ACTIVATION_MEANING_SENTENCE}`,
-      [
-        { text: 'Cancel', style: 'cancel', onPress: () => { addingRef.current = false; } },
-        {
-          text: 'Save for later',
-          onPress: async () => {
-            try {
-              const copy = await copyPlanFromLibrary(plan.id, user.id);
-              if (!copy?.id) throw new Error('Copy failed.');
-              if (await surfaceConflicts(copy.id)) return;
-              navigation.goBack();
-            } catch (_e) {
-              toast.show("Could not copy that plan. Please try again.", { variant: 'error' });
-            } finally {
-              addingRef.current = false;
-            }
-          },
-        },
-        {
-          text: 'Add and start this plan',
-          onPress: async () => {
-            // RB-5 (D96, Review B): the try used to end after the copy, so
-            // an activation throw rejected an async onPress with no
-            // handler - no toast, no navigation, no active plan, and a
-            // stray copied programme left behind. The whole path is now
-            // wrapped, like every sibling activation path.
-            try {
-              const copy = await copyPlanFromLibrary(plan.id, user.id);
-              if (!copy?.id) throw new Error('Copy failed.');
-              const ok = await confirmPlanSwitchMidBlock(user.id, {
-                newPlanName: planHeadingName(plan.name), blockSentence: (isAuthoredPlanTags(plan?.tags) ? AUTHORED_BLOCK_START_SENTENCE : BLOCK_START_SENTENCE),
-              });
-              if (!ok) { navigation.goBack(); return; }
-              await activatePlanWithBlock(user.id, copy.id, planHeadingName(plan.name));
-              // C5-P10-05 (D96): activation used to end in a bare goBack(),
-              // visually identical to "Save for later" -- a user who saw no
-              // change tapped a second plan and silently replaced the block
-              // created seconds earlier. Same confirmation shape every other
-              // activation entry point uses.
-              toast.show(`"${planHeadingName(plan.name)}" is now your active plan`, { variant: 'success' });
-              if (await surfaceConflicts(copy.id)) return;
-              navigation.goBack();
-            } catch (_e) {
-              toast.show("Could not set your active plan. Please try again.", { variant: 'error' });
-            } finally {
-              addingRef.current = false;
-            }
-          },
-        },
-      ],
-    );
-  }
-
   // Quiz handlers
   function openQuiz() {
     setQuizStep(0);
@@ -576,9 +482,10 @@ export default function PlanLibraryScreen({ navigation, route }) {
     setQuizResult(null);
   }
 
-  function handleQuizStartPlan() {
+  // F-148: the quiz suggests, the preview decides. One commit path lives in the plan preview.
+  function handleQuizOpenPlan() {
     setQuizVisible(false);
-    if (quizResult) handleAddToMyPlans(quizResult);
+    if (quizResult) navigation.navigate('PlanDetail', { planId: quizResult.id, isLibrary: true });
   }
 
   function handleQuizBrowse() {
@@ -625,48 +532,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
-
-  /**
-   * C9 closeout item 3. Returns true when a conflict sheet was opened, so
-   * the caller holds the screen rather than navigating away from a
-   * decision the user has not made yet.
-   */
-  async function surfaceConflicts(planId) {
-    try {
-      const block = await getActiveBlock(user.id).catch(() => null);
-      const state = await loadExerciseIntentState(user.id, { activeMesocycleId: block?.id ?? null });
-      const conflicts = await findPlanIntentConflicts(planId, state);
-      if (!conflicts.length) return false;
-      setConflictIntentState(state);
-      setPlanConflicts({ planId, conflicts });
-      return true;
-    } catch (_) {
-      // Never block the user's own plan choice on this.
-      return false;
-    }
-  }
-
-  async function handleConflictReplacement(conflict, picked) {
-    // Replace it in THIS plan only. The global exclusion is untouched.
-    try {
-      if (conflict?.routineExerciseId && picked?.id) {
-        await updateRoutineExerciseExercise(conflict.routineExerciseId, picked.id);
-        // D112 R6 (closes audit T2-28b): install-time replacement is a real
-        // swap and belongs in the same provenance log as every other one -
-        // cause derives centrally (recordExerciseSwap re-checks capability
-        // eligibility on the FROM exercise at write time), so a
-        // preference-only conflict recorded here still gets cause NULL,
-        // exactly as it should.
-        if (conflict?.exerciseId && user?.id) {
-          await recordExerciseSwap(user.id, conflict.exerciseId, picked.id, {
-            routineId: conflict.routineId ?? null,
-            explicit: true,
-            scope: SWAP_SCOPE.PROGRAMME,
-          }).catch(() => { /* best effort */ });
-        }
-      }
-    } catch (_) { /* best effort */ }
-  }
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
@@ -820,8 +685,21 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 ].filter(Boolean).join(', ')}
                 accessibilityHint="Opens plan preview"
               >
-                {/* Top row: badges */}
-                <View style={styles.planCardTopRow}>
+                {/* D4: the card name is capped at two lines so cards keep a uniform rhythm in the list. */}
+                <Text style={[styles.planName, live.planName]} numberOfLines={2}>{planHeadingName(plan.name)}</Text>
+                  {wc || days != null || sessionMinutes != null ? (
+                    <Text style={[styles.workoutCount, live.workoutCount]} numberOfLines={2}>
+                      {days != null ? `${days} days a week` : ''}
+                      {days != null && wc ? ' · ' : ''}
+                      {wc ? `${wc} workout${wc !== 1 ? 's' : ''}` : ''}
+                      {(days != null || wc) && sessionMinutes != null ? ' · ' : ''}
+                      {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
+                    </Text>
+                  ) : null}
+                {plan.description ? (
+                  <Text style={[styles.planDesc, live.planDesc]} numberOfLines={3}>{plan.description}</Text>
+                ) : null}
+                {/* F-157: the tags sit in one wrapped row under the text, so card tops are even. */}
                   <View style={styles.badgeRow}>
                     {/* CC28: the computed compatibility chip. Shown only
                         with active constraints; conflicts render as an
@@ -847,49 +725,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                         answered before adding it rather than after. */}
                     <PlanBadge label={equipmentLabel} />
                   </View>
-                  {wc || days != null || sessionMinutes != null ? (
-                    <Text style={[styles.workoutCount, live.workoutCount]}>
-                      {days != null ? `${days} days a week` : ''}
-                      {days != null && wc ? ' · ' : ''}
-                      {wc ? `${wc} workout${wc !== 1 ? 's' : ''}` : ''}
-                      {(days != null || wc) && sessionMinutes != null ? ' · ' : ''}
-                      {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
-                    </Text>
-                  ) : null}
-                </View>
-
-                {/* D4 (pre-release sweep 2026-07-27, LANE D, ruling SPLIT): cap the
-                    Plan Library CARD at two lines so cards keep a uniform
-                    rhythm in the grid. The Plan Detail heading is a page
-                    title and stays uncapped, that ruling is deliberately
-                    NOT mirrored there. */}
-                <Text style={[styles.planName, live.planName]} numberOfLines={2}>{planHeadingName(plan.name)}</Text>
-
-                {plan.description ? (
-                  <Text style={[styles.planDesc, live.planDesc]} numberOfLines={2}>{plan.description}</Text>
-                ) : null}
               </TouchableOpacity>
-
-              <View style={[styles.planCardFooter, live.planCardFooter]}>
-                <Button
-                  title="Preview plan"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
-                  style={[styles.previewBtn, live.previewBtn]}
-                  textStyle={[styles.previewText, live.previewText]}
-                  accessibilityLabel={`Preview ${planHeadingName(plan.name)}`}
-                />
-                <Button
-                  testID="volyume-btn-copy-from-library"
-                  title="Add to my plans"
-                  size="sm"
-                  onPress={() => handleAddToMyPlans(plan)}
-                  style={[styles.addBtn, live.addBtn]}
-                  textStyle={[styles.addBtnText, live.addBtnText]}
-                  accessibilityLabel={`Add ${planHeadingName(plan.name)} to my plans`}
-                />
-              </View>
             </Card>
           );
         }}
@@ -955,7 +791,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     <Text style={[styles.quizResultDesc, live.quizResultDesc]} numberOfLines={3}>{quizResult.description}</Text>
                   ) : null}
                   {/* C5-P10-02/04 (D96): the suggestion states what it asks
-                      of you (equipment, days a week) before "Add this plan". */}
+                      of you (equipment, days a week) before it is added. */}
                   <Text style={[styles.quizResultMeta, live.quizResultMeta]}>
                     {[
                       quizResult.difficulty != null
@@ -968,19 +804,11 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   </Text>
                 </Card>
                 <Button
-                  title="Add this plan"
-                  onPress={handleQuizStartPlan}
+                  title="See this plan"
+                  onPress={handleQuizOpenPlan}
                   style={[styles.quizStartBtn, live.quizStartBtn]}
                   textStyle={[styles.quizStartText, live.quizStartText]}
-                  accessibilityLabel={`Add ${quizResult.name}`}
-                />
-                <Button
-                  title="Preview first"
-                  variant="secondary"
-                  onPress={() => { dismissQuiz(); navigation.navigate('PlanDetail', { planId: quizResult.id, isLibrary: true }); }}
-                  style={[styles.quizBrowseBtn, live.quizBrowseBtn]}
-                  textStyle={[styles.quizBrowseText, live.quizBrowseText]}
-                  accessibilityLabel={`Preview ${quizResult.name}`}
+                  accessibilityLabel={`See ${quizResult.name}`}
                 />
                 <TouchableOpacity style={styles.quizSkip} onPress={handleQuizBrowse} accessibilityRole="button">
                   <Text style={[styles.quizSkipText, live.quizSkipText]}>Browse all plans instead</Text>
@@ -1000,18 +828,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
               </>
             )}
       </BottomSheet>
-    <ExerciseConflictSheet
-        visible={!!planConflicts}
-        mode="plan"
-        conflicts={planConflicts?.conflicts ?? []}
-        userId={user?.id ?? null}
-        intentState={conflictIntentState}
-        onChooseReplacement={handleConflictReplacement}
-        onKeep={() => { /* explicit exception for this plan only; the global exclusion stands */ }}
-        onDone={() => { setPlanConflicts(null); navigation.goBack(); }}
-        onClose={() => { setPlanConflicts(null); navigation.goBack(); }}
-      />
-          </SafeAreaView>
+    </SafeAreaView>
   );
 }
 
@@ -1098,12 +915,13 @@ const styles = StyleSheet.create({
   // footer's top border to the rounded corner.
   planCard: {
     overflow: 'hidden',
+    marginBottom: spacing.md,
   },
   planCardMain: { padding: spacing.md, gap: spacing.sm },
   planCardTopRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  badgeRow: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap', flex: 1 },
+  badgeRow: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   badge: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface2, borderRadius: radius.sm,
@@ -1113,32 +931,9 @@ const styles = StyleSheet.create({
   badgeAmber: { backgroundColor: colors.surface2, borderColor: withAlpha(colors.primary, alpha.edge) },
   badgeText: { fontSize: fontSize.micro, color: colors.textMuted, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
   badgeTextAmber: { color: colors.primary },
-  workoutCount: { ...type.caption, color: colors.textMuted, marginLeft: spacing.sm },
+  workoutCount: { ...type.caption, color: colors.textMuted },
   planName: { ...type.bodyStrong, color: colors.textPrimary },
   planDesc: { ...type.bodySm, color: colors.textSecondary },
-  planCardFooter: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-  },
-  previewText: { ...type.label, color: colors.textSecondary },
-  previewBtn: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-  },
-  addBtn: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-  },
-  addBtnText: { ...type.label, color: colors.textPrimary },
 
   skeletonWrap: { gap: spacing.md },
 
@@ -1225,11 +1020,6 @@ function buildLiveStyles(t) {
     workoutCount: { ...t.type.caption, color: t.colors.textMuted },
     planName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    planCardFooter: { borderTopColor: t.colors.border },
-    previewText: { ...t.type.label, color: t.colors.textSecondary },
-    previewBtn: { backgroundColor: t.colors.surface2 },
-    addBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    addBtnText: { ...t.type.label, color: t.colors.textPrimary },
     quizDot: { backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },
     quizQuestion: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },

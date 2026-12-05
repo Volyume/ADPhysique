@@ -18,11 +18,12 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'AvoidedMovementsScreen.j
 
 describe('T1-20: AvoidedMovementsScreen cross-references Injuries & limitations', () => {
   test('renders the exact cross-lane line', () => {
-    expect(SRC).toContain('Injuries, pain, conditions and disabilities live under Injuries & limitations.');
+    // RE-WORDED (LOC-864, F-399): "live under" was jargon; the line says what to do.
+    expect(SRC).toContain('For an injury, pain or a condition, use Injuries & limitations.');
   });
 
   test('is tappable through to the HowYouTrain route', () => {
-    const site = SRC.indexOf('Injuries, pain, conditions and disabilities live under Injuries & limitations.');
+    const site = SRC.indexOf('For an injury, pain or a condition, use Injuries & limitations.');
     expect(site).toBeGreaterThan(-1);
     const before = SRC.slice(Math.max(0, site - 400), site);
     expect(before).toMatch(/onPress=\{\(\) => \{ haptics\.selection\(\); navigation\.navigate\('HowYouTrain'\); \}\}/);
@@ -31,7 +32,7 @@ describe('T1-20: AvoidedMovementsScreen cross-references Injuries & limitations'
 
   test('renders unconditionally (above the unavailable/loading/empty/list branches), so it is visible regardless of list state', () => {
     const headerSite = SRC.indexOf('<BackHeader title="Avoided movements"');
-    const crossLaneSite = SRC.indexOf('Injuries, pain, conditions and disabilities live under Injuries & limitations.');
+    const crossLaneSite = SRC.indexOf('For an injury, pain or a condition, use Injuries & limitations.');
     const unavailableSite = SRC.indexOf('{unavailable ? (');
     expect(headerSite).toBeGreaterThan(-1);
     expect(crossLaneSite).toBeGreaterThan(headerSite);
