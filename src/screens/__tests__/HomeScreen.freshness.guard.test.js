@@ -101,7 +101,7 @@ describe('failures are logged and out-of-range weights are said', () => {
 describe('TodayStrip weigh-in touch targets', () => {
   test('the weight field and Log button are 48 high, not 40', () => {
     const f = TS.slice(TS.indexOf('weightField: {'), TS.indexOf('weightField: {') + 300);
-    const l = TS.slice(TS.indexOf('logBtn: {'), TS.indexOf('logBtn: {') + 400);
+    const l = TS.slice(TS.indexOf('saveAction: {'), TS.indexOf('saveAction: {') + 400);
     expect(f).toMatch(/minHeight: spacing\.xxxl/);
     expect(l).toMatch(/minHeight: spacing\.xxxl/);
     expect(f + l).not.toMatch(/minHeight: 40/);

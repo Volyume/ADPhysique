@@ -22,9 +22,11 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from './Icon';
+import Press from './Press';
+import { designRole } from '../styles/designRole';
 import Button from './Button';
 import TextField from './TextField';
 import { colors, spacing, radius, type } from '../styles/theme';
@@ -83,16 +85,16 @@ export default function TodayStrip({
   // WeightLogged/WeightEmpty helpers below (unchanged decomposition).
   const t = useTheme();
   const live = {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    metricIcon: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    cellLabel: { ...t.type.caption, color: t.colors.textMuted },
+    card: { backgroundColor: t.colors.surface },
+    metricIcon: { backgroundColor: t.colors.surface2 },
+    cellLabel: { ...roleStyle('detailSmall'), color: t.colors.textMuted },
     cellValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    loggedPill: { borderColor: t.colors.success, backgroundColor: t.colors.surface2 },
-    loggedPillText: { ...t.type.caption, color: t.colors.textPrimary },
+    loggedPill: { backgroundColor: t.colors.surface2 },
+    loggedPillText: { ...roleStyle('detailSmall'), color: t.colors.textPrimary },
     logPrompt: { ...t.type.label, color: t.colors.textPrimary },
-    logWhy: { ...t.type.captionTight, color: t.colors.textMuted },
-    unit: { ...t.type.caption, color: t.colors.textMuted },
-    logBtnText: { ...t.type.label, color: t.colors.textPrimary },
+    logWhy: { ...roleStyle('detailSmall'), color: t.colors.textMuted },
+    unit: { ...roleStyle('detailSmall'), color: t.colors.textMuted },
+    saveActionText: { ...t.type.label, color: t.colors.textPrimary },
   };
   const [weightInput, setWeightInput] = useState('');
   const [weightInputSt, setWeightInputSt] = useState('');
@@ -243,10 +245,13 @@ export default function TodayStrip({
           // button must not take its haptic away.
           tick
           fullWidth={false}
-          style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
-          textStyle={[styles.logBtnText, live.logBtnText]}
+          style={[styles.saveAction, (!hasDraft || savingWeight) && styles.saveActionDisabled]}
+          textStyle={[styles.saveActionText, live.saveActionText]}
           onPress={submitWeight}
           disabled={!hasDraft || savingWeight}
+          // F-448: a disabled primary says why. Only the old look draws this button as a primary; the
+          // approved look draws it as the secondary, which carries no reason line (no copy added there).
+          disabledReason={t.redesign ? undefined : 'Enter your weight to log it.'}
           accessibilityLabel={t.redesign ? 'Save weight' : 'Log morning weight'}
           accessibilityState={{ disabled: !hasDraft || savingWeight }}
         />
@@ -257,19 +262,18 @@ export default function TodayStrip({
   function renderWeightLogged() {
     const hasTrendDoor = typeof onOpenTrend === 'function';
     return (
-      <TouchableOpacity
+      <Press
         style={styles.metricRow}
         onPress={hasTrendDoor ? onOpenTrend : startEdit}
         onLongPress={startEdit}
         delayLongPress={300}
-        accessibilityRole="button"
-        accessibilityLabel={hasTrendDoor
+        label={hasTrendDoor
           ? `Weight ${formatBodyWeightShort(todayWeight, bwu)} logged today. Tap to see your trend, long press to edit.`
           : `Weight ${formatBodyWeightShort(todayWeight, bwu)} logged today. Tap to edit.`}
       >
         <View style={styles.metricLeft}>
           <View style={[styles.metricIcon, live.metricIcon]}>
-            <Ionicons name="scale-outline" size={16} color={t.colors.textPrimary} />
+            <Icon name="scale-outline" role="inline" color={t.colors.textPrimary} />
           </View>
           <View style={styles.metricCopy}>
             <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
@@ -277,27 +281,26 @@ export default function TodayStrip({
           </View>
         </View>
         <View style={[styles.loggedPill, live.loggedPill]}>
-          <Ionicons name="checkmark-circle" size={14} color={t.colors.success} />
+          <Icon name="checkmark-circle" role="inline" color={t.colors.success} />
           <Text style={[styles.loggedPillText, live.loggedPillText]}>Logged</Text>
         </View>
-      </TouchableOpacity>
+      </Press>
     );
   }
 
   function renderWeightEmpty() {
     return (
-      <TouchableOpacity
+      <Press
         style={styles.metricRow}
         // Close-review nit (R9): the nested Log Button self-ticks on press;
         // a tap on the rest of the row must feel the same - one control,
         // one beat.
         onPress={() => { haptics.selection(); startEdit(); }}
-        accessibilityRole="button"
-        accessibilityLabel="Log morning weight"
+        label="Log morning weight"
       >
         <View style={styles.metricLeft}>
           <View style={[styles.metricIcon, live.metricIcon]}>
-            <Ionicons name="scale-outline" size={16} color={t.colors.textPrimary} />
+            <Icon name="scale-outline" role="inline" color={t.colors.textPrimary} />
           </View>
           <View style={styles.metricCopy}>
             <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
@@ -335,7 +338,7 @@ export default function TodayStrip({
           accessibilityLabel="Log morning weight"
           style={styles.metricAction}
         />
-      </TouchableOpacity>
+      </Press>
     );
   }
 
@@ -414,7 +417,7 @@ export default function TodayStrip({
       <View style={[styles.card, live.card]}>
         <View style={styles.editHeader}>
           <View style={[styles.metricIcon, live.metricIcon]}>
-            <Ionicons name="scale-outline" size={16} color={t.colors.textPrimary} />
+            <Icon name="scale-outline" role="inline" color={t.colors.textPrimary} />
           </View>
           <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
         </View>
@@ -430,6 +433,9 @@ export default function TodayStrip({
   );
 }
 
+// A type role as a plain style object, for the frozen styles below.
+const roleStyle = (name, color) => StyleSheet.flatten(designRole(name, color).style);
+
 const styles = StyleSheet.create({
   designEdit: { paddingVertical: spacing.sm, gap: spacing.sm },
   card: {
@@ -438,8 +444,6 @@ const styles = StyleSheet.create({
     // (16px, FOOD-DESIGN-STANDARD.md section 2); this strip's compact
     // padding/gap stays as-is, the density is deliberate.
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     gap: spacing.sm,
@@ -457,14 +461,12 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   metricCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   cellLabel: {
-    ...type.caption,
+    ...roleStyle('detailSmall'),
     color: colors.textMuted,
   },
   cellValue: {
@@ -477,18 +479,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xxs,
-    // R2 (2026-07-11): badge/pill class -> radius.full (FOOD-DESIGN-STANDARD.md
-    // section 4). The strip's OTHER inner sm radii (metricIcon/weightField/
-    // logBtn) are a recorded density decision and stay radius.sm.
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.success,
+    // F-323 / F-008: a rounded rectangle with no outline, not a pill. The
+    // strip's OTHER inner sm radii (metricIcon/weightField/saveAction) are a
+    // recorded density decision and stay radius.sm.
+    borderRadius: radius.md,
     backgroundColor: colors.surface2,
     paddingHorizontal: spacing.sm,
   },
-  loggedPillText: { ...type.caption, color: colors.textPrimary },
+  loggedPillText: { ...roleStyle('detailSmall'), color: colors.textPrimary },
   logPrompt: { ...type.label, color: colors.textPrimary },
-  logWhy: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
+  logWhy: { ...roleStyle('detailSmall'), color: colors.textMuted, marginTop: spacing.xxs },
   // R9/D70: fill/radius/label now come from the shared <Button
   // variant="primary">; the compact strip keeps its own minHeight/vertical
   // padding so the pill stays this row's height, not Button's roomier default.
@@ -531,8 +531,8 @@ const styles = StyleSheet.create({
     minWidth: 64,
     fontVariant: ['tabular-nums'],
   },
-  unit: { ...type.caption, color: colors.textMuted },
-  logBtn: {
+  unit: { ...roleStyle('detailSmall'), color: colors.textMuted },
+  saveAction: {
     borderRadius: radius.sm,
     minWidth: 76,
     // Match the weight input's minHeight (48) so the button and the field it
@@ -548,9 +548,9 @@ const styles = StyleSheet.create({
     // button can never drift from the field it sits beside.
     alignSelf: 'center',
   },
-  logBtnDisabled: { opacity: 0.5 },
+  saveActionDisabled: { opacity: 0.5 },
   // D153 (founder device report 2026-09-06): this label carried the dark
   // on-amber colour from before the D148 hierarchy; on the raised charcoal
   // primary it was dark on dark, so the Log button read as an empty shell.
-  logBtnText: { ...type.label, color: colors.textPrimary },
+  saveActionText: { ...type.label, color: colors.textPrimary },
 });

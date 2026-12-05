@@ -144,7 +144,6 @@ describe('weight cell', () => {
     expect(SOURCE).toContain('metricRow: {');
     expect(SOURCE).toContain('metricIcon: {');
     expect(SOURCE).toContain('metricAction: {');
-    expect(SOURCE).toContain('borderColor: colors.border');
     expect(SOURCE).toContain('backgroundColor: colors.surface2');
     // C5-P37-01 (D96): the Log button dropped from primary to secondary so
     // the session hero owns Home's single primary action. The law this pin
@@ -171,13 +170,13 @@ describe('weight cell', () => {
 describe('R2 radius cohesion (2026-07-11)', () => {
   // Lead-ruled one-liner: the "Logged" pill joins the pill/chip/badge class at
   // radius.full (FOOD-DESIGN-STANDARD.md section 4). The strip's OTHER inner sm
-  // radii (metricIcon/weightField/logBtn) are a recorded density decision and
+  // radii (metricIcon/weightField/saveAction) are a recorded density decision and
   // deliberately stay radius.sm; pinned here so neither side drifts.
-  test('loggedPill is a full-radius badge; density-exception radii stay sm', () => {
-    expect(SOURCE).toMatch(/loggedPill:\s*\{[\s\S]*?borderRadius:\s*radius\.full/);
+  test('loggedPill is a borderless rounded rectangle, not a pill (F-323); density-exception radii stay sm', () => {
+    expect(SOURCE).toMatch(/loggedPill:\s*\{[\s\S]*?borderRadius:\s*radius\.md/);
     expect(SOURCE).toMatch(/metricIcon:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
     expect(SOURCE).toMatch(/weightField:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
-    expect(SOURCE).toMatch(/logBtn:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
+    expect(SOURCE).toMatch(/saveAction:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
   });
 });
 

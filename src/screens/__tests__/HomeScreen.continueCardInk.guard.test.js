@@ -43,7 +43,7 @@ describe('AC-3: Continue-workout card ink uses colors.onPrimary, not colors.back
 
   test('the subtitle (continueSub) ink is withAlpha(colors.onPrimary, alpha.half)', () => {
     expect(HOME).toMatch(
-      /continueSub: \{ \.\.\.type\.caption, color: withAlpha\(colors\.onPrimary, alpha\.half\), marginTop: spacing\.xxs \},/,
+      /continueSub: \{ \.\.\.roleStyle\('detailSmall'\), color: withAlpha\(colors\.onPrimary, alpha\.half\), marginTop: spacing\.xxs \},/,
     );
   });
 

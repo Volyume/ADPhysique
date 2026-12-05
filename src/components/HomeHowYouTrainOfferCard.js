@@ -13,7 +13,6 @@
  */
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { spacing, type, radius, redesignTokens } from '../styles/theme';
 import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
@@ -56,7 +55,7 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
     <Card style={styles.card} accessibilityLabel="Anything Volyume should build your training around? Injuries, pain, long-term conditions or disabilities. Entirely optional.">
       <View style={styles.head}>
         <View style={[styles.icon, { backgroundColor: t.colors.primaryBg }]}>
-          <Ionicons name="body-outline" size={20} color={t.colors.primary} />
+          <Icon name="body-outline" role="row" color={t.colors.primary} />
         </View>
         <View style={styles.copy}>
           <Text style={[styles.title, { color: t.colors.textPrimary }]}>Anything Volyume should build your training around?</Text>

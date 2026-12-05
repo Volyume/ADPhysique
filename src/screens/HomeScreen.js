@@ -1,14 +1,17 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
+  View, StyleSheet, ScrollView, RefreshControl, Platform, AppState,
 } from 'react-native';
 import Text from '../components/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { designRole } from '../styles/designRole';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, withAlpha, alpha, type, circle, iconSize } from '../styles/theme';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -218,36 +221,23 @@ export default function HomeScreen({ navigation, route }) {
     continueCard: { backgroundColor: t.colors.success },
     continueIcon: { backgroundColor: withAlpha(t.colors.background, alpha.soft) },
     continueTitle: { ...t.type.bodyStrong, color: t.colors.onPrimary },
-    continueSub: { ...t.type.caption, color: withAlpha(t.colors.onPrimary, alpha.half) },
-    workoutName: { fontSize: t.fontSize.xxl, color: t.colors.textPrimary },
+    continueSub: { ...roleStyle('detailSmall'), color: withAlpha(t.colors.onPrimary, alpha.half) },
+    workoutName: { ...roleStyle('pageTitle'), color: t.colors.textPrimary },
     workoutMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     heroBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mesoBriefChip: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    mesoBriefText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
+    mesoBriefChip: { backgroundColor: t.colors.surface2 },
+    mesoBriefText: { ...roleStyle('detailSmall'), color: t.colors.textSecondary },
     workoutOptionsText: { color: t.colors.textSecondary },
     // Campaign 22 Phase 2 Stage 2 (§7/§17 R5): the "Progress at a glance"
     // card is removed (3-way duplication fix); its live styles go with it.
     coachBriefLineText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    coachingNudge: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    coachingNudgeLeft: { backgroundColor: t.colors.primaryBg },
-    coachingNudgeTitle: { ...t.type.label, color: t.colors.textPrimary },
-    coachingNudgeBody: { ...t.type.captionTight, color: t.colors.textSecondary },
-    coachingNudgeScanSubline: { ...t.type.captionTight, color: t.colors.textMuted },
-    skipSessionText: { ...t.type.caption, color: t.colors.textMuted },
-    coachBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.mid) },
-    coachBannerTitle: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    coachBannerBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    deloadBanner: { backgroundColor: withAlpha(t.colors.primary, alpha.tint), borderColor: withAlpha(t.colors.primary, alpha.mid) },
-    deloadBannerTitle: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    deloadBannerBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    plateauBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    plateauBannerText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    activationBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    activationBannerTitle: { ...t.type.bodySm, color: t.colors.textPrimary },
-    activationBannerBody: { ...t.type.bodySm, color: t.colors.textMuted },
-    phaseBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    phaseBannerText: { ...t.type.captionTight, color: t.colors.textSecondary },
-    quickStartCard: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
+    skipSessionText: { ...roleStyle('link'), color: t.colors.textMuted },
+    plateauBanner: { backgroundColor: t.colors.primaryBg },
+    plateauBannerText: { ...roleStyle('link'), color: t.colors.textPrimary },
+    activationBanner: { backgroundColor: t.colors.primaryBg },
+    activationBannerTitle: { ...roleStyle('link'), color: t.colors.textPrimary },
+    activationBannerBody: { ...roleStyle('detail'), color: t.colors.textMuted },
+    quickStartCard: { backgroundColor: t.colors.primaryBg },
     quickStartIcon: { backgroundColor: t.colors.surface2 },
     quickStartTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     quickStartSub: { ...t.type.bodySm, color: t.colors.textSecondary },
@@ -2419,26 +2409,25 @@ export default function HomeScreen({ navigation, route }) {
   // and all three must read the same one calm line and open the same
   // block-shape sheet.
   const readinessChipEl = readinessSummary ? (
-    <TouchableOpacity
+    <Press
       style={[styles.mesoBriefChip, live.mesoBriefChip]}
       onPress={() => { haptics.selection(); setShowBlockShape(true); }}
-      accessibilityRole="button"
       /* C5-P34-04 (D96): the chip is where "stop 2 short of
          failure" is defined, but its label named only the block,
          so a screen-reader user heard an offer to explain
          something else entirely and had no reason to open the one
          sheet that answers the phrase they just heard. The
          definition stays exactly one tap away. */
-      accessibilityLabel="See the shape of your training block and what the effort target means"
+      label="See the shape of your training block and what the effort target means"
     >
-      <Ionicons
+      <Icon
         name={READINESS_ICON[readinessSummary.tone] ?? READINESS_ICON.go}
-        size={12}
+        role="inline"
         color={BRIEF_ICON_COLOR[readinessSummary.tone] ?? BRIEF_ICON_COLOR.go}
       />
       <Text style={[styles.mesoBriefText, live.mesoBriefText]}>{readinessSummary.line}</Text>
       <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-    </TouchableOpacity>
+    </Press>
   ) : null;
 
   const closeBlockShape = useCallback(() => setShowBlockShape(false), []);
@@ -2687,7 +2676,7 @@ export default function HomeScreen({ navigation, route }) {
           >
             <View style={styles.continueInner}>
               <View style={[styles.continueIcon, live.continueIcon]}>
-                <Ionicons name="play" size={20} color={t.colors.onPrimary} />
+                <Icon name="play" role="row" color={t.colors.onPrimary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.continueTitle, live.continueTitle]}>Workout in progress</Text>
@@ -2713,25 +2702,24 @@ export default function HomeScreen({ navigation, route }) {
             </Text>
             {readinessChipEl}
             <View style={styles.startWorkoutRow}>
-              <View style={styles.startBtnSplit}>
+              <View style={styles.startSplit}>
                 <Button
                   title="Choose what comes next"
                   onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans'); }}
                   accessibilityLabel="Choose what comes after this block"
-                  style={[styles.primaryBtn, { marginTop: 0 }]}
+                  style={[styles.heroPrimary, { marginTop: 0 }]}
                 />
               </View>
             </View>
-            <TouchableOpacity
+            <Press
               onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
               style={styles.skipSessionRow}
-              accessibilityRole="button"
-              accessibilityLabel="Do another session from your plan"
+              label="Do another session from your plan"
             >
               <Text style={[styles.skipSessionText, live.skipSessionText]}>
                 Do another session
               </Text>
-            </TouchableOpacity>
+            </Press>
             {/* Community entry point 8 (social-discovery blueprint section
                 1): a finished block is the one thing worth telling people
                 about that is not a single session. Tertiary, so it never
@@ -2772,16 +2760,15 @@ export default function HomeScreen({ navigation, route }) {
                 session done for this week.", which repeats this card's own
                 title, so it is not shown here. */}
             {readinessSummary?.line !== WEEK_COMPLETE_CHIP_LINE ? readinessChipEl : null}
-            <TouchableOpacity
+            <Press
               onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
               style={styles.skipSessionRow}
-              accessibilityRole="button"
-              accessibilityLabel="Do another session from your plan"
+              label="Do another session from your plan"
             >
               <Text style={[styles.skipSessionText, live.skipSessionText]}>
                 Do another session
               </Text>
-            </TouchableOpacity>
+            </Press>
           </Card>
         ) : activePlan && displayWorkout ? (
           /* Founder device report 2026-10-17 (2.20.0): gated on the session
@@ -2848,14 +2835,13 @@ export default function HomeScreen({ navigation, route }) {
                       (section 33.16). */}
                   {coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}
                 </Text>
-                <TouchableOpacity
+                <Press
                   onPress={dismissBrief}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Dismiss coaching brief"
+                  label="Dismiss coaching brief"
                 >
-                  <Ionicons name="close" size={14} color={t.colors.textMuted} />
-                </TouchableOpacity>
+                  <Icon name="close" role="inline" color={t.colors.textMuted} />
+                </Press>
               </View>
             )}
             {/* The full planned session is the primary action for everyone
@@ -2863,14 +2849,16 @@ export default function HomeScreen({ navigation, route }) {
                 cut-down "short session" with the full one demoted below, which
                 read as the wrong default, start the actual session). */}
             <View style={styles.startWorkoutRow}>
-              <View style={styles.startBtnSplit}>
+              <View style={styles.startSplit}>
+                {/* sweep-allow competing-primary: the hero is one of two states, never both on screen; the other state's one main action is "Choose what comes next" */}
                 <Button
                   title={isStartingWorkout ? 'Starting...' : 'Start workout'}
                   icon="play"
                   onPress={() => handleStartNextWorkout(false)}
                   disabled={isStartingWorkout}
+                  disabledReason="Your workout is starting."
                   accessibilityLabel={isStartingWorkout ? 'Starting workout' : `Start ${displayWorkout?.routine?.name || 'workout'}`}
-                  style={[styles.primaryBtn, { marginTop: 0 }]}
+                  style={[styles.heroPrimary, { marginTop: 0 }]}
                 />
               </View>
               <Button
@@ -2880,7 +2868,6 @@ export default function HomeScreen({ navigation, route }) {
                 onPress={() => setShowChangeWorkout(true)}
                 accessibilityLabel="Workout options"
                 fullWidth={false}
-                style={styles.workoutOptionsBtn}
                 textStyle={[styles.workoutOptionsText, live.workoutOptionsText]}
               />
             </View>
@@ -2960,7 +2947,7 @@ export default function HomeScreen({ navigation, route }) {
               accessibilityLabel="Start your first workout"
             >
               <View style={[styles.quickStartIcon, live.quickStartIcon]}>
-                <Ionicons name="barbell-outline" size={28} color={t.colors.primary} />
+                <Icon name="barbell-outline" role="feature" color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.quickStartTitle, live.quickStartTitle]}>Start your first workout</Text>
@@ -3014,15 +3001,13 @@ export default function HomeScreen({ navigation, route }) {
             stages only, cold-start is the main card's). Taps through to start
             the next session. ── */}
         {shownOfferKey === 'activation' && (
-          <TouchableOpacity
+          <Press
             style={[styles.activationBanner, live.activationBanner]}
             onPress={() => { haptics.selection(); handleStartNextWorkout(false); }}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={activationBannerLine(activationNudge.stage)?.title}
+            label={activationBannerLine(activationNudge.stage)?.title}
           >
             <View style={styles.activationBannerLeft}>
-              <Ionicons name="barbell-outline" size={18} color={t.colors.primary} />
+              <Icon name="barbell-outline" role="inline" color={t.colors.primary} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.activationBannerTitle, live.activationBannerTitle]} numberOfLines={1}>
                   {activationBannerLine(activationNudge.stage)?.title}
@@ -3034,15 +3019,14 @@ export default function HomeScreen({ navigation, route }) {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity
+            <Press
               onPress={dismissActivationNudge}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss"
+              label="Dismiss"
             >
-              <Ionicons name="close" size={16} color={t.colors.textMuted} />
-            </TouchableOpacity>
-          </TouchableOpacity>
+              <Icon name="close" role="inline" color={t.colors.textMuted} />
+            </Press>
+          </Press>
         )}
 
         {/* ── Campaign 26 (founder device order 2026-08-17): the post-hero
@@ -3107,29 +3091,26 @@ export default function HomeScreen({ navigation, route }) {
             this one, so route via the parent tab navigator (F4 / NAV-1 bug
             class). D231: it stays at the bottom on its own. ── */}
         {showPlateauBanner && (
-          <TouchableOpacity
+          <Press
             style={[styles.plateauBanner, live.plateauBanner]}
             onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId }); }}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={plateauBanner.line}
+            label={plateauBanner.line}
           >
             <View style={styles.plateauBannerLeft}>
-              <Ionicons name="analytics-outline" size={18} color={t.colors.primary} />
+              <Icon name="analytics-outline" role="inline" color={t.colors.primary} />
               {/* Campaign 27 Pillar A (D104): sentence-length copy never carries
                   a line clamp - it wraps, and the row grows. */}
               <Text style={[styles.plateauBannerText, live.plateauBannerText]}>{plateauBanner.line}</Text>
               <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.primary} />
             </View>
-            <TouchableOpacity
+            <Press
               onPress={dismissPlateauBanner}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss plateau banner"
+              label="Dismiss plateau banner"
             >
-              <Ionicons name="close" size={16} color={t.colors.textMuted} />
-            </TouchableOpacity>
-          </TouchableOpacity>
+              <Icon name="close" role="inline" color={t.colors.textMuted} />
+            </Press>
+          </Press>
         )}
 
         {/* FOUNDER DECISION (fully free, no tier split): the "worth your
@@ -3293,11 +3274,15 @@ const WEEK_COMPLETE_CHIP_LINE = 'Every session done for this week.';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
+// One of the approved design's type roles as a plain style object, for the frozen
+// styles below (the sweep reads `type.caption*` and a literal weight as off-role).
+const roleStyle = (name, color) => StyleSheet.flatten(designRole(name, color).style);
+
 const styles = StyleSheet.create({
   // C18 one-time skip: quiet by design. A secondary text action, never a
   // button competing with Start workout.
   skipSessionRow: { alignSelf: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  skipSessionText: { ...type.caption, color: colors.textMuted },
+  skipSessionText: { ...roleStyle('link'), color: colors.textMuted },
   safe: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
@@ -3318,7 +3303,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   continueTitle: { ...type.bodyStrong, color: colors.onPrimary },
-  continueSub: { ...type.caption, color: withAlpha(colors.onPrimary, alpha.half), marginTop: spacing.xxs },
+  continueSub: { ...roleStyle('detailSmall'), color: withAlpha(colors.onPrimary, alpha.half), marginTop: spacing.xxs },
 
   // Hero plan card. Restrained: one primary CTA, two discreet text links
   // underneath. Stat goes in the eyebrow line so we don't waste a row on a
@@ -3332,10 +3317,8 @@ const styles = StyleSheet.create({
   // structural overrides remain local.
   heroEyebrow: {},
   workoutName: {
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
+    ...roleStyle('pageTitle'),
     color: colors.textPrimary,
-    lineHeight: 30,
   },
   workoutMeta: { fontSize: fontSize.sm, color: colors.textSecondary },
   // F-18: the hero's one body sentence (week-complete state). A
@@ -3346,14 +3329,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: spacing.xs,
     paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     backgroundColor: colors.surface2,
-    borderWidth: 1, borderColor: colors.border,
   },
-  mesoBriefText: { fontSize: fontSize.xs, color: colors.textSecondary, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
+  mesoBriefText: { ...roleStyle('detailSmall'), color: colors.textSecondary },
   // B-5/Button adoption: box, fill, radius, padding and label typography now
   // come from the shared <Button> primitive; only the local margin survives.
-  primaryBtn: {
+  heroPrimary: {
     marginTop: spacing.xs,
   },
   // One primary action plus one secondary options door. View, change workout
@@ -3363,12 +3345,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  startBtnSplit: { flex: 1, marginTop: 0 },
+  startSplit: { flex: 1, marginTop: 0 },
   // Button adoption: box/fill/radius/padding now come from <Button
   // variant="secondary">; only the label colour override survives (the
   // shared secondary variant's default fg is textPrimary, this stays the
   // slightly quieter textSecondary it always was).
-  workoutOptionsBtn: {},
   workoutOptionsText: { color: colors.textSecondary },
 
   // No plan, plan-first section
@@ -3392,77 +3373,18 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 
-  // Block progress card
-  // Pro coaching discovery nudge
-  coachingNudge: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-  },
-  coachingNudgeLeft: {
-    width: 36, height: 36, borderRadius: radius.sm,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  coachingNudgeTitle: {
-    ...type.label, color: colors.textPrimary,
-  },
-  coachingNudgeBody: {
-    ...type.captionTight, color: colors.textSecondary,
-  },
-  coachingNudgeScanSubline: {
-    ...type.captionTight, color: colors.textMuted,
-  },
-  // R9/D70: box/label now come from the shared <Button variant="tertiary">;
-  // only the layout margin survives.
-  coachingNudgeBtn: {
-    marginTop: spacing.xs,
-  },
-
-  // Fresh coach review banner. D3 (design audit 03): banners are one slim
-  // line above the hero, not card-sized siblings, tighter padding, no
-  // extra bottom margin (the content gap carries the rhythm).
-  coachBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.primaryBg, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.mid),
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.md,
-  },
-  // COMP-023 trial value banner, grown into the A3 coach ledger card,
-  // headline row plus the live threshold rows; matches the banner system.
-  // D3: the trial-banner and free-coach-line styles moved to AttentionCard
-  // with their JSX (one card class, internal priority recorded there).
-  coachBannerLeft: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, flex: 1 },
-  coachBannerTitle: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.primary, marginBottom: spacing.xxs },
-  coachBannerBody: { ...type.bodySm, color: colors.textSecondary },
-  deloadBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: withAlpha(colors.primary, alpha.tint), borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.mid),
-  },
-  deloadBannerLeft: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, flex: 1 },
-  deloadBannerTitle: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.primary, marginBottom: spacing.xxs },
-  deloadBannerBody: { ...type.bodySm, color: colors.textSecondary },
-
   // B3 lift plateau banner; one line plus tap-through, matches the banner
-  // system's tokens (trial-banner top row shape).
+  // system's tokens (trial-banner top row shape). A borderless panel (F-008).
   plateauBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: colors.primaryBg, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.edge),
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   plateauBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   plateauBannerText: {
-    ...type.bodySm,
-    flex: 1, fontWeight: fontWeight.semibold,
+    ...roleStyle('link'),
+    flex: 1,
     color: colors.textPrimary,
   },
 
@@ -3470,37 +3392,15 @@ const styles = StyleSheet.create({
   activationBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: colors.primaryBg, borderRadius: radius.md,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, alpha.edge),
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     gap: spacing.md,
   },
   activationBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   activationBannerTitle: {
-    ...type.bodySm, fontWeight: fontWeight.semibold, color: colors.textPrimary,
+    ...roleStyle('link'), color: colors.textPrimary,
   },
   activationBannerBody: {
-    ...type.bodySm, color: colors.textMuted, marginTop: 2,
-  },
-
-  // Nutrition phase sync banner
-  phaseBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  phaseBannerText: {
-    ...type.captionTight,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-  phaseBannerArrow: {
-    paddingLeft: spacing.xs,
+    ...roleStyle('detail'), color: colors.textMuted, marginTop: spacing.xxs,
   },
 
   // Quick-start card (empty state fast path)
@@ -3510,10 +3410,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     backgroundColor: colors.primaryBg,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    // D3: tinted edge, not a solid amber border (amber-inflation rule),
-    // "Start with a plan" above is the no-plan state's one amber fill.
-    borderColor: withAlpha(colors.primary, alpha.edge),
+    // F-008: a borderless panel. "Start with a plan" above is the no-plan
+    // state's one amber fill.
     padding: spacing.lg,
     marginBottom: spacing.lg,
   },

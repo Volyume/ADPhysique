@@ -1400,7 +1400,7 @@ describe('VOCABULARY: the words are glossed where they are first met (C5-P34-*, 
     const home = read('screens/HomeScreen.js');
     // The chip publishes "stop N short of failure" and opens the only sheet
     // that defines it; its label named the block and nothing else.
-    expect(home).toContain('accessibilityLabel="See the shape of your training block and what the effort target means"');
+    expect(home).toContain('label="See the shape of your training block and what the effort target means"');
     // RE-ANCHORED 2026-09-22 (founder order): the block sheet does not explain
     // reps in reserve.
     expect(read('components/HomeBlockShapeSheet.js')).not.toContain('GLOSSARY.rir');

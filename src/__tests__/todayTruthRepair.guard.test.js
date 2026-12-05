@@ -276,7 +276,7 @@ describe('Task 3: the morning-weight Log button shares the row alignment', () =>
     // themselves, not compensated with a device-specific offset.
     expect(read('components/Button.js')).toContain("alignSelf: fullWidth ? 'stretch' : 'flex-start'");
     expect(STRIP).toMatch(/metricAction: \{[\s\S]*?alignSelf: 'center',[\s\S]*?\},/);
-    expect(STRIP).toMatch(/logBtn: \{[\s\S]*?alignSelf: 'center',[\s\S]*?\},/);
+    expect(STRIP).toMatch(/saveAction: \{[\s\S]*?alignSelf: 'center',[\s\S]*?\},/);
     // No magic numbers: the fix adds no top/bottom offset.
     expect(STRIP).not.toMatch(/marginTop: -\d/);
     expect(STRIP).not.toMatch(/top: -\d/);
