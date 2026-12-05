@@ -26,6 +26,9 @@ const ROOT_NAVIGATOR = fs.readFileSync(
   'utf8',
 );
 
+const { preloadForResettingSuite } = require('../../__tests__/mountGuards');
+preloadForResettingSuite(() => { require('../SettingsAboutScreen'); });
+
 describe('SettingsFaq wiring (CP-9/D16)', () => {
   test('RootNavigator registers the SettingsFaq screen', () => {
     expect(ROOT_NAVIGATOR).toMatch(

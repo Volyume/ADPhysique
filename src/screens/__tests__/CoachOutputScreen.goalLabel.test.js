@@ -389,6 +389,9 @@ afterEach(async () => {
   await AsyncStorage.clear();
 });
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CoachOutputScreen'));
+
 describe('CoachOutputScreen week line: goal under the person\'s own name, engine value unchanged', () => {
   beforeEach(() => { engine.__calls.length = 0; });
 

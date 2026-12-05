@@ -72,6 +72,9 @@ beforeEach(() => {
   listMyGroups.mockResolvedValue([]);
 });
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CommunityComposeScreen'));
+
 describe('manual post: the audience chooser', () => {
   test('offers Followers and Everyone with no groups when the caller is in none', async () => {
     const { tree } = await mount({ kind: 'session', workoutId: 'w1' });

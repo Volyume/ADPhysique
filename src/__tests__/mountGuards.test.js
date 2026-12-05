@@ -24,6 +24,13 @@
  *    and a guard parses every screen-mount suite so no other test can carry
  *    a budget of its own.
  *
+ * 5. The class, swept (LOC-948). The cold-load cause above was live in every
+ *    suite that requires a screen inside a test, not only the mount suites:
+ *    the last describe scans all test files and fails one that does so
+ *    without preloading that screen at the top of the file, through
+ *    preloadModuleGraph, preloadScreens, or (for a suite that resets modules or
+ *    registers jest.doMock before its own require) preloadForResettingSuite.
+ *
  * 4. The lead's ruling on LOC-426 (card 26b8f79d): every other screen-mount
  *    test has a 15 s processor budget, checked when it ends, and an 81 s
  *    Jest timer that only catches a hang. A child Jest run below shows a
@@ -394,5 +401,125 @@ describe('no test in the screen-mount suites carries a budget of its own except 
       'screen-mount.loggerActiveWorkout.test.js',
       'screen-mount.twoLevelTap.test.js',
     ]);
+  });
+});
+
+// ─── The class: a screen loaded inside a test's own time limit (LOC-948) ───
+function allTestFiles(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) allTestFiles(full, out);
+    else if (e.name.endsWith('.test.js')) out.push(full);
+  }
+  return out;
+}
+// Specifiers of screens required by code that runs under a time limit: inside
+// a test or hook callback, or inside a helper function a test can call. Not a
+// require in a describe body (Jest runs those while it collects the file,
+// before any hook or test, so no limit applies) and not one at module scope.
+// Found from the syntax tree, so a `require(...)` quoted in a string (a source
+// assertion) and one inside a jest.mock / jest.doMock factory are not counted.
+function inBodyScreenRequires(src) {
+  if (!/Screen'\)|\/screens\/[A-Z]/.test(src)) return [];
+  const parser = require('@babel/parser');
+  const traverse = require('@babel/traverse').default;
+  const ast = parser.parse(src, { sourceType: 'unambiguous', plugins: ['jsx'], errorRecovery: true });
+  const isDescribeCallback = (fn, parent) => {
+    if (!parent || parent.type !== 'CallExpression' || !parent.arguments.includes(fn)) return false;
+    let callee = parent.callee;
+    while (callee.type === 'MemberExpression' || callee.type === 'CallExpression') {
+      callee = callee.type === 'MemberExpression' ? callee.object : callee.callee;
+    }
+    return callee.type === 'Identifier' && /^(describe|fdescribe|xdescribe)$/.test(callee.name);
+  };
+  const found = new Set();
+  traverse(ast, {
+    CallExpression(path) {
+      const { callee, arguments: args } = path.node;
+      if (callee.type !== 'Identifier' || callee.name !== 'require') return;
+      if (args.length !== 1 || args[0].type !== 'StringLiteral') return;
+      const spec = args[0].value;
+      if (!/^(\.\.?\/)+/.test(spec)) return;
+      if (!/\/[A-Z][A-Za-z0-9]*Screen$|\/screens\/[A-Z][A-Za-z0-9]*$/.test(spec)) return;
+      // A mock factory is not a load: skip anything inside jest.mock/doMock/...
+      // (jest.isolateModules is a load, so it is not skipped).
+      const inMock = path.findParent((q) => q.isCallExpression()
+        && q.node.callee.type === 'MemberExpression'
+        && q.node.callee.object.type === 'Identifier' && q.node.callee.object.name === 'jest'
+        && q.node.callee.property.type === 'Identifier'
+        && /^(mock|doMock|unmock|requireActual|requireMock)$/.test(q.node.callee.property.name));
+      if (inMock) return;
+      const fn = path.getFunctionParent();
+      if (!fn) return; // module scope
+      if (isDescribeCallback(fn.node, fn.parentPath.node)) return; // collection time
+      found.add(spec);
+    },
+  });
+  return [...found];
+}
+const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// True when the file preloads this specifier at its top level.
+function isPreloaded(src, spec) {
+  const name = spec.split('/').pop();
+  const e = escapeRe(spec);
+  return (
+    new RegExp(`^preloadModuleGraph\\(.*['"]${e}['"]`, 'm').test(src) // require.resolve('x') or path.join(__dirname, 'x')
+    || new RegExp(`^preloadModuleGraph\\(path\\.join\\(__dirname, .*['"]${name}['"]`, 'm').test(src)
+    || (/\/screens\/[A-Z]/.test(spec) && /^preloadScreens\(/m.test(src) && new RegExp(`['"]${name}['"]`).test(src))
+    || new RegExp(`^(preloadForResettingSuite|beforeAll)\\(.*require\\('${e}'\\)`, 'm').test(src)
+  );
+}
+
+describe('no suite loads a screen inside a test without preloading it', () => {
+  const root = path.join(__dirname, '..');
+  // This file quotes the lines it looks for.
+  const files = allTestFiles(root).filter((f) => f !== __filename);
+
+  test('the scan sees the suites it is meant to cover', () => {
+    expect(files.length).toBeGreaterThan(200);
+    const withScreens = files.filter((f) => inBodyScreenRequires(fs.readFileSync(f, 'utf8')).length);
+    expect(withScreens.length).toBeGreaterThan(20);
+  });
+
+  test('every screen required in a test body is preloaded at the top of its file', () => {
+    const offenders = [];
+    for (const f of files) {
+      const src = fs.readFileSync(f, 'utf8');
+      for (const spec of inBodyScreenRequires(src)) {
+        if (!isPreloaded(src, spec)) offenders.push(`${path.relative(root, f)}: ${spec}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  }, 60000);
+
+  test('the scanner flags a bare in-test load, ignores quoted source, and accepts each preload form', () => {
+    const body = "  const S = require('../screens/FooScreen').default;\n";
+    const bare = `test('x', async () => {\n${body}});`;
+    expect(inBodyScreenRequires(bare)).toEqual(['../screens/FooScreen']);
+    expect(isPreloaded(bare, '../screens/FooScreen')).toBe(false);
+    const quoted = "  expect(NAV).toContain(\"lazyScreen(() => require('../screens/FooScreen').default)\");";
+    expect(inBodyScreenRequires(quoted)).toEqual([]);
+    expect(inBodyScreenRequires("  jest.doMock('../screens/FooScreen', () => require('../screens/FooScreen'));")).toEqual([]);
+    // The forms the repo already uses, and the variant for a resetting suite.
+    expect(isPreloaded("preloadModuleGraph(require.resolve('../screens/FooScreen'));\n" + bare, '../screens/FooScreen')).toBe(true);
+    expect(isPreloaded("preloadModuleGraph(path.join(__dirname, '../screens', 'FooScreen'));\n" + bare, '../screens/FooScreen')).toBe(true);
+    expect(isPreloaded("preloadScreens(['BarScreen', 'FooScreen']);\n" + bare, '../screens/FooScreen')).toBe(true);
+    expect(isPreloaded("preloadScreens(['BarScreen']);\n" + bare, '../screens/FooScreen')).toBe(false);
+    expect(isPreloaded("preloadForResettingSuite(() => { require('../screens/FooScreen'); });\n" + bare, '../screens/FooScreen')).toBe(true);
+    // Where the load runs decides whether a limit applies (LOC-948 round 3).
+    const inDescribe = "describe('d', () => {\n  const S = require('../screens/FooScreen').default;\n  test('t', () => { expect(S).toBeTruthy(); });\n});";
+    expect(inBodyScreenRequires(inDescribe)).toEqual([]);
+    const inTestInDescribe = "describe('d', () => {\n  test('t', () => {\n    const S = require('../screens/FooScreen').default;\n  });\n});";
+    expect(inBodyScreenRequires(inTestInDescribe)).toEqual(['../screens/FooScreen']);
+    const inHook = "describe('d', () => {\n  beforeEach(() => {\n    require('../screens/FooScreen');\n  });\n});";
+    expect(inBodyScreenRequires(inHook)).toEqual(['../screens/FooScreen']);
+    const inEach = "test.each([1])('t %s', () => {\n  require('../screens/FooScreen');\n});";
+    expect(inBodyScreenRequires(inEach)).toEqual(['../screens/FooScreen']);
+    const inHelper = "async function mount() {\n  return require('../screens/FooScreen').default;\n}";
+    expect(inBodyScreenRequires(inHelper)).toEqual(['../screens/FooScreen']);
+    expect(inBodyScreenRequires("const S = require('../screens/FooScreen').default;")).toEqual([]);
+    // A different screen's preload does not cover this one.
+    expect(isPreloaded("preloadModuleGraph(require.resolve('../screens/BarScreen'));\n" + bare, '../screens/FooScreen')).toBe(false);
   });
 });

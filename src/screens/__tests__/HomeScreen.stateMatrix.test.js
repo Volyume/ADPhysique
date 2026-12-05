@@ -310,6 +310,21 @@ if (typeof global.requestAnimationFrame === 'undefined') {
 
 jest.setTimeout(20_000);
 
+// LOC-948: two things that used to differ from run to run.
+// 1. The clock. The fixtures read Date.now() and new Date(), so every run saw
+//    its own day and week. It is pinned to one fixed instant (override with
+//    TEST_CLOCK_NOW to sweep the weekdays; see helpers/pinClock.js).
+// 2. The screen's first load. The first mount used to require HomeScreen inside
+//    the test, so a cold transform cache spent that test's 20 s on loading the
+//    module graph; the timed-out act() then overlapped the next test's and 65 of
+//    86 failed. It is now loaded at module scope with preloadModuleGraph
+//    (src/__tests__/mountGuards.js), outside every test's budget.
+const { pinClock } = require('../../__tests__/helpers/pinClock');
+const restoreClock = pinClock();
+afterAll(restoreClock);
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
+
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;

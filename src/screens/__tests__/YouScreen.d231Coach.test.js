@@ -434,6 +434,9 @@ const THIS_WEEK_CARD = /^Weekly check-in\. |^This week's decision \u00B7 See why
 const cardText = (tree) => byLabel(tree, THIS_WEEK_CARD)[0]?.props.accessibilityLabel;
 
 // ─── 1. The order, and what left ──────────────────────────────────────────
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../YouScreen'));
+
 describe('Coach: top to bottom', () => {
   // Flag on: the status block, the check-in row, Your week, ONE Progress link
   // row (the Progress tab holds Training, Body, Progress photos, Recovery,

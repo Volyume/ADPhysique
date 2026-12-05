@@ -97,6 +97,44 @@
  * scenarios.*.data.js file (other agents own them).
  */
 
+// The platform modules the screen cannot load without. One place, so the
+// preload below warms the screen's graph under the same mocks the test uses.
+function mockPlatformModules() {
+  jest.doMock('expo-haptics', () => ({
+    impactAsync: jest.fn(() => Promise.resolve()),
+    notificationAsync: jest.fn(() => Promise.resolve()),
+    selectionAsync: jest.fn(() => Promise.resolve()),
+    ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+    NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  }));
+  jest.doMock('@react-navigation/native', () => ({
+    useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+    useFocusEffect: jest.fn(),
+  }));
+  jest.doMock('expo-notifications', () => ({
+    setNotificationHandler: jest.fn(),
+    scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
+    cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+    cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
+    getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+    getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+    requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+    setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
+    addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
+    addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
+    SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar' },
+    AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
+    AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
+  }));
+  jest.doMock('@shopify/react-native-skia', () => ({
+    Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+    useFont: () => null, useImage: () => null,
+  }));
+}
+
+const { preloadForResettingSuite } = require('../mountGuards');
+preloadForResettingSuite(() => { mockPlatformModules(); require('../../screens/CoachOutputScreen'); });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // GAP C(i): CoachOutputScreen Apply-training tap persists the CLAMPED value
 // ═══════════════════════════════════════════════════════════════════════════
@@ -129,36 +167,7 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
 
   test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
     jest.resetModules();
-    jest.doMock('expo-haptics', () => ({
-      impactAsync: jest.fn(() => Promise.resolve()),
-      notificationAsync: jest.fn(() => Promise.resolve()),
-      selectionAsync: jest.fn(() => Promise.resolve()),
-      ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
-      NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
-    }));
-    jest.doMock('@react-navigation/native', () => ({
-      useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
-      useFocusEffect: jest.fn(),
-    }));
-    jest.doMock('expo-notifications', () => ({
-      setNotificationHandler: jest.fn(),
-      scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
-      cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
-      cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
-      getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
-      getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
-      requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
-      setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
-      addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
-      addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
-      SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar' },
-      AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
-      AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
-    }));
-    jest.doMock('@shopify/react-native-skia', () => ({
-      Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
-      useFont: () => null, useImage: () => null,
-    }));
+    mockPlatformModules();
 
     // Mock ONLY runWeeklyCoach on the weeklyCoach module; every other export
     // (mapCalsAdherence, corroborateConfidenceLevel) stays real, since the

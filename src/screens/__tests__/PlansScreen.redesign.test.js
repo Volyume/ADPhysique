@@ -561,6 +561,10 @@ const rowsNamed = (tree, label) => hostNodes(tree, (n) => n.type === 'Text' && [
 // block's own progress as the bar, the week's workouts as a marked sequence, one Start workout, and one Manage
 // programme list. The redesign flag is on for 4.0.0 and the old look of this screen went with the old card, so the
 // "flag off" cases are retired with it.
+
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../PlansScreen'));
+
 describe('Train under the redesign: one programme name', () => {
   test('the heading is the shared heading string, drawn once, with no full-name control for a name that fits', async () => {
     useAppStore.setState(USER);

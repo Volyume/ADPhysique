@@ -525,6 +525,9 @@ const LEGACY_SWAP_RESULT = {
 // data from today. I don't want it there full stop."): Today no longer reads
 // the recovery loader or shows a recovery line, however much the recovery
 // modules would say; the Recovery screen keeps every estimate.
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
+
 describe('Today shows no recovery data (D224)', () => {
   test('no recovery line, no link to Recovery, and the recovery loader is never read', async () => {
     useAppStore.setState(PRO_USER);

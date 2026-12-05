@@ -255,6 +255,13 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   await act(async () => { tree.unmount(); });
 }
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CascadeGateScreen'));
+preloadModuleGraph(require.resolve('../SubscriptionScreen'));
+preloadModuleGraph(require.resolve('../NutritionEducationScreen'));
+preloadModuleGraph(require.resolve('../CoachHeldHistoryScreen'));
+preloadModuleGraph(require.resolve('../CoachingRemindersScreen'));
+
 describe('CP-10 batch G lane 1: flag on, one light palette, a theme choice does not change the chrome (same instance, no remount)', () => {
   test('CascadeGateScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../CascadeGateScreen').default;

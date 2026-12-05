@@ -87,6 +87,33 @@ function preloadModuleGraph(file) {
   return exportsObject;
 }
 
+/**
+ * The variant for a suite that resets modules or registers jest.doMock before
+ * its own require (LOC-948). preloadModuleGraph loads into the suite's own
+ * registry, and a module cached there would be returned to the test instead of
+ * the one its doMock asked for, or thrown away by jest.resetModules. This one
+ * loads in an isolated registry in beforeAll (a limit of its own): it warms the
+ * transform cache, which is most of the cold cost, and leaves the suite's
+ * registry untouched. A load that throws (the suite's mocks are registered
+ * inside the test, so they are not there yet) is dropped, the files visited
+ * before it stay warm, and the test reports any real fault itself. Mock
+ * factories are not isolated: a jest.doMock made inside the load stays
+ * registered for the rest of the file, so register only mocks the tests
+ * register too. Use preloadModuleGraph for every other suite.
+ *
+ * @param {() => void} load requires the modules the tests will require
+ * @param {number} [timeoutMs] limit of the hook
+ */
+function preloadForResettingSuite(load, timeoutMs = 300_000) {
+  beforeAll(() => {
+    try {
+      jest.isolateModules(load);
+    } catch (_) {
+      // Best effort: see above.
+    }
+  }, timeoutMs);
+}
+
 function assertPreloaded(component, label = 'component') {
   if (preloaded.has(component)) return;
   throw new Error(
@@ -307,6 +334,7 @@ module.exports = {
   createProcessorBudget,
   installProcessorBudget,
   preloadModuleGraph,
+  preloadForResettingSuite,
   assertPreloaded,
   actScopeOpen,
   installActScopeGuard,

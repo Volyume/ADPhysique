@@ -421,6 +421,9 @@ const flat = (tree) => flattenText(tree);
 const rowByLabel = (tree, label) => byLabel(tree, label)[0];
 
 // ─── 1. No Progress statistics on Coach ───────────────────────────────────
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../YouScreen'));
+
 describe('Coach home, redesigned: one Progress row, no Progress figures (item 26)', () => {
   test('the Progress sections and their rows are gone; one Progress row stays', async () => {
     await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], daysPerWeek: 4 } });

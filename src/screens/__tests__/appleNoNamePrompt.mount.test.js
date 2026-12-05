@@ -416,6 +416,9 @@ afterEach(() => {
 // unchanged in source at ProOnboardingScreen.js:1396-1400 and :856.
 
 // ── The Pro route ───────────────────────────────────────────────────────────
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
+
 describe('ProOnboardingScreen (Pro onboarding)', () => {
   const Screen = () => require('../ProOnboardingScreen').default;
 

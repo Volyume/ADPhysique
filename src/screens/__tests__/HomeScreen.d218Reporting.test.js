@@ -519,6 +519,9 @@ beforeEach(() => {
 // data from today. I don't want it there full stop."): the week's volume was
 // computed only for the coach brief's fatigue rules, which are gone, so Home
 // computes no week stats and the brief is handed none.
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
+
 describe('D218 (F-8, P21) and D224: Home computes no week stats for the brief', () => {
   test('the brief is handed no weekly volume, fatigue or deload reading', async () => {
     useAppStore.setState(userState());
