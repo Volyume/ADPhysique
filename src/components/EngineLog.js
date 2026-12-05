@@ -104,7 +104,7 @@ export default function EngineLog({ userId }) {
     <View style={[styles.card, live.card]}>
       {/* AY-5 (2026-07-09 design audit): expanded-state so the disclosure is
           screen-reader navigable (matches CollapsibleSection.js's convention). */}
-      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.header} onPress={() => setOpen(v => !v)} activeOpacity={0.7}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Coaching log. ${repWarnings.length + adaptationHistory.length} recent coaching decisions`} accessibilityState={{ expanded: open }} style={styles.header} onPress={() => setOpen(v => !v)} activeOpacity={0.7}>
         <View style={styles.headerLeft}>
           <View style={[styles.iconWrap, live.iconWrap]}>
             <Ionicons name="pulse" size={18} color={t.colors.primary} />

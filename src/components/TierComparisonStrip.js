@@ -76,8 +76,18 @@ export default function TierComparisonStrip({
     </View>
   );
 
+  // The label carries what the column shows (name, price, cadence, the three rows): a bare
+  // "Pro plan" would hide the price and the comparison from a screen reader (LOC-873).
+  const proPrice = priceFor('pro', pricingWindow);
+  const proLabel = [
+    'Pro plan',
+    proPrice ? `${proPrice} ${pricingWindow === 'annual' ? 'per year' : 'per month'}` : null,
+    ...COMPARISON_ROWS.map((row) => row.pro),
+  ].filter(Boolean).join('. ');
+
   const ProColumn = (
     <Pressable accessibilityRole="button"
+      accessibilityLabel={proLabel}
       onPress={onPickPro}
       disabled={!onPickPro}
       style={({ pressed }) => [
@@ -88,7 +98,7 @@ export default function TierComparisonStrip({
       ]}
     >
       <Text style={[styles.colHeader, live.colHeader]}>Pro</Text>
-      <Text style={[styles.colPrice, live.colPrice]}>{priceFor('pro', pricingWindow) ?? '…'}</Text>
+      <Text style={[styles.colPrice, live.colPrice]}>{proPrice ?? '…'}</Text>
       {/* COMP-007: cadence suffix so the annual price isn't misread as monthly. */}
       <Text style={[styles.colCadence, live.colCadence]}>{pricingWindow === 'annual' ? 'per year' : 'per month'}</Text>
       {COMPARISON_ROWS.map((row, i) => (

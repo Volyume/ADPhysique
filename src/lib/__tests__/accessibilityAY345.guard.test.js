@@ -110,8 +110,16 @@ describe('AY-4: RoutineDetailScreen modal isolation', () => {
 describe('AY-5: EngineLog announces expanded/collapsed state', () => {
   test('the collapsible header carries accessibilityState={{ expanded }}', () => {
     const source = read('components/EngineLog.js');
-    expect(source).toMatch(
-      /<TouchableOpacity accessibilityRole="button" accessibilityState=\{\{ expanded: open \}\} style=\{styles\.header\}/,
-    );
+    // The header's opening tag, whatever order its attributes are written in.
+    const header = source.match(/<TouchableOpacity\b[^>]*style=\{styles\.header\}[^>]*>/);
+    expect(header).not.toBeNull();
+    expect(header[0]).toMatch(/accessibilityRole="button"/);
+    expect(header[0]).toMatch(/accessibilityState=\{\{ expanded: open \}\}/);
+  });
+
+  test('the header label speaks the count the header shows (LOC-873)', () => {
+    const source = read('components/EngineLog.js');
+    const header = source.match(/<TouchableOpacity\b[^>]*style=\{styles\.header\}[^>]*>/);
+    expect(header[0]).toMatch(/accessibilityLabel=\{`Coaching log\. \$\{[^}]+\} recent coaching decisions`\}/);
   });
 });

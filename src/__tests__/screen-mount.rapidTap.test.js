@@ -13,6 +13,7 @@
 const {
   useAppStore,
   mountScreen,
+  requireScreen,
   unmountTree,
   SCREENS_TO_SWEEP,
   STATE_VARIANTS,
@@ -27,14 +28,11 @@ describe('Rapid double-tap stress on every screen', () => {
   for (const screenName of SCREENS_TO_SWEEP) {
     test(`${screenName}: 5x rapid tap on every button`, async () => {
       useAppStore.setState(PRO_LOADED);
-      let Screen;
-      try { Screen = require(`../screens/${screenName}`).default; } catch (_) { return; }
-      if (!Screen) return;
+      const Screen = requireScreen(screenName);
       let tree = null;
       try {
         const result = await mountScreen(Screen);
         tree = result.tree;
-        if (!tree) return;
         const { failures } = await bashTappablesRapid(tree, 5);
         const real = failures.filter(f =>
           !/getState\b|dispatch\b|navigation\.navigate\b|getParent\b/i.test(f.error),

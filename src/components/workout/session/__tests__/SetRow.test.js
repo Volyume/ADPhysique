@@ -282,8 +282,10 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(next.colour).not.toBe(pending.colour);
   });
 
-  // F-188: the quiet outline is the one the design system sets at 3:1 on white.
-  test('the pending outline (#858B91) is at least 3:1 against white', () => {
+  // F-188: the quiet outline is the one the design system sets at 3:1 on white. LOC-873 (F-313)
+  // darkened it from #858B91 to #7A8187 so it also clears 3:1 on the two grey steps (surface2,
+  // surface3), where #858B91 was 2.81 and 2.62.
+  test('the pending outline (#7A8187) is at least 3:1 against white and against both grey steps', () => {
     const channel = (v) => {
       const c = v / 255;
       return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -296,8 +298,10 @@ describe('SetRow set states (F-188, F-189)', () => {
       const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
       return (hi + 0.05) / (lo + 0.05);
     };
-    expect(pv.color.outline.toUpperCase()).toBe('#858B91');
-    expect(contrast(pv.color.outline, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    expect(pv.color.outline.toUpperCase()).toBe('#7A8187');
+    for (const surface of ['#FFFFFF', '#F4F5F5', '#E7E8E9', '#DFE1E2']) {
+      expect(contrast(pv.color.outline, surface)).toBeGreaterThanOrEqual(3);
+    }
   });
 
   test('the check has a 48 dp reach: a 40 dp box in a 48 dp column with a slop', () => {

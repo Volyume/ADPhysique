@@ -1351,6 +1351,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             style={styles.tab}
             onPress={() => { haptics.selection(); setActiveTab(tab.key); }}
             accessibilityRole="tab"
+            accessibilityLabel={tab.label}
             accessibilityState={{ selected: activeTab === tab.key }}
           >
             <Text style={[styles.tabLabel, live.tabLabel, activeTab === tab.key && [styles.tabLabelActive, live.tabLabelActive]]}>{tab.label}</Text>

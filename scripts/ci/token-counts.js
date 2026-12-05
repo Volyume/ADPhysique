@@ -14,6 +14,10 @@
  *   node scripts/ci/token-counts.js --json     print the counts
  *   --root=<dir> --baseline=<file>              check another tree (the tests do)
  *
+ * Limit, stated plainly: it compares each count's TOTAL. A change that clears one site and
+ * adds another in the same metric passes until someone runs --update, which then records the
+ * lower figure; lock a fall in by running --update in the same commit.
+ *
  * Wired into the free GitHub Actions ESLint job (.github/workflows/main-ci.yml,
  * `npm run check:tokens`).
  *

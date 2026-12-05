@@ -37,6 +37,11 @@ import Button from '../components/Button';
  *   the next step via `route.params.onContinue` if provided.
  * - Used from Coach tab: shows a "Save" button that pops back.
  */
+// The two choices, as written once: the radio's visible words and the words a screen reader
+// speaks for it are the same string, so the consent copy cannot drift between them (LOC-873).
+const OPTION_ADVANCED = "I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.";
+const OPTION_STANDARD = "I'm new to this and want Volyume's standard safety checks to apply.";
+
 export default function GoalLockConsentScreen({ navigation, route }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
@@ -116,28 +121,26 @@ export default function GoalLockConsentScreen({ navigation, route }) {
           onPress={() => setChoice('advanced')}
           style={({ pressed }) => [styles.optionCard, live.optionCard, choice === 'advanced' && [styles.optionCardActive, live.optionCardActive], pressed && { opacity: 0.7 }]}
           accessibilityRole="radio"
+          accessibilityLabel={OPTION_ADVANCED}
           accessibilityState={{ selected: choice === 'advanced' }}
         >
           <View style={[styles.radio, live.radio, choice === 'advanced' && [styles.radioActive, live.radioActive]]}>
             {choice === 'advanced' ? <View style={[styles.radioDot, live.radioDot]} /> : null}
           </View>
-          <Text style={[styles.optionText, live.optionText]}>
-            I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.
-          </Text>
+          <Text style={[styles.optionText, live.optionText]}>{OPTION_ADVANCED}</Text>
         </Pressable>
 
         <Pressable
           onPress={() => setChoice('standard')}
           style={({ pressed }) => [styles.optionCard, live.optionCard, choice === 'standard' && [styles.optionCardActive, live.optionCardActive], pressed && { opacity: 0.7 }]}
           accessibilityRole="radio"
+          accessibilityLabel={OPTION_STANDARD}
           accessibilityState={{ selected: choice === 'standard' }}
         >
           <View style={[styles.radio, live.radio, choice === 'standard' && [styles.radioActive, live.radioActive]]}>
             {choice === 'standard' ? <View style={[styles.radioDot, live.radioDot]} /> : null}
           </View>
-          <Text style={[styles.optionText, live.optionText]}>
-            I'm new to this and want Volyume's standard safety checks to apply.
-          </Text>
+          <Text style={[styles.optionText, live.optionText]}>{OPTION_STANDARD}</Text>
         </Pressable>
         </View>
 

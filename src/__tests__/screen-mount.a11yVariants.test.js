@@ -13,6 +13,7 @@
 const {
   useAppStore,
   mountScreen,
+  requireScreen,
   unmountTree,
   bashTappables,
   SCREENS_TO_SWEEP,
@@ -32,14 +33,11 @@ describe('A11y: mount every screen under each accessibility override', () => {
           accessibility: a11y.accessibility,
           accessibilityLoaded: true,
         });
-        let Screen;
-        try { Screen = require(`../screens/${screenName}`).default; } catch (_) { return; }
-        if (!Screen) return;
+        const Screen = requireScreen(screenName);
         let tree = null;
         try {
           const result = await mountScreen(Screen);
           tree = result.tree;
-          if (!tree) return;
           const { failures } = await bashTappables(tree);
           const real = failures.filter(f => !/getState|dispatch|navigation\.navigate|getParent/i.test(f.error));
           if (real.length) console.log(`[${screenName} a11y ${a11y.name}] failures:`, JSON.stringify(real.slice(0, 3), null, 2));

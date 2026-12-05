@@ -750,12 +750,12 @@ function EdPatternLockoutBlock({ decision }) {
         </View>
       ) : null}
       <View style={styles.edLockoutCtaRow}>
-        <TouchableOpacity onPress={openSupport} style={[styles.edLockoutCtaPrimary, live.edLockoutCtaPrimary]} accessibilityRole="button">
+        <TouchableOpacity onPress={openSupport} style={[styles.edLockoutCtaPrimary, live.edLockoutCtaPrimary]} accessibilityRole="button" accessibilityLabel={`${ED_PATTERN_LOCKOUT_COPY.ctaSupport} · ${supportLink.name}`}>
           <Text style={[styles.edLockoutCtaPrimaryText, live.edLockoutCtaPrimaryText]}>
             {ED_PATTERN_LOCKOUT_COPY.ctaSupport} · {supportLink.name}
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowReadMore(v => !v)} style={[styles.edLockoutCtaGhost, live.edLockoutCtaGhost]} accessibilityRole="button">
+        <TouchableOpacity onPress={() => setShowReadMore(v => !v)} style={[styles.edLockoutCtaGhost, live.edLockoutCtaGhost]} accessibilityRole="button" accessibilityLabel={showReadMore ? 'Hide' : ED_PATTERN_LOCKOUT_COPY.ctaReadMore}>
           <Text style={[styles.edLockoutCtaGhostText, live.edLockoutCtaGhostText]}>
             {showReadMore ? 'Hide' : ED_PATTERN_LOCKOUT_COPY.ctaReadMore}
           </Text>

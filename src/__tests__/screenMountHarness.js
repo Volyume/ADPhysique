@@ -451,7 +451,7 @@ const _trackedTrees = new Set();
 // under test so that a budget cannot hide a loop. Given a counter (createCommitCounter, src/__tests__/
 // mountGuards.js), mountScreen wraps the screen in a React.Profiler and the
 // tap helpers below tell the counter after every tap.
-async function mountScreen(Screen, props = {}, { commitCounter } = {}) {
+async function mountScreen(Screen, props = {}, { commitCounter, allowBlank = false } = {}) {
   assertPreloaded(Screen, `Screen ${Screen?.displayName || Screen?.name || '(anonymous)'}`);
   const errors = [];
   const origErr = console.error;
@@ -488,10 +488,50 @@ async function mountScreen(Screen, props = {}, { commitCounter } = {}) {
       await new Promise(r => setImmediate(r));
       for (let i = 0; i < 10; i++) await Promise.resolve();
     });
+    // F-378 (LOC-873): a screen that renders nothing has no controls to bash and no
+    // text to read, so every tap, fuzz and form pass over it finds zero failures and
+    // "passes" without having checked anything: a blank screen looked green. The
+    // harness refuses to hand such a tree to a test. A test that really means to mount
+    // a blank state says so with { allowBlank: true } and asserts the blank itself.
+    if (!allowBlank) assertRenderedSomething(tree, Screen);
   } finally {
     console.error = origErr;
   }
   return { tree, errors };
+}
+
+/**
+ * Throws when a mounted screen's tree is empty (no tree, or `toJSON()` is null).
+ * @param {object|null} tree what TestRenderer.create returned
+ * @param {Function} Screen the screen, for the message
+ */
+function assertRenderedSomething(tree, Screen) {
+  const name = Screen?.displayName || Screen?.name || '(anonymous screen)';
+  const json = tree ? tree.toJSON() : null;
+  if (json === null || json === undefined || (Array.isArray(json) && json.length === 0)) {
+    throw new Error(
+      `${name} rendered nothing (an empty tree). A tap, fuzz or form pass over a blank screen finds ` +
+      'no failures because there is nothing to press, so it would pass without checking anything (F-378). ' +
+      'Fix the screen or its seed state; a test that means to mount a blank state passes { allowBlank: true }.',
+    );
+  }
+}
+
+/**
+ * Loads a screen module for a screen-mount test, and throws when it cannot be
+ * loaded or has no default export. These tests used to `catch (_) { return; }`
+ * on a failed require, so a screen that stopped loading passed silently.
+ * @param {string} screenName file name under src/screens, without the extension
+ */
+function requireScreen(screenName) {
+  let mod;
+  try {
+    mod = require(`../screens/${screenName}`);
+  } catch (e) {
+    throw new Error(`Import failed for ${screenName}: ${e && e.message}`);
+  }
+  if (!mod || !mod.default) throw new Error(`No default export from ${screenName}`);
+  return mod.default;
 }
 
 // Tear down the rendered tree so dangling effects don't bleed into the
@@ -887,6 +927,8 @@ module.exports = {
   hangBackstopMs,
   makeNav,
   mountScreen,
+  requireScreen,
+  assertRenderedSomething,
   unmountTree,
   collectTappables,
   bashTappables,

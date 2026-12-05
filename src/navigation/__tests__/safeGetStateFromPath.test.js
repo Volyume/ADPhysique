@@ -1,4 +1,5 @@
 import { safeGetStateFromPath } from '../safeGetStateFromPath';
+import { measureCpuBest } from '../../__tests__/helpers/cpuBudget';
 
 const extractPathFromURL = require(
   '@react-navigation/native/lib/commonjs/extractPathFromURL',
@@ -27,19 +28,20 @@ describe('safeGetStateFromPath', () => {
 
   test('rejects the malformed exponential decoder payload before navigation parsing', () => {
     const hostilePath = `diary?value=${'%ab'.repeat(400)}`;
-    const startedAt = Date.now();
+    // Processor time, best of five (F-377, LOC-873): "bounded time" here means the decoder does
+    // not blow up exponentially, which is a cost of the code and not of the server's load.
+    const { result, cpuMs } = measureCpuBest(() => safeGetStateFromPath(hostilePath, config));
 
-    expect(safeGetStateFromPath(hostilePath, config)).toBeUndefined();
-    expect(Date.now() - startedAt).toBeLessThan(100);
+    expect(result).toBeUndefined();
+    expect(cpuMs).toBeLessThan(100);
   });
 
   test.each([1, 50, 100, 200, 400, 700])(
     'rejects malformed percent input of size %i in bounded time',
     (count) => {
-      const startedAt = performance.now();
-      expect(safeGetStateFromPath(`diary?value=${'%ab'.repeat(count)}`, config))
-        .toBeUndefined();
-      expect(performance.now() - startedAt).toBeLessThan(50);
+      const { result, cpuMs } = measureCpuBest(() => safeGetStateFromPath(`diary?value=${'%ab'.repeat(count)}`, config));
+      expect(result).toBeUndefined();
+      expect(cpuMs).toBeLessThan(50);
     },
   );
 
@@ -49,21 +51,21 @@ describe('safeGetStateFromPath', () => {
       // React Navigation 6 parses everything after the first `?`, including
       // the fragment. A validator that stops at `#` therefore lets this exact
       // shape bypass the boundary and reach decode-uri-component.
-      const startedAt = performance.now();
-      expect(safeGetStateFromPath(
+      const { result, cpuMs } = measureCpuBest(() => safeGetStateFromPath(
         `diary?source=owned#value=${'%ab'.repeat(count)}`,
         config,
-      )).toBeUndefined();
-      expect(performance.now() - startedAt).toBeLessThan(50);
+      ));
+      expect(result).toBeUndefined();
+      expect(cpuMs).toBeLessThan(50);
     },
   );
 
   test('rejects the fragment bypass through an owned external URL', () => {
-    const startedAt = performance.now();
-    expect(stateFromExternalURL(
+    const { result, cpuMs } = measureCpuBest(() => stateFromExternalURL(
       `volyume://diary?source=owned#value=${'%ab'.repeat(700)}`,
-    )).toBeUndefined();
-    expect(performance.now() - startedAt).toBeLessThan(50);
+    ));
+    expect(result).toBeUndefined();
+    expect(cpuMs).toBeLessThan(50);
   });
 
   test.each(['diary?value=%', 'diary?value=%2', 'diary?value=%GG'])(

@@ -234,6 +234,7 @@ function createCommitCounter({ label, perTap, mountAllowance, cpuBudgetMs }) {
     logCost() {
       if (!process.env.SCREEN_MOUNT_COST_LOG) return;
       const cpu = cpuMs();
+      // wall-clock-ok: printed in a diagnostic log (SCREEN_MOUNT_COST_LOG), never asserted on
       const wall = Date.now() - wallStart;
       console.log(
         `[mount cost] ${label}: processor ${cpu} ms, wall ${wall} ms ` +

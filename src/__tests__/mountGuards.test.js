@@ -53,6 +53,7 @@ const {
   SCREEN_MOUNT_CPU_BUDGET_MS,
   createProcessorBudget,
 } = require('./mountGuards');
+const { measureCpuAsync } = require('./helpers/cpuBudget');
 
 describe('preloadModuleGraph loads a screen and what it requires lazily, outside any test', () => {
   const fixture = path.join(__dirname, 'fixtures/mountGuards/lazyScreen');
@@ -144,7 +145,8 @@ describe('the logger\'s mount suites load their screens before their tests and g
   test('the single 604-test file is split into one file per group', () => {
     expect(mountSuites).not.toContain('screen-mount.test.js');
     // 27: LOC-860 added screen-mount.loggerWarmupsLoc860 (the warm-up ramp and the swap carry, mounted).
-    expect(mountSuites.length).toBe(27);
+    // 29: main's Community and Today pieces added two more screen-mount suites (checked on origin/main ad4a66da3).
+    expect(mountSuites.length).toBe(29);
   });
 
   test.each(mountSuites)('%s requires the shared harness first and preloads its screens', (file) => {
@@ -157,7 +159,7 @@ describe('the logger\'s mount suites load their screens before their tests and g
   test('the harness guards the act() scope and refuses a screen that was not preloaded', () => {
     const src = read(path.join(testsDir, 'screenMountHarness.js'));
     expect(src).toMatch(/^installActScopeGuard\(React, TestRenderer\);$/m);
-    expect(src).toMatch(/async function mountScreen\(Screen, props = \{\}, \{ commitCounter \} = \{\}\) \{\n {2}assertPreloaded\(Screen,/);
+    expect(src).toMatch(/async function mountScreen\(Screen, props = \{\}, \{ commitCounter, allowBlank = false \} = \{\}\) \{\n {2}assertPreloaded\(Screen,/);
     // LOC-426 (card 26b8f79d): the 15 s budget is processor time now; the Jest
     // timer is its hang backstop (pinned in the budget describe below).
     expect(src).toMatch(/^jest\.setTimeout\(hangBackstopMs\(SCREEN_MOUNT_CPU_BUDGET_MS\)\);$/m);
@@ -195,20 +197,23 @@ describe('a measured budget cannot hide a loop: the commit counter stops it at t
       return React.createElement('View', null, String(n));
     }
     const counter = createCommitCounter({ label: 'Loops', perTap: 2, mountAllowance: 20 });
-    const started = Date.now();
+    // Processor time, not wall time (F-377, LOC-873): the loop is cut at the commit that crosses
+    // the bound, which is a few milliseconds of work however busy the server is.
     let caught = null;
-    try {
-      await TestRenderer.act(async () => {
-        TestRenderer.create(React.createElement(React.Profiler, { id: counter.label, onRender: counter.onRender },
-          React.createElement(Loops)));
-      });
-    } catch (e) {
-      caught = e;
-    }
+    const { cpuMs } = await measureCpuAsync(async () => {
+      try {
+        await TestRenderer.act(async () => {
+          TestRenderer.create(React.createElement(React.Profiler, { id: counter.label, onRender: counter.onRender },
+            React.createElement(Loops)));
+        });
+      } catch (e) {
+        caught = e;
+      }
+    });
     expect(caught).not.toBeNull();
     expect(String(caught && caught.message)).toMatch(/Loops: 23 commits after 0 taps, above the bound of 20 \+ 2 per tap \(22\)\. .*render or effect loop/);
     expect(counter.commits).toBe(23);
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(cpuMs).toBeLessThan(5000);
   });
 
   test('the bound is the mount allowance plus the per-tap allowance times the taps so far', () => {

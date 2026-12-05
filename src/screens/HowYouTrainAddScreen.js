@@ -721,6 +721,7 @@ export default function HowYouTrainAddScreen() {
             </Card>
             {plan.lines.length ? (
               <PressableCard onPress={() => { haptics.selection(); setShowLines((v) => !v); }} accessibilityRole="button"
+                accessibilityLabel={showLines ? 'Hide each exercise' : 'Choose per exercise'}
                 accessibilityState={{ expanded: showLines }} style={styles.disclosure}>
                 <Text style={[styles.changeText, { color: t.colors.primary }]}>{showLines ? 'Hide each exercise' : 'Choose per exercise'}</Text>
                 <Ionicons name={showLines ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.primary} />

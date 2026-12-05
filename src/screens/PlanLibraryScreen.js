@@ -774,7 +774,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     </Card>
                   ))}
                 </View>
-                <TouchableOpacity style={styles.quizSkip} onPress={dismissQuiz} accessibilityRole="button">
+                <TouchableOpacity style={styles.quizSkip} onPress={dismissQuiz} accessibilityRole="button" accessibilityLabel="Skip and browse all plans">
                   <Text style={[styles.quizSkipText, live.quizSkipText]}>Skip and browse all plans</Text>
                 </TouchableOpacity>
               </>
@@ -810,7 +810,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   textStyle={[styles.quizStartText, live.quizStartText]}
                   accessibilityLabel={`See ${quizResult.name}`}
                 />
-                <TouchableOpacity style={styles.quizSkip} onPress={handleQuizBrowse} accessibilityRole="button">
+                <TouchableOpacity style={styles.quizSkip} onPress={handleQuizBrowse} accessibilityRole="button" accessibilityLabel="Browse all plans instead">
                   <Text style={[styles.quizSkipText, live.quizSkipText]}>Browse all plans instead</Text>
                 </TouchableOpacity>
               </>
