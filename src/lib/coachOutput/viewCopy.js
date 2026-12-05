@@ -2,6 +2,8 @@
 // an open flag, imported so the two screens can never say it differently.
 import { BODY_METRICS_FLAG_LINE } from '../bodyMetricsPolicy';
 import { formatBodyWeightRate } from '../units';
+// LOC-866 (F-135): the decision writes its week the way the weekly check-in does.
+import { formatWeekRange } from '../checkinDerive';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -27,6 +29,42 @@ export function weekRangeLabel(weekStartMs) {
   if (!Number.isFinite(startMs)) return 'Week dates unavailable';
   const end = new Date(startMs + 6 * 24 * 60 * 60 * 1000);
   return `${formatDay(startMs)} to ${formatDayFull(end)}`;
+}
+
+/**
+ * LOC-866 (F-135): the week range on the Coaching decision, written exactly as
+ * the weekly check-in writes it ("Mon 7 Sep – Sun 13 Sep", no year, the check-in's
+ * own formatWeekRange) instead of the old "7 Sep to 13 Sep 2026". Same fallback as
+ * weekRangeLabel for a week that is not a real date.
+ */
+export function decisionWeekRange(weekStartMs) {
+  if (weekStartMs == null) return 'Week dates unavailable';
+  const startMs = Number(weekStartMs);
+  if (!Number.isFinite(startMs)) return 'Week dates unavailable';
+  return formatWeekRange(new Date(startMs));
+}
+
+/**
+ * LOC-866 (F-135): "the same reason stated twice". When the engine's top decision
+ * is the training step-up (`primary.reasonKey` 'push_volume'), the change line already
+ * carries its reason right under it (the training note: "Your recovery is solid, so there
+ * is room for a small step up in volume."), and the engine's "why this week" line is a second,
+ * differently worded statement of that same reason that even says "this week" for a change
+ * that goes into next week. The screen draws the reason that sits under the change and
+ * leaves the engine's second sentence out. Nothing is rewritten: it only chooses which
+ * stored sentence to draw. Every other reason key (a safety hold, a lagging recovery, the
+ * D15 escalation receipt, a calorie reason, a diet break) says something the change line
+ * does not, so it always shows.
+ *
+ * @param {{ primary?: ({ reasonKey?: string|null }|null), adjustments?: ({ training?: ({ note?: string|null }|null) }|null) }|null} output
+ * @param {string|null} heroKind selectCoachOutputZones().heroKind
+ * @returns {boolean}
+ */
+export function whyRepeatsChangeReason(output, heroKind) {
+  if (heroKind !== 'training') return false;
+  if (output?.primary?.reasonKey !== 'push_volume') return false;
+  const note = output?.adjustments?.training?.note;
+  return typeof note === 'string' && note.trim().length > 0;
 }
 
 // C6 RB6-9 (D97-25): the Monday redirect opens the LATEST completed
@@ -265,7 +303,8 @@ export function buildWeekRows({
   }
   const sleep = finite(checkin?.sleepHours);
   if (sleep != null) {
-    push('sleep', 'moon-outline', 'Sleep', `${sleep.toFixed(1)} h a night`, sleep < 6.5 ? 'attention' : null);
+    // LOC-866 (F-135): written out ('7.5 hours a night'), one style for a time beside 'a week' and '7 days'.
+    push('sleep', 'moon-outline', 'Sleep', `${sleep.toFixed(1)} hours a night`, sleep < 6.5 ? 'attention' : null);
   }
   if (checkin?.jointPain) push('joints', 'medkit-outline', 'Joints', 'Flagged', 'attention');
   if (context?.recovery?.systemic?.signal === 'poor') {

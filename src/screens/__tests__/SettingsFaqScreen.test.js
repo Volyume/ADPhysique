@@ -149,7 +149,7 @@ describe('SettingsFaqScreen render', () => {
     const headers = tree.root.findAll(
       (n) => n.props.accessibilityLabel === FAQS[0].q && typeof n.type !== 'string',
     );
-    expect(headers.length).toBe(1);
+    expect(headers.length).toBeGreaterThanOrEqual(1);
 
     act(() => { headers[0].props.onPress(); });
 

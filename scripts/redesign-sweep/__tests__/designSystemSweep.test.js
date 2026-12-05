@@ -187,9 +187,12 @@ describe('F-337: Settings has one door', () => {
     expect(violations).toEqual([]);
   });
 
-  test('the Coach gear is the legacy look only: the redesign draws no header control for Settings', () => {
+  // RE-POINTED (LOC-866, piece 9): the legacy gear branch was removed with the dead old look; the pin is the
+  // same one, now stated directly: the Coach header carries no control for Settings.
+  test('the Coach header draws no control for Settings', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/screens/YouScreen.js'), 'utf8');
-    expect(src).toMatch(/right=\{t\.redesign \? undefined : \(/);
+    expect(src).toMatch(/<ScreenHeader title="Coach" \/>/);
+    expect(src).not.toMatch(/settings-outline|right=\{/);
   });
 
   test('the door report lists the destinations F-335 names', () => {

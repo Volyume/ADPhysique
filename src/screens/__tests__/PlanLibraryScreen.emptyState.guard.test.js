@@ -34,7 +34,10 @@ describe('PlanLibraryScreen shared empty states', () => {
     expect(source).toMatch(/listBand: \{ flex: 1, backgroundColor: colors\.background \}/);
     expect(source).toMatch(/<View style=\{styles\.listEmptyWrap\}>[\s\S]*<EmptyState/);
     expect(source).toMatch(/listEmptyWrap: \{[\s\S]*minHeight: 340/);
-    expect(source).toMatch(/ItemSeparatorComponent=\{\(\) => <View style=\{styles\.planSeparator\} \/>/);
+    // RE-POINTED (LOC-918 rebuild, piece 7b): plans are hairline-divided rows of one panel, not a card per plan
+    // with a gap between, so the gap separator is gone and each row draws its own slice of the panel.
+    expect(source).not.toMatch(/planSeparator/);
+    expect(source).toMatch(/<Divider inPanel \/>/);
     expect(source).toMatch(/listContent: \{ paddingHorizontal: spacing\.lg, paddingTop: spacing\.sm, paddingBottom: spacing\.xl \}/);
   });
 });

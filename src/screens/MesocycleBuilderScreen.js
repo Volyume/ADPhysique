@@ -6,7 +6,7 @@ import Text from '../components/Text';
 import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
 import { getBlockStatus, BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
 // D139: the block definition lives once, shared with the Train tab's own
@@ -15,7 +15,7 @@ import { BLOCK_DEFINITION } from '../lib/blockExplain';
 import SvgBarSparkline from '../components/SvgBarSparkline';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from '../components/InfoTooltip';
 import { SkeletonCard } from '../components/Skeleton';
@@ -214,8 +214,8 @@ export default function MesocycleBuilderScreen({ navigation }) {
             {activePlan && (
               <View style={[styles.planCard, live.planCard]}>
                 <View style={styles.planCardHead}>
-                  <Ionicons name="barbell" size={18} color={t.colors.primary} />
-                  <Text style={[styles.planCardTag, live.planCardTag]}>Your active plan</Text>
+                  <Icon name="barbell" role="row" color={t.colors.primary} />
+                  <Type role="labelStrong">Your active plan</Type>
                   {/* C5-P11-03 / C5-P11-05 / FB-20 (D96): this was the one
                       place on the Train side that defined a block, and it
                       described a product that does not exist -- an
@@ -250,7 +250,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
                   const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
                   return (
                     <View style={styles.planWeekRow}>
-                      <Text style={[styles.planWeekLabel, live.planWeekLabel, isDeload && [styles.planWeekLabelDeload, live.planWeekLabelDeload]]}>
+                      <Text style={[styles.planWeekLabel, live.planWeekLabel]}>
                         {finished ? 'Block finished · choose your next block' : `Week ${currentWeek} of ${totalWeeks}${isDeload ? ' · recovery week' : ''}`}
                       </Text>
                       <View style={styles.planWeekBar}>
@@ -282,8 +282,6 @@ export default function MesocycleBuilderScreen({ navigation }) {
                           size="sm"
                           fullWidth={false}
                           onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeMeso.id })}
-                          style={[styles.summaryBtn, live.summaryBtn]}
-                          textStyle={[styles.summaryBtnText, live.summaryBtnText]}
                           accessibilityLabel={`View summary of ${activeMeso.name ?? 'this block'}`}
                         />
                       )}
@@ -324,7 +322,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
           const currentWeek = getCurrentWeek(meso);
           const totalWeeks = meso.durationWeeks || 4;
           return (
-            <View style={[styles.mesoCard, live.mesoCard, isActive && [styles.mesoCardActive, live.mesoCardActive]]}>
+            <View style={[styles.mesoCard, live.mesoCard]}>
               <Text style={[styles.mesoName, live.mesoName]}>{meso.name}</Text>
               <View style={styles.mesoMeta}>
                 {meso.startDate && safeDate(meso.startDate) && (
@@ -346,8 +344,6 @@ export default function MesocycleBuilderScreen({ navigation }) {
                   // PlansStack-only, so the bare navigate was silently dropped
                   // and this button did nothing (D95, AUDIT-ROUTES 5.6 / 6).
                   onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: meso.id })}
-                  style={[styles.summaryBtn, live.summaryBtn]}
-                  textStyle={[styles.summaryBtnText, live.summaryBtnText]}
                   accessibilityLabel={`View summary of ${meso.name}`}
                 />
               )}
@@ -442,6 +438,11 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
   const totalWeeks = active.durationWeeks || 4;
   const progress = Math.min(1, (currentWeek - 1) / Math.max(totalWeeks - 1, 1));
   const progressPct = `${Math.round(progress * 100)}%`;
+  // A bar's fill (not text): the recovery week in the warning tone, this week in amber.
+  const barInk = (i) => {
+    if (i + 1 === active.deloadWeek) return t.colors.warning;
+    return i + 1 === currentWeek ? t.colors.primary : t.colors.primaryDim;
+  };
   const hasTonnage = tonnageBars.some(b => b.value > 0);
 
   return (
@@ -474,7 +475,7 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
       {/* Weekly tonnage BarChart */}
       {hasTonnage && (
         <View style={styles.tonnageWrap}>
-          <Text style={[styles.tonnageLabel, live.tonnageLabel]}>Weekly load (kg moved)</Text>
+          <Type role="detail" tone="muted">Weekly load (kg moved)</Type>
           {/* CP-10 batch G: the bar colour ternary resolves HERE, at render
               time, from the live theme -- the same deload/current/rest
               mapping loadActiveStats() bakes into frontColor (left in place
@@ -487,9 +488,7 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
             data={tonnageBars.map((b, i) => ({
               value: b.value,
               label: b.label,
-              color: i + 1 === active.deloadWeek ? t.colors.warning
-                : i + 1 === currentWeek ? t.colors.primary
-                : t.colors.primaryDim,
+              color: barInk(i),
             }))}
             width={tonnageBars.length * 30}
             height={60}
@@ -505,7 +504,7 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
       {(recovery.soreness != null || recovery.fatigue != null) && (
         <View style={styles.recovWrap}>
           <View style={styles.recovHeaderRow}>
-            <Text style={[styles.tonnageLabel, live.tonnageLabel]}>Recovery</Text>
+            <Type role="detail" tone="muted">Recovery</Type>
             {/* O25: bare decimals with no scale or direction; wording aligned
                 with ReadinessCards.js's own corrected tooltip (T21/O9 fix). */}
             <InfoTooltip
@@ -553,15 +552,14 @@ const styles = StyleSheet.create({
   // Active dashboard
   dashCard: {
     backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg,
-    borderWidth: 1, borderColor: colors.primary, gap: spacing.md, marginBottom: spacing.xl,
+    gap: spacing.md, marginBottom: spacing.xl,
   },
   dashHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dashName:   { ...type.title, color: colors.textPrimary },
   dashWeek:   { ...type.num('caption'), color: colors.textSecondary },
-  progTrack:  { height: 4, borderRadius: radius.full, backgroundColor: colors.surface2, overflow: 'hidden' },
-  progFill:   { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
+  progTrack:  { height: 4, borderRadius: radius.xs, backgroundColor: colors.surface2, overflow: 'hidden' },
+  progFill:   { height: '100%', borderRadius: radius.xs, backgroundColor: colors.primary },
   tonnageWrap: { gap: spacing.xs },
-  tonnageLabel: { ...type.caption, color: colors.textMuted },
   recovWrap: { gap: spacing.xs },
   recovHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   // F-158: each reading is a label and its figure on one row (the figure now carries its scale and a word, which
@@ -574,15 +572,7 @@ const styles = StyleSheet.create({
   // Meso list cards
   mesoCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg,
-    gap: spacing.md, borderWidth: 1, borderColor: colors.borderSubtle,
-  },
-  mesoCardActive: { borderColor: colors.primary },
-  activeBadge: {
-    alignSelf: 'flex-start', backgroundColor: colors.primaryBg,
-    borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-  },
-  activeBadgeText: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.primary,
+    gap: spacing.md,
   },
   mesoName:   { ...type.title, color: colors.textPrimary },
   mesoMeta:   { flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' },
@@ -590,14 +580,9 @@ const styles = StyleSheet.create({
 
   planCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.251),
     padding: spacing.lg, gap: spacing.xs, marginBottom: spacing.lg,
   },
   planCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'space-between' },
-  planCardTag: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.primary,
-  },
   planCardName: { ...type.h3, color: colors.textPrimary },
   planCardMeta: { fontSize: fontSize.sm, color: colors.textSecondary },
   planCardNote: {
@@ -610,24 +595,14 @@ const styles = StyleSheet.create({
   weekDot:    { flex: 1, height: 8, borderRadius: radius.xs, backgroundColor: colors.surface2 },
   weekDotActive: { backgroundColor: colors.primary },
   weekDotDeload: { backgroundColor: withAlpha(colors.warning, 0.502) },
-  deloadLabel: { ...type.num('caption'), color: colors.warning },
+  deloadLabel: { ...type.num('caption'), color: colors.textSecondary },
 
   // Empty
   skeletonWrap: { gap: spacing.md },
 
-  summaryBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    alignSelf: 'flex-start', marginTop: spacing.sm,
-    paddingVertical: spacing.xs, paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm, borderWidth: 1, borderColor: withAlpha(colors.primary, 0.314),
-    backgroundColor: colors.primaryBg,
-  },
-  summaryBtnText: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-
   // Plan card week indicator
   planWeekRow:       { gap: spacing.xs, marginTop: spacing.sm },
   planWeekLabel:     { ...type.num('label'), color: colors.primary },
-  planWeekLabelDeload: { color: colors.warning },
   planWeekBar:       { flexDirection: 'row', gap: spacing.xs },
   planWeekDot:       { flex: 1, height: 6, borderRadius: radius.hair, backgroundColor: colors.surface2 },
   planWeekDotActive: { backgroundColor: colors.primary },
@@ -654,22 +629,17 @@ function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
     historyLabel: { ...t.type.label, color: t.colors.textSecondary },
-    dashCard: { backgroundColor: t.colors.surface, borderColor: t.colors.primary },
+    dashCard: { backgroundColor: t.colors.surface },
     dashName: { ...t.type.title, color: t.colors.textPrimary },
     dashWeek: { ...t.type.num('caption'), color: t.colors.textSecondary },
     progTrack: { backgroundColor: t.colors.surface2 },
     progFill: { backgroundColor: t.colors.primary },
-    tonnageLabel: { ...t.type.caption, color: t.colors.textMuted },
     recovValue: { ...t.type.num('bodyStrong'), color: t.colors.textPrimary },
     recovLabel: { fontSize: t.fontSize.micro, color: t.colors.textMuted },
-    mesoCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    mesoCardActive: { borderColor: t.colors.primary },
-    activeBadge: { backgroundColor: t.colors.primaryBg },
-    activeBadgeText: { fontSize: t.fontSize.xs, color: t.colors.primary },
+    mesoCard: { backgroundColor: t.colors.surface },
     mesoName: { ...t.type.title, color: t.colors.textPrimary },
     metaItem: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    planCard: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, 0.251) },
-    planCardTag: { fontSize: t.fontSize.xs, color: t.colors.primary },
+    planCard: { backgroundColor: t.colors.surface },
     planCardName: { ...t.type.h3, color: t.colors.textPrimary },
     planCardMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     planCardNote: { ...t.type.bodySm, color: t.colors.textMuted },
@@ -677,11 +647,8 @@ function buildLiveStyles(t) {
     weekDot: { backgroundColor: t.colors.surface2 },
     weekDotActive: { backgroundColor: t.colors.primary },
     weekDotDeload: { backgroundColor: withAlpha(t.colors.warning, 0.502) },
-    deloadLabel: { ...t.type.num('caption'), color: t.colors.warning },
-    summaryBtn: { borderColor: withAlpha(t.colors.primary, 0.314), backgroundColor: t.colors.primaryBg },
-    summaryBtnText: { fontSize: t.fontSize.xs, color: t.colors.primary },
+    deloadLabel: { ...t.type.num('caption'), color: t.colors.textSecondary },
     planWeekLabel: { ...t.type.num('label'), color: t.colors.primary },
-    planWeekLabelDeload: { color: t.colors.warning },
     planWeekDot: { backgroundColor: t.colors.surface2 },
     planWeekDotActive: { backgroundColor: t.colors.primary },
     planWeekDotDeload: { backgroundColor: withAlpha(t.colors.warning, 0.502) },

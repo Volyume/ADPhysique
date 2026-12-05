@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
-import Text from '../components/Text';
+import { useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, spacing, radius, type, withAlpha, alpha } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import EngineLog from '../components/EngineLog';
 import EmptyState from '../components/EmptyState';
+import Card from '../components/Card';
+import Page, { Divider } from '../components/Page';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import { NavRow } from '../components/NavRow';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getCoachOutputHistory, getOpenEdPatternFlag } from '../lib/database';
@@ -17,19 +20,46 @@ import { pairAppliedWithOutcome, buildScorecard } from '../lib/coachOutcome';
 import { SkeletonCard } from '../components/Skeleton';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
+import { isApplied } from '../lib/coachApply';
+import { signedEnergyChange } from '../lib/coachApplyView';
+import { formatWeekRange } from '../lib/checkinDerive';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+// "7 Sep": the range line under it ("Mon 7 Sep – Sun 13 Sep", the weekly check-in's own
+// formatWeekRange) carries the days.
 function formatWeekStart(ms) {
   if (!ms) return '';
   const d = new Date(ms);
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 }
 
-function buildDecisionRows(week, pairs = []) {
+function weekRange(ms) {
+  return ms ? formatWeekRange(new Date(ms)) : '';
+}
+
+// F-139: the decision screen's own words for the same event
+// (CoachOutputScreen TrainingNextWeekCard / NextWeekCard), so a past decision
+// reads as it did when it was made. The saved week carries the signed set count
+// as `volumeSignal` (the same field the decision screen reads); a week saved
+// without a usable count (older rows, or a signal whose count was zeroed by a
+// later rule) says the direction with no number rather than inventing one.
+export function trainingLabel(week) {
+  const signal = week.adjustments?.training?.signal;
+  const count = Number(week.volumeSignal);
+  const mag = Number.isFinite(count) ? Math.abs(count) : 0;
+  const rightWay = signal === 'push' ? count > 0 : count < 0;
+  const known = mag > 0 && rightWay;
+  const setWord = mag === 1 ? 'set' : 'sets';
+  if (signal === 'push') return known ? `Add ${mag} ${setWord} to each muscle group` : 'Add sets to each muscle group';
+  return known ? `Pull back ${mag} ${setWord} per muscle group` : 'Pull back sets per muscle group';
+}
+
+function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   const rows = [];
 
   const adj = week.adjustments ?? {};
@@ -48,13 +78,12 @@ function buildDecisionRows(week, pairs = []) {
   };
 
   if (adj.calories?.change && adj.calories.note) {
-    const amt = Math.abs(adj.calories.change);
     // When the ED calorie floor clamped the applied cut below the proposed one,
     // the proposed figure overstates what landed. Drop the number (the floor
     // only ever clamps cuts) so the chip never claims a cut bigger than it was.
     const label = adj.calories.clampedToFloor
       ? 'Calories reduced to your floor'
-      : (adj.calories.change > 0 ? `Calories up +${amt} kcal/day` : `Calories down ${amt} kcal/day`);
+      : `Calorie target ${signedEnergyChange(adj.calories.change, energyUnit)}`;
     rows.push(withOutcome({
       type: 'changed',
       icon: 'checkmark-circle-outline',
@@ -68,7 +97,7 @@ function buildDecisionRows(week, pairs = []) {
     rows.push(withOutcome({
       type: 'changed',
       icon: 'checkmark-circle-outline',
-      label: trainingSignal === 'push' ? 'More work added this week' : 'Volume pulled back this week',
+      label: trainingLabel(week),
       detail: adj.training.note,
     }, 'training'));
   }
@@ -77,7 +106,7 @@ function buildDecisionRows(week, pairs = []) {
     rows.push({
       type: 'changed',
       icon: 'moon-outline',
-      label: 'A lighter week this week',
+      label: isApplied(week, 'deload') ? 'Recovery week set for next week' : 'Take a recovery week',
       detail: week.deloadNote,
     });
   }
@@ -94,14 +123,15 @@ function buildDecisionRows(week, pairs = []) {
   return rows;
 }
 
-// C5-P35-06 (D96): the screen no longer navigates anywhere of its own (the
-// empty state's guaranteed-bounce check-in CTA is gone), so the navigation
-// prop is unused. Kept in the signature, underscored, because the navigator
-// still passes it and a later surface may need it again.
-export default function CoachHeldHistoryScreen({ navigation: _navigation }) {
+// C5-P35-06 (D96): the empty state's guaranteed-bounce check-in CTA is gone, so
+// the empty state routes nowhere. F-139 / F-122 (LOC-866): the screen navigates
+// again, to two places: each week's own decision (CoachOutput for that week) and
+// the methodology page ("How your coach decides", source held_decisions).
+export default function CoachHeldHistoryScreen({ navigation }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user } = useAppStore(useShallow(s => ({
+  const { user, energyUnit } = useAppStore(useShallow(s => ({
     user: s.user,
+    energyUnit: s.energyUnit,
   })));
   const [weeks, setWeeks] = useState([]);
   // S1: the FULL unfiltered history drives the outcome pairing/scorecard (the
@@ -110,10 +140,7 @@ export default function CoachHeldHistoryScreen({ navigation: _navigation }) {
   const [historyFull, setHistoryFull] = useState([]);
   const [suppress, setSuppress] = useState(false);
   const [loading, setLoading] = useState(true);
-  // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
-  // Memoised: this screen renders a mapped week/decision-row list.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,31 +198,31 @@ export default function CoachHeldHistoryScreen({ navigation: _navigation }) {
   const scorecard = suppress ? null : buildScorecard(historyFull);
 
   const isEmpty = !loading && weeks.length === 0;
-  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w).length, 0);
+  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, [], energyUnit).length, 0);
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom', 'left', 'right']}>
-      <BackHeader title="Coaching history" />
-
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, live.intro]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
+      <Page header={<BackHeader title="Past decisions" />}>
+        <Type role="sub" tone="muted">
           Every weekly coaching decision, what changed, what stayed the same, and why.
-        </Text>
+        </Type>
 
         {/* S1 the coach's scorecard (the track record). Hidden under ED/calm
             suppression and below the minimum sample; counts only, no body data. */}
         {scorecard != null && (
-          <Text style={[styles.scorecard, live.scorecard]}>
+          <Type role="label" style={styles.scorecard}>
             Weeks you applied the change and your weight trend was on target the following week: {scorecard.onTarget} of {scorecard.of}.
-          </Text>
+          </Type>
         )}
 
         {/* Recent engine adaptations and rep-regression warnings, moved
             from the retired Athlete Hub dashboard. */}
-        <EngineLog userId={user?.id} />
+        <View style={styles.log}>
+          <EngineLog userId={user?.id} />
+        </View>
 
         {loading && (
-          <View style={{ gap: spacing.md, marginTop: spacing.md }}>
+          <View style={styles.skeletons}>
             <SkeletonCard height={110} />
             <SkeletonCard height={110} />
             <SkeletonCard height={110} />
@@ -218,168 +245,76 @@ export default function CoachHeldHistoryScreen({ navigation: _navigation }) {
         )}
 
         {weeks.map((week, wi) => {
-          const rows = buildDecisionRows(week, pairs);
+          const rows = buildDecisionRows(week, pairs, energyUnit);
           return (
-            <View key={week.weekStart ?? wi} style={[styles.weekBlock, live.weekBlock]}>
-              <Text style={[styles.weekLabel, live.weekLabel]} accessibilityRole="header">
-                Week of {formatWeekStart(week.weekStart)}
-              </Text>
+            <Card key={week.weekStart ?? wi} padding="md" style={styles.week}>
+              {/* F-139: the week header is the way into that week's decision, so
+                  the Coach home's old direct door to a past decision is kept. */}
+              <NavRow
+                first
+                inPanel
+                label={`Week of ${formatWeekStart(week.weekStart)}`}
+                sub={weekRange(week.weekStart)}
+                accessibilityLabel={`Week of ${formatWeekStart(week.weekStart)}, ${weekRange(week.weekStart)}. Opens that week's decision`}
+                onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: week.weekStart })}
+              />
               {rows.map((row, ri) => (
-                <View
-                  key={ri}
-                  style={styles.decisionRow}
-                  accessible
-                  accessibilityLabel={
-                    (row.label ? `${row.label}. ${row.detail}` : `Stayed the same. ${row.detail}`)
-                    + (row.applied ? ` Applied. ${row.verdictText}` : '')
-                  }
-                >
-                  <Ionicons
-                    name={row.icon}
-                    size={15}
-                    color={row.type === 'changed' ? t.colors.success : t.colors.textMuted}
-                    style={styles.decisionIcon}
-                  />
-                  <View style={{ flex: 1 }}>
-                    {row.label && (
-                      <Text style={[
-                        styles.decisionLabel, live.decisionLabel,
-                        row.type === 'changed' && [styles.decisionLabelChanged, live.decisionLabelChanged],
-                      ]}>
-                        {row.label}
-                      </Text>
-                    )}
-                    <Text style={[styles.decisionDetail, live.decisionDetail]}>{row.detail}</Text>
-                    {row.applied && (
-                      <View style={styles.appliedRow}>
-                        <View style={[styles.appliedPill, live.appliedPill]}>
-                          <Text style={[styles.appliedPillText, live.appliedPillText]}>Applied</Text>
-                        </View>
-                        <Text style={[styles.verdictText, live.verdictText]}>{row.verdictText}</Text>
-                      </View>
-                    )}
+                <View key={ri}>
+                  <Divider inPanel />
+                  <View
+                    style={styles.decisionRow}
+                    accessible
+                    accessibilityLabel={
+                      (row.label ? `${row.label}. ${row.detail}` : `Stayed the same. ${row.detail}`)
+                      + (row.applied ? ` Applied. ${row.verdictText}` : '')
+                    }
+                  >
+                    <Icon name={row.icon} role="inline" color={t.colors.textMuted} />
+                    <View style={styles.decisionCopy}>
+                      {row.label ? <Type role="label">{row.label}</Type> : null}
+                      <Type role="detail" tone="muted" style={row.label ? styles.decisionDetail : null}>{row.detail}</Type>
+                      {row.applied ? (
+                        <Type role="detail" tone="muted" style={styles.decisionDetail}>{`Applied. ${row.verdictText}`}</Type>
+                      ) : null}
+                    </View>
                   </View>
                 </View>
               ))}
-            </View>
+            </Card>
           );
         })}
 
         {totalDecisions > 0 && (
-          <Text style={[styles.footer, live.footer]}>
+          <Type role="detail" tone="muted" style={styles.footer}>
             {totalDecisions} decision{totalDecisions !== 1 ? 's' : ''} across {weeks.length} week{weeks.length !== 1 ? 's' : ''}
-          </Text>
+          </Type>
         )}
-      </ScrollView>
+
+        {/* F-122: the third door to the methodology page, for a reader who has just
+            seen what stayed the same and wants to know why. */}
+        <View style={styles.methodology}>
+          <NavRow
+            first
+            label="How your coach decides"
+            onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'Methodology', { source: 'held_decisions' })}
+          />
+        </View>
+      </Page>
     </SafeAreaView>
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-
-
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-
-  intro: {
-    ...type.bodySm,
-    color: colors.textMuted,
-  },
-
-  scorecard: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-    fontWeight: fontWeight.semibold,
-  },
-
-  weekBlock: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  weekLabel: {
-    ...type.captionStrong,
-    color: colors.textMuted,
-    marginBottom: spacing.xs,
-  },
-
-  decisionRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  decisionIcon: { marginTop: spacing.xxs },
-  decisionLabel: {
-    ...type.label,
-    color: colors.textMuted,
-    marginBottom: spacing.xxs,
-  },
-  decisionLabelChanged: { color: colors.success },
-  decisionDetail: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  // S1 outcome loop: the Applied chip + next-week verdict under a decision row.
-  appliedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  appliedPill: {
-    backgroundColor: withAlpha(colors.success, alpha.tint),
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  appliedPillText: {
-    ...type.label,
-    color: colors.success,
-    fontWeight: fontWeight.semibold,
-  },
-  verdictText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  footer: {
-    ...type.num('caption'),
-    color: colors.textMuted,
-    textAlign: 'center',
-    paddingTop: spacing.xs,
-  },
+  safe: { flex: 1 },
+  scorecard: { marginTop: S.md },
+  log: { marginTop: S.md },
+  skeletons: { gap: S.md, marginTop: S.md },
+  week: { marginTop: S.md },
+  decisionRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.md },
+  decisionCopy: { flex: 1, minWidth: 0 },
+  decisionDetail: { marginTop: S.xs },
+  footer: { marginTop: S.lg },
+  methodology: { marginTop: S.xl },
 });
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/borderRadius/borderWidth, no token) and
-// fontWeight (not part of useTheme()'s shape) are correctly omitted. The
-// ED-safety suppression gate (fail-closed on a read error) and every word
-// of copy/logic above are untouched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    intro: { ...t.type.bodySm, color: t.colors.textMuted },
-    scorecard: { ...t.type.bodySm, color: t.colors.textPrimary },
-    weekBlock: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    weekLabel: { ...t.type.captionStrong, color: t.colors.textMuted },
-    decisionLabel: { ...t.type.label, color: t.colors.textMuted },
-    decisionLabelChanged: { color: t.colors.success },
-    decisionDetail: { ...t.type.bodySm, color: t.colors.textSecondary },
-    appliedPill: { backgroundColor: withAlpha(t.colors.success, alpha.tint) },
-    appliedPillText: { ...t.type.label, color: t.colors.success },
-    verdictText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    footer: { ...t.type.num('caption'), color: t.colors.textMuted },
-  };
-}

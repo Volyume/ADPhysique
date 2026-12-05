@@ -118,16 +118,25 @@ describe('M4 morph wiring', () => {
     expect(stateProps.length + stateForProps.length).toBeGreaterThanOrEqual(4);
   });
 
-  test('A1 one-amber rule survives as the variant mapping', () => {
-    expect(SCREEN).toMatch(/variant=\{emphasis \? 'emphatic' : 'secondary'\}/);
-    expect(SCREEN).toMatch(/variant=\{hero \? 'emphatic' : 'secondary'\}/);
+  test('A1 one-main-action rule survives as the variant mapping', () => {
+    // RE-PINNED (LOC-866, F-135): the hero Apply is the screen's one solid button (drawn through
+    // MainAction, the file's single default-variant Button, so the design sweep's competing-primary
+    // rule holds), every other Apply is the outlined secondary: the same mapping as
+    // `emphasis ? 'emphatic' : 'secondary'` / `hero ? 'emphatic' : 'secondary'` was, now one literal each.
+    expect(SCREEN).toMatch(/\{emphasis \? \(\s*<MainAction \{\.\.\.applyProps\} \/>\s*\) : \(\s*<Button \{\.\.\.applyProps\} variant="secondary" \/>/);
+    expect(SCREEN).toMatch(/\{hero \? <MainAction \{\.\.\.applyProps\} \/> : <Button \{\.\.\.applyProps\} variant="secondary" \/>\}/);
+    // Every Apply still carries the morph state, the settle callback and its spoken name.
+    expect((SCREEN.match(/state: applyState,\s+onSettled: onApplySettled,/g) || []).length).toBe(2);
+    expect(SCREEN).toMatch(/accessibilityLabel: `Apply: \$\{label\}`/);
+    expect(SCREEN).toMatch(/accessibilityLabel: 'Set maintenance calories for a diet break'/);
   });
 
   test('the row keeps the button mounted through the success beat', () => {
     expect(SCREEN).toMatch(/const settling = applyState === 'success';/);
     expect(SCREEN).toMatch(/\(!!onApply && !applied && !holdNote\) \|\| settling/);
-    // And the Applied chip waits for the beat to finish.
-    expect(SCREEN).toMatch(/applied && !settling && \(/);
+    // And the "Applied" text waits for the beat to finish (RE-PINNED, LOC-866, F-135: the chip is plain
+    // text in the Apply's place now).
+    expect((SCREEN.match(/applied && !settling \? \(\s*<Type role="action" accessibilityRole="text" style=\{styles\.applied\}>Applied<\/Type>/g) || []).length).toBe(2);
   });
 
   test('the settle wrappers self-gate on reduce motion (fit rule 0)', () => {

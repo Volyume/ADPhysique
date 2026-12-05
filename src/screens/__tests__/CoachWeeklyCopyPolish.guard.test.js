@@ -23,7 +23,10 @@ describe('Coach and weekly check-in copy polish', () => {
     expect(weeklyCheckInSource).not.toContain('Settings &gt; Coaching reminders');
     expect(weeklyCheckInSource).toContain("navigation.navigate('CoachingReminders')");
     expect(weeklyCheckInSource).toContain('Change check-in day');
-    expect(weeklyCheckInSource).toContain('accessibilityLabel="Change check-in day"');
+    // RE-POINTED (LOC-866, F-077): the gate's quiet action is a text action built from
+    // the gate's `quiet={{ title, onPress }}`, and it keeps its spoken name.
+    expect(weeklyCheckInSource).toMatch(/<TextAction label=\{quietAction\.title\} onPress=\{quietAction\.onPress\} accessibilityLabel=\{quietAction\.title\} \/>/);
+    expect(weeklyCheckInSource).toContain("quiet={{ title: 'Change check-in day'");
   });
 
   test('fast check-in detail escape is a contained secondary action, not an amber text link', () => {
@@ -32,9 +35,10 @@ describe('Coach and weekly check-in copy polish', () => {
     // instead of the frozen static import; the frozen `styles` block asserted
     // below (fastExpandBtn/fastExpandText) is byte-identical to before, so
     // this is a mechanical update, not a weakening.
-    expect(weeklyCheckInSource).toContain('<Ionicons name="create-outline" size={16} color={t.colors.textSecondary} />');
-    expect(weeklyCheckInSource).toMatch(/fastExpandBtn: \{[\s\S]*minHeight: touchTarget\.minimum,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(weeklyCheckInSource).toContain('fastExpandText: { ...type.label, color: colors.textPrimary }');
-    expect(weeklyCheckInSource).not.toMatch(/fastExpandText: \{ fontSize: fontSize\.sm,[\s\S]*color: colors\.primary/);
+    // RE-POINTED (LOC-866, F-077): "Add more detail" is now the kit's tertiary text
+    // action under the one main button (no second boxed button, no local style, no
+    // amber text), so the pin is that it is a TextAction and nothing local remains.
+    expect(weeklyCheckInSource).toMatch(/<TextAction\s+label="Add more detail"/);
+    expect(weeklyCheckInSource).not.toMatch(/fastExpandBtn|fastExpandText|create-outline/);
   });
 });

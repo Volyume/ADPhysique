@@ -72,7 +72,8 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     // (t.colors.textSecondary). The guard's contract is the TOKEN -- the
     // icon stays neutral textSecondary, never amber -- so the pattern
     // accepts either the static or the live spelling.
-    expect(source).toMatch(/<Ionicons name="airplane-outline" size=\{15\} color=\{(?:t\.)?colors\.textSecondary\} \/>/);
+    // RE-POINTED (LOC-918, piece 7b): the glyph is the shared Icon at the inline role, not an Ionicons with a literal size.
+    expect(source).toMatch(/<Icon name="airplane-outline" role="inline" color=\{(?:t\.)?colors\.textSecondary\} \/>/);
     // Founder 2026-09-11: the limited-equipment quick-fill is an optional
     // shortcut, not a chooser a blank workout must pass through. It is a
     // plain row (no border, no fill) in neutral text, and it renders AFTER

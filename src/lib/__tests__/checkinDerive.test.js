@@ -117,3 +117,63 @@ describe('stripAutoNotes', () => {
     expect(stripAutoNotes('Joint pain flagged this week. Sore: back.')).toBe('');
   });
 });
+
+// LOC-866 (F-078, F-080): the quick check-in's plain sentences. Each of these did
+// not exist before: the rows said a hedged phrase ("a lighter week than planned or
+// last week", "looks like you beat your targets"), the footnote joined two
+// fragments with a comma ("From your logged sessions: 3 of 4, from your diary: 0
+// of 7 days logged"), and the weight row built its own string.
+describe('quick check-in sentences (F-078, F-080)', () => {
+  const {
+    trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT,
+  } = require('../checkinDerive');
+
+  test('Training says what was trained against what was planned, then the verdict in plain words', () => {
+    expect(trainingSummarySentence({ completed: 2, planned: 4, performance: 'struggled' }))
+      .toBe('You trained 2 of 4 planned sessions, a lighter week than planned.');
+    expect(trainingSummarySentence({ completed: 4, planned: 4, performance: 'exceeded' }))
+      .toBe('You trained 4 of 4 planned sessions, ahead of your targets.');
+    expect(trainingSummarySentence({ completed: 1, planned: 1, performance: 'hit' }))
+      .toBe('You trained 1 of 1 planned session, on track with your plan.');
+    expect(trainingSummarySentence({ completed: 1, planned: 4, performance: 'dropped' }))
+      .toBe('You trained 1 of 4 planned sessions, well under what you planned.');
+  });
+
+  test('it never uses a guess phrase', () => {
+    for (const performance of ['exceeded', 'hit', 'struggled', 'dropped']) {
+      const s = trainingSummarySentence({ completed: 3, planned: 4, performance });
+      expect(s).not.toMatch(/looks like|or last week/i);
+      expect(s).not.toMatch(/—/);
+    }
+  });
+
+  test('without a plan it says what was logged, and with only a verdict it says one short sentence', () => {
+    expect(trainingSummarySentence({ completed: 3, planned: 0, performance: null })).toBe('You trained 3 sessions this week.');
+    expect(trainingSummarySentence({ performance: 'struggled' })).toBe('A lighter week than planned.');
+    expect(trainingSummarySentence({})).toBeNull();
+  });
+
+  test('Weight is one line: days logged and the trend once, the trend dropped when withheld', () => {
+    expect(weightSummaryLine({ days: 5, trendText: '80 kg' })).toBe('5 days logged · trend 80 kg');
+    expect(weightSummaryLine({ days: 1, trendText: null })).toBe('1 day logged');
+    expect(weightSummaryLine({ days: 5, trendText: '80 kg' }).match(/trend/g)).toHaveLength(1);
+  });
+
+  test('the footnote is one sentence with a noun for every count', () => {
+    expect(coverageSentence({ completed: 3, planned: 4, diaryDays: 0 }))
+      .toBe('Based on 3 of 4 planned sessions and 0 of 7 days in your diary this week.');
+    expect(coverageSentence({ completed: 1, planned: 1, diaryDays: 5 }))
+      .toBe('Based on 1 of 1 planned session and 5 of 7 days in your diary this week.');
+    expect(coverageSentence({ completed: 3, planned: 4 })).toBe('Based on 3 of 4 planned sessions.');
+    expect(coverageSentence({ diaryDays: 2 })).toBe('Based on 2 of 7 days in your diary this week.');
+    expect(coverageSentence({})).toBe('Filled in from what you have logged this week.');
+    for (const s of [coverageSentence({ completed: 3, planned: 4, diaryDays: 0 }), THIN_DIARY_EAT_HINT]) {
+      expect(s).not.toMatch(/,\s*from your|—/);
+    }
+  });
+
+  test('the eating question hint gives the reason and does not repeat the diary count', () => {
+    expect(THIN_DIARY_EAT_HINT).not.toMatch(/\d/);
+    expect(THIN_DIARY_EAT_HINT).toMatch(/your answer is what your coach reads/);
+  });
+});

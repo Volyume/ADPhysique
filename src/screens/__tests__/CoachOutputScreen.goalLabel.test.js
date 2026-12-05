@@ -412,11 +412,14 @@ describe('CoachOutputScreen week line: goal under the person\'s own name, engine
     }
   });
 
-  test('flag off: the week line still reads "Lean bulk"', async () => {
+  // RE-PINNED (LOC-866, F-135): the redesign flag is permanent and the screen no longer has a flag-off
+  // look (the dead `t.redesign ? ... : ...` branch was removed), so a theme asking for the old look
+  // still gets the one look: the goal's own name, never the engine's word, on the week line.
+  test('the old-look theme override changes nothing: the week line still reads the goal\'s own name', async () => {
     await arrangeLeanGain();
     const tree = await mountOutput({ redesign: false });
     const text = flat(tree);
-    expect(text).toContain('Lean bulk');
-    expect(text).not.toContain('Build muscle (lean gain)');
+    expect(text).toContain('Build muscle (lean gain)');
+    expect(text).not.toContain('Lean bulk');
   });
 });

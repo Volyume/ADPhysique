@@ -25,6 +25,13 @@ import fs from 'fs';
 import path from 'path';
 
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// RE-PINNED (LOC-866, F-432): the list now draws "Show details" through the shared Button, which reads
+// the haptics module; the module's native half is not loadable here, so it is stubbed like the other suites do.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
   default: (sel) => sel({ user: { id: 'u1' }, accessibility: { reduceMotion: true } }),
@@ -83,6 +90,12 @@ function texts(tree) {
   return tree.root.findAllByType(Text).map((n) => plain([].concat(n.props.children).join('')));
 }
 
+// RE-PINNED (LOC-866, F-432): a breakdown row is a LabelValueRow, spoken "label, value".
+const rowValue = (tree, label) => {
+  const node = tree.root.findAll((n) => typeof n.type === 'string' && (n.props?.accessibilityLabel || '').startsWith(`${label}, `))[0];
+  return node ? node.props.accessibilityLabel.slice(label.length + 2) : undefined;
+};
+
 function render(props) {
   let tree;
   act(() => {
@@ -105,9 +118,12 @@ describe('groups: "Label · count" headers in the spec\'s order', () => {
 
   test('each header is the label, a middle dot and the count, with the rows of that group under it', () => {
     const all = texts(render());
-    const iRecovering = all.indexOf('Still recovering · 1');
-    const iNearly = all.indexOf('Nearly recovered · 1');
-    const iRecovered = all.indexOf('Recovered · 1');
+    // RE-PINNED (LOC-866, F-432): the header is the label alone (sentence case, one title role); the count
+    // is in the answer line above the list and in the header's spoken label, not printed a second time.
+    const iRecovering = all.indexOf('Still recovering');
+    const iNearly = all.indexOf('Nearly recovered');
+    const iRecovered = all.indexOf('Recovered');
+    expect(all.some((x) => /· \d+$/.test(x))).toBe(false);
     expect(iRecovering).toBeGreaterThanOrEqual(0);
     expect(iNearly).toBeGreaterThan(iRecovering);
     expect(iRecovered).toBeGreaterThan(iNearly);
@@ -142,7 +158,8 @@ describe('the Recovered group is one line of names with "Show details" (RC-19)',
   test('collapsed: the names in plain text, no recovered row, no bar, the link says "Show details"', () => {
     const tree = render({ rows: MANY, freshness: {} });
     const all = texts(tree);
-    expect(all).toContain('Recovered · 3');
+    expect(all).toContain('Recovered');
+    expect(all.some((x) => /· \d+$/.test(x))).toBe(false);
     expect(all).toContain('Biceps, Abs, Calves');
     expect(all).toContain('Show details');
     // Not tappable as rows: only the one recovering row is a row button (the
@@ -162,7 +179,8 @@ describe('the Recovered group is one line of names with "Show details" (RC-19)',
     expect(open).toContain('Hide details');
     expect(open).not.toContain('Biceps, Abs, Calves');
     expect(link().props.accessibilityLabel).toBe('Hide details for the recovered muscles');
-    expect(link().props.accessibilityState).toEqual({ expanded: true });
+    // RE-PINNED (LOC-866, F-432): the shared Button adds its own disabled and busy keys to the state.
+    expect(link().props.accessibilityState).toMatchObject({ expanded: true });
     act(() => { link().props.onPress(); });
     expect(texts(tree)).toContain('Biceps, Abs, Calves');
   });
@@ -292,14 +310,17 @@ describe('the breakdown: a tap opens it, the parent holds which row is open', ()
     expect(closed).not.toContain('Based on');
     expect(closed).not.toContain(HALF_CREDIT_NOTE);
 
-    const open = texts(render({ selectedMuscle: 'quads' }));
+    const openTree = render({ selectedMuscle: 'quads' });
+    const open = texts(openTree);
     expect(open).not.toContain('Muscle');
     expect(open).toContain('Front of the thigh');
     expect(open).toContain('Mon 21 Sep');
     // No split supplied: the model's own credit, labelled as credit (never a bare "6 sets").
     // RE-ANCHORED D214 addendum 9 (census 0.8): the unit comes first ("6 sets
     // counted") and the half credit is a "helper set"; "helping set" is gone.
-    expect(open).toContain('6 sets counted (a helper set counts as half)');
+    // RE-PINNED (LOC-866, F-432): the breakdown rows are LabelValueRow, whose value draws "6 sets ..." as a
+    // figure and its unit (Numeral), so the row is read through its spoken label "Mon 21 Sep, 6 sets counted ...".
+    expect(rowValue(openTree, 'Mon 21 Sep')).toBe('6 sets counted (a helper set counts as half)');
     expect(open).toContain('Based on');
     expect(open).toContain('Time and sets');
     expect(open).toContain(HALF_CREDIT_NOTE);
@@ -373,7 +394,7 @@ describe('the breakdown: a tap opens it, the parent holds which row is open', ()
     // Nothing of the breakdown lives under the touchable's own subtree.
     expect(button.findAll((n) => n.props?.children === 'Based on')).toHaveLength(0);
     // Each breakdown line is one labelled accessible node.
-    const line = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Based on: Time, sets and your ratings');
+    const line = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Based on, Time, sets and your ratings');
     expect(line.length).toBeGreaterThan(0);
     expect(line[0].props.accessible).toBe(true);
   });
@@ -496,7 +517,7 @@ describe('"No session in the last 14 days" names EVERY muscle with no row (RC-17
     const line = all.find((x) => x.startsWith('No session in the last 14 days:'));
     expect(line).toBeTruthy();
     expect(line).toContain('Triceps');
-    expect(all.indexOf(line)).toBeGreaterThan(all.indexOf('Recovered · 1'));
+    expect(all.indexOf(line)).toBeGreaterThan(all.indexOf('Recovered'));
     expect(registerNames).toHaveBeenCalled();
   });
 });
@@ -629,10 +650,6 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     });
     return tree;
   }
-  const rowValue = (tree, label) => {
-    const node = tree.root.findAll((n) => typeof n.type === 'string' && (n.props?.accessibilityLabel || '').startsWith(`${label}: `))[0];
-    return node ? node.props.accessibilityLabel.slice(label.length + 2) : undefined;
-  };
 
   test('the sections are the app\'s own section labels, in order', () => {
     const tree = detail();
@@ -718,6 +735,8 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     const all = texts(tree);
     expect(all).toEqual(expect.arrayContaining(['Recovery', 'This week so far', 'Sessions counted', 'How this is worked out']));
     expect(all).toContain('Time, sets and your recovery speed');
-    expect(all).toContain('3 sets as the main muscle worked');
+    // RE-PINNED (LOC-866, F-432): read through the row's spoken label (the value is drawn as figure and unit).
+    const session = tree.root.findAll((n) => typeof n.type === 'string' && /, 3 sets as the main muscle worked$/.test(n.props?.accessibilityLabel || ''));
+    expect(session.length).toBeGreaterThan(0);
   });
 });

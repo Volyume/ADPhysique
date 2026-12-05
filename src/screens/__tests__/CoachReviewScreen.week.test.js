@@ -20,7 +20,6 @@
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { startOfWeek } from 'date-fns/startOfWeek';
-import { format } from 'date-fns/format';
 
 const mockNavigation = { getParent: jest.fn(), navigate: jest.fn() };
 const DAY = 24 * 60 * 60 * 1000;
@@ -105,11 +104,8 @@ const texts = (tree) => tree.root.findAllByType(Text).map((n) => {
   const c = n.props.children;
   return Array.isArray(c) ? c.join('') : String(c);
 });
-const rangeFor = (mondayMs) => {
-  const start = new Date(mondayMs);
-  const end = new Date(mondayMs + 6 * DAY);
-  return `${format(start, 'd MMM')} – ${format(end, 'd MMM')} ${format(end, 'yyyy')}`;
-};
+// RE-PINNED (LOC-866, F-136): the review writes its week as the weekly check-in does ("Mon 23 Nov – Sun 29 Nov").
+const rangeFor = (mondayMs) => require('../../lib/checkinDerive').formatWeekRange(new Date(mondayMs));
 const decisionRow = (tree) => tree.root.findAll((n) => typeof n.props?.onPress === 'function'
   && /decision/i.test(String(n.props.accessibilityLabel || '')))[0];
 
@@ -118,6 +114,14 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     useAppStore.setState({ user: { id: 'u1' } });
     jest.clearAllMocks();
     seed();
+  });
+
+  test('F-122: the review has a second door to Your week, beside the coaching decision', async () => {
+    const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
+    const row = tree.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Your week/.test(String(n.props.accessibilityLabel || '')))[0];
+    expect(row).toBeTruthy();
+    await act(async () => { row.props.onPress(); });
+    expect(navigateInStackOrCrossTab).toHaveBeenCalledWith(mockNavigation, 'ProfileTab', 'WeeklyStory');
   });
 
   test('a completed week opens as itself: its range, its sessions, its sets, none of this week', async () => {
@@ -131,7 +135,7 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     expect(t).toContain('sessions');
     expect(t).not.toContain('session');
     // a completed week never calls itself "this week"
-    expect(t).toContain('Sessions that week');
+    expect(t).toContain('That week');
     expect(t).toContain('Volume that week');
     expect(t.some((x) => /this week/i.test(x))).toBe(false);
   });
@@ -142,7 +146,7 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     expect(t).toContain(rangeFor(THIS_MONDAY));
     expect(t).toContain('session');
     expect(t).toContain('3');
-    expect(t).toContain('Sessions this week');
+    expect(t).toContain('This week');
     expect(t.some((x) => /that week/i.test(x))).toBe(false);
     expect(decisionRow(tree)).toBeUndefined();
   });

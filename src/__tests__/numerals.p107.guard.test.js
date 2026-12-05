@@ -122,18 +122,29 @@ describe('AC-3: the numeral roles', () => {
     ['Diary meal totals', 'src/components/food/MealSection.js'],
     ['Diary macro rings', 'src/components/food/MacroRings.js'],
     ['Leaderboard score and rank', 'src/components/community/PersonRow.js'],
-    ['Coach "Your week" rows', 'src/components/coachOutput/CoachOutputCards.js'],
+    // RE-POINTED (LOC-866, F-135): the Coach "Your week" rows are LabelValueRow now; their proof is the test below.
     // RE-POINTED (LOC-868): the summary's stats are drawn in designRole('stat') (tabular by construction).
     ['Summary tiles', 'src/screens/WorkoutSummaryScreen.js'],
     ['Challenge score', 'src/screens/ChallengeScreen.js'],
-    ['Weekly check-in summary', 'src/screens/WeeklyCheckInScreen.js'],
   ])('%s draws its figures with a tabular role (%s)', (_name, file) => {
     expect(read(file)).toMatch(TABULAR);
   });
 
+  // RE-POINTED (LOC-866, F-135): the Coach "Your week" rows are LabelValueRow now (the Numeral lockup:
+  // tabular `valueSmall` figure, smaller unit), so the proof moves from a local value style to the shared row.
+  test('the Coach "Your week" rows draw their figures through the tabular numeral lockup', () => {
+    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/<LabelValueRow label=\{label\} value=\{value\} \/>/);
+    expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
+    expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
+  });
+
   test('the check-in summary value and the Coach row value use the live numeral roles', () => {
-    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/fastSummaryValue: \{ \.\.\.t\.type\.numSm/);
-    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/rowValue: \{ \.\.\.t\.type\.numBody/);
+    // RE-POINTED (LOC-866, F-075): the check-in summary rows are LabelValueRow now,
+    // whose value is the Numeral lockup (tabular `valueSmall`, the figure in its own
+    // role, the unit smaller), so the screen no longer carries its own value style.
+    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/<LabelValueRow label=\{row\.label\} value=\{row\.value\}/);
+    expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
+    expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
     expect(read('src/screens/ChallengeScreen.js')).toMatch(/t\.type\.numHero/);
   });
 });

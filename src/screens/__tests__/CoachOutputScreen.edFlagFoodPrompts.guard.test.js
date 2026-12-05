@@ -24,6 +24,8 @@ function slice(from, to) {
   return SRC.slice(a, b);
 }
 
+// RE-PINNED (LOC-866, CEO option A): the raise and clear branches read the LIVE run (safetyResult), which on a past week
+// is the second pass, never the week's own; the cancels and re-lays inside them are unchanged.
 describe('ED flag raise silences the food prompts (D228 item 4)', () => {
   test('the barrel import carries the four helpers', () => {
     const imp = slice("import {\n  cancelMorningNotification,", "} from '../lib/notifications';");
@@ -33,7 +35,7 @@ describe('ED flag raise silences the food prompts (D228 item 4)', () => {
   });
 
   test('raise: the meal run and the planned-meal confirm are cancelled after the weigh-in cancel', () => {
-    const raise = slice('if (result.edPatternFired && !edPatternOpen) {', "await trackEngineEvent(user.id, 'ed_pattern_flag_fired'");
+    const raise = slice('if (safetyResult.edPatternFired && !edPatternOpen) {', "await trackEngineEvent(user.id, 'ed_pattern_flag_fired'");
     const weigh = raise.indexOf('try { await cancelMorningNotification(); } catch (_) {}');
     const meals = raise.indexOf('try { await cancelMealReminders(); } catch (_) {}');
     const planned = raise.indexOf('try { await cancelPlannedMealConfirm(); } catch (_) {}');
@@ -43,7 +45,7 @@ describe('ED flag raise silences the food prompts (D228 item 4)', () => {
   });
 
   test('clear: the food prompts are re-laid through their own self-guarding schedulers', () => {
-    const clear = slice('} else if (result.edPatternClearedThisWeek && edPatternOpen) {', "await trackEngineEvent(user.id, 'ed_pattern_flag_cleared'");
+    const clear = slice('} else if (safetyResult.edPatternClearedThisWeek && edPatternOpen) {', "await trackEngineEvent(user.id, 'ed_pattern_flag_cleared'");
     expect(clear).toContain('relayMealRemindersFromPrefs().catch(() => {});');
     expect(clear).toContain('schedulePlannedMealConfirm(user.id).catch(() => {});');
   });

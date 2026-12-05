@@ -1,14 +1,15 @@
 import { View, StyleSheet, ScrollView } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, type, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import SectionLabel from '../components/SectionLabel';
 import BackHeader from '../components/BackHeader';
-import { useMemo } from 'react';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import { usePageSide, PageHeader } from '../components/Page';
+import { labelFor, gramsText, gramsChangeWords } from '../lib/goalChangeLabels';
 import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
 import { phaseDisplayName } from '../lib/coachGoalLabel';
 import { PROTEIN_APPROACHES } from '../lib/nutritionEngine';
@@ -88,62 +89,61 @@ function buildProteinApproachReason(prevApproach, nextApproach) {
 
 // ─── Row components ───────────────────────────────────────────────────────────
 
-// CP-10 batch G (2026-07-11): ChangeCard is a sibling function-component
-// scope (rendered directly in JSX, not prop-drilled `live`/`t` from
-// GoalChangeSummaryScreen), so its own useTheme() call is cleaner than
-// threading two extra props through. Same shared buildLiveStyles(t) as the
-// parent screen. Zero copy/logic change: style plumbing only.
-function ChangeCard({ icon, title, prev, next, reason, unchanged }) {
+// F-433: one change, drawn once. The old value is struck through and muted, then the word
+// "to", then the new value, so neither side is a label beside a raw id. The row is one
+// spoken sentence ("Daily calories, was 2,500 kcal, now 2,200 kcal").
+function ChangeCard({ icon, title, prev, next, reason }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
-    <Card style={[styles.card, unchanged && styles.cardUnchanged]}>
+    <Card style={styles.card}>
       <View style={styles.cardHeader}>
-        <Ionicons name={icon} size={16} color={unchanged ? t.colors.textMuted : t.colors.primary} />
-        <Text style={[styles.cardTitle, live.cardTitle]}>{title}</Text>
-        {unchanged && <Text style={[styles.unchangedTag, live.unchangedTag]}>unchanged</Text>}
+        <Icon name={icon} role="row" color={t.colors.textMuted} />
+        <Type role="label" style={styles.cardTitle}>{title}</Type>
       </View>
-      {unchanged ? (
-        <Text style={[styles.cardValue, live.cardValue]}>{next}</Text>
-      ) : (
-        <View style={styles.diffRow}>
-          <Text style={[styles.diffPrev, live.diffPrev]}>{prev}</Text>
-          <Ionicons name="arrow-forward" size={14} color={t.colors.textMuted} style={styles.diffArrow} />
-          <Text style={[styles.diffNext, live.diffNext]}>{next}</Text>
-        </View>
-      )}
-      {!!reason && !unchanged && (
-        <Text style={[styles.cardReason, live.cardReason]}>{reason}</Text>
-      )}
+      <View style={styles.diffRow} accessible accessibilityLabel={`${title}, was ${prev}, now ${next}`}>
+        <Type role="sub" tone="muted" style={styles.struck}>{prev}</Type>
+        <Type role="detail" tone="muted">to</Type>
+        <Type role="valueSmall">{next}</Type>
+      </View>
+      {!!reason && <Type role="detail" tone="muted">{reason}</Type>}
     </Card>
   );
 }
 
-// CP-10 batch G (2026-07-11): same rationale as ChangeCard above -- its own
-// useTheme() call rather than prop-drilling, same shared buildLiveStyles(t).
-function MacroRow({ label, prev, next, unit = 'g' }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+// F-433: a macro row is "Carbs", then "313 g to 285 g (down 28 g)": spaced figures, words for
+// the direction, and the whole row restacks at large text instead of cutting a word.
+function MacroRow({ label, prev, next }) {
   const delta = (next ?? 0) - (prev ?? 0);
   const changed = Math.abs(delta) >= 1;
-  const sign = delta > 0 ? '+' : '';
+  const words = gramsChangeWords(delta);
+  const spoken = changed
+    ? `${label}, was ${gramsText(prev)}, now ${gramsText(next)}, ${words}`
+    : `${label}, ${gramsText(next)}`;
   return (
-    <View style={styles.macroRow}>
-      <Text style={[styles.macroLabel, live.macroLabel]}>{label}</Text>
+    <View style={styles.macroRow} accessible accessibilityLabel={spoken}>
+      <Type role="label" tone="muted" style={styles.macroLabel}>{label}</Type>
       <View style={styles.macroValues}>
         {changed ? (
           <>
-            <Text style={[styles.macroPrev, live.macroPrev]}>{prev ?? '-'}{unit}</Text>
-            <Ionicons name="arrow-forward" size={11} color={t.colors.textMuted} style={{ marginHorizontal: spacing.xs }} />
-            <Text style={[styles.macroNext, live.macroNext]}>{next ?? '-'}{unit}</Text>
-            <Text style={[styles.macroDelta, live.macroDelta, delta > 0 ? [styles.macroDeltaUp, live.macroDeltaUp] : [styles.macroDeltaDown, live.macroDeltaDown]]}>
-              {' '}({sign}{delta}{unit})
-            </Text>
+            <Type role="detail" tone="muted" style={styles.struck}>{gramsText(prev)}</Type>
+            <Type role="detail" tone="muted">to</Type>
+            <Type role="valueSmall">{gramsText(next)}</Type>
+            <Type role="detail" tone="muted">({words})</Type>
           </>
         ) : (
-          <Text style={[styles.macroUnchanged, live.macroUnchanged]}>{next ?? '-'}{unit}</Text>
+          <Type role="valueSmall">{gramsText(next)}</Type>
         )}
       </View>
+    </View>
+  );
+}
+
+/** One line under "What happens next". */
+function NextLine({ children }) {
+  return (
+    <View style={styles.nextRow}>
+      <Type role="sub" tone="muted">{'\u2022'}</Type>
+      <Type role="sub" style={styles.nextText}>{children}</Type>
     </View>
   );
 }
@@ -174,7 +174,8 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const live = buildLiveStyles(t);
+  const side = usePageSide();
 
   // D7 (founder decision, 2026-07-03), now through src/lib/safetyState.js
   // (proposal 10, owner answer): under an open ED flag, calm mode, or a failed
@@ -230,22 +231,23 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           headerShown:false only, no presentation:'modal'), and handleDone
           pops/goes back rather than replacing -- so this matches its
           sibling plain-push screens (GoalLockConsentScreen,
-          BlockReflectionScreen) via BackHeader, not a ModalHeader X-close. */}
-      <BackHeader title="What changed" onBack={handleDone} />
+          BlockReflectionScreen) via BackHeader, not a ModalHeader X-close.
+          F-433: the header is the one title, "What changed"; the panel under it does not
+          print a second "Goals updated" heading. */}
+      <PageHeader><BackHeader title="What changed" onBack={handleDone} /></PageHeader>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
-        <Card tone="success" style={styles.heroCard}>
-          <Ionicons name="checkmark-circle" size={28} color={t.colors.success} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.heroTitle, live.heroTitle]}>Goals updated</Text>
-            <Text style={[styles.heroBody, live.heroBody]}>
-              {anyChanged
-                ? (planOnTrain
-                  ? `Your nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`
-                  : `Your plan and nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`)
-                : `Nothing meaningful changed. Your plan and nutrition stay as they were.`}
-            </Text>
-          </View>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
+        {/* F-433: the borderless grey panel with ink text. No green card and no success tint:
+            the approved design has no success colour, the words carry it. */}
+        <Card style={styles.heroCard}>
+          <Icon name="check" role="row" />
+          <Type role="sub" style={styles.heroBody}>
+            {anyChanged
+              ? (planOnTrain
+                ? `Goals updated. Your nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`
+                : `Goals updated. Your plan and nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`)
+              : `Nothing meaningful changed. Your plan and nutrition stay as they were.`}
+          </Type>
         </Card>
 
         {(goalChanged || phaseChanged) && (
@@ -253,19 +255,19 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
             <SectionLabel style={styles.sectionLabelSpacing}>Training</SectionLabel>
             {goalChanged && (
               <ChangeCard
-                icon="trophy-outline"
+                icon="coach"
                 title="Physique goal"
-                prev={GOAL_LABELS[previous.goal] ?? previous.goal}
-                next={GOAL_LABELS[next.goal] ?? next.goal}
+                prev={labelFor(previous.goal, GOAL_LABELS)}
+                next={labelFor(next.goal, GOAL_LABELS)}
                 reason={goalReason}
               />
             )}
             {phaseChanged && (
               <ChangeCard
-                icon="speedometer-outline"
+                icon="coach"
                 title="Training phase"
-                prev={t.redesign ? phaseDisplayName(previous.phase, PHASE_LABELS) : (PHASE_LABELS[previous.phase] ?? previous.phase)}
-                next={t.redesign ? phaseDisplayName(next.phase, PHASE_LABELS) : (PHASE_LABELS[next.phase] ?? next.phase)}
+                prev={phaseDisplayName(previous.phase, PHASE_LABELS)}
+                next={phaseDisplayName(next.phase, PHASE_LABELS)}
                 reason={phaseReason}
               />
             )}
@@ -278,7 +280,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
             {kcalChanged && (
               <ChangeCard
-                icon="flame-outline"
+                icon="nutrition"
                 title="Daily calories"
                 prev={`${formatEnergy(prevKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
                 next={`${formatEnergy(nextKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
@@ -289,24 +291,24 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
             {(macrosChanged || (!kcalChanged && nextP != null)) && (
               <Card style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <Ionicons name="restaurant-outline" size={16} color={t.colors.primary} />
-                  <Text style={[styles.cardTitle, live.cardTitle]}>Daily macros</Text>
+                  <Icon name="nutrition" role="row" color={t.colors.textMuted} />
+                  <Type role="label" style={styles.cardTitle}>Daily macros</Type>
                 </View>
                 <MacroRow label="Protein" prev={prevP} next={nextP} />
                 <MacroRow label="Carbs"   prev={prevC} next={nextC} />
                 <MacroRow label="Fat"     prev={prevF} next={nextF} />
                 {!macrosChanged && (
-                  <Text style={[styles.cardReason, live.cardReason]}>Your macros stay where they are. The change you made does not shift them meaningfully.</Text>
+                  <Type role="detail" tone="muted">Your macros stay where they are. The change you made does not shift them meaningfully.</Type>
                 )}
               </Card>
             )}
 
             {approachChanged && (
               <ChangeCard
-                icon="fitness-outline"
+                icon="nutrition"
                 title="Protein approach"
-                prev={PROTEIN_APPROACHES?.[previous.approach]?.label ?? previous.approach}
-                next={PROTEIN_APPROACHES?.[next.approach]?.label ?? next.approach}
+                prev={labelFor(previous.approach, PROTEIN_APPROACHES)}
+                next={labelFor(next.approach, PROTEIN_APPROACHES)}
                 reason={approachReason}
               />
             )}
@@ -314,122 +316,69 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
         )}
 
         <SectionLabel style={styles.sectionLabelSpacing}>What happens next</SectionLabel>
-        <Card style={[styles.nextCard, live.nextCard]}>
-          <View style={styles.nextRow}>
-            <Ionicons name="ellipse" size={6} color={t.colors.primary} style={styles.bullet} />
-            <Text style={[styles.nextText, live.nextText]}>
-              {planOnTrain
-                ? 'Your training plan stays as it is. Your goal and phase do not change it. To change your training, use Adjust training plan on the Train tab.'
-                : planKeptOnPurpose
-                ? `Your ${planStyleLabel ?? 'library'} plan stays as it is, so your next session is unchanged. To train differently, choose another ${planStyleLabel ?? 'library'} plan in the Plan Library.`
-                : planInstalledKit
-                  ? `${libraryKitInstalledLine(planInstalledKit, planInstalledName)} It is now your active plan and your next session comes from it. Review the full plan from Train.`
-                : planRerolled
-                  ? 'A fresh plan has been built for your new goal and is now your active plan. Your next session comes from it. Review the full plan from Train.'
-                  : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train and choose "Start with a plan" to retry.'}
-            </Text>
-          </View>
-          <View style={styles.nextRow}>
-            <Ionicons name="ellipse" size={6} color={t.colors.primary} style={styles.bullet} />
-            <Text style={[styles.nextText, live.nextText]}>
-              Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.
-            </Text>
-          </View>
+        <Card style={styles.nextCard}>
+          <NextLine>
+            {planOnTrain
+              ? 'Your training plan stays as it is. Your goal and phase do not change it. To change your training, use Adjust training on the Train tab.'
+              : planKeptOnPurpose
+              ? `Your ${planStyleLabel ?? 'library'} plan stays as it is, so your next session is unchanged. To train differently, choose another ${planStyleLabel ?? 'library'} plan in the Plan Library.`
+              : planInstalledKit
+                ? `${libraryKitInstalledLine(planInstalledKit, planInstalledName)} It is now your active plan and your next session comes from it. Review the full plan from Train.`
+              : planRerolled
+                ? 'A fresh plan has been built for your new goal and is now your active plan. Your next session comes from it. Review the full plan from Train.'
+                : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train and choose "Start with a plan" to retry.'}
+          </NextLine>
+          <NextLine>
+            Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.
+          </NextLine>
           {next.phase === 'cut' && !edFlagOpen && (
-            <View style={styles.nextRow}>
-              <Ionicons name="ellipse" size={6} color={t.colors.primary} style={styles.bullet} />
-              <Text style={[styles.nextText, live.nextText]}>
-                If you stay in a deficit for more than eight weeks, Volyume will suggest a short diet break, so you are not eating below your target for months on end.
-              </Text>
-            </View>
+            <NextLine>
+              If you stay in a deficit for more than eight weeks, Volyume will suggest a short diet break, so you are not eating below your target for months on end.
+            </NextLine>
           )}
         </Card>
 
-        <Button title="Got it" onPress={handleDone} size="lg" style={styles.doneBtn} />
+        <View style={styles.cta}>
+          <Button title="Got it" onPress={handleDone} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl },
+  safe: { flex: 1 },
+  scroll: { paddingTop: S.md, gap: S.md, paddingBottom: S.xl },
 
-  heroCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
-  },
-  heroTitle: { ...type.title, color: colors.textPrimary, marginBottom: spacing.xs },
-  heroBody: { ...type.bodySm, color: colors.textSecondary },
+  heroCard: { flexDirection: 'row', alignItems: 'flex-start', gap: S.md },
+  heroBody: { flex: 1, minWidth: 0 },
 
-  sectionLabelSpacing: { marginTop: spacing.md, marginBottom: -spacing.xs },
+  sectionLabelSpacing: { marginTop: S.md },
 
-  card: {
-    gap: spacing.sm,
-  },
-  cardUnchanged: { opacity: 0.65 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  cardTitle: { ...type.label, flex: 1, color: colors.textPrimary },
-  unchangedTag: { ...type.caption, color: colors.textMuted, fontStyle: 'italic' },
+  card: { gap: S.sm },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  cardTitle: { flex: 1, flexShrink: 1 },
+  diffRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },
+  struck: { textDecorationLine: 'line-through' },
 
-  diffRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  diffPrev: { ...type.body, color: colors.textMuted, textDecorationLine: 'line-through' },
-  diffArrow: { marginHorizontal: spacing.sm },
-  diffNext: { ...type.bodyStrong, color: colors.primary },
+  macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.xs },
+  macroLabel: { flexShrink: 1 },
+  macroValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm, justifyContent: 'flex-end', flexShrink: 1 },
 
-  cardValue: { ...type.bodyStrong, color: colors.textPrimary },
-  cardReason: { fontSize: fontSize.xs, color: colors.textSecondary, lineHeight: 18, marginTop: spacing.xxs },
+  nextCard: { gap: S.sm },
+  nextRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+  nextText: { flex: 1, minWidth: 0 },
 
-  macroRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  macroLabel: { ...type.label, color: colors.textSecondary },
-  macroValues: { flexDirection: 'row', alignItems: 'center' },
-  macroPrev: { fontSize: fontSize.sm, color: colors.textMuted, textDecorationLine: 'line-through' },
-  macroNext: { fontSize: fontSize.sm, color: colors.textPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  macroUnchanged: { ...type.label, color: colors.textPrimary },
-  macroDelta: { fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  macroDeltaUp: { color: colors.primary },
-  macroDeltaDown: { color: colors.warning },
-
-  nextCard: {
-    backgroundColor: colors.surface2,
-    gap: spacing.sm,
-  },
-  nextRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  bullet: { marginTop: spacing.xs2 },
-  nextText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-
-  doneBtn: { marginTop: spacing.md },
+  cta: { marginTop: S.md },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this screen's three function-component scopes (the main screen,
-// ChangeCard and MacroRow) so they can never drift out of step with each
-// other or the frozen block. Pure layout keys (flex/gap/padding/opacity/
-// fontWeight, no colour/fontSize/type token) are correctly omitted -- there
-// is nothing to unfreeze for them.
+// CP-10: the one light palette follows the live theme, so the safe-area background is read from
+// the hook. Every other colour here comes from a shared component, which reads the live theme
+// itself (F-433: the local style table this used to mirror is gone).
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    heroTitle: { ...t.type.title, color: t.colors.textPrimary },
-    heroBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    cardTitle: { ...t.type.label, color: t.colors.textPrimary },
-    unchangedTag: { ...t.type.caption, color: t.colors.textMuted },
-    diffPrev: { ...t.type.body, color: t.colors.textMuted },
-    diffNext: { ...t.type.bodyStrong, color: t.colors.primary },
-    cardValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    cardReason: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    macroLabel: { ...t.type.label, color: t.colors.textSecondary },
-    macroPrev: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    macroNext: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    macroUnchanged: { ...t.type.label, color: t.colors.textPrimary },
-    macroDelta: { fontSize: t.fontSize.xs },
-    macroDeltaUp: { color: t.colors.primary },
-    macroDeltaDown: { color: t.colors.warning },
-    nextCard: { backgroundColor: t.colors.surface2 },
-    nextText: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

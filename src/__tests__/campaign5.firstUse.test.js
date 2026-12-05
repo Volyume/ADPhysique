@@ -1103,7 +1103,8 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     // RE-POINTED (D231, batch 4): the "Weekly coaching decision" card and its body
     // sentence are replaced by the one This week card, which reads "This week's
     // decision · See why" once the decision exists.
-    expect(coach).toContain("This week's decision \\u00B7 See why");
+    // RE-POINTED (LOC-866, F-069): the label is "This week's decision" and its line says whether the plan changed.
+    expect(coach).toContain("const THIS_WEEK_DECISION_TITLE = \"This week's decision\";");
   });
 
   test('the free column carries the tier word, never a hardcoded currency (C5-P8-01)', () => {
@@ -1153,11 +1154,11 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
 
   test('the safety screener is reachable on every tier (W-8 / C5-P7-07)', () => {
     const coach = read('screens/YouScreen.js');
-    const section = coach.slice(coach.indexOf('<SectionLabel>Safety checks</SectionLabel>') - 600);
+    const section = coach.slice(coach.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>') - 600);
     // YouScreen is the ONLY route to the wellbeing screener in the app, and
     // it sat inside the isPro branch. Guardrails never consult tier.
     expect(section).toContain("navigation.navigate('WellbeingCheck')");
-    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel>Safety checks<\/SectionLabel>/);
+    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel[^>]*>Safety checks<\/SectionLabel>/);
     // Both destinations are registered ungated, so the rows cannot dead-end.
     const nav = read('navigation/RootNavigator.js');
     expect(nav).toMatch(/name="WellbeingCheck" component=\{WellbeingCheckScreen\}/);
@@ -1509,9 +1510,14 @@ describe('LOGGER: the first session states its effort target and its own words (
 
 describe('WELLBEING + ACCOUNT: the two settings sentences (W-3/W-4, E-7, D96)', () => {
   test('calm mode says what it changes, and that the safety limits do not (W-3/W-4)', () => {
-    const src = read('screens/SettingsCoachingScreen.js');
-    expect(src).toContain('Your plan, your numbers and your weight figures do not change. Calmer coaching:');
-    expect(src).toContain('Turns the PR vibration into a plain tap');
+    // RE-POINTED (LOC-866, F-087): the explainer is no longer one paragraph with inline
+    // bullets. Its sentences live in lib/coachingSettingsCopy.js, one fact per line, each
+    // with its full stop; the screen draws them. Every fact is kept, and the intro now ends
+    // after "do not change." with "While it is on:" leading the list.
+    const src = read('screens/SettingsCoachingScreen.js') + read('lib/coachingSettingsCopy.js');
+    expect(src).toContain('Your plan, your numbers and your weight figures do not change.');
+    expect(src).toContain('While it is on:');
+    expect(src).toContain('Turns the PR vibration into a plain tap.');
     expect(src).toContain('The safety limits on calories and training load are always on, in both modes.');
     // A true statement about existing behaviour only: no threshold, gate or
     // detector mechanic reaches the user.
@@ -1614,7 +1620,12 @@ describe('CHECK-IN: the first check-in works from partial evidence and invents n
     const src = read('screens/WeeklyCheckInScreen.js');
     // Eligibility is decided from what the screen arrived with, so answering
     // step 3 cannot flip the user into the condensed card mid-flow.
-    expect(src).toMatch(/const fastEligible =[\s\S]{0,220}fastPrefilled/);
+    // RE-POINTED (LOC-866, F-084): the answers-the-screen-arrived-with part of the
+    // predicate is now `quickCardReady` (so Back from the full form can tell
+    // whether the quick card is available again); `fastEligible` is that AND the
+    // person not having opened the full form. Same decision, one name more.
+    expect(src).toMatch(/const quickCardReady =[\s\S]{0,220}fastPrefilled/);
+    expect(src).toMatch(/const fastEligible = quickCardReady && !forceFullWizard;/);
     expect(src).toMatch(/setFastPrefilled\(/);
   });
 });
@@ -1774,7 +1785,9 @@ describe('CHECK-IN: no false-confidence recommendation from a week with no check
   test('the Coach screen neither computes nor persists a verdict for an unreviewed week', () => {
     const src = read('screens/CoachOutputScreen.js');
     expect(src).toMatch(/const weekWasCheckedIn = checkin\?\.energyScore != null;/);
-    expect(src).toMatch(/if \(weekWasCheckedIn\) \{\s*\n\s*await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
+    // RE-PINNED (LOC-866): still saved only for a checked-in week; a past week that already has its stored decision is
+    // never re-saved by opening it.
+    expect(src).toMatch(/if \(weekWasCheckedIn && \(viewingCurrentWeek \|\| !storedThisWeek\)\) \{\s*\n\s*await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
     // With no check-in it opens the latest completed decision instead.
     expect(src).toMatch(/setRedirectWeekStart\(latestWeek\);/);
     expect(src).toMatch(/isCompletedCoachDecision\(latestOutput, latestCheckin\)/);

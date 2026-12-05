@@ -102,11 +102,19 @@ jest.mock('../SectionLabel', () => {
 });
 jest.mock('../Button', () => {
   const { TouchableOpacity, Text: RNText } = require('react-native');
-  return ({ title, onPress, accessibilityLabel }) => (
+  const Btn = ({ title, onPress, accessibilityLabel }) => (
     <TouchableOpacity accessibilityLabel={accessibilityLabel} onPress={onPress}>
       <RNText>{title}</RNText>
     </TouchableOpacity>
   );
+  // RE-PINNED (LOC-866, F-432): MuscleRecoveryList's "Show details" is the shared tertiary text action
+  // (Button's named export TextAction), so the stand-in carries it, keeping the row's role and state.
+  Btn.TextAction = ({ label, onPress, accessibilityLabel, accessibilityState }) => (
+    <TouchableOpacity accessibilityRole="button" accessibilityState={accessibilityState} accessibilityLabel={accessibilityLabel} onPress={onPress}>
+      <RNText>{label}</RNText>
+    </TouchableOpacity>
+  );
+  return Btn;
 });
 // Native (react-native-svg); see BodyDiagramHeatmap.recovery.test.js for
 // the figure's own palette suite. jest.fn() so tests can inspect exactly
@@ -242,7 +250,7 @@ describe('the answer line leads the section (D214 Q7 = A)', () => {
     const all = texts(tree);
     expect(all).toContain('1 muscle still recovering, 1 nearly recovered, 1 recovered.');
     // It comes before the figure's list and the rows.
-    expect(all.indexOf('1 muscle still recovering, 1 nearly recovered, 1 recovered.')).toBeLessThan(all.indexOf('Still recovering · 1'));
+    expect(all.indexOf('1 muscle still recovering, 1 nearly recovered, 1 recovered.')).toBeLessThan(all.indexOf('Still recovering'));
   });
 
   test('the answer line is `h3`, the largest text in the block', async () => {
@@ -312,7 +320,8 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
   test('D214 RC-19: the recovered muscles are one line of names until "Show details"; then a row reads "Ready now"', async () => {
     const tree = await render();
     const all = texts(tree);
-    expect(all).toContain('Recovered · 1');
+    // RE-PINNED (LOC-866, F-432): the header is the label alone; the count lives in the answer line above.
+    expect(all).toContain('Recovered');
     expect(all).toContain('Show details');
     expect(all).not.toContain('96% recovered');
     const link = tree.root.findAll((n) => n.props.accessibilityLabel === 'Show details for the recovered muscles' && typeof n.props.onPress === 'function')[0];
@@ -617,9 +626,15 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     expect(all).toContain('Next in your plan: Upper A');
     expect(all).toContain('Chest, quads, biceps and triceps.');
     // Each muscle's own readiness, by a part of the day, from the map's own ready times.
-    expect(all).toContain(recoveredPhrase(CHEST_READY_AT, NOW));
-    expect(all).toContain(recoveredPhrase(QUADS_READY_AT, NOW));
-    expect(all).toContain('estimated recovered now'); // biceps: recovered
+    // RE-PINNED (LOC-866, F-432): "estimated recovered" is said once, as the heading over the rows; each row
+    // shows only its own figure ("by tomorrow morning", "now"). The whole sentence is the row's spoken name.
+    expect(all).toContain('Estimated recovered');
+    expect(all.filter((t) => /^estimated recovered/.test(t))).toEqual([]);
+    expect(all).toContain(readyByClause(CHEST_READY_AT, NOW));
+    expect(all).toContain(readyByClause(QUADS_READY_AT, NOW));
+    expect(all).toContain('now'); // biceps: recovered
+    const spoken = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel);
+    expect(spoken).toContain(`Chest, ${recoveredPhrase(CHEST_READY_AT, NOW)}`);
     expect(all).toContain('No recent session on triceps.'); // RC-5: never called recovered
     // The session line reads the LATEST muscle (quads, two days out), and says what has no session behind it.
     // RE-ANCHORED D224: the card's one clause (by a weekday and part of the day).
@@ -673,7 +688,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     recommendNextWorkout.mockReturnValue(NEXT());
     // RE-ANCHORED 2026-10-11 (founder: "FOLLOW THE STYLE IN THE APP!!!! ... No pills or anything
     // else!"): the usual times are two label and value rows, the muscle's own and back's.
-    const clockNode = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^Usually takes: /.test(n.props.accessibilityLabel || ''));
+    const clockNode = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^Usually takes, /.test(n.props.accessibilityLabel || ''));
     const tree = await render();
     expect(clockNode(tree)).toHaveLength(0);
     const line = tree.root.findAll((n) => typeof n.type === 'string' && /^Biceps, estimated recovered now/.test(n.props.accessibilityLabel || ''))[0];
@@ -760,7 +775,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     // before the figure's list.
     expect(all.indexOf('Upper A')).toBeLessThan(all.indexOf('Lower B'));
     expect(all.indexOf('Still to do this plan week')).toBeLessThan(all.indexOf('Upper A'));
-    expect(all.indexOf('Lower B')).toBeLessThan(all.indexOf('Still recovering \u00b7 1'));
+    expect(all.indexOf('Lower B')).toBeLessThan(all.indexOf('Still recovering'));
   });
 
   test('buildStillToDoRows: the plan\'s list, names only, whatever each session\'s readiness (ready, not ready, no evidence, unknown)', () => {

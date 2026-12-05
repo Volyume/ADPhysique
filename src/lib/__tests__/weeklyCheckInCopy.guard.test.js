@@ -44,8 +44,10 @@ describe('weekly check-in copy stays aligned with the gate rules', () => {
     expect(COACH_HUB).not.toMatch(/First check-in: /);
     // D231 lead review: a person past their first check-in reads the old row's
     // established line, never "First check-in", until the check-in is open.
-    expect(COACH_HUB).toMatch(/: \(pastDecision && pendingCoachCopy\.open !== true \? ESTABLISHED_CHECKIN_TITLE : pendingCoachCopy\.title\);/);
-    expect(COACH_HUB).toMatch(/const ESTABLISHED_CHECKIN_TITLE = 'Answer a few questions so your coach knows how your week went\.';/);
+    // RE-POINTED (LOC-866, F-069): the established line is the real due day (lib/coachHomeCopy.js
+    // checkinDueLine, "Due in 5 days"), not a long sentence; still never "First check-in".
+    expect(COACH_HUB).toMatch(/\} else if \(pastDecision\) \{\s*panelDetail = checkinDueLine\(coachReadiness\?\.ledger\?\.unlockDate\) \|\| 'Not open yet';/);
+    expect(COACH_HUB).not.toMatch(/ESTABLISHED_CHECKIN_TITLE/);
     expect(COACH_HUB).not.toMatch(/\$\{pendingCoachCopy\.title\}\. \$\{pendingCoachCopy\.body\}/);
     // D231: "Weekly check-in is open" is shown as "Check-in is open". The
     // INTENT pinned here is that the Coach hub's open-check-in row speaks the

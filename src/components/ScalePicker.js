@@ -24,6 +24,7 @@ import useTheme from '../hooks/useTheme';
 import { selectedChoice } from '../styles/selected';
 import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
+import { usePageSide } from './Page';
 
 const GAP = spacing.sm;
 const CHAR_WIDTH = 8; // average label glyph at the 15 role, before the text scale
@@ -64,12 +65,17 @@ export function scaleRows(n, width, minBox) {
  */
 export default function ScalePicker({ options, value, onChange, accessibilityLabel, allowClear = false, showValues = false, testID }) {
   const t = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const side = usePageSide();
   const [width, setWidth] = useState(0);
+  // Until the row is measured (its first frame, and any host that never reports a layout) the room is the
+  // page's own width, so the first frame wraps where the measured one does for a row on the page, and a row
+  // of options is never drawn as one line wider than the screen.
+  const room = width > 0 ? width : Math.max(0, windowWidth - 2 * side);
   const scale = Math.min(Math.max(fontScale, 1), 2);
   const longest = options.reduce((m, o) => Math.max(m, String(o.label ?? o.value).length), 1);
   const minBox = Math.max(touchTarget.minimum, Math.ceil(longest * CHAR_WIDTH * scale) + 2 * spacing.sm);
-  const rows = width > 0 ? scaleRows(options.length, width, minBox) : [options.length];
+  const rows = scaleRows(options.length, room, minBox);
   let at = 0;
   return (
     <View

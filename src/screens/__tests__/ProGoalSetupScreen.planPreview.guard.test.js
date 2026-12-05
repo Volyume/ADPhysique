@@ -64,13 +64,17 @@ describe('the Coach form never rebuilds the plan', () => {
 describe('the two screens link to each other with the owner\'s words', () => {
   test('Coach shows the training read-out and the Adjust training plan link', () => {
     expect(coach).toMatch(/Your category, training style, experience, days, equipment and recovery are set on the Train tab\./);
-    expect(coach).toMatch(/title="Adjust training plan"/);
+    // RE-PINNED (LOC-866, F-140): the big secondary button mid-form is now a hairline NavRow named
+    // after the screen it opens ("Adjust training"); the route is unchanged.
+    expect(coach).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training"/);
     expect(coach).toMatch(/navigateCrossTab\(navigation, 'PlansTab', 'PlanUpdate'\)/);
   });
 
   test('Train points at the Coach form and says what it owns', () => {
     expect(train).toMatch(/Your goal, phase, protein target and calorie and macro targets are set on the Coach tab\./);
-    expect(train).toMatch(/title="Update goal and phase"/);
+    // RE-PINNED (LOC-866, F-430): the pointer is a hairline NavRow named "Update goal and phase" whose
+    // sub is the owner's sentence above, not a big button after an intro that said the opposite.
+    expect(train).toMatch(/<NavRow\s+icon="coach"\s+label="Update goal and phase"/);
     expect(train).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
   });
 

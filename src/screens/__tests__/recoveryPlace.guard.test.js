@@ -74,7 +74,8 @@ describe('the Recovery screen', () => {
     const byMuscle = CARDS.indexOf('Recovery by muscle</Text>');
     const answer = CARDS.indexOf('<Text style={live.answerLine}>{answerLine}</Text>');
     // RE-ANCHORED D214 addendum 9 (V3): the heading is "Still to do this plan week".
-    const still = CARDS.indexOf('Still to do this plan week</Text>');
+    // RE-POINTED (LOC-866, F-432): the heading is drawn through Type (a role) inside a panel.
+    const still = CARDS.indexOf('Still to do this plan week</Type>');
     const figure = CARDS.indexOf('<BodyDiagramHeatmap');
     const list = CARDS.indexOf('<MuscleRecoveryList');
     const speed = CARDS.indexOf('<RecoveryLearningCard personal=');

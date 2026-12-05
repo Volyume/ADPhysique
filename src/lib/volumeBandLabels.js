@@ -91,3 +91,34 @@ export function volumeBandLabel(group, fallback = '') {
     ? VOLUME_BAND_LABELS[group]
     : fallback;
 }
+
+// The tone each group folds into. volumeJudgement.js `toneForGroup` is the source of truth;
+// it imports this file, so the fold is repeated here (not imported) and volumeBandLabels.test.js
+// holds the two to each other over every group.
+const GROUP_TONE = Object.freeze({
+  below_maintenance: 'below',
+  maintenance: 'building',
+  between: 'building',
+  normal_growth: 'growth',
+  focus_range: 'growth',
+  above_normal: 'growth',
+  top_of_studied: 'growth',
+  beyond_studied: 'beyond',
+});
+
+/**
+ * The header of a list group (LOC-866, F-431): the figure legend's own word for the colour,
+ * then the group's band word, so the legend under the figure and the headers over the rows are
+ * ONE vocabulary ("Steady: holds your size", "Growing: usual range for growth"). Nothing in the
+ * two tables above changes; this only joins them. A group with no word returns `fallback`.
+ *
+ * @param {string} group a volumeJudgement GROUP value
+ * @param {string} [fallback]
+ * @returns {string}
+ */
+export function volumeGroupHeading(group, fallback = '') {
+  const band = volumeBandLabel(group, '');
+  if (!band) return fallback;
+  const tone = VOLUME_TONE_LABELS[GROUP_TONE[group]];
+  return `${tone}: ${band.charAt(0).toLowerCase()}${band.slice(1)}`;
+}

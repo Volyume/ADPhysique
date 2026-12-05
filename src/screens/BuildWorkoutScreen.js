@@ -1,14 +1,16 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity,
+  View, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import Text from '../components/Text';
 import Type from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { designRole } from '../styles/designRole';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, iconSize, circle, fontFamily } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -85,6 +87,8 @@ export default function BuildWorkoutScreen({ navigation }) {
   // to keep the exercise-row map below cheap to re-render.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // The numeric entry boxes read in the role face for figures (the bold weight they carried is the role's own).
+  const inputFace = useMemo(() => designRole('valueSmall', t.colors.textPrimary).style, [t]);
 
   function openPicker() {
     setShowPicker(true);
@@ -342,31 +346,30 @@ export default function BuildWorkoutScreen({ navigation }) {
           <View key={item.key} style={[styles.exerciseCard, live.exerciseCard]}>
             <View style={styles.exerciseCardHeader}>
               <View style={[styles.indexBadge, live.indexBadge]}>
-                <Text style={[styles.indexNum, live.indexNum]}>{index + 1}</Text>
+                <Type role="valueSmall" tone="muted">{index + 1}</Type>
               </View>
               <View style={styles.exerciseInfo}>
                 <Text style={[styles.exerciseName, live.exerciseName]}>{item.exercise.name}</Text>
-                <Text style={[styles.exerciseMuscle, live.exerciseMuscle]}>
+                <Type role="detail" tone="muted" style={styles.exerciseMuscle}>
                   {MUSCLE_DISPLAY_NAMES[item.exercise.primaryMuscle] ||
                     (item.exercise.primaryMuscle || '').charAt(0).toUpperCase() +
                     (item.exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
                   {item.exercise.equipment ? `${DOT_JOIN}${item.exercise.equipment}` : ''}
-                </Text>
+                </Type>
               </View>
-              <TouchableOpacity
+              <Press
                 onPress={() => removeExercise(item.key)}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${item.exercise.name}`}
+                label={`Remove ${item.exercise.name}`}
               >
-                <Ionicons name="close-circle-outline" size={22} color={t.colors.error} />
-              </TouchableOpacity>
+                <Icon name="close-circle-outline" role="row" color={t.colors.error} />
+              </Press>
             </View>
 
             <View style={styles.controls}>
               {/* Sets */}
               <View style={styles.controlGroup}>
-                <Text style={[styles.controlLabel, live.controlLabel]} numberOfLines={1}>Sets</Text>
+                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>Sets</Type>
                 <Stepper
                   value={item.sets}
                   min={1}
@@ -383,12 +386,12 @@ export default function BuildWorkoutScreen({ navigation }) {
 
               {/* Rep Range */}
               <View style={styles.controlGroup}>
-                <Text style={[styles.controlLabel, live.controlLabel]} numberOfLines={1}>Reps</Text>
+                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>Reps</Type>
                 <View style={styles.repRow}>
                   <TextField
                     containerStyle={styles.repFieldContainer}
                     fieldStyle={styles.repField}
-                    inputStyle={[styles.repInput, live.repInput]}
+                    inputStyle={[styles.repInput, inputFace]}
                     value={numValue(item.key, 'repsMin', String(item.repsMin))}
                     onChangeText={v => onNumChange(item.key, 'repsMin', v, { integer: true, min: 1 })}
                     onBlur={() => onNumBlur(item.key, 'repsMin')}
@@ -400,7 +403,7 @@ export default function BuildWorkoutScreen({ navigation }) {
                   <TextField
                     containerStyle={styles.repFieldContainer}
                     fieldStyle={styles.repField}
-                    inputStyle={[styles.repInput, live.repInput]}
+                    inputStyle={[styles.repInput, inputFace]}
                     value={numValue(item.key, 'repsMax', String(item.repsMax))}
                     onChangeText={v => onNumChange(item.key, 'repsMax', v, { integer: true, min: 1 })}
                     onBlur={() => onNumBlur(item.key, 'repsMax')}
@@ -413,7 +416,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 
               {/* Rest */}
               <View style={styles.controlGroup}>
-                <Text style={[styles.controlLabel, live.controlLabel]} numberOfLines={1}>{item.restSuggested ? 'Rest (suggested)' : 'Rest'}</Text>
+                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>{item.restSuggested ? 'Rest (suggested)' : 'Rest'}</Type>
                 <Stepper
                   value={item.restSeconds}
                   min={30}
@@ -432,11 +435,11 @@ export default function BuildWorkoutScreen({ navigation }) {
 
               {/* Starting Weight */}
               <View style={styles.controlGroup}>
-                <Text style={[styles.controlLabel, live.controlLabel]} numberOfLines={1}>Weight ({units})</Text>
+                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>Weight ({units})</Type>
                 <TextField
                   containerStyle={styles.weightFieldContainer}
                   fieldStyle={styles.weightField}
-                  inputStyle={[styles.weightInput, live.weightInput]}
+                  inputStyle={[styles.weightInput, inputFace]}
                   value={numValue(item.key, 'startingWeight', item.startingWeight > 0 ? String(item.startingWeight) : '')}
                   onChangeText={v => onNumChange(item.key, 'startingWeight', v, { min: 0 })}
                   onBlur={() => onNumBlur(item.key, 'startingWeight')}
@@ -455,10 +458,8 @@ export default function BuildWorkoutScreen({ navigation }) {
           testID="volyume-btn-add-exercise"
           title="Add exercise"
           icon="add"
-          variant="tertiary"
+          variant="secondary"
           onPress={openPicker}
-          style={[styles.addBtn, live.addBtn, { backgroundColor: 'transparent' }]}
-          textStyle={[styles.addBtnText, live.addBtnText]}
           accessibilityLabel="Add exercise"
         />
 
@@ -469,16 +470,15 @@ export default function BuildWorkoutScreen({ navigation }) {
             It is an optional shortcut, so it sits below the blank path as
             a plain row (no box), says what it does, and its sheet says
             plainly that closing it and adding your own exercises is fine. */}
-        <TouchableOpacity
+        <Press
           style={styles.quickFillRow}
           onPress={() => setShowTravelModal(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Fill this workout with a quick full-body session for limited equipment"
+          label="Fill this workout with a quick full-body session for limited equipment"
         >
-          <Ionicons name="airplane-outline" size={15} color={t.colors.textSecondary} />
+          <Icon name="airplane-outline" role="inline" color={t.colors.textSecondary} />
           <Text style={[styles.quickFillText, live.quickFillText]}>Away from your gym? Fill this with a quick full-body session</Text>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
+          <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+        </Press>
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
@@ -495,6 +495,7 @@ export default function BuildWorkoutScreen({ navigation }) {
             accessibilityLabel="Start a blank workout and add exercises as you go"
           />
         ) : (
+          // sweep-allow competing-primary: the two start buttons are the arms of one ternary (empty workout or not), never on screen together; each arm's button is the screen's one main action.
           <Button
             testID="volyume-btn-start-training"
             title={`Start workout (${exercises.length})`}
@@ -567,7 +568,7 @@ export default function BuildWorkoutScreen({ navigation }) {
             );
           })}
         </View>
-        <View style={styles.travelBtns}>
+        <View style={styles.travelActions}>
           <Button
             title="Cancel"
             variant="secondary"
@@ -615,8 +616,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
     gap: spacing.lg,
   },
   exerciseCardHeader: {
@@ -632,19 +631,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  indexNum: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textSecondary,
-  },
   exerciseInfo: { flex: 1 },
   exerciseName: {
     ...type.bodyStrong,
     color: colors.textPrimary,
   },
   exerciseMuscle: {
-    ...type.caption,
-    color: colors.textMuted,
     marginTop: spacing.xxs,
   },
   controls: {
@@ -658,9 +650,6 @@ const styles = StyleSheet.create({
     minWidth: 70,
   },
   controlLabel: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
     textAlign: 'center',
   },
   repRow: {
@@ -679,8 +668,6 @@ const styles = StyleSheet.create({
   repInput: {
     paddingHorizontal: spacing.xs,
     paddingVertical: 0,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
     textAlign: 'center',
   },
   repSep: {
@@ -698,25 +685,7 @@ const styles = StyleSheet.create({
   weightInput: {
     paddingHorizontal: spacing.xs,
     paddingVertical: 0,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
     textAlign: 'center',
-  },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-  },
-  addBtnText: {
-    fontSize: fontSize.md,
-    color: colors.primary,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
   },
   footer: {
     padding: spacing.lg,
@@ -743,7 +712,7 @@ const styles = StyleSheet.create({
   kitPresetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   travelOptions: { gap: spacing.sm },
   travelOptionChip: { alignSelf: 'stretch', borderRadius: radius.md },
-  travelBtns: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+  travelActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
   travelAction: { flex: 1 },
 });
 
@@ -759,17 +728,10 @@ function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
     subtitle: { ...t.type.bodySm, color: t.colors.textMuted },
-    exerciseCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    exerciseCard: { backgroundColor: t.colors.surface },
     indexBadge: { backgroundColor: t.colors.surface2 },
-    indexNum: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    exerciseMuscle: { ...t.type.caption, color: t.colors.textMuted },
-    controlLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    repInput: { fontSize: t.fontSize.sm },
     repSep: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    weightInput: { fontSize: t.fontSize.sm },
-    addBtn: { borderColor: t.colors.primary },
-    addBtnText: { fontSize: t.fontSize.md, color: t.colors.primary },
     footer: { borderTopColor: t.colors.border },
     quickFillText: { ...t.type.label, color: t.colors.textSecondary },
     travelTitle: { ...t.type.title, color: t.colors.textPrimary },
