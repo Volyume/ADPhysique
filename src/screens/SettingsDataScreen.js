@@ -31,6 +31,7 @@ import {
   CLIP_STRINGS, KEEP_OPTIONS, DEFAULT_KEEP_DAYS, keepLabel, storageLine, settingsKeepSub,
   removeNowTitle, removeNowBody,
 } from '../lib/clips/rules';
+import { plural } from '../lib/displayFormat';
 
 // L05-SL1 (design audit 2026-07-09): the global "skip the name step" flag
 // ScanLabelScreen.js sets when a label scan's "Skip name" is tapped
@@ -466,7 +467,7 @@ export default function SettingsDataScreen({ navigation }) {
           <SettingRow
             icon="alert-circle-outline"
             label={retryingFailed ? 'Retrying...' : 'Retry now'}
-            sub={`${syncSnapshot.failed} ${syncSnapshot.failed === 1 ? 'change' : 'changes'} could not sync`}
+            sub={`${syncSnapshot.failed} ${plural(syncSnapshot.failed, 'change')} could not sync`}
             onPress={retryingFailed ? null : handleRetryFailedOps}
             showArrow={!retryingFailed}
           />

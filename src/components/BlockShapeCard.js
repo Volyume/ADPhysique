@@ -2,6 +2,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { colors, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { plural } from '../lib/displayFormat';
 
 /**
  * BlockShapeCard (COMP-010), the shape of the training block as a row of
@@ -64,7 +65,7 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
     // row supplies the context, but the sentence alone did not say five
     // what. D214 addendum 9 (census K3, 6.14): the plan's form, "Week 2 of 6 ·
     // Build · recovery week in 4 weeks".
-    line = `Week ${current + 1} of ${n} · ${word} · Recovery week in ${weeksToRecovery} ${weeksToRecovery === 1 ? 'week' : 'weeks'}`;
+    line = `Week ${current + 1} of ${n} · ${word} · Recovery week in ${weeksToRecovery} ${plural(weeksToRecovery, 'week')}`;
   }
 
   return (

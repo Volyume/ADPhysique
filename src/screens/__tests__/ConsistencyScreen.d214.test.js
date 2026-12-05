@@ -176,7 +176,7 @@ describe('the plan\'s order (7.3)', () => {
       at('MILESTONE_SENTENCE'),
       at('Sessions usually last about 57 minutes.'),
       at('Your block'),
-      at('Week 2 of 6 · Build · recovery week in 4 weeks'),
+      at('Week 2 of 6 · Build · Recovery week in 4 weeks'),
       // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.19): the section heading was "Load".
       at('Weight lifted'),
       at(/ so far this week$/),
@@ -326,7 +326,6 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     expect(all.filter((t) => /Week 2 of 6/.test(t))).toHaveLength(1);
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, one line, no full stops.
     expect(all).toContain('Week 2 of 6 · Build · Recovery week in 4 weeks');
-    expect(all).toContain('Week 2 of 6');
     expect(all).toContain('Upper Lower 4-Day');
     // The block section only (the load card's (i) names its own 20% and 30%).
     const block = all.slice(all.indexOf('Your block'), all.indexOf('Weight lifted')).join(' | ');

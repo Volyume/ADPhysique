@@ -88,6 +88,7 @@ import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
 import { parseFoodLine, isFoodLine, portionFor, matchFoodLineParts } from '../lib/food/foodLine';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import { plural } from '../lib/displayFormat';
 
 const EMPTY_COPY = {
   recents: 'Your recent foods will appear here after you log them.',
@@ -1435,11 +1436,11 @@ export default function FoodSearchScreen({ navigation, route }) {
       ) : null}
       {!isRecipePick && lineParts.length < 2 && lineParked?.length ? (
         <Button
-          title={`Back to the ${lineParked.length} ${lineParked.length === 1 ? 'food' : 'foods'} you were checking`}
+          title={`Back to the ${lineParked.length} ${plural(lineParked.length, 'food')} you were checking`}
           onPress={resumeLineReview}
           variant="secondary"
           style={[styles.lineOffer, { marginHorizontal: side }]}
-          accessibilityLabel={`Back to the ${lineParked.length} ${lineParked.length === 1 ? 'food' : 'foods'} you were checking`}
+          accessibilityLabel={`Back to the ${lineParked.length} ${plural(lineParked.length, 'food')} you were checking`}
         />
       ) : null}
 

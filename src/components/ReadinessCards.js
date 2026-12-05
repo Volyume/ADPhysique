@@ -99,6 +99,7 @@ import { recommendNextWorkout } from '../lib/recovery/nextWorkoutRecommendation'
 // D219 (lane B4): the "Next in your plan" card's model and the week's sets per muscle.
 import { buildNextInPlanCard } from '../lib/recovery/nextInPlan';
 import { weekFigures as buildWeekFigures } from '../lib/recovery/muscleDetail';
+import { plural } from '../lib/displayFormat';
 
 const DAY_MS = 86400000;
 
@@ -153,7 +154,7 @@ export function sessionsMilestoneLine({ count, sinceMs = null, now = Date.now() 
   if (!Number.isFinite(n) || n < 1) return null;
   const since = Number.isFinite(Number(sinceMs)) && sinceMs !== null ? sinceDateText(Number(sinceMs), now) : null;
   const next = nextMilestone(n);
-  return `${n} ${n === 1 ? 'session' : 'sessions'} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
+  return `${n} ${plural(n, 'session')} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
 }
 
 /**

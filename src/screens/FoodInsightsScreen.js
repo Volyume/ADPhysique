@@ -56,7 +56,7 @@ import { SkeletonCard } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
 import { BarRows, barCellWidth } from '../components/Indicators';
 import { usePageSide, PageSideContext } from '../components/Page';
-import { formatCount, formatGrams, joinSep, DASH } from '../lib/displayFormat';
+import { formatCount, formatGrams, joinSep, DASH, plural } from '../lib/displayFormat';
 import { useToast } from '../components/Toast';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
@@ -386,7 +386,7 @@ export default function FoodInsightsScreen({ navigation }) {
         return;
       }
       if (result.rowCount > 0) {
-        toast.show(`${result.rowCount} ${result.rowCount === 1 ? 'entry' : 'entries'} exported to ${kind === 'pdf' ? 'PDF' : 'CSV'}.`, { variant: 'success' });
+        toast.show(`${result.rowCount} ${plural(result.rowCount, 'entry', 'entries')} exported to ${kind === 'pdf' ? 'PDF' : 'CSV'}.`, { variant: 'success' });
       }
     } catch (e) {
       logError('FoodInsights.export', e, { userId, kind });
@@ -656,7 +656,7 @@ export default function FoodInsightsScreen({ navigation }) {
           {adherence && adherence.logged > 0 && early ? (
             /* F-289: no "0/1" rows on a day or two; the pattern fills in as days are logged. */
             <Type role="sub" tone="muted">
-              {`You have logged ${adherence.logged} ${adherence.logged === 1 ? 'day' : 'days'} so far. This fills in once there are a few days to read a pattern from.`}
+              {`You have logged ${adherence.logged} ${plural(adherence.logged, 'day')} so far. This fills in once there are a few days to read a pattern from.`}
             </Type>
           ) : adherence && adherence.logged > 0 ? (
             <>

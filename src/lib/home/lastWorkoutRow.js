@@ -12,7 +12,7 @@
  * is left out, never guessed.
  */
 import { localDayKey } from '../dayKey';
-import { formatDate, joinSep } from '../displayFormat';
+import { formatDate, joinSep, plural } from '../displayFormat';
 import { formatNumber, formatWithUnit } from '../format';
 
 const DAY_MS = 86400000;
@@ -49,7 +49,7 @@ export function lastWorkoutRow(workout, now = Date.now(), lifted = null) {
     when,
     facts: joinSep(
       Number.isFinite(minutes) && minutes > 0 ? `${Math.round(minutes)} min` : null,
-      Number.isFinite(sets) && sets > 0 ? `${sets} ${sets === 1 ? 'set' : 'sets'}` : null,
+      Number.isFinite(sets) && sets > 0 ? `${sets} ${plural(sets, 'set')}` : null,
       liftedFact,
     ) || null,
   };

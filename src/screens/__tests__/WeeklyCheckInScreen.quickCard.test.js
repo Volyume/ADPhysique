@@ -179,8 +179,10 @@ describe('F-074 and F-075: scales and summary rows', () => {
 
   test('the eating question is a word choice with no number under it', async () => {
     const tree = await mount({ diaryDays: 2 });
-    expect(findPressable(tree, "Didn't track").length).toBeGreaterThan(0);
-    expect(textOf(tree)).not.toMatch(/Didn't track\d|Yes\d|No\d/);
+    // RE-POINTED (LOC-872, F-079): the three answers read Hit your target / Off
+    // target / Not tracked, from the one vocabulary module.
+    expect(findPressable(tree, 'Not tracked').length).toBeGreaterThan(0);
+    expect(textOf(tree)).not.toMatch(/Not tracked\d|Hit your target\d|Off target\d/);
   });
 
   test('the summary rows are label and value rows that wrap whole (no one-line cut)', async () => {

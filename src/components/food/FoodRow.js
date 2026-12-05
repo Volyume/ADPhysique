@@ -8,6 +8,7 @@ import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel, formatEnergy, spokenEnergy } from '../../lib/format';
 import { resolveServingG, scaleMacros } from '../../lib/food/macros';
 import useAppStore from '../../store/useAppStore';
+import { plural } from '../../lib/displayFormat';
 
 // O18 (comprehension/trust audit 2026-08-06): 'OFF' read as "food gone off"
 // to a first-time user (it is the Open Food Facts source code). Readable
@@ -87,7 +88,7 @@ export function rowPortion(food) {
     return { grams, text: `${counted} (${sg} g)`, spoken: `${counted}, ${sg} grams` };
   }
   const g = Math.round(grams);
-  return { grams, text: `${g} g`, spoken: `${g} ${g === 1 ? 'gram' : 'grams'}` };
+  return { grams, text: `${g} g`, spoken: `${g} ${plural(g, 'gram')}` };
 }
 
 // `preference`: 'fav' | 'dislike' | null. 'dislike' is the user's
@@ -140,7 +141,7 @@ export default function FoodRow({
   // text keeps the unit label.
   const energyText = `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
   const metaLine = [food.brand || null, portion.text, energyText, sourceTag].filter(Boolean).join(' · ');
-  const spokenMacros = `${p} ${p === 1 ? 'gram' : 'grams'} of protein, ${c} carbs, ${f} fat`;
+  const spokenMacros = `${p} ${plural(p, 'gram')} of protein, ${c} carbs, ${f} fat`;
   // Back-compat: callers that still pass `isFav` get the legacy
   // star-only behaviour. New callers pass `preference`.
   const pref = preference ?? (isFav ? 'fav' : null);

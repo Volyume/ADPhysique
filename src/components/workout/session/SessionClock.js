@@ -26,6 +26,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet } from 'react-native';
 import Type from '../../Type';
+import { plural } from '../../../lib/displayFormat';
 
 // Read when the effect runs, not at import, so a test can switch the interval
 // on to prove the tick and the cleanup.
@@ -50,7 +51,7 @@ function spokenClock(elapsedMs) {
   const total = wholeSeconds(elapsedMs);
   const mins = Math.floor(total / 60);
   const secs = total % 60;
-  return `${mins} ${mins === 1 ? 'minute' : 'minutes'} ${secs} ${secs === 1 ? 'second' : 'seconds'}`;
+  return `${mins} ${plural(mins, 'minute')} ${secs} ${plural(secs, 'second')}`;
 }
 
 /**

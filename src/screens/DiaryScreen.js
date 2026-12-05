@@ -148,6 +148,7 @@ import { getRecentIntakeSummary } from '../lib/food/db';
 import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import { plural } from '../lib/displayFormat';
 
 // D138 item 6: the diary resolves its food refs in ONE batched read (the
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
@@ -520,7 +521,7 @@ export default function DiaryScreen({ navigation, route }) {
       const n = await confirmPlannedDay(userId, selectedDate);
       await load();
       if (n > 0) trackPlannedConfirmed('day', n);
-      toast.show(n > 0 ? `${mealsConfirmed} planned ${mealsConfirmed === 1 ? 'meal' : 'meals'} marked as eaten.` : 'Nothing to confirm.', { variant: n > 0 ? 'success' : 'info' });
+      toast.show(n > 0 ? `${mealsConfirmed} planned ${plural(mealsConfirmed, 'meal')} marked as eaten.` : 'Nothing to confirm.', { variant: n > 0 ? 'success' : 'info' });
     } catch (e) {
       logError('DiaryScreen.confirmPlannedDay', e, { userId, plannedCount });
       toast.show('Your planned meals were not marked as eaten. Try again in a moment.', { variant: 'error' });
@@ -1147,7 +1148,7 @@ export default function DiaryScreen({ navigation, route }) {
       }
       trackEntriesMoved('copy', ids.length);
       const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`${slotLabel} copied from yesterday, ${ids.length} ${ids.length === 1 ? 'entry' : 'entries'}.${left}`, {
+      toast.show(`${slotLabel} copied from yesterday, ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
         variant: 'undo',
         action: {
           label: 'Undo',
@@ -1408,7 +1409,7 @@ export default function DiaryScreen({ navigation, route }) {
     haptics.commit();
     exitSelection();
     await load();
-    toast.show(`${n} ${n === 1 ? 'entry' : 'entries'} deleted.`, {
+    toast.show(`${n} ${plural(n, 'entry', 'entries')} deleted.`, {
       variant: 'undo',
       action: {
         label: 'Undo',
@@ -1448,7 +1449,7 @@ export default function DiaryScreen({ navigation, route }) {
       }
       trackEntriesMoved('copy', ids.length);
       const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`${ids.length} ${ids.length === 1 ? 'entry' : 'entries'} added to today.${left}`, {
+      toast.show(`${ids.length} ${plural(ids.length, 'entry', 'entries')} added to today.${left}`, {
         variant: 'undo',
         action: {
           label: 'Undo',
@@ -1484,7 +1485,7 @@ export default function DiaryScreen({ navigation, route }) {
     if (moved.length === 0) return;
     const n = moved.length;
     trackEntriesMoved('move', n);
-    toast.show(`Moved ${n} ${n === 1 ? 'food' : 'foods'} to ${mealSlotLabel(slot)}.`, {
+    toast.show(`Moved ${n} ${plural(n, 'food')} to ${mealSlotLabel(slot)}.`, {
       variant: 'undo',
       action: {
         label: 'Undo',
@@ -1759,7 +1760,7 @@ export default function DiaryScreen({ navigation, route }) {
       // added, so they are entries here too.
       trackEntriesMoved('copy', ids.length);
       const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`Copied ${ids.length} ${ids.length === 1 ? 'entry' : 'entries'}.${left}`, {
+      toast.show(`Copied ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
         variant: 'undo',
         action: {
           label: 'Undo',

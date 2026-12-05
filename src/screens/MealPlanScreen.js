@@ -79,6 +79,7 @@ import { formatNumber, formatEnergy, energyUnitLabel } from '../lib/format';
 import { logError } from '../lib/errorLog';
 import FeatureSeen from '../components/FeatureSeen';
 import { trackNow } from '../lib/telemetry/growth';
+import { plural } from '../lib/displayFormat';
 
 
 // How far back the meal-count observation looks. Four weeks is long enough to
@@ -590,7 +591,7 @@ export default function MealPlanScreen({ navigation, route }) {
         return;
       }
       const lines = [
-        `You have already logged ${eatenCount} ${eatenCount === 1 ? 'food' : 'foods'} as eaten on ${planStartLabel}. That food stays.`,
+        `You have already logged ${eatenCount} ${plural(eatenCount, 'food')} as eaten on ${planStartLabel}. That food stays.`,
         skippedSlots.length ? `Skipped, already logged: ${skippedNames}. The rest of the plan is added.` : 'The plan is added.',
         plannedCount > 0 ? 'Planned meals already on this day are replaced.' : null,
       ].filter(Boolean);

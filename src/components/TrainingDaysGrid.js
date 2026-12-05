@@ -45,6 +45,7 @@ import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import LegendRow from './LegendRow';
 import { civilDayOrdinal, parseLocalDay } from '../lib/dayKey';
+import { plural } from '../lib/displayFormat';
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -142,8 +143,8 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
     if (trained.has(day.key)) trainedCount += 1;
   }));
   const weeks = Math.max(1, Math.round(dayCount / 7));
-  const groupLabel = `Training days over the last ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, `
-    + `Monday to Sunday columns. ${trainedCount} ${trainedCount === 1 ? 'day' : 'days'} trained.`;
+  const groupLabel = `Training days over the last ${weeks} ${plural(weeks, 'week')}, `
+    + `Monday to Sunday columns. ${trainedCount} ${plural(trainedCount, 'day')} trained.`;
 
   const captionStyle = { ...t.type.caption, color: t.colors.textMuted };
 

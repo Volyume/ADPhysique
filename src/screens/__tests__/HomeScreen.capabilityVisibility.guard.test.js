@@ -163,7 +163,8 @@ describe('T2-25: durable reintroduction line', () => {
   test('the line is derived from the current block week\'s planned rows via the reintroduction helpers', () => {
     expect(INJURY_LINES).toContain("import { rampMusclesFromPlannedRows, reintroductionRampLine } from './reintroduction';");
     expect(INJURY_LINES).toContain('const rampMuscles = rampMusclesFromPlannedRows(planned);');
-    expect(INJURY_LINES).toMatch(/reintroductionRampLine\(rampMuscles\.map\(\(m\) => MUSCLE_DISPLAY_NAMES\[m\] \|\| m\)\)/);
+    expect(INJURY_LINES).toMatch(/reintroductionRampLine\(rampMuscles\.map\(\(m\) => muscleDisplayName\(m\)\)\)/);
+    // RE-POINTED (LOC-872, F-354): the muscle name comes from the one producer, which humanises an unknown key.
     expect(INJURY_LINES).toMatch(/getPlannedMuscleVolume\(week\.id\)/);
   });
 

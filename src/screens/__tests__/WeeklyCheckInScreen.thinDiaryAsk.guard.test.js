@@ -24,7 +24,8 @@ describe('quick check-in, thin diary', () => {
     // LOC-872 F-079: the three answers come from the one vocabulary module
     // (Hit your target / Off target / Not tracked), so the screen no longer
     // spells the chips out; the stored values are pinned in the module.
-    expect(SCREEN).toMatch(/<ChipRow\s+options=\{CALORIE_CHIP_OPTIONS\}\s+selected=\{calsAdherence\}/);
+    expect(SCREEN).toMatch(/const EAT_OPTIONS = scalePickerOptions\(CALORIE_CHIP_OPTIONS\)/);
+    expect(SCREEN).toMatch(/<Choices\s+options=\{EAT_OPTIONS\}\s+value=\{calsAdherence\}/);
     expect(CALORIE_CHIP_OPTIONS.map((o) => o.value)).toEqual(['yes', 'no', 'untracked']);
   });
 

@@ -27,12 +27,13 @@ import { friendlyDate } from '../../lib/food/diaryDates';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { plural } from '../../lib/displayFormat';
 
 // "3 entries · 1,850 kcal"
 export function copyDayMeta(day, energyUnit = 'kcal') {
   const count = Number(day?.count) || 0;
   const energy = formatEnergy(Math.round(day?.kcal ?? 0), energyUnit);
-  return `${count} ${count === 1 ? 'entry' : 'entries'} · ${energy} ${energyUnitLabel(energyUnit)}`;
+  return `${count} ${plural(count, 'entry', 'entries')} · ${energy} ${energyUnitLabel(energyUnit)}`;
 }
 
 export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal' }) {

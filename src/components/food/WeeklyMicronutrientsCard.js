@@ -36,6 +36,7 @@ import { resolveFoodRefs } from '../../lib/food/sources/localCache';
 import { MICRONUTRIENTS } from '../../lib/food/micronutrients';
 import { computeWeeklyMicronutrientAverages } from '../../lib/food/micronutrientCoverage';
 import { logError } from '../../lib/errorLog';
+import { plural } from '../../lib/displayFormat';
 
 /**
  * @param userId      current user id, or null/undefined while signed out
@@ -142,7 +143,7 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
               </>
             ) : null}
             <Text style={[styles.cardFootnote, live.cardFootnote]}>
-              {`Average over ${result.loggedDays} ${result.loggedDays === 1 ? 'day' : 'days'} logged this week.`}
+              {`Average over ${result.loggedDays} ${plural(result.loggedDays, 'day')} logged this week.`}
             </Text>
           </>
         )}

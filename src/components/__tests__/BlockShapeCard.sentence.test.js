@@ -82,6 +82,7 @@ describe('the finished and recovery-week lines', () => {
 describe('the unit noun of the countdown, singular and plural (D96 C5-P11-07), pinned in the source', () => {
   const src = require('fs').readFileSync(require('path').resolve(__dirname, '..', 'BlockShapeCard.js'), 'utf8');
   test('"week" for one, "weeks" otherwise, after the phase word and a middle dot', () => {
-    expect(src).toMatch(/· \$\{word\} · Recovery week in \$\{weeksToRecovery\} \$\{weeksToRecovery === 1 \? 'week' : 'weeks'\}/);
+    expect(src).toMatch(/· \$\{word\} · Recovery week in \$\{weeksToRecovery\} \$\{plural\(weeksToRecovery, 'week'\)\}/);
+    // RE-POINTED (LOC-872, F-424 and F-223): the unit noun comes from the shared plural helper, and "Recovery" starts the clause.
   });
 });

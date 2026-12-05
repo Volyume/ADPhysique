@@ -7,6 +7,7 @@ import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { perServingTotals } from '../../lib/food/macros';
+import { plural, formatGrams } from '../../lib/displayFormat';
 
 /**
  * RecipeDetailSheet — Campaign 24 Wave B (docs/whole-app-coherence-
@@ -68,12 +69,12 @@ export default function RecipeDetailSheet({
           <Text style={[styles.title, live.title]} numberOfLines={2} accessibilityRole="header">{recipe.name}</Text>
           {perServing ? (
             <Text style={[styles.subtitle, live.subtitle]}>
-              {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${perServing.protein}g protein`, `${perServing.carbs}g carbs`, `${perServing.fat}g fat`)}
+              {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(perServing.protein)} protein`, `${formatGrams(perServing.carbs)} carbs`, `${formatGrams(perServing.fat)} fat`)}
             </Text>
           ) : null}
           {totals ? (
             <Text style={[styles.subtitleWhole, live.subtitle]}>
-              {joinDot(`Whole recipe (${servings} ${servings === 1 ? 'serving' : 'servings'})`, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${totals.protein}g protein`, `${totals.carbs}g carbs`, `${totals.fat}g fat`)}
+              {joinDot(`Whole recipe (${servings} ${plural(servings, 'serving')})`, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(totals.protein)} protein`, `${formatGrams(totals.carbs)} carbs`, `${formatGrams(totals.fat)} fat`)}
             </Text>
           ) : null}
 
@@ -91,7 +92,7 @@ export default function RecipeDetailSheet({
                   <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
                     <Text style={[styles.itemName, live.itemName]} numberOfLines={1}>{it.name ?? 'Food'}</Text>
                     <Text style={[styles.itemMeta, live.itemMeta]}>
-                      {joinDot(`${Math.round(it.quantityG ?? 0)}g`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                      {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
                     </Text>
                   </View>
                 ))}

@@ -49,6 +49,7 @@ import {
 } from '../lib/community';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
+import { plural } from '../lib/displayFormat';
 
 /** What a band says when there is not enough training behind it yet. */
 export const NOT_ENOUGH_LINE = 'Not enough sessions yet';
@@ -81,7 +82,7 @@ export function bandRows(bands, me) {
     {
       key: 'staple_lifts',
       label: 'Lifts you train most',
-      value: staples ? `${staples} ${staples === 1 ? 'lift' : 'lifts'}` : '',
+      value: staples ? `${staples} ${plural(staples, 'lift')}` : '',
     },
     { key: 'experience', label: 'Experience', value: TP_EXPERIENCE_BANDS[bands?.tp_experience_band] ?? '' },
     {

@@ -36,6 +36,7 @@ import PressableCard from './PressableCard';
 import { colors, spacing, fontSize, fontWeight, circle, shadow, motion, type, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
+import { plural } from '../lib/displayFormat';
 
 // The whole bar is the tap target (PressableCard, below), so its height is
 // the platform minimum rather than a magic number.
@@ -94,7 +95,7 @@ function MiniBarStatus() {
   }
   const label = target && setsDone < target
     ? `Set ${setsDone + 1} of ${target}`
-    : `${setsDone} ${setsDone === 1 ? 'set' : 'sets'} done`;
+    : `${setsDone} ${plural(setsDone, 'set')} done`;
   return <Text style={[styles.statusText, { ...t.type.captionStrong, color: t.colors.textMuted }]}>{label}</Text>;
 }
 

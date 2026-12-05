@@ -112,9 +112,12 @@ describe('F-250: the unit is smaller than its figure at every real call site', (
   void redesignTokens; void type;
 });
 
-describe('F-249: the diary entry macro column is tabular', () => {
-  test('entryMacroLine takes the numeral caption role', () => {
-    expect(read('components/food/EntryRow.js')).toMatch(/entryMacroLine: \{ \.\.\.type\.num\('caption'\)/);
+describe('F-249: the diary entry figure column is tabular', () => {
+  // RE-POINTED (LOC-872 rebase on LOC-865): the Diary row no longer prints the
+  // "9 P · 47 C · 5 F" line (the macros moved into the entry sheet), so the
+  // column that must line up is the right-aligned kcal figure.
+  test('the entry figure is drawn with tabular numerals and right-aligned', () => {
+    expect(read('components/food/EntryRow.js')).toMatch(/figure: \{[^}]*textAlign: 'right'[^}]*fontVariant: \['tabular-nums'\]/);
   });
 });
 

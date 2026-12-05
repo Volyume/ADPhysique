@@ -37,6 +37,7 @@
  */
 
 import { CAMERA_TIPS } from './cameraTips';
+import { plural } from '../displayFormat';
 
 /** The most videos one workout can hold. */
 
@@ -371,10 +372,10 @@ export function settingsKeepSub(keepDays) {
 
 /** The confirm before a shorter window removes videos now. */
 export function removeNowTitle(count) {
-  return `Remove ${count} ${count === 1 ? 'video' : 'videos'} now?`;
+  return `Remove ${count} ${plural(count, 'video')} now?`;
 }
 export function removeNowBody(count, days) {
-  return `${count} ${count === 1 ? 'video' : 'videos'} older than ${days} days will be removed from this phone. ${CLIP_STRINGS.removeNowStay}`;
+  return `${count} ${plural(count, 'video')} older than ${days} days will be removed from this phone. ${CLIP_STRINGS.removeNowStay}`;
 }
 
 /** The confirm before releasing Keep on a video already past the window. */
@@ -393,7 +394,7 @@ export function formatBytes(bytes) {
 export function storageLine(count, bytes) {
   const n = Number(count) || 0;
   if (n === 0) return 'No videos on this phone.';
-  return `${n} ${n === 1 ? 'video' : 'videos'}, ${formatBytes(bytes)}`;
+  return `${n} ${plural(n, 'video')}, ${formatBytes(bytes)}`;
 }
 
 /** Whether a video is due to be cleared: not kept, and older than the window
@@ -524,7 +525,7 @@ export function clipRowTitle(clip) {
 /** "1 video" / "2 videos" for the history row's second line. */
 export function clipCountLabel(count) {
   const n = Math.max(0, Math.floor(Number(count)) || 0);
-  return `${n} ${n === 1 ? 'video' : 'videos'}`;
+  return `${n} ${plural(n, 'video')}`;
 }
 
 /**

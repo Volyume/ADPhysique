@@ -10,6 +10,7 @@
  */
 import { localDayKey, todayLocalKey, localWeekStartMs } from './dayKey';
 import { DOT_JOIN } from './format';
+import { plural } from './displayFormat';
 
 // Local Monday 00:00 of the current week (UK-local, never UTC). Returns a
 // Date so the existing callers (.getTime() for storage, formatWeekRange for
@@ -208,7 +209,7 @@ export function trainingSummarySentence({ completed, planned, performance } = {}
  */
 export function weightSummaryLine({ days, trendText } = {}) {
   const n = Number.isFinite(days) ? days : 0;
-  const base = `${n} ${n === 1 ? 'day' : 'days'} logged`;
+  const base = `${n} ${plural(n, 'day')} logged`;
   return trendText ? `${base}${DOT_JOIN}trend ${trendText}` : base;
 }
 

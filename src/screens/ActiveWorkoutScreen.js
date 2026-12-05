@@ -18,7 +18,7 @@ import { PrimaryButton, TextAction } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, plural } from '../lib/displayFormat';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
@@ -1644,7 +1644,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!(count > 0) || saving) return;
     appAlert(
       'Log the remaining sets?',
-      `Logs the ${count} remaining ${count === 1 ? 'set' : 'sets'} with the numbers shown, one after another.`,
+      `Logs the ${count} remaining ${plural(count, 'set')} with the numbers shown, one after another.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -1706,7 +1706,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       hapticsVocab.commit();
       if (total > 0) {
         try {
-          AccessibilityInfo.announceForAccessibility(`${total} ${total === 1 ? 'set' : 'sets'} logged.`);
+          AccessibilityInfo.announceForAccessibility(`${total} ${plural(total, 'set')} logged.`);
         } catch (_) { /* announcement is best-effort */ }
       }
     }
@@ -6452,7 +6452,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // rep range the coach prescribes, for the kinds that count reps.
   const prescribedBand = bandFor(0);
   const prescriptionText = joinSep(
-    targetSets ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
+    targetSets ? `${targetSets} ${plural(targetSets, 'set')}` : null,
     (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand ? `${rangeText(prescribedBand)} reps` : null,
   ) || null;
   // "Best set": the best set on record for this exercise, today's logged sets included.

@@ -33,6 +33,7 @@ import { currentUserId } from '../../lib/community/profile';
 import { todayLocalKey } from '../../lib/dayKey';
 import { respectFailureLine } from '../../lib/community/restriction';
 import { useToast } from '../Toast';
+import { plural } from '../../lib/displayFormat';
 
 export default function RespectAllRow({ scope, scopeKey = null, hasTrainedToday, style }) {
   const t = useTheme();
@@ -91,7 +92,7 @@ export default function RespectAllRow({ scope, scopeKey = null, hasTrainedToday,
   }
 
   const label = given != null
-    ? `Respect given to ${given} ${given === 1 ? 'person' : 'people'}`
+    ? `Respect given to ${given} ${plural(given, 'person', 'people')}`
     : (optimistic ? 'Respect given' : 'Respect everyone who trained today');
 
   return (

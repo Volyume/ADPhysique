@@ -38,7 +38,7 @@ import {
   getLifetimeTonnage, getLifetimeWorkoutStats,
 } from '../lib/database';
 import { safeDate } from '../lib/safeFormat';
-import { formatDate } from '../lib/displayFormat';
+import { formatDate, plural } from '../lib/displayFormat';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
@@ -307,7 +307,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
   if (content.length < 3) {
     const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${data.totalSessions === 1 ? 'session' : 'sessions'} logged this month, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this month, and every one counts.`;
       cards.push(sessions);
     }
   } else {
@@ -398,7 +398,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
   if (content.length < 3) {
     const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${data.totalSessions === 1 ? 'session' : 'sessions'} logged this week, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this week, and every one counts.`;
       cards.push(sessions);
     }
   } else {

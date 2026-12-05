@@ -45,6 +45,7 @@ import {
   searchPeople, searchGroups, GROUP_ACCESS,
   rankPeople, loadRecentPeopleSearches, recordPeopleSearch, clearRecentPeopleSearches,
 } from '../lib/community';
+import { plural } from '../lib/displayFormat';
 
 const DEBOUNCE_MS = 250;
 const PAGE = 20;
@@ -52,7 +53,7 @@ const PAGE = 20;
 /** "Open · 8 members": the group row's one line, unchanged wording. */
 export function groupLine(group) {
   const n = Number(group?.memberCount) || 0;
-  return `${GROUP_ACCESS[group?.access] ?? 'Open'} · ${n} ${n === 1 ? 'member' : 'members'}`;
+  return `${GROUP_ACCESS[group?.access] ?? 'Open'} · ${n} ${plural(n, 'member')}`;
 }
 
 export default function CommunitySearchScreen({ navigation, route }) {

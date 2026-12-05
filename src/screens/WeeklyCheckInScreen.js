@@ -86,7 +86,7 @@ const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 // The option sets, written once. A set is either all numeric (a 1 to 5 scale:
 // the word on top, the number under it, spoken "Below normal, 2 of 5") or all
-// words ("Yes", "No", "Didn't track"); lib/checkInChipText.js makes both.
+// words (the calorie answer's come from coachOutput/checkinVocabulary.js); lib/checkInChipText.js makes both.
 const ENERGY_OPTIONS = scalePickerOptions([
   { value: 1, label: 'Low' },
   { value: 2, label: 'Below normal' },

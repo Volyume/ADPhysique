@@ -639,7 +639,7 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, "Week 2 of 6 ·
     // Build · recovery week in 4 weeks", so "Recovery week" is sentence case after the dot (LOC-872, F-223). The pinned
     // rule (the countdown carries its unit noun) is unchanged.
-    expect(read('components/BlockShapeCard.js')).toMatch(/Recovery week in \$\{weeksToRecovery\} \$\{weeksToRecovery === 1 \? 'week' : 'weeks'\}/);
+    expect(read('components/BlockShapeCard.js')).toMatch(/Recovery week in \$\{weeksToRecovery\} \$\{plural\(weeksToRecovery, 'week'\)\}/);
   });
 
   test('nothing describes a block as an optional layer the user configures', () => {

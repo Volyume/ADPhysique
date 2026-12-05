@@ -13,11 +13,12 @@ import TextField from '../TextField';
 import Button from '../Button';
 import { colors, spacing, radius, type, fontSize } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { plural } from '../../lib/displayFormat';
 
 // "{n} entries saved together. Give the meal a name."
 export function saveMealHint(count) {
   const n = Number(count) || 0;
-  return `${n} ${n === 1 ? 'entry' : 'entries'} saved together. Give the meal a name.`;
+  return `${n} ${plural(n, 'entry', 'entries')} saved together. Give the meal a name.`;
 }
 
 export default function SaveAsMealSheet({

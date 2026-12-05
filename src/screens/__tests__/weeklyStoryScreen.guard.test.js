@@ -60,7 +60,9 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     expect(SCREEN).not.toContain('The week of');
     expect(SCREEN).not.toMatch(/weekRangeLabel/);
     expect(SCREEN).toContain("`This week: ${story.weekLabel}`");
-    expect(SCREEN).toContain("<SectionLabel tone=\"muted\">{c.heading}</SectionLabel>");
+    // RE-POINTED (LOC-872 rebase on LOC-866): the rebuilt screen draws the overline as the
+    // shared eyebrow type role, sentence case, with no text transform (checked below).
+    expect(SCREEN).toContain('<Type role="eyebrow" tone="muted" accessibilityRole="header">{c.heading}</Type>');
     // No text transform or hand-typed capitals anywhere on the screen.
     expect(SCREEN).not.toMatch(/textTransform|toUpperCase/);
   });

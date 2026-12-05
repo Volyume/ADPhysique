@@ -43,7 +43,7 @@ import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { openCoachingSetup } from '../../hooks/useCoachingSetUp';
 import { snoozeCoachingCard } from '../../lib/coachingSetup';
 import { localWeekStartMs } from '../../lib/dayKey';
-import { formatDate, joinSep } from '../../lib/displayFormat';
+import { formatDate, joinSep, plural } from '../../lib/displayFormat';
 import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
 import { sessionSummaryParams } from '../../lib/sessionReport';
 import { getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../../lib/database';
@@ -197,7 +197,7 @@ export default function TodayRedesign({ v }) {
         name="Week complete"
         plainName
         sub={doneOfWeek
-          ? `${doneOfWeek.done} of ${doneOfWeek.of} ${doneOfWeek.of === 1 ? 'workout' : 'workouts'} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
+          ? `${doneOfWeek.done} of ${doneOfWeek.of} ${plural(doneOfWeek.of, 'workout')} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
           : weekCompleteLine(planAllWorkouts[0]?.name)}
         primary={{
           title: 'Start a blank workout',

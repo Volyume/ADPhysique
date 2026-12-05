@@ -31,6 +31,7 @@ import { formatWeekRange } from '../lib/checkinDerive';
 // nothing here calls planned focus volume "more than you can recover from".
 import { judgeWeek, roleFor, GROUP } from '../lib/volumeJudgement';
 import { DOT_JOIN } from '../lib/format';
+import { plural } from '../lib/displayFormat';
 
 // --- Helpers -----------------------------------------------------------------
 
@@ -127,7 +128,7 @@ const S = redesignTokens.space;
 function MuscleRow({ muscle, data, verdict, first }) {
   const name = muscleDisplayName(muscle);
   const sets = Math.round(data.workingSets);
-  const setsText = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  const setsText = `${sets} ${plural(sets, 'set')}`;
   return (
     <View
       style={[styles.muscleRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}
@@ -447,7 +448,7 @@ export default function CoachReviewScreen({ route }) {
             <Card padding="md" style={styles.stats}>
               <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'This week' : 'That week'}</Type>
               <View style={styles.statsRow}>
-                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${weeklyWorkouts.length === 1 ? 'session' : 'sessions'}`}>
+                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${plural(weeklyWorkouts.length, 'session')}`}>
                   <Type role="big">{String(weeklyWorkouts.length)}</Type>
                   <Type role="detail" tone="muted">{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Type>
                 </View>
