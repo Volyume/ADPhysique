@@ -66,7 +66,8 @@ describe('A3: CoachOutput hold renders as a full receipt', () => {
     // the Plan ahead group (the shared SettingRow), whose two ways in are
     // the house alert's choices. Still contained controls, never loose
     // amber text links.
-    expect(COACH).toMatch(/<SettingRow\s*\n\s*icon="restaurant-outline"\s*\n\s*label="Plan next week's meals"[\s\S]{0,300}onPress=\{openMealPlanChoice\}/);
+    // RE-ANCHORED (LOC-866, F-135): the Plan ahead rows are hairline NavRows (no amber tile, no icon) now.
+    expect(COACH).toMatch(/<NavRow\s*\n\s*first\s*\n\s*label="Plan next week's meals"[\s\S]{0,300}onPress=\{openMealPlanChoice\}/);
     expect(COACH).toMatch(/\{ text: 'Fresh week', onPress: \(\) => handlePlanNextWeek\(false\) \}/);
     expect(COACH).toMatch(/\{ text: 'Repeat last week', onPress: \(\) => handlePlanNextWeek\(true\) \}/);
     // RE-ANCHORED 2026-09-26 (founder order on the Coaching decision
@@ -87,7 +88,9 @@ describe('A3: CoachOutput hold renders as a full receipt', () => {
     // block's "Understand how this decision was made" both opened the
     // Methodology screen; one contained link row now sits on the decision
     // card itself.
-    expect(COACH).toMatch(/<LinkRow\s*\n\s*icon="information-circle-outline"\s*\n\s*label="How this decision was made"\s*\n\s*onPress=\{\(\) => navigation\.navigate\('Methodology'/);
+    // RE-ANCHORED (LOC-866, F-135): the link is the hairline row at the foot of the decision panel
+    // (DecisionFooter, a NavRow named "How this decision was made"), not a TouchableOpacity LinkRow.
+    expect(COACH).toMatch(/<DecisionFooter onWhy=\{\(\) => navigation\.navigate\('Methodology', \{ source: 'why_block' \}\)\}>/);
     expect(COACH).not.toMatch(/heldLearnMore: \{/);
     expect(COACH).not.toMatch(/textDecorationLine: 'underline'/);
   });

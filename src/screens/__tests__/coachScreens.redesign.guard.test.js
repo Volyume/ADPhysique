@@ -26,43 +26,57 @@ const SUMMARY = read('GoalChangeSummaryScreen.js');
 const SETUP = read('ProGoalSetupScreen.js');
 
 describe('word answers carry no number line (the chips "Yes yes" and "No no")', () => {
-  const chipRow = CHECKIN.slice(CHECKIN.indexOf('function ChipRow('), CHECKIN.indexOf('function ChipRow(') + 1800);
-  // F-354 port: the same rule now lives in one pure producer (chipRowOptionText,
-  // pinned in checkInChipText.test.js) used on the redesigned and the legacy path,
-  // so this guard checks that the row prints through it and never composes the label.
+  // RE-POINTED (LOC-866, F-074): the chip row is the shared ScalePicker now. The rule
+  // (the number line and "of 5" belong to the 1 to 5 scales only) lives in one pure
+  // producer, scalePickerOption (pinned in checkInChipText.test.js), and the screen
+  // builds every option set through it and never composes a label itself.
+  const choices = CHECKIN.slice(CHECKIN.indexOf('function Choices('), CHECKIN.indexOf('function Choices(') + 500);
   test('the number line and "of 5" are dropped only for a non-number value, through the one producer', () => {
-    expect(chipRow).toMatch(/const text = chipRowOptionText\(opt\);/);
-    expect(chipRow).toMatch(/label=\{text\.label\}/);
-    expect(chipRow).toMatch(/accessibilityLabel=\{text\.accessibilityLabel\}/);
-    expect(chipRow).not.toMatch(/wordOnly/);
+    expect(CHECKIN).toMatch(/import \{ scalePickerOptions, isNumericScale \} from '\.\.\/lib\/checkInChipText';/);
+    expect(CHECKIN).toMatch(/const ENERGY_OPTIONS = scalePickerOptions\(/);
+    expect(CHECKIN).toMatch(/const EAT_OPTIONS = scalePickerOptions\(/);
+    expect(choices).toMatch(/showValues=\{isNumericScale\(options\)\}/);
+    expect(CHECKIN).not.toMatch(/wordOnly/);
   });
-  test('the stored values and onSelect are untouched', () => {
-    expect(chipRow).toMatch(/onPress=\{\(\) => onSelect\(isSelected \? null : opt\.value\)\}/);
+  test('the stored values and the clear-on-second-tap are untouched', () => {
+    expect(choices).toMatch(/onChange=\{onChange\}/);
+    expect(choices).toMatch(/allowClear/);
   });
 });
 
 describe('the change summary never shows a raw phase key', () => {
   test('both phase cells go through phaseDisplayName on the redesigned path', () => {
     expect(SUMMARY).toMatch(/import \{ phaseDisplayName \} from '\.\.\/lib\/coachGoalLabel'/);
-    expect(SUMMARY).toMatch(/prev=\{t\.redesign \? phaseDisplayName\(previous\.phase, PHASE_LABELS\)/);
-    expect(SUMMARY).toMatch(/next=\{t\.redesign \? phaseDisplayName\(next\.phase, PHASE_LABELS\)/);
+    // RE-PINNED (LOC-866, F-433): the flag is permanent, so the `t.redesign ?` branch is gone;
+    // both cells still go through phaseDisplayName, and the goal and protein cells now go through
+    // labelFor (a table entry, or plain words, never a raw id).
+    expect(SUMMARY).toMatch(/prev=\{phaseDisplayName\(previous\.phase, PHASE_LABELS\)/);
+    expect(SUMMARY).toMatch(/next=\{phaseDisplayName\(next\.phase, PHASE_LABELS\)/);
   });
 });
 
-describe('the goal setup weight note reads the store unit', () => {
-  test('the redesigned path prefers the store body-weight unit', () => {
+describe('the goal setup weight note reads the person\'s own unit', () => {
+  // RE-PINNED (LOC-866, F-140): the flag is permanent, so the `t.redesign ?` branch is gone. The unit
+  // is the person's profile setting first (the setter writes it on every change), then the store field
+  // (which defaults to stones until hydrated), so a kg user is no longer shown stones. The weight
+  // is written by formatBodyWeight (spaced, "82.4 kg") instead of the cramped short form.
+  test('the profile choice is read before the store default', () => {
     expect(SETUP).toMatch(/bodyWeightUnits: s\.bodyWeightUnits/);
-    expect(SETUP).toMatch(/t\.redesign \? \(bodyWeightUnits \|\| userProfile\?\.bodyWeightUnits \|\| 'st'\)/);
+    expect(SETUP).toMatch(/const weightUnit = userProfile\?\.bodyWeightUnits \|\| bodyWeightUnits \|\| 'st';/);
   });
   test('the weight itself (displayWeightKg) and the targets built from it are not touched', () => {
-    expect(SETUP).toMatch(/formatBodyWeightShort\(displayWeightKg, /);
+    expect(SETUP).toMatch(/formatBodyWeight\(displayWeightKg, weightUnit\)/);
   });
 });
 
-describe('the goal setup protein cards wrap whole pieces (clip check, 360 wide at 2.0x)', () => {
-  test('on the redesigned path the name, range and Suggested tag wrap together', () => {
-    expect(SETUP).toMatch(/t\.redesign && styles\.approachHeadWrap/);
-    expect(SETUP).toMatch(/approachHeadWrap: \{ flexWrap: 'wrap'/);
+describe('the goal setup protein cards keep their pieces apart (clip check, 360 wide at 2.0x)', () => {
+  // RE-PINNED (LOC-866, F-140): the name, range and Suggested tag used to sit in one wrapping row
+  // (approachHeadWrap); each is now its own line in ApproachOption, so nothing can be pushed past
+  // the card at any text size.
+  test('name, range and the Suggested tag are separate lines', () => {
+    expect(SETUP).toMatch(/function ApproachOption/);
+    expect(SETUP).not.toMatch(/approachHeadWrap/);
+    expect(SETUP).toMatch(/\{suggested \? <Type role="detail">Suggested<\/Type> : null\}/);
   });
 });
 

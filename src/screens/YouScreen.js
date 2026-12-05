@@ -5,30 +5,37 @@
  * but the visible tab is now Coach. This is the coaching hub: every
  * destination is a clear Volyume flow with its own guardrails.
  *
- * D231 (app layout rework, batch 4): the Progress tab is gone and its rows live
- * here, top to bottom: This week (one card that changes through the week, with
- * Your week and Past decisions under it), Your progress and Looking back (the
- * Progress tab's rows, components/coach/CoachProgress.js), Your coaching setup,
- * Safety checks. The profile card (and the Athlete profile screen it opened),
- * the Injuries row (home: Train), the Community row and the Coaching reminders
- * row (home: Settings) left this screen.
+ * LOC-866 (LOC-855 piece 9, owner brief section 7): built to the approved Coach
+ * frame (`Approved-Coach.png`, `src/preview/b/coach/Home.js`) from the shared parts
+ * (Page, Type, Button, Card, NavRow, SectionLabel), top to bottom:
+ *   - the status block: "Current training status", the verdict read from the latest
+ *     decision, the review it comes from, and the one solid "View coaching review"
+ *     button (lib/coachHomeCopy.js; neutral under calm mode, an open ED flag, a positive
+ *     screening score and a failed read);
+ *   - one grey panel row: the weekly check-in with its real status or due day, or this
+ *     week's decision once it exists, with whether the plan changed;
+ *   - Your week and Past decisions;
+ *   - Your coaching setup, Safety checks, Community and profile (compact hairline rows).
+ * Progress is its own tab, so Coach holds no Progress row; the Today weigh-in trend door
+ * (`focusWeightTrend`) is routed to the Progress tab by navigation/shellRouting.js.
  */
-import { useState, useCallback, useMemo, useRef } from 'react';
-import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
-import Text from '../components/Text';
+import { useState, useCallback, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, iconSize, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
+import Page from '../components/Page';
+import Type from '../components/Type';
 import Card from '../components/Card';
+import Button from '../components/Button';
+import { AttentionLine } from '../components/States';
 import CoachingSetupCard from '../components/CoachingSetupCard';
-import CoachProgress from '../components/coach/CoachProgress';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { resolveCoachingCardMode, snoozeCoachingCard } from '../lib/coachingSetup';
-import { NavRow, NavGroup } from '../components/NavRow';
+import { NavRow } from '../components/NavRow';
 import SectionLabel from '../components/SectionLabel';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
@@ -47,11 +54,10 @@ import { completedDecisionsFrom, splitCoachDecisions } from '../lib/coachDecisio
 import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
-import Button from '../components/Button';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
-  buildCoachHomeCopy, progressRowDetail, limitationsLine,
-  PROGRESS_ROW_LABEL, PROGRESS_TARGET, COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine,
+  COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
 } from '../lib/coachHomeCopy';
 
 // D231: how many of the latest coach outputs are read to find this week's
@@ -63,13 +69,12 @@ const DECISION_HISTORY_LIMIT = 8;
 const CARD_SKELETON_HEIGHT = 74;
 
 // D231: the This week card's line once this week's decision exists.
-const THIS_WEEK_DECISION_TITLE = "This week's decision \u00B7 See why";
+const THIS_WEEK_DECISION_TITLE = "This week's decision";
 
 // D231 lead review: a person with an earlier completed decision is past their
 // first check-in, so the card never says "First check-in" to them. Until this
 // week's check-in is open they read the line the old Weekly check-in row gave
 // them (`latestReview` branch), which is neutral under calm mode and an ED flag.
-const ESTABLISHED_CHECKIN_TITLE = 'Answer a few questions so your coach knows how your week went.';
 
 // UK short date (DD/MM/YYYY) for the pending-coach-decision title, which sits
 // in a narrow card and wrapped to a second line with the long-form date
@@ -167,7 +172,7 @@ function buildPendingCoachCopy(readiness) {
   };
 }
 
-export default function YouScreen({ navigation, route }) {
+export default function YouScreen({ navigation }) {
   // Founder brief 2026-10-19 (coaching-first onboarding with an optional quick
   // start): the setup card sits at the top until coaching is set up; the rest
   // of the tab stays available (non-blocking).
@@ -205,19 +210,13 @@ export default function YouScreen({ navigation, route }) {
     resolveCoachingCardMode(user.id, 'coach_home').then((next) => { if (alive) setCoachingCardMode(next); });
     return () => { alive = false; };
   }, [user?.id, coachingSetUp]));
-  // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
 
   // D231: the screen scrolls to the top on a re-tap of the tab (it was the
-  // Progress tab's), and carries the `focusWeightTrend` arrival (the Today
-  // weigh-in strip's trend door) to the Body row of Your progress.
+  // Progress tab's). The Today weigh-in trend door (`focusWeightTrend`) is routed
+  // to the Progress tab by navigation/shellRouting.js, so Coach never receives it.
   const scrollRef = useRef(null);
   useScrollToTop(scrollRef);
-  const focusWeightTrend = !!route?.params?.focusWeightTrend;
-  const clearFocusWeightTrend = useCallback(() => {
-    navigation.setParams?.({ focusWeightTrend: undefined });
-  }, [navigation]);
 
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -318,18 +317,16 @@ export default function YouScreen({ navigation, route }) {
           edSuppressed,
         });
 
-        // LOC-742 Step 8 (S7): the redesigned Coach home names the limitations
-        // line only when one is recorded. Local read, failure leaves it hidden.
-        if (t.redesign) {
-          try {
-            const { loadCapabilityState } = require('../lib/capability/store');
-            const cap = await loadCapabilityState(user.id);
-            if (alive) {
-              setLimitationCount(cap?.unavailable ? null : (cap.baseline?.length || 0) + (cap.episodes?.length || 0));
-            }
-          } catch (_) {
-            if (alive) setLimitationCount(null);
+        // LOC-742 Step 8 (S7): the Coach home names the limitations line only
+        // when one is recorded. Local read, failure leaves it hidden.
+        try {
+          const { loadCapabilityState } = require('../lib/capability/store');
+          const cap = await loadCapabilityState(user.id);
+          if (alive) {
+            setLimitationCount(cap?.unavailable ? null : (cap.baseline?.length || 0) + (cap.episodes?.length || 0));
           }
+        } catch (_) {
+          if (alive) setLimitationCount(null);
         }
         setLoadError(failed);
         setLoaded(true);
@@ -343,18 +340,33 @@ export default function YouScreen({ navigation, route }) {
     }
     load();
     return () => { alive = false; };
-  }, [user?.id, reloadKey, userProfile, t.redesign]));
+  }, [user?.id, reloadKey, userProfile]));
 
   const profileFocus = profileFocusLine(userProfile);
   const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);
-  // The one This week card: this week's decision once it exists, else the
-  // check-in state (the countdown, then "Check-in is open"), in the Weekly
-  // check-in row's own wording and with its neutral variants under calm mode
-  // and an open ED flag (buildPendingCoachCopy owns that rule, unchanged).
-  const cardEmphasised = !!thisWeekDecision || pendingCoachCopy.open === true;
-  const cardTitle = thisWeekDecision
-    ? THIS_WEEK_DECISION_TITLE
-    : (pastDecision && pendingCoachCopy.open !== true ? ESTABLISHED_CHECKIN_TITLE : pendingCoachCopy.title);
+  // The state is known and clear only once the read settled without a failure and neither calm mode,
+  // an open ED flag nor a positive screening score applies (the same verdict buildPendingCoachCopy
+  // and the Progress row used). Until then nothing here judges the person's training or weight.
+  const suppressed = !coachReadiness || !!coachReadiness.edSuppressed || loadError;
+  const latestDecision = thisWeekDecision || pastDecision;
+  const homeCopy = buildCoachHomeCopy(latestDecision, { suppressed });
+
+  // The one panel row under the status: this week's decision once it exists (and whether the plan
+  // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and
+  // an open ED flag (buildPendingCoachCopy owns that rule for a first check-in; the due day is a day
+  // count only).
+  let panelLabel = 'Weekly check-in';
+  let panelDetail;
+  if (thisWeekDecision) {
+    panelLabel = THIS_WEEK_DECISION_TITLE;
+    panelDetail = decisionVerdictLine(thisWeekDecision, { suppressed });
+  } else if (pendingCoachCopy.open === true) {
+    panelDetail = pendingCoachCopy.title;
+  } else if (pastDecision) {
+    panelDetail = checkinDueLine(coachReadiness?.ledger?.unlockDate) || 'Not open yet';
+  } else {
+    panelDetail = pendingCoachCopy.title;
+  }
   const openThisWeek = () => {
     if (thisWeekDecision) {
       navigation.navigate('CoachOutput', thisWeekDecision?.weekStart ? { weekStart: thisWeekDecision.weekStart } : undefined);
@@ -363,32 +375,16 @@ export default function YouScreen({ navigation, route }) {
     }
   };
 
-  const homeCopy = buildCoachHomeCopy(thisWeekDecision || pastDecision);
   // LOC-858: the button opens the week the block advertises. It used to open
   // the review with no week, which reads the current (incomplete) week.
-  const reviewWeek = (thisWeekDecision || pastDecision)?.weekStart;
+  const reviewWeek = latestDecision?.weekStart;
   const reviewWeekParams = Number.isFinite(Number(reviewWeek)) && Number(reviewWeek) > 0
     ? { weekStart: Number(reviewWeek) }
     : undefined;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content]}>
-        <ScreenHeader
-          title="Coach"
-          right={t.redesign ? undefined : (
-            <Pressable
-              onPress={() => navigation.navigate('Settings')}
-              hitSlop={10}
-              style={[styles.settingsGear, live.settingsGear]}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-            >
-              <Ionicons name="settings-outline" size={20} color={t.colors.textPrimary} />
-            </Pressable>
-          )}
-        />
-
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <Page scrollRef={scrollRef} header={<ScreenHeader title="Coach" />} testID="coach-home">
         {!coachingSetUp && coachingCardMode ? (
           <CoachingSetupCard surface="coach_home"
             variant="coach"
@@ -398,324 +394,128 @@ export default function YouScreen({ navigation, route }) {
           />
         ) : null}
 
-        {/* DD113 (design-consistency-audit-2026-08-06): documented exception,
-            not bespoke drift. This is a slim degrade-in-place banner that sits
-            ABOVE the rest of the screen, which keeps rendering as normal
-            underneath it (the cards and nav sections) -- a load failure here
-            never blocks the coaching nav the user still needs. Converting it
-            to EmptyState would force it to take over the screen, breaking that
-            in-place-degrade contract, so it stays a compact Card. Visual
-            language (icon + title + body, warning tone) still matches the
-            app's other failure states as closely as the inline layout
-            allows. */}
+        {/* DD113 (design-consistency-audit-2026-08-06): a slim degrade-in-place line above the rest of the
+            screen, which keeps rendering underneath it, so a load failure never blocks the coaching nav. */}
         {loadError ? (
-          <Card
-            style={[styles.loadErrorCard, live.loadErrorCard]}
-            onPress={() => setReloadKey((n) => n + 1)}
-            accessibilityLabel="Try loading coach data again"
-          >
-            <View style={[styles.loadErrorIcon, live.loadErrorIcon]}>
-              <Ionicons name="warning-outline" size={18} color={t.colors.warning} />
-            </View>
-            <View style={styles.loadErrorCopy}>
-              <Text style={[styles.loadErrorTitle, live.loadErrorTitle]}>Could not refresh Coach</Text>
-              <Text style={[styles.loadErrorBody, live.loadErrorBody]}>Your saved profile stays unchanged. Tap to try again.</Text>
-            </View>
-            <Ionicons name="refresh-outline" size={18} color={t.colors.textMuted} />
-          </Card>
+          <AttentionLine actionLabel="Try again" onAction={() => setReloadKey((n) => n + 1)}>
+            Could not refresh Coach. Your saved profile stays unchanged.
+          </AttentionLine>
         ) : null}
 
-        {/* D231 (batch 4): ONE card changes through the week. It replaces the
-            "Weekly coaching decision" card and the three "This week" rows.
-            Until this week's decision exists it is the check-in state, in the
-            Weekly check-in row's own titles (the countdown such as "First
-            check-in 19 July", then "Check-in is open"; R2-7: the title only,
-            the explanatory sentence lives on WeeklyCheckInScreen) and opens the
-            check-in; once it exists it reads "This week's decision · See why"
-            and opens that week's CoachOutput. Under it: Your week, and Past
-            decisions while a completed decision from an earlier week exists. */}
-        {/* LOC-742 Step 8 (redesigned path). The status block: a plain line about
-            the latest weekly review and the one button that opens it. */}
-        {t.redesign && coachingSetUp ? (
-          <View style={styles.statusBlock} testID="coach-status">
-            <SectionLabel>{homeCopy.eyebrow}</SectionLabel>
-            <Text style={[styles.statusHeading, live.statusHeading]} accessibilityRole="header">{homeCopy.title}</Text>
-            {homeCopy.sub ? <Text style={[styles.statusSub, live.statusSub]}>{homeCopy.sub}</Text> : null}
-            <Button
-              title={homeCopy.action}
-              onPress={() => navigation.navigate('CoachReview', reviewWeekParams)}
-              style={styles.statusButton}
-            />
+        {coachingSetUp ? (
+          <View style={styles.status} testID="coach-status">
+            <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
+            <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
+            {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}
+            <View style={styles.statusAction}>
+              <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
+            </View>
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          {t.redesign ? null : <SectionLabel>This week</SectionLabel>}
-          {user?.id && !loaded ? (
-            <SkeletonCard height={CARD_SKELETON_HEIGHT} />
-          ) : t.redesign ? (
-            // Review items 28 and 46: ONE check-in prompt, a plain row. No amber
-            // fill, no banner, no underlined link; the state lives in the row's
-            // own line (buildPendingCoachCopy, unchanged, neutral under calm mode,
-            // an open ED flag, a failed read and a positive screening score).
-            <NavGroup>
-              <NavRow
-                icon={thisWeekDecision ? 'git-branch-outline' : 'calendar-outline'}
-                label={thisWeekDecision ? THIS_WEEK_DECISION_TITLE : 'Weekly check-in'}
-                sub={thisWeekDecision ? null : cardTitle}
-                onPress={openThisWeek}
-              />
-            </NavGroup>
-          ) : (
-            <Card
-              style={styles.statusCard}
-              tone={cardEmphasised ? 'primary' : undefined}
-              onPress={openThisWeek}
-              accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : `Weekly check-in. ${cardTitle}`}
-            >
-              <View style={styles.statusTop}>
-                <View style={[styles.statusIcon, cardEmphasised ? live.statusIcon : live.statusIconQuiet]}>
-                  <Ionicons
-                    name={thisWeekDecision ? 'git-branch-outline' : 'clipboard-outline'}
-                    size={20}
-                    color={cardEmphasised ? t.colors.primary : t.colors.textSecondary}
-                  />
-                </View>
-                <View style={styles.statusText}>
-                  <Text style={[styles.statusTitle, live.statusTitle]}>{cardTitle}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </View>
-            </Card>
-          )}
-          <NavGroup>
-            <NavRow
-              icon="book-outline"
-              label="Your week"
-              sub="Your training, eating, weigh-ins and your coach's decision, in one place."
-              onPress={() => navigation.navigate('WeeklyStory')}
-            />
-            {pastDecision ? (
-              <NavRow
-                icon="pulse-outline"
-                label="Past decisions"
-                onPress={() => navigation.navigate('CoachOutput', { weekStart: pastDecision.weekStart })}
-              />
-            ) : null}
-          </NavGroup>
-        </View>
-
-        {/* D231 (batch 4): "Your progress" (Training, Body, Progress photos,
-            Recovery) and "Looking back" (Consistency, Recaps, Year of lifts),
-            the Progress tab's rows, moved unchanged. The Body row is the
-            scroll target of `focusWeightTrend`. */}
-        {t.redesign ? (
-          // Review item 26: Progress is its own tab, so Coach links to it and
-          // repeats none of its figures. The line fails closed (calm mode, an
-          // open flag, a positive screening score, a failed or unsettled read
-          // all draw the quiet words). The `focusWeightTrend` arrival lands on the
-          // Progress tab in the shell step. The tab's route name is
-          // PROGRESS_TARGET (coachHomeCopy.js), one line for the shell step.
-          <NavGroup>
-            <NavRow
-              icon="stats-chart-outline"
-              label={PROGRESS_ROW_LABEL}
-              sub={progressRowDetail({ known: !!coachReadiness && !loadError, suppressed: !coachReadiness || !!coachReadiness.edSuppressed })}
-              onPress={() => navigateCrossTab(navigation, PROGRESS_TARGET.tab, PROGRESS_TARGET.screen)}
-            />
-          </NavGroup>
+        {user?.id && !loaded ? (
+          <SkeletonCard height={CARD_SKELETON_HEIGHT} />
         ) : (
-          <CoachProgress
-            navigation={navigation}
-            scrollRef={scrollRef}
-            focusBody={focusWeightTrend}
-            onFocusBodyDone={clearFocusWeightTrend}
-          />
+          <Card padding="md" style={styles.panel}>
+            <NavRow
+              first
+              inPanel
+              icon={thisWeekDecision ? 'coach' : 'calendar'}
+              label={panelLabel}
+              sub={panelDetail}
+              onPress={openThisWeek}
+              accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : (panelDetail ? `Weekly check-in. ${panelDetail}` : 'Weekly check-in')}
+            />
+          </Card>
         )}
 
-        {/* FOUNDER DECISION (fully free, no tier split): the coaching setup
-            renders for everyone now. */}
-        {/* Coaching-first onboarding (founder brief 2026-10-19): the setup rows
-            are coaching; until it is set up the card at the top is the way in.
-            D231: "Goal and phase" carries the focus line (phase, goal, days a
-            week) the profile card used to show, built by the same code;
-            Coaching reminders left for Settings. */}
-        {coachingSetUp ? (
-        <View style={styles.section}>
-          <SectionLabel>Your coaching setup</SectionLabel>
-          <NavGroup>
+        <View style={styles.rows}>
           <NavRow
-            icon="flag-outline"
-            label="Goal and phase"
-            sub={profileFocus || null}
-            onPress={() => navigation.navigate('ProGoalSetup')}
+            first
+            label="Your week"
+            sub="Training, eating and your coach's decision"
+            onPress={() => navigation.navigate('WeeklyStory')}
           />
-          <NavRow
-            icon="nutrition-outline"
-            label="Nutrition targets"
-            sub="Your daily calories, protein, carbs and fat, and why they are set where they are."
-            onPress={() => navigation.navigate('NutritionTargets')}
-          />
-          {t.redesign && limitationsLine(limitationCount) ? (
-            // Suggestion S7: only when one is recorded.
+          {pastDecision ? (
             <NavRow
-              icon="medkit-outline"
-              label="Injuries and limitations"
-              sub={limitationsLine(limitationCount)}
-              onPress={() => navigation.navigate('HowYouTrain')}
+              label="Past decisions"
+              onPress={() => navigation.navigate('CoachHeldHistory')}
             />
           ) : null}
-          </NavGroup>
         </View>
+
+        {/* FOUNDER DECISION (fully free, no tier split): the coaching setup renders for everyone.
+            Coaching-first onboarding (founder brief 2026-10-19): until it is set up the card at the
+            top is the way in. "Goal and phase" carries the focus line (phase, goal, days a week). */}
+        {coachingSetUp ? (
+          <View style={styles.section}>
+            <SectionLabel variant="title" heading>Your coaching setup</SectionLabel>
+            <NavRow
+              first
+              label="Goal and phase"
+              sub={profileFocus || null}
+              onPress={() => navigation.navigate('ProGoalSetup')}
+            />
+            <NavRow
+              label="Nutrition targets"
+              sub="Calories, protein, carbs and fat"
+              onPress={() => navigation.navigate('NutritionTargets')}
+            />
+            {limitationsLine(limitationCount) ? (
+              // Suggestion S7: only when one is recorded.
+              <NavRow
+                label="Injuries and limitations"
+                sub={limitationsLine(limitationCount)}
+                onPress={() => navigation.navigate('HowYouTrain')}
+              />
+            ) : null}
+          </View>
         ) : null}
 
-        {/* W-8 / C5-P7-07 (D96): this section used to sit inside the isPro
-            branch, and YouScreen is the ONLY route to WellbeingCheckScreen in
-            the whole app, so a Free user could never take or update the
-            self-report screening, nor reach its result guidance (a positive
-            result names a GP or dietitian).
-            Both screens are registered ungated (RootNavigator) and both rows
-            are guardrail INPUTS, not Pro features: the wellbeing check writes
-            the SCOFF score the tier-blind safety system reads, and Goal lock
-            sets the ED-pattern detector's threshold. CLAUDE.md Section 2 and
-            proGate.js are explicit that guardrails never consult tier, so the
-            section is tier-blind here too. No screen, question, score,
-            threshold, flag or floor is changed by this move. */}
+        {/* W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
+            are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
+            YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
+            or floor is changed by its wording. */}
         <View style={styles.section}>
-          <SectionLabel>Safety checks</SectionLabel>
-          <NavGroup>
+          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
           <NavRow
-            icon="shield-checkmark-outline"
+            first
             label="Goal lock"
-            sub="Set the conservative limit for cutting goals."
+            sub="The limit for cutting goals"
             onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
           />
           <NavRow
-            icon="heart-outline"
             label="Wellbeing check"
-            // Tier-blind wording now the row is (W-8): the answers shape the
-            // safety checks every account gets, whether or not coaching is on.
-            sub="Update the questions behind your safety checks."
+            sub="Update your answers"
             onPress={() => navigation.navigate('WellbeingCheck')}
           />
-          </NavGroup>
         </View>
 
-        {/* Review item 27: Community sits in its own group with the profile
-            line (S8), not under Safety checks. */}
-        {t.redesign ? (
-          <View style={styles.section}>
-            <SectionLabel>Community and profile</SectionLabel>
-            <NavGroup>
-              <NavRow
-                icon="people-outline"
-                label="Community"
-                onPress={() => navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)}
-              />
-              <NavRow
-                icon="person-circle-outline"
-                label={PROFILE_ROW_LABEL}
-                sub={PROFILE_ROW_SUB}
-                onPress={() => navigation.navigate('Settings')}
-              />
-            </NavGroup>
-          </View>
-        ) : null}
-
-      </ScrollView>
+        <View style={styles.section}>
+          <SectionLabel variant="title" heading>Community and profile</SectionLabel>
+          <NavRow
+            first
+            label="Community"
+            onPress={() => navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)}
+          />
+          <NavRow
+            label={PROFILE_ROW_LABEL}
+            sub={PROFILE_ROW_SUB}
+            onPress={() => navigation.navigate('Settings')}
+          />
+        </View>
+      </Page>
     </SafeAreaView>
   );
 }
 
+const S = redesignTokens.space;
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  // Audit item 3: account/settings is demoted to this header gear (a
-  // secondary entry point, not removed) so the coaching content leads the
-  // scrollable body. Sized to match the ScreenHeader brand-mark box it
-  // replaces on this one tab.
-  settingsGear: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface2,
-  },
-  loadErrorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderColor: colors.warning,
-  },
-  loadErrorIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: colors.warningBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadErrorCopy: { flex: 1, minWidth: 0 },
-  loadErrorTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  loadErrorBody: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  statusCard: { gap: spacing.md },
-  statusTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  statusText: { flex: 1 },
-  statusIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-  },
-  // The countdown state is a fact, not an action: ink, not amber (D214 rule 3).
-  statusIconQuiet: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // B-5: statusEyebrow's typography now comes from SectionLabel (tone="primary").
-  statusTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  section: { gap: spacing.md },
-  // Redesigned path: the status block under the header.
-  statusBlock: { gap: spacing.xs },
-  statusHeading: { ...type.title, color: colors.textPrimary },
-  statusSub: { ...type.caption, color: colors.textMuted },
-  statusButton: { marginTop: spacing.md },
-  about: { alignItems: 'center', paddingTop: spacing.md, gap: spacing.xs },
-  aboutName: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textMuted },
-  aboutVersion: { ...type.caption, color: colors.textMuted },
+  safe: { flex: 1 },
+  status: { paddingTop: S.xs },
+  statusTitle: { marginTop: S.xs, marginBottom: S.sm },
+  statusAction: { marginTop: S.lg, marginBottom: S.lg },
+  panel: { marginTop: S.xs, paddingVertical: S.xs },
+  rows: { marginTop: S.md },
+  section: { marginTop: S.xl },
 });
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/height, no token) are correctly omitted --
-// there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    settingsGear: { backgroundColor: t.colors.surface2 },
-    loadErrorCard: { borderColor: t.colors.warning },
-    loadErrorIcon: { backgroundColor: t.colors.warningBg },
-    loadErrorTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    loadErrorBody: { ...t.type.caption, color: t.colors.textSecondary },
-    statusIcon: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
-    statusIconQuiet: { backgroundColor: t.colors.surface2 },
-    statusTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    statusHeading: { ...t.type.title, color: t.colors.textPrimary },
-    statusSub: { ...t.type.caption, color: t.colors.textMuted },
-    aboutName: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    aboutVersion: { ...t.type.caption, color: t.colors.textMuted },
-  };
-}

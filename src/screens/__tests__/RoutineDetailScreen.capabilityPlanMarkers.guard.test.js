@@ -225,15 +225,16 @@ describe('rendered as plain text under the row; the existing Swap icon stays the
 
 describe('style: a plain quiet caption, distinct from the italic "why" rationale voice', () => {
   test('exerciseCapabilityNote is captionTight + textMuted with no italic (a status fact, not a rationale)', () => {
+    // RE-POINTED (LOC-918, piece 7b): the shared Type muted detail role replaces type.captionTight (F-327); still no italic.
     expect(SRC).toContain(
-      'exerciseCapabilityNote: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },',
+      '<Type role="detail" tone="muted" style={styles.exerciseCapabilityNote}>{note}</Type>',
     );
-    expect(SRC).toContain('exerciseCapabilityNote: { ...t.type.captionTight, color: t.colors.textMuted },');
+    expect(SRC).toContain('exerciseCapabilityNote: { marginTop: spacing.xxs },');
   });
 
   test('exerciseWhy keeps its own italic styling, unchanged', () => {
-    expect(SRC).toContain(
-      "exerciseWhy: { ...type.captionTight, color: colors.textMuted, fontStyle: 'italic', marginTop: spacing.xxs },",
-    );
+    // RE-POINTED (LOC-918, piece 7b): the shared Type muted detail role carries size and colour; the style keeps the italic and margin.
+    expect(SRC).toContain("exerciseWhy: { fontStyle: 'italic', marginTop: spacing.xxs },");
+    expect(SRC).toContain('style={styles.exerciseWhy}>{why}</Type>');
   });
 });

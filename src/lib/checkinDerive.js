@@ -9,6 +9,7 @@
  * user's own target, never a floor check.
  */
 import { localDayKey, todayLocalKey, localWeekStartMs } from './dayKey';
+import { DOT_JOIN } from './format';
 
 // Local Monday 00:00 of the current week (UK-local, never UTC). Returns a
 // Date so the existing callers (.getTime() for storage, formatWeekRange for
@@ -153,3 +154,84 @@ export const PERF_VERDICT_TEXT = {
   struggled: 'a lighter week than planned or last week',
   dropped: 'well short of the plan this week',
 };
+
+// F-080 / F-078 (LOC-855 piece 9): the quick check-in's plain sentences. The
+// summary rows say a fact from the same derived data the verdict rests on, not
+// a hedged phrase ("looks like you beat your targets"), and the footnote names
+// what the figures cover. Pure display text; nothing here feeds the coach, a
+// stored answer or any threshold.
+
+const sessionsWord = (n) => (n === 1 ? 'session' : 'sessions');
+
+// How the verdict reads at the end of the Training sentence. Plain statements of
+// the comparison the verdict made (plan, last week), no "looks like".
+const TRAINING_TAIL = {
+  exceeded: ', ahead of your targets',
+  hit: ', on track with your plan',
+  struggled: ', a lighter week than planned',
+  dropped: ', well under what you planned',
+};
+// The same verdicts when there is no session count to lead with (a saved answer
+// restored without this week's sessions): one short sentence.
+const TRAINING_ALONE = {
+  exceeded: 'Ahead of your targets.',
+  hit: 'On track with your plan.',
+  struggled: 'A lighter week than planned.',
+  dropped: 'Well under what you planned.',
+};
+
+/**
+ * The Training row of the quick check-in: "You trained 2 of 4 planned
+ * sessions, a lighter week than planned." Leads with the count read from the
+ * log; the verdict follows in plain words. Null when there is nothing to say.
+ * @param {{ completed?: number|null, planned?: number|null, performance?: string|null }} args
+ * @returns {string|null}
+ */
+export function trainingSummarySentence({ completed, planned, performance } = {}) {
+  const tail = TRAINING_TAIL[performance] ?? '';
+  if (Number.isFinite(completed) && completed >= 0) {
+    if (Number.isFinite(planned) && planned > 0) {
+      return `You trained ${completed} of ${planned} planned ${sessionsWord(planned)}${tail}.`;
+    }
+    // No plan to measure against: say what was logged, never a share of nothing.
+    if (completed > 0) return `You trained ${completed} ${sessionsWord(completed)} this week${tail}.`;
+  }
+  return TRAINING_ALONE[performance] ?? null;
+}
+
+/**
+ * The Weight row, one line: "5 days logged · trend 80 kg". `trendText` is the
+ * already formatted trend (the caller passes null to withhold it, as under an
+ * open ED flag), so days logged and the trend appear once each.
+ * @param {{ days?: number, trendText?: string|null }} args
+ * @returns {string}
+ */
+export function weightSummaryLine({ days, trendText } = {}) {
+  const n = Number.isFinite(days) ? days : 0;
+  const base = `${n} ${n === 1 ? 'day' : 'days'} logged`;
+  return trendText ? `${base}${DOT_JOIN}trend ${trendText}` : base;
+}
+
+/**
+ * The one footnote under the quick check-in's summary: it says what the figures
+ * cover, with a noun for every count. "Based on 3 of 4 planned sessions and 0
+ * of 7 days in your diary this week." Either half is left out when its source
+ * does not exist (no plan, no nutrition target); neither gives the generic line.
+ * @param {{ completed?: number|null, planned?: number|null, diaryDays?: number|null }} args
+ * @returns {string}
+ */
+export function coverageSentence({ completed, planned, diaryDays } = {}) {
+  const parts = [];
+  if (Number.isFinite(planned) && planned > 0 && Number.isFinite(completed)) {
+    parts.push(`${completed} of ${planned} planned ${sessionsWord(planned)}`);
+  }
+  if (Number.isFinite(diaryDays)) {
+    parts.push(`${diaryDays} of 7 days in your diary this week`);
+  }
+  return parts.length ? `Based on ${parts.join(' and ')}.` : 'Filled in from what you have logged this week.';
+}
+
+// The hint under the eating question when the diary is too thin to judge the
+// week. It says why the answer matters and does not repeat the diary count: the
+// footnote above already states it (F-078).
+export const THIN_DIARY_EAT_HINT = 'Your diary has too few days to judge this week, so your answer is what your coach reads.';

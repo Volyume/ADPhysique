@@ -23,12 +23,17 @@ const src = fs.readFileSync(
 
 describe('CoachOutputScreen off-target counter persistence (audit 2026-07-13)', () => {
   test('the counter passed to the engine is persisted with the saved output', () => {
-    expect(src).toMatch(/const persistedResult = \{ \.\.\.result, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart \};/);
+    // RE-PINNED (LOC-866): the same two fields, added by one helper to the pass that is saved (pass1) and to the live
+    // safety pass when that is the one shown.
+    expect(src).toMatch(/const withCarriedCounters = \(r\) => \(\{\s*\.\.\.r, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor\(r\),\s*\}\);/);
+    expect(src).toMatch(/const persistedResult = withCarriedCounters\(pass1\);/);
     expect(src).toMatch(/await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
   });
 
   test('the React state holds the persisted object so apply-handler re-saves keep the counter', () => {
-    expect(src).toMatch(/setOutput\(persistedResult\);/);
+    // RE-PINNED (LOC-866): the object set into state is persistedResult (the saved pass), or the live safety pass with the
+    // same counters, each carrying the stored Applied and Declined maps.
+    expect(src).toMatch(/setOutput\(withStoredActions\(showLive \? withCarriedCounters\(livePass\) : persistedResult\)\);/);
     // The fresh result must never be saved or stored bare on the mount path.
     expect(src).not.toMatch(/await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.result, lastCalAdjustmentWeekStart \}\);/);
   });

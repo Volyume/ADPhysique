@@ -1,66 +1,56 @@
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, fontSize, radius, type } from '../styles/theme';
+import { View, StyleSheet } from 'react-native';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
 import useTheme from '../hooks/useTheme';
-import { touchTarget } from '../styles/layout';
+import { redesignTokens } from '../styles/theme';
 
 // Shared collapsible section, extracted from MethodologyScreen (U-B-1 §3) and
 // generalised: renders `children` when given, otherwise the legacy `body`
-// string. The header carries a ≥44px tap target and an accessibility
-// expanded-state so the disclosure is screen-reader navigable.
-export default function CollapsibleSection({ title, body, open, onToggle, children }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
+// string. The header is a hairline row (the approved RowLink shape, F-138 /
+// LOC-866): the title wraps whole beside a chevron, the row is at least 48 dp
+// tall and carries the accessibility expanded-state, so the disclosure is
+// screen-reader navigable. A run of sections is separated by the hairline the
+// rest of the app uses; the first of a run passes `first` (no line above it) and
+// a run inside a grey panel passes `inPanel` (the panel's own line colour).
+// No box around a section: the redesign draws containers as a panel or as
+// hairline rows only.
+export default function CollapsibleSection({ title, body, open, onToggle, children, first = false, inPanel = false }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const line = inPanel ? redesignTokens.color.lineInPanel : t.colors.borderSubtle;
   return (
-    <View style={[styles.section, live.section]}>
-      <TouchableOpacity
-        style={styles.sectionHeader}
+    <View style={!first ? { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: line } : null}>
+      <Press
+        label={title}
         onPress={onToggle}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={title}
+        accessibilityState={{ expanded: !!open }}
+        style={styles.header}
       >
-        <Text style={[styles.sectionTitle, live.sectionTitle]}>{title}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={t.colors.textSecondary} />
-      </TouchableOpacity>
+        <Type role="label" style={styles.title}>{title}</Type>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+      </Press>
       {open
         ? (children != null
-          ? <View style={styles.sectionChildren}>{children}</View>
-          : (body ? <Text style={[styles.sectionBody, live.sectionBody]}>{body}</Text> : null))
+          ? <View style={styles.children}>{children}</View>
+          : (body ? <Type role="body" tone="muted" paragraph style={styles.body}>{body}</Type> : null))
         : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  section: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  // ≥44px header tap target (U-B-1 §5).
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touchTarget.minimum },
-  sectionTitle: { ...type.bodyStrong, color: colors.textPrimary, flex: 1, paddingRight: spacing.md },
-  sectionBody: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 22, marginTop: spacing.md },
-  sectionChildren: { marginTop: spacing.md, gap: spacing.md },
-});
+const S = redesignTokens.space;
 
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-// sectionHeader/sectionChildren have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    section: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    sectionTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    sectionBody: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-  };
-}
+const styles = StyleSheet.create({
+  // At least 48 dp (the platform minimum) so the whole row is the tap target.
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: S.md,
+    minHeight: 48,
+    paddingVertical: S.sm,
+  },
+  title: { flex: 1, minWidth: 0 },
+  body: { paddingBottom: S.md },
+  children: { paddingBottom: S.md, gap: S.md },
+});

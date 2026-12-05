@@ -27,17 +27,17 @@
  * safety read all suppress the body (weigh-in) chapter's numbers.
  */
 import { useCallback, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { SkeletonCard } from '../components/Skeleton';
-import SectionLabel from '../components/SectionLabel';
+import Card from '../components/Card';
+import Page from '../components/Page';
+import Type from '../components/Type';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -59,10 +59,7 @@ const EMPTY = { weekLabel: null, chapters: [] };
 
 export default function WeeklyStoryScreen() {
   const { user } = useAppStore(useShallow(s => ({ user: s.user })));
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js). See
-  // buildLiveStyles header comment after the frozen `styles` block below.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const [story, setStory] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
 
@@ -116,15 +113,14 @@ export default function WeeklyStoryScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom', 'left', 'right']}>
-      <BackHeader title="Your week" />
-      <ScrollView contentContainerStyle={[styles.content, live.content]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, live.intro]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
+      <Page header={<BackHeader title="Your week" />}>
+        <Type role="sub" tone="muted">
           {story.weekLabel ? `The week of ${story.weekLabel}, in one place.` : 'This week, in one place.'}
-        </Text>
+        </Type>
 
         {loading && (
-          <View style={{ gap: spacing.md }}>
+          <View style={styles.skeletons}>
             <SkeletonCard height={92} />
             <SkeletonCard height={92} />
             <SkeletonCard height={92} />
@@ -132,70 +128,25 @@ export default function WeeklyStoryScreen() {
           </View>
         )}
 
+        {/* One grey panel per chapter, the chapter's name as its eyebrow (the approved
+            WeeklyStory frame, src/preview/b/coach/Review.js). Every chapter and the
+            suppression behaviour are unchanged; only the drawing is. */}
         {!loading && story.chapters.map((c) => (
-          <View key={c.key} style={[styles.chapterCard, live.chapterCard]}>
-            <View style={styles.chapterHeaderRow}>
-              <Ionicons name={c.icon} size={18} color={t.colors.primary} />
-              <SectionLabel tone="muted">{c.heading}</SectionLabel>
-            </View>
-            <Text style={[styles.chapterBody, live.chapterBody, c.empty && [styles.chapterBodyEmpty, live.chapterBodyEmpty]]}>{c.body}</Text>
-          </View>
+          <Card key={c.key} padding="md" style={styles.chapter}>
+            <Type role="eyebrow" tone="muted" accessibilityRole="header">{c.heading}</Type>
+            <Type role="body" tone={c.empty ? 'muted' : 'ink'} style={styles.chapterBody}>{c.body}</Type>
+          </Card>
         ))}
-      </ScrollView>
+      </Page>
     </SafeAreaView>
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-
-  intro: {
-    ...type.bodySm,
-    color: colors.textMuted,
-  },
-
-  chapterCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  chapterHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  // B-5: chapterHeading's typography now comes from SectionLabel (tone="muted").
-  chapterBody: {
-    ...type.body,
-    color: colors.textPrimary,
-  },
-  chapterBodyEmpty: {
-    color: colors.textMuted,
-  },
+  safe: { flex: 1 },
+  skeletons: { gap: S.md, marginTop: S.md },
+  chapter: { marginTop: S.md },
+  chapterBody: { marginTop: S.xs },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing
-// sub-properties of the matching frozen style, at identical rest values, so
-// this screen's tokens stay live under a theme/accessibility toggle. Pure
-// layout keys (flex/gap/padding/width, no token) are correctly omitted --
-// there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    intro: { ...t.type.bodySm, color: t.colors.textMuted },
-    chapterCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    chapterBody: { ...t.type.body, color: t.colors.textPrimary },
-    chapterBodyEmpty: { color: t.colors.textMuted },
-  };
-}

@@ -124,7 +124,7 @@ describe("the check-in review, the founder's 27 biceps sets", () => {
     expect(t).toContain('Higher range for a focus');
     expect(all).not.toMatch(RETIRED);
     // "What stood out" holds nothing for it: its empty line is printed.
-    expect(t).toContain('Nothing to flag this week, your training is looking nicely balanced.');
+    expect(t).toContain('Nothing to flag this week. Your training is looking nicely balanced.');
   });
 
   test('biceps NOT raised by the plan: "above normal growth" under what stood out, described and not blamed', async () => {
@@ -134,7 +134,7 @@ describe("the check-in review, the founder's 27 biceps sets", () => {
     expect(t).toContain('More than the usual range for building muscle. This is the range a focus muscle gets, but this one is not a focus in your plan.');
     expect(t).toContain('Above the usual range');
     expect(all).not.toMatch(RETIRED);
-    expect(t).not.toContain('Nothing to flag this week, your training is looking nicely balanced.');
+    expect(t).not.toContain('Nothing to flag this week. Your training is looking nicely balanced.');
   });
 
   test('the deload check is handed the plan roles, so a focus muscle is never counted as over', async () => {
@@ -153,7 +153,8 @@ describe("the check-in review, the founder's 27 biceps sets", () => {
   test('source: the review reads the one judgement and no engine verdict or warning colour on a muscle', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'CoachReviewScreen.js'), 'utf8');
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-    expect(code).toMatch(/import \{ judgeWeek, roleFor, toneColors, GROUP, TONE \} from '\.\.\/lib\/volumeJudgement';/);
+    // RE-POINTED (LOC-866): the tone colours are gone with the coloured dots (the verdict is a word, never a colour).
+    expect(code).toMatch(/import \{ judgeWeek, roleFor, GROUP \} from '\.\.\/lib\/volumeJudgement';/);
     expect(code).not.toMatch(/getVolumeStatus|statusDotColor|volumeStatusLabel/);
     expect(code).not.toMatch(RETIRED);
   });

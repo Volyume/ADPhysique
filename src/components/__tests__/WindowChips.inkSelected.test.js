@@ -116,13 +116,15 @@ describe('the Volume heatmap\'s two controls', () => {
   const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
-  test('the trend card\'s chips are the ink variant and the top control keeps the amber', () => {
+  // RE-PINNED (LOC-866, F-431): the Volume heatmap no longer uses WindowChips. Both of its window controls
+  // are ScalePicker, which wraps its options (a chip never splits "4 weeks" over two lines) and draws the
+  // chosen option in the one shared selected grammar (ink, a tick), so there is no amber chip to keep and no
+  // ink variant to hand the second one. WindowChips and its inkSelected variant stay for the other charts.
+  test('the heatmap\'s two window controls are ScalePicker, each keeping its spoken prefix', () => {
     const src = code(read('screens/VolumeHeatmapScreen.js'));
-    const top = src.slice(src.indexOf('<WindowChips\n          windows={WINDOW_OPTIONS}'), src.indexOf('<WindowChips\n          windows={WINDOW_OPTIONS}') + 260);
-    expect(top).toContain('accessibilityPrefix="volume window"');
-    expect(top).not.toContain('inkSelected');
-    const trend = src.slice(src.indexOf('<WindowChips windows={VOLUME_WINDOWS}'), src.indexOf('<WindowChips windows={VOLUME_WINDOWS}') + 260);
-    expect(trend).toContain('accessibilityPrefix="volume trend window" inkSelected');
+    expect(src).not.toContain('<WindowChips');
+    expect(src).toContain('accessibilityLabel: `volume window: ${w.label}`');
+    expect(src).toContain('accessibilityLabel: `volume trend window: ${w.label}`');
   });
 
   test('the trend chips read in words, and the persisted keys are the old ones (a chosen window survives)', () => {

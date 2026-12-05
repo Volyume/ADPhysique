@@ -186,7 +186,9 @@ describe('cycle-specific interpretation obeys the extra opt-in', () => {
 
   test('the caller supplies the real preference, read fresh and failing closed', () => {
     const screen = read('screens/CoachOutputScreen.js');
-    expect(screen).toMatch(/cycleTrackingEnabled: await getCycleTracking\(\)\.catch\(\(\) => false\)/);
+    // RE-PINNED (LOC-866): read once, fresh and failing closed, before the engine is called (it is called for the week's
+    // own pass and, on a past week, the live safety pass, both with this value).
+    expect(screen).toMatch(/const cycleTrackingEnabled = await getCycleTracking\(\)\.catch\(\(\) => false\)/);
   });
 
   test('injury/illness and joint safety behaviour is untouched by the gate', () => {
@@ -227,14 +229,14 @@ describe('the readiness setting states its behavioural consequence', () => {
   test('no algorithm detail leaked into Settings COPY', () => {
     // Scan the user-visible strings only: the surrounding code comments
     // legitimately name internals like readinessTweak.
-    const row = screen.slice(screen.indexOf('label="Session readiness check"'), screen.indexOf('label="Session readiness check"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy.length).toBeGreaterThan(0);
     expect(copy).not.toMatch(/readinessTweak|setDelta|loadFactor|MEV|MRV|RIR/);
   });
 
   test('it never claims every low answer WILL change the session', () => {
-    const row = screen.slice(screen.indexOf('label="Session readiness check"'), screen.indexOf('label="Session readiness check"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy).not.toMatch(/will ease|always ease|will reduce/i);
     expect(copy).toMatch(/can ease/);

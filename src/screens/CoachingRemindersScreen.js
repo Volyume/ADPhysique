@@ -35,10 +35,11 @@ import {
   cancelEveningWeightReminder,
   requestNotificationPermissions,
 } from '../lib/notifications';
-import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import { AttentionLine } from '../components/States';
 import Type from '../components/Type';
-import Chip from '../components/Chip';
+import ScalePicker from '../components/ScalePicker';
+import { formatClock, formatNextFire } from '../lib/reminderClock';
 import { setPreference as setPrefRow } from '../lib/notifications/preferences';
 import { setCategoryEnabled } from '../lib/notifications/categoryPrefs';
 import { CATEGORY } from '../lib/notifications/categories';
@@ -53,23 +54,9 @@ const HOURS_MORNING = [5, 6, 7, 8, 9, 10, 11, 12];
 const HOURS_EVENING = [14, 15, 16, 17, 18, 19, 20, 21];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+// F-143 (LOC-866): one formatter writes every time on this screen ("7 am", "7.30 pm"), see reminderClock.js.
 function formatHour(hour) {
-  if (hour === 0) return '12 AM';
-  if (hour < 12) return `${hour} AM`;
-  if (hour === 12) return '12 PM';
-  return `${hour - 12} PM`;
-}
-
-function formatDayHour(dayIndex, hour) {
-  return `${DAYS[dayIndex]} at ${formatHour(hour)}`;
-}
-
-function formatNextFire(date) {
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const h = date.getHours();
-  const m = date.getMinutes().toString().padStart(2, '0');
-  return `${dayNames[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]} at ${formatHour(h)}${m === '00' ? '' : ':' + m}`;
+  return formatClock(hour);
 }
 
 async function applyScheduled(prefs, permissionStatus, { userInitiated = false } = {}) {
@@ -168,27 +155,14 @@ async function applyScheduled(prefs, permissionStatus, { userInitiated = false }
   }
 }
 
+// F-143: the hour and day choices wrap into balanced rows (ScalePicker) instead of running off the edge.
 function ChipRow({ items, selected, onSelect, formatter = (v) => String(v), accessibilityName = 'option' }) {
-  return (
-    <View style={local.chipRow} accessibilityRole="radiogroup">
-      {items.map(item => {
-        const value = typeof item === 'object' ? item.value : item;
-        const label = typeof item === 'object' ? item.label : formatter(item);
-        const isSelected = value === selected;
-        return (
-          <Chip
-            key={value}
-            label={label}
-            selected={isSelected}
-            onPress={() => onSelect(value)}
-            accessibilityRole="radio"
-            accessibilityLabel={`${accessibilityName} ${label}`}
-            style={local.chip}
-          />
-        );
-      })}
-    </View>
-  );
+  const options = items.map((item) => {
+    const value = typeof item === 'object' ? item.value : item;
+    const label = typeof item === 'object' ? item.label : formatter(item);
+    return { value, label, accessibilityLabel: `${accessibilityName} ${label}` };
+  });
+  return <ScalePicker options={options} value={selected} onChange={onSelect} accessibilityLabel={accessibilityName} />;
 }
 
 export default function CoachingRemindersScreen({ navigation }) {
@@ -222,9 +196,10 @@ export default function CoachingRemindersScreen({ navigation }) {
   // rendering "Notification at 5 AM". The rule is locked and unchanged; what
   // changes is that the screen states the time the reminder actually arrives.
   const [quietHours, setQuietHoursState] = useState(null);
-  const [saved, setSaved] = useState(false);
+  // F-143: weigh-in reminders can be held back (calmer coaching on, an open flag, a positive screening
+  // score); the screen then states no reminder time. Same verdict the scheduler reads. Fails closed.
+  const [weighInHeld, setWeighInHeld] = useState(false);
   const debounceTimer = useRef(null);
-  const savedTimer = useRef(null);
 
   useEffect(() => {
     async function init() {
@@ -273,6 +248,12 @@ export default function CoachingRemindersScreen({ navigation }) {
       } catch (_) { /* the effective-time note simply does not render */ }
 
       try {
+        // eslint-disable-next-line global-require
+        const { weightRemindersAllowedNow } = require('../lib/safetyState');
+        setWeighInHeld(!(await weightRemindersAllowedNow()));
+      } catch (_) { setWeighInHeld(true); /* fail closed: state no time we may not send */ }
+
+      try {
         const status = await requestNotificationPermissions();
         setPermissionStatus(status);
       } catch (_) {
@@ -284,7 +265,6 @@ export default function CoachingRemindersScreen({ navigation }) {
 
   useEffect(() => () => {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    if (savedTimer.current) clearTimeout(savedTimer.current);
   }, []);
 
   function scheduleApply(next, { userInitiated = false } = {}) {
@@ -301,12 +281,7 @@ export default function CoachingRemindersScreen({ navigation }) {
           checkinMinute: next.checkinMinute ?? checkinMinute,
           lastCheckinMs,
         }, permissionStatus, { userInitiated });
-        // Existing inline "Saved" indicator stays for users who prefer
-        // explicit on-screen confirmation; toast is the modern overlay
-        // for users scrolling away from the section.
-        setSaved(true);
-        if (savedTimer.current) clearTimeout(savedTimer.current);
-        savedTimer.current = setTimeout(() => setSaved(false), 2000);
+        // F-143: ONE confirmation. The toast is it; the inline "Saved" line that said it a second time is gone.
         toast.show('Reminder schedule saved', { variant: 'success' });
       } catch (_e) {
         toast.show('Could not save reminder', { variant: 'error' });
@@ -407,8 +382,7 @@ export default function CoachingRemindersScreen({ navigation }) {
         />
       </View>
 
-      {/* Morning weight */}
-      <SectionHeader title="Morning weight" />
+      {/* Morning weight. F-143: no overline above a card that says what its title says. */}
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="scale-outline"
@@ -424,6 +398,11 @@ export default function CoachingRemindersScreen({ navigation }) {
         />
         {morningEnabled && (
           <View style={local.pickers}>
+            {weighInHeld ? (
+              <Type role="sub" accessibilityLiveRegion="polite">
+                Weigh-in reminders are paused for now, so none will be sent. Your choices here are kept.
+              </Type>
+            ) : null}
             <Type role="detail" tone="muted">Hour</Type>
             <ChipRow
               items={HOURS_MORNING}
@@ -432,21 +411,16 @@ export default function CoachingRemindersScreen({ navigation }) {
               formatter={formatHour}
               accessibilityName="Morning weight hour"
             />
-            <Type role="label">
-              {morningShift.shifted
-                ? `Notification at ${formatHour(morningShift.hour)}`
-                : `Notification at ${formatHour(morningHour)}`}
-            </Type>
-            {morningShift.shifted ? (
+            {morningShift.shifted && !weighInHeld ? (
               <Type role="sub" tone="muted">
-                Quiet hours currently run to {formatHour(morningShift.hour)}, so a {formatHour(morningHour)} reminder waits until then. You can change quiet hours in Settings, Notifications.
+                Quiet hours currently run to {formatClock(morningShift.hour, morningShift.minute)}, so a {formatHour(morningHour)} reminder waits until then. You can change quiet hours in Settings, Notifications.
               </Type>
             ) : null}
           </View>
         )}
       </View>
       <SectionNote>
-        Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives Volyume enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
+        Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
       </SectionNote>
       {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder
           and was named on no screen the user could reach. Disclosure
@@ -455,8 +429,7 @@ export default function CoachingRemindersScreen({ navigation }) {
         If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.
       </SectionNote>
 
-      {/* Weekly check-in */}
-      <SectionHeader title="Weekly check-in" />
+      {/* Weekly check-in. F-143: no repeated overline. */}
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="pulse-outline"
@@ -487,7 +460,6 @@ export default function CoachingRemindersScreen({ navigation }) {
               formatter={formatHour}
               accessibilityName="Check-in hour"
             />
-            <Type role="label">Reminder every {formatDayHour(checkinDay, checkinHour)}</Type>
             {lastCheckinMs > 0 && (
               <Type role="sub" tone="muted">
                 Your next check-in will be {formatNextFire(nextFire)}{bumped ? ', so your coach has a full week of fresh information to work from' : ''}.
@@ -501,7 +473,6 @@ export default function CoachingRemindersScreen({ navigation }) {
       </SectionNote>
 
       {/* Missed check-in follow-up (OPP-C03). Optional, default on. */}
-      <SectionHeader title="Check-in follow-up" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="hand-left-outline"
@@ -519,12 +490,11 @@ export default function CoachingRemindersScreen({ navigation }) {
       </View>
 
       {/* F3: planned-meal confirm reminder. Optional, default on, Pro. */}
-      <SectionHeader title="Meal-plan reminder" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="restaurant-outline"
           label="Remind me to confirm planned meals"
-          sub="If you have planned meals you've not marked as eaten, we'll send one gentle nudge in the evening so you can confirm them and keep your coach accurate."
+          sub="If you have planned meals you've not marked as eaten, you'll get one gentle nudge in the evening so you can confirm them and keep your coach accurate."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -536,7 +506,6 @@ export default function CoachingRemindersScreen({ navigation }) {
         />
       </View>
 
-      {saved && <Type role="detail" tone="muted" style={local.saved} accessibilityLiveRegion="polite">Saved</Type>}
     </SettingsPage>
   );
 }
@@ -568,7 +537,6 @@ const local = StyleSheet.create({
   // The hour, day and chip rows sit inside the panel under their switch row.
   pickers: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
   sectionNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
-  saved: { textAlign: 'center', paddingTop: spacing.sm },
   // The options wrap instead of scrolling sideways, so every hour and day is
   // visible and reachable without hunting past the edge (clip check, 2.0x text).
   chipRow: { gap: spacing.sm, flexDirection: 'row', flexWrap: 'wrap' },

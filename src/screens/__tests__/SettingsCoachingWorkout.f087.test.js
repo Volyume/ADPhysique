@@ -1,0 +1,121 @@
+/**
+ * F-087 (LOC-866, LOC-855 piece 9): Workout settings and Coaching settings.
+ *
+ * The register found: the "Calmer coaching" explainer as six inline bullets in one
+ * paragraph beside the switch (with a missing full stop), jargon option names
+ * ("Coached / Collaborative / Manual", "Automatic / Supportive / Precise", "Session
+ * readiness check"), "On." / "Off." prefixes that repeat the switch, the session-length
+ * description crushed beside five chips (maxWidth 180), the rest-timer stepper squeezing
+ * its label, and one stepper writing "45s" under a minute and "1:30" over it.
+ *
+ * This pins, against the real helpers and the screen source (the screens pull in the live
+ * store and native modules, the house convention is a source guard for layout):
+ *   - every calm-mode fact is its own sentence with a full stop, none is a bullet inside a
+ *     string, and every fact the old paragraph held is still there (safety copy);
+ *   - plain option names, with the stored keys unchanged;
+ *   - no "On." / "Off." prefix on the two switch descriptions;
+ *   - the session-length and rest-timer controls are on their own row (SettingsChoice),
+ *     with "45 min" wording and one m:ss duration format.
+ * It fails on the code before this change (the lib files did not exist and the screens
+ * carried the old strings).
+ */
+const fs = require('fs');
+const path = require('path');
+
+const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
+const COACHING = read('SettingsCoachingScreen.js');
+const WORKOUT = read('SettingsWorkoutScreen.js');
+
+const {
+  CALM_INTRO, CALM_FACTS, CALM_SAFETY_LINE, CALM_LIST_LEAD, calmFactLines,
+  COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, optionSub,
+} = require('../../lib/coachingSettingsCopy');
+const { formatRestSeconds } = require('../../lib/restDuration');
+
+describe('F-087 Calmer coaching: one fact per sentence', () => {
+  test('every fact ends in a full stop and none carries an inline bullet or line break', () => {
+    expect(CALM_FACTS.length).toBeGreaterThanOrEqual(6);
+    for (const fact of CALM_FACTS) {
+      expect(fact).toMatch(/\.$/);
+      expect(fact).not.toMatch(/[•\n]/);
+    }
+    expect(CALM_INTRO).not.toMatch(/[•\n]/);
+    expect(CALM_INTRO).toMatch(/\.$/);
+    expect(CALM_SAFETY_LINE).toMatch(/\.$/);
+  });
+
+  test('the old paragraph held these facts and every one is still said (safety copy kept)', () => {
+    const all = [CALM_INTRO, ...calmFactLines()].join(' ');
+    for (const fact of [
+      'Your plan, your numbers and your weight figures do not change.',
+      'Hides your Community counts, presence, group boards and challenge board from other members',
+      'Stops new automatic posts from your workouts',
+      'Posts already on the feed stay',
+      'Stops reminders to come back, and keeps the monthly recap neutral',
+      'Switches off photo prompts, comparisons and share cards',
+      'Turns the PR vibration into a plain tap',
+      "Quietens Home's comparison prompts",
+      'The safety limits on calories and training load are always on, in both modes.',
+    ]) {
+      expect(all).toContain(fact);
+    }
+    expect(calmFactLines()[0]).toBe(CALM_LIST_LEAD);
+    expect(calmFactLines().slice(-1)[0]).toBe(CALM_SAFETY_LINE);
+  });
+
+  test('the screen draws the lines through the helper, not one string with bullets', () => {
+    expect(COACHING).toMatch(/calmFactLines\(\)\.map/);
+    expect(COACHING).not.toMatch(/\\n\\u2022/);
+    expect(COACHING).not.toMatch(/Calmer coaching:\\n/);
+  });
+});
+
+describe('F-087 plain option names, stored keys unchanged', () => {
+  test('tone and autonomy keep their keys and lose the jargon names', () => {
+    expect(COACH_TONE_OPTIONS.map((o) => o.key)).toEqual(['automatic', 'supportive', 'precise']);
+    expect(COACH_AUTONOMY_OPTIONS.map((o) => o.key)).toEqual(['coached', 'collaborative', 'manual']);
+    const labels = [...COACH_TONE_OPTIONS, ...COACH_AUTONOMY_OPTIONS].map((o) => o.label).join('|');
+    expect(labels).not.toMatch(/Automatic|Supportive|Precise|Coached|Collaborative|Manual/);
+    for (const o of [...COACH_TONE_OPTIONS, ...COACH_AUTONOMY_OPTIONS]) {
+      expect(o.label.length).toBeLessThanOrEqual(14); // one line in a three-way picker
+    }
+  });
+
+  test('the chosen option carries one sentence, shown once, and an unknown key falls back to the default', () => {
+    expect(optionSub(COACH_AUTONOMY_OPTIONS, 'manual')).toBe('Your coach shows each change and the reason. You make the change yourself.');
+    expect(optionSub(COACH_AUTONOMY_OPTIONS, 'nonsense')).toBe('Your coach suggests each change. You tap to apply it.');
+    expect(optionSub(COACH_TONE_OPTIONS, 'nonsense')).toBe(COACH_TONE_OPTIONS[0].sub);
+    // The screen shows the chosen sentence in SettingsChoice and never the full set.
+    expect(COACHING).toMatch(/sub=\{optionSub\(COACH_TONE_OPTIONS, coachTone\)\}/);
+    expect(COACHING).toMatch(/sub=\{optionSub\(COACH_AUTONOMY_OPTIONS, coachAutonomy\)\}/);
+  });
+
+  test('the readiness row is renamed and the switch descriptions no longer start "On." or "Off."', () => {
+    expect(COACHING).not.toContain('Session readiness check');
+    expect(COACHING).toContain('label="Questions before a session"');
+    expect(COACHING).not.toMatch(/'Off\. /);
+    expect(COACHING).not.toMatch(/'On\. /);
+    // The consequence sentences themselves are kept.
+    expect(COACHING).toContain('Sessions start straight away.');
+    expect(COACHING).toContain('Poor sleep or heavy soreness can ease that session');
+  });
+});
+
+describe('F-087 Workout settings: controls on their own row, one duration format', () => {
+  test('session length and rest timer use SettingsChoice, not a chip box beside the text', () => {
+    expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Session length"/);
+    expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Default rest timer"/);
+    expect(WORKOUT).not.toMatch(/maxWidth:\s*180/);
+    expect(WORKOUT).not.toMatch(/rightElement=\{\(\s*<NumericStepper/);
+    expect(WORKOUT).toMatch(/label: `\$\{min\} min`/);
+  });
+
+  test('the rest duration is always minutes and seconds', () => {
+    expect(formatRestSeconds(45)).toBe('0:45');
+    expect(formatRestSeconds(30)).toBe('0:30');
+    expect(formatRestSeconds(90)).toBe('1:30');
+    expect(formatRestSeconds(600)).toBe('10:00');
+    expect(formatRestSeconds(undefined)).toBe('1:30'); // the 90 s default
+    expect(WORKOUT).not.toMatch(/\$\{s\}s/);
+  });
+});

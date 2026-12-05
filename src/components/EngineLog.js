@@ -6,16 +6,21 @@
  * adaptations (set added/dropped, deload, exercise rotation) plus
  * rep-regression warnings detected from logged sets. Collapsible.
  *
+ * LOC-866 (piece 9): drawn from the shared parts (grey panel, Press, Type roles, Icon roles) like the Past
+ * decisions screen that holds it; the rep-regression line is ink, never a warning colour (the words carry it).
+ *
  * Voice rules: CLAUDE.md. No em dashes.
  */
 import { useState, useCallback } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Card from './Card';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
 import { MUSCLE_DISPLAY_NAMES, isTrendEligibleRow } from '../lib/algorithms';
 import { exerciseNameFor } from '../lib/exercise/lookup';
 import { getRecentAdaptationEvents, getCompletedWorkoutSets, getExerciseLookup } from '../lib/database';
@@ -70,10 +75,10 @@ function detectRepRegressions(sets, exerciseMap) {
   return warnings;
 }
 
+const S = redesignTokens.space;
+
 export default function EngineLog({ userId }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const [adaptationHistory, setAdaptationHistory] = useState([]);
   const [repWarnings, setRepWarnings] = useState([]);
   const [open, setOpen] = useState(false);
@@ -100,39 +105,43 @@ export default function EngineLog({ userId }) {
 
   if (adaptationHistory.length === 0 && repWarnings.length === 0) return null;
 
+  const count = repWarnings.length + adaptationHistory.length;
+  const rule = { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel };
+
   return (
-    <View style={[styles.card, live.card]}>
+    <Card padding="md" style={styles.card}>
       {/* AY-5 (2026-07-09 design audit): expanded-state so the disclosure is
           screen-reader navigable (matches CollapsibleSection.js's convention). */}
-      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.header} onPress={() => setOpen(v => !v)} activeOpacity={0.7}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.iconWrap, live.iconWrap]}>
-            <Ionicons name="pulse" size={18} color={t.colors.primary} />
+      <View style={styles.header}>
+        <Press
+          label={`Coaching log, ${count} recent coaching decisions`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          style={styles.headerMain}
+          onPress={() => setOpen(v => !v)}
+        >
+          <View style={styles.headerCopy}>
+            <Type role="label">Coaching log</Type>
+            <Type role="detail" tone="muted">{`${count} recent coaching decisions`}</Type>
           </View>
-          <View>
-            <Text style={[styles.headerLabel, live.headerLabel]}>Coaching log</Text>
-            <Text style={[styles.headerSub, live.headerSub]}>{repWarnings.length + adaptationHistory.length} recent coaching decisions</Text>
-          </View>
-        </View>
-        <View style={styles.headerRight}>
-          {/* U-F-5: define what the log is, in plain English, on the header. */}
-          <InfoTooltip text={GLOSSARY.engineLog} size={15} />
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={t.colors.textMuted} />
-        </View>
-      </TouchableOpacity>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+        </Press>
+        {/* U-F-5: define what the log is, in plain English, on the header. */}
+        <InfoTooltip text={GLOSSARY.engineLog} size={15} />
+      </View>
 
       {open && (
-        <View style={[styles.body, live.body]}>
+        <View style={styles.body}>
           {repWarnings.map((w, i) => (
-            <View key={w.id || `reg_${i}`} style={styles.row}>
-              <Ionicons name="alert-circle-outline" size={14} color={t.colors.warning} />
-              <View style={{ flex: 1 }}>
+            <View key={w.id || `reg_${i}`} style={[styles.row, rule]}>
+              <Icon name="alert-circle-outline" role="inline" color={t.colors.textMuted} />
+              <View style={styles.rowCopy}>
                 <View style={styles.regTitleRow}>
-                  <Text style={[styles.muscle, live.muscle, { color: t.colors.warning }]}>{w.exerciseName}: Rep regression</Text>
+                  <Type role="label">{`${w.exerciseName}: Rep regression`}</Type>
                   {/* U-F-5: define "rep regression" in lay terms (once is enough). */}
                   {i === 0 && <InfoTooltip text={GLOSSARY.repRegression} size={13} />}
                 </View>
-                {w.reason_text ? <Text style={[styles.reason, live.reason]} numberOfLines={3}>{w.reason_text}</Text> : null}
+                {w.reason_text ? <Type role="detail" tone="muted" style={styles.reason}>{w.reason_text}</Type> : null}
               </View>
             </View>
           ))}
@@ -143,69 +152,38 @@ export default function EngineLog({ userId }) {
               event.decision === 'deload_trigger' ? 'warning-outline' :
               event.decision === 'rotate_exercise' ? 'swap-horizontal' :
               'remove-outline';
-            const iconColor =
-              event.decision === 'add_set' ? t.colors.primary :
-              event.decision === 'drop_set' || event.decision === 'deload_trigger' ? t.colors.error :
-              t.colors.textMuted;
             const muscleLabel = MUSCLE_DISPLAY_NAMES[event.muscle] || event.muscle || 'Unknown';
             const date = event.created_at
               ? new Date(event.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
               : '';
             return (
-              <View key={event.id || i} style={styles.row}>
-                <Ionicons name={icon} size={14} color={iconColor} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.muscle, live.muscle]}>
+              <View key={event.id || i} style={[styles.row, (i > 0 || repWarnings.length > 0) && rule]}>
+                <Icon name={icon} role="inline" color={t.colors.textMuted} />
+                <View style={styles.rowCopy}>
+                  <Type role="label">
                     {muscleLabel}
                     {event.delta != null && event.delta !== 0 ? ` ${event.delta > 0 ? '+' : ''}${event.delta} set` : ''}
-                  </Text>
-                  {event.reason_text ? <Text style={[styles.reason, live.reason]} numberOfLines={2}>{event.reason_text}</Text> : null}
+                  </Type>
+                  {event.reason_text ? <Type role="detail" tone="muted" style={styles.reason}>{event.reason_text}</Type> : null}
                 </View>
-                <Text style={[styles.date, live.date]}>{date}</Text>
+                <Type role="detail" tone="muted">{date}</Type>
               </View>
             );
           })}
         </View>
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle, padding: spacing.lg, gap: spacing.md,
-  },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
-  iconWrap: {
-    width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  headerLabel: { fontSize: fontSize.md, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textPrimary },
-  headerSub: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  body: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, gap: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  regTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  muscle: { fontSize: fontSize.sm, color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  reason: { ...type.captionTight, color: colors.textSecondary, marginTop: spacing.xxs },
-  date: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
+  card: { gap: S.sm },
+  header: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
+  headerMain: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: S.sm, minHeight: 48 },
+  headerCopy: { flex: 1, minWidth: 0 },
+  body: { gap: 0 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.sm },
+  rowCopy: { flex: 1, minWidth: 0 },
+  regTitleRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs },
+  reason: { marginTop: S.xs },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. header/headerLeft/row/headerRight/
-// regTitleRow have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    iconWrap: { backgroundColor: t.colors.primaryBg },
-    headerLabel: { color: t.colors.textPrimary },
-    headerSub: { ...t.type.caption, color: t.colors.textSecondary },
-    body: { borderTopColor: t.colors.border },
-    muscle: { color: t.colors.textPrimary },
-    reason: { ...t.type.captionTight, color: t.colors.textSecondary },
-    date: { ...t.type.caption, color: t.colors.textMuted },
-  };
-}

@@ -18,9 +18,11 @@ describe('Coaching decision screen shape', () => {
   });
 
   test('the timing line sits in the decision footer, which the hold week also renders', () => {
-    expect(SCREEN).toMatch(/<Text style=\{\[styles\.decisionMeta, live\.decisionMeta\]\}>\{timingLine\}<\/Text>/);
-    // The hold-week card (no hero) renders the same footer.
-    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\}\s+<\/Text>\s+\{decisionFooter\}/);
+    // RE-PINNED (LOC-866, F-135): the line is a Type role "detail" inside DecisionFooter, and the hold-week
+    // panel (no hero) is a DecisionPanel that takes the same footer.
+    expect(SCREEN).toMatch(/<Type role="detail" tone="muted">\{timingLine\}<\/Type>/);
+    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\}\s+<\/Type>\s+<PanelRule \/>\s+<\/DecisionPanel>/);
+    expect(SCREEN).toMatch(/<DecisionPanel footer=\{decisionFooter\}>\s+\{decisionEyebrow\}/);
     expect(SCREEN).toMatch(/footer=\{zones\.heroKind === 'training' \? decisionFooter : null\}/);
   });
 

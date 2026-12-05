@@ -149,7 +149,8 @@ describe('Adjust training treats a kit answer exactly as first run does', () => 
   });
 
   test('the form says what a kit answer does as soon as it is chosen, in the shared words', () => {
-    expect(planUpdate).toMatch(/\{libraryKit \? \(\s*<Text[^>]*>\{libraryKitOfferLine\(libraryKit\)\}<\/Text>/);
+    // RE-POINTED (LOC-866, F-430): drawn through Type (a role) instead of the raw Text.
+    expect(planUpdate).toMatch(/\{libraryKit \? \(\s*<Type[^>]*>\{libraryKitOfferLine\(libraryKit\)\}<\/Type>/);
     expect(planUpdate).toMatch(/from '\.\.\/lib\/startWithPlan'/);
     // No screen-local rewording of the kit copy.
     expect(planUpdate).not.toMatch(/plans built for this kit/);

@@ -2,19 +2,18 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { setupFormSignature, SETUP_CHANGED_NOTICE, COACH_FORM_FIELDS } from '../lib/setupFormSeed';
 import {
-  View, StyleSheet, TouchableOpacity, ScrollView,
+  View, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../store/useAppStore';
 // Final pass S3 (certification 2026-09-05): this screen lives in the Coach
 // tab's stack and PlanLibrary in the Train tab's, so the jump must cross tabs.
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
+import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
 import Dropdown from '../components/Dropdown';
 import BackHeader from '../components/BackHeader';
@@ -23,6 +22,11 @@ import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { NavRow } from '../components/NavRow';
+import { usePageSide, PageHeader } from '../components/Page';
 import { useToast } from '../components/Toast';
 import {
   TRAINING_PHASES,
@@ -38,7 +42,7 @@ import {
 } from '../lib/database';
 import { ageYearsFromDateOfBirth } from '../lib/profileAge';
 import { computeEWMA } from '../lib/weeklyCoach';
-import { formatBodyWeightShort } from '../lib/units';
+import { formatBodyWeight } from '../lib/units';
 
 const APPROACH_SHORT = {
   standard:  'Enough for consistent training. Easy to sustain day to day.',
@@ -71,6 +75,8 @@ export default function ProGoalSetupScreen({ navigation }) {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // F-140: page side padding from the token, never typed here.
+  const side = usePageSide();
   // The physique category is owned by Adjust training plan: read here only, for
   // the show-date question and the target calculation.
   const selectedGoal = userProfile?.trainingGoal ?? null;
@@ -443,15 +449,20 @@ export default function ProGoalSetupScreen({ navigation }) {
     });
   }
 
-  // The save writes the goal, phase, protein target and targets. Same words as
-  // the owner's Stage 2 answer for item 10.
+  // The save writes the goal, phase, protein target and targets, then opens the summary of what
+  // changed. Same words as the owner's Stage 2 answer for item 10.
   const primaryLabel = 'Review and save';
+
+  // F-140: the person's own body-weight setting. The profile carries the explicit choice (the
+  // setter writes it on every change); the store field defaults to stones until it is hydrated,
+  // so the profile is read first and the store second, and kg users no longer see stones.
+  const weightUnit = userProfile?.bodyWeightUnits || bodyWeightUnits || 'st';
 
   if (!coachingSetUp) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Update goal and phase" />
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+        <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
+        <View style={{ paddingHorizontal: side }}>
           <CoachingSetupCard surface="goal_setup" onPress={() => navigation.navigate('CoachingSetup')} />
         </View>
       </SafeAreaView>
@@ -460,36 +471,32 @@ export default function ProGoalSetupScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Update goal and phase" />
+      <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): standardise on the app's
           KeyboardAvoidingView pattern for consistency, no fixed footer was
           found below this scroll. */}
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={[styles.scroll, live.scroll]}
+        contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {setupReloaded ? (
-          <Text style={[styles.sectionSub, live.sectionSub]} accessibilityLiveRegion="polite">
+          <Type role="detail" tone="muted" accessibilityLiveRegion="polite">
             {SETUP_CHANGED_NOTICE}
-          </Text>
+          </Type>
         ) : null}
         {/* ── Show date (competition divisions only, optional) ──
             B4: feeds the ED-gated countdown on CoachOutput. Process copy
             only; safety holds always outrank the countdown. */}
         {showDateApplicable && (
           <>
-            <SectionLabel style={styles.sectionLabelSpaced}>
-              Show date <Text style={[styles.optionalTag, live.optionalTag]}>(optional)</Text>
-            </SectionLabel>
-            <Text style={[styles.sectionSub, live.sectionSub]}>
-              Adds a quiet weeks-out line and a prep checklist to your weekly coaching. You can clear it any time.
-            </Text>
+            <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Show date</SectionLabel>
+            <Type role="detail" tone="muted" style={styles.sectionSub}>
+              Optional. Adds a quiet weeks-out line and a prep checklist to your weekly coaching. You can clear it any time.
+            </Type>
             <TextField
-              fieldStyle={styles.showDateField}
-              inputStyle={[styles.showDateInput, live.showDateInput]}
               surface="surface"
               value={showDateInput}
               onChangeText={setShowDateInput}
@@ -507,10 +514,10 @@ export default function ProGoalSetupScreen({ navigation }) {
         {/* ── Current focus (primary question post-merge) ──
             Drives nutrition, plan structure, and emphasis overlays
             (weak_point spec, strength_size's isolation reduction). */}
-        <SectionLabel style={styles.sectionLabelSpaced}>What are you focused on right now?</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>What are you focused on right now?</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           Drives your calorie and protein targets.
-        </Text>
+        </Type>
 
         <Dropdown
           value={selectedPhase}
@@ -520,101 +527,69 @@ export default function ProGoalSetupScreen({ navigation }) {
         />
 
         {/* Proposal 10 (Option B): the training setup lives on the Train tab's
-            "Adjust training plan". Here it is a read-out with the link. */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Training setup</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+            "Adjust training". F-140: here it is a read-out and one hairline row, not a second
+            big button in the middle of the form, so Review and save is the one main action. */}
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Training setup</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days, equipment and recovery are set on the Train tab.`}
-        </Text>
-        <Button
-          title="Adjust training plan"
+        </Type>
+        <NavRow
+          icon="train"
+          label="Adjust training"
+          sub="Opens the Train tab"
           onPress={() => navigateCrossTab(navigation, 'PlansTab', 'PlanUpdate')}
-          accessibilityLabel="Adjust training plan"
-          variant="secondary"
         />
 
         {/* ── Protein target ── */}
-        <SectionLabel style={styles.sectionLabelSpaced}>Protein target</SectionLabel>
-        <Text style={[styles.sectionSub, live.sectionSub]}>
+        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Protein target</SectionLabel>
+        <Type role="detail" tone="muted" style={styles.sectionSub}>
           How much protein your daily targets include. Optimised works for most people.
-        </Text>
+        </Type>
 
-        {['standard', 'optimised', 'advanced'].map(key => {
-          const ap = PROTEIN_APPROACHES[key];
-          const active = proteinApproach === key;
-          const isSuggested = suggestedApproach === key;
-          return (
-            <TouchableOpacity
+        <View accessibilityRole="radiogroup" accessibilityLabel="Protein target" style={styles.options}>
+          {['standard', 'optimised', 'advanced'].map(key => (
+            <ApproachOption
               key={key}
-              style={[styles.phaseCard, live.phaseCard, active && [styles.phaseCardActive, live.phaseCardActive]]}
+              approach={PROTEIN_APPROACHES[key]}
+              detail={APPROACH_SHORT[key]}
+              active={proteinApproach === key}
+              suggested={suggestedApproach === key}
               onPress={() => setProteinApproach(key)}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={ap.label}
-            >
-              <View style={[styles.phaseIconWrap, live.phaseIconWrap]}>
-                <Ionicons
-                  name="barbell-outline"
-                  size={18}
-                  color={active ? t.colors.primary : t.colors.textSecondary}
-                />
-              </View>
-              <View style={styles.phaseBody}>
-                {/* Redesigned path (clip check, 360 wide at 2.0x): name, range and the
-                    Suggested tag are whole pieces that wrap to the next line together,
-                    never a tag pushed past the card. */}
-                <View style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xxs }, t.redesign && styles.approachHeadWrap]}>
-                  <Text style={[styles.phaseLabel, live.phaseLabel, active && [styles.phaseLabelActive, live.phaseLabelActive]]}>{ap.label}</Text>
-                  <Text style={[styles.approachRange, live.approachRange, active && [styles.approachRangeActive, live.approachRangeActive]]}>{ap.range}</Text>
-                  {isSuggested && (
-                    <View style={[styles.suggestedBadge, live.suggestedBadge]}>
-                      <Text style={[styles.suggestedBadgeText, live.suggestedBadgeText]}>Suggested</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.phaseDetail, live.phaseDetail]}>{APPROACH_SHORT[key]}</Text>
-              </View>
-              {active && <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} />}
-            </TouchableOpacity>
-          );
-        })}
-
-        {displayWeightKg ? (
-          <View style={styles.footerNote}>
-            <Ionicons name="scale-outline" size={15} color={t.colors.textMuted} />
-            {/* C6 Phase 7 (D97): displayWeightKg is the LAST logged
-                weigh-in (or the profile weight) at any age - after months
-                away, "your recent weight trend" was a false recency claim.
-                "Last logged weight" is true at any age, like "last block".
-                Copy only; the value and the calculation are untouched. */}
-            <Text style={[styles.footerNoteText, live.footerNoteText]}>
-              {/* LOC-742 Step 8 (2b trace defect, stones on one Coach screen): the redesigned
-                  path reads the person's body-weight unit from the store, the source every
-                  other Coach screen uses, before the profile copy. Text only. */}
-              Targets use your last logged weight, {formatBodyWeightShort(displayWeightKg, t.redesign ? (bodyWeightUnits || userProfile?.bodyWeightUnits || 'st') : (userProfile?.bodyWeightUnits ?? 'st'))}. Log a new weigh-in on Today.
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.footerNote}>
-          <Ionicons name="information-circle-outline" size={15} color={t.colors.textMuted} />
-          <Text style={[styles.footerNoteText, live.footerNoteText]}>
-            {/* Wave A B4: the next check-in is a date, not an abstract
-                future event. Same prefs source the check-in screen reads. */}
-            Changing your goals updates your plan targets immediately.
-            {nextCheckinLabel
-              ? ` Your coach adjusts at your next check-in on ${nextCheckinLabel}.`
-              : ' Your coach adjusts at the next check-in.'}
-          </Text>
+              theme={t}
+            />
+          ))}
         </View>
 
-        <Button
-          title={primaryLabel}
-          onPress={handleSave}
-          loading={saving}
-          disabled={!canSave || saving}
-          accessibilityLabel={primaryLabel}
-        />
+        {displayWeightKg ? (
+          // C6 Phase 7 (D97): displayWeightKg is the LAST logged weigh-in (or the profile
+          // weight) at any age, so "last logged weight" is true at any age. F-140: written in
+          // the person's own unit by the one formatter. Text only; the value and the
+          // calculation are untouched.
+          <Type role="detail" tone="muted" style={styles.footerNote}>
+            Targets use your last logged weight, {formatBodyWeight(displayWeightKg, weightUnit)}. Log a new weigh-in on Today.
+          </Type>
+        ) : null}
+
+        {/* Wave A B4: the next check-in is a date, not an abstract future event. Same prefs
+            source the check-in screen reads. F-140: the line agrees with the button: saving
+            updates the targets, then the summary shows what changed. */}
+        <Type role="detail" tone="muted" style={styles.footerNote}>
+          Saving updates your calorie and protein targets straight away, then shows what changed.
+          {nextCheckinLabel
+            ? ` Your coach adjusts at your next check-in on ${nextCheckinLabel}.`
+            : ' Your coach adjusts at the next check-in.'}
+        </Type>
+
+        <View style={styles.cta}>
+          <Button
+            title={primaryLabel}
+            onPress={handleSave}
+            loading={saving}
+            disabled={!canSave || saving}
+            disabledReason="Choose what you are focused on to continue"
+            accessibilityLabel={primaryLabel}
+          />
+        </View>
       </ScrollView>
       </KeyboardAvoidingView>
 
@@ -622,97 +597,55 @@ export default function ProGoalSetupScreen({ navigation }) {
   );
 }
 
+/**
+ * One protein approach. F-140: the name, the range and the "Suggested" tag each sit on
+ * their own line (the range was crammed beside the tag), "Suggested" is a plain text tag so
+ * it never rests on colour alone, and the chosen card uses the one shared selected grammar
+ * (SemiBold label, a tick, an ink edge).
+ */
+function ApproachOption({ approach, detail, active, suggested, onPress, theme }) {
+  const choice = selectedChoice(theme, active, { horizontal: redesignTokens.space.lg, vertical: redesignTokens.space.lg });
+  return (
+    <Press
+      label={`${approach.label}, ${approach.range}${suggested ? ', suggested' : ''}`}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      onPress={onPress}
+      style={[styles.option, choice.box]}
+    >
+      <View style={styles.optionBody}>
+        <Type role={choice.labelRole}>{approach.label}</Type>
+        <Type role="detail" tone="muted">{approach.range}</Type>
+        {suggested ? <Type role="detail">Suggested</Type> : null}
+        <Type role="detail" tone="muted" style={styles.optionDetail}>{detail}</Type>
+      </View>
+      {choice.tick ? <Icon name="check" role="row" color={theme.colors.textPrimary} /> : null}
+    </Press>
+  );
+}
+
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
-  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+  scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
-  sectionLabel: { marginBottom: spacing.xs },
-  sectionLabelSpaced: { marginTop: spacing.xxl, marginBottom: spacing.xs },
-  sectionSub: {
-    ...type.captionTight, color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
-
-  optionalTag: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  showDateField: { borderRadius: radius.md },
-  showDateInput: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.md,
-  },
-  weakPointGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  phaseCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg, marginBottom: spacing.sm,
-  },
-  phaseCardActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  phaseIconWrap: {
-    width: 40, height: 40, borderRadius: radius.md,
-    backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
-  phaseBody: { flex: 1 },
-  phaseLabel: {
-    ...type.bodyStrong,
-    color: colors.textPrimary, marginBottom: spacing.xs,
-  },
-  phaseLabelActive: { color: colors.primary },
-  phaseDetail: { ...type.bodySm, color: colors.textSecondary },
-
-  footerNote: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs,
-    marginTop: spacing.xl, marginBottom: spacing.xl,
-  },
-  footerNoteText: { ...type.captionTight, flex: 1, color: colors.textMuted },
-
-  approachRange: {
-    fontSize: fontSize.xs, color: colors.textMuted, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  approachRangeActive: { color: colors.primaryDim },
-  approachHeadWrap: { flexWrap: 'wrap', rowGap: spacing.xxs },
-  suggestedBadge: {
-    backgroundColor: withAlpha(colors.primary, alpha.tint), borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: 1,
-  },
-  suggestedBadgeText: { ...type.captionStrong, color: colors.primary },
-
+  sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
+  sectionSub: { marginBottom: S.md },
+  options: { gap: S.sm },
+  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
+  optionBody: { flex: 1, minWidth: 0, gap: S.xs },
+  optionDetail: { marginTop: S.xs },
+  footerNote: { marginTop: S.lg },
+  cta: { marginTop: S.xl },
 });
 
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/borderRadius/borderWidth, no token) and
-// fontWeight (not part of useTheme()'s shape) are correctly omitted. No
-// coaching-engine or nutrition-calc logic touched -- colours only.
+// CP-10: the one light palette follows the live theme, so the safe-area background is read from
+// the hook. Every other colour here comes from a shared component, which reads the live theme
+// itself (F-140: the local style table this used to mirror is gone).
 function buildLiveStyles(t) {
   return {
-    scroll: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    sectionSub: { ...t.type.captionTight, color: t.colors.textMuted },
-    optionalTag: { ...t.type.caption, color: t.colors.textMuted },
-    showDateInput: { fontSize: t.fontSize.md },
-    phaseCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    phaseCardActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    phaseIconWrap: { backgroundColor: t.colors.surface2 },
-    phaseLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    phaseLabelActive: { color: t.colors.primary },
-    phaseDetail: { ...t.type.bodySm, color: t.colors.textSecondary },
-    footerNoteText: { ...t.type.captionTight, color: t.colors.textMuted },
-    approachRange: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    approachRangeActive: { color: t.colors.primaryDim },
-    suggestedBadge: { backgroundColor: withAlpha(t.colors.primary, alpha.tint) },
-    suggestedBadgeText: { ...t.type.captionStrong, color: t.colors.primary },
   };
 }

@@ -198,7 +198,13 @@ function findPressable(tree, label) {
 // Fake timers so the submit Button's 900ms success-hold timer (and any
 // debounce) can never outlive a test as a real timer. flush()'s
 // Promise.resolve() microtasks are unaffected (only timers are faked).
-beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }); });
+// RE-POINTED (LOC-866, F-080): "Not now" on the scan offer is remembered for the
+// check-in week in AsyncStorage, so each test starts from an empty store (the
+// previous test's "Not now" would otherwise hide the offer in the next one).
+beforeEach(async () => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+  await AsyncStorage.clear();
+});
 
 afterEach(async () => {
   if (_mountedTree) {
@@ -216,7 +222,7 @@ afterEach(async () => {
 });
 
 describe('WeeklyCheckInScreen optional scan prompt', () => {
-  test('renders when no scan exists yet, and "Not now" dismisses it without persisting anything', async () => {
+  test('renders when no scan exists yet, and "Not now" dismisses it (remembered for the week, nothing saved to the check-in)', async () => {
     const tree = await render({ scan: null });
     const text = flattenText(tree.toJSON());
     expect(text).toContain(VALUE_LINE_PROMPT_TITLE);
@@ -226,7 +232,8 @@ describe('WeeklyCheckInScreen optional scan prompt', () => {
     expect(dismiss).toBeTruthy();
     await act(async () => { dismiss.props.onPress(); });
     expect(flattenText(tree.toJSON())).not.toContain(VALUE_LINE_PROMPT_TITLE);
-    // Nothing scan-related was written anywhere; dismiss is pure component state.
+    // RE-POINTED (LOC-866, F-080): the choice is remembered for this week (a device-local
+    // key, not the check-in), and nothing is saved to the check-in itself.
     expect(database.saveWeeklyCheckin).not.toHaveBeenCalled();
   });
 

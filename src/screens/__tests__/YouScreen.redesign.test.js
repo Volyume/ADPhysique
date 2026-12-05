@@ -20,6 +20,15 @@
  *   4. Suggestion S7: "Injuries and limitations" only when one is recorded.
  *   5. The status block: "View coaching review" opens CoachReview and states no
  *      verdict about the person's training.
+ *
+ * RE-PINNED (LOC-866, LOC-855 piece 9, owner brief section 7): the owner asked for the approved Coach
+ * (Approved-Coach.png) back, so (1) the Progress shortcut is REMOVED (Progress is its own tab; the old
+ * "one Progress row" pins now pin its absence, and the withholds those pins guarded now live on the
+ * status block's verdict: neutral under calm, an open flag, a positive screening score, a failed read);
+ * (2) the check-in row is a panel row whose line is its real status ("Check-in is open", "Due in N days");
+ * (5) the status block reads the approved "Current training status" verdict from the saved decision, and
+ * states none whenever the state is not known to be clear. "Your profile" / "Community" targets unchanged.
+ *
  * Safety, floors, gates and the withheld figures are not changed by this
  * screen; the weekly-check-in copy it reads (buildPendingCoachCopy) is the
  * same function the old path uses.
@@ -418,50 +427,29 @@ async function arrange({
 
 
 const flat = (tree) => flattenText(tree);
-const rowByLabel = (tree, label) => byLabel(tree, label)[0];
 
-// ─── 1. No Progress statistics on Coach ───────────────────────────────────
-describe('Coach home, redesigned: one Progress row, no Progress figures (item 26)', () => {
-  test('the Progress sections and their rows are gone; one Progress row stays', async () => {
+// ─── 1. No Progress statistics or shortcut on Coach ───────────────────────
+describe('Coach home: no Progress figures and no Progress shortcut (owner brief section 7, item 26)', () => {
+  test('the Progress sections and the Progress row are all gone', async () => {
     await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], daysPerWeek: 4 } });
     const { tree } = await mountCoach();
     const text = flat(tree);
-    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery']) {
+    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery', 'Training, body, photos']) {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
-    expect(byLabel(tree, /^Progress\./)).toHaveLength(1);
+    expect(byLabel(tree, /^Progress/)).toHaveLength(0);
   });
 
-  test('clear state: the row names training, body, photos and recovery and opens the Progress tab', async () => {
-    await arrange({});
-    const { tree, nav } = await mountCoach();
-    expect(rowByLabel(tree, 'Progress. Training, body, photos and recovery')).toBeTruthy();
-    press(tree, /^Progress\./);
-    // The row opens the Progress tab at its root screen (the tab and screen are the constants
-    // the shell step sets; the helper pops the tab to its root first, so no stale screen).
-    expect(nav.navigate).toHaveBeenCalledWith(PROGRESS_TARGET.tab, { screen: PROGRESS_TARGET.screen, initial: false });
-  });
-
-  // S15: the words "body" and "photos" are not said where the Progress tab withholds them.
-  const QUIET = [
+  test.each([
     ['calm mode', { wellbeing: 'calm' }],
     ['an open ED flag', { edFlag: { id: 'f1', userId: 'u1' } }],
     ['a positive screening score', { profile: { scoffScore: 3 } }],
-  ];
-  test.each(QUIET)('%s: the quiet line only, no body figure or photos word', async (_name, opts) => {
+  ])('%s: no body figure and no photos word anywhere on Coach', async (_name, opts) => {
     await arrange(opts);
     const { tree } = await mountCoach();
-    expect(rowByLabel(tree, 'Progress. Training and recovery')).toBeTruthy();
     const text = flat(tree);
-    expect(text).not.toMatch(/Training, body, photos/);
     expect(text).not.toMatch(/\bkg\b|\bst\b|\blb\b/);
-  });
-
-  test('a failed read fails closed: the quiet line', async () => {
-    await arrange({});
-    patch(database, 'getOpenEdPatternFlag', async () => { throw new Error('db down'); });
-    const { tree } = await mountCoach();
-    expect(rowByLabel(tree, 'Progress. Training and recovery')).toBeTruthy();
+    expect(text).not.toMatch(/photos/i);
   });
 });
 
@@ -473,17 +461,17 @@ describe('Coach home, redesigned: one plain check-in row (items 28 and 46)', () 
     const text = flat(tree);
     expect(text).toContain('Check-in is open');
     expect(text).not.toMatch(/Start check-in/);
-    expect(byLabel(tree, /^Weekly check-in\./)).toHaveLength(1);
-    press(tree, /^Weekly check-in\./);
+    expect(byLabel(tree, /^Weekly check-in/)).toHaveLength(1);
+    press(tree, /^Weekly check-in/);
     expect(nav.navigate).toHaveBeenCalledWith('WeeklyCheckIn');
   });
 
   test('once this week\'s decision exists the row opens it, still one row', async () => {
     await arrange({ history: [output(THIS_WEEK)], checkins: [checkin(THIS_WEEK)] });
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, /^This week's decision/)).toHaveLength(1);
+    expect(byLabel(tree, /^Open this week's coaching decision/)).toHaveLength(1);
     expect(flat(tree)).not.toMatch(/Check-in is open/);
-    press(tree, /^This week's decision/);
+    press(tree, /^Open this week's coaching decision/);
     expect(nav.navigate).toHaveBeenCalledWith('CoachOutput', { weekStart: THIS_WEEK });
   });
 
@@ -497,7 +485,7 @@ describe('Coach home, redesigned: one plain check-in row (items 28 and 46)', () 
     const text = flat(tree);
     expect(text).not.toContain('Check-in is open');
     // The check-in row's own words only ("Your week" carries a fixed sentence about weigh-ins).
-    const row = byLabel(tree, /^Weekly check-in\./);
+    const row = byLabel(tree, /^Weekly check-in/);
     expect(row).toHaveLength(1);
     expect(row[0].props.accessibilityLabel).not.toMatch(/weigh-in/i);
   });
@@ -568,17 +556,31 @@ describe('Coach home, redesigned: Injuries and limitations only when recorded (S
 
 // ─── 5. The status block ──────────────────────────────────────────────────
 describe('Coach home, redesigned: status block and review button', () => {
-  test('"View coaching review" opens the review; the block says nothing about how training is going', async () => {
+  test('F-069: the approved status: one overline, the verdict, the review it comes from, then "View coaching review"', async () => {
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)] });
     const { tree, nav } = await mountCoach();
     const text = flat(tree);
     expect(text).toContain('View coaching review');
+    expect(text).toContain('Current training status');
+    expect(text).toContain('Training on track');
     expect(text).toContain('Latest weekly review');
-    expect(text).not.toMatch(/on track|off track/i);
+    // One heading: never the overline "Coaching review" followed by the title "Latest weekly review".
+    expect(text).not.toContain('Coaching review ');
     const btn = tree.root.findAll((n) => n.props?.title === 'View coaching review' && typeof n.props.onPress === 'function')[0];
     TestRenderer.act(() => { btn.props.onPress(); });
     // LOC-858: the button opens the week the block advertises, not the current week.
     expect(nav.navigate).toHaveBeenCalledWith('CoachReview', { weekStart: LAST_WEEK });
+  });
+  test.each([
+    ['calm mode', { wellbeing: 'calm' }],
+    ['an open ED flag', { edFlag: { id: 'f1', userId: 'u1' } }],
+    ['a positive screening score', { profile: { scoffScore: 3 } }],
+  ])('F-069 safety: %s draws no verdict about training, only which review is the latest', async (_n, opts) => {
+    await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], ...opts });
+    const { tree } = await mountCoach();
+    const text = flat(tree);
+    expect(text).toContain('Latest weekly review');
+    expect(text).not.toMatch(/on track|Current training status|lighter|recovery week/i);
   });
   test('a person who has not set up coaching sees the setup card and no status block', async () => {
     await arrange({ profile: { coachingDeferred: true } });

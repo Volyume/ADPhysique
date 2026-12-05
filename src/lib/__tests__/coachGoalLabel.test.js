@@ -77,7 +77,10 @@ describe('the decision screen draws the mapped label at display only', () => {
   const SCREEN = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'CoachOutputScreen.js'), 'utf8');
   test('it maps through displayWeekLabel, on the redesigned path, from the person\'s own phase', () => {
     expect(SCREEN).toMatch(/import \{ displayWeekLabel \} from '\.\.\/lib\/coachGoalLabel'/);
-    expect(SCREEN).toMatch(/t\.redesign \? displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase\) : weekLabel/);
+    // RE-POINTED (LOC-866, F-135): the redesign flag is permanent, so the `t.redesign ? ... : weekLabel` branch is
+    // gone; the week line (DecisionEyebrow) always draws the mapped label.
+    expect(SCREEN).toMatch(/weekLine=\{`\$\{displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase\)\} · \$\{decisionWeekRange\(weekStart\)\}`\}/);
+    expect(SCREEN).not.toMatch(/t\.redesign \?/);
   });
   test('it never writes the mapped label back into the output', () => {
     expect(SCREEN).not.toMatch(/weekLabel\s*=\s*displayWeekLabel/);

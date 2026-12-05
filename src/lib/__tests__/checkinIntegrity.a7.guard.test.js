@@ -30,7 +30,8 @@ describe('NU-1: coach narration speaks the engine adherence vocabulary', () => {
     expect(COACH).not.toMatch(/setCheckin\(checkin\)/);
   });
   test('setCheckin happens after the vocabulary mapping, not before it', () => {
-    const mapIdx = COACH.indexOf('const engineCheckin = checkin');
+    // RE-PINNED (LOC-866): the mapping is one helper (mapCalsFor) both engine passes use; engineCheckin is its result.
+    const mapIdx = COACH.indexOf('const mapCalsFor = (intakeSummary) => (checkin');
     const setIdx = COACH.indexOf('setCheckin(engineCheckin)');
     expect(mapIdx).toBeGreaterThan(-1);
     expect(setIdx).toBeGreaterThan(mapIdx);

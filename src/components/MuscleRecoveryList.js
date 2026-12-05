@@ -92,13 +92,16 @@
  */
 
 import { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View, StyleSheet } from 'react-native';
 import {
-  spacing, radius, iconSize, withAlpha, alpha,
+  spacing, radius, withAlpha, alpha, redesignTokens,
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
+import { TextAction } from './Button';
+import LabelValueRow from './LabelValueRow';
 import { MUSCLE_DISPLAY_NAMES, allocateExerciseVolume, calculateWeeklyVolume } from '../lib/algorithms';
 import { trainingRecency } from '../lib/trainingRecency';
 import { safeFormatDate } from '../lib/safeFormat';
@@ -406,13 +409,9 @@ function DetailSection({ title, live, divided = true, children }) {
 }
 
 /** One fact: a short label and its value, the app's label and value row. */
-function DetailRow({ label, value, live }) {
-  return (
-    <View style={styles.detailLine} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={[styles.detailLabel, live.detailLabel]}>{label}</Text>
-      <Text style={[styles.detailValue, live.detailValue]}>{value}</Text>
-    </View>
-  );
+// F-432: LabelValueRow, so a value never overlaps its label at 200% text (it drops under the label).
+function DetailRow({ label, value }) {
+  return <LabelValueRow label={label} value={value} />;
 }
 
 /**
@@ -453,15 +452,15 @@ export function MuscleDetail({
   const basis = entry ? muscleRecoveryBasisText(entry.basis, learnedSpeed) : null;
   return (
     <View style={[styles.detail, live.detail]}>
-      {gloss ? <Text style={live.gloss}>{capitalise(gloss)}</Text> : null}
+      {gloss ? <Type role="sub" tone="muted">{capitalise(gloss)}</Type> : null}
 
       <DetailSection title="Recovery" live={live} divided={!!gloss}>
-        {facts.recovery.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} live={live} />)}
+        {facts.recovery.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} />)}
       </DetailSection>
 
       {withWeek ? (
         <DetailSection title="This week so far" live={live}>
-          {facts.week.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} live={live} />)}
+          {facts.week.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} />)}
         </DetailSection>
       ) : null}
 
@@ -472,18 +471,17 @@ export function MuscleDetail({
               key={`${cs?.workoutId ?? 'session'}-${i}`}
               label={safeFormatDate(cs?.endMs, 'EEE d MMM', '') || 'Session'}
               value={sessionSetsText(cs, splits?.[cs?.workoutId])}
-              live={live}
             />
           ))}
-          {between ? <DetailRow label="Time between them" value={between} live={live} /> : null}
+          {between ? <DetailRow label="Time between them" value={between} /> : null}
         </DetailSection>
       ) : null}
 
       <DetailSection title="How this is worked out" live={live}>
-        {basis ? <DetailRow label="Based on" value={basis} live={live} /> : null}
-        <Text style={live.note}>{HALF_CREDIT_NOTE}</Text>
-        <Text style={live.note}>{RECOVERY_ANSWER_NOTE}</Text>
-        <Text style={live.note}>Estimated, not measured.</Text>
+        {basis ? <DetailRow label="Based on" value={basis} /> : null}
+        <Type role="detail" tone="muted">{HALF_CREDIT_NOTE}</Type>
+        <Type role="detail" tone="muted">{RECOVERY_ANSWER_NOTE}</Type>
+        <Type role="detail" tone="muted">Estimated, not measured.</Type>
       </DetailSection>
     </View>
   );
@@ -518,22 +516,23 @@ function MuscleRecoveryRow({
       collapsable={false}
       ref={(node) => { if (registerRow) registerRow(entry.muscle, node); }}
     >
-      <TouchableOpacity
+      <Press
         style={styles.rowBody}
         onPress={onToggle}
-        activeOpacity={0.7}
-        accessibilityRole="button"
         accessibilityState={{ expanded }}
         // The intent line sits inside this control, so it is spoken with the row's label.
-        accessibilityLabel={intent
+        label={intent
           ? `${muscleRecoveryRowA11yLabel(entry, nowMs, lastTrainedAt)}. ${intent}`
           : muscleRecoveryRowA11yLabel(entry, nowMs, lastTrainedAt)}
         accessibilityHint={expanded ? 'Hides the sessions behind this estimate' : 'Shows the sessions behind this estimate'}
       >
+        {/* F-432: the name and its percent are a LabelValueRow, so at 200% the percent drops under
+            the name instead of overlapping it. */}
         <View style={styles.rowTop}>
-          <Text style={[styles.name, live.name]}>{name}</Text>
-          <Text style={[styles.percent, live.percent]}>{estimatedPercentText}</Text>
-          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
+          <View style={styles.rowTopText}>
+            <LabelValueRow label={name} value={estimatedPercentText} />
+          </View>
+          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </View>
         <View style={[styles.track, live.track]}>
           <View
@@ -547,11 +546,11 @@ function MuscleRecoveryRow({
             ]}
           />
         </View>
-        <Text style={live.meta}>
+        <Type role="detail" tone="muted">
           {muscleRecoveryRowMeta(entry, nowMs, lastTrainedAt)}
-        </Text>
-        {intent ? <Text style={live.meta}>{intent}</Text> : null}
-      </TouchableOpacity>
+        </Type>
+        {intent ? <Type role="detail" tone="muted">{intent}</Type> : null}
+      </Press>
       {expanded ? (
         <MuscleDetail
           muscle={entry.muscle}
@@ -568,7 +567,10 @@ function MuscleRecoveryRow({
   );
 }
 
-function GroupHeader({ label, count, live }) {
+// F-432: a sentence-case title (no uppercase overline). The answer line above the list already
+// states how many muscles are in each state, so the count is not printed a second time here; the
+// spoken header still says it.
+function GroupHeader({ label, count }) {
   return (
     <View
       style={styles.groupHeader}
@@ -576,7 +578,7 @@ function GroupHeader({ label, count, live }) {
       accessibilityRole="header"
       accessibilityLabel={`${label}, ${count} muscle${count === 1 ? '' : 's'}`}
     >
-      <Text style={live.groupLabel}>{`${label} · ${count}`}</Text>
+      <Type role="label">{label}</Type>
     </View>
   );
 }
@@ -620,7 +622,7 @@ export default function MuscleRecoveryList({
         if (group.status !== 'recovered') {
           return (
             <View key={group.status} style={styles.group}>
-              <GroupHeader label={group.label} count={group.rows.length} live={live} />
+              <GroupHeader label={group.label} count={group.rows.length} />
               {group.rows.map(renderRow)}
             </View>
           );
@@ -629,79 +631,61 @@ export default function MuscleRecoveryList({
         const open = showRecovered || selectedHere;
         return (
           <View key={group.status} style={styles.group}>
-            <GroupHeader label={group.label} count={group.rows.length} live={live} />
+            <GroupHeader label={group.label} count={group.rows.length} />
             {open ? group.rows.map(renderRow) : (
-              <Text style={live.recoveredNames}>
+              <Type role="sub" tone="muted">
                 {group.rows.map((r) => MUSCLE_DISPLAY_NAMES[r.muscle] || r.muscle).join(', ')}
-              </Text>
+              </Type>
             )}
-            <TouchableOpacity
-              style={styles.detailsLink}
+            {/* F-432: the one shared tertiary text action, not a one-off underlined link. */}
+            <TextAction
+              label={open ? 'Hide details' : 'Show details'}
               onPress={() => {
                 if (open && selectedHere) onSelect?.(null);
                 setShowRecovered(!open);
               }}
-              accessibilityRole="button"
               accessibilityState={{ expanded: open }}
               accessibilityLabel={open ? 'Hide details for the recovered muscles' : 'Show details for the recovered muscles'}
-            >
-              <Text style={live.detailsLinkText}>{open ? 'Hide details' : 'Show details'}</Text>
-            </TouchableOpacity>
+              style={styles.detailsLink}
+            />
           </View>
         );
       })}
       {namesLine ? (
         <View collapsable={false} ref={(node) => { if (registerNames) registerNames(node); }}>
-          <Text style={live.namesLine}>{namesLine}</Text>
+          <Type role="sub" tone="muted">{namesLine}</Type>
         </View>
       ) : null}
     </View>
   );
 }
 
-// The frozen block holds layout, spacing and radius only; every colour and
-// type role is read live (buildLiveStyles below), the frozen-plus-live
-// pattern the tree carries (the reverted redesign's "migrated-primitive"
-// shape is history, docs/rules/styling.md).
+// The frozen block holds layout and spacing only; every colour and type role comes from Type,
+// LabelValueRow and the live theme (buildLiveStyles below).
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  list: { gap: spacing.lg },
-  group: { gap: spacing.xs },
-  groupHeader: { paddingBottom: spacing.xxs },
-  row: { paddingVertical: spacing.sm },
-  rowBody: { gap: spacing.xs },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  name: { flex: 1 },
-  percent: { textAlign: 'right', flexShrink: 0 },
+  list: { gap: S.lg },
+  group: { gap: S.xs },
+  groupHeader: { paddingBottom: S.xs },
+  row: { paddingVertical: S.sm },
+  rowBody: { gap: S.xs },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  rowTopText: { flex: 1, minWidth: 0 },
   track: { height: spacing.xs2, borderRadius: radius.xs, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.xs },
   detail: {
-    marginTop: spacing.xs, padding: spacing.md, borderRadius: radius.sm,
+    marginTop: S.xs, padding: S.md, borderRadius: radius.sm,
   },
-  section: { gap: spacing.xs, paddingVertical: spacing.md },
+  section: { gap: S.xs, paddingVertical: S.md },
   sectionDivided: { borderTopWidth: StyleSheet.hairlineWidth },
-  detailLine: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md,
-  },
-  detailLabel: { flexShrink: 1 },
-  detailValue: { flexShrink: 1, textAlign: 'right' },
   detailsLink: { minHeight: TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
 });
 
 function buildLiveStyles(t) {
   return {
-    groupLabel: { ...t.type.overline, color: t.colors.textSecondary },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    percent: { ...t.type.num('label'), color: t.colors.textPrimary },
     track: { backgroundColor: t.colors.surface2 },
-    meta: { ...t.type.captionTight, color: t.colors.textMuted },
     detail: { backgroundColor: t.colors.surface2 },
     divider: { borderTopColor: t.colors.borderSubtle },
-    gloss: { ...t.type.bodySm, color: t.colors.textSecondary },
-    note: { ...t.type.captionTight, color: t.colors.textMuted },
-    detailLabel: { ...t.type.captionTight, color: t.colors.textSecondary },
-    detailValue: { ...t.type.captionStrong, color: t.colors.textPrimary },
-    recoveredNames: { ...t.type.bodySm, color: t.colors.textSecondary },
-    detailsLinkText: { ...t.type.label, color: t.colors.textSecondary, textDecorationLine: 'underline' },
-    namesLine: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

@@ -84,14 +84,18 @@ describe('F-17 (h): the plan preview names the circuit before anyone commits', (
     expect(PLAN_DETAIL).toContain('setCircuitGroups(circuits);');
   });
 
+  // RE-POINTED (LOC-918 rebuild, piece 7b): the two day-row renderers (reordering and ordinary) now share one
+  // WorkoutRowBody inside the single workouts panel, so the circuit line is drawn in one place that both use.
   test('both day-row renderers (reordering and ordinary) carry the circuit line', () => {
     const lines = PLAN_DETAIL.match(/\{formatCircuitPreviewLine\(group\)\}/g) || [];
-    expect(lines.length).toBe(2);
+    expect(lines.length).toBe(1);
+    expect((PLAN_DETAIL.match(/<WorkoutRowBody /g) || []).length).toBe(3);
   });
 
+  // RE-POINTED (LOC-918 rebuild, piece 7b): the count wording lives once, in the shared WorkoutRowBody.
   test('a day with no circuit is unchanged: it still reads "N exercises"', () => {
-    const counts = PLAN_DETAIL.match(/exercise\{exerciseCounts\[routine\.id\] !== 1 \? 's' : ''\}/g) || [];
-    expect(counts.length).toBe(2);
+    const counts = PLAN_DETAIL.match(/exercise\$\{n !== 1 \? 's' : ''\}/g) || [];
+    expect(counts.length).toBe(1);
   });
 });
 

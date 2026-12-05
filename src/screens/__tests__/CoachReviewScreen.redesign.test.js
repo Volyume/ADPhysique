@@ -14,6 +14,12 @@
  *       divider, and the most-trained name is not cut to one line.
  * Set counts, the volume bands and every figure are the existing ones and are
  * pinned by the other CoachReviewScreen suites, which run unchanged.
+ *
+ * RE-PINNED (LOC-866, LOC-855 piece 9, F-136): the redesign flag is permanently on, so the "flag off" pins
+ * (old title, fixed-width badge) are removed with the dead branch they pinned. The volume row no longer prints
+ * its verdict under each muscle: the verdict is said once above a run of muscles that share it (eleven times
+ * "Holds your size" was the register's finding), and the row's spoken label still carries it. The encouragement
+ * line is said once under the heading in every case. A win line names the muscles that share a verdict.
  */
 const fs = require('fs');
 const path = require('path');
@@ -127,13 +133,6 @@ describe('CoachReviewScreen, redesigned', () => {
     expect(texts(tree)).not.toContain('Weekly volume review');
   });
 
-  test('item 30: with the redesign off the old title is unchanged', async () => {
-    mockRedesign = false;
-    const tree = await mount();
-    expect(texts(tree)).toContain('Weekly volume review');
-    expect(texts(tree)).not.toContain('Coaching review');
-  });
-
   test('item 64: the stats row wraps whole cells, each sized by its own content, with no divider', async () => {
     const tree = await mount();
     const flatStyle = (s) => require('react-native').StyleSheet.flatten(s) || {};
@@ -158,36 +157,40 @@ describe('CoachReviewScreen, redesigned', () => {
     expect(top[0].props.numberOfLines).toBeUndefined();
   });
 
-  test('clip check (360 wide, 2.0x): a volume row puts the verdict on its own line, in whole words, with no fixed-width badge', async () => {
+  test('F-136 clip check (360 wide, 2.0x): the verdict is said once above its muscles, in whole words, with no fixed-width badge', async () => {
     const tree = await mount();
     const flatStyle = (st) => require('react-native').StyleSheet.flatten(st) || {};
     const row = tree.root.findAll((n) => typeof n.type === 'string' && /^Chest, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
     expect(row.length).toBeGreaterThan(0);
     const label = row[0].props.accessibilityLabel;
-    // The verdict is its own Text under the name and the count, and no element in the row has a minimum width.
     const verdict = label.split(', ').slice(2).join(', ');
-    const texts = row[0].findAllByType(Text).map((n) => String(n.props.children).replace(/,/g, ''));
-    expect(texts).toContain(verdict.replace(/,/g, ''));
+    // The row itself holds the name and the count only; the verdict is the band line above it, drawn once.
+    const rowTexts = row[0].findAllByType(Text).map((n) => String(n.props.children));
+    expect(rowTexts).not.toContain(verdict);
+    expect(texts(tree).filter((x) => x === verdict)).toHaveLength(1);
     const widths = row[0].findAll((n) => typeof n.type === 'string').map((n) => flatStyle(n.props.style).minWidth);
     expect(widths.filter((w) => w != null && w >= 80)).toEqual([]);
   });
 
-  test('clip check: with the redesign off a volume row keeps its badge', async () => {
-    mockRedesign = false;
-    const tree = await mount();
-    const row = tree.root.findAll((n) => typeof n.type === 'string' && /^Chest, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
-    expect(row).toHaveLength(0);
-    // The old row still draws its badge: a fixed-width box (minWidth 80) holding the verdict.
-    const flatStyle = (st) => require('react-native').StyleSheet.flatten(st) || {};
-    const badges = tree.root.findAll((n) => typeof n.type === 'string' && flatStyle(n.props.style).minWidth === 80);
-    expect(badges.length).toBeGreaterThan(0);
-    expect(badges[0].findAllByType(Text).length).toBeGreaterThan(0);
+ test('item 31: the encouragement line is one constant, drawn once under the heading', () => {
+    expect(SOURCE).toMatch(/const PROGRESSION_WIN_NOTE = 'Consistent small improvements are the foundation of long-term progress\.';/);
+    expect(SOURCE.match(/PROGRESSION_WIN_NOTE/g)).toHaveLength(2); // the constant and its one use
+    expect(SOURCE).toMatch(/progressionWins\.length > 0 \? <Type role="sub" tone="muted">\{PROGRESSION_WIN_NOTE\}<\/Type> : null/);
   });
 
-  test('item 31: the encouragement line is one constant, drawn once under the heading on the redesigned path', () => {
-    expect(SOURCE).toMatch(/const PROGRESSION_WIN_NOTE = 'Consistent small improvements are the foundation of long-term progress\.';/);
-    // Used twice: once under the heading (redesigned), and per row only when the flag is off.
-    expect(SOURCE).toMatch(/subtext=\{t\.redesign \? null : PROGRESSION_WIN_NOTE\}/);
-    expect(SOURCE).toMatch(/t\.redesign && progressionWins\.length > 0 \? \(\s*<Text[^>]*>\{PROGRESSION_WIN_NOTE\}<\/Text>/);
+  test('F-136: the week is written as the weekly check-in writes it, and the verdict is said once above equal rows', async () => {
+    const { formatWeekRange, getCurrentWeekStart } = require('../../lib/checkinDerive');
+    const tree = await mount();
+    const t = texts(tree);
+    expect(t).toContain(formatWeekRange(getCurrentWeekStart()));
+    expect(t.some((x) => /\b\d{4}$/.test(x) && /–/.test(x))).toBe(false); // no year tacked on, as the check-in has none
+    // A verdict that several muscles share is one line above them, never once under each.
+    const verdicts = t.filter((x) => /^(Holds your size|Usual range for growth|Holds size, some growth)$/.test(x));
+    expect(new Set(verdicts).size).toBe(verdicts.length);
+  });
+
+  test('F-136: no comma splice in the empty "what stood out" line', async () => {
+    const tree = await mount();
+    for (const line of texts(tree)) expect(line).not.toMatch(/Nothing to flag[^.]*, your training/);
   });
 });

@@ -41,6 +41,8 @@ export function NavRow({
   // the chevron, `first` drops the top hairline of the first row in a list or panel, `inPanel` reads the panel's
   // hairline, `expanded` marks a row that opens a list in place. An absent `icon` draws no glyph, as the approved Manage programme rows do.
   leading, action, onAction, chevron = true, first = false, inPanel = false, expanded,
+  // LOC-866: a spoken name that says more than "label. sub" (a decision row names the week it opens).
+  accessibilityLabel,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -79,7 +81,7 @@ export function NavRow({
           <PressableCard
             style={styles.designBody}
             onPress={handlePress}
-            accessibilityLabel={sub ? `${label}. ${sub}` : label}
+            accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
             accessibilityState={expanded == null ? undefined : { expanded }}
           >
             {body}
@@ -94,7 +96,7 @@ export function NavRow({
       <PressableCard
         style={rowStyle}
         onPress={handlePress}
-        accessibilityLabel={sub ? `${label}. ${sub}` : label}
+        accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
         accessibilityState={expanded == null ? undefined : { expanded }}
       >
         {body}

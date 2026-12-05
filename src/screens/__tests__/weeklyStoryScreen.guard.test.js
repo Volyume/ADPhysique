@@ -90,11 +90,12 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     // next section, not a new section or a navigateCrossTab call.
     const site = YOU_SCREEN.indexOf("label=\"Your week\"");
     expect(site).toBeGreaterThan(-1);
-    const label = YOU_SCREEN.indexOf('<SectionLabel>This week</SectionLabel>');
+    // RE-POINTED (LOC-866): the panel row (check-in / decision) is the first thing under the status
+    // block, and Your week is the first row under it, before the coaching setup group.
+    const label = YOU_SCREEN.indexOf('<Card padding="md" style={styles.panel}>');
     expect(label).toBeGreaterThan(-1);
     expect(label).toBeLessThan(site);
-    expect(site).toBeLessThan(YOU_SCREEN.indexOf('<CoachProgress'));
-    // The decision card sits between the label and the row.
+    expect(site).toBeLessThan(YOU_SCREEN.indexOf('<SectionLabel variant="title" heading>Your coaching setup'));
     expect(YOU_SCREEN.slice(label, site)).toContain('onPress={openThisWeek}');
   });
 

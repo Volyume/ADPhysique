@@ -47,11 +47,13 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from './AnimatedEntrance';
 import InfoTooltip from './InfoTooltip';
 import SectionLabel from './SectionLabel';
+import Card from './Card';
+import Type from './Type';
 import Button from './Button';
 import BodyDiagramHeatmap from './BodyDiagramHeatmap';
 import MuscleRecoveryList, { buildMuscleSessionSplits } from './MuscleRecoveryList';
@@ -876,7 +878,7 @@ export default function ReadinessCards({
         <SectionLabel>{sections === 'recovery' ? 'Your ratings' : 'Recovery'}</SectionLabel>
         <InfoTooltip text={RATINGS_NOTE} />
       </View>
-      <View style={[styles.recoveryCard, live.recoveryCard]}>
+      <Card style={styles.recoveryCard}>
         {ratingsFailed ? (
           <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
         ) : (
@@ -925,7 +927,7 @@ export default function ReadinessCards({
             </View>
           </>
         ) : null}
-      </View>
+      </Card>
       {/* D214 Q3 = A: the fatigue-trend bars moved here from Consistency,
           under the ratings they chart. */}
       {sections === 'recovery' ? <FatigueTrendCard sessions={fatigueSessions} /> : null}
@@ -976,7 +978,7 @@ export default function ReadinessCards({
               <Text style={live.mfTitle} accessibilityRole="header">Recovery by muscle</Text>
               {/* The sub-line carries "Estimated" for every percent in the
                   block below it (spec section 6's percent law). */}
-              <Text style={live.mfSub}>Estimated from your sessions · last 14 days</Text>
+              <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your sessions · last 14 days</Type>
             </View>
             {muscleRecoveryFailed ? (
               <Text style={live.stateText}>Couldn't load the estimate just now.</Text>
@@ -986,16 +988,17 @@ export default function ReadinessCards({
                   {answerLine ? <Text style={live.answerLine}>{answerLine}</Text> : null}
                   {emptyLine ? <Text style={live.nextText}>{emptyLine}</Text> : null}
                   {stillToDoRows.length > 0 ? (
-                    <View style={styles.stillToDo}>
-                      <Text style={live.stillLabel}>Still to do this plan week</Text>
+                    // F-432: a titled panel, not a bare unstyled list under an uppercase label.
+                    <Card style={styles.stillToDo}>
+                      <Type role="label">Still to do this plan week</Type>
                       {stillToDoRows.map((row) => (
                         // D219: the plan's list, a session's name per row (no
                         // readiness line any more); the spoken text is the row.
                         <View key={row.routineId} accessible accessibilityLabel={row.text}>
-                          <Text style={live.stillRow}>{row.text}</Text>
+                          <Type role="sub" tone="muted">{row.text}</Type>
                         </View>
                       ))}
-                    </View>
+                    </Card>
                   ) : null}
                 </View>
                 <BodyDiagramHeatmap
@@ -1038,9 +1041,9 @@ export default function ReadinessCards({
         {sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : ratingsBlock)}
 
         {recoveryTrendInsight && !slots && (
-          <View style={[styles.trendInsightCard, live.trendInsightCard]}>
+          <Card style={styles.trendInsightCard}>
             <Text style={live.trendInsightText}>{recoveryTrendInsight.text}</Text>
-          </View>
+          </Card>
         )}
       </View>
       )}
@@ -1053,18 +1056,14 @@ const styles = StyleSheet.create({
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   milestoneLine: { ...type.bodySm, color: colors.textSecondary },
 
-  recoveryCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle, gap: spacing.md,
-  },
+  // F-432: the borderless grey panel (Card); only the gap between its rows is local.
+  recoveryCard: { gap: spacing.md },
   ratingList: { gap: spacing.sm },
   recoveryDivider: {
     height: 1, backgroundColor: colors.border, marginVertical: spacing.xs,
   },
 
-  trendInsightCard: {
-    borderRadius: radius.lg, borderWidth: 1, padding: spacing.md,
-  },
+  trendInsightCard: {},
 
   // The Recovery by muscle block: a flat column on the screen, no card of
   // its own. The figure is its own card (BodyDiagramHeatmap's container), so
@@ -1073,6 +1072,7 @@ const styles = StyleSheet.create({
   byMuscle: { gap: spacing.md },
   answerBlock: { gap: spacing.sm },
   stillToDo: { gap: spacing.xs, marginTop: spacing.xs },
+  mfSub: { marginTop: spacing.xxs },
   captionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   captionText: { flex: 1 },
 });
@@ -1085,7 +1085,6 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     milestoneLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    recoveryCard: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
     recoveryDivider: { backgroundColor: t.colors.border },
     // The card's primary facts at body size (they wrap under longer words);
     // the check-in title below them is a label, never larger (review S2).
@@ -1094,14 +1093,10 @@ function buildLiveStyles(t) {
     stateText: { ...t.type.bodySm, color: t.colors.textSecondary },
     checkinTitle: { ...t.type.label, color: t.colors.textSecondary },
     checkinValues: { ...t.type.bodySm, color: t.colors.textSecondary, marginTop: spacing.xxs },
-    trendInsightCard: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
     trendInsightText: { ...t.type.bodySm, color: t.colors.textSecondary },
     mfTitle: { ...t.type.title, color: t.colors.textPrimary },
-    mfSub: { ...t.type.captionTight, color: t.colors.textMuted, marginTop: spacing.xxs },
     answerLine: { ...t.type.h3, color: t.colors.textPrimary },
     nextText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    stillLabel: { ...t.type.overline, color: t.colors.textSecondary },
-    stillRow: { ...t.type.bodySm, color: t.colors.textSecondary },
     rbmCaption: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 }

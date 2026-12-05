@@ -1,22 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Switch, StyleSheet, Platform } from 'react-native';
+import { View, Switch, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { canScheduleExactAlarms, requestExactAlarmAccess } from '../lib/notifications/restForeground';
 import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import SettingsChoice from '../components/SettingsChoice';
+import ScalePicker from '../components/ScalePicker';
 import NumericStepper from '../components/Stepper';
-import Chip from '../components/Chip';
-import { colors, withAlpha, alpha, spacing, radius } from '../styles/theme';
+import { withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
+import { formatRestSeconds } from '../lib/restDuration';
 
-function formatRestSeconds(seconds) {
-  const s = Number(seconds) || 90;
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return m > 0 ? `${m}:${String(r).padStart(2, '0')}` : `${s}s`;
-}
+// F-087: the session-length options, written as the Plan update screen writes
+// them ("45 min"), so the same setting reads the same on both screens.
+const SESSION_LENGTHS = [30, 45, 60, 75, 90];
 
 // CP-6 (2026-07-09 UX audit): this block used to render inline on the
 // Settings root, breaking that screen's own "tap for a sub-page" contract.
@@ -85,59 +84,46 @@ export default function SettingsWorkoutScreen() {
   return (
     <SettingsPage title="Workout">
       <View style={[styles.section, live.section]}>
-        <SettingRow
-          icon="hourglass-outline"
+        {/* F-087: the control sits on its own row under the words, so the
+            description never shares a sliver of width with five chips. */}
+        <SettingsChoice
           label="Session length"
           sub="How long your sessions usually run. If your energy varies or you keep sessions short, set the length that actually fits. Plans and suggestions size to it."
-          showArrow={false}
-          rightElement={(
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', maxWidth: 180, justifyContent: 'flex-end' }}>
-              {[30, 45, 60, 75, 90].map(min => {
-                const active = (userProfile?.sessionLengthMinutes ?? 60) === min;
-                return (
-                  <Chip
-                    key={min}
-                    label={`${min}`}
-                    selected={active}
-                    onPress={async () => {
-                      if (active || !user?.id) return;
-                      haptics.selection();
-                      try {
-                        await saveLocalProfile(user.id, { ...(userProfile || {}), sessionLengthMinutes: min });
-                      } catch (_) { /* best effort; the row re-reads the store */ }
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Session length ${min} minutes`}
-                    style={local.segChip}
-                    labelStyle={local.segLabel}
-                  />
-                );
-              })}
-            </View>
-          )}
-        />
+        >
+          <ScalePicker
+            accessibilityLabel="Session length"
+            options={SESSION_LENGTHS.map(min => ({ value: min, label: `${min} min`, accessibilityLabel: `Session length ${min} minutes` }))}
+            value={userProfile?.sessionLengthMinutes ?? 60}
+            onChange={async (min) => {
+              if ((userProfile?.sessionLengthMinutes ?? 60) === min || !user?.id) return;
+              haptics.selection();
+              try {
+                await saveLocalProfile(user.id, { ...(userProfile || {}), sessionLengthMinutes: min });
+              } catch (_) { /* best effort; the row re-reads the store */ }
+            }}
+          />
+        </SettingsChoice>
 
-        <SettingRow
-          icon="timer-outline"
+        {/* F-087: the stepper goes under the label and sentence instead of
+            squeezing them beside it, at every text size. */}
+        <SettingsChoice
           label="Default rest timer"
           sub="Used for new exercises and any set with no per-exercise rest set."
-          showArrow={false}
-          rightElement={(
-            <NumericStepper
-              value={restSeconds}
-              onChange={setDefaultRestSeconds}
-              min={30}
-              max={600}
-              step={15}
-              size="compact"
-              label="default rest timer"
-              decreaseLabel="Decrease Default rest timer"
-              increaseLabel="Increase Default rest timer"
-              valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
-              formatValue={formatRestSeconds}
-            />
-          )}
-        />
+        >
+          <NumericStepper
+            value={restSeconds}
+            onChange={setDefaultRestSeconds}
+            min={30}
+            max={600}
+            step={15}
+            size="compact"
+            label="default rest timer"
+            decreaseLabel="Decrease Default rest timer"
+            increaseLabel="Increase Default rest timer"
+            valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
+            formatValue={formatRestSeconds}
+          />
+        </SettingsChoice>
 
         <SettingRow
           icon="play-outline"
@@ -224,20 +210,3 @@ export default function SettingsWorkoutScreen() {
     </SettingsPage>
   );
 }
-
-const local = StyleSheet.create({
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.xxs,
-    gap: spacing.xxs,
-    marginTop: spacing.sm,
-  },
-  // DD11 (design-consistency-audit-2026-08-06): body-weight-unit picker now
-  // routes through the shared Chip primitive, matching SettingsDisplayScreen's
-  // THEME_OPTIONS/ENERGY_OPTIONS segment; segChip/segLabel just keep the
-  // three chips flush across the row.
-  segChip: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderRadius: radius.sm },
-  segLabel: { textAlign: 'center' },
-});

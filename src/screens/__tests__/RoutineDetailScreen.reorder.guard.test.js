@@ -46,8 +46,9 @@ describe('RoutineDetailScreen exercise reorder (D32)', () => {
   test('drag is additive: the chevron up/down buttons stay reachable and keep their accessibility labels', () => {
     expect(ROUTINE_DETAIL).toContain("onPress={() => handleMoveExercise(routineExercise.id, 'up')}");
     expect(ROUTINE_DETAIL).toContain("onPress={() => handleMoveExercise(routineExercise.id, 'down')}");
-    expect(ROUTINE_DETAIL).toContain('accessibilityLabel={`Move ${exercise.name} up`}');
-    expect(ROUTINE_DETAIL).toContain('accessibilityLabel={`Move ${exercise.name} down`}');
+    // RE-POINTED (LOC-918, piece 7b): the chevrons are the shared Press, whose `label` prop IS the accessibility label (F-311).
+    expect(ROUTINE_DETAIL).toContain('label={`Move ${exercise.name} up`}');
+    expect(ROUTINE_DETAIL).toContain('label={`Move ${exercise.name} down`}');
   });
 
   test('reorder mode swaps FlashList for a plain ScrollView + DragReorderList; browsing mode keeps FlashList untouched', () => {

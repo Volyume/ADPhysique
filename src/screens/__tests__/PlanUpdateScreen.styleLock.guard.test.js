@@ -107,7 +107,8 @@ describe('F-15: circuit rounds are not flattened silently', () => {
     // through the library (F-16 REVISED point 1, its own line on the form)
     // and never rebuilds, so the rebuild wording is not shown for it. For
     // every generating answer the disclosure stands exactly as before.
-    expect(source).toMatch(/\{hasCircuitGroups && !libraryKit \? \(\s*<Text[^>]*>\{CIRCUIT_FLATTEN_NOTICE\}<\/Text>/);
+    // RE-POINTED (LOC-866, F-430): the notice is drawn through Type (a role) instead of the raw Text.
+    expect(source).toMatch(/\{hasCircuitGroups && !libraryKit \? \(\s*<Type[^>]*>\{CIRCUIT_FLATTEN_NOTICE\}<\/Type>/);
   });
 
   test('and answered explicitly before anything is written', () => {

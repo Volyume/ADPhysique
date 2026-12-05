@@ -1,13 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  View, ScrollView, TouchableOpacity, StyleSheet, Linking, AccessibilityInfo,
+  View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
+import { liveSafetyHolds } from '../lib/coachOutput/liveSafetyHolds';
 // Campaign 18: the week as one account, written from the engine's own context.
 import { buildCoachStory } from '../lib/coachStory';
 // Campaign 18 outcome follow-up: what changed, why, and what happened after.
@@ -144,10 +143,9 @@ import { selectCoachOutputZones } from '../lib/coachOutputZones';
 import { isGreatWeek } from '../lib/shareCard/greatWeek';
 import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, motion, letterSpacing, fontFamily } from '../styles/theme';
+import { colors, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
-import { touchTarget } from '../styles/layout';
 // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): NO haptics
 // import here. coachOutputApplyMorph.guard.test.js pins this screen as
 // haptics-free by construction (a hold path must never accidentally buzz);
@@ -168,17 +166,24 @@ import {
   formatCoachingRateWeight,
   buildWeekRows,
   splitLead,
-  weekRangeLabel,
+  decisionWeekRange,
+  whyRepeatsChangeReason,
   decisionAgeNote,
 } from '../lib/coachOutput/viewCopy';
 import {
   CardTitle,
-  LinkRow,
+  DecisionEyebrow,
+  DecisionFooter,
+  DecisionPanel,
+  PanelRule,
   RapidLossAlert,
   TextRow,
   WeekRowsCard,
 } from '../components/coachOutput/CoachOutputCards';
-import { SettingRow } from '../components/SettingsPrimitives';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Page from '../components/Page';
+import { NavRow } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
 
@@ -188,6 +193,8 @@ import useSafetyState from '../hooks/useSafetyState';
 // hint captions. Shown once on the first real (non-baseline) weekly coach
 // output, then never again. The other placement is ProSetupCompleteScreen.
 const ADHERENCE_WHY_SEEN_KEY = '@volyume_seen_coach_adherence_why';
+// The once-ever coach note (D15), written once so the visible line and its spoken label are one string.
+const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -226,90 +233,89 @@ function HoldEnter({ live, children }) {
   }
 }
 
-// A1 one-amber rule: `emphasis` marks the hero decision row (verdict-size
-// label + the screen's ONE amber-filled Apply); every other row's Apply is
-// the quiet outline variant. `detail` is the NU-4 pre-tap absolute/duration
-// line; `holdNote` (NU-3) renders INSTEAD of the button when the computation
-// would write nothing, so an Apply can never end in silence, `holdArrived`
-// marks a tap-time hold so only that settle animates. `applyState` drives
-// the Button morph; while it is 'success' the button stays mounted through
-// its checkmark beat (the row is already applied underneath, so the chip
-// waits for onApplySettled to avoid saying "Applied" twice at once).
-// Campaign 18 job B: "Keep it as it is" is a real answer, and giving it a
-// control is what lets Volyume tell a decision from an unopened screen.
+// The screen's one solid action. Every place the Coaching decision draws its main button (the
+// hero Apply, and "Got it" when there is nothing yet to decide) draws it here, so there is one
+// main button in this file; the quieter Apply, "Keep as is", Done and the safety links are
+// secondary or tertiary Buttons. At run time only one solid button is on the page: the hero's
+// Apply (the engine's own top decision, selectCoachOutputZones), or "Got it" on the
+// insufficient-data page, which has no other action.
+function MainAction(props) {
+  return <Button {...props} />;
+}
+
+// A1 one-main-action rule: `emphasis` marks the hero decision row (the screen's
+// ONE solid Apply, full width under the text); every other row's Apply is the
+// outlined secondary. `detail` is the NU-4 pre-tap absolute/duration line;
+// `holdNote` (NU-3) renders INSTEAD of the button when the computation would
+// write nothing, so an Apply can never end in silence, `holdArrived` marks a
+// tap-time hold so only that settle animates. `applyState` drives the Button
+// morph; while it is 'success' the button stays mounted through its checkmark
+// beat (the row is already applied underneath, so the "Applied" text waits for
+// onApplySettled to avoid saying "Applied" twice at once).
+// Campaign 18 job B: "Keep as is" is a real answer, and giving it a control is
+// what lets Volyume tell a decision from an unopened screen.
+// LOC-866 (F-135): rebuilt to the approved Decision frame. The change is the value
+// line, its reason sits under it, the Apply is a full-width button UNDER the text
+// (never a pill beside a crushed title), "Applied" replaces it as plain text, and
+// "Keep as is" is the quiet tertiary action. No amber tile, no coloured chip.
 function AdjustmentRow({
   onDecline, declined = false,
-  iconName, label, note, detail, holdNote, holdArrived, applied,
+  label, note, detail, holdNote, holdArrived, applied,
   onApply, applyState = 'idle', onApplySettled, emphasis, tooltip,
 }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   const settling = applyState === 'success';
   const showApply = (!!onApply && !applied && !holdNote) || settling;
+  const applyProps = {
+    title: 'Apply',
+    state: applyState,
+    onSettled: onApplySettled,
+    onPress: onApply,
+    accessibilityLabel: `Apply: ${label}`,
+  };
   return (
-    <View style={styles.adjustmentRow}>
-      {/* D206 redesign: an actionable row wears the app's row idiom, the
-          amber glyph on its tinted box (SettingRow, the Coach tab's NavRow);
-          rows you cannot act on use a small grey glyph instead. */}
-      <View style={[styles.adjustmentIconWrap, live.adjustmentIconWrap]}>
-        <Ionicons name={iconName} size={18} color={t.colors.primary} />
+    <View style={styles.adjustment}>
+      <View style={styles.adjustmentLabelRow}>
+        <Type role="valueSmall" style={styles.adjustmentLabel}>{label}</Type>
+        {/* L04-11: the recovery-week (deload) row is the one jargon term
+            named inline in an Apply row's label rather than a section
+            header, so the gloss sits right next to it. */}
+        {tooltip ? <InfoTooltip text={tooltip} /> : null}
       </View>
-      <View style={styles.adjustmentContent}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-          <Text style={emphasis ? [styles.adjustmentLabelHero, live.adjustmentLabelHero] : [styles.adjustmentLabel, live.adjustmentLabel]}>{label}</Text>
-          {/* L04-11: the recovery-week (deload) row is the one jargon term
-              named inline in an Apply row's label rather than a section
-              header, so the gloss sits right next to it. */}
-          {tooltip ? <InfoTooltip text={tooltip} size={13} /> : null}
-          {applied && !settling && (
-            <View style={[styles.appliedChip, live.appliedChip]}>
-              <Ionicons name="checkmark" size={10} color={t.colors.success} />
-              <Text style={[styles.appliedChipText, live.appliedChipText]}>Applied</Text>
-            </View>
-          )}
-        </View>
-        {note ? <Text style={[styles.adjustmentNote, live.adjustmentNote]}>{note}</Text> : null}
-        {detail ? <Text style={[styles.adjustmentDetail, live.adjustmentDetail]}>{detail}</Text> : null}
-        {holdNote && !applied ? (
-          <HoldEnter live={holdArrived}>
-            <Text style={[styles.adjustmentHold, live.adjustmentHold]}>{holdNote}</Text>
-          </HoldEnter>
-        ) : null}
-      </View>
+      {note ? <Type role="sub" tone="muted">{note}</Type> : null}
+      {detail ? <Type role="label">{detail}</Type> : null}
+      {holdNote && !applied ? (
+        <HoldEnter live={holdArrived}>
+          <Type role="label">{holdNote}</Type>
+        </HoldEnter>
+      ) : null}
       {declined ? (
-        <Text style={[styles.adjustmentDetail, live.adjustmentDetail]}>
+        <Type role="detail" tone="muted">
           You chose to keep this as it is.
-        </Text>
+        </Type>
       ) : null}
       {showApply && (
         <ApplyExit style={styles.applySlot}>
-          <Button
-            title="Apply"
-            variant={emphasis ? 'emphatic' : 'secondary'}
-            size="sm"
-            fullWidth={false}
-            state={applyState}
-            onSettled={onApplySettled}
-            onPress={onApply}
-            style={styles.applyPill}
-            accessibilityLabel={`Apply: ${label}`}
-          />
+          {emphasis ? (
+            <MainAction {...applyProps} />
+          ) : (
+            <Button {...applyProps} variant="secondary" />
+          )}
           {onDecline ? (
             <Button
               title="Keep as is"
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               fullWidth={false}
               onPress={onDecline}
-              style={styles.applyPill}
+              style={styles.keepAsIs}
               accessibilityLabel={`Keep as is, do not apply: ${label}`}
             />
           ) : null}
         </ApplyExit>
       )}
+      {applied && !settling ? (
+        <Type role="action" accessibilityRole="text" style={styles.applied}>Applied</Type>
+      ) : null}
     </View>
   );
 }
@@ -354,12 +360,11 @@ function NextWeekCard({
   const caloriesApplyable = calories !== null && calories.change !== 0 && !calories.applied && !calorieHold;
 
   return (
-    <Card style={styles.card} elevated={hero} tone={hero ? 'primary' : undefined}>
+    <DecisionPanel footer={footer}>
       {eyebrow}
       <CardTitle title="Nutrition" />
       {calories !== null ? (
         <AdjustmentRow
-          iconName="flame-outline"
           label={calories.applied && calories.newKcal
             ? `${calLabel} → ${formatEnergy(calories.newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day`
             : calLabel}
@@ -377,13 +382,12 @@ function NextWeekCard({
         />
       ) : (
         <AdjustmentRow
-          iconName="flame-outline"
           label="Calorie target stays the same"
           note="Nothing in your week calls for a change to your calories."
         />
       )}
-      {footer}
-    </Card>
+      {footer ? <PanelRule /> : null}
+    </DecisionPanel>
   );
 }
 
@@ -409,11 +413,6 @@ function TrainingNextWeekCard({
   rampLine = null,
   eyebrow = null, footer = null,
 }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   const signal = output.volumeSignal ?? 0;
   const applied = isApplied(output, 'training');
   const note = output.adjustments?.training?.note;
@@ -447,15 +446,15 @@ function TrainingNextWeekCard({
   // decision, so it replaces the incremental volume row. Applying brings
   // it forward to next week.
   const deloadApplied = isApplied(output, 'deload');
+  const deloadNeedsNote = deloadSuggested && !canApply && !deloadApplied;
 
   return (
-    <Card style={styles.card} elevated={hero} tone={hero ? 'primary' : undefined}>
+    <DecisionPanel footer={footer}>
       {eyebrow}
       <CardTitle title="Training next week" tooltip={GLOSSARY.volume} />
       {deloadSuggested ? (
         <>
           <AdjustmentRow
-            iconName="bed-outline"
             label={deloadApplied ? 'Recovery week set for next week' : 'Take a recovery week'}
             note={deloadApplied && output.appliedAdjustments?.deload?.sharePct
               // Review #4/#5 honesty: the target is the share of the
@@ -471,21 +470,18 @@ function TrainingNextWeekCard({
             onApplySettled={() => onApplySettled('deload')}
             emphasis={hero}
           />
-          {!canApply && !deloadApplied && (
-            <View style={[styles.planNote, live.planNote]}>
-              <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-              <Text style={[styles.planNoteText, live.planNoteText]}>
-                {blockFinished
-                  ? 'This block has finished, so there is no upcoming week to change. Choose your next block on the Train tab.'
-                  : 'Start your next training week to bring the recovery week forward.'}
-              </Text>
-            </View>
-          )}
+          {deloadNeedsNote || footer ? <PanelRule /> : null}
+          {deloadNeedsNote ? (
+            <Type role="detail" tone="muted">
+              {blockFinished
+                ? 'This block has finished, so there is no upcoming week to change. Choose your next block on the Train tab.'
+                : 'Start your next training week to bring the recovery week forward.'}
+            </Type>
+          ) : null}
         </>
       ) : (
         <>
           <AdjustmentRow
-            iconName="barbell-outline"
             label={applied && output.appliedAdjustments?.training?.musclesChanged
               ? `${shownLabel} · ${output.appliedAdjustments.training.musclesChanged} updated`
               : shownLabel}
@@ -496,42 +492,40 @@ function TrainingNextWeekCard({
             onApplySettled={() => onApplySettled('training')}
             emphasis={hero}
           />
+          <PanelRule />
           {v2 ? (
             <View style={styles.checkinLines}>
               {[...v2.lines, ...v2.unplacedLines, v2.notRaisedLine, v2.ifLeft].filter(Boolean).map((line) => (
-                <Text key={line} style={[styles.adjustmentNote, live.adjustmentNote]}>{line}</Text>
+                <Type key={line} role="sub" tone="muted">{line}</Type>
               ))}
             </View>
           ) : null}
-          <View style={[styles.planNote, live.planNote]}>
-            <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-            <Text style={[styles.planNoteText, live.planNoteText]}>
-              {blockFinished
-                ? 'This block has finished, so there is no week for volume changes to go into yet. Choose your next block on the Train tab first.'
-                // FB-06 (D96): the third honest branch, checked before the
-                // next-week one so the copy names the week the user is
-                // actually in. Inside the scheduled recovery week there is
-                // no next week in this block at all, so the note used to
-                // fall through to "These are next week's planned sets"
-                // beside a row reading "Add 2 sets to each muscle group".
-                // Copy gate only: weeklyCoach's numbers are unchanged and
-                // the Apply button was already absent (canApply is false).
-                // C18 recovery-visibility amendment: the state SENTENCE comes
-                // from the one shared authority (reviewRecoveryLine), so this
-                // review cannot describe the athlete's state differently from
-                // Home, the next-workout label or Train. Only the clause about
-                // what this CARD does stays local to the card.
-                : currentWeekIsDeload
-                  ? `Nothing is added this week. ${recoveryReviewLine ?? 'Volume changes start again with your next block.'}`
-                  : upwardBlocked
-                    ? 'Next week is your recovery week, so your coach will not add sets to it. Recovery weeks stay light on purpose.'
-                    : recoveryReviewLine
-                      ? `${recoveryReviewLine} ${rampLine ? `${rampLine} ` : ''}These are next week's planned sets. Each session can still adjust them on the day.`
-                      : rampLine
-                        ? `${rampLine} These are next week's planned sets. Each session can still adjust them on the day.`
-                        : "These are next week's planned sets. Each session can still adjust them on the day."}
-            </Text>
-          </View>
+          <Type role="detail" tone="muted">
+            {blockFinished
+              ? 'This block has finished, so there is no week for volume changes to go into yet. Choose your next block on the Train tab first.'
+              // FB-06 (D96): the third honest branch, checked before the
+              // next-week one so the copy names the week the user is
+              // actually in. Inside the scheduled recovery week there is
+              // no next week in this block at all, so the note used to
+              // fall through to "These are next week's planned sets"
+              // beside a row reading "Add 2 sets to each muscle group".
+              // Copy gate only: weeklyCoach's numbers are unchanged and
+              // the Apply button was already absent (canApply is false).
+              // C18 recovery-visibility amendment: the state SENTENCE comes
+              // from the one shared authority (reviewRecoveryLine), so this
+              // review cannot describe the athlete's state differently from
+              // Home, the next-workout label or Train. Only the clause about
+              // what this CARD does stays local to the card.
+              : currentWeekIsDeload
+                ? `Nothing is added this week. ${recoveryReviewLine ?? 'Volume changes start again with your next block.'}`
+                : upwardBlocked
+                  ? 'Next week is your recovery week, so your coach will not add sets to it. Recovery weeks stay light on purpose.'
+                  : recoveryReviewLine
+                    ? `${recoveryReviewLine} ${rampLine ? `${rampLine} ` : ''}These are next week's planned sets. Each session can still adjust them on the day.`
+                    : rampLine
+                      ? `${rampLine} These are next week's planned sets. Each session can still adjust them on the day.`
+                      : "These are next week's planned sets. Each session can still adjust them on the day."}
+          </Type>
           {/* CO-2: this card said what changed ("N updated") but never linked
               to the plan it changed, unlike its nutrition-side sibling two
               lines away (the food-level receipt's "See your meal plan" link,
@@ -539,8 +533,8 @@ function TrainingNextWeekCard({
           {applied && output.appliedAdjustments?.training?.musclesChanged && navigation ? (
             // Founder device report 2026-08-06 ("random look and feel, text
             // only links"): every quiet action on this screen converges on
-            // the shared Button outline variant. Amber stays reserved for
-            // the hero Apply (A1 one-amber rule).
+            // the shared Button outline variant. The solid button is reserved
+            // for the hero Apply (one main action per screen).
             <Button
               title="See your updated plan"
               variant="secondary"
@@ -554,8 +548,7 @@ function TrainingNextWeekCard({
           ) : null}
         </>
       )}
-      {footer}
-    </Card>
+    </DecisionPanel>
   );
 }
 
@@ -563,26 +556,19 @@ function TrainingNextWeekCard({
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, onApply, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   const settling = applyState === 'success';
+  const applyProps = {
+    title: 'Set maintenance calories',
+    state: applyState,
+    onSettled: onApplySettled,
+    onPress: onApply,
+    accessibilityLabel: 'Set maintenance calories for a diet break',
+  };
   return (
-    <Card style={styles.dietBreakCard} elevated={hero} tone={hero ? 'primary' : undefined}>
+    <DecisionPanel footer={footer}>
       {eyebrow}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-        <Text style={hero ? [styles.dietBreakTitleHero, live.dietBreakTitleHero] : [styles.dietBreakTitle, live.dietBreakTitle]}>Diet break worth considering</Text>
-        <InfoTooltip text={GLOSSARY.maintenanceCalories} size={13} />
-        {applied && !settling && (
-          <View style={[styles.appliedChip, live.appliedChip]}>
-            <Ionicons name="checkmark" size={10} color={t.colors.success} />
-            <Text style={[styles.appliedChipText, live.appliedChipText]}>Applied</Text>
-          </View>
-        )}
-      </View>
-      <Text style={[styles.dietBreakBody, live.dietBreakBody]}>
+      <CardTitle title="Diet break worth considering" tooltip={GLOSSARY.maintenanceCalories} />
+      <Type role="body">
         {!continuityEvidenced
           // C6 P-2 (D97-20): after a coaching gap, claim only the provable
           // set-age of the cut, never continuous deficit eating.
@@ -591,35 +577,28 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
             ? `You have been in a calorie deficit for ${weeksInDeficit} weeks. `
             : 'You have been in a calorie deficit for over eight weeks. '}
         {'A short break at maintenance calories, for one to two weeks, lets your body settle back and helps the next stretch of the cut work better. It is a suggestion, and setting maintenance calories changes your target from the moment you tap the button.'}
-      </Text>
-      <Text style={[styles.dietBreakFootnote, live.dietBreakFootnote]}>
+      </Type>
+      <Type role="detail" tone="muted">
         Based on the MATADOR trial (2017). This is a suggestion, not a requirement.
-      </Text>
+      </Type>
       {!applied && previewKcal != null ? (
-        <Text style={[styles.adjustmentDetail, live.adjustmentDetail]}>{preTapTargetLine(previewKcal, energyUnit)}</Text>
+        <Type role="label">{preTapTargetLine(previewKcal, energyUnit)}</Type>
       ) : null}
       {!applied && notice ? (
         <HoldEnter live>
-          <Text style={[styles.adjustmentHold, live.adjustmentHold]}>{notice}</Text>
+          <Type role="label">{notice}</Type>
         </HoldEnter>
       ) : null}
       {((!applied && onApply && (!notice || allowApplyWithNotice)) || settling) && (
-        <ApplyExit style={styles.applySlotStart}>
-          <Button
-            title="Set maintenance calories"
-            variant={hero ? 'emphatic' : 'secondary'}
-            size="sm"
-            fullWidth={false}
-            state={applyState}
-            onSettled={onApplySettled}
-            onPress={onApply}
-            style={styles.applyPill}
-            accessibilityLabel="Set maintenance calories for a diet break"
-          />
+        <ApplyExit style={styles.applySlot}>
+          {hero ? <MainAction {...applyProps} /> : <Button {...applyProps} variant="secondary" />}
         </ApplyExit>
       )}
-      {footer}
-    </Card>
+      {applied && !settling ? (
+        <Type role="action" accessibilityRole="text" style={styles.applied}>Applied</Type>
+      ) : null}
+      {footer ? <PanelRule /> : null}
+    </DecisionPanel>
   );
 }
 
@@ -657,9 +636,11 @@ function HeldDecisionsCard({ decisions, energyUnit }) {
   // standard hold is one row: what was held, then why, split at the
   // engine sentence's first full stop (the words are untouched). The
   // previous-weeks shelf and its "See all weeks" button duplicated the
-  // Coaching history screen, and the "See how Precision Coaching decides"
+  // Past decisions screen, and the "See how Precision Coaching decides"
   // button duplicated the decision card's own link, so both now live once:
-  // Coaching history under "Plan ahead", the method link on the decision.
+  // Past decisions under "Plan ahead", the method link on the decision.
+  // LOC-866 (F-135): the safety blocks are plain ink text on this one grey panel (no
+  // warning-coloured bordered box, no capitals); every sentence and link is unchanged.
   if (!decisions || decisions.length === 0) return null;
   const edLockout = decisions.find(d => d.type === 'ed_pattern_lockout');
   const edCleared = decisions.find(d => d.type === 'ed_pattern_cleared');
@@ -673,7 +654,7 @@ function HeldDecisionsCard({ decisions, energyUnit }) {
          d.type !== 'rapid_loss_corrected',
   );
   return (
-    <Card padding="none" style={styles.heldCard}>
+    <Card padding="none">
       {hasSafetyBlocks ? (
         <View style={styles.heldSafety}>
           {edLockout ? <EdPatternLockoutBlock decision={edLockout} /> : null}
@@ -698,11 +679,10 @@ function HeldDecisionsCard({ decisions, energyUnit }) {
 }
 
 function EdPatternLockoutBlock({ decision }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why. No haptics here: explicit ED-pattern-lockout exclusion
-  // (campaign item 1 authority doc).
-  const live = buildLiveStyles(useTheme());
+  // No haptics here: explicit ED-pattern-lockout exclusion (campaign item 1
+  // authority doc). The two buttons below are secondary and tertiary Buttons,
+  // which are silent, and say `tick={false}` so that stays true if the default
+  // ever changes.
   const [showReadMore, setShowReadMore] = useState(false);
   const supportLink = getEdSupportLink(
     // Best-effort locale: Intl.DateTimeFormat reports the device
@@ -737,40 +717,42 @@ function EdPatternLockoutBlock({ decision }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <View style={[styles.edLockoutCard, live.edLockoutCard]}>
-      <Text style={[styles.edLockoutHeader, live.edLockoutHeader]}>{ED_PATTERN_LOCKOUT_COPY.header}</Text>
-      <Text style={[styles.edLockoutTitle, live.edLockoutTitle]}>{ED_PATTERN_LOCKOUT_COPY.title}</Text>
-      <Text style={[styles.edLockoutBody, live.edLockoutBody]}>{ED_PATTERN_LOCKOUT_COPY.body}</Text>
+    <View style={styles.safetyBlock}>
+      <Type role="label">{ED_PATTERN_LOCKOUT_COPY.header}</Type>
+      <Type role="section" accessibilityRole="header">{ED_PATTERN_LOCKOUT_COPY.title}</Type>
+      <Type role="body">{ED_PATTERN_LOCKOUT_COPY.body}</Type>
       {decision?.goalLockAdvanced ? (
-        <Text style={[styles.edLockoutBody, live.edLockoutBody]}>{ED_PATTERN_LOCKOUT_COPY.bodyGoalLockExtension}</Text>
+        <Type role="body">{ED_PATTERN_LOCKOUT_COPY.bodyGoalLockExtension}</Type>
       ) : null}
       {showReadMore ? (
-        <View style={[styles.edLockoutReadMoreBox, live.edLockoutReadMoreBox]}>
-          <Text style={[styles.edLockoutReadMoreText, live.edLockoutReadMoreText]}>{ED_PATTERN_LOCKOUT_COPY.readMoreBody}</Text>
-        </View>
+        <Type role="sub" tone="muted">{ED_PATTERN_LOCKOUT_COPY.readMoreBody}</Type>
       ) : null}
-      <View style={styles.edLockoutCtaRow}>
-        <TouchableOpacity onPress={openSupport} style={[styles.edLockoutCtaPrimary, live.edLockoutCtaPrimary]} accessibilityRole="button">
-          <Text style={[styles.edLockoutCtaPrimaryText, live.edLockoutCtaPrimaryText]}>
-            {ED_PATTERN_LOCKOUT_COPY.ctaSupport} · {supportLink.name}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowReadMore(v => !v)} style={[styles.edLockoutCtaGhost, live.edLockoutCtaGhost]} accessibilityRole="button">
-          <Text style={[styles.edLockoutCtaGhostText, live.edLockoutCtaGhostText]}>
-            {showReadMore ? 'Hide' : ED_PATTERN_LOCKOUT_COPY.ctaReadMore}
-          </Text>
-        </TouchableOpacity>
+      <View style={styles.safetyActions}>
+        <Button
+          title={`${ED_PATTERN_LOCKOUT_COPY.ctaSupport} · ${supportLink.name}`}
+          variant="secondary"
+          tick={false}
+          onPress={openSupport}
+          accessibilityLabel={`${ED_PATTERN_LOCKOUT_COPY.ctaSupport} · ${supportLink.name}`}
+        />
+        <Button
+          title={showReadMore ? 'Hide' : ED_PATTERN_LOCKOUT_COPY.ctaReadMore}
+          variant="tertiary"
+          size="sm"
+          tick={false}
+          fullWidth={false}
+          style={styles.keepAsIs}
+          onPress={() => setShowReadMore(v => !v)}
+          accessibilityLabel={showReadMore ? 'Hide' : ED_PATTERN_LOCKOUT_COPY.ctaReadMore}
+          accessibilityState={{ expanded: showReadMore }}
+        />
       </View>
-      <Text style={[styles.edLockoutBottomNote, live.edLockoutBottomNote]}>{ED_PATTERN_LOCKOUT_COPY.bottomNote}</Text>
+      <Type role="detail" tone="muted">{ED_PATTERN_LOCKOUT_COPY.bottomNote}</Type>
     </View>
   );
 }
 
 function EdPatternClearedBlock() {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const live = buildLiveStyles(useTheme());
   useEffect(() => {
     // AY-7/D7: same announce-on-appearance treatment as the lockout block
     // above, reading ED_PATTERN_CLEARED_COPY verbatim (header, title, body,
@@ -786,34 +768,29 @@ function EdPatternClearedBlock() {
     } catch (_) { /* best-effort, no-op without a screen reader */ }
   }, []);
   return (
-    <View style={[styles.edClearedCard, live.edClearedCard]}>
-      <Text style={[styles.edClearedHeader, live.edClearedHeader]}>{ED_PATTERN_CLEARED_COPY.header}</Text>
-      <Text style={[styles.edClearedTitle, live.edClearedTitle]}>{ED_PATTERN_CLEARED_COPY.title}</Text>
-      <Text style={[styles.edClearedBody, live.edClearedBody]}>{ED_PATTERN_CLEARED_COPY.body}</Text>
+    <View style={styles.safetyBlock}>
+      <Type role="label">{ED_PATTERN_CLEARED_COPY.header}</Type>
+      <Type role="section" accessibilityRole="header">{ED_PATTERN_CLEARED_COPY.title}</Type>
+      <Type role="body">{ED_PATTERN_CLEARED_COPY.body}</Type>
     </View>
   );
 }
 
-// Move #3: rapid-loss compression structured block. Reuses the
-// ed-cleared card style (calm green, not alert red) because the
-// engine has already acted: this is reporting the action, not asking
-// the user to do anything. The kcal delta on the row makes the
-// magnitude explicit so the user sees the size of the change, not
+// Move #3: rapid-loss compression structured block. Calm ink text on the same
+// panel (never an alert colour) because the engine has already acted: this is
+// reporting the action, not asking the user to do anything. The kcal delta on the
+// row makes the magnitude explicit so the user sees the size of the change, not
 // just that "something happened".
 function RapidLossCorrectedBlock({ decision, energyUnit }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const live = buildLiveStyles(useTheme());
   const delta = decision?.kcalDelta;
   return (
-    <View style={[styles.edClearedCard, live.edClearedCard]}>
-      <Text style={[styles.edClearedHeader, live.edClearedHeader]}>{RAPID_LOSS_CORRECTED_COPY.header}</Text>
-      <Text style={[styles.edClearedTitle, live.edClearedTitle]}>{RAPID_LOSS_CORRECTED_COPY.title}</Text>
-      <Text style={[styles.edClearedBody, live.edClearedBody]}>{RAPID_LOSS_CORRECTED_COPY.body}</Text>
+    <View style={styles.safetyBlock}>
+      <Type role="label">{RAPID_LOSS_CORRECTED_COPY.header}</Type>
+      <Type role="section" accessibilityRole="header">{RAPID_LOSS_CORRECTED_COPY.title}</Type>
+      <Type role="body">{RAPID_LOSS_CORRECTED_COPY.body}</Type>
       {/* NU-6: the figure (not the locked copy) honours the kJ preference. */}
       {typeof delta === 'number' && delta > 0 ? (
-        <Text style={[styles.edClearedBody, live.edClearedBody]}>{`Daily target raised by ${signedEnergyChange(delta, energyUnit)}.`}</Text>
+        <Type role="body">{`Daily target raised by ${signedEnergyChange(delta, energyUnit)}.`}</Type>
       ) : null}
     </View>
   );
@@ -822,65 +799,53 @@ function RapidLossCorrectedBlock({ decision, energyUnit }) {
 // ─── Screens ──────────────────────────────────────────────────────────────────
 
 function LoadingView() {
-  const t = useTheme();
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: t.screenPadding, gap: spacing.md }}>
+    <View style={styles.stack}>
       <SkeletonCard height={72} />
       <SkeletonCard height={140} />
       <SkeletonCard height={180} />
       <SkeletonCard height={120} />
-    </ScrollView>
+    </View>
   );
 }
 
 function InsufficientDataView({ dataNote, receipt, onClose }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
-    <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
-      <Card style={styles.card}>
+    <View style={styles.stack}>
+      <Card style={styles.insufficientCard}>
         <View style={styles.insufficientIconRow}>
-          <Ionicons name="time-outline" size={32} color={t.colors.primary} />
+          <Icon name="time-outline" role="feature" color={redesignTokens.color.muted} />
         </View>
-        <Text style={[styles.insufficientTitle, live.insufficientTitle]}>Not enough to go on yet.</Text>
+        <Type role="section" accessibilityRole="header" style={styles.centred}>Not enough to go on yet.</Type>
         {/* A3 (audit 04 §4): the hold is a decision, so it renders as a full
             receipt, what the coach read, the rule it applied, and the named
             unlock date, not a bare "come back later" panel. The neutral
             (ED-flag) receipt has no rows by construction. */}
         {receipt?.ledger?.rows?.length ? (
           <View style={styles.receiptRows}>
-            <Text style={[styles.receiptLabel, live.receiptLabel]}>{receipt.ledger.title}</Text>
+            <Type role="detail" tone="muted">{receipt.ledger.title}</Type>
             {receipt.ledger.rows.map((row) => (
               <View key={row.key} style={styles.receiptRow}>
-                <Ionicons
-                  name={row.done ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={14}
-                  color={row.done ? t.colors.success : t.colors.textMuted}
+                <Icon
+                  name={row.done ? 'check' : 'ellipse-outline'}
+                  role="inline"
+                  color={redesignTokens.color.muted}
                 />
-                <Text style={[styles.receiptRowText, live.receiptRowText]}>{row.label}</Text>
+                <Type role="sub" tone="muted" style={styles.receiptRowText}>{row.label}</Type>
               </View>
             ))}
           </View>
         ) : null}
-        <Text style={[styles.insufficientBody, live.insufficientBody]}>
+        <Type role="body" tone="muted" style={styles.centred}>
           {receipt?.rule ?? dataNote ??
             'Your coach looks at your training and weight from day one. It waits until it has about two weeks of weigh-ins and a check-in before changing your calories or training volume. That way a change follows a real pattern, not one unusual week. Keep logging your sessions, your morning weight and your weekly check-in. The first change comes once the pattern is clear.'}
-        </Text>
+        </Type>
         {receipt?.unlockLine ? (
-          <Text style={[styles.receiptUnlock, live.receiptUnlock]}>{receipt.unlockLine}</Text>
+          <Type role="label" style={styles.centred}>{receipt.unlockLine}</Type>
         ) : null}
       </Card>
-      <Button
-        title="Got it"
-        onPress={onClose}
-        size="lg"
-        style={styles.doneBtn}
-        textStyle={[styles.doneBtnText, live.doneBtnText]}
-      />
-    </ScrollView>
+      <MainAction title="Got it" onPress={onClose} />
+    </View>
   );
 }
 
@@ -888,23 +853,20 @@ function InsufficientDataView({ dataNote, receipt, onClose }) {
 // Distinct from InsufficientDataView so a transient error never masquerades as
 // "you haven't logged enough", it offers a retry instead of a dead end.
 function LoadErrorView({ onRetry, onClose }) {
-  const t = useTheme();
   // D1 sweep (DD5): routed through the shared EmptyState primitive, the
   // same 'transient load failure, your data is safe' shape CoachReviewScreen.js
   // and BlockReflectionScreen.js already use, instead of a hand-built
   // Card/icon/title/body/Button/quiet-link layout.
   return (
-    <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
-      <EmptyState
-        icon="cloud-offline-outline"
-        title="Couldn't load your coach."
-        text="Something went wrong fetching this week's data, usually a dropped connection. Everything you've logged is safe. Try again in a moment."
-        actionLabel="Try again"
-        onAction={onRetry}
-        secondaryLabel="Close"
-        onSecondary={onClose}
-      />
-    </ScrollView>
+    <EmptyState
+      icon="cloud-offline-outline"
+      title="Couldn't load your coach."
+      text="Something went wrong fetching this week's data, usually a dropped connection. Everything you've logged is safe. Try again in a moment."
+      actionLabel="Try again"
+      onAction={onRetry}
+      secondaryLabel="Close"
+      onSecondary={onClose}
+    />
   );
 }
 
@@ -1650,6 +1612,16 @@ export default function CoachOutputScreen({ navigation, route }) {
       // below) but nothing is written. No engine change: weeklyCoach and
       // coachApply are untouched.
       const weekWasCheckedIn = checkin?.energyScore != null;
+      // LOC-866: the week's own clock. The engine and every window it reads
+      // (the 7-day weigh-in window, the trailing-7-day food average, the
+      // phase clock, the scan evidence cut-off) are anchored on one moment.
+      // For the live week that is now. For a PAST week it is the last
+      // millisecond of THAT week: anchored on today, a week opened from
+      // Friday onward had lost its weigh-ins from the window, drew the
+      // "Not enough to go on yet" hold, and saved that hold over the week's
+      // real decision. The same week must read the same on every day.
+      const viewingCurrentWeek = weekStart === localWeekStartMs();
+      const analysisNowMs = viewingCurrentWeek ? Date.now() : localWeekEndMs(weekStart) - 1;
       if (!weekWasCheckedIn && redirectWeekStart == null) {
         const latestOutput = await getLatestCoachOutput(user.id).catch(() => null);
         const latestWeek = Number(latestOutput?.weekStart);
@@ -1720,7 +1692,13 @@ export default function CoachOutputScreen({ navigation, route }) {
       // RED-S FFM floor gate and a calorie cut could proceed on a user
       // already at or below their floor. The engine holds any cut when
       // readFailed is set.
-      const intake = await getRecentIntakeSummary(user.id).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
+      const intake = await getRecentIntakeSummary(user.id, viewingCurrentWeek ? null : localDayKey(analysisNowMs)).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
+      // LOC-866: a PAST week is judged twice (see runEngine below). The week's own pass reads the food average as of
+      // the end of that week; the live safety pass reads exactly what this screen read before: the trailing seven
+      // days as of today. For the live week the two are one read.
+      const liveIntake = viewingCurrentWeek
+        ? intake
+        : await getRecentIntakeSummary(user.id).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
       const bodyProfile = await getUserBodyProfile(user.id).catch(() => null);
       const latestBf = (await getBodyMetricLog(user.id, 60).catch(() => []))
         .find(m => m.bodyFatPercent != null) ?? null;
@@ -1749,9 +1727,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // boundary, not in the DB, so the stored value and the frozen build are
       // untouched.
       const mapCals = (raw, avgKcal) => mapCalsAdherence(raw, avgKcal, nutrition?.targetKcal);
-      const engineCheckin = checkin
-        ? { ...checkin, calsAdherence: mapCals(checkin.calsAdherence, intake.avgKcal) }
-        : checkin;
+      const mapCalsFor = (intakeSummary) => (checkin
+        ? { ...checkin, calsAdherence: mapCals(checkin.calsAdherence, intakeSummary.avgKcal) }
+        : checkin);
+      const engineCheckin = mapCalsFor(intake);
       // NU-1: the narration layer (buildOffItems/buildFocus and the registered
       // coach response) speaks the same engine vocabulary
       // (hit/under/over/untracked), so the MAPPED check-in is what goes into
@@ -1761,9 +1740,10 @@ export default function CoachOutputScreen({ navigation, route }) {
 
       // Compute weeksInPhase from stored start timestamp
       const phaseStartedAt = userProfile?.phaseStartedAt ?? null;
-      const weeksInPhase = phaseStartedAt
-        ? Math.max(1, Math.floor((Date.now() - phaseStartedAt) / (7 * 86400000)) + 1)
-        : 1;
+      const weeksInPhaseFor = (clockMs) => (phaseStartedAt
+        ? Math.max(1, Math.floor((clockMs - phaseStartedAt) / (7 * 86400000)) + 1)
+        : 1);
+      const weeksInPhase = weeksInPhaseFor(analysisNowMs);
       // C6 P-2 (D97-20): distinct phase weeks with a saved weekly run,
       // plus the week being run now. Bounds the engine's CLAIM copy (week
       // label, diet-break wording) so months away are never narrated as
@@ -1942,7 +1922,6 @@ export default function CoachOutputScreen({ navigation, route }) {
       // next week so the climb claim derives from the plan, not the
       // week index (review #7). Totals are best-effort: without them the
       // line simply makes no climb claim.
-      const viewingCurrentWeek = weekStart === localWeekStartMs();
       let rampWeek = null;
       if (viewingCurrentWeek && liveBlockWeek) {
         rampWeek = { weekIndex: liveBlockWeek.weekIndex, plannedWeeks: liveBlockWeek.plannedWeeks };
@@ -1998,7 +1977,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       // one-step rule under its own senior blocked-set (ED hold, FFM floor,
       // rapid-loss, safety hold, SCOFF, calm), so the recorded, synced and
       // displayed confidence are one value.
-      const photoCorroborationBasis = buildPhotoCorroborationBasis(scanCoachSummary, { nowMs: Date.now() });
+      // LOC-866: built per engine run (see runEngine below), on that run's own clock.
+      const photoCorroborationBasisFor = (clockMs) => buildPhotoCorroborationBasis(scanCoachSummary, { nowMs: clockMs });
       // CC31 (section 20): the physicalConstraint fact, assembled from the
       // capability lane's own reads. Best-effort: any failure passes null
       // and the engine behaves exactly as before the fact existed.
@@ -2063,7 +2043,13 @@ export default function CoachOutputScreen({ navigation, route }) {
       // (gainCeilingPct, null for natural). The status itself never enters the
       // run's inputs, output, the saved weekly run or the coach report.
       const gainCeilingPct = gainCeilingFor(await getTrainingStatus());
-      const result = runWeeklyCoach({
+      // C10D: the extra cycle opt-in, read fresh (once; both passes use it).
+      const cycleTrackingEnabled = await getCycleTracking().catch(() => false);
+      // LOC-866 (CEO ruling, option A): ONE function builds the engine's inputs and runs it, called once for the
+      // week's own pass and, for a past week, once more on the live clock. The inputs that depend on the clock
+      // (the engine's own nowMs, the food average, the phase clock, the scan basis, the check-in's mapped calorie
+      // answer) come in as arguments; everything else is the same read for both.
+      const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
         physicalConstraint,
         priorInterventions,
@@ -2098,7 +2084,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         // C10D: the extra cycle opt-in, read fresh. Without it the engine
         // defaults to OFF and performs no cycle-specific interpretation,
         // including on a menstrual flag parsed from the free-text note.
-        cycleTrackingEnabled: await getCycleTracking().catch(() => false),
+        cycleTrackingEnabled,
         // Step targets are not part of the shipped coaching product.
         dailyStepsSeries: null,
         stepsTodayKey: null,
@@ -2156,7 +2142,32 @@ export default function CoachOutputScreen({ navigation, route }) {
         // Fully free product (D137): there is no trial to have used; the
         // engine's differential paywall output is disabled regardless.
         hasUsedTrial: false,
+        // LOC-866: this run's own clock (see analysisNowMs for the week's, Date.now() for the live pass).
+        nowMs: clockMs,
       });
+      // Pass 1: the week's own decision. The live week's only pass; for a past week the only result ever saved.
+      const pass1 = runEngine({
+        clockMs: analysisNowMs,
+        intake,
+        engineCheckin,
+        weeksInPhase,
+        photoCorroborationBasis: photoCorroborationBasisFor(analysisNowMs),
+      });
+      // Pass 2 (a past week only): exactly what this screen ran before the clock fix: the live clock, the live food
+      // average, the live phase clock, the live open-flag read. It is never saved. It alone drives the ED-flag raise
+      // and clear and their side effects, so those behave as they always did, and when it carries a live safety hold
+      // it is the result shown, in full (see liveSafetyHolds).
+      const livePass = viewingCurrentWeek ? null : runEngine({
+        clockMs: Date.now(),
+        intake: liveIntake,
+        engineCheckin: mapCalsFor(liveIntake),
+        weeksInPhase: weeksInPhaseFor(Date.now()),
+        photoCorroborationBasis: photoCorroborationBasisFor(Date.now()),
+      });
+      const safetyResult = livePass ?? pass1;
+      const liveHolds = livePass ? liveSafetyHolds(livePass, { calm: calmNow }) : [];
+      const showLive = liveHolds.length > 0;
+      const result = showLive ? livePass : pass1;
       // Register D227 lane B (spec E3): on an AUTHORED plan the early reduction
       // week is suggested by the plan's own triggers (two or more of five,
       // read from what the app records), in place of the coach's generic
@@ -2174,9 +2185,11 @@ export default function CoachOutputScreen({ navigation, route }) {
             : null;
           // eslint-disable-next-line global-require
           const { authoredReductionNote } = require('../lib/library/authoredCoach');
-          result.deloadSuggested = !!triggers?.suggested;
-          result.deloadNote = triggers?.suggested ? authoredReductionNote(triggers) : null;
-          result.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
+          for (const r of new Set([result, pass1])) {
+            r.deloadSuggested = !!triggers?.suggested;
+            r.deloadNote = triggers?.suggested ? authoredReductionNote(triggers) : null;
+            r.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
+          }
         }
       } catch (e) {
         logError('CoachOutputScreen.authoredReduction', e, { userId: user?.id });
@@ -2187,7 +2200,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       const learnedMaintenance = await learnEffectiveMaintenanceForUser(
         user.id,
         maintenanceAuthority,
-        result.effectiveMaintenance?.adaptiveObservation,
+        // LOC-866: as before the clock fix, the observation of the LIVE run (the safety pass on a past week).
+        safetyResult.effectiveMaintenance?.adaptiveObservation,
         {
           confounded: !!engineCheckin?.cycleOverride || !!engineCheckin?.notes?.trim(),
         },
@@ -2200,15 +2214,18 @@ export default function CoachOutputScreen({ navigation, route }) {
           evidenceSignature: maintenanceAuthority.evidenceSignature,
         })
         : maintenanceAuthority.resolved;
-      result.effectiveMaintenance = {
-        ...result.effectiveMaintenance,
-        authority: effectiveMaintenanceReceipt(receiptAuthority),
-        learningStatus: learnedMaintenance.updated ? 'persisted' : learnedMaintenance.reason,
-      };
+      for (const r of new Set([result, pass1])) {
+        r.effectiveMaintenance = {
+          ...r.effectiveMaintenance,
+          authority: effectiveMaintenanceReceipt(receiptAuthority),
+          learningStatus: learnedMaintenance.updated ? 'persisted' : learnedMaintenance.reason,
+        };
+      }
       setLiveMaintenanceAuthority(receiptAuthority);
+      // LOC-866: the ED state is the live run's (the safety pass on a past week), as it always was.
       const resultEdPatternOpen = edPatternOpen
-        || !!result.edPatternFired
-        || !!(result.heldDecisions ?? []).some(d => d.type === 'ed_pattern_lockout');
+        || !!safetyResult.edPatternFired
+        || !!(safetyResult.heldDecisions ?? []).some(d => d.type === 'ed_pattern_lockout');
       const scanNote = resolveProgressScanCoachNote({
         scan: scanCoachSummary,
         output: result,
@@ -2218,9 +2235,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // v2 assessment receipt (integration-plan.md §6): classified from the
       // engine's OWN outputs already in scope here (result.trend/goalPhase/
       // heldDecisions/loadSignal), never from a re-run or a scan-derived
-      // value. Anchored to nowMs = this run's own moment: the screen re-runs
-      // runWeeklyCoach fresh on every load (result above), so the decision
-      // and this receipt always move together from the same live inputs.
+      // value. Anchored to nowMs = this run's own moment (analysisNowMs: now
+      // for the live week, the end of the week for a past one): the screen
+      // re-runs runWeeklyCoach fresh on every load (result above), so the
+      // decision and this receipt always move together from the same inputs.
       // Anchoring to weekStart (Monday) would wrongly exclude the primary
       // flow, a scan taken just before a mid-week check-in; and the evidence
       // layer rejects any capturedAt after nowMs, so a scan can never enter
@@ -2236,17 +2254,19 @@ export default function CoachOutputScreen({ navigation, route }) {
         targetsChanged: scanTargetsChanged,
         heldDecisions: result.heldDecisions,
         loadSignal: result.loadSignal,
-        nowMs: Date.now(),
+        nowMs: showLive ? Date.now() : analysisNowMs,
       }) : null;
       setProgressScanCoachContext(scanNote ? { ...scanNote, packet: scanEvidencePacket } : null);
 
       // Persist ED-pattern state machine transition + telemetry.
       // Raise on first fire, clear on confirmed clearance.
+      // LOC-866: driven by safetyResult: the live run (the live clock, today's weight trend). On a past week that
+      // is the second pass, never the week's own, so a flag is never cleared on an old week's trend.
       try {
-        if (result.edPatternFired && !edPatternOpen) {
+        if (safetyResult.edPatternFired && !edPatternOpen) {
           await raiseEdPatternFlag(user.id, {
             reason: 'multi-signal harm check',
-            signals: result.edPatternSignals,
+            signals: safetyResult.edPatternSignals,
           });
           // Founder decision B (2026-09-23, D196; answers D92-11): tell the
           // cloud now, so migrate_180's gate and the push-suppression gates
@@ -2272,10 +2292,10 @@ export default function CoachOutputScreen({ navigation, route }) {
           try { await cancelMealReminders(); } catch (_) {}
           try { await cancelPlannedMealConfirm(); } catch (_) {}
           await trackEngineEvent(user.id, 'ed_pattern_flag_fired', {
-            signals: result.edPatternSignals,
+            signals: safetyResult.edPatternSignals,
             goalLockAdvanced,
           });
-        } else if (result.edPatternClearedThisWeek && edPatternOpen) {
+        } else if (safetyResult.edPatternClearedThisWeek && edPatternOpen) {
           await clearEdPatternFlag(user.id);
           // Decision B: the clear travels the same way, forward-only on the
           // server (cleared_at is set once, never nulled). Best effort.
@@ -2307,14 +2327,14 @@ export default function CoachOutputScreen({ navigation, route }) {
       // re-opens the weekly card -- the cohort dashboard counts
       // unique user-days, not raw event rows.
       try {
-        if (result.rapidLossCorrectionApplied) {
-          const heldRow = (result.heldDecisions ?? []).find(
+        if (safetyResult.rapidLossCorrectionApplied) {
+          const heldRow = (safetyResult.heldDecisions ?? []).find(
             d => d.type === 'rapid_loss_corrected',
           );
           await trackEngineEvent(user.id, 'rapid_loss_compression_triggered', {
             weekly_loss_pct: heldRow?.weeklyLossPct ?? null,
             energy_score: heldRow?.energyScore ?? null,
-            kcal_delta: heldRow?.kcalDelta ?? result.adjustments?.calories?.change ?? null,
+            kcal_delta: heldRow?.kcalDelta ?? safetyResult.adjustments?.calories?.change ?? null,
             days_compressed: 7,
           });
         }
@@ -2327,28 +2347,28 @@ export default function CoachOutputScreen({ navigation, route }) {
       // powers the FFM-floor hold rate alert. Fire-and-forget.
       try {
         trackEngineEvent(user.id, 'weekly_coach_run', {
-          held_decisions_count: (result.heldDecisions ?? []).length,
-          flags_fired: result.edPatternFired ? ['ed_pattern'] : [],
-          ffm_floor_held: !!result.ffmFloorHeld,
-          rapid_loss_compression: !!result.rapidLossCorrectionApplied,
-          adjustment_magnitude_kcal: result.adjustments?.calories?.change ?? 0,
+          held_decisions_count: (safetyResult.heldDecisions ?? []).length,
+          flags_fired: safetyResult.edPatternFired ? ['ed_pattern'] : [],
+          ffm_floor_held: !!safetyResult.ffmFloorHeld,
+          rapid_loss_compression: !!safetyResult.rapidLossCorrectionApplied,
+          adjustment_magnitude_kcal: safetyResult.adjustments?.calories?.change ?? 0,
         }).catch(() => {});
-        if (result.ffmFloorHeld) {
+        if (safetyResult.ffmFloorHeld) {
           trackEngineEvent(user.id, 'ffm_floor_hold_fired', {
-            ffm_floor_kcal: result.ffmFloorContext?.floorKcal ?? null,
-            current_intake_avg_kcal: result.ffmFloorContext?.recentIntakeAvgKcal ?? null,
+            ffm_floor_kcal: safetyResult.ffmFloorContext?.floorKcal ?? null,
+            current_intake_avg_kcal: safetyResult.ffmFloorContext?.recentIntakeAvgKcal ?? null,
           }).catch(() => {});
         }
         // COMP-026 (B): emit when the step-trend modifier was actually evaluated
         // (steps supplied, not on the rapid-loss path). Flags + buckets only:
         // no step counts, no weight, no PII.
-        if (result.stepModifier && result.stepModifier.reason !== 'not_evaluated') {
+        if (safetyResult.stepModifier && safetyResult.stepModifier.reason !== 'not_evaluated') {
           trackEngineEvent(user.id, 'step_tdee_modifier_evaluated', {
-            active: !!result.stepModifier.active,
-            direction: result.stepModifier.direction ?? 0,
-            gain: result.stepModifier.gain ?? 0.5,
-            reason: result.stepModifier.reason ?? null,
-            applied: !!result.stepTrendApplied,
+            active: !!safetyResult.stepModifier.active,
+            direction: safetyResult.stepModifier.direction ?? 0,
+            gain: safetyResult.stepModifier.gain ?? 0.5,
+            reason: safetyResult.stepModifier.reason ?? null,
+            applied: !!safetyResult.stepTrendApplied,
           }).catch(() => {});
         }
       } catch (e) {
@@ -2364,9 +2384,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       // future runs compute real elapsed weeks. This week's weekStart when a
       // change is applied now; otherwise the value carried from the previous
       // output (or null if none has ever been made).
-      const lastCalAdjustmentWeekStart = result.adjustments?.calories?.change
+      const lastCalAdjustmentWeekStartFor = (r) => (r.adjustments?.calories?.change
         ? weekStart
-        : prevCalAdjustmentWeekStart;
+        : prevCalAdjustmentWeekStart);
       // Coach-wiring audit finding 1 (2026-07-13): the off-target counter fed
       // to the engine was derived from lastOutput.consecutiveOffTargetWeeks
       // but NEVER persisted, so it could only ever be 0 or 1 and the standard
@@ -2375,37 +2395,59 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the React state object too: the apply handlers re-save the whole
       // record from state, so a missing field there would wipe it on the
       // first tap of Apply.
-      const persistedResult = { ...result, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart };
+      const withCarriedCounters = (r) => ({
+        ...r, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor(r),
+      });
+      // LOC-866: what is SAVED is only ever the week's own pass (pass1). On the live week that is the result shown;
+      // on a past week the live safety pass (livePass) may be the one shown, and it is never saved.
+      const persistedResult = withCarriedCounters(pass1);
       // PM-01(a) / PM-03: persist only a week the user actually checked in
       // for. This save used to run on EVERY load, so merely opening the
       // screen (the Monday push, the volyume://coach deep link) manufactured
       // a stored "decision" for a week with no evidence in it. The apply
       // handlers still re-save from state, and they can only run on a real
       // review.
-      if (weekWasCheckedIn) {
-        await saveCoachOutput(user.id, { weekStart, ...persistedResult });
-      }
-
-      // C2 (c): saveCoachOutput keeps this week's stored Applied and
-      // Declined records across the recompute (preserveAppliedAdjustments),
-      // but the in-memory output did not, so a reopen offered Apply again on
-      // a change already taken and a second tap stacked another step. Show
-      // what is stored: carry the same two maps into the state object, under
-      // the same rule the save uses (a map the fresh run carries wins). The
-      // object is this run's own, already saved above, so filling it in place
-      // keeps it the one object the apply handlers re-save from.
+      //
+      // LOC-866: and a PAST week that already has its decision stored is
+      // never rewritten by opening it. The stored record is what the user was
+      // told that week, with what they applied or declined; a later re-run
+      // (new weigh-ins, a different day, a re-weighted window) must not
+      // replace it. It is shown as stored, unless the live run carries a safety
+      // hold (see liveSafetyHolds), in which case the live run is shown instead,
+      // as it was before the clock fix, and still nothing is saved from it. Only
+      // the live week is re-saved on open (its inputs are still arriving), and a
+      // past week with no stored decision (checked in, never opened) is computed
+      // once for that week and saved.
+      let storedThisWeek = null;
       try {
-        const storedThisWeek = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart + 1 });
-        if (storedThisWeek && Number(storedThisWeek.weekStart) === Number(weekStart)) {
+        const stored = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart + 1 });
+        if (stored && Number(stored.weekStart) === Number(weekStart)) storedThisWeek = stored;
+      } catch (e) {
+        logError('CoachOutputScreen.storedWeekRead', e, { userId: user?.id });
+      }
+      // C2 (c): saveCoachOutput keeps this week's stored Applied and Declined
+      // records across the recompute (preserveAppliedAdjustments), but the
+      // in-memory output did not, so a reopen offered Apply again on a change
+      // already taken and a second tap stacked another step. Show what is
+      // stored: carry the same two maps into the state object, under the same
+      // rule the save uses (a map the fresh run carries wins).
+      const withStoredActions = (shown) => {
+        if (storedThisWeek) {
           for (const key of ['appliedAdjustments', 'declinedAdjustments']) {
-            if (!persistedResult[key] && storedThisWeek[key]) persistedResult[key] = storedThisWeek[key];
+            if (!shown[key] && storedThisWeek[key]) shown[key] = storedThisWeek[key];
           }
         }
-      } catch (e) {
-        logError('CoachOutputScreen.storedActionsMerge', e, { userId: user?.id });
+        return shown;
+      };
+      if (!viewingCurrentWeek && storedThisWeek && !showLive) {
+        setOutput(storedThisWeek);
+      } else {
+        if (weekWasCheckedIn && (viewingCurrentWeek || !storedThisWeek)) {
+          await saveCoachOutput(user.id, { weekStart, ...persistedResult });
+        }
+        // The object shown is the one the apply handlers re-save from.
+        setOutput(withStoredActions(showLive ? withCarriedCounters(livePass) : persistedResult));
       }
-
-      setOutput(persistedResult);
 
       // T2 (world-class-audit-2026-07-03/05-cohesion.md #4): viewing a real
       // review counts as "seen" even if the user never taps the Home banner's
@@ -2705,10 +2747,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   if (!coachingSetUp) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Coaching decision" onBack={handleClose} />
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+        <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <CoachingSetupCard surface="coach_output" onPress={() => navigation.navigate('CoachingSetup')} />
-        </View>
+        </Page>
       </SafeAreaView>
     );
   }
@@ -2717,8 +2758,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Coaching decision" onBack={handleClose} />
-        <LoadingView />
+        <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
+          <LoadingView />
+        </Page>
       </SafeAreaView>
     );
   }
@@ -2727,8 +2769,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   if (loadError) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Coaching decision" onBack={handleClose} />
-        <LoadErrorView onRetry={() => setReloadKey(k => k + 1)} onClose={handleClose} />
+        <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
+          <LoadErrorView onRetry={() => setReloadKey(k => k + 1)} onClose={handleClose} />
+        </Page>
       </SafeAreaView>
     );
   }
@@ -2737,8 +2780,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   if (!output || !output.hasEnoughData) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Coaching decision" onBack={handleClose} />
-        <InsufficientDataView dataNote={output?.dataNote} receipt={holdReceipt} onClose={handleClose} />
+        <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
+          <InsufficientDataView dataNote={output?.dataNote} receipt={holdReceipt} onClose={handleClose} />
+        </Page>
       </SafeAreaView>
     );
   }
@@ -2781,7 +2825,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   const lastOutcome = lastIntervention
     ? classifyOutcome(lastIntervention, {
       after: coachCtx,
-      windowMet: observationWindowMet(lastIntervention, { nowMs: Date.now() }),
+      // LOC-866: a past week's follow-up is judged as of that week, not today.
+      windowMet: observationWindowMet(lastIntervention, {
+        nowMs: weekStart === localWeekStartMs() ? Date.now() : localWeekEndMs(weekStart) - 1,
+      }),
     })
     : null;
   const lastOutcomeLine = lastOutcome
@@ -2956,16 +3003,17 @@ export default function CoachOutputScreen({ navigation, route }) {
   // on a change week the hero adjustment card carries the same eyebrow and
   // footer, so both kinds of week read the same way.
   const decisionAge = decisionAgeNote(weekStart, localWeekStartMs());
+  // LOC-866 (F-135): the week line is a sentence-case eyebrow, the range written as the
+  // weekly check-in writes it ("Mon 7 Sep – Sun 13 Sep", no year). LOC-742 Step 8 (item 47):
+  // the engine's phase word ("Lean bulk") is shown as the goal's own name ("Build muscle
+  // (lean gain)") at display only; weeklyCoach.js and the saved output keep the engine's word.
   const decisionEyebrow = (
-    <View style={styles.decisionEyebrow}>
-      {/* LOC-742 Step 8 (item 47): the engine's phase word ("Lean bulk") is shown as the
-          goal's own name ("Build muscle (lean gain)") on the redesigned path, at display
-          only. weeklyCoach.js and the saved output keep the engine's word. */}
-      <SectionLabel tone="muted" numberOfLines={2}>{`${t.redesign ? displayWeekLabel(weekLabel, userProfile?.trainingPhase) : weekLabel} · ${weekRangeLabel(weekStart)}`}</SectionLabel>
-      {/* C6 RB6-9 (D97-25): a decision older than its own week says so.
-          The Apply buttons stay live - resuming is the user's tap. */}
-      {decisionAge ? <Text style={[styles.decisionMeta, live.decisionMeta]}>{decisionAge}</Text> : null}
-    </View>
+    <DecisionEyebrow
+      weekLine={`${displayWeekLabel(weekLabel, userProfile?.trainingPhase)} · ${decisionWeekRange(weekStart)}`}
+      /* C6 RB6-9 (D97-25): a decision older than its own week says so.
+         The Apply buttons stay live - resuming is the user's tap. */
+      ageNote={decisionAge}
+    />
   );
   // NU-8: the engine grades every weekly decision's data confidence
   // (assessDataConfidence) and persists it; one calm line says how solid
@@ -2981,33 +3029,31 @@ export default function CoachOutputScreen({ navigation, route }) {
     || (!!output?.deloadSuggested && !isApplied(output, 'deload'))
     || (!!output?.dietBreakSuggested && !isApplied(output, 'dietBreak'));
   const timingLine = buildTimingLine({ checkinDayName, pending: !!hasPendingChange && !applyDisabled });
+  // LOC-866 (F-135): the reason is said ONCE. On a training step-up the line under the change
+  // is the reason; the engine's "why this week" is a second, differently worded statement of it
+  // (and says "this week" for a change that goes into next week), so it is left out then.
+  const whyIsRepeat = whyRepeatsChangeReason(output, zones.heroKind);
   const decisionFooter = (
-    <View style={styles.decisionFooter}>
-      {/* D93 / D-2: Manual mode strips the Apply pills; one line says who
+    <DecisionFooter onWhy={() => navigation.navigate('Methodology', { source: 'why_block' })}>
+      {/* D93 / D-2: Manual mode strips the Apply buttons; one line says who
           owns the change, on a hold week as on a change week. */}
       {applyDisabled ? (
-        <Text style={[styles.decisionMeta, live.decisionMeta]}>
+        <Type role="detail" tone="muted">
           Manual mode: these are suggestions. Your coach doesn't apply anything itself; any change is yours to make. Change modes in Settings, under Coaching.
-        </Text>
+        </Type>
       ) : null}
-      {whyThisWeek ? <Text style={[styles.decisionWhy, live.decisionWhy]}>{whyThisWeek}</Text> : null}
+      {whyThisWeek && !whyIsRepeat ? <Type role="body">{whyThisWeek}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (
         <View style={styles.decisionOutcome}>
-          <Ionicons name="refresh-outline" size={16} color={t.colors.textSecondary} style={styles.decisionOutcomeGlyph} />
-          <Text style={[styles.decisionWhy, live.decisionWhy, styles.decisionOutcomeText]}>{weeklyStory.outcome.text}</Text>
+          <Icon name="refresh-outline" role="inline" color={t.colors.textMuted} />
+          <Type role="sub" tone="muted" style={styles.decisionOutcomeText}>{weeklyStory.outcome.text}</Type>
         </View>
       ) : null}
-      <Text style={[styles.decisionMeta, live.decisionMeta]}>{timingLine}</Text>
-      {confidenceLine ? <Text style={[styles.decisionMeta, live.decisionMeta]}>{confidenceLine}</Text> : null}
-      <View style={[styles.decisionRule, live.decisionRule]} />
-      <LinkRow
-        icon="information-circle-outline"
-        label="How this decision was made"
-        onPress={() => navigation.navigate('Methodology', { source: 'why_block' })}
-      />
-    </View>
+      <Type role="detail" tone="muted">{timingLine}</Type>
+      {confidenceLine ? <Type role="detail" tone="muted">{confidenceLine}</Type> : null}
+    </DecisionFooter>
   );
 
   const trainingCardEl = (
@@ -3178,47 +3224,44 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Coaching decision" onBack={handleClose} />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
-        showsVerticalScrollIndicator={false}
-      >
+      <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
+        <View style={styles.stack}>
         {/* D15 (founder ruling 2026-07-09): the adherence-why line, said once
             ever, on the first real weekly output (showAdherenceWhy is set at
-            load time from the '@volyume_seen_*' flag and never re-shown). */}
+            load time from the '@volyume_seen_*' flag and never re-shown).
+            LOC-866 (F-135): a small muted line with a bulb glyph above the
+            decision, never a lead paragraph. */}
         {showAdherenceWhy ? (
-          <View style={styles.coachNoteRow}>
-            <Ionicons name="bulb-outline" size={14} color={t.colors.primary} />
-            <Text style={[styles.coachNoteText, live.coachNoteText]}>
-              Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.
-            </Text>
+          <View style={styles.coachNoteRow} testID="coach-note" accessible accessibilityLabel={ADHERENCE_WHY_TEXT}>
+            <Icon name="bulb" role="inline" color={t.colors.textMuted} />
+            <Type role="detail" tone="muted" style={styles.coachNoteText}>{ADHERENCE_WHY_TEXT}</Type>
           </View>
         ) : null}
 
-        {/* 1. THE DECISION. One elevated card, Today's hero shape. A change
+        {/* 1. THE DECISION. One panel in the approved Decision frame. A change
             week's hero adjustment card carries the same eyebrow and footer;
-            a hold week draws it here. "Hold everything" is a decision too,
-            never amber (Wave A B6); with safety holds active the copy
-            defers to them rather than claiming the plan is simply working. */}
+            a hold week draws it here. "Hold everything" is a decision too;
+            with safety holds active the copy defers to them rather than
+            claiming the plan is simply working. */}
         <Reanimated.View entering={stage(0, motion.hero)}>
           {heroCardEl ?? (
-            <Card elevated style={styles.decisionCard}>
+            <DecisionPanel footer={decisionFooter}>
               {decisionEyebrow}
-              <Text style={[styles.decisionTitle, live.decisionTitle]} accessibilityRole="header">
+              <Type role="section" accessibilityRole="header">
                 {heldDecisions && heldDecisions.length > 0
                   ? 'No changes this week.'
                   : 'Nothing to change. The plan is working.'}
-              </Text>
-              {decisionFooter}
-            </Card>
+              </Type>
+              <PanelRule />
+            </DecisionPanel>
           )}
         </Reanimated.View>
 
         {/* The remaining adjustments, collapsed under one expander. Each card
-            keeps its own Apply and "Applied" chip exactly. */}
+            keeps its own Apply and "Applied" text exactly. */}
         {/* Item 15: with two or fewer cards (always today) both show. */}
         {secondaryEls.length > 0 && secondaryEls.length <= 2 ? (
-          <View>
+          <View style={styles.stack}>
             {secondaryEls.map((el, i) => <View key={i}>{el}</View>)}
           </View>
         ) : null}
@@ -3238,8 +3281,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         {planEditNote ? (
           <Card style={styles.planEditCard} accessibilityRole="summary">
             <CardTitle title="Your meal plan" />
-            <Text style={[styles.planEditHeadline, live.planEditHeadline]}>{planEditNote.headline}</Text>
-            <Text style={[styles.planEditBody, live.planEditBody]}>{planEditNote.body}</Text>
+            <Type role="body">{planEditNote.headline}</Type>
+            <Type role="sub" tone="muted">{planEditNote.body}</Type>
             {planEditNote?.deepLink ? (
               <Button
                 title={planEditNote.deepLink.label}
@@ -3262,7 +3305,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         {zones.dietBreakInSafety ? dietBreakCardEl : null}
         {heldDecisions && heldDecisions.length > 0 ? (
           <View style={styles.section}>
-            <SectionLabel heading>{heldSectionLabel(heldDecisions)}</SectionLabel>
+            <SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>
             <HeldDecisionsCard decisions={heldDecisions} energyUnit={energyUnit} />
           </View>
         ) : null}
@@ -3271,14 +3314,14 @@ export default function CoachOutputScreen({ navigation, route }) {
             duplicate"). */}
         {weekRows.length > 0 ? (
           <Reanimated.View entering={stage(1)} style={styles.section}>
-            <SectionLabel heading>Your week</SectionLabel>
+            <SectionLabel variant="title" heading>Your week</SectionLabel>
             <WeekRowsCard rows={weekRows} />
             {/* U4: cycle-phase reassurance for a small period-week water rise
                 (advisory; only for a female user who flagged her period). */}
             {cyclePhaseNote?.note ? (
               <View style={styles.coachNoteRow}>
-                <Ionicons name="water-outline" size={14} color={t.colors.primary} />
-                <Text style={[styles.coachNoteText, live.coachNoteText]}>{cyclePhaseNote.note}</Text>
+                <Icon name="water-outline" role="inline" color={t.colors.textMuted} />
+                <Type role="detail" tone="muted" style={styles.coachNoteText}>{cyclePhaseNote.note}</Type>
               </View>
             ) : null}
           </Reanimated.View>
@@ -3302,15 +3345,15 @@ export default function CoachOutputScreen({ navigation, route }) {
               <CardTitle title={progressScanCoachContext.title} />
               {scanAssessmentPacket ? (
                 <>
-                  <Text style={[styles.planEditBody, live.planEditBody]}>{scanAssessmentPacket.receipt.headline}</Text>
+                  <Type role="body">{scanAssessmentPacket.receipt.headline}</Type>
                   {(scanAssessmentPacket.receipt.detail || scanAssessmentUsedSentence) ? (
-                    <Text style={[styles.scanAssessmentDetail, live.scanAssessmentDetail]}>
+                    <Type role="detail" tone="muted">
                       {scanAssessmentPacket.receipt.detail ?? scanAssessmentUsedSentence}
-                    </Text>
+                    </Type>
                   ) : null}
                 </>
               ) : (
-                <Text style={[styles.planEditBody, live.planEditBody]}>{progressScanCoachContext.body}</Text>
+                <Type role="body">{progressScanCoachContext.body}</Type>
               )}
             </Card>
           </View>
@@ -3320,15 +3363,15 @@ export default function CoachOutputScreen({ navigation, route }) {
             forward line (its register, its day). */}
         {(rampChanges.length > 0 || forwardLead) ? (
           <View style={styles.section}>
-            <SectionLabel heading>Next</SectionLabel>
+            <SectionLabel variant="title" heading>Next</SectionLabel>
             <Card padding="none">
               {rampChanges.map((c, i) => (
-                <TextRow key={c.text} first={i === 0} icon="trending-up-outline" title={c.text} sub={c.why} />
+                <TextRow key={c.text} first={i === 0} icon="trendUp" title={c.text} sub={c.why} />
               ))}
               {forwardLead ? (
                 <TextRow
                   first={rampChanges.length === 0}
-                  icon="calendar-outline"
+                  icon="calendar"
                   title={forwardLead.title}
                   sub={forwardLead.sub}
                 />
@@ -3340,64 +3383,63 @@ export default function CoachOutputScreen({ navigation, route }) {
         {/* B4: contest countdown. Deliberately BELOW the safety shelf (rule 1:
             holds outrank the countdown, unchanged) and null under any open
             wellbeing flag (rule 2/5, enforced in the pure lib). Neutral
-            styling, never amber. Process checkpoints only; peak week adds the
+            styling. Process checkpoints only; peak week adds the
             standard medical line (docs/b4-contest-countdown-ed-review-2026-07-02.md). */}
         {countdown ? (
           <Card style={styles.countdownCard} accessibilityRole="summary">
-            <Text style={[styles.countdownLine, live.countdownLine]}>{countdown.line}</Text>
+            <Type role="section">{countdown.line}</Type>
             {countdown.checkpoint ? (
               <>
-                <Text style={[styles.countdownCheckpointTitle, live.countdownCheckpointTitle]}>{countdown.checkpoint.title}</Text>
-                <Text style={[styles.countdownCheckpointDetail, live.countdownCheckpointDetail]}>{countdown.checkpoint.detail}</Text>
+                <Type role="label">{countdown.checkpoint.title}</Type>
+                <Type role="sub" tone="muted">{countdown.checkpoint.detail}</Type>
               </>
             ) : null}
             {countdown.isPeakWeek ? (
-              <Text style={[styles.countdownDisclaimer, live.countdownDisclaimer]}>
+              <Type role="detailSmall" tone="muted">
                 Volyume provides estimates and guidance, not medical advice. Consult a qualified professional before making significant changes to your diet or training.
-              </Text>
+              </Type>
             ) : null}
           </Card>
         ) : null}
 
-        {/* 4. PLAN AHEAD: rows that take you somewhere, in the app's own row
-            idiom (SettingRow, the Coach tab's NavRow): the amber glyph box
-            means "this goes somewhere". Coaching history is always here, so
-            a consistently on-target user has a route to it (Wave A B6). The
-            great-week share appears only on a genuinely great, ED-safe week
+        {/* 4. PLAN AHEAD: hairline rows that take you somewhere (NavRow, the
+            Coach tab's own row), no tile behind them. Past decisions is always
+            here, so a consistently on-target user has a route to it (Wave A B6).
+            The great-week share appears only on a genuinely great, ED-safe week
             (blueprint §5/§7); no haptic on either (wellbeing-adjacent). */}
         <View style={styles.section}>
-          <SectionLabel heading>Plan ahead</SectionLabel>
-          <Card padding="none" style={styles.navGroup}>
-            <SettingRow
-              icon="restaurant-outline"
+          <SectionLabel variant="title" heading>Plan ahead</SectionLabel>
+          <View>
+            <NavRow
+              first
               label="Plan next week's meals"
               sub={planningWeek ? 'Building your week' : "Built to next week's targets, with a shopping list."}
               onPress={openMealPlanChoice}
+              haptic={false}
               accessibilityLabel="Plan next week's meals"
             />
             {greatWeek ? (
-              <SettingRow
-                icon="share-outline"
+              <NavRow
                 label="Create share image"
                 sub="This week, as an image to share."
                 onPress={handleShareWeek}
+                haptic={false}
                 accessibilityLabel="Create share image"
               />
             ) : null}
-            <SettingRow
-              icon="time-outline"
-              label="Coaching history"
+            <NavRow
+              label="Past decisions"
               sub="Every week's decision and what stayed the same."
               onPress={() => navigation.navigate('CoachHeldHistory')}
-              accessibilityLabel="Coaching history"
+              haptic={false}
+              accessibilityLabel="Past decisions"
             />
-          </Card>
+          </View>
         </View>
 
         <Button
           title="Done"
-          variant="primary"
-          fullWidth
+          variant="secondary"
           onPress={handleClose}
           accessibilityLabel="Done"
         />
@@ -3405,475 +3447,64 @@ export default function CoachOutputScreen({ navigation, route }) {
         {/* D86 (founder 2026-07-23): the medical-guidance line stays; the
             science grounding lives on the Methodology screen, one tap from
             the decision card's link. */}
-        <Text style={[styles.credentialNote, live.credentialNote]}>
+        <Type role="detailSmall" tone="muted" style={styles.credentialNote}>
           Volyume provides estimates and guidance, not medical advice. Consult a qualified professional before making significant changes to your diet or training.
-        </Text>
-      </ScrollView>
+        </Type>
+        </View>
+      </Page>
     </SafeAreaView>
   );
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
+// LOC-866 (F-135): every value is a token of the approved kit (`redesignTokens.space`); type is
+// by role (Type), colour is the live theme's, so this block carries layout only.
+const S = redesignTokens.space;
 const styles = StyleSheet.create({
-  // ── D206 redesign (founder order 2026-09-26) ───────────────────────────────
-  // A section is the Coach tab's own: a label, then its group, 12 apart
-  // (YouScreen `section`); the page spaces sections by its content gap.
-  section: { gap: spacing.md },
-  // The decision card, Today's hero shape: the week eyebrow, the decision
-  // at h2 (the one loud line on the screen), then the footer.
-  decisionCard: { gap: spacing.sm },
-  decisionEyebrow: { gap: spacing.xxs },
-  decisionTitle: { ...type.h2, color: colors.textPrimary },
-  decisionFooter: { gap: spacing.sm },
-  decisionWhy: { ...type.bodySm, color: colors.textSecondary },
-  decisionMeta: { ...type.captionTight, color: colors.textMuted },
-  decisionOutcome: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  decisionOutcomeGlyph: { marginTop: spacing.xxs },
-  decisionOutcomeText: { flex: 1 },
-  decisionRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderSubtle, marginTop: spacing.xs },
-  // Plan ahead's rows run edge to edge inside their card, as in Settings.
-  navGroup: { overflow: 'hidden' },
-  // The held card's structured safety blocks keep the padding they had.
-  heldSafety: { padding: spacing.lg, gap: spacing.md },
-  coachNoteRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-  },
-  coachNoteText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  // R2 cohesion (2026-09-26, founder order): this card renders through the
-  // <Card> primitive now (box + radius + padding come from there); only the
-  // internal gap remains local. planEditHead is gone with it -- the title on
-  // all three uses is a SectionLabel, default tone.
-  planEditCard: {
-    gap: spacing.xs,
-  },
-  planEditHeadline: { ...type.body, color: colors.textPrimary },
-  planEditBody: { ...type.bodySm, color: colors.textSecondary },
-  // D86: scanAssessmentBlock/scanAssessmentHeadline deleted with the receipt
-  // sub-block; the compact card renders headline via planEditBody and one
-  // muted line via scanAssessmentDetail.
-  scanAssessmentDetail: { ...type.caption, color: colors.textSecondary },
-  // Founder device report 2026-08-06: the screen's quiet actions (formerly a
-  // mix of hand-rolled pills and bare text links) all render the shared
-  // Button secondary variant now; only these layout crumbs remain local.
-  // quietActionCentred retired (R2 cohesion): Coaching history moved into
-  // footerActions below, full width, no longer centred.
-  quietActionSpace: { marginTop: spacing.xs },
-  // D219 lane A3: the check-in card's set-by-set lines sit under the Apply row.
-  checkinLines: { marginTop: spacing.sm, gap: spacing.xs },
   safe: {
     flex: 1,
     backgroundColor: colors.background,
   },
-
-  // Scroll content
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-
+  // The page's blocks, 16 apart; a section (its title and its group) sits a little further
+  // from the block above it, as the Coach tab's sections do.
+  stack: { gap: S.lg },
+  section: { gap: S.sm, marginTop: S.sm },
+  // The once-ever coach note and the cycle-phase note: one small muted line with a glyph.
+  coachNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+  coachNoteText: { flex: 1, minWidth: 0 },
+  decisionOutcome: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+  decisionOutcomeText: { flex: 1, minWidth: 0 },
+  // An adjustment: the change as the value line, its reason, then the full-width Apply under the text.
+  adjustment: { gap: S.xs },
+  adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.sm },
+  adjustmentLabel: { flexShrink: 1 },
+  applySlot: { alignSelf: 'stretch', gap: S.sm, marginTop: S.sm },
+  keepAsIs: { alignSelf: 'center' },
+  applied: { textAlign: 'center', paddingVertical: S.md },
+  quietActionSpace: { marginTop: S.xs },
+  // D219 lane A3: the check-in card's set-by-set lines sit under the Apply row.
+  checkinLines: { gap: S.xs },
+  planEditCard: { gap: S.xs },
+  countdownCard: { gap: S.sm },
+  credentialNote: { textAlign: 'center' },
+  // The held card's structured safety blocks: plain text on the one grey panel.
+  heldSafety: { padding: S.lg, gap: S.lg },
+  safetyBlock: { gap: S.sm },
+  safetyActions: { gap: S.sm, marginTop: S.xs },
   // Insufficient data
-  insufficientIconRow: {
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  // R2 cohesion (2026-09-26): role-based type (rule 3); only this screen's
-  // own layout (centring, the gap below it) stays local.
-  insufficientTitle: {
-    ...type.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-    textAlign: 'center',
-  },
-  insufficientBody: {
-    ...type.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
+  insufficientCard: { gap: S.md },
+  insufficientIconRow: { alignItems: 'center' },
+  centred: { textAlign: 'center' },
   // A3 held-decision receipt inside the insufficient-data card.
-  receiptRows: {
-    alignSelf: 'stretch',
-    gap: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  receiptLabel: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginBottom: spacing.xxs,
-  },
-  receiptRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-  },
-  receiptRowText: {
-    ...type.bodySm, color: colors.textSecondary,
-  },
-  receiptUnlock: {
-    ...type.caption,
-    color: colors.textPrimary,
-    fontWeight: fontWeight.semibold,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-  },
-
-
-
-  // Generic card: box (surface, radius, border, padding) now comes from
-  // the <Card> primitive; only the non-box gap remains as a local extra.
-  card: {
-    gap: spacing.md,
-  },
-
-  // Next week adjustments
-  adjustmentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  adjustmentIconWrap: {
-    width: 32,
-    height: 32,
-    // R2 (2026-07-11): icon-backing family -> radius.md (control/input/
-    // icon-backing class, FOOD-DESIGN-STANDARD.md section 4). Was radius.sm.
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.hair,
-  },
-  adjustmentContent: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  adjustmentLabel: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-    flexShrink: 1,
-  },
-  // A1 verdict: the hero decision statement reads at heading size with
-  // tabular numerals (03 gap #1 elite description).
-  adjustmentLabelHero: {
-    ...type.h3,
-    color: colors.textPrimary,
-    flexShrink: 1,
-    fontVariant: ['tabular-nums'],
-  },
-  appliedChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs2,
-    backgroundColor: colors.successBg ?? colors.surface2,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-    borderWidth: 1, borderColor: withAlpha(colors.success ?? colors.primary, alpha.mid),
-  },
-  appliedChipText: {
-    ...type.captionStrong,
-    color: colors.success ?? colors.primary,
-  },
-  adjustmentNote: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  // NU-4: the pre-tap absolute + duration line (and the applied clamp line).
-  adjustmentDetail: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-    fontWeight: fontWeight.semibold,
-    fontVariant: ['tabular-nums'],
-  },
-  // NU-3: the floor/hold explanation that renders instead of the button.
-  adjustmentHold: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-    fontWeight: fontWeight.semibold,
-  },
-  // M4: the Apply buttons ride the Button primitive (primary = the A1
-  // one-amber hero, outline = every quiet Apply); this override keeps the
-  // shipped pill geometry on top of the primitive's chrome.
-  applyPill: {
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.lg,
-    minWidth: 84,
-    minHeight: touchTarget.minimum, // U-B-1 §5: WCAG/iOS touch target
-  },
-  applySlot: { alignSelf: 'center' },
-  applySlotStart: { alignSelf: 'flex-start', marginTop: spacing.md },
-
-  // Why this week
-  planNote: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs,
-    marginTop: spacing.md, paddingTop: spacing.md,
-    borderTopWidth: 1, borderTopColor: colors.border,
-  },
-  planNoteText: {
-    ...type.caption, flex: 1, color: colors.textMuted, lineHeight: 17,
-  },
-
-  // U-B-1 §5: ≥44px tap target for the quiet held-decision link.
-
-
-  // Diet break card (box from <Card>; only the gap is a local extra)
-  dietBreakCard: {
-    gap: spacing.sm,
-  },
-  // R2 cohesion (2026-09-26): role-based type (rule 3).
-  dietBreakTitle: {
-    ...type.title,
-    color: colors.textPrimary,
-  },
-  // A1 verdict: heading-size title when the diet break IS the decision.
-  dietBreakTitleHero: {
-    ...type.h3,
-    color: colors.textPrimary,
-  },
-  dietBreakBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  dietBreakFootnote: {
-    ...type.caption,
-    color: colors.textMuted,
-    lineHeight: 18,
-  },
-
-  // Button adoption: fill/radius/padding now come from <Button size="lg">
-  // (primary variant); only the local margin and the larger-than-default
-  // label size survive as overrides.
-  doneBtn: {
-    marginTop: spacing.sm,
-  },
-  doneBtnText: {
-    fontSize: fontSize.lg,
-  },
-  // A1 one-amber rule: Done on the main card is a quiet text action (03 gap
-  // #1). The solid doneBtn above stays for the insufficient-data and error
-  // views, where it is the only action on screen.
-  // Wave A B6: the permanent quiet route to the coaching history.
-  // B4 countdown: deliberately neutral (no amber). R2 cohesion (2026-09-26):
-  // renders through <Card> now, same family as its sibling surface cards
-  // (planEditCard/holdHeroCard/coachLeadCard/focusCard); marginTop is gone
-  // (the scroll content's own gap already separates it). The key stays,
-  // empty, only so the JSX below still names styles.countdownCard -- the
-  // ED/calm suppression gate that hides this surface is untouched.
-  countdownCard: {},
-  countdownLine: {
-    ...type.h3,
-    color: colors.textPrimary,
-  },
-  countdownCheckpointTitle: {
-    ...type.bodyStrong,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-  countdownCheckpointDetail: {
-    ...type.body,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  countdownDisclaimer: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-  },
-  credentialNote: {
-    ...type.caption,
-    color: colors.textMuted,
-    lineHeight: 17,
-    textAlign: 'center',
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.sm,
-  },
-  // D86: credentialNoteRow/credentialNoteInline/credentialTermRow deleted
-  // with the credential jargon row; credentialNote (the medical line) stays.
-
-  // Held decisions transparency card (box from <Card>; gap is the local extra)
-  heldCard: {
-    gap: spacing.sm,
-  },
-  edLockoutCard: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.warning,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  edLockoutHeader: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.warning,
-    textTransform: 'uppercase',
-    letterSpacing: letterSpacing.overline,
-  },
-  edLockoutTitle: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  edLockoutBody: {
-    fontSize: fontSize.sm,
-    color: colors.textPrimary,
-    lineHeight: 21,
-  },
-  edLockoutReadMoreBox: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  edLockoutReadMoreText: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    lineHeight: 21,
-  },
-  edLockoutCtaRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  edLockoutCtaPrimary: {
-    flex: 1,
-    minWidth: 140,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryFill,
-    alignItems: 'center',
-  },
-  edLockoutCtaPrimaryText: {
-    color: colors.onPrimary,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    fontSize: fontSize.sm,
-  },
-  edLockoutCtaGhost: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  edLockoutCtaGhostText: {
-    color: colors.textSecondary,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    fontSize: fontSize.sm,
-  },
-  edLockoutBottomNote: {
-    marginTop: spacing.xs,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontStyle: 'italic',
-    lineHeight: 18,
-  },
-  edClearedCard: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.success,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  edClearedHeader: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.success,
-    textTransform: 'uppercase',
-    letterSpacing: letterSpacing.overline,
-  },
-  edClearedTitle: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  edClearedBody: {
-    fontSize: fontSize.sm,
-    color: colors.textPrimary,
-    lineHeight: 21,
-  },
+  receiptRows: { alignSelf: 'stretch', gap: S.xs },
+  receiptRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+  receiptRowText: { flex: 1, minWidth: 0 },
 });
 
-// CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): the shared
-// "frozen base + live override" map for this screen's many function-component
-// scopes (AdjustmentRow, TrainingNextWeekCard, DietBreakCard,
-// HeldDecisionsCard, EdPatternLockoutBlock, EdPatternClearedBlock,
-// RapidLossCorrectedBlock, InsufficientDataView, LoadErrorView, and the
-// default-exported CoachOutputScreen) -- each calls
-// `const t = useTheme(); const live = buildLiveStyles(t);` (the default
-// export memoises this on `t` with useMemo, this screen is large and
-// re-renders often across its apply/settle state machine) and appends
-// `live.KEY` after `styles.KEY` in every style array, same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles. Extracted to one function so
-// every scope stays in step with the frozen `styles` block above and with
-// each other -- every key here mirrors only the colour/fontSize/type-bearing
-// sub-properties of the matching frozen style, at identical rest values;
-// pure layout keys (flex/gap/padding/width, no token) are correctly omitted,
-// there is nothing to unfreeze for them. This is colour/type PLUMBING ONLY:
-// it changes no logic, no copy, no render-condition ordering, including in
-// the ED-safety-adjacent blocks (held decisions, ED lockout/cleared,
-// rapid-loss-corrected), whose render logic stays byte-identical apart from
-// these style-array appends.
+// The screen's live background (the frozen `styles.safe` above is read once at import).
 function buildLiveStyles(t) {
   return {
-    decisionTitle: { ...t.type.h2, color: t.colors.textPrimary },
-    decisionWhy: { ...t.type.bodySm, color: t.colors.textSecondary },
-    decisionMeta: { ...t.type.captionTight, color: t.colors.textMuted },
-    decisionRule: { backgroundColor: t.colors.borderSubtle },
-    coachNoteText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    // R2 cohesion (2026-09-26): planEditCard/holdHeroCard/coachLeadCard/
-    // nextReadCard/focusCard/countdownCard now draw their box through
-    // <Card>, which already reads the live theme itself, so their live
-    // entries (and planEditHead/focusLabel/storyHeading, all retired in
-    // favour of SectionLabel) are gone from here too.
-    planEditHeadline: { ...t.type.body, color: t.colors.textPrimary },
-    planEditBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    scanAssessmentDetail: { ...t.type.caption, color: t.colors.textSecondary },
     safe: { backgroundColor: t.colors.background },
-    insufficientTitle: { ...t.type.h3, color: t.colors.textPrimary },
-    insufficientBody: { ...t.type.body, color: t.colors.textSecondary },
-    receiptLabel: { ...t.type.caption, color: t.colors.textMuted },
-    receiptRowText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    receiptUnlock: { ...t.type.caption, color: t.colors.textPrimary },
-    adjustmentIconWrap: { backgroundColor: t.colors.primaryBg },
-    adjustmentLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    adjustmentLabelHero: { ...t.type.h3, color: t.colors.textPrimary },
-    appliedChip: {
-      backgroundColor: t.colors.successBg ?? t.colors.surface2,
-      borderColor: withAlpha(t.colors.success ?? t.colors.primary, alpha.mid),
-    },
-    appliedChipText: { ...t.type.captionStrong, color: t.colors.success ?? t.colors.primary },
-    adjustmentNote: { ...t.type.bodySm, color: t.colors.textSecondary },
-    adjustmentDetail: { ...t.type.bodySm, color: t.colors.textPrimary },
-    adjustmentHold: { ...t.type.bodySm, color: t.colors.textPrimary },
-    planNote: { borderTopColor: t.colors.border },
-    planNoteText: { ...t.type.caption, color: t.colors.textMuted },
-    dietBreakTitle: { ...t.type.title, color: t.colors.textPrimary },
-    dietBreakTitleHero: { ...t.type.h3, color: t.colors.textPrimary },
-    dietBreakBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    dietBreakFootnote: { ...t.type.caption, color: t.colors.textMuted },
-    doneBtnText: { fontSize: t.fontSize.lg },
-    countdownLine: { ...t.type.h3, color: t.colors.textPrimary },
-    countdownCheckpointTitle: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    countdownCheckpointDetail: { ...t.type.body, color: t.colors.textSecondary },
-    countdownDisclaimer: { ...t.type.caption, color: t.colors.textMuted },
-    credentialNote: { ...t.type.caption, color: t.colors.textMuted },
-    edLockoutCard: { backgroundColor: t.colors.surface2, borderColor: t.colors.warning },
-    edLockoutHeader: { fontSize: t.fontSize.xs, color: t.colors.warning },
-    edLockoutTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    edLockoutBody: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    edLockoutReadMoreBox: { borderTopColor: t.colors.border },
-    edLockoutReadMoreText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    edLockoutCtaPrimary: { backgroundColor: t.colors.primaryFill },
-    edLockoutCtaPrimaryText: { color: t.colors.onPrimary, fontSize: t.fontSize.sm },
-    edLockoutCtaGhost: { borderColor: t.colors.border },
-    edLockoutCtaGhostText: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    edLockoutBottomNote: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    edClearedCard: { backgroundColor: t.colors.surface2, borderColor: t.colors.success },
-    edClearedHeader: { fontSize: t.fontSize.xs, color: t.colors.success },
-    edClearedTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    edClearedBody: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
   };
 }

@@ -1,14 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { startOfWeek } from 'date-fns/startOfWeek';
 import { endOfWeek } from 'date-fns/endOfWeek';
-import { format } from 'date-fns/format';
 import { isWithinInterval } from 'date-fns/isWithinInterval';
 import { useNavigation } from '@react-navigation/native';
-import { colors, spacing, fontSize, fontWeight, radius, type, withAlpha, circle, alpha, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup, getCurrentMesocycleWeek } from '../lib/database';
 import { calculateWeeklyVolume, shouldDeload, MUSCLE_DISPLAY_NAMES, summariseWorkoutSets, buildLast4WeekDeloadBuckets } from '../lib/algorithms';
@@ -17,18 +14,22 @@ import useAppStore from '../store/useAppStore';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
 import { useShallow } from 'zustand/react/shallow';
 import Card from '../components/Card';
+import Page from '../components/Page';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
 import BackHeader from '../components/BackHeader';
 import EmptyState from '../components/EmptyState';
 import SectionLabel from '../components/SectionLabel';
 import { navigateCrossTab, navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
-import { NavRow, NavGroup } from '../components/NavRow';
-import { reviewWeekRange, reviewDecisionLabel } from '../lib/coachHomeCopy';
+import { NavRow } from '../components/NavRow';
+import { reviewDecisionLabel } from '../lib/coachHomeCopy';
+import { formatWeekRange } from '../lib/checkinDerive';
 // D219 (design 5.3, lane A5): the check-in review reads the ONE judgement every
 // surface that judges a muscle's weekly sets reads (volumeJudgement.js: the
 // role-aware band function, the muscle's role from the active plan's facts),
 // so a muscle the plan raised reads inside its focus range with the reason and
 // nothing here calls planned focus volume "more than you can recover from".
-import { judgeWeek, roleFor, toneColors, GROUP, TONE } from '../lib/volumeJudgement';
+import { judgeWeek, roleFor, GROUP } from '../lib/volumeJudgement';
 import { DOT_JOIN } from '../lib/format';
 
 // --- Helpers -----------------------------------------------------------------
@@ -119,65 +120,44 @@ let _planRoles = {};
 
 // --- Sub-components -----------------------------------------------------------
 
-function SectionHeading({ title }) {
-  return <SectionLabel>{title}</SectionLabel>;
-}
-
-function VolumeRow({ muscle, data }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
-  const judgement = judgeMuscle(muscle, data);
-  const dot = toneColors(t.colors)[judgement.tone];
-  const label = judgement.label;
-  const displayName = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
-  const sets = Math.round(data.workingSets);
-
-  if (t.redesign) {
-    // Review item 62 (the clip check at 360 wide, 2.0x text): the verdict is
-    // a line of its own under the name and the set count, in whole words,
-    // never a fixed-width badge beside them. Same name, count and verdict.
-    return (
-      <View style={styles.volumeRowDesign} accessible accessibilityLabel={`${displayName}, ${sets} ${sets === 1 ? 'set' : 'sets'}, ${label}`}>
-        <View style={styles.volumeTop}>
-          <View style={[styles.volumeDot, { backgroundColor: dot }]} />
-          <Text style={[styles.volumeMuscleName, styles.volumeShrink, live.volumeMuscleName]}>{displayName}</Text>
-          <Text style={[styles.volumeSetCount, live.volumeSetCount]}>{sets} {sets === 1 ? 'set' : 'sets'}</Text>
-        </View>
-        <Text style={[styles.volumeVerdict, live.volumeSetCount]}>{label}</Text>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.volumeRow}>
-      <View style={[styles.volumeDot, { backgroundColor: dot }]} />
-      <Text style={[styles.volumeMuscleName, live.volumeMuscleName]}>{displayName}</Text>
-      <Text style={[styles.volumeSetCount, live.volumeSetCount]}>{sets} {sets === 1 ? 'set' : 'sets'}</Text>
-      <View style={[styles.volumeBadge, { backgroundColor: withAlpha(dot, alpha.tint) }]}>
-        <Text style={[styles.volumeBadgeText, { color: dot }]}>{label}</Text>
-      </View>
-    </View>
-  );
-}
-
 const PROGRESSION_WIN_NOTE = 'Consistent small improvements are the foundation of long-term progress.';
+const S = redesignTokens.space;
 
-function InsightRow({ icon, iconColor, text, subtext }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
+/** One muscle's week: its name and set count, the verdict said once above a run of equal verdicts (F-136). */
+function MuscleRow({ muscle, data, verdict, first }) {
+  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const sets = Math.round(data.workingSets);
+  const setsText = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
   return (
-    <View style={styles.insightRow}>
-      <Ionicons name={icon} size={16} color={iconColor || t.colors.textSecondary} style={styles.insightIcon} />
-      <View style={styles.insightTextWrap}>
-        <Text style={[styles.insightText, live.insightText]}>{text}</Text>
-        {subtext ? <Text style={[styles.insightSubtext, live.insightSubtext]}>{subtext}</Text> : null}
+    <View
+      style={[styles.muscleRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}
+      accessible
+      accessibilityLabel={`${name}, ${setsText}, ${verdict}`}
+    >
+      <Type role="label" style={styles.muscleName}>{name}</Type>
+      <Type role="label" tone="muted">{setsText}</Type>
+    </View>
+  );
+}
+
+/** A line of the review: an optional mark, the point, and an optional detail. */
+function InsightRow({ icon, text, subtext, first }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.insightRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}>
+      {icon ? <Icon name={icon} role="inline" color={t.colors.textMuted} /> : null}
+      <View style={styles.insightCopy}>
+        <Type role="label">{text}</Type>
+        {subtext ? <Type role="detail" tone="muted" style={styles.insightSub}>{subtext}</Type> : null}
       </View>
     </View>
   );
+}
+
+/** "Back, Glutes and Quads": names joined the way a sentence reads. */
+function joinNames(names) {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 // --- Main screen --------------------------------------------------------------
@@ -192,14 +172,10 @@ export default function CoachReviewScreen({ route }) {
   // holds a completed decision, which is why the decision row below keys off it.
   const requestedWeekStart = Number(route?.params?.weekStart);
   const hasRequestedWeek = Number.isFinite(requestedWeekStart) && requestedWeekStart > 0;
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why.
   const t = useTheme();
   // LOC-742 Step 8 (review item 30): the button that opens this screen says
-  // "View coaching review", so the redesigned screen carries the same name.
-  const reviewTitle = t.redesign ? 'Coaching review' : 'Weekly volume review';
-  const live = buildLiveStyles(t);
+  // "View coaching review", so the screen carries the same name.
+  const reviewTitle = 'Coaching review';
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -379,10 +355,8 @@ export default function CoachReviewScreen({ route }) {
   // Joint discomfort flag from recent workouts
   const jointFlag = weeklyWorkouts.some(w => (w.jointDiscomfort || 0) >= 2);
 
-  const dateLabel =
-    weekRange.start && weekRange.end
-      ? `${reviewWeekRange(weekRange.start.getTime())} ${format(weekRange.end, 'yyyy')}`
-      : '';
+  // F-136: the week is written exactly as the weekly check-in writes it ("Mon 14 Sep – Sun 20 Sep").
+  const dateLabel = weekRange.start && weekRange.end ? formatWeekRange(weekRange.start) : '';
 
   function retryLoad() {
     setLoadError(false);
@@ -394,14 +368,15 @@ export default function CoachReviewScreen({ route }) {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title={reviewTitle} />
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: t.screenPadding, gap: spacing.md }}>
-          <SkeletonCard height={96} />
-          <SkeletonCard height={180} />
-          <SkeletonCard height={140} />
-          <SkeletonCard height={140} />
-        </ScrollView>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <Page header={<BackHeader title={reviewTitle} />}>
+          <View style={styles.skeletons}>
+            <SkeletonCard height={96} />
+            <SkeletonCard height={180} />
+            <SkeletonCard height={140} />
+            <SkeletonCard height={140} />
+          </View>
+        </Page>
       </SafeAreaView>
     );
   }
@@ -409,9 +384,8 @@ export default function CoachReviewScreen({ route }) {
   // U-B-6: a real read failure is shown as a retryable error, never as "no sessions".
   if (loadError) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title={reviewTitle} />
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingHorizontal: t.screenPadding, gap: spacing.md }}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <Page header={<BackHeader title={reviewTitle} />}>
           <EmptyState
             icon="warning-outline"
             title="Couldn't load your review"
@@ -419,22 +393,38 @@ export default function CoachReviewScreen({ route }) {
             actionLabel="Try again"
             onAction={retryLoad}
           />
-        </ScrollView>
+        </Page>
       </SafeAreaView>
     );
   }
 
   const hasData = weeklyWorkouts.length > 0;
 
-  return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={reviewTitle} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
+  // F-136: the verdict is said once above a run of muscles that share it (sets run most first, so equal
+  // verdicts sit together), not once under each of eleven rows.
+  let lastVerdict = null;
+  const volumeRows = trainedMuscles.map(([muscle, data], i) => {
+    const verdict = judgeMuscle(muscle, data).label;
+    const heading = verdict !== lastVerdict ? verdict : null;
+    lastVerdict = verdict;
+    return { muscle, data, verdict, heading, first: heading !== null || i === 0 };
+  });
 
-        {/* Date range subline, relocated here now the BackHeader carries the
-            page title (previously duplicated as an in-body "Training review"
-            heading, drawing a double header under the native bar). */}
-        {dateLabel ? <Text style={[styles.headerDate, live.headerDate]}>{dateLabel}</Text> : null}
+  // What went well: one line per verdict and reason (the muscles that share it), not the same sentence under each muscle.
+  const wellGroups = [];
+  for (const [muscle, data] of optimalMuscles) {
+    const j = judgeMuscle(muscle, data);
+    const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+    const detail = j.reason ?? j.line;
+    const group = wellGroups.find((g) => g.label === j.label && g.detail === detail);
+    if (group) group.names.push(name); else wellGroups.push({ label: j.label, detail, names: [name] });
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <Page header={<BackHeader title={reviewTitle} />}>
+
+        {dateLabel ? <Type role="sub" tone="muted">{dateLabel}</Type> : null}
 
         {/* -- No data state -- */}
         {!hasData && (
@@ -452,52 +442,42 @@ export default function CoachReviewScreen({ route }) {
 
         {hasData && (
           <>
-            {/* -- Sessions this week -- */}
-            <Card>
-              <Text style={[styles.cardTitle, live.cardTitle]}>{`Sessions ${weekWord}`}</Text>
-              {/* Review item 64: on the redesigned path every cell is as wide as its own
-                  content and the row wraps whole cells, so three sit across where they fit
-                  and "Triceps most trained" drops whole to the next row at large text. */}
-              <View style={[styles.statsRow, t.redesign && styles.statsRowWrap]}>
-                <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
-                  <Text style={[styles.statValue, live.statValue]}>{weeklyWorkouts.length}</Text>
-                  <Text style={[styles.statLabel, live.statLabel]}>{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Text>
+            {/* -- The week in numbers: whole cells that wrap, so three sit across where they fit and the
+                   most trained muscle drops whole to the next row at large text (review item 64). -- */}
+            <Card padding="md" style={styles.stats}>
+              <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'This week' : 'That week'}</Type>
+              <View style={styles.statsRow}>
+                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${weeklyWorkouts.length === 1 ? 'session' : 'sessions'}`}>
+                  <Type role="big">{String(weeklyWorkouts.length)}</Type>
+                  <Type role="detail" tone="muted">{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Type>
                 </View>
-                {t.redesign ? null : <View style={[styles.statDivider, live.statDivider]} />}
-                <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
-                  <Text style={[styles.statValue, live.statValue]}>{Math.round(totalSets)}</Text>
-                  <Text style={[styles.statLabel, live.statLabel]}>total sets</Text>
+                <View style={styles.stat} accessible accessibilityLabel={`${Math.round(totalSets)} total sets`}>
+                  <Type role="big">{String(Math.round(totalSets))}</Type>
+                  <Type role="detail" tone="muted">total sets</Type>
                 </View>
-                {topMuscle && (
-                  <>
-                    {t.redesign ? null : <View style={[styles.statDivider, live.statDivider]} />}
-                    <View style={[styles.statItem, t.redesign && styles.statItemOwn]}>
-                      <Text style={[styles.statValue, live.statValue]} numberOfLines={t.redesign ? undefined : 1}>{topMuscle}</Text>
-                      <Text style={[styles.statLabel, live.statLabel]}>most trained</Text>
-                    </View>
-                  </>
-                )}
+                {topMuscle ? (
+                  <View style={styles.stat} accessible accessibilityLabel={`${topMuscle} most trained`}>
+                    <Type role="big">{topMuscle}</Type>
+                    <Type role="detail" tone="muted">most trained</Type>
+                  </View>
+                ) : null}
               </View>
             </Card>
 
             {/* -- Volume status -- */}
             {trainedMuscles.length > 0 && (
               <View style={styles.section}>
-                <SectionHeading title={`Volume ${weekWord}`} />
-                <Text style={[styles.sectionSubtext, live.sectionSubtext]}>
+                <SectionLabel variant="title" heading>{`Volume ${weekWord}`}</SectionLabel>
+                <Type role="sub" tone="muted">
                   How much training each muscle group received, and whether it falls within a helpful range for growth.
-                </Text>
-                <Card style={styles.cardNoPad}>
-                  {trainedMuscles.map(([muscle, data], i) => (
-                    <View
-                      key={muscle}
-                      style={[
-                        styles.volumeRowWrap,
-                        i < trainedMuscles.length - 1 && styles.volumeRowBorder,
-                        i < trainedMuscles.length - 1 && live.volumeRowBorder,
-                      ]}
-                    >
-                      <VolumeRow muscle={muscle} data={data} />
+                </Type>
+                <Card padding="md" style={styles.list}>
+                  {volumeRows.map((row) => (
+                    <View key={row.muscle}>
+                      {row.heading ? (
+                        <Type role="detail" tone="muted" style={row === volumeRows[0] ? styles.bandFirst : styles.band}>{row.heading}</Type>
+                      ) : null}
+                      <MuscleRow muscle={row.muscle} data={row.data} verdict={row.verdict} first={row.first} />
                     </View>
                   ))}
                 </Card>
@@ -506,120 +486,99 @@ export default function CoachReviewScreen({ route }) {
 
             {/* -- What went well -- */}
             <View style={styles.section}>
-              <SectionHeading title="What went well" />
-              {optimalMuscles.length === 0 && progressionWins.length === 0 ? (
-                <Card>
-                  <Text style={[styles.emptySubText, live.emptySubText]}>
-                    Keep logging sessions and patterns will show up here.
-                  </Text>
+              <SectionLabel variant="title" heading>What went well</SectionLabel>
+              {wellGroups.length === 0 && progressionWins.length === 0 ? (
+                <Card padding="md" style={styles.list}>
+                  <Type role="body" tone="muted">Keep logging sessions and patterns will show up here.</Type>
                 </Card>
               ) : (
-                <Card style={styles.insightCard}>
-                  {/* Review item 31: the same encouragement is said once under the
-                      heading on the redesigned path, not under every win. */}
-                  {t.redesign && progressionWins.length > 0 ? (
-                    <Text style={[styles.sectionSubtext, live.sectionSubtext]}>{PROGRESSION_WIN_NOTE}</Text>
-                  ) : null}
-                  {optimalMuscles.map(([muscle, data]) => {
-                    const j = judgeMuscle(muscle, data);
-                    return (
+                <>
+                  {progressionWins.length > 0 ? <Type role="sub" tone="muted">{PROGRESSION_WIN_NOTE}</Type> : null}
+                  <Card padding="md" style={styles.list}>
+                    {wellGroups.map((g, i) => (
                       <InsightRow
-                        key={muscle}
-                        icon="checkmark-circle-outline"
-                        iconColor={t.colors.success}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
-                        subtext={j.reason ?? j.line}
+                        key={`${g.label}-${g.detail}`}
+                        first={i === 0}
+                        icon="check"
+                        text={`${joinNames(g.names)}${DOT_JOIN}${g.label.toLowerCase()}`}
+                        subtext={g.detail}
                       />
-                    );
-                  })}
-                  {progressionWins.map((win, i) => (
-                    <InsightRow
-                      key={`win-${i}`}
-                      icon="trending-up-outline"
-                      iconColor={t.colors.primary}
-                      text={`${win.exerciseName}${DOT_JOIN}${win.detail}`}
-                      subtext={t.redesign ? null : PROGRESSION_WIN_NOTE}
-                    />
-                  ))}
-                </Card>
+                    ))}
+                    {progressionWins.map((win, i) => (
+                      <InsightRow
+                        key={`win-${i}`}
+                        first={wellGroups.length === 0 && i === 0}
+                        icon="trendUp"
+                        text={`${win.exerciseName}${DOT_JOIN}${win.detail}`}
+                      />
+                    ))}
+                  </Card>
+                </>
               )}
             </View>
 
             {/* -- What to watch -- */}
             <View style={styles.section}>
-              <SectionHeading title="What stood out" />
+              <SectionLabel variant="title" heading>What stood out</SectionLabel>
               {watchMuscles.length === 0 && !showDeloadSuggestion && !jointFlag ? (
-                <Card>
-                  <Text style={[styles.emptySubText, live.emptySubText]}>
-                    {`Nothing to flag ${weekWord}, your training is looking nicely balanced.`}
-                  </Text>
+                <Card padding="md" style={styles.list}>
+                  <Type role="body" tone="muted">{`Nothing to flag ${weekWord}. Your training is looking nicely balanced.`}</Type>
                 </Card>
               ) : (
-                <Card style={styles.insightCard}>
-                  {watchMuscles.map(([muscle, data]) => {
-                    const j = judgeMuscle(muscle, data);
-                    return (
-                      <InsightRow
-                        key={muscle}
-                        icon="information-circle-outline"
-                        iconColor={j.tone === TONE.BEYOND ? t.colors.macroCarb : t.colors.textMuted}
-                        text={`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`}
-                        subtext={j.line}
-                      />
-                    );
-                  })}
-
-                  {showDeloadSuggestion && (
-                    <InsightRow
-                      icon="battery-half-outline"
-                      iconColor={t.colors.warning}
-                      text="Your recent sessions show signs of building fatigue"
-                      subtext="This looks back over your last four weeks. It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions."
-                    />
-                  )}
-
-                  {jointFlag && (
-                    <InsightRow
-                      icon="medkit-outline"
-                      iconColor={t.colors.error}
-                      text={`Joint discomfort noted during sessions ${weekWord}`}
-                      subtext="If a movement hurts, swap it for a pain-free one, or add the pain under Injuries & limitations so your plan works around it."
-                    />
-                  )}
+                <Card padding="md" style={styles.list}>
+                  {(() => {
+                    const rows = [];
+                    watchMuscles.forEach(([muscle, data]) => {
+                      const j = judgeMuscle(muscle, data);
+                      rows.push({ key: muscle, text: `${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`, subtext: j.line });
+                    });
+                    if (showDeloadSuggestion) {
+                      rows.push({
+                        key: 'fatigue',
+                        text: 'Your recent sessions show signs of building fatigue',
+                        subtext: "This looks back over your last four weeks. It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions.",
+                      });
+                    }
+                    if (jointFlag) {
+                      rows.push({
+                        key: 'joint',
+                        text: `Joint discomfort noted during sessions ${weekWord}`,
+                        subtext: 'If a movement hurts, swap it for a pain-free one, or add the pain under Injuries & limitations so your plan works around it.',
+                      });
+                    }
+                    return rows.map((r, i) => <InsightRow key={r.key} first={i === 0} text={r.text} subtext={r.subtext} />);
+                  })()}
                 </Card>
               )}
             </View>
 
-            {/* D204 addendum 3 (lead ruling, 2026-09-26): the "What to focus
-                on next week" section is retired. Every line in it told the
-                athlete how to train next week (reduce sets, add a session,
-                make it a recovery week), the one thing D204 rules no surface
-                does ("the plan prescribes the sessions"), and it sat under a
-                row saying the review is "not an instruction". What it drew
-                on is described above in "What stood out"; the plan and the
-                weekly check-in carry any change. */}
+            {/* D204 addendum 3 (lead ruling, 2026-09-26): the "What to focus on next week" section is retired.
+                Every line in it told the athlete how to train next week, the one thing D204 rules no surface
+                does ("the plan prescribes the sessions"). The plan and the weekly check-in carry any change. */}
           </>
         )}
 
-        {/* LOC-858: the way on to the coaching decision, as the approved review
-            frame ends (src/preview/b/coach/Review.js, tag loc742-samples). It
-            is drawn for the week the screen was opened for, with or without
-            sessions, and opens that week's CoachOutput. CoachOutput is
-            registered in the Coach stack only, and this screen is also reached
-            from Recovery (Progress stack): opened in place from the Coach stack
-            (Back returns to this review), through the tab from anywhere else. */}
+        {/* LOC-858: the way on to the coaching decision, as the approved review frame ends
+            (src/preview/b/coach/Review.js, tag loc742-samples). It is drawn for the week the screen was
+            opened for, with or without sessions, and opens that week's CoachOutput. CoachOutput is
+            registered in the Coach stack only, and this screen is also reached from Recovery (Progress
+            stack): opened in place from the Coach stack (Back returns to this review), through the tab from
+            anywhere else. Your week (F-122) is the second way into the weekly story. */}
         {hasRequestedWeek ? (
-          <NavGroup>
+          <View style={styles.section}>
             <NavRow
-              icon="git-branch-outline"
+              first
               label={reviewDecisionLabel(isCurrentWeek)}
               onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: weekRange.start ? weekRange.start.getTime() : requestedWeekStart })}
             />
-          </NavGroup>
+            <NavRow
+              label="Your week"
+              sub="Training, eating and your coach's decision"
+              onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'WeeklyStory')}
+            />
+          </View>
         ) : null}
-
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
+      </Page>
     </SafeAreaView>
   );
 }
@@ -627,182 +586,18 @@ export default function CoachReviewScreen({ route }) {
 // --- Styles -------------------------------------------------------------------
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.xl,
-  },
-  bottomSpacer: {
-    height: spacing.xxxl,
-  },
-
-  // Date range subline (BackHeader now carries the page title).
-  headerDate: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginBottom: -spacing.sm,
-  },
-
-  // Cards
-  cardNoPad: {
-    padding: 0,
-    overflow: 'hidden',
-  },
-  cardTitle: {
-    ...type.overline,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
-
-  // Sessions stats row
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  // Redesigned path (review item 64): a row of whole cells, each sized by its content.
-  statsRowWrap: {
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    columnGap: spacing.lg,
-    rowGap: spacing.md,
-  },
-  statItemOwn: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 'auto',
-    alignItems: 'flex-start',
-  },
-  statValue: {
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.heavy,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  statLabel: {
-    ...type.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: colors.border,
-  },
-
-  // Sections
-  section: {
-    gap: spacing.sm,
-  },
-  sectionSubtext: {
-    ...type.captionTight,
-    color: colors.textMuted,
-  },
-
-  // Volume rows
-  volumeRowWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  volumeRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  volumeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  // Redesigned path: name and count on one line, the verdict under it.
-  volumeRowDesign: { gap: spacing.xxs },
-  volumeTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  volumeShrink: { flexShrink: 1, minWidth: 0 },
-  volumeVerdict: { marginLeft: spacing.md + 8, flexShrink: 1 },
-  volumeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: circle(8),
-  },
-  volumeMuscleName: {
-    flex: 1,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
-  },
-  volumeSetCount: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-  },
-  volumeBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    minWidth: 80,
-    alignItems: 'center',
-  },
-  volumeBadgeText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-
-  // Insight rows
-  insightCard: {
-    gap: spacing.md,
-  },
-  insightRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  insightIcon: {
-    marginTop: spacing.xxs,
-  },
-  insightTextWrap: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  insightText: {
-    ...type.bodySm,
-    fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
-  },
-  insightSubtext: {
-    ...type.captionTight,
-    color: colors.textSecondary,
-  },
-
-  emptySubText: {
-    ...type.bodySm,
-    color: colors.textMuted,
-  },
+  safe: { flex: 1 },
+  skeletons: { gap: S.md },
+  stats: { marginTop: S.md },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: S.lg, rowGap: S.md, marginTop: S.sm },
+  stat: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'flex-start' },
+  section: { marginTop: S.xl },
+  list: { marginTop: S.sm },
+  band: { marginTop: S.md },
+  bandFirst: { marginTop: S.xs },
+  muscleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.sm },
+  muscleName: { flexShrink: 1 },
+  insightRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.sm },
+  insightCopy: { flex: 1, minWidth: 0 },
+  insightSub: { marginTop: S.xs },
 });
-
-// CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): buildLiveStyles
-// mirrors only the colour/fontSize/type-bearing sub-properties of the frozen
-// `styles` block above, at identical rest values; pure layout keys (flex/
-// padding/gap, no token) are correctly omitted. Same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    headerDate: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    cardTitle: { ...t.type.overline, color: t.colors.textMuted },
-    statValue: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
-    statLabel: { ...t.type.caption, color: t.colors.textSecondary },
-    statDivider: { backgroundColor: t.colors.border },
-    sectionSubtext: { ...t.type.captionTight, color: t.colors.textMuted },
-    volumeRowBorder: { borderBottomColor: t.colors.borderSubtle },
-    volumeMuscleName: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    volumeSetCount: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    insightText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    insightSubtext: { ...t.type.captionTight, color: t.colors.textSecondary },
-    emptySubText: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
-}

@@ -57,9 +57,11 @@ describe('Item 6: HomeScreen derives the badge from the durable marker, not show
   });
 });
 
+// RE-PINNED (LOC-866): the shown object is set by setOutput(withStoredActions(...)) now (a past week may show the
+// stored record or the live safety pass); the block after it is unchanged.
 describe('T2: CoachOutputScreen clears the SAME dismissal flag on a real review', () => {
   test('gated on hasEnoughData, not the insufficient-data hold', () => {
-    const site = COACH.indexOf('setOutput(persistedResult);');
+    const site = COACH.indexOf('setOutput(withStoredActions(');
     expect(site).toBeGreaterThan(-1);
     const window = COACH.slice(site, site + 1900);
     expect(window).toMatch(/if \(result\.hasEnoughData\) \{/);
@@ -68,7 +70,7 @@ describe('T2: CoachOutputScreen clears the SAME dismissal flag on a real review'
   });
 
   test('also writes the durable per-user "last viewed" marker (Item 6, D141)', () => {
-    const site = COACH.indexOf('setOutput(persistedResult);');
+    const site = COACH.indexOf('setOutput(withStoredActions(');
     expect(site).toBeGreaterThan(-1);
     const window = COACH.slice(site, site + 1900);
     expect(window).toMatch(

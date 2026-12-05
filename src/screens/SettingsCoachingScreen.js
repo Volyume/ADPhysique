@@ -1,12 +1,10 @@
 import { useState, useCallback } from 'react';
 import { View, StyleSheet, Switch } from 'react-native';
-import Text from '../components/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, type, withAlpha, alpha } from '../styles/theme';
-import { designRole } from '../styles/designRole';
+import { withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { getUserBodyProfile } from '../lib/database';
@@ -15,7 +13,10 @@ import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { getCycleTracking, setCycleTracking } from '../lib/cyclePrefs';
 import { deleteUserPref, setUserPref } from '../lib/sync';
 import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
-import Chip from '../components/Chip';
+import SettingsChoice from '../components/SettingsChoice';
+import ScalePicker from '../components/ScalePicker';
+import Type from '../components/Type';
+import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
 // The menstrual cycle row (cycle tracking) shows for users whose body profile
@@ -127,18 +128,9 @@ export default function SettingsCoachingScreen() {
   );
 
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). `live` is the shared
-  // settingsStyles override (SettingsPrimitives.js); `liveText` covers this
-  // screen's own colour/type-bearing style keys the same way.
+  // settingsStyles override (SettingsPrimitives.js).
   const t = useTheme();
   const live = useSettingsStyles();
-  // Design-system check (LOC-870): the small line under a tone or autonomy label is the
-  // approved `detail` role (the deprecated caption role is retired).
-  const toneSubRole = designRole('detail', t.colors.textMuted);
-  const liveText = {
-    toneBlock: { borderBottomColor: t.colors.borderSubtle },
-    toneLabel: { ...t.type.body, color: t.colors.textPrimary },
-    toneSub: toneSubRole.style,
-  };
 
   return (
     <SettingsPage title="Coaching">
@@ -156,7 +148,7 @@ export default function SettingsCoachingScreen() {
         <SettingRow
           icon="heart-outline"
           label="Calmer coaching"
-          sub={'Quieter progress prompts, and coaching never pushes for more while it is on. Your plan, your numbers and your weight figures do not change. Calmer coaching:\n\u2022 Hides your Community counts, presence, group boards and challenge board from other members\n\u2022 Stops new automatic posts from your workouts (posts already on the feed stay)\n\u2022 Stops reminders to come back, and keeps the monthly recap neutral\n\u2022 Switches off photo prompts, comparisons and share cards\n\u2022 Turns the PR vibration into a plain tap\n\u2022 Quietens Home\'s comparison prompts\nThe safety limits on calories and training load are always on, in both modes.'}
+          sub={CALM_INTRO}
           showArrow={false}
           rightElement={
             <Switch
@@ -167,9 +159,23 @@ export default function SettingsCoachingScreen() {
             />
           }
         />
+        {/* F-087: what calm mode changes, as separate sentences under the
+            switch instead of six bullets run into one paragraph. */}
+        <View style={styles.calmFacts} testID="calm-facts">
+          {calmFactLines().map((line, i, all) => (
+            <Type
+              key={line}
+              role="detail"
+              tone="muted"
+              style={i > 0 && i < all.length - 1 ? styles.calmFactItem : undefined}
+            >
+              {i > 0 && i < all.length - 1 ? `\u2022 ${line}` : line}
+            </Type>
+          ))}
+        </View>
         <SettingRow
           icon="pulse-outline"
-          label="Session readiness check"
+          label="Questions before a session"
           sub={readinessAsk
             // Volyume is fully free (founder ruling): session adjustment
             // from these answers (ActiveWorkoutScreen readinessTweak)
@@ -187,7 +193,7 @@ export default function SettingsCoachingScreen() {
             // consequence but not the behavioural one - turning this off
             // removes the input used to EASE a session after poor
             // recovery. Both consequences are now named.
-            : 'Off. Sessions start straight away. When coaching is active that also means no readiness answers to ease a session after poor recovery, and your next block\'s set targets stay where they are rather than moving based on what the block showed.'}
+            : 'Sessions start straight away. When coaching is active that also means no readiness answers to ease a session after poor recovery, and your next block\'s set targets stay where they are rather than moving based on what the block showed.'}
           showArrow={false}
           rightElement={
             <Switch
@@ -200,78 +206,30 @@ export default function SettingsCoachingScreen() {
         />
         {/* C1: coaching tone register. Same facts, same decisions, same
             honesty rules in every tone; only the prose shape changes.
-            Safety copy is identical whatever is chosen. */}
-        <View style={[styles.toneBlock, liveText.toneBlock]}>
-          <Text style={[styles.toneLabel, liveText.toneLabel]}>Coaching tone</Text>
-          <Text maxFontSizeMultiplier={toneSubRole.maxFontSizeMultiplier} style={[styles.toneSub, liveText.toneSub]}>
-            {coachTone === 'supportive'
-              ? 'Plainer wording with a little more explanation.'
-              : coachTone === 'precise'
-                ? 'Terser. Numbers first, no padding.'
-                : 'Your coach matches its wording to your training experience.'}
-          </Text>
-          <View style={styles.toneChips}>
-            {[
-              { key: 'automatic', label: 'Automatic' },
-              { key: 'supportive', label: 'Supportive' },
-              { key: 'precise', label: 'Precise' },
-            ].map(({ key, label }) => {
-              const sel = coachTone === key;
-              return (
-                <Chip
-                  key={key}
-                  label={label}
-                  selected={sel}
-                  onPress={() => setTone(key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Coaching tone ${label}`}
-                  style={styles.toneChipFlex}
-                  labelStyle={styles.toneChipLabel}
-                />
-              );
-            })}
-          </View>
-        </View>
+            Safety copy is identical whatever is chosen. F-087: plain option
+            names, and the chosen one's sentence said once, under the label. */}
+        <SettingsChoice label="Coaching tone" sub={optionSub(COACH_TONE_OPTIONS, coachTone)}>
+          <ScalePicker
+            accessibilityLabel="Coaching tone"
+            options={COACH_TONE_OPTIONS.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Coaching tone ${label}` }))}
+            value={coachTone}
+            onChange={setTone}
+          />
+        </SettingsChoice>
         {/* Ultimate-Audit item 11: autonomy (apply-control). Every mode
             shows the same decision and reason; only who confirms it
             differs. A safety hold (deload, poor recovery, safety hold,
             FFM floor, ED flag, rapid loss, calm mode) always forces
             confirm-first, whatever mode is chosen (D16), so Coached is
             never a promise to bypass a hold. */}
-        <View style={[styles.toneBlock, liveText.toneBlock]}>
-          <Text style={[styles.toneLabel, liveText.toneLabel]}>Autonomy</Text>
-          <Text maxFontSizeMultiplier={toneSubRole.maxFontSizeMultiplier} style={[styles.toneSub, liveText.toneSub]}>
-            {coachAutonomy === 'coached'
-              // D93 (Campaign 2, Phase 12): the D16 rule was a source
-              // comment only - a Coached user whose week reverted to
-              // confirm-first was told nothing. One honest sentence.
-              ? "Your coach applies each week's changes when you open this week's Coaching decision. Anything safety-related still waits for your confirmation."
-              : coachAutonomy === 'manual'
-                ? 'Your coach shows each change and the reason. You make the change yourself.'
-                : 'Your coach suggests each change. You tap to apply it.'}
-          </Text>
-          <View style={styles.toneChips}>
-            {[
-              { key: 'coached', label: 'Coached' },
-              { key: 'collaborative', label: 'Collaborative' },
-              { key: 'manual', label: 'Manual' },
-            ].map(({ key, label }) => {
-              const sel = coachAutonomy === key;
-              return (
-                <Chip
-                  key={key}
-                  label={label}
-                  selected={sel}
-                  onPress={() => setAutonomy(key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Autonomy ${label}`}
-                  style={styles.toneChipFlex}
-                  labelStyle={styles.toneChipLabel}
-                />
-              );
-            })}
-          </View>
-        </View>
+        <SettingsChoice label="Who applies changes" sub={optionSub(COACH_AUTONOMY_OPTIONS, coachAutonomy)}>
+          <ScalePicker
+            accessibilityLabel="Who applies changes"
+            options={COACH_AUTONOMY_OPTIONS.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Autonomy ${label}` }))}
+            value={coachAutonomy}
+            onChange={setAutonomy}
+          />
+        </SettingsChoice>
         {/* C2: the opt-in science layer. Off by default; everything stays
             plain English. On adds the technical term in brackets after the
             plain one on the coach's explanation surfaces. */}
@@ -287,9 +245,7 @@ export default function SettingsCoachingScreen() {
           // sentence states a "weekly target range" today, so the
           // doc-example MEV/MRV pair has nothing to attach to; wiring
           // it stays recorded in the register for the day one does.)
-          sub={showScience
-            ? 'On. The technical name appears in brackets where your coach reports your weight trend.'
-            : 'Off. Everything stays in plain English.'}
+          sub="Adds the technical name in brackets where your coach reports your weight trend. Everything else stays in plain English."
           showArrow={false}
           rightElement={
             <Switch
@@ -324,22 +280,10 @@ export default function SettingsCoachingScreen() {
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  // C1 coaching tone selector
-  toneBlock: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-    gap: spacing.xs,
-  },
-  toneLabel: { ...type.body, color: colors.textPrimary },
-  toneSub: { color: colors.textMuted },
-  toneChips: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  // DD10 (design-consistency-audit-2026-08-06): tone/autonomy pickers now
-  // route through the shared Chip primitive; these just keep the three
-  // chips flush across the row and their label centred, matching the old
-  // toneChip layout geometry.
-  toneChipFlex: { flex: 1, justifyContent: 'center' },
-  toneChipLabel: { textAlign: 'center' },
+  // F-087: the calm-mode facts sit under the switch row inside the panel.
+  calmFacts: { paddingHorizontal: S.lg, paddingBottom: S.md, gap: S.xs },
+  calmFactItem: { paddingLeft: S.xs },
 });

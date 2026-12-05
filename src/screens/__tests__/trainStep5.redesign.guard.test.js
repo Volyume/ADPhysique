@@ -100,8 +100,9 @@ describe('one programme name on every screen (items 11, 43, 47)', () => {
     expect(read('screens/HomeScreen.js')).toMatch(/heroPlanLabel\(activePlan\?\.name\)/);
   });
 
+  // RE-POINTED (LOC-918 rebuild, piece 7b): the plan name is a Type role="label" in a panel row, no longer a Text in a card.
   test('the plan library card reads the same heading string', () => {
-    expect(read('screens/PlanLibraryScreen.js')).toMatch(/\{planHeadingName\(plan\.name\)\}<\/Text>/);
+    expect(read('screens/PlanLibraryScreen.js')).toMatch(/\{planHeadingName\(plan\.name\)\}<\/Type>/);
   });
 
   test('Train hands ClampedName the other plans so a look-alike name is told apart', () => {

@@ -194,6 +194,9 @@ function rawText(node) {
 }
 const flattenText = (node) => plain(rawText(node));
 
+// RE-PINNED (LOC-866, F-431): Type draws its style as nested arrays; read the colour through a recursive merge.
+const flatStyle = (st) => (Array.isArray(st) ? st.reduce((acc, x) => ({ ...acc, ...flatStyle(x) }), {}) : (st || {}));
+
 // A chip by its accessibility label ("volume window: 4 weeks"), the same
 // find-by-label-and-onPress idiom the rest of this suite family uses.
 function pressWindow(tree, label) {
@@ -302,7 +305,9 @@ describe('VolumeHeatmapScreen states', () => {
     expect(text).not.toContain('Below target');
     expect(groupHeaders(tree)).toEqual([]);
     expect(text).toContain('Nothing is judged until a set is logged.');
-    expect(text).toContain('0 sets so far this week');
+    // RE-PINNED (LOC-866, F-431): the row shows the figure alone; the window is said once, in the summary line.
+    expect(text).toContain('Chest0 sets');
+    expect(text).not.toContain('so far this week0 sets so far');
   });
 
   test('explains when saved training exists outside the selected volume window', async () => {
@@ -355,8 +360,8 @@ describe('VolumeHeatmapScreen states', () => {
     await act(async () => { newSets.resolve(chestSets(11)); });
     await flush();
     text = flattenText(tree.toJSON());
-    expect(text).toContain('11 sets so far this week');
-    expect(text).not.toContain('3 sets so far this week');
+    expect(text).toContain('11 sets logged so far this week');
+    expect(text).not.toContain('3 sets logged so far this week');
   });
 });
 
@@ -365,7 +370,8 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     for (const label of ['This week', '2 weeks', '4 weeks']) {
       expect(VOLUME_HEATMAP_SOURCE).toContain(`label: '${label}'`);
     }
-    const chips = VOLUME_HEATMAP_SOURCE.indexOf('<WindowChips\n          windows={WINDOW_OPTIONS}');
+    // RE-PINNED (LOC-866, F-431): the picker is ScalePicker (it wraps instead of splitting "4 weeks").
+    const chips = VOLUME_HEATMAP_SOURCE.indexOf('<ScalePicker\n          options={WINDOW_OPTIONS.map');
     const figure = VOLUME_HEATMAP_SOURCE.indexOf('<BodyDiagramHeatmap');
     expect(chips).toBeGreaterThan(-1);
     expect(figure).toBeGreaterThan(chips);
@@ -382,11 +388,14 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     const tree = await mount();
 
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Sets logged since Monday');
-    expect(text).toContain('6 sets so far this week');
-    expect(text).not.toContain('8 sets so far this week'); // the old rolling window would have read 8
+    // RE-PINNED (LOC-866, F-431): "Sets logged since Monday" was the chip and the summary said a third time; the
+    // summary line now carries it ("6 sets logged so far this week"), and the row's spoken label the full sentence.
+    expect(text).not.toContain('Sets logged since Monday');
+    expect(text).toContain('6 sets logged so far this week');
+    expect(text).not.toContain('8 sets logged so far this week'); // the old rolling window would have read 8
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('6 sets so far this week');
     // The new look pins the spacing itself once: a no-break space between the figure and its unit.
-    expect(rawText(tree.toJSON())).toContain('6\u00A0sets so far this week');
+    expect(rawText(tree.toJSON())).toContain('6\u00A0sets logged so far this week');
   });
 
   // Lane 5 review S6: the 2- and 4-week wording must never leak into "This week".
@@ -394,21 +403,23 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
   // RE-PINNED under D219 lane A5 (design 5.3): the sentence no longer carries the
   // landmark range ("range 6 to 22", "up to 14"); the band is the row's group and
   // its tap, so the sentence is exactly "N sets so far this week".
-  test('at "This week" no row says "An average of", and every row sentence is exactly "N sets so far this week"', async () => {
+  test('at "This week" no row says "An average of", and every visible row figure is exactly "N sets" (the sentence is its spoken label)', async () => {
     atWednesday();
     getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 6, MONDAY_9AM));
     const tree = await mount();
 
     expect(flattenText(tree.toJSON())).not.toContain('An average of');
     const sentences = tree.root
-      .findAll((n) => n.type === 'Text' && /^\d+ sets? so far this week$/.test(flattenText(n)))
+      .findAll((n) => n.type === 'Text' && /^\d+ sets?$/.test(flattenText(n)))
       .map((n) => flattenText(n));
     expect(sentences).toHaveLength(17);
     for (const sentence of sentences) {
-      expect(sentence).toMatch(/^\d+ sets? so far this week$/);
+      expect(sentence).toMatch(/^\d+ sets?$/);
     }
-    expect(sentences).toContain('6 sets so far this week');
-    expect(sentences).toContain('0 sets so far this week'); // front delts: nothing logged
+    expect(flattenText(tree.toJSON())).not.toContain('so far this week0');
+    expect(sentences).toContain('6 sets');
+    expect(sentences).toContain('0 sets'); // front delts: nothing logged
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('6 sets so far this week');
     // A singular set reads "1 set", never "1 sets".
     expect(sentences.join(' | ')).not.toMatch(/\b1 sets\b/);
   });
@@ -423,7 +434,9 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     expect(text).toContain('No sets logged so far this week');
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 6.4): with nothing logged this week the rows are
     // the flat unjudged list, and the figure on each row is still its own sentence.
-    expect(text).toContain('0 sets so far this week');
+    expect(text).toContain('Chest');
+    expect(text).toContain('0 sets');
+    expect(text).toContain('No sets logged so far this week');
     expect(text).toContain('Nothing is judged until a set is logged.');
     expect(groupHeaders(tree)).toEqual([]);
   });
@@ -440,13 +453,15 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
 
     await act(async () => { pressWindow(tree, '2 weeks').props.onPress(); });
     // (6 + 2) over 2 weeks: the 20-day-old sets lie outside the rolling 14 days.
-    expect(flattenText(tree.toJSON())).toContain('An average of 4 sets a week');
-    expect(flattenText(tree.toJSON())).toContain('Average sets a week over the last 2 weeks');
+    // RE-PINNED (LOC-866, F-431): the figure alone on the row, the average once in the summary.
+    expect(flattenText(tree.toJSON())).toContain('4 sets a week on average across 1 muscle');
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('an average of 4 sets a week');
+    expect(flattenText(tree.toJSON())).not.toContain('Average sets a week over the last 2 weeks');
 
     await act(async () => { pressWindow(tree, '4 weeks').props.onPress(); });
     // (6 + 2 + 10) over 4 weeks is 4.5, rounded once to 5.
-    expect(flattenText(tree.toJSON())).toContain('An average of 5 sets a week');
-    expect(flattenText(tree.toJSON())).toContain('Average sets a week over the last 4 weeks');
+    expect(flattenText(tree.toJSON())).toContain('5 sets a week on average across 1 muscle');
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('an average of 5 sets a week');
   });
 
   test('a steady weekly rate reads the same band at 4 weeks as its weekly rate, never above it', async () => {
@@ -461,7 +476,7 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     const tree = await mount();
     await act(async () => { pressWindow(tree, '4 weeks').props.onPress(); });
 
-    expect(flattenText(tree.toJSON())).toContain('An average of 12 sets a week');
+    expect(flattenText(tree.toJSON())).toContain('12 sets a week on average across 1 muscle');
     const chest = findMuscleRow(tree, 'Chest:');
     expect(chest.props.accessibilityLabel).toContain('Usual range for growth');
     expect(chest.props.accessibilityLabel).not.toContain('Above the usual range');
@@ -478,10 +493,11 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
     await act(async () => { pressWindow(tree, '4 weeks').props.onPress(); });
 
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('An average of 10 sets a week');
+    expect(text).toContain('10 sets a week on average across 1 muscle');
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.15): "(your log covers 2 of them)" said it as a
-    // log's coverage; the lead's words say what the person did.
-    expect(text).toContain('Average sets a week over the last 4 weeks (you logged in 2 of those weeks)');
+    // log's coverage; the lead's words say what the person did. RE-PINNED (LOC-866, F-431): it is the one
+    // note left under the chips, and says only what the summary cannot (the average covers fewer weeks).
+    expect(text).toContain('The average covers the 2 of the last 4 weeks you logged in.');
     expect(text).not.toContain('your log covers');
   });
 });
@@ -490,27 +506,30 @@ describe('D214: the window note never claims a log that is not there', () => {
   test('an empty account at 2 weeks gets the plain note, not "covers 0 of them"', async () => {
     const tree = await mount({ route: { params: { windowWeeks: 2 } } });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Average sets a week over the last 2 weeks');
+    expect(text).toContain('No sets logged in the last 2 weeks');
+    expect(text).not.toContain('The average covers');
     expect(text).not.toContain('your log covers');
     expect(text).not.toContain('you logged in');
   });
 });
 
 describe('D214 (7.4 item 1): the route param opens the screen on a window', () => {
+  // RE-PINNED (LOC-866, F-431): the window the screen opened on is read from the summary line and the
+  // row figures, since the note under the chips is gone.
   const noteFor = async (windowWeeks) => flattenText((await mount({ route: { params: { windowWeeks } } })).toJSON());
 
   test('1, 2 and 4 are honoured', async () => {
-    expect(await noteFor(1)).toContain('Sets logged since Monday');
-    expect(await noteFor(2)).toContain('Average sets a week over the last 2 weeks');
-    expect(await noteFor(4)).toContain('Average sets a week over the last 4 weeks');
+    expect(await noteFor(1)).toContain('No sets logged so far this week');
+    expect(await noteFor(2)).toContain('No sets logged in the last 2 weeks');
+    expect(await noteFor(4)).toContain('No sets logged in the last 4 weeks');
   });
 
   test('an absent or invalid param reads as 1', async () => {
     for (const bad of [undefined, null, 3, 0, -1, 8, 'x', NaN]) {
       // eslint-disable-next-line no-await-in-loop
-      expect(await noteFor(bad)).toContain('Sets logged since Monday');
+      expect(await noteFor(bad)).toContain('No sets logged so far this week');
     }
-    expect(flattenText((await mount()).toJSON())).toContain('Sets logged since Monday');
+    expect(flattenText((await mount()).toJSON())).toContain('No sets logged so far this week');
   });
 });
 
@@ -670,7 +689,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     const tree = await mount();
     await act(async () => { pressWindow(tree, '2 weeks').props.onPress(); });
 
-    expect(flattenText(tree.toJSON())).toContain('An average of 2 sets a week');
+    expect(flattenText(tree.toJSON())).toContain('2 sets a week on average across 1 muscle');
     const chest = findMuscleRow(tree, 'Chest:');
     expect(chest.props.accessibilityLabel).toContain('Holds your size');
     expect(chest.props.accessibilityLabel).not.toContain('Too few to hold size');
@@ -684,7 +703,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     getCompletedWorkoutSets.mockResolvedValue(setsOf('press', 12, MONDAY_9AM));
     const tree = await mount();
 
-    expect(flattenText(tree.toJSON())).toContain('6 sets so far this week');
+    expect(flattenText(tree.toJSON())).toContain('6 sets');
     expect(flattenText(tree.toJSON())).not.toMatch(/range \d+ to \d+|up to \d+|\b0 to 14\b/);
     expect(findMuscleRow(tree, 'Front delts:').props.accessibilityLabel).toContain('6 sets so far this week');
     const bar = tree.root.findAll(
@@ -693,7 +712,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     expect(bar.props).toMatchObject({ rangeStart: 2, rangeEnd: 42, bandStart: 10, bandEnd: 20, max: 42 });
 
     await act(async () => { pressWindow(tree, '2 weeks').props.onPress(); });
-    expect(flattenText(tree.toJSON())).toContain('An average of 6 sets a week');
+    expect(flattenText(tree.toJSON())).toContain('6 sets a week');
     expect(flattenText(tree.toJSON())).not.toMatch(/range \d+ to \d+|up to \d+/);
   });
 
@@ -710,7 +729,11 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
         && /, \d+ muscles?$/.test(n.props.accessibilityLabel || ''),
     );
     // RE-ANCHORED D214 (lane 5 review S2): the plan's order, and "No sets" for the unplanned untrained.
-    expect(headers.map(h => flattenText(h))).toEqual(['Usual range for growth · 1', 'Above the usual range · 1', 'No sets · 15']);
+    // RE-PINNED (LOC-866, F-431): the header is the legend's word, then the band word, with the count as
+    // its own piece ("Growing: usual range for growth" and "1 muscle"); the spoken header is unchanged.
+    expect(headers.map(h => flattenText(h))).toEqual([
+      'Growing: usual range for growth1 muscle', 'Growing: above the usual range1 muscle', 'No sets15 muscles',
+    ]);
   });
 
   // RE-PINNED under D219 lane A5: the bar draws the studied range (2 to 42 sets) with
@@ -879,9 +902,9 @@ describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to
         && /^No sets, \d+ muscles?$/.test(n.props.accessibilityLabel || ''),
     )[0];
     const dot = header.findAll(
-      (n) => typeof n.type === 'string' && n.props.style && StyleSheet.flatten(n.props.style).borderWidth === 1,
+      (n) => typeof n.type === 'string' && n.props.style && flatStyle(n.props.style).borderWidth > 0,
     )[0];
-    const style = StyleSheet.flatten(dot.props.style);
+    const style = flatStyle(dot.props.style);
     expect(style.backgroundColor).toBeUndefined();
     expect(style.borderColor).toBe(colors.border);
   });
@@ -915,7 +938,7 @@ describe('D219: the screen reads no landmark table, so a failing resolver cannot
 
     expect(getEffectiveLandmarks).not.toHaveBeenCalled();
     expect(logError).not.toHaveBeenCalledWith('VolumeHeatmapScreen.resolveLandmarks', expect.anything(), expect.anything());
-    expect(flattenText(tree.toJSON())).toContain('5 sets so far this week');
+    expect(flattenText(tree.toJSON())).toContain('5 sets logged so far this week');
     expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('Holds your size');
   });
 
@@ -941,8 +964,8 @@ describe('D214 (7.4 item 5, VH-18 and VH-11): the recency read counts secondary 
     const tree = await mount();
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.18, trainingRecency.js): "Trained in the last 24 hours".
     const chip = tree.root.findAll((n) => n.type === 'Text' && flattenText(n.props.children) === 'Trained in the last 24 hours')[0];
-    expect(StyleSheet.flatten(chip.props.style).color).toBe(colors.textMuted);
-    expect(StyleSheet.flatten(chip.props.style).color).not.toBe(colors.warning);
+    expect(flatStyle(chip.props.style).color).toBe(colors.textMuted);
+    expect(flatStyle(chip.props.style).color).not.toBe(colors.warning);
   });
 
   test('a warm-up or explosive row never makes a muscle "trained"', async () => {
@@ -1023,7 +1046,8 @@ describe('D214 (7.4 items 2 and 3, PR-14 and VH-10): a recovery week is framed, 
     }
     expect(groupHeaders(tree)).toEqual([]);
     // The rows still print their figures.
-    expect(text).toContain('3 sets so far this week');
+    expect(text).toContain('Chest');
+    expect(text).toContain('3 sets');
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.16): the neutral figure's note says it in plain words.
     expect(text).toContain('No muscle is judged this week. Every muscle you trained is shown in one colour on the figure.');
     expect(text).not.toMatch(/share one shade|its legend says only/);
@@ -1160,8 +1184,9 @@ describe('D214 (7.4 item 4): the one legend', () => {
   // lib/volumeBandLabels.js, and this screen reads them from it (the Workout Summary reads the same map);
   // the figure's own legend names the same words and is held equal to the map here.
   test('the group headers read the one shared map, and the figure\'s legend reads its tone words', () => {
-    expect(VOLUME_HEATMAP_SOURCE).toMatch(/import \{ VOLUME_BAND_LABELS \} from '\.\.\/lib\/volumeBandLabels';/);
-    expect(VOLUME_HEATMAP_SOURCE).toContain('...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group] })),');
+    // RE-PINNED (LOC-866, F-431): the headers also read volumeGroupHeading (legend word, then band word).
+    expect(VOLUME_HEATMAP_SOURCE).toMatch(/import \{ VOLUME_BAND_LABELS, volumeGroupHeading \} from '\.\.\/lib\/volumeBandLabels';/);
+    expect(VOLUME_HEATMAP_SOURCE).toContain('...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),');
     expect(BODY_DIAGRAM_SOURCE).toMatch(/import \{ VOLUME_TONE_LABELS \} from '\.\.\/lib\/volumeBandLabels';/);
   });
 });
@@ -1192,7 +1217,8 @@ describe('D214 (7.4 item 6): the trend card', () => {
     expect(text).toContain('Sets a week, last 4 weeks');
     expect(text).toContain('this week so far: 5 sets');
     const figure = tree.root.findAll((n) => n.type === 'Text' && flattenText(n.props.children) === 'this week so far: 5 sets')[0];
-    expect(StyleSheet.flatten(figure.props.style).color).toBe(colors.textSecondary);
+    // RE-PINNED (LOC-866, F-431): the figure is Type detail in the muted ink (still no band colour).
+    expect(flatStyle(figure.props.style).color).toBe(colors.textMuted);
   });
 
   test('the current half-finished week is drawn in ink, full weeks by their band, empty weeks as the empty track', async () => {
@@ -1267,11 +1293,11 @@ describe('D214 (7.4 item 6): the trend card', () => {
     const bare = tree.root.findAll((n) => n.type === 'Text' && ['4W', '8W', '3M', '6M'].includes(flattenText(n.props.children)));
     expect(bare).toHaveLength(0);
     // The screen hands the card's chips the ink variant (the top control is amber: pinned in WindowChips.inkSelected.test.js).
-    const windowChips = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'WindowChips');
-    expect(windowChips).toHaveLength(2);
-    expect(windowChips[0].props.inkSelected).toBeUndefined();
-    expect(windowChips[1].props.inkSelected).toBe(true);
-    expect(windowChips[1].props.accessibilityPrefix).toBe('volume trend window');
+    // RE-PINNED (LOC-866, F-431): both pickers are ScalePicker, whose chosen option is always the one shared
+    // selected grammar (ink, a tick), so the "one amber chip" arrangement needs no special variant any more.
+    const pickers = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'ScalePicker');
+    expect(pickers).toHaveLength(2);
+    expect(pickers[1].props.accessibilityLabel).toBe('Volume trend window');
   });
 
   test('a trend chip reloads only the trend, never the whole screen', async () => {
@@ -1298,7 +1324,7 @@ describe('D214 (7.4 item 6): the trend card', () => {
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain("Couldn't load volume heatmap");
     expect(text).not.toContain('Sets a week');
-    expect(text).toContain('5 sets so far this week');
+    expect(text).toContain('5 sets logged so far this week');
   });
 });
 
@@ -1369,8 +1395,10 @@ describe('R2 (2026-07-11) design-cohesion census', () => {
     // count are sentences now ("5 sets so far this week", "this week so
     // far: 5 sets"). The trend figure reads through type.num (tabular) in its
     // frozen style and its live-theme twin (D70 precedent).
-    expect(VOLUME_HEATMAP_SOURCE).toMatch(/figure: \{\n    \.\.\.type\.num\('caption'\),/);
-    expect(VOLUME_HEATMAP_SOURCE).toMatch(/figure: \{ \.\.\.t\.type\.num\('caption'\), color: t\.colors\.textSecondary \}/);
+    // RE-PINNED (LOC-866, F-431): the row figure is drawn through Type's `valueSmall` role, a numeric role
+    // with tabular figures built in (designRole), instead of the local type.num style and its live twin.
+    expect(VOLUME_HEATMAP_SOURCE).toContain('<Type role="valueSmall">{row.figureText}</Type>');
+    expect(require('../../styles/theme').redesignTokens.text.valueSmall.tabular).toBe(true);
   });
 });
 
@@ -1505,7 +1533,7 @@ describe('D214 addendum 9 (census 6.4): nothing is judged until a set is logged 
     expect(groupHeaders(tree)).toEqual([]);
     expect(text).toContain(NOTHING_JUDGED);
     expect(text).toContain('No sets logged in the last 2 weeks');
-    expect(text).toContain('An average of 0 sets a week');
+    expect(text).toContain('0 sets a week');
     expect(text).not.toMatch(VERDICT);
   });
 

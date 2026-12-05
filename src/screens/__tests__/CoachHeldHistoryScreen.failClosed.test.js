@@ -1,4 +1,12 @@
+/**
+ * RE-POINTED (LOC-866, F-139 / F-122): the screen now draws the week header and
+ * the methodology door with NavRow, which ticks through expo-haptics, so this
+ * mount test mocks that native module (nothing it asserts has changed: the
+ * fail-closed read, the empty state and the suppressed scorecard).
+ */
 import { create, act } from 'react-test-renderer';
+
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(), notificationAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));

@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity,
+  View, StyleSheet, ScrollView,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  colors, spacing, radius, type, circle,
-} from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import ScalePicker from '../components/ScalePicker';
+import { usePageSide, PageHeader } from '../components/Page';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import BackHeader from '../components/BackHeader';
@@ -34,7 +35,7 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 // every surface that judges a muscle's weekly sets reads (volumeJudgement.js):
 // the role-aware band function with the muscle's role from the active plan's
 // facts, so a muscle the person picked to bring up reads inside its focus range.
-import { VOLUME_BAND_LABELS } from '../lib/volumeBandLabels';
+import { VOLUME_BAND_LABELS, volumeGroupHeading } from '../lib/volumeBandLabels';
 import {
   GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, toneColors, toneForGroup,
 } from '../lib/volumeJudgement';
@@ -59,7 +60,6 @@ import { SESSION_STATE } from '../lib/blockProgression';
 import { useFocusEffect } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import WindowChips from '../components/WindowChips';
 import VolyumeChart from '../components/VolyumeChart';
 import { VOLUME_WINDOWS, windowByKey, volumeTakeaway } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
@@ -129,9 +129,12 @@ const WINDOW_OPTIONS = [
 // volumeJudgement's (a band, with the focus range split by the muscle's role),
 // named by the one shared map the Workout Summary reads too
 // (volumeBandLabels.js); the figure's legend names the four tones they paint.
+// F-431: the header of a group reads in the figure legend's own words first ("Steady: holds your
+// size"), so the legend under the figure and the headers over the rows are one vocabulary; `label`
+// stays the group's own band word (the spoken name of a row, and the figure's tap text).
 const BAND_GROUPS = [
-  ...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group] })),
-  { status: NO_SETS_GROUP, label: 'No sets' },
+  ...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),
+  { status: NO_SETS_GROUP, label: 'No sets', heading: 'No sets' },
 ];
 const BAND_LABEL = Object.fromEntries(BAND_GROUPS.map(g => [g.status, g.label]));
 
@@ -241,6 +244,8 @@ export default function VolumeHeatmapScreen({ route }) {
   // because this screen renders a muscle-row list and a trend list.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // F-431: page side padding from the token, never typed here.
+  const side = usePageSide();
   // NAV-8: first paint showed an empty diagram while sets loaded; skeleton
   // cards cover the read instead. Only the FIRST load gates the render;
   // window switches update in place.
@@ -508,15 +513,18 @@ export default function VolumeHeatmapScreen({ route }) {
       const group = bandGroupFor({ muscle, status, hasCredit, planTrained: planContext.planTrained });
       const judged = !unjudged && group !== NO_SETS_GROUP;
       const setsWords = plural(sets, 'set', 'sets');
-      const figureText = windowWeeks === 1
+      // F-431: the row shows the figure alone ("6 sets", "6 sets a week"). The window is said once,
+      // in the summary line above; the spoken label below still names it in full.
+      const figureText = windowWeeks === 1 ? setsWords : `${setsWords} a week`;
+      const sentenceText = windowWeeks === 1
         ? `${setsWords} so far this week`
         : `An average of ${setsWords} a week`;
       const lastMs = dataset?.lastTrained?.[muscle] ?? null;
       const recency = trainingRecency(lastMs, dataset?.loadedAtMs ?? Date.now());
       // The spoken label says the same words as the row, then names the window.
       const spokenFigure = windowWeeks === 1
-        ? figureText
-        : `${figureText.charAt(0).toLowerCase()}${figureText.slice(1)}, over the last ${windowWeeks} weeks, ${total} in total`;
+        ? sentenceText
+        : `${sentenceText.charAt(0).toLowerCase()}${sentenceText.slice(1)}, over the last ${windowWeeks} weeks, ${total} in total`;
       const a11yLabel = [
         `${MUSCLE_DISPLAY_NAMES[muscle]}: ${spokenFigure}`,
         judged ? BAND_LABEL[status] : null,
@@ -566,7 +574,7 @@ export default function VolumeHeatmapScreen({ route }) {
   const groups = useMemo(() => {
     if (unjudged) return [{ key: 'flat', label: null, status: null, rows: rowModels }];
     return BAND_GROUPS
-      .map(g => ({ key: g.status, label: g.label, status: g.status, rows: rowModels.filter(r => r.group === g.status) }))
+      .map(g => ({ key: g.status, label: g.label, heading: g.heading, status: g.status, rows: rowModels.filter(r => r.group === g.status) }))
       .filter(g => g.rows.length > 0);
   }, [rowModels, unjudged]);
 
@@ -625,10 +633,11 @@ export default function VolumeHeatmapScreen({ route }) {
   // governs the 2- and 4-week windows (weekly averages, the partial-history
   // divisor); "This week" is the Monday-anchored week so far.
   const divisor = view?.divisor ?? 1;
-  const windowNoteText = windowWeeks === 1
-    ? 'Sets logged since Monday'
-    : `Average sets a week over the last ${windowWeeks} weeks`
-      + (divisor > 0 && divisor < windowWeeks ? ` (you logged in ${divisor} of those weeks)` : '');
+  // F-431: the window is named once, in the summary line. The one thing the summary cannot say is
+  // that an average covers fewer weeks than the chip names, so that is the only note left here.
+  const windowNoteText = windowWeeks > 1 && divisor > 0 && divisor < windowWeeks
+    ? `The average covers the ${divisor} of the last ${windowWeeks} weeks you logged in.`
+    : null;
 
   // The summary: logged working-set rows, never the credits summed (VH-16).
   const sessionsClause = (windowWeeks === 1 && planContext.hasPlan && planContext.sessionsLeft != null)
@@ -650,8 +659,8 @@ export default function VolumeHeatmapScreen({ route }) {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Volume heatmap" />
-        <View style={[styles.loadingStack, live.loadingStack]} accessibilityLabel="Loading volume heatmap">
+        <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+        <View style={[styles.loadingStack, { paddingHorizontal: side }]} accessibilityLabel="Loading volume heatmap">
           <SkeletonCard height={220} />
           <SkeletonCard height={92} />
           <SkeletonCard height={160} />
@@ -663,8 +672,8 @@ export default function VolumeHeatmapScreen({ route }) {
   if (loadError) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Volume heatmap" />
-        <View style={[styles.content, live.content]}>
+        <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+        <View style={[styles.content, { paddingHorizontal: side }]}>
           <EmptyState
             icon="warning-outline"
             title="Couldn't load volume heatmap"
@@ -681,44 +690,47 @@ export default function VolumeHeatmapScreen({ route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Volume heatmap" />
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content]}>
-        {/* The window control sits ABOVE the figure it changes (VH-7). */}
-        <WindowChips
-          windows={WINDOW_OPTIONS}
-          selectedKey={String(windowWeeks)}
-          onSelect={(key) => setWindowWeeks(normaliseWindowWeeks(key))}
-          accessibilityPrefix="volume window"
+      <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
+        {/* The window control sits ABOVE the figure it changes (VH-7). F-431: the wrapping picker, so a
+            label such as "4 weeks" is never split over two lines; each chip keeps its spoken name. */}
+        <ScalePicker
+          options={WINDOW_OPTIONS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume window: ${w.label}` }))}
+          value={String(windowWeeks)}
+          onChange={(key) => setWindowWeeks(normaliseWindowWeeks(key))}
+          accessibilityLabel="Volume window"
         />
 
-        <View style={styles.noteRow}>
-          <Ionicons name="time-outline" size={14} color={t.colors.textMuted} />
-          <Text style={[styles.noteText, live.noteText]}>{windowNoteText}</Text>
-        </View>
+        {windowNoteText ? (
+          <View style={styles.noteRow}>
+            <Icon name="calendar" role="inline" color={t.colors.textMuted} />
+            <Type role="detail" tone="muted" style={styles.noteText}>{windowNoteText}</Type>
+          </View>
+        ) : null}
 
         {/* The summary: logged sets, the muscles they reached and the sessions
             left in the plan week. The (i) carries the one sum a reader could
-            trip on. */}
+            trip on. F-431: this is the ONE place the window's figure is stated. */}
         <View style={styles.summaryBlock}>
           <View style={styles.summaryRow}>
-            <Text style={[styles.summaryText, live.summaryText]} accessibilityRole="header">{summaryText}</Text>
+            <Type role="label" style={styles.summaryText} accessibilityRole="header">{summaryText}</Type>
             {view && view.loggedRows > 0 ? <InfoTooltip size={14} text={SUMMARY_TOOLTIP} /> : null}
           </View>
           {recoveryWeek ? (
             <>
-              <Text style={[styles.recoveryLine, live.recoveryLine]}>{RECOVERY_WEEK_LINE}</Text>
-              <Text style={[styles.recoveryNote, live.recoveryNote]}>{RECOVERY_NOTE}</Text>
+              <Type role="sub" tone="muted">{RECOVERY_WEEK_LINE}</Type>
+              <Type role="detail" tone="muted">{RECOVERY_NOTE}</Type>
             </>
           ) : null}
           {/* An adaptive adjustment: said in the coach's own plain words, never as a
               recovery week, and the muscles stay judged (census 6.5). */}
           {adaptiveAdjustment && !unjudged ? (
-            <Text style={[styles.recoveryLine, live.recoveryLine]}>{ADAPTIVE_ADJUSTMENT_LINE}</Text>
+            <Type role="sub" tone="muted">{ADAPTIVE_ADJUSTMENT_LINE}</Type>
           ) : null}
           {/* No set logged in the window: nothing is judged (census 6.4). A recovery
               week already says so above. */}
           {!recoveryWeek && unjudged ? (
-            <Text style={[styles.recoveryLine, live.recoveryLine]}>{NOTHING_JUDGED_LINE}</Text>
+            <Type role="sub" tone="muted">{NOTHING_JUDGED_LINE}</Type>
           ) : null}
         </View>
 
@@ -729,10 +741,10 @@ export default function VolumeHeatmapScreen({ route }) {
             so they are not named here. */}
         {view?.hasExcludedWork && (
           <View style={styles.noteRow}>
-            <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-            <Text style={[styles.noteText, live.noteText]}>
+            <Icon name="bulb" role="inline" color={t.colors.textMuted} />
+            <Type role="detail" tone="muted" style={styles.noteText}>
               Explosive lifts like swings, cleans, snatches and jumps are not counted here or used to judge your weekly volume.
-            </Text>
+            </Type>
           </View>
         )}
 
@@ -761,11 +773,9 @@ export default function VolumeHeatmapScreen({ route }) {
         />
 
         {/* The rows, grouped by band with counts, so the strip's count lands on
-            a list (VH-13). */}
-        <View
-          style={[styles.listCard, live.listCard]}
-          onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}
-        >
+            a list (VH-13). F-431: borderless panel, headers in sentence case. */}
+        <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}>
+        <Card style={styles.listCard}>
           {groups.map(group => (
             <View
               key={group.key}
@@ -784,7 +794,8 @@ export default function VolumeHeatmapScreen({ route }) {
                       ? [styles.groupDot, styles.groupDotNone, live.groupDotNone]
                       : [styles.groupDot, { backgroundColor: bandTones[toneForGroup(group.status)] }]}
                   />
-                  <Text style={[styles.groupLabel, live.groupLabel]}>{`${group.label} · ${group.rows.length}`}</Text>
+                  <Type role="label" style={styles.groupLabel}>{group.heading ?? group.label}</Type>
+                  <Type role="detail" tone="muted">{plural(group.rows.length, 'muscle', 'muscles')}</Type>
                 </View>
               ) : null}
               {group.rows.map(row => (
@@ -798,29 +809,36 @@ export default function VolumeHeatmapScreen({ route }) {
               ))}
             </View>
           ))}
+        </Card>
         </View>
 
-        <Text style={[styles.footerNote, live.footerNote]}>
+        <Type role="detail" tone="muted">
           {'A muscle you picked as a focus in your plan is read against the higher range.'}
-        </Text>
+        </Type>
 
         {/* Sets a week: the trend card. The chips name the window, and a chip
             reloads only this card. */}
         {trainedMuscles.length > 0 && (
           <Card style={styles.section}>
             <SectionLabel variant="title" heading>{`Sets a week, last ${trendWeeks} weeks`}</SectionLabel>
-            {/* The card's own window control draws its selected chip in ink, so the
-                screen carries ONE amber chip: the top window control that changes
-                what the whole screen shows (D214 addendum 9, census 6.2 and 6.3). */}
-            <WindowChips windows={VOLUME_WINDOWS} selectedKey={trendWindowKey} onSelect={selectTrendWindow}
-              accessibilityPrefix="volume trend window" inkSelected />
-            {!!volTakeaway && <Text style={[styles.trendTakeaway, live.trendTakeaway]}>{volTakeaway}</Text>}
+            <ScalePicker
+              options={VOLUME_WINDOWS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume trend window: ${w.label}` }))}
+              value={trendWindowKey}
+              onChange={selectTrendWindow}
+              accessibilityLabel="Volume trend window"
+            />
+            {!!volTakeaway && <Type role="sub" tone="muted">{volTakeaway}</Type>}
+            {/* F-431: what the little charts are, said once, so no chart is an unexplained row of bars. */}
+            <Type role="detail" tone="muted">
+              Each bar is one week of sets for that muscle. The last bar is this week so far.
+            </Type>
             {trainedMuscles.map(muscle => (
               <MuscleTrendRow
                 key={muscle}
                 muscle={muscle}
                 trendData={trendData}
                 role={roleFor(planContext.roles, muscle)}
+                weeks={trendWeeks}
               />
             ))}
           </Card>
@@ -835,28 +853,24 @@ export default function VolumeHeatmapScreen({ route }) {
 // from. The row is ONE accessible control (a combined spoken label, >=44dp),
 // the real accessible path for the figure above it (AX-04).
 function VolumeRow({ row, expanded, onToggle, onLayout }) {
-  const t = useTheme();
-  const rowLive = useMemo(() => buildLiveStyles(t), [t]);
   // D219: a tap explains the band for THIS muscle, in the one judgement's words
   // (the reason for a muscle the plan raised, the evidence sentence for the
   // band), where it used to name the landmark table the range came from.
   const whyLines = Array.isArray(row.why) ? row.why : [];
   return (
     <View onLayout={onLayout}>
-      <TouchableOpacity
+      <Press
         style={styles.row}
         onPress={() => onToggle(row.muscle)}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel={row.a11yLabel}
+        label={row.a11yLabel}
         accessibilityHint={whyLines.length ? 'Shows why this muscle sits in this band' : undefined}
         accessibilityState={{ expanded }}
       >
         <View style={styles.rowHead}>
-          <Text style={[styles.muscleName, rowLive.muscleName]}>{row.name}</Text>
-          {row.recencyText ? <Text style={[styles.recency, rowLive.recency]}>{row.recencyText}</Text> : null}
+          <Type role="label" style={styles.muscleName}>{row.name}</Type>
+          {row.recencyText ? <Type role="detail" tone="muted">{row.recencyText}</Type> : null}
         </View>
-        <Text style={[styles.figure, rowLive.figure]}>{row.figureText}</Text>
+        <Type role="valueSmall">{row.figureText}</Type>
         <RangeBar
           value={row.sets}
           max={row.bar.max}
@@ -867,9 +881,9 @@ function VolumeRow({ row, expanded, onToggle, onLayout }) {
           fillColor={row.color}
         />
         {expanded && whyLines.length ? whyLines.map((line) => (
-          <Text key={line} style={[styles.sourceLine, rowLive.sourceLine]}>{line}</Text>
+          <Type key={line} role="detail" tone="muted">{line}</Type>
         )) : null}
-      </TouchableOpacity>
+      </Press>
     </View>
   );
 }
@@ -879,17 +893,15 @@ const SPARK_BAR_GAP = 2;
 const SPARK_MAX_HEIGHT = 24;
 
 // CP-10 batch G (2026-07-11): sibling function-component scope (rendered
-// once per trained muscle inside the ScrollView, not prop-drilled `live`/`t`
-// from VolumeHeatmapScreen), so its own useTheme() call is cleaner than
-// threading two extra props through. Own buildTrendLiveStyles(t) below since
-// this component already has its own separate `trendStyles` block.
-function MuscleTrendRow({ muscle, trendData, role }) {
+// once per trained muscle inside the ScrollView, not prop-drilled from
+// VolumeHeatmapScreen), so its own useTheme() call is cleaner than
+// threading extra props through.
+function MuscleTrendRow({ muscle, trendData, role, weeks }) {
   // trendData is the window's weekly array (oldest to newest), each entry has
   // volumeByMuscle. COMP-019 Stage 1b: bars render through VolyumeChart's bar
   // variant with tap-and-hold scrub; since a 24px row has no room for a tooltip
   // card, the scrubbed week's count surfaces in the label above instead.
   const t = useTheme();
-  const trendLive = useMemo(() => buildTrendLiveStyles(t), [t]);
   const tones = toneColors(t.colors);
   // Rounded once: the figure shown and the figure judged are the same number.
   const counts = trendData.map(w => Math.round(w.volumeByMuscle?.[muscle] || 0));
@@ -920,10 +932,10 @@ function MuscleTrendRow({ muscle, trendData, role }) {
   return (
     <View style={trendStyles.row}>
       <View style={trendStyles.head}>
-        <Text style={[trendStyles.muscleName, trendLive.muscleName]} numberOfLines={1}>
+        <Type role="label" style={trendStyles.muscleName}>
           {MUSCLE_DISPLAY_NAMES[muscle]}
-        </Text>
-        <Text style={[trendStyles.figure, trendLive.figure]}>{figureLabel}</Text>
+        </Type>
+        <Type role="detail" tone="muted">{figureLabel}</Type>
       </View>
       <View style={trendStyles.sparkContainer}>
         <VolyumeChart
@@ -936,7 +948,7 @@ function MuscleTrendRow({ muscle, trendData, role }) {
           color={t.colors.textSecondary}
           interactive
           onScrubIndex={setScrubIdx}
-          accessibilityLabel={`${MUSCLE_DISPLAY_NAMES[muscle]} weekly volume trend`}
+          accessibilityLabel={`${MUSCLE_DISPLAY_NAMES[muscle]} sets a week, last ${weeks} weeks, one bar a week, ${figureLabel}`}
           formatTooltip={(i) => ({
             title: MUSCLE_DISPLAY_NAMES[muscle],
             sub: `${trendData[i]?.weekLabel ?? `week ${i + 1}`}: ${counts[i]} sets`,
@@ -947,27 +959,21 @@ function MuscleTrendRow({ muscle, trendData, role }) {
   );
 }
 
+const S = redesignTokens.space;
+
 const trendStyles = StyleSheet.create({
   row: {
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
+    gap: S.xs,
+    paddingVertical: S.xs,
   },
   head: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    columnGap: S.sm,
   },
-  muscleName: {
-    ...type.label,
-    color: colors.textSecondary,
-    flexShrink: 1,
-  },
-  // The week's figure, labelled and in ink: a fact, never a band colour.
-  figure: {
-    ...type.num('caption'),
-    color: colors.textSecondary,
-  },
+  muscleName: { flexShrink: 1 },
   sparkContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -975,69 +981,41 @@ const trendStyles = StyleSheet.create({
   },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `trendStyles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so
-// MuscleTrendRow carries no static island under a live theme toggle. Pure
-// layout keys (flex/gap/padding/width, no token) are correctly omitted --
-// there is nothing to unfreeze for them. Own function since MuscleTrendRow
-// has its own separate style block, unlike sibling components elsewhere
-// that reuse the SAME style block as their parent.
-function buildTrendLiveStyles(t) {
-  return {
-    muscleName: { ...t.type.label, color: t.colors.textSecondary },
-    figure: { ...t.type.num('caption'), color: t.colors.textSecondary },
-  };
-}
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  loadingStack: { padding: spacing.lg, gap: spacing.lg },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
+  safe: { flex: 1 },
+  loadingStack: { paddingVertical: S.lg, gap: S.lg },
+  content: { paddingVertical: S.lg, gap: S.xl, paddingBottom: S.xl },
   noteRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: S.xs,
   },
-  // Sentences wear bodySm, never the 11 px caption (docs/rules/styling.md).
-  noteText: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    flex: 1,
-  },
-  summaryBlock: { gap: spacing.xs },
+  noteText: { flex: 1 },
+  summaryBlock: { gap: S.xs },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: S.sm,
   },
-  summaryText: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  recoveryLine: { ...type.bodySm, color: colors.textSecondary },
-  recoveryNote: { ...type.bodySm, color: colors.textMuted },
-  listCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  group: { gap: spacing.md },
+  summaryText: { flex: 1 },
+  listCard: { gap: S.lg },
+  group: { gap: S.md },
   groupHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing.sm,
+    columnGap: S.sm,
   },
   groupDot: {
-    width: spacing.sm,
-    height: spacing.sm,
-    borderRadius: circle(spacing.sm),
+    width: S.sm,
+    height: S.sm,
+    borderRadius: S.xs,
   },
-  // "No sets" is the legend's own hollow swatch: no fill, a 1 dp border hairline.
-  groupDotNone: { borderWidth: 1, borderColor: colors.border },
-  groupLabel: { ...type.overline, color: colors.textSecondary },
+  // "No sets" is the legend's own hollow swatch: no fill, a hairline.
+  groupDotNone: { borderWidth: StyleSheet.hairlineWidth * 2 },
+  groupLabel: { flexShrink: 1 },
   row: {
-    gap: spacing.xs,
+    gap: S.xs,
     // AX-04 (launch accessibility audit): this row is the real accessible +
     // operable path for the volume-by-muscle data (the diagram above is a
     // decorative/summary image for assistive tech), so it carries the same
@@ -1047,46 +1025,20 @@ const styles = StyleSheet.create({
   },
   rowHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    columnGap: S.sm,
   },
-  muscleName: { ...type.bodyStrong, color: colors.textPrimary, flexShrink: 1 },
-  // A recency is a fact about the past: ink-muted, no colour (VH-11).
-  recency: { ...type.caption, color: colors.textMuted },
-  figure: { ...type.bodySm, color: colors.textSecondary },
-  sourceLine: { ...type.caption, color: colors.textMuted },
-  footerNote: { ...type.bodySm, color: colors.textMuted },
-  section: {
-    gap: spacing.sm,
-  },
-  trendTakeaway: { ...type.bodySm, color: colors.textSecondary },
+  muscleName: { flexShrink: 1 },
+  section: { gap: S.sm },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/borderWidth, no token) are correctly omitted
-// -- there is nothing to unfreeze for them. Same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles.
+// CP-10: the one light palette follows the live theme, so the colours read from the hook are
+// built here; every other colour on this screen comes from a shared component.
 function buildLiveStyles(t) {
   return {
-    loadingStack: { paddingHorizontal: t.screenPadding },
-    content: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    noteText: { ...t.type.bodySm, color: t.colors.textMuted },
-    summaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    recoveryLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    recoveryNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    listCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     groupDotNone: { borderColor: t.colors.border },
-    groupLabel: { ...t.type.overline, color: t.colors.textSecondary },
-    muscleName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    recency: { ...t.type.caption, color: t.colors.textMuted },
-    figure: { ...t.type.bodySm, color: t.colors.textSecondary },
-    sourceLine: { ...t.type.caption, color: t.colors.textMuted },
-    footerNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    trendTakeaway: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }
