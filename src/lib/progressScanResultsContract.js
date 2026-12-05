@@ -11,7 +11,7 @@
 // build its rendered strings through this module and progressScanTrendViewModel.js,
 // so the tier contract is enforced in exactly one place.
 import {
-  scanSetupStability,
+  scanSetupStability, SCAN_CALIBRATION_NOTE,
 } from './progressScanAnalysis';
 import {
   formatVolyumeScore,
@@ -27,6 +27,19 @@ export const CONFIDENCE_CHIP_LABEL = {
   low: 'Low confidence',
   not_enough: 'Not enough confidence',
 };
+
+// The tier as one word, for a cell already labelled "Confidence" ("High", never "Confidence High confidence").
+// The chip label above stays the spoken and compare-surface wording.
+const CONFIDENCE_TIER_WORD = {
+  high: 'High',
+  moderate: 'Moderate',
+  low: 'Low',
+  not_enough: 'Not enough',
+};
+
+export function confidenceTierWord(tier) {
+  return CONFIDENCE_TIER_WORD[tier] || CONFIDENCE_TIER_WORD.not_enough;
+}
 
 const KNOWN_TIERS = new Set(['high', 'moderate', 'low', 'not_enough']);
 
@@ -59,6 +72,7 @@ export function buildScoreTierContract(scan, { suppressed = false, revealed = fa
     return {
       tier: null,
       chipLabel: null,
+      tierWord: null,
       hasNumericScore,
       bandLabel: null,
       scoreText: null,
@@ -78,6 +92,7 @@ export function buildScoreTierContract(scan, { suppressed = false, revealed = fa
     return {
       tier: 'not_enough',
       chipLabel,
+      tierWord: confidenceTierWord('not_enough'),
       hasNumericScore: false,
       bandLabel: null,
       scoreText: null,
@@ -99,6 +114,7 @@ export function buildScoreTierContract(scan, { suppressed = false, revealed = fa
     return {
       tier,
       chipLabel,
+      tierWord: confidenceTierWord(tier),
       hasNumericScore: true,
       bandLabel,
       scoreText: null,
@@ -119,6 +135,7 @@ export function buildScoreTierContract(scan, { suppressed = false, revealed = fa
     return {
       tier,
       chipLabel,
+      tierWord: confidenceTierWord(tier),
       hasNumericScore: true,
       bandLabel,
       scoreText,
@@ -142,6 +159,7 @@ export function buildScoreTierContract(scan, { suppressed = false, revealed = fa
   return {
     tier,
     chipLabel,
+    tierWord: confidenceTierWord(tier),
     hasNumericScore: true,
     bandLabel,
     scoreText,
@@ -279,9 +297,18 @@ export function buildScanReceipt(scan, { previousScan = null } = {}) {
     ...reasonCodesToLines(qualityWarnings),
   ];
 
+  // LOC-867 (F-116, "without repetition"): a scored set's four figures (score, band, change, confidence) are drawn beside
+  // its receipt on every surface, and the stored `copySummary` for a scored set is those same four figures written out
+  // ("Volyume Score 66/100. Lean band. Scan Confidence: High confidence. Progress Signal: ..."). So the receipt sentence
+  // for a scored set carries only what the figures do not: what the measured comparison found, and the calibration
+  // honesty line when the provisional anchor engaged. It can be empty, and a caller draws nothing then.
+  const sentence = [
+    scan?.deltaExplanation?.summary || null,
+    assessment?.anchorEngaged === true ? SCAN_CALIBRATION_NOTE : null,
+  ].filter(Boolean).join(' ');
   return {
     outcome: downgraded ? 'scored_downgraded' : 'scored',
-    sentence: scan?.copySummary || scan?.deltaExplanation?.summary || 'Photo set scored.',
+    sentence,
     whyLines,
   };
 }

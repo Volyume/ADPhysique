@@ -780,6 +780,21 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     expect(AsyncStorage.getItem.mock.calls.map(([k]) => k)).not.toContain('@volyume_landmarks_u1');
   });
 
+  // LOC-867 (F-401): the screen judges against the general weekly ranges and the plan generator keeps its own
+  // per-muscle ceilings on purpose (planEngine.js GENERATOR_LANDMARK_OVERRIDES), so one plain line says they can differ.
+  test('one plain line says the plan keeps its own ceiling, which can differ from the ranges shown (F-401)', async () => {
+    const line = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, which can differ from them.';
+    const tree = await mount();
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain(line);
+    // it describes and never tells anyone what to do (D204), and says nothing about a limit being exceeded
+    expect(line).not.toMatch(/\b(should|must|add|reduce|cut|too much|limit)\b/i);
+    // the generator's ceilings really are separate, deliberate figures (the line is true because of this table)
+    const { SPEC_LANDMARKS } = require('../../lib/planEngine');
+    const { VOLUME_LANDMARKS } = require('../../lib/algorithms');
+    expect(SPEC_LANDMARKS.glutes.MRV).not.toBe(VOLUME_LANDMARKS.glutes.mrv);
+  });
+
   test('a tap on a region selects it on the figure and scrolls to its row', async () => {
     getCompletedWorkoutSets.mockResolvedValue(chestSets(5));
     await mount();

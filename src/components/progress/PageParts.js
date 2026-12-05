@@ -115,10 +115,42 @@ export function Stats({ children }) {
 }
 
 /**
+ * The approved "fields" list: a muted label over its value, a hairline between fields. A field with `onPress` is a
+ * tappable (the low-confidence score's "Show anyway"), spoken with the label it was given.
+ */
+export function FieldList({ fields }) {
+  const t = useTheme();
+  return (
+    <View>
+      {fields.map((f, i) => {
+        const body = (
+          <>
+            <Role role="detail" muted>{f.label}</Role>
+            <Role role="label" style={styles.fieldValue}>{f.value}</Role>
+          </>
+        );
+        const fieldStyle = [styles.field, i > 0 && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }];
+        return f.onPress ? (
+          <PressableCard key={f.label} style={fieldStyle} onPress={f.onPress} accessibilityRole="button" accessibilityLabel={f.accessibilityLabel}>
+            {body}
+          </PressableCard>
+        ) : (
+          <View key={f.label} style={fieldStyle} accessible={!!f.accessibilityLabel} accessibilityLabel={f.accessibilityLabel}>
+            {body}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
  * A hairline row of the approved frame: a label with a detail beneath it on the left, an optional value on the
  * right, a chevron when it opens something. Rows sit on the page, separated by their own top hairline, with no box.
  */
-export function HairlineRow({ label, detail, detail2, value, onPress, first = false, accessibilityLabel, accessibilityHint }) {
+export function HairlineRow({
+  label, detail, detail2, value, onPress, onPressWithLayout, first = false, accessibilityLabel, accessibilityHint, children,
+}) {
   const t = useTheme();
   const spoken = accessibilityLabel ?? joinSep(label, value, detail, detail2);
   const body = (
@@ -127,19 +159,21 @@ export function HairlineRow({ label, detail, detail2, value, onPress, first = fa
         <Role role="label">{label}</Role>
         {detail ? <Role role="detail" muted>{detail}</Role> : null}
         {detail2 ? <Role role="detail" muted>{detail2}</Role> : null}
+        {children}
       </View>
       {value ? <Role role="valueSmall" style={styles.rowValue}>{value}</Role> : null}
-      {onPress ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
+      {onPress || onPressWithLayout ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
     </>
   );
   const rowStyle = [styles.row, { borderTopColor: first ? 'transparent' : t.colors.borderSubtle }];
-  if (!onPress) {
+  if (!onPress && !onPressWithLayout) {
     return <View style={rowStyle} accessible accessibilityLabel={spoken}>{body}</View>;
   }
   return (
     <PressableCard
       style={rowStyle}
       onPress={onPress}
+      onPressWithLayout={onPressWithLayout}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
@@ -169,5 +203,7 @@ const styles = StyleSheet.create({
     paddingVertical: pv.space.sm, borderTopWidth: StyleSheet.hairlineWidth,
   },
   rowText: { flex: 1, minWidth: 0 },
+  field: { paddingVertical: pv.space.sm },
+  fieldValue: { marginTop: pv.space.hair },
   rowValue: { flexShrink: 0 },
 });
