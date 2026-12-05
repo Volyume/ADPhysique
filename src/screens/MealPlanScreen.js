@@ -11,32 +11,30 @@
  * inside the gated Diary stack). British English, no em dashes.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, Share,
-} from 'react-native';
-import Text from '../components/Text';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, ScrollView, StyleSheet, useWindowDimensions, Share } from 'react-native';
+import T from '../components/Type';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
 import BottomSheet from '../components/BottomSheet';
-import Button from '../components/Button';
+import Button, { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
 import Card from '../components/Card';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import Chip from '../components/Chip';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
 import EmptyState from '../components/EmptyState';
-import HintCaption from '../components/HintCaption';
-import SectionLabel from '../components/SectionLabel';
+import Icon from '../components/Icon';
+import Page, { Divider } from '../components/Page';
+import Press from '../components/Press';
+import { AttentionLine, SkeletonPage } from '../components/States';
 import { SettingRow } from '../components/SettingsPrimitives';
-import { SkeletonCard } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { appAlert } from '../components/AppAlert';
 import * as haptics from '../lib/haptics';
 import useAppStore from '../store/useAppStore';
-import { colors, fontSize, fontWeight, spacing, radius, hitSlop, type, circle, fontFamily } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { mealSlotLabel } from '../lib/food/mealSlots';
 import { todayLocalKey, parseLocalDay, localDayKey } from '../lib/dayKey';
@@ -48,10 +46,6 @@ import { explainMeal, explainDay, explainFood, explainAbsence, MEAL_REASON } fro
 import { countOilyMeals, oilyFishCapFromProfile, OILY_FISH_NO_LIMIT } from '../lib/food/oilyFish';
 import { getNutritionTargets } from '../lib/database';
 
-// How far back the meal-count observation looks. Four weeks is long enough to
-// see a real pattern and short enough that a habit the user has since changed
-// stops counting. A product heuristic, written down as one.
-const MEAL_HABIT_WINDOW_DAYS = 28;
 import {
   loadActiveMealPlan,
   generateAndSaveDayPlan,
@@ -83,10 +77,14 @@ import { buildGroceryList, formatGroceryListForShare, GROCERY_REPEAT_DAYS } from
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO } from '../lib/food/mealAdditions';
 import { formatNumber, formatEnergy, energyUnitLabel } from '../lib/format';
 import { logError } from '../lib/errorLog';
-import { touchTarget } from '../styles/layout';
 import FeatureSeen from '../components/FeatureSeen';
 import { trackNow } from '../lib/telemetry/growth';
 
+
+// How far back the meal-count observation looks. Four weeks is long enough to
+// see a real pattern and short enough that a habit the user has since changed
+// stops counting. A product heuristic, written down as one.
+const MEAL_HABIT_WINDOW_DAYS = 28;
 // The week is scheduled onto real dates when added to the diary (day i ->
 // today + i, see applyPlanWeekToDiary), so the picker labels each day with its
 // actual weekday rather than an abstract "1..7" (founder 2026-06-16).
@@ -197,40 +195,32 @@ function dietaryChipInfo(userProfile) {
 const DIETARY_CHIP_HINT_KEY = '@volyume_seen_mealplan_dietary_chip';
 
 // One labelled segmented row of preference options (a small radio group).
+// One labelled choice row of preference options (a small radio group): the
+// shared Chip with its one selected grammar (ink label, tick, ink edge), so a
+// chosen option is never carried by colour alone.
 function PrefRow({
   label, help, options, value, onSelect, busy, a11yLabel,
 }) {
-  // CP-10 batch E (2026-07-10): sibling function-component scope (not
-  // prop-drilled `live`/`t` from MealPlanScreen, matching AddCustomFoodScreen's
-  // Field/NumField precedent from batch D), own useTheme() call and shared
-  // buildLiveStyles(t). This screen renders via .map() inside a ScrollView
-  // (no FlatList/FlashList/SectionList), so an unmemoised call matches the
-  // batch D/E precedent.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
     <View style={styles.prefRow}>
-      <SectionLabel style={styles.prefLabel}>{label}</SectionLabel>
+      <T role="label">{label}</T>
       <View style={styles.prefOpts} accessibilityRole="radiogroup">
         {options.map((opt) => {
           const selected = opt.value === value;
           return (
-            <TouchableOpacity
+            <Chip
               key={String(opt.value)}
-              style={[styles.prefOpt, live.prefOpt, selected && [styles.prefOptOn, live.prefOptOn], busy && !selected && styles.prefOptDisabled]}
+              label={opt.label}
+              selected={selected}
               onPress={() => !selected && onSelect(opt.value)}
-              disabled={busy || selected}
-              hitSlop={hitSlop}
+              disabled={busy}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected, disabled: busy }}
               accessibilityLabel={`${a11yLabel || label}: ${opt.label}`}
-            >
-              <Text style={[styles.prefOptText, live.prefOptText, selected && [styles.prefOptTextOn, live.prefOptTextOn]]}>{opt.label}</Text>
-            </TouchableOpacity>
+            />
           );
         })}
       </View>
-      {help ? <Text style={[styles.prefHelp, live.prefHelp]}>{help}</Text> : null}
+      {help ? <T role="detail" tone="muted">{help}</T> : null}
     </View>
   );
 }
@@ -239,8 +229,6 @@ function MealPreferencesControls({
   prefs, busy, onSetPref, dietSummary, onOpenDietary,
   mealCountAsk, onAcceptMealCount, onDismissMealCount,
 }) {
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
     <>
       {/* Dietary needs: opens the inline dietarySheet, which renders the
@@ -250,7 +238,7 @@ function MealPreferencesControls({
           Sits first because diet and exclusions decide which meals are even
           eligible before any of the dials below. */}
       <SettingRow
-        icon="leaf-outline"
+        icon="leaf"
         label="Dietary needs"
         sub={dietSummary}
         onPress={onOpenDietary}
@@ -260,12 +248,13 @@ function MealPreferencesControls({
           disagree and the evidence is established, we ASK. We never silently
           change the number they chose. */}
       {mealCountAsk ? (
-        <View style={[styles.habitCard, live.habitCard]}>
-          <Text style={[styles.habitQuestion, live.habitQuestion]}>{mealCountAsk.question}</Text>
-          <Text style={[styles.habitDetail, live.habitDetail]}>{mealCountAsk.detail}</Text>
+        <View style={styles.habit}>
+          <T role="label">{mealCountAsk.question}</T>
+          <T role="detail" tone="muted">{mealCountAsk.detail}</T>
           <View style={styles.habitActions}>
             <Button
               title={`Use ${mealCountAsk.observedCount} meals`}
+              variant="secondary"
               size="sm"
               fullWidth={false}
               onPress={() => onAcceptMealCount(mealCountAsk.observedCount)}
@@ -277,7 +266,7 @@ function MealPreferencesControls({
                 the action it declines. It is the quieter sibling. */}
             <Button
               title="No, keep mine"
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               fullWidth={false}
               onPress={() => onDismissMealCount(mealCountAsk.observedCount)}
@@ -361,20 +350,13 @@ export default function MealPlanScreen({ navigation, route }) {
   const addMealPlanExcludedFood = useAppStore((s) => s.addMealPlanExcludedFood);
   const setMealPlanPrefs = useAppStore((s) => s.setMealPlanPrefs);
   const toast = useToast();
-  // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). This
-  // screen renders its meal/day rows via plain .map() inside a ScrollView
-  // (no FlatList/FlashList/SectionList), so an unmemoised call matches
-  // AddCustomFoodScreen's/FoodInsightsScreen's own precedent (batch D/E).
+  // Live theme (src/hooks/useTheme.js): the safe-area background and the icon tints.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   // D2 #15: cap the swap / grocery lists so a long list does not clip on small
   // screens, recomputed on layout change (rotation / split-screen) rather than
   // frozen at module load.
   const { height: windowHeight } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const swapListMaxHeight = Math.min(360, Math.round(windowHeight * 0.6));
-  const bottomScrollPadding = Math.max(spacing.xxxl, insets.bottom + spacing.xxl);
-  const emptyBottomPadding = Math.max(spacing.xl, insets.bottom + spacing.xl);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -1250,29 +1232,50 @@ export default function MealPlanScreen({ navigation, route }) {
     return 'This day is close to your target but not exact. Your preferences make it hard to hit exactly, and the totals below are honest.';
   }, [day]);
 
+  // F-286: a reason sentence is said once. The day line above the meals already
+  // carries the ordinary cases ("not enough history", "chosen to fit your
+  // calories and protein"), so a meal repeats only what is true of that meal
+  // alone: it is kept, or it is one of the person's own saved meals or recipes,
+  // or one they eat often. The same sentence under every plate was the repeat.
+  const mealReasonLine = (slot) => {
+    if (slot.reason === MEAL_REASON.GENERIC_START || slot.reason === MEAL_REASON.MACRO_FIT) return null;
+    const line = explainMeal(slot.reason);
+    return line && line !== dayReason ? line : null;
+  };
+  // F-276: the day-wide weight switch always shows a selected state. Every paired
+  // food raw selects "Raw or dry", every one cooked selects "Cooked", and a day
+  // where the person has set some one way and some the other selects "Mixed"
+  // (a readout: tapping Raw or Cooked sets them all).
+  const dayAllRaw = dayWeightStates.every((w) => w === 'raw');
+  const dayAllCooked = dayWeightStates.every((w) => w === 'cooked');
+  const dayMixed = !dayAllRaw && !dayAllCooked;
+  const todayWord = planStartDate === todayLocalKey() ? 'today' : planStartLabel;
+
+  const preferencesControls = (
+    <MealPreferencesControls prefs={prefs} busy={busy} onSetPref={handleSetPref} dietSummary={dietSummary} onOpenDietary={handleOpenDietary} mealCountAsk={mealCountAsk} onAcceptMealCount={handleAcceptMealCount} onDismissMealCount={handleDismissMealCount} />
+  );
+
   // Founder brief 2026-10-19: the card replaces the meal builder (after all hooks).
   if (!coachingSetUp) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Meal builder" onBack={() => navigation.goBack()} />
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <Page header={<BackHeader title="Meal builder" onBack={() => navigation.goBack()} />}>
           <CoachingSetupCard surface="meal_plan" variant="nutrition" onPress={() => openCoachingSetup(navigation)} />
-        </View>
+        </Page>
       </SafeAreaView>
     );
   }
 
+  const header = <BackHeader title={!plan ? 'Meal builder' : isDayPlan ? 'Review day meals' : 'Review week meals'} onBack={() => navigation.goBack()} />;
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={!plan ? 'Meal builder' : isDayPlan ? 'Review day meals' : 'Review week meals'} onBack={() => navigation.goBack()} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       {loading ? (
-        <View style={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
-          <SkeletonCard height={80} />
-          <SkeletonCard height={140} />
-          <SkeletonCard height={140} />
-        </View>
+        <Page header={header}>
+          <SkeletonPage />
+        </Page>
       ) : loadError ? (
-        <View style={styles.emptyWrap}>
+        <Page header={header}>
           <EmptyState
             icon="warning-outline"
             title="The meal builder did not load"
@@ -1280,477 +1283,385 @@ export default function MealPlanScreen({ navigation, route }) {
             actionLabel="Try again"
             onAction={load}
           />
-        </View>
+        </Page>
       ) : !plan ? (
-        <ScrollView contentContainerStyle={[styles.emptyScroll, { paddingBottom: emptyBottomPadding }]}>
-          <View style={[styles.emptyIcon, live.emptyIcon]}>
-            <Ionicons name="restaurant-outline" size={30} color={t.colors.primary} />
-          </View>
-          <Text style={[styles.emptyTitle, live.emptyTitle]}>Meal builder</Text>
-          <Text style={[styles.emptyBody, live.emptyBody]}>
-            Build meals from your targets, review them, then add the ones you want to your diary.
-          </Text>
-          <View style={styles.emptySteps} accessibilityLabel="Meal planning steps">
-            <View style={[styles.emptyStep, live.emptyStep]}>
-              <Ionicons name="analytics-outline" size={16} color={t.colors.primary} />
-              <Text style={[styles.emptyStepText, live.emptyStepText]}>Uses your calories and macros</Text>
-            </View>
-            <View style={[styles.emptyStep, live.emptyStep]}>
-              <Ionicons name="options-outline" size={16} color={t.colors.primary} />
-              <Text style={[styles.emptyStepText, live.emptyStepText]}>Follows your meal preferences</Text>
-            </View>
-            <View style={[styles.emptyStep, live.emptyStep]}>
-              <Ionicons name="checkmark-circle-outline" size={16} color={t.colors.primary} />
-              <Text style={[styles.emptyStepText, live.emptyStepText]}>Nothing counts until you mark it eaten</Text>
-            </View>
-          </View>
-
-          <View style={[styles.preferencesCard, live.preferencesCard]} accessibilityLabel={`Meal preferences, ${prefSummary}`}>
-            <View style={styles.prefsToggle}>
-              <View style={[styles.preferencesIcon, live.preferencesIcon]}>
-                <Ionicons name="options-outline" size={18} color={t.colors.primary} />
-              </View>
-              <View style={styles.prefsToggleCopy}>
-                <Text style={[styles.prefsToggleText, live.prefsToggleText]}>Meal preferences</Text>
-                <Text style={[styles.prefsToggleSub, live.prefsToggleSub]}>{prefSummary}</Text>
-              </View>
-            </View>
-            <Text style={[styles.preferencesHint, live.preferencesHint]}>Set these first. The plan uses them for today or the week.</Text>
-          </View>
-          <View style={[styles.prefsPanel, live.prefsPanel]}>
-            <MealPreferencesControls prefs={prefs} busy={busy} onSetPref={handleSetPref} dietSummary={dietSummary} onOpenDietary={handleOpenDietary} mealCountAsk={mealCountAsk} onAcceptMealCount={handleAcceptMealCount} onDismissMealCount={handleDismissMealCount} />
-          </View>
-
-          <Card style={styles.planOption}>
-            <View style={styles.planOptionHead}>
-              <Ionicons name="today-outline" size={18} color={t.colors.primary} />
-              <Text style={[styles.planOptionTitle, live.planOptionTitle]}>{planStartDate === todayLocalKey() ? 'Today' : planStartLabel}</Text>
-            </View>
-            <Text style={[styles.planOptionDesc, live.planOptionDesc]}>
-              Build meals for today only. Good when you want it organised quickly.
-            </Text>
-            <Button title="Build today" onPress={handleGenerateDay} loading={busy} fullWidth />
-          </Card>
-
-          <Card style={styles.planOption}>
-            <View style={styles.planOptionHead}>
-              <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
-              <Text style={[styles.planOptionTitle, live.planOptionTitle]}>Week ahead</Text>
-            </View>
-            <Text style={[styles.planOptionDesc, live.planOptionDesc]}>
-              Build seven dated days and a shopping list. Nothing is added to your diary until you tap Add this week.
-            </Text>
-            <Button title="Build week" variant="secondary" onPress={handleGenerateWeek} loading={busy} fullWidth />
-          </Card>
-        </ScrollView>
-      ) : (
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding, paddingBottom: bottomScrollPadding }]}>
-          {/* Day picker, only for a multi-day (week) plan; a "Plan my day"
-              plan is a single day with no picker. */}
-          {!isDayPlan ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.dayRow, live.dayRow]}
-              accessibilityRole="tablist"
-            >
-              {plan.days.map((_d, i) => {
-                const selected = i === dayIndex;
-                return (
-                  <TouchableOpacity
-                    key={`day-${i}`}
-                    style={[styles.dayBtn, selected && [styles.dayBtnOn, live.dayBtnOn]]}
-                    onPress={() => setDayIndex(i)}
-                    hitSlop={hitSlop}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={dayLabels[i]?.accessibility}
-                  >
-                    <Text style={[styles.dayLetter, live.dayLetter, selected && [styles.dayLetterOn, live.dayLetterOn]]}>{dayLabels[i]?.tab || `Day ${i + 1}`}</Text>
-                    <View style={[styles.dayDot, live.dayDot]} />
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          ) : null}
-
-          {/* Day header: totals. There is no day-type chip: under the
-              one-daily-truth law (Campaign 17A) every day carries the same
-              target, so the day is just "the whole number, the same every
-              day". */}
-          <View style={styles.dayHeader}>
-            <View style={styles.dayTitleGroup}>
-              <Text style={[styles.dayLabel, live.dayLabel]}>{activeDayLabel}</Text>
-            </View>
-            {day ? (
-              <Text style={[styles.dayKcal, live.dayKcal]}>
-                {formatEnergy(day.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}
-                {target ? <Text style={[styles.dayKcalTarget, live.dayKcalTarget]}>{`  of ${formatEnergy(day.target?.kcal ?? target.targetKcal, energyUnit)}`}</Text> : null}
-              </Text>
-            ) : null}
-          </View>
-          {/* Campaign 17B job 5: WHY THESE MEALS, in one line, from the
-              reason codes stamped as the plan was built. Never inferred from
-              the meal names. */}
-          {dayReason ? <Text style={[styles.dayReason, live.dayReason]}>{dayReason}</Text> : null}
-          {honestyLine ? <Text style={[styles.honesty, live.honesty]}>{honestyLine}</Text> : null}
-          {dayWeightStates.length ? (
-            <View style={styles.weightChoiceRow}>
-              <FeatureSeen feature="raw_cooked_toggle" />
-              <Text style={[styles.weightChoiceLabel, live.weightChoiceLabel]}>Show weights</Text>
-              <Chip
-                label="Raw or dry"
-                selected={dayWeightStates.every((w) => w === 'raw')}
-                onPress={() => { if (!dayWeightStates.every((w) => w === 'raw')) handleSetDayWeightState('raw'); }}
-                disabled={busy}
-                style={styles.weightChoiceChip}
-                labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
-                accessibilityRole="radio"
-                accessibilityLabel="Show every weight raw or dry"
-              />
-              <Chip
-                label="Cooked"
-                selected={dayWeightStates.every((w) => w === 'cooked')}
-                onPress={() => { if (!dayWeightStates.every((w) => w === 'cooked')) handleSetDayWeightState('cooked'); }}
-                disabled={busy}
-                style={styles.weightChoiceChip}
-                labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
-                accessibilityRole="radio"
-                accessibilityLabel="Show every weight cooked"
-              />
-            </View>
-          ) : null}
-
-          {/* Campaign 1 P0-3: dietary-needs staleness notice. Renders only
-              when the STORED plan contains foods the CURRENT exclusions ban
-              (curated items only; non-curated refs carry no tag data and are
-              never judged). The rebuild goes through the existing
-              handleRegenerate, so targets are untouched. */}
-          {exclusionConflicts.length ? (
-            <View style={[styles.exclusionNotice, live.exclusionNotice]}>
-              <Text style={[styles.exclusionNoticeText, live.exclusionNoticeText]}>
-                {`Your dietary needs changed after these meals were made. Some meals include: ${exclusionConflicts.slice(0, 3).join(', ')}${exclusionConflicts.length > 3 ? ' and more' : ''}. Rebuild to apply your current needs.`}
-              </Text>
-              <Button
-                variant="secondary"
-                title="Rebuild meals"
-                onPress={handleRegenerate}
-                accessibilityLabel="Rebuild meals to apply your current dietary needs"
-                disabled={busy}
-              />
-            </View>
-          ) : null}
-
-          {/* Campaign item 4 (dietary-needs discoverability), inline per the
-              founder ask 2026-07-10: a quiet chip on this primary surface,
-              visible whether or not the preferences accordion below is open
-              (it defaults closed once a plan exists, see prefsOpen).
-              Tapping it opens the same dietarySheet as the accordion's
-              "Dietary needs" row; this is a second entry point to one
-              inline editor, not a second source of truth (dietaryChip reads
-              the same profile fields as dietSummary above). Informational
-              only, never a judgement on the exclusions themselves. */}
-          <View style={styles.dietaryChipRow}>
-            <Chip
-              icon="leaf-outline"
-              label={dietaryChip.label}
-              selected={dietaryChip.active}
-              onPress={handleOpenDietaryChip}
-              accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
-            />
-          </View>
-          {showDietaryChipHint ? (
-            <HintCaption
-              text="Tap to set your diet, your allergens, and foods you do not want suggested."
-              onDismiss={dismissDietaryChipHint}
-              style={styles.dietaryChipHint}
-            />
-          ) : null}
-
-          <View style={[styles.preferencesCard, live.preferencesCard]}>
-            <TouchableOpacity
-              style={styles.prefsToggle}
-              onPress={() => setPrefsOpen((o) => !o)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: prefsOpen }}
-              accessibilityLabel={`Meal preferences, ${prefSummary}`}
-            >
-              <View style={[styles.preferencesIcon, live.preferencesIcon]}>
-                <Ionicons name="options-outline" size={18} color={t.colors.primary} />
-              </View>
-              <View style={styles.prefsToggleCopy}>
-                <Text style={[styles.prefsToggleText, live.prefsToggleText]}>Meal preferences</Text>
-                <Text style={[styles.prefsToggleSub, live.prefsToggleSub]}>{prefSummary}</Text>
-              </View>
-              <Ionicons name={prefsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={t.colors.textSecondary} />
-            </TouchableOpacity>
-            <Text style={[styles.preferencesHint, live.preferencesHint]}>Set these before you add the plan. Changes update the meals around the same targets.</Text>
-          </View>
-          {prefsOpen ? (
-            <View style={[styles.prefsPanel, live.prefsPanel]}>
-              <MealPreferencesControls prefs={prefs} busy={busy} onSetPref={handleSetPref} dietSummary={dietSummary} onOpenDietary={handleOpenDietary} mealCountAsk={mealCountAsk} onAcceptMealCount={handleAcceptMealCount} onDismissMealCount={handleDismissMealCount} />
-            </View>
-          ) : null}
-
-          <View style={styles.reviewHeader}>
-            <Text style={[styles.reviewTitle, live.reviewTitle]}>Review meals</Text>
-            <Text style={[styles.reviewSub, live.reviewSub]}>
-              {hasSwappableFoods
-                ? 'Tap a food to swap it. Hold a swappable food, or open its swap list, and choose "Don\'t suggest again" to leave it out of future plans.'
-                : 'Review the meals and add the plan when it looks right.'}
-            </Text>
-          </View>
-
-          {/* Season-to-taste intro, shown once above the meals (founder 2026-07-01:
-              novices don't realise a suggested meal is a base they can season and
-              build on). British English and flavour-first. */}
-          <Text style={[styles.seasonIntro, live.seasonIntro]}>{ADDITIONS_INTRO}</Text>
-
-          {/* Meals */}
-          {(day?.slots || []).map((slot) => {
-            const open = expanded[slot.slot] !== false;
-            return (
-              <Card key={slot.slot} padding="md" style={styles.mealCard}>
-                <TouchableOpacity
-                  onPress={() => setExpanded((e) => ({ ...e, [slot.slot]: !open }))}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  accessibilityLabel={`${planSlotLabel(slot.slot)}: ${slot.name}, ${formatEnergy(slot.totals.kcal, energyUnit)} ${energyWord}. Tap for details.`}
-                >
-                  <View style={styles.mealHead}>
-                    <SectionLabel style={styles.mealSlot} numberOfLines={1} ellipsizeMode="tail">{planSlotLabel(slot.slot)}</SectionLabel>
-                    <Text style={[styles.mealKcal, live.mealKcal]}>{formatEnergy(slot.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
-                  </View>
-                  <Text style={[styles.mealName, live.mealName]} numberOfLines={2} ellipsizeMode="tail">{slot.name}</Text>
-                </TouchableOpacity>
-                {open ? (
-                  <View style={styles.mealDetail}>
-                    {(slot.items || []).map((it, i) => {
-                      const foodKey = (it.foodRef || '').startsWith('curated:') ? it.foodRef.slice(8) : null;
-                      const canSwap = !!foodKey && !!slot.components;
-                      // Ultimate-Audit item 12, founder ruling 2026-10-19
-                      // (superseding NA-nutrition-1 for paired foods): only a
-                      // food with a CoFID raw/cooked pair gets the choice, and
-                      // it converts the grams shown; the macros never change.
-                      const shown = planItemWeight(it, foodKey);
-                      const nativeWeightState = shown.native;
-                      const weightState = shown.state;
-                      // Campaign 17B job 5, "why did you use this food": read
-                      // from the CODE the engine stamped on the component that
-                      // changed, never inferred from the food's name. Items and
-                      // components are the same list in the same order.
-                      const foodWhy = explainFood(slot.components?.[i]?.foodReason);
-                      return (
-                        <View key={`${it.foodRef}-${i}`}>
-                          <TouchableOpacity
-                            style={[styles.itemRow, (!canSwap || busy) && styles.itemRowDisabled]}
-                            disabled={!canSwap || busy}
-                            onPress={() => handleSwapFood(slot.slot, foodKey)}
-                            onLongPress={() => canSwap && handleFlagFood(slot.slot, foodKey, it.name)}
-                            hitSlop={hitSlop}
-                            accessibilityRole={canSwap ? 'button' : 'text'}
-                            accessibilityLabel={canSwap ? `${shown.grams} grams ${shown.name}. Tap to swap, long press to leave it out for good.` : `${shown.grams} grams ${shown.name}`}
-                          >
-                            <Text style={[styles.itemLine, live.itemLine]} numberOfLines={1} ellipsizeMode="tail">{`${formatNumber(shown.grams)} g ${shown.name}`}</Text>
-                            {canSwap ? <Ionicons name="swap-horizontal-outline" size={13} color={t.colors.textSecondary} /> : null}
-                          </TouchableOpacity>
-                          {weighAsListed(foodKey, it.name) ? (
-                            <Text style={[styles.foodReason, live.foodReason]}>Weigh as listed</Text>
-                          ) : null}
-                          {foodWhy ? (
-                            <Text style={[styles.foodReason, live.foodReason]}>{foodWhy}</Text>
-                          ) : null}
-                          {nativeWeightState ? (
-                            <View style={styles.weightChoiceRow}>
-                              <Text style={[styles.weightChoiceLabel, live.weightChoiceLabel]}>Weighed</Text>
-                              <Chip
-                                label="Raw"
-                                selected={weightState === 'raw'}
-                                onPress={() => handleSetItemWeightState(slot.slot, i, 'raw')}
-                                disabled={busy}
-                                style={styles.weightChoiceChip}
-                                labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                                selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
-                                accessibilityRole="radio"
-                                accessibilityLabel={`Weigh ${it.name} raw`}
-                              />
-                              <Chip
-                                label="Cooked"
-                                selected={weightState === 'cooked'}
-                                onPress={() => handleSetItemWeightState(slot.slot, i, 'cooked')}
-                                disabled={busy}
-                                style={styles.weightChoiceChip}
-                                labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                                selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
-                                accessibilityRole="radio"
-                                accessibilityLabel={`Weigh ${it.name} cooked`}
-                              />
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                    <Text style={[styles.macroLine, live.macroLine]} numberOfLines={1} ellipsizeMode="tail">
-                      {`P ${formatNumber(Math.round(slot.totals.protein))} g · C ${formatNumber(Math.round(slot.totals.carbs))} g · F ${formatNumber(Math.round(slot.totals.fat))} g`}
-                    </Text>
-                    {/* Campaign 17B job 5: WHY THIS MEAL. Rendered only when a
-                        reason was actually recorded - a meal with none shows
-                        nothing, which is honest, rather than a guess dressed
-                        up as an explanation. */}
-                    {slot.reason !== MEAL_REASON.GENERIC_START && explainMeal(slot.reason) ? (
-                      <Text style={[styles.mealReason, live.mealReason]}>{explainMeal(slot.reason)}</Text>
-                    ) : null}
-                    {/* Season to taste: the free additions that suit this meal
-                        (e.g. saffron on chicken & rice). Maps by the meal's
-                        curated id; falls back to generic savoury/sweet.
-                        R1 safety fix (2026-07-10): additions carrying an FSA
-                        allergen the user excluded are silently omitted; if
-                        that empties the list, the block renders nothing. */}
-                    {(() => {
-                      const adds = filterAdditionsForProfile(
-                        getMealAdditions({ id: slot.mealId, name: slot.name }),
-                        userProfile,
-                      );
-                      if (!adds || !adds.length) return null;
-                      return (
-                        <View style={[styles.seasonWrap, live.seasonWrap]}>
-                          <Text style={[styles.seasonLabel, live.seasonLabel]}>Season to taste</Text>
-                          {adds.map((a) => (
-                            <Text key={a.name} style={[styles.seasonLine, live.seasonLine]}>
-                              <Text style={[styles.seasonName, live.seasonName]}>{a.name}. </Text>
-                              {a.why}
-                            </Text>
-                          ))}
-                        </View>
-                      );
-                    })()}
-                  </View>
-                ) : null}
-                <View style={styles.mealActions}>
-                  <Button
-                    title="Swap"
-                    icon="swap-horizontal"
-                    onPress={() => handleSwapMeal(slot.slot)}
-                    disabled={busy}
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    style={[styles.swapBtn, live.swapBtn]}
-                    textStyle={[styles.swapText, live.swapText]}
-                    accessibilityLabel={`Swap ${slot.name} for something else`}
-                  />
-                  {/* Campaign 17A closeout: the live pin. "Keep" is a narrow
-                      instruction about THIS meal and never regenerates the
-                      week. */}
-                  {slot.mealId ? (
-                    <Button
-                      title={pinnedMealIds.includes(slot.mealId) ? 'Kept' : 'Keep'}
-                      icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
-                      onPress={() => handleTogglePin(slot.mealId, slot.name)}
-                      disabled={busy}
-                      variant={pinnedMealIds.includes(slot.mealId) ? 'primary' : 'secondary'}
-                      size="sm"
-                      fullWidth={false}
-                      style={[styles.swapBtn, live.swapBtn]}
-                      textStyle={[styles.swapText, live.swapText]}
-                      accessibilityLabel={pinnedMealIds.includes(slot.mealId)
-                        ? `${slot.name} is kept in your plan. Tap to stop keeping it.`
-                        : `Keep ${slot.name} in your plan`}
-                    />
-                  ) : null}
+        <Page header={header}>
+          <View style={styles.stack}>
+            {/* The header already says "Meal builder" once (F-129), so the body opens on what it does. */}
+            <T role="sub" tone="muted">Build meals from your targets, review them, then add the ones you want to your diary.</T>
+            <View accessibilityLabel="Meal planning steps">
+              {[
+                ['analytics-outline', 'Uses your calories and macros'],
+                ['options-outline', 'Follows your meal preferences'],
+                ['checkmark-circle-outline', 'Nothing counts until you mark it eaten'],
+              ].map(([icon, text], i) => (
+                <View key={text} style={[styles.step, i > 0 && styles.ruled]}>
+                  <Icon name={icon} role="inline" color={t.colors.textMuted} />
+                  <T role="sub" style={styles.grow}>{text}</T>
                 </View>
-              </Card>
-            );
-          })}
-
-          {/* Day totals */}
-          {day ? (
-            <View style={styles.totalsRow}>
-              <Text style={[styles.totalsLabel, live.totalsLabel]}>Day total</Text>
-              <Text style={[styles.totalsText, live.totalsText]}>
-                {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${formatNumber(Math.round(day.totals.protein))} g · C ${formatNumber(Math.round(day.totals.carbs))} g · F ${formatNumber(Math.round(day.totals.fat))} g`}
-              </Text>
+              ))}
             </View>
-          ) : null}
 
-          <View style={[styles.planActionPanel, live.planActionPanel]}>
-            <View style={styles.planActionHead}>
-              <View style={[styles.planActionIcon, live.planActionIcon]}>
-                <Ionicons name={isDayPlan ? 'today-outline' : 'calendar-outline'} size={18} color={t.colors.primary} />
+            <Card padding="md" style={styles.panel} accessibilityLabel={`Meal preferences, ${prefSummary}`}>
+              <T role="label">Meal preferences</T>
+              <T role="detail" tone="muted">{prefSummary}</T>
+              <T role="detail" tone="muted">Set these first. The plan uses them for today or the week.</T>
+              <View style={styles.panelBody}>{preferencesControls}</View>
+            </Card>
+
+            <View style={styles.option}>
+              <View style={styles.optionHead}>
+                <Icon name="today-outline" role="inline" color={t.colors.textMuted} />
+                <T role="section">{planStartDate === todayLocalKey() ? 'Today' : planStartLabel}</T>
               </View>
-              <View style={styles.planActionCopy}>
-                <Text style={[styles.planActionTitle, live.planActionTitle]}>{isDayPlan ? `Ready to add ${planStartDate === todayLocalKey() ? 'today' : planStartLabel}` : `Ready to add ${planStartLabel} onwards`}</Text>
-                <Text style={[styles.planActionSub, live.planActionSub]}>
-                  {isDayPlan
-                    ? `Adds the meals that are still empty on ${planStartDate === todayLocalKey() ? 'today' : planStartLabel}. Food you have logged stays, and planned meals already there are replaced.`
-                    : 'Adds the week from the date shown, into meals that are still empty. Food you have logged stays, and you can choose to replace planned meals.'}
-                </Text>
-              </View>
+              <T role="sub" tone="muted">Build meals for today only. Good when you want it organised quickly.</T>
+              <PrimaryButton label="Build today" onPress={handleGenerateDay} loading={busy} />
             </View>
-            {isDayPlan ? (
-              <Button title="Add this day" onPress={handleLogDay} loading={busy} fullWidth />
-            ) : (
-              <Button title="Add this week" onPress={handleLogWeek} loading={busy} fullWidth />
-            )}
-            <View style={styles.planQuickActions}>
-              <Button
-                title="Refresh meals"
-                icon="refresh-outline"
-                onPress={handleRegenerate}
-                disabled={busy}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={[styles.planQuickAction, live.planQuickAction]}
-                textStyle={[styles.planQuickActionText, live.planQuickActionText]}
-                accessibilityLabel="Refresh meals"
-              />
-              <Button
-                title="Shopping list"
-                icon="basket-outline"
-                onPress={openGroceryList}
-                disabled={busy}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={[styles.planQuickAction, live.planQuickAction]}
-                textStyle={[styles.planQuickActionText, live.planQuickActionText]}
-                accessibilityLabel="Shopping list"
-              />
-              {!isDayPlan && planDayCount > 1 ? (
-                <Button
-                  title="Repeat day"
-                  icon="copy-outline"
-                  onPress={openRepeatDay}
-                  disabled={busy}
-                  variant="secondary"
-                  size="sm"
-                  fullWidth={false}
-                  style={[styles.planQuickAction, live.planQuickAction]}
-                  textStyle={[styles.planQuickActionText, live.planQuickActionText]}
-                  accessibilityLabel="Repeat this day onto another day"
-                />
-              ) : null}
-              <Button
-                title={isDayPlan ? 'Create week' : 'Create day'}
-                icon="swap-horizontal-outline"
-                onPress={isDayPlan ? handleGenerateWeek : handleGenerateDay}
-                disabled={busy}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={[styles.planQuickAction, live.planQuickAction, styles.planQuickActionMode]}
-                textStyle={[styles.planQuickActionText, live.planQuickActionText]}
-                accessibilityLabel={isDayPlan ? 'Create a week instead' : 'Create one day instead'}
-              />
+
+            <View style={[styles.option, styles.ruled]}>
+              <View style={styles.optionHead}>
+                <Icon name="calendar-outline" role="inline" color={t.colors.textMuted} />
+                <T role="section">Week ahead</T>
+              </View>
+              <T role="sub" tone="muted">Build seven dated days and a shopping list. Nothing is added to your diary until you tap Add this week.</T>
+              <SecondaryButton label="Build week" onPress={handleGenerateWeek} loading={busy} />
             </View>
           </View>
-        </ScrollView>
+        </Page>
+      ) : (
+        <Page header={header}>
+          <View style={styles.stack}>
+            {/* Day picker, only for a multi-day (week) plan; a "Plan my day"
+                plan is a single day with no picker. */}
+            {!isDayPlan ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.dayRow}
+                accessibilityRole="tablist"
+              >
+                {plan.days.map((_d, i) => (
+                  <Chip
+                    key={`day-${i}`}
+                    label={dayLabels[i]?.tab || `Day ${i + 1}`}
+                    selected={i === dayIndex}
+                    onPress={() => setDayIndex(i)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={dayLabels[i]?.accessibility}
+                  />
+                ))}
+              </ScrollView>
+            ) : null}
+
+            {/* Day header: totals. There is no day-type chip: under the
+                one-daily-truth law (Campaign 17A) every day carries the same
+                target, so the day is just "the whole number, the same every
+                day". */}
+            <View style={styles.dayHeader}>
+              <T role="label">{activeDayLabel}</T>
+              {day ? (
+                <T role="value" style={styles.dayKcal}>
+                  {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                  {target ? <T role="detail" tone="muted">{` of ${formatEnergy(day.target?.kcal ?? target.targetKcal, energyUnit)}`}</T> : null}
+                </T>
+              ) : null}
+            </View>
+            {/* Campaign 17B job 5: WHY THESE MEALS, in one line, from the
+                reason codes stamped as the plan was built. Never inferred from
+                the meal names. */}
+            {dayReason ? <T role="sub" tone="muted">{dayReason}</T> : null}
+            {honestyLine ? <T role="sub" tone="muted">{honestyLine}</T> : null}
+            {dayWeightStates.length ? (
+              <View style={styles.weightRow} accessibilityRole="radiogroup" accessibilityLabel="Show weights">
+                <FeatureSeen feature="raw_cooked_toggle" />
+                <T role="detail" tone="muted">Show weights</T>
+                <Chip
+                  label="Raw or dry"
+                  selected={dayAllRaw}
+                  onPress={() => { if (!dayAllRaw) handleSetDayWeightState('raw'); }}
+                  disabled={busy}
+                  style={styles.weightChip}
+                  accessibilityRole="radio"
+                  accessibilityLabel="Show every weight raw or dry"
+                />
+                <Chip
+                  label="Cooked"
+                  selected={dayAllCooked}
+                  onPress={() => { if (!dayAllCooked) handleSetDayWeightState('cooked'); }}
+                  disabled={busy}
+                  style={styles.weightChip}
+                  accessibilityRole="radio"
+                  accessibilityLabel="Show every weight cooked"
+                />
+                {dayMixed ? (
+                  <Chip
+                    label="Mixed"
+                    selected
+                    style={styles.weightChip}
+                    accessibilityRole="radio"
+                    accessibilityLabel="Weights are set a mix of raw and cooked. Choose raw or cooked to set them all."
+                  />
+                ) : null}
+              </View>
+            ) : null}
+
+            {/* Campaign 1 P0-3: dietary-needs staleness notice. Renders only
+                when the STORED plan contains foods the CURRENT exclusions ban
+                (curated items only; non-curated refs carry no tag data and are
+                never judged). The rebuild goes through the existing
+                handleRegenerate, so targets are untouched. */}
+            {exclusionConflicts.length ? (
+              <AttentionLine actionLabel="Rebuild meals" onAction={busy ? undefined : handleRegenerate}>
+                {`Your dietary needs changed after these meals were made. Some meals include: ${exclusionConflicts.slice(0, 3).join(', ')}${exclusionConflicts.length > 3 ? ' and more' : ''}. Rebuild to apply your current needs.`}
+              </AttentionLine>
+            ) : null}
+
+            {/* Campaign item 4 (dietary-needs discoverability), inline per the
+                founder ask 2026-07-10: one quiet button on this primary surface,
+                visible whether or not the preferences panel below is open
+                (it defaults closed once a plan exists, see prefsOpen).
+                Tapping it opens the same dietarySheet as the panel's
+                "Dietary needs" row; this is a second entry point to one
+                inline editor, not a second source of truth (dietaryChip reads
+                the same profile fields as dietSummary above). Informational
+                only, never a judgement on the exclusions themselves. */}
+            <View>
+              <SecondaryButton
+                label={dietaryChip.label}
+                onPress={handleOpenDietaryChip}
+                accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
+              />
+              {showDietaryChipHint ? (
+                <View style={styles.hint}>
+                  <T role="detail" tone="muted" style={styles.grow}>Tap to set your diet, your allergens, and foods you do not want suggested.</T>
+                  <TextAction label="Got it" onPress={dismissDietaryChipHint} accessibilityLabel="Got it, dismiss this hint" />
+                </View>
+              ) : null}
+            </View>
+
+            <Card padding="md" style={styles.panel}>
+              <Press
+                label={`Meal preferences, ${prefSummary}`}
+                onPress={() => setPrefsOpen((o) => !o)}
+                accessibilityState={{ expanded: prefsOpen }}
+                style={styles.prefsToggle}
+              >
+                <View style={styles.grow}>
+                  <T role="label">Meal preferences</T>
+                  <T role="detail" tone="muted">{prefSummary}</T>
+                </View>
+                <Icon name={prefsOpen ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+              </Press>
+              <T role="detail" tone="muted">Set these before you add the plan. Changes update the meals around the same targets.</T>
+              {prefsOpen ? <View style={styles.panelBody}>{preferencesControls}</View> : null}
+            </Card>
+
+            <View style={styles.reviewHeader}>
+              <T role="section" accessibilityRole="header">Review meals</T>
+              <T role="sub" tone="muted">
+                {hasSwappableFoods
+                  ? 'Tap a food to swap it. Hold a swappable food, or open its swap list, and choose "Don\'t suggest again" to leave it out of future plans.'
+                  : 'Review the meals and add the plan when it looks right.'}
+              </T>
+              {/* Season-to-taste intro, shown once above the meals (founder 2026-07-01:
+                  novices don't realise a suggested meal is a base they can season and
+                  build on). British English and flavour-first. */}
+              <T role="sub" tone="muted">{ADDITIONS_INTRO}</T>
+            </View>
+
+            {/* Meals */}
+            {(day?.slots || []).map((slot) => {
+              const open = expanded[slot.slot] !== false;
+              return (
+                <Card key={slot.slot} padding="md" style={styles.mealCard}>
+                  <Press
+                    label={`${planSlotLabel(slot.slot)}: ${slot.name}, ${formatEnergy(slot.totals.kcal, energyUnit)} ${energyWord}. Tap for details.`}
+                    onPress={() => setExpanded((e) => ({ ...e, [slot.slot]: !open }))}
+                    accessibilityState={{ expanded: open }}
+                  >
+                    <View style={styles.mealHead}>
+                      <T role="eyebrow" tone="muted" style={styles.grow} numberOfLines={1} ellipsizeMode="tail">{planSlotLabel(slot.slot)}</T>
+                      <T role="value">{`${formatEnergy(slot.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</T>
+                    </View>
+                    <T role="section" style={styles.mealName} numberOfLines={2} ellipsizeMode="tail">{slot.name}</T>
+                  </Press>
+                  {open ? (
+                    <View>
+                      {(slot.items || []).map((it, i) => {
+                        const foodKey = (it.foodRef || '').startsWith('curated:') ? it.foodRef.slice(8) : null;
+                        const canSwap = !!foodKey && !!slot.components;
+                        // Ultimate-Audit item 12, founder ruling 2026-10-19
+                        // (superseding NA-nutrition-1 for paired foods): only a
+                        // food with a CoFID raw/cooked pair gets the choice, and
+                        // it converts the grams shown; the macros never change.
+                        const shown = planItemWeight(it, foodKey);
+                        const nativeWeightState = shown.native;
+                        const weightState = shown.state;
+                        // Campaign 17B job 5, "why did you use this food": read
+                        // from the CODE the engine stamped on the component that
+                        // changed, never inferred from the food's name. Items and
+                        // components are the same list in the same order.
+                        const foodWhy = explainFood(slot.components?.[i]?.foodReason);
+                        return (
+                          <View key={`${it.foodRef}-${i}`} style={[styles.food, i > 0 && styles.ruledInPanel]}>
+                            <Press
+                              label={canSwap ? `${shown.grams} grams ${shown.name}. Tap to swap, long press to leave it out for good.` : `${shown.grams} grams ${shown.name}`}
+                              accessibilityRole={canSwap ? 'button' : 'text'}
+                              disabled={!canSwap || busy}
+                              onPress={() => handleSwapFood(slot.slot, foodKey)}
+                              onLongPress={() => canSwap && handleFlagFood(slot.slot, foodKey, it.name)}
+                              style={styles.itemRow}
+                            >
+                              <T role="body" style={styles.grow} numberOfLines={1} ellipsizeMode="tail">{`${formatNumber(shown.grams)} g ${shown.name}`}</T>
+                              {canSwap ? <Icon name="swap-horizontal" role="inline" color={t.colors.textMuted} /> : null}
+                            </Press>
+                            {weighAsListed(foodKey, it.name) ? (
+                              <T role="detail" tone="muted">Weigh as listed</T>
+                            ) : null}
+                            {foodWhy ? (
+                              <T role="detail" tone="muted">{foodWhy}</T>
+                            ) : null}
+                            {nativeWeightState ? (
+                              <View style={styles.weightRow} accessibilityRole="radiogroup" accessibilityLabel={`Weighed, ${it.name}`}>
+                                <T role="detail" tone="muted">Weighed</T>
+                                <Chip
+                                  label="Raw"
+                                  selected={weightState === 'raw'}
+                                  onPress={() => handleSetItemWeightState(slot.slot, i, 'raw')}
+                                  disabled={busy}
+                                  style={styles.weightChip}
+                                  accessibilityRole="radio"
+                                  accessibilityLabel={`Weigh ${it.name} raw`}
+                                />
+                                <Chip
+                                  label="Cooked"
+                                  selected={weightState === 'cooked'}
+                                  onPress={() => handleSetItemWeightState(slot.slot, i, 'cooked')}
+                                  disabled={busy}
+                                  style={styles.weightChip}
+                                  accessibilityRole="radio"
+                                  accessibilityLabel={`Weigh ${it.name} cooked`}
+                                />
+                              </View>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                      {/* One macro-line format across the app: the diary's "50 P · 0 C · 6 F" (F-276, F-290). */}
+                      <T role="detail" tone="muted" style={styles.macroLine} numberOfLines={1} ellipsizeMode="tail">
+                        {`${formatNumber(Math.round(slot.totals.protein))} P · ${formatNumber(Math.round(slot.totals.carbs))} C · ${formatNumber(Math.round(slot.totals.fat))} F`}
+                      </T>
+                      {/* Campaign 17B job 5: WHY THIS MEAL. Rendered only when a
+                          reason was actually recorded and it says something the
+                          day line above does not - a meal with none shows
+                          nothing, which is honest, rather than a guess dressed
+                          up as an explanation. */}
+                      {mealReasonLine(slot) ? (
+                        <T role="detail" tone="muted" style={styles.mealReason}>{mealReasonLine(slot)}</T>
+                      ) : null}
+                      {/* Season to taste: the free additions that suit this meal
+                          (e.g. saffron on chicken & rice). Maps by the meal's
+                          curated id; falls back to generic savoury/sweet.
+                          R1 safety fix (2026-07-10): additions carrying an FSA
+                          allergen the user excluded are silently omitted; if
+                          that empties the list, the block renders nothing. */}
+                      {(() => {
+                        const adds = filterAdditionsForProfile(
+                          getMealAdditions({ id: slot.mealId, name: slot.name }),
+                          userProfile,
+                        );
+                        if (!adds || !adds.length) return null;
+                        return (
+                          <View style={styles.season}>
+                            <Divider inPanel />
+                            <T role="detail" tone="muted" style={styles.seasonHead}>Season to taste</T>
+                            {adds.map((a) => (
+                              <T key={a.name} role="detail" style={styles.seasonLine}>
+                                <T role="labelStrong">{`${a.name}. `}</T>
+                                {a.why}
+                              </T>
+                            ))}
+                          </View>
+                        );
+                      })()}
+                    </View>
+                  ) : null}
+                  <View style={styles.mealActions}>
+                    <View style={styles.grow}>
+                      <Button
+                        title="Swap"
+                        onPress={() => handleSwapMeal(slot.slot)}
+                        disabled={busy}
+                        variant="secondary"
+                        accessibilityLabel={`Swap ${slot.name} for something else`}
+                      />
+                    </View>
+                    {/* Campaign 17A closeout: the live pin. "Keep" is a narrow
+                        instruction about THIS meal and never regenerates the
+                        week. The kept state is the label and the filled
+                        bookmark, never a colour alone. */}
+                    {slot.mealId ? (
+                      <View style={styles.grow}>
+                        <Button
+                          title={pinnedMealIds.includes(slot.mealId) ? 'Kept' : 'Keep'}
+                          icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
+                          onPress={() => handleTogglePin(slot.mealId, slot.name)}
+                          disabled={busy}
+                          variant="secondary"
+                          accessibilityLabel={pinnedMealIds.includes(slot.mealId)
+                            ? `${slot.name} is kept in your plan. Tap to stop keeping it.`
+                            : `Keep ${slot.name} in your plan`}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                </Card>
+              );
+            })}
+
+            {/* Day totals */}
+            {day ? (
+              <View style={styles.totalsRow}>
+                <T role="label">Day total</T>
+                <T role="detail" tone="muted" style={styles.totalsText}>
+                  {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${formatNumber(Math.round(day.totals.protein))} P · ${formatNumber(Math.round(day.totals.carbs))} C · ${formatNumber(Math.round(day.totals.fat))} F`}
+                </T>
+              </View>
+            ) : null}
+
+            {/* F-276: ONE main action. Refresh, shopping list, repeat and the
+                day or week switch are quiet text actions beneath it. */}
+            <Card padding="md" style={styles.panel}>
+              <T role="section">{isDayPlan ? `Ready to add ${todayWord}` : `Ready to add ${planStartLabel} onwards`}</T>
+              <T role="detail" tone="muted">
+                {isDayPlan
+                  ? `Adds the meals that are still empty on ${todayWord}. Food you have logged stays, and planned meals already there are replaced.`
+                  : 'Adds the week from the date shown, into meals that are still empty. Food you have logged stays, and you can choose to replace planned meals.'}
+              </T>
+              {isDayPlan ? (
+                <PrimaryButton label="Add this day" onPress={handleLogDay} loading={busy} />
+              ) : (
+                <PrimaryButton label="Add this week" onPress={handleLogWeek} loading={busy} />
+              )}
+              <View style={styles.quietActions}>
+                <TextAction label="Refresh meals" onPress={handleRegenerate} disabled={busy} accessibilityLabel="Refresh meals" />
+                <TextAction label="Shopping list" onPress={openGroceryList} disabled={busy} accessibilityLabel="Shopping list" />
+                {!isDayPlan && planDayCount > 1 ? (
+                  <TextAction label="Repeat day" onPress={openRepeatDay} disabled={busy} accessibilityLabel="Repeat this day onto another day" />
+                ) : null}
+                <TextAction
+                  label={isDayPlan ? 'Create week' : 'Create day'}
+                  onPress={isDayPlan ? handleGenerateWeek : handleGenerateDay}
+                  disabled={busy}
+                  accessibilityLabel={isDayPlan ? 'Create a week instead' : 'Create one day instead'}
+                />
+              </View>
+            </Card>
+          </View>
+        </Page>
       )}
 
-      {/* Meal-swap sheet: the closest replacement first and highlighted, then
+      {/* Meal-swap sheet: the closest replacement first and marked, then
           the generous style-diverse pool, all in a scrollable list. Tapping a
           row applies that plate to the slot (rethink §3.3). */}
       <BottomSheet
@@ -1760,35 +1671,33 @@ export default function MealPlanScreen({ navigation, route }) {
       >
         {swapSheet ? (
           <>
-            <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Swap this meal</Text>
-            <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+            <T role="sheetTitle" accessibilityRole="header">Swap this meal</T>
+            <T role="sub" tone="muted">
               Pick any one. Each keeps the day close to your target; the first is the closest match.
-            </Text>
+            </T>
             <ScrollView
-              style={[styles.swapList, { maxHeight: swapListMaxHeight }]}
-              contentContainerStyle={styles.swapListContent}
+              style={{ maxHeight: swapListMaxHeight }}
               showsVerticalScrollIndicator
             >
               {[
                 { meal: swapSheet.replacement, recommended: true },
                 ...swapSheet.alternatives.map((meal) => ({ meal, recommended: false })),
-              ].map(({ meal, recommended }) => (
-                <TouchableOpacity
+              ].map(({ meal, recommended }, i) => (
+                <Press
                   key={meal.mealId}
-                  style={[styles.swapOption, live.swapOption, recommended && [styles.swapOptionOn, live.swapOptionOn]]}
+                  label={`${meal.name}, ${formatEnergy(meal.totals.kcal, energyUnit)} ${energyWord}, ${Math.round(meal.totals.protein)} grams protein${recommended ? '. Closest match.' : ''}`}
                   onPress={() => applyMealChoice(swapSheet.slotKey, meal)}
                   disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${meal.name}, ${formatEnergy(meal.totals.kcal, energyUnit)} ${energyWord}, ${Math.round(meal.totals.protein)} grams protein${recommended ? '. Closest match.' : ''}`}
+                  style={[styles.swapOption, i > 0 && styles.ruled]}
                 >
-                  <View style={styles.swapOptionMain}>
-                    <Text style={[styles.swapOptionName, live.swapOptionName]}>{meal.name}</Text>
-                    {recommended ? <Text style={[styles.swapOptionTag, live.swapOptionTag]}>Closest match</Text> : null}
+                  <View style={styles.optionMain}>
+                    <T role={recommended ? 'labelStrong' : 'label'} style={styles.grow}>{meal.name}</T>
+                    {recommended ? <T role="detail" tone="muted">Closest match</T> : null}
                   </View>
-                  <Text style={[styles.swapOptionMacros, live.swapOptionMacros]}>
-                    {`${formatEnergy(meal.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${Math.round(meal.totals.protein)} g`}
-                  </Text>
-                </TouchableOpacity>
+                  <T role="detail" tone="muted">
+                    {`${formatEnergy(meal.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(meal.totals.protein)} P`}
+                  </T>
+                </Press>
               ))}
             </ScrollView>
           </>
@@ -1813,107 +1722,97 @@ export default function MealPlanScreen({ navigation, route }) {
                  must not be forgotten the moment the plan regenerates. So we
                  ask, in one tap, in plain words. */
               <>
-                <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Just this once, or from now on?</Text>
-                <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+                <T role="sheetTitle" accessibilityRole="header">Just this once, or from now on?</T>
+                <T role="sub" tone="muted">
                   {`You picked ${foodSwapSheet.pending.name}.`}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.swapOption, live.swapOption, styles.swapOptionOn, live.swapOptionOn]}
+                </T>
+                <Press
+                  label="Just this meal. Nothing changes about what we suggest in future."
                   onPress={() => applyFoodChoice(
                     foodSwapSheet.slotKey, foodSwapSheet.foodKeyOut,
                     foodSwapSheet.pending.foodIn, FOOD_SWAP_SCOPE.JUST_THIS_TIME,
                   )}
                   disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Just this meal. Nothing changes about what we suggest in future."
+                  style={styles.swapOption}
                 >
-                  <View style={styles.swapOptionMain}>
-                    <Text style={[styles.swapOptionName, live.swapOptionName]}>Just this meal</Text>
+                  <View style={styles.optionMain}>
+                    <T role="labelStrong" style={styles.grow}>Just this meal</T>
                   </View>
-                  <Text style={[styles.swapOptionMacros, live.swapOptionMacros]}>
+                  <T role="detail" tone="muted">
                     Nothing changes about what we suggest in future.
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.swapOption, live.swapOption]}
+                  </T>
+                </Press>
+                <Press
+                  label={`Use ${foodSwapSheet.pending.name} from now on, instead of ${foodSwapSheet.foodOutName}, in future plans.`}
                   onPress={() => applyFoodChoice(
                     foodSwapSheet.slotKey, foodSwapSheet.foodKeyOut,
                     foodSwapSheet.pending.foodIn, FOOD_SWAP_SCOPE.PERSISTENT,
                   )}
                   disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Use ${foodSwapSheet.pending.name} from now on, instead of ${foodSwapSheet.foodOutName}, in future plans.`}
+                  style={[styles.swapOption, styles.ruled]}
                 >
-                  <View style={styles.swapOptionMain}>
-                    <Text style={[styles.swapOptionName, live.swapOptionName]}>{`Use ${foodSwapSheet.pending.name} from now on`}</Text>
+                  <View style={styles.optionMain}>
+                    <T role="label" style={styles.grow}>{`Use ${foodSwapSheet.pending.name} from now on`}</T>
                   </View>
-                  <Text style={[styles.swapOptionMacros, live.swapOptionMacros]}>
+                  <T role="detail" tone="muted">
                     {`We will use it instead of ${foodSwapSheet.foodOutName} in your future plans.`}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.swapBackRow}
+                  </T>
+                </Press>
+                <TextAction
+                  label="Back"
                   onPress={() => setFoodSwapSheet((sh) => (sh ? { ...sh, pending: null } : sh))}
                   disabled={busy}
-                  accessibilityRole="button"
                   accessibilityLabel="Back to the list of foods"
-                >
-                  <Text style={[styles.swapSheetSub, live.swapSheetSub]}>Back</Text>
-                </TouchableOpacity>
+                />
               </>
             ) : (
               <>
-                <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Swap this food</Text>
-                <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+                <T role="sheetTitle" accessibilityRole="header">Swap this food</T>
+                <T role="sub" tone="muted">
                   Pick any one. Grams are solved to match, so the meal stays close to target; the first is the closest match.
-                </Text>
+                </T>
                 <ScrollView
-                  style={[styles.swapList, { maxHeight: swapListMaxHeight }]}
-                  contentContainerStyle={styles.swapListContent}
+                  style={{ maxHeight: swapListMaxHeight }}
                   showsVerticalScrollIndicator
                 >
                   {foodSwapSheet.options.map(({ foodIn, name, totals }, i) => (
-                    <TouchableOpacity
+                    <Press
                       key={foodIn}
-                      style={[styles.swapOption, live.swapOption, i === 0 && [styles.swapOptionOn, live.swapOptionOn]]}
+                      label={`${name}, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein${i === 0 ? '. Closest match.' : ''}`}
                       onPress={() => setFoodSwapSheet((sh) => (sh ? { ...sh, pending: { foodIn, name } } : sh))}
                       disabled={busy}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${name}, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein${i === 0 ? '. Closest match.' : ''}`}
+                      style={[styles.swapOption, i > 0 && styles.ruled]}
                     >
-                      <View style={styles.swapOptionMain}>
-                        <Text style={[styles.swapOptionName, live.swapOptionName]}>{name}</Text>
-                        {i === 0 ? <Text style={[styles.swapOptionTag, live.swapOptionTag]}>Closest match</Text> : null}
+                      <View style={styles.optionMain}>
+                        <T role={i === 0 ? 'labelStrong' : 'label'} style={styles.grow}>{name}</T>
+                        {i === 0 ? <T role="detail" tone="muted">Closest match</T> : null}
                       </View>
-                      <Text style={[styles.swapOptionMacros, live.swapOptionMacros]}>
-                        {`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${Math.round(totals.protein)} g`}
-                      </Text>
-                    </TouchableOpacity>
+                      <T role="detail" tone="muted">
+                        {`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`}
+                      </T>
+                    </Press>
                   ))}
                 </ScrollView>
-                <TouchableOpacity
-                  style={styles.swapBackRow}
+                <TextAction
+                  label="Don't suggest again"
                   onPress={() => {
                     const sh = foodSwapSheet;
                     setFoodSwapSheet(null);
                     handleFlagFood(sh.slotKey, sh.foodKeyOut, sh.foodOutName);
                   }}
                   disabled={busy}
-                  accessibilityRole="button"
                   accessibilityLabel={`Don't suggest ${foodSwapSheet.foodOutName} again`}
-                >
-                  <Text style={[styles.swapSheetSub, live.swapSheetSub]}>Don't suggest again</Text>
-                </TouchableOpacity>
+                />
                 {/* Campaign 17B job 5: the foods that are NOT here, and why.
                     Only ever the user's own instructions - a food left out on
                     macro fit is simply not mentioned, because there is no
                     honest reason to give. */}
                 {(foodSwapSheet.absent || []).length ? (
-                  <View style={styles.absentWrap}>
+                  <View style={styles.absent}>
                     {foodSwapSheet.absent.map((a) => (
-                      <Text key={a.foodKey} style={[styles.absentLine, live.absentLine]}>
+                      <T key={a.foodKey} role="detail" tone="muted">
                         {`${a.name}: ${a.why}`}
-                      </Text>
+                      </T>
                     ))}
                   </View>
                 ) : null}
@@ -1934,41 +1833,33 @@ export default function MealPlanScreen({ navigation, route }) {
       >
         {grocerySheet ? (
           <>
-            <View style={styles.grocerySheetHead}>
-              <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Shopping list</Text>
+            <View style={styles.sheetHead}>
+              <T role="sheetTitle" accessibilityRole="header">Shopping list</T>
               {!grocerySheet.isEmpty ? (
-                <Button
-                  title="Share"
+                <TextAction
+                  label="Share"
                   icon="share-outline"
                   onPress={handleShareGroceryList}
-                  variant="secondary"
-                  size="sm"
-                  fullWidth={false}
-                  style={[styles.groceryShareBtn, live.groceryShareBtn]}
-                  textStyle={[styles.groceryShareBtnText, live.groceryShareBtnText]}
                   accessibilityLabel="Share shopping list"
                 />
               ) : null}
             </View>
             {grocerySheet.isEmpty ? (
-              <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+              <T role="sub" tone="muted">
                 Nothing to shop for yet. Create a plan and your list fills in.
-              </Text>
+              </T>
             ) : (
               <>
-                <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+                <T role="sub" tone="muted">
                   {grocerySheet.dayCount === 1
                     ? (grocerySheet.repeat === 1 ? "Everything in today's plan." : `Today's plan, ${grocerySheet.repeat} days of it.`)
                     : `Totals for the whole week across ${grocerySheet.dayCount} days.`}
-                </Text>
-                <View style={styles.weightChoiceRow}>
+                </T>
+                <View style={styles.weightRow} accessibilityRole="radiogroup">
                   <Chip
                     label="Shop weight"
                     selected={grocerySheet.basis === 'shop'}
                     onPress={() => rebuildGroceryList({ basis: 'shop' })}
-                    style={styles.weightChoiceChip}
-                    labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                    selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
                     accessibilityRole="radio"
                     accessibilityLabel="Shop weight, raw or dry"
                   />
@@ -1976,15 +1867,12 @@ export default function MealPlanScreen({ navigation, route }) {
                     label="Meal prep weight"
                     selected={grocerySheet.basis === 'prep'}
                     onPress={() => rebuildGroceryList({ basis: 'prep' })}
-                    style={styles.weightChoiceChip}
-                    labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                    selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
                     accessibilityRole="radio"
                     accessibilityLabel="Meal prep weight, cooked"
                   />
                 </View>
                 {grocerySheet.dayCount === 1 ? (
-                  <View style={styles.weightChoiceRow}>
+                  <View style={styles.weightRow} accessibilityRole="radiogroup">
                     <FeatureSeen feature="shopping_list_days" />
                     {GROCERY_REPEAT_DAYS.map((n) => (
                       <Chip
@@ -1992,9 +1880,6 @@ export default function MealPlanScreen({ navigation, route }) {
                         label={n === 1 ? '1 day' : `${n} days`}
                         selected={grocerySheet.repeat === n}
                         onPress={() => rebuildGroceryList({ repeat: n })}
-                        style={styles.weightChoiceChip}
-                        labelStyle={[styles.weightChoiceChipText, live.weightChoiceChipText]}
-                        selectedLabelStyle={[styles.weightChoiceChipTextActive, live.weightChoiceChipTextActive]}
                         accessibilityRole="radio"
                         accessibilityLabel={n === 1 ? 'Shop for 1 day' : `Shop for ${n} days`}
                       />
@@ -2002,50 +1887,42 @@ export default function MealPlanScreen({ navigation, route }) {
                   </View>
                 ) : null}
                 {grocerySheet.dayCount === 1 && grocerySheet.repeat >= 5 && countOilyMeals(plan?.days?.[0]) > 0 ? (
-                  <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+                  <T role="sub" tone="muted">
                     {`This day has ${countOilyMeals(plan.days[0]) === 1 ? 'an oily fish meal' : `${countOilyMeals(plan.days[0])} oily fish meals`}, so ${grocerySheet.repeat} days of it is ${countOilyMeals(plan.days[0]) * grocerySheet.repeat} oily fish meals.`}
-                  </Text>
+                  </T>
                 ) : null}
                 <ScrollView
-                  style={[styles.swapList, { maxHeight: swapListMaxHeight }]}
-                  contentContainerStyle={styles.swapListContent}
+                  style={{ maxHeight: swapListMaxHeight }}
                   showsVerticalScrollIndicator
                 >
                   {grocerySheet.sections.map((section) => (
                     <View key={section.label} style={styles.grocerySection}>
-                      <SectionLabel style={styles.grocerySectionLabel}>{section.label}</SectionLabel>
+                      <T role="eyebrow" tone="muted">{section.label}</T>
                       {section.items.map((item, i) => {
                         const tickKey = groceryTickKey(section.label, item.name);
                         const ticked = !!groceryTicks[tickKey];
                         return (
-                          <TouchableOpacity
+                          <Press
                             key={`${section.label}-${item.name}-${i}`}
-                            style={[styles.groceryRow, live.groceryRow]}
-                            onPress={() => toggleGroceryTick(tickKey)}
+                            label={`${item.name}${item.count ? ` x${item.count}` : ''}${item.grams != null ? `, ${formatNumber(item.grams)} g${item.state ? ` ${item.state}` : (item.asListed ? ' as listed' : '')}${item.alt ? `, ${formatNumber(item.alt.grams)} g ${item.alt.state}` : ''}` : ''}`}
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: ticked }}
-                            accessibilityLabel={`${item.name}${item.count ? ` x${item.count}` : ''}${item.grams != null ? `, ${formatNumber(item.grams)} g${item.state ? ` ${item.state}` : (item.asListed ? ' as listed' : '')}${item.alt ? `, ${formatNumber(item.alt.grams)} g ${item.alt.state}` : ''}` : ''}`}
+                            onPress={() => toggleGroceryTick(tickKey)}
+                            style={styles.groceryRow}
                           >
-                            <Ionicons
-                              name={ticked ? 'checkbox' : 'square-outline'}
-                              size={20}
-                              color={ticked ? t.colors.primary : t.colors.textMuted}
-                              style={styles.groceryCheckbox}
-                            />
-                            <Text
-                              style={[styles.groceryName, live.groceryName, ticked && [styles.groceryNameTicked, live.groceryNameTicked]]}
-                            >
+                            <Icon name={ticked ? 'checkbox' : 'square-outline'} role="row" color={ticked ? t.colors.textPrimary : t.colors.textMuted} />
+                            <T role="body" tone={ticked ? 'muted' : 'ink'} style={[styles.grow, ticked && styles.ticked]}>
                               {item.name}{item.count ? ` x${item.count}` : ''}
-                            </Text>
+                            </T>
                             {item.grams != null ? (
-                              <Text style={[styles.groceryQty, live.groceryQty, ticked && [styles.groceryQtyTicked, live.groceryQtyTicked]]}>
+                              <T role="label" tone={ticked ? 'muted' : 'ink'}>
                                 {`${formatNumber(item.grams)} g${item.state ? ` ${item.state}` : (item.asListed ? ' as listed' : '')}`}
                                 {item.alt ? (
-                                  <Text style={[styles.groceryQtyTicked, live.groceryQtyTicked]}>{` (${formatNumber(item.alt.grams)} g ${item.alt.state})`}</Text>
+                                  <T role="detail" tone="muted">{` (${formatNumber(item.alt.grams)} g ${item.alt.state})`}</T>
                                 ) : null}
-                              </Text>
+                              </T>
                             ) : null}
-                          </TouchableOpacity>
+                          </Press>
                         );
                       })}
                     </View>
@@ -2065,42 +1942,36 @@ export default function MealPlanScreen({ navigation, route }) {
         onClose={() => setRepeatSheet(false)}
         accessibilityLabel="Repeat this day"
       >
-        <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Repeat this day</Text>
-        <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+        <T role="sheetTitle" accessibilityRole="header">Repeat this day</T>
+        <T role="sub" tone="muted">
           {`Copy ${activeDayLabel}'s meals onto another day. That day's current meals are replaced.`}
-        </Text>
+        </T>
         <ScrollView
-          style={[styles.swapList, { maxHeight: swapListMaxHeight }]}
-          contentContainerStyle={styles.swapListContent}
+          style={{ maxHeight: swapListMaxHeight }}
           showsVerticalScrollIndicator
         >
           {dayLabels.slice(0, planDayCount).map((label, i) => (i === dayIndex ? null : (
-            <TouchableOpacity
+            <Press
               key={`${label.tab}-${i}`}
-              style={[styles.swapOption, live.swapOption]}
+              label={`Copy meals onto ${label.accessibility}`}
               onPress={() => handleChooseRepeatTarget(i)}
               disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={`Copy meals onto ${label.accessibility}`}
+              style={[styles.swapOption, styles.ruled]}
             >
-              <Text style={[styles.swapOptionName, live.swapOptionName]}>{label.date}</Text>
-            </TouchableOpacity>
+              <T role="label">{label.date}</T>
+            </Press>
           )))}
         </ScrollView>
       </BottomSheet>
 
       {/* Inline dietary preferences + allergies (founder ask 2026-07-10): the
-          "Dietary needs" row and chip above both open this sheet instead of
+          "Dietary needs" row and button above both open this sheet instead of
           navigating away to Settings, which used to strand the user on a
           different tab with no path back to the meal builder. Same
           DietaryPreferencesEditor component SettingsDietaryScreen renders
           (one source of truth); `scroll` because diet + all 14 allergens +
           any avoid-list entries can run taller than the sheet's default
           content cap, same idiom as PartnerScreen's manage-pair sheet.
-          CP-10 batch E (2026-07-10): only the two surrounding Text styles
-          below are live-themed; the DietaryPreferencesEditor call itself is
-          untouched (no new props, no behaviour change), per the founder
-          instruction to convert AROUND the new dietarySheet code.
           Founder device bug (fixed): this sheet had no visible completion
           control -- only a back gesture or backdrop tap closed it, which
           the founder had to guess at. "Done" (not "Save") because every
@@ -2116,412 +1987,69 @@ export default function MealPlanScreen({ navigation, route }) {
         accessibilityLabel="Dietary needs"
         scroll
       >
-        <Text style={[styles.swapSheetTitle, live.swapSheetTitle]} accessibilityRole="header">Dietary needs</Text>
-        <Text style={[styles.swapSheetSub, live.swapSheetSub]}>
+        <T role="sheetTitle" accessibilityRole="header">Dietary needs</T>
+        <T role="sub" tone="muted">
           This is the same selection as Settings. A change here updates everywhere.
-        </Text>
+        </T>
         <DietaryPreferencesEditor />
-        <Button
-          title="Done"
-          onPress={() => setDietarySheetOpen(false)}
-          fullWidth
-          style={styles.dietaryDoneBtn}
-          accessibilityLabel="Done, close dietary needs"
-        />
+        <View style={styles.sheetDone}>
+          <PrimaryButton
+            label="Done"
+            onPress={() => setDietarySheetOpen(false)}
+            accessibilityLabel="Done, close dietary needs"
+          />
+        </View>
       </BottomSheet>
     </SafeAreaView>
   );
 }
 
-// DD92 (design-consistency-audit-2026-08-06): shared so preferencesHint's
-// indent can never drift apart from preferencesIcon's actual width.
-const PREFERENCES_ICON_SIZE = 34;
+const S = redesignTokens.space;
+const RULE = StyleSheet.hairlineWidth * 2;
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-  emptyScroll: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-  },
-  emptyTitle: { color: colors.textPrimary, fontSize: fontSize.xl, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, textAlign: 'center' },
-  emptyBody: { ...type.body, color: colors.textSecondary, textAlign: 'center', lineHeight: 21, marginBottom: spacing.md },
-  emptySteps: {
-    alignSelf: 'stretch',
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  emptyStep: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyStepText: { ...type.bodySm, color: colors.textPrimary, flex: 1 },
-  planOption: {
-    alignSelf: 'stretch',
-    gap: spacing.sm,
-  },
-  planOptionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  planOptionTitle: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  planOptionDesc: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.xs },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  dietaryChipRow: { flexDirection: 'row' },
-  // The `scroll` container already pads/gaps its children (padding: lg, gap:
-  // md), so HintCaption's own padding would double up here; same "flush
-  // instance" idiom as DiaryScreen's waterHint.
-  dietaryChipHint: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
-  dayRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    padding: spacing.xs,
-    paddingRight: spacing.md,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.lg,
-  },
-  dayBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    minWidth: 68,
-    minHeight: 46,
-  },
-  dayBtnOn: { backgroundColor: colors.surface, borderColor: colors.border },
-  dayLetter: { ...type.label, color: colors.textSecondary },
-  dayLetterOn: { color: colors.textPrimary },
-  dayDot: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.border, marginTop: 4 },
-  dayDotTrain: { backgroundColor: colors.primary },
-  dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  dayTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  dayLabel: { ...type.label, color: colors.textPrimary },
-  typeChip: { backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: 4, borderWidth: 1, borderColor: colors.border },
-  typeChipText: { color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  dayKcal: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 0 },
-  dayKcalTarget: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.regular, fontWeight: fontWeight.regular },
-  cycleNote: { ...type.bodySm, color: colors.textSecondary },
-  honesty: { ...type.bodySm, color: colors.textSecondary, fontStyle: 'italic' },
-  // Campaign 1 P0-3: dietary-needs staleness notice.
-  exclusionNotice: {
-    gap: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.warning,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  exclusionNoticeText: { ...type.bodySm, color: colors.textPrimary },
-  planActionPanel: {
-    gap: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  planActionHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  planActionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-  },
-  planActionCopy: { flex: 1, minWidth: 0 },
-  planActionTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  planActionSub: { ...type.bodySm, color: colors.textSecondary, marginTop: 2, lineHeight: 19 },
-  planQuickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  planQuickAction: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 108,
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  planQuickActionMode: {
-    flexBasis: '100%',
-  },
-  planQuickActionText: { ...type.caption, color: colors.textPrimary, fontWeight: fontWeight.semibold },
-  mealCard: { gap: spacing.xs },
-  mealHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mealSlot: {},
-  mealKcal: { color: colors.textSecondary, fontSize: fontSize.sm, fontVariant: ['tabular-nums'] },
-  mealName: { ...type.bodyStrong, color: colors.textPrimary },
-  mealDetail: { gap: 2, paddingTop: spacing.xs },
-  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28, gap: spacing.sm },
-  itemRowDisabled: { opacity: 0.6 },
-  itemLine: { color: colors.textSecondary, fontSize: fontSize.sm, fontVariant: ['tabular-nums'], flex: 1 },
-  // Ultimate-Audit item 12: the per-item raw/cooked basis choice, a quiet
-  // sub-row under the food line so it reads as a detail, not a new decision.
-  weightChoiceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.xxs },
-  weightChoiceLabel: { color: colors.textMuted, fontSize: fontSize.xs },
-  weightChoiceChip: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, minHeight: 0 },
-  weightChoiceChipText: { fontSize: fontSize.xs },
-  weightChoiceChipTextActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  macroLine: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },
-  seasonIntro: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.sm },
-  seasonWrap: {
-    marginTop: spacing.sm, paddingTop: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.xxs,
-  },
-  seasonLabel: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, marginBottom: 2 },
-  seasonLine: { ...type.bodySm, color: colors.textSecondary },
-  seasonName: { color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  swapBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'flex-start',
-    minHeight: touchTarget.minimum,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  swapText: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  totalsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
-  totalsLabel: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  totalsText: { color: colors.textSecondary, fontSize: fontSize.sm, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 1 },
-  // Prominent, but not shouty: the settings block sits before the meal list so
-  // people see the controls that shape the plan before they review the meals.
-  preferencesCard: {
-    alignSelf: 'stretch',
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-  },
-  prefsToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 42,
-  },
-  preferencesIcon: {
-    width: PREFERENCES_ICON_SIZE,
-    height: PREFERENCES_ICON_SIZE,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-  },
-  prefsToggleCopy: { flex: 1, minWidth: 0 },
-  prefsToggleText: { ...type.bodyStrong, color: colors.textPrimary },
-  prefsToggleSub: { ...type.caption, color: colors.textSecondary, marginTop: 1 },
-  preferencesHint: { ...type.caption, color: colors.textMuted, marginLeft: PREFERENCES_ICON_SIZE + spacing.sm },
-  prefsPanel: {
-    alignSelf: 'stretch',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-  },
-  prefRow: { gap: spacing.xs },
-  prefLabel: {},
-  prefOpts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  prefOpt: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minHeight: 40, justifyContent: 'center' },
-  prefOptOn: { borderColor: colors.textSecondary, backgroundColor: colors.surface },
-  prefOptDisabled: { opacity: 0.6 },
-  prefOptText: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  prefOptTextOn: { color: colors.textPrimary },
-  prefHelp: { ...type.caption, color: colors.textMuted, lineHeight: 17 },
-  dietaryDoneBtn: { marginTop: spacing.md },
-  reviewHeader: { gap: spacing.xxs, marginTop: spacing.xs },
-  reviewTitle: { ...type.label, color: colors.textPrimary },
-  reviewSub: { ...type.bodySm, color: colors.textSecondary, lineHeight: 19 },
-  swapSheetTitle: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  swapSheetSub: { ...type.bodySm, color: colors.textSecondary, marginTop: -spacing.xs },
-  // Campaign 17A closeout: Swap and Keep sit side by side on a meal card.
-  mealActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  // Campaign 17B job 4: the stated-vs-observed question.
-  habitCard: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  habitQuestion: { ...type.body, fontWeight: fontWeight.semibold, color: colors.textPrimary },
-  habitDetail: { ...type.bodySm, color: colors.textSecondary },
-  habitActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.xs },
-  // Campaign 17B job 5: the plan's own explanations.
-  dayReason: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-  mealReason: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs },
-  // Campaign 17B job 5: why this food, and which foods are absent and why.
-  foodReason: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs, marginLeft: spacing.xs },
-  absentWrap: { marginTop: spacing.sm, gap: spacing.xxs },
-  absentLine: { ...type.caption, color: colors.textMuted },
-  // Campaign 17A job 3: the "back to the food list" row on the intent step.
-  swapBackRow: { alignSelf: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
-  // D2 #15: 360 is the base/fallback cap; the component overrides maxHeight
-  // inline with Math.min(360, windowHeight * 0.6) via useWindowDimensions, so a
-  // long swap / grocery list does not clip on small screens.
-  swapList: { maxHeight: 360 },
-  swapListContent: { gap: spacing.sm, paddingVertical: spacing.xs },
-  grocerySheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  groceryShareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  groceryShareBtnText: { ...type.caption, color: colors.textPrimary, fontWeight: fontWeight.semibold },
-  grocerySection: { marginTop: spacing.sm },
-  grocerySectionLabel: {
-    marginBottom: spacing.xxs,
-  },
-  groceryRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle, gap: spacing.md,
-  },
-  groceryCheckbox: { marginRight: -spacing.xs },
-  groceryName: { ...type.body, color: colors.textPrimary, flex: 1, flexShrink: 1 },
-  groceryNameTicked: { color: colors.textMuted, textDecorationLine: 'line-through' },
-  groceryQty: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  groceryQtyTicked: { color: colors.textMuted },
-  swapOption: {
-    backgroundColor: colors.surface2, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.xs, minHeight: 56, justifyContent: 'center',
-  },
-  swapOptionOn: { borderColor: colors.primary },
-  swapOptionMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  swapOptionName: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  swapOptionTag: { ...type.caption, color: colors.textSecondary },
-  swapOptionMacros: { color: colors.textSecondary, fontSize: fontSize.sm, fontVariant: ['tabular-nums'] },
+  safe: { flex: 1 },
+  stack: { gap: S.md },
+  grow: { flex: 1, flexShrink: 1, minWidth: 0 },
+  ruled: { borderTopWidth: RULE, borderTopColor: redesignTokens.color.line },
+  ruledInPanel: { borderTopWidth: RULE, borderTopColor: redesignTokens.color.lineInPanel },
+  panel: { gap: S.xs },
+  panelBody: { gap: S.md, paddingTop: S.sm },
+  step: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 48 },
+  option: { gap: S.sm, paddingTop: S.md },
+  optionHead: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  optionMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
+  dayRow: { flexDirection: 'row', gap: S.sm },
+  dayHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
+  dayKcal: { flexShrink: 1, textAlign: 'right' },
+  weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
+  weightChip: { minWidth: 96, justifyContent: 'center' },
+  hint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: S.sm, paddingTop: S.xs },
+  prefsToggle: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 48 },
+  prefRow: { gap: S.xs },
+  prefOpts: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  habit: { gap: S.xs, paddingVertical: S.sm },
+  habitActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  reviewHeader: { gap: S.xs, paddingTop: S.sm },
+  mealCard: { gap: S.xs },
+  mealHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
+  mealName: { paddingTop: S.hair, paddingBottom: S.xs },
+  food: { paddingVertical: S.sm, gap: S.xs },
+  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
+  macroLine: { paddingTop: S.sm },
+  mealReason: { paddingTop: S.xs },
+  season: { paddingTop: S.sm, gap: S.xs },
+  seasonHead: { paddingTop: S.xs },
+  mealActions: { flexDirection: 'row', gap: S.sm, paddingTop: S.sm },
+  totalsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
+  totalsText: { flexShrink: 1, textAlign: 'right' },
+  quietActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  swapOption: { paddingVertical: S.md, gap: S.xs, minHeight: 56, justifyContent: 'center' },
+  absent: { gap: S.xs, paddingTop: S.sm },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
+  sheetDone: { paddingTop: S.md },
+  grocerySection: { paddingTop: S.sm },
+  groceryRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: S.xs, minHeight: 48, borderTopWidth: RULE, borderTopColor: redesignTokens.color.line },
+  ticked: { textDecorationLine: 'line-through' },
 });
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's two function-component scopes (MealPlanScreen, PrefRow) so
-// they can never drift out of step with each other or the frozen block.
-// Pure layout keys (flex/gap/padding/width, no token) are correctly omitted
-// -- there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D). fontWeight.* is not
-// part of useTheme()'s returned shape (src/hooks/useTheme.js) because it
-// never varies by theme/contrast, so it stays frozen wherever the source
-// style spreads it. This screen's dietarySheet (DietaryPreferencesEditor
-// call) is converted around, not touched -- see the header comment at that
-// BottomSheet.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    habitCard: { backgroundColor: t.colors.surface2 },
-    dayReason: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mealReason: { ...t.type.bodySm, color: t.colors.textMuted },
-    foodReason: { ...t.type.caption, color: t.colors.textMuted },
-    absentLine: { ...t.type.caption, color: t.colors.textMuted },
-    habitQuestion: { ...t.type.body, color: t.colors.textPrimary },
-    habitDetail: { ...t.type.bodySm, color: t.colors.textSecondary },
-    emptyIcon: { backgroundColor: t.colors.primaryBg },
-    emptyTitle: { color: t.colors.textPrimary, fontSize: t.fontSize.xl },
-    emptyBody: { ...t.type.body, color: t.colors.textSecondary },
-    emptyStep: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    emptyStepText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    planOptionTitle: { color: t.colors.textPrimary, fontSize: t.fontSize.lg },
-    planOptionDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    dayRow: { backgroundColor: t.colors.surface2 },
-    dayBtnOn: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    dayLetter: { ...t.type.label, color: t.colors.textSecondary },
-    dayLetterOn: { color: t.colors.textPrimary },
-    dayDot: { backgroundColor: t.colors.border },
-    dayDotTrain: { backgroundColor: t.colors.primary },
-    dayLabel: { ...t.type.label, color: t.colors.textPrimary },
-    typeChip: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    typeChipText: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    dayKcal: { color: t.colors.textPrimary, fontSize: t.fontSize.lg },
-    dayKcalTarget: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    cycleNote: { ...t.type.bodySm, color: t.colors.textSecondary },
-    honesty: { ...t.type.bodySm, color: t.colors.textSecondary },
-    exclusionNotice: { borderColor: t.colors.warning, backgroundColor: t.colors.surface },
-    exclusionNoticeText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    planActionPanel: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    planActionIcon: { backgroundColor: t.colors.primaryBg },
-    planActionTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    planActionSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    planQuickAction: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    planQuickActionText: { ...t.type.caption, color: t.colors.textPrimary },
-    mealKcal: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    mealName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    itemLine: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    weightChoiceLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    weightChoiceChipText: { fontSize: t.fontSize.xs },
-    weightChoiceChipTextActive: { color: t.colors.primary },
-    macroLine: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    seasonIntro: { ...t.type.bodySm, color: t.colors.textMuted },
-    seasonWrap: { borderTopColor: t.colors.border },
-    seasonLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    seasonLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    seasonName: { color: t.colors.textPrimary },
-    swapBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    swapText: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    totalsLabel: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    totalsText: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    preferencesCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    preferencesIcon: { backgroundColor: t.colors.primaryBg },
-    prefsToggleText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    prefsToggleSub: { ...t.type.caption, color: t.colors.textSecondary },
-    preferencesHint: { ...t.type.caption, color: t.colors.textMuted },
-    prefsPanel: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    prefOpt: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    prefOptOn: { borderColor: t.colors.textSecondary, backgroundColor: t.colors.surface },
-    prefOptText: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    prefOptTextOn: { color: t.colors.textPrimary },
-    prefHelp: { ...t.type.caption, color: t.colors.textMuted },
-    reviewTitle: { ...t.type.label, color: t.colors.textPrimary },
-    reviewSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    swapSheetTitle: { color: t.colors.textPrimary, fontSize: t.fontSize.lg },
-    swapSheetSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    groceryShareBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    groceryShareBtnText: { ...t.type.caption, color: t.colors.textPrimary },
-    groceryRow: { borderBottomColor: t.colors.borderSubtle },
-    groceryName: { ...t.type.body, color: t.colors.textPrimary },
-    groceryNameTicked: { color: t.colors.textMuted },
-    groceryQty: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    groceryQtyTicked: { color: t.colors.textMuted },
-    swapOption: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    swapOptionOn: { borderColor: t.colors.primary },
-    swapOptionName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    swapOptionTag: { ...t.type.caption, color: t.colors.textSecondary },
-    swapOptionMacros: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-  };
-}

@@ -241,8 +241,12 @@ describe('the new sentences are present, whole', () => {
     expect(headerTitles('src/screens/ScanBarcodeScreen.js')).toEqual(['Scan barcode', 'Scan barcode', 'Scan barcode']);
   });
 
-  test('the label screen has one title, "Scan the label", on all three states', () => {
-    expect(headerTitles('src/screens/ScanLabelScreen.js')).toEqual(['Scan the label', 'Scan the label', 'Scan the label']);
+  // RE-POINTED (LOC-865 F-288): the two scan screens now share ONE title pattern, "Scan <thing>"
+  // ("Scan barcode", "Scan label"); the old "Scan the label" against "Scan barcode" was the
+  // inconsistency the register counted. The sentence "Scan the label" stays where it is an action
+  // (the arrival sheet's button and the barcode screen's "No barcode? Scan the label" link).
+  test('the label screen has one title, "Scan label", on all three states', () => {
+    expect(headerTitles('src/screens/ScanLabelScreen.js')).toEqual(['Scan label', 'Scan label', 'Scan label']);
   });
 });
 
@@ -297,17 +301,20 @@ describe('section labels are sentence case; sheet titles are headings', () => {
     expect((src.match(/<SectionLabel\b/g) || []).length).toBeGreaterThanOrEqual(2);
   });
 
-  // The sheet-title style names in these files.
+  // The sheet-title style names in these files. RE-POINTED (LOC-865): the quick add, barcode and
+  // label sheets draw their title with the shared `Type` primitive in the `sheetTitle` role, so
+  // the title is found by that role instead of a local style name; the rule is unchanged (every
+  // sheet title carries accessibilityRole="header"). The list and builder screens use the `T` alias of the same primitive.
   const TITLE_STYLES = {
-    'src/components/food/QuickAddSheet.js': ['styles.title'],
-    'src/screens/MyMealsScreen.js': ['styles.sheetTitle'],
-    'src/screens/MyRecipesScreen.js': ['styles.sheetTitle'],
+    'src/components/food/QuickAddSheet.js': ['role="sheetTitle"'],
+    'src/screens/MyMealsScreen.js': ['role="sheetTitle"'],
+    'src/screens/MyRecipesScreen.js': ['role="sheetTitle"'],
     'src/components/food/SavedMealDetailSheet.js': ['styles.title'],
     'src/components/food/SavedMealEditSheet.js': ['styles.title'],
     'src/components/food/RecipeDetailSheet.js': ['styles.title'],
-    'src/screens/ScanBarcodeScreen.js': ['styles.manualTitle'],
-    'src/screens/ScanLabelScreen.js': ['styles.choiceTitle'],
-    'src/screens/MealPlanScreen.js': ['styles.swapSheetTitle'],
+    'src/screens/ScanBarcodeScreen.js': ['role="sheetTitle"'],
+    'src/screens/ScanLabelScreen.js': ['role="sheetTitle"'],
+    'src/screens/MealPlanScreen.js': ['role="sheetTitle"'],
   };
 
   test.each(Object.entries(TITLE_STYLES))('%s: every sheet title Text carries the header role', (file, names) => {
@@ -315,7 +322,7 @@ describe('section labels are sentence case; sheet titles are headings', () => {
     const missing = [];
     let found = 0;
     walk(astOf(source), (n) => {
-      if (n.type !== 'JSXOpeningElement' || n.name.name !== 'Text') return;
+      if (n.type !== 'JSXOpeningElement' || (!['Text', 'Type', 'T'].includes(n.name.name))) return;
       const text = source.slice(n.start, n.end);
       if (!names.some((s) => text.includes(s))) return;
       found += 1;

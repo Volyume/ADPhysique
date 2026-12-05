@@ -67,15 +67,17 @@ const TAP_BUDGET = 3;
 describe('DiaryScreen food-logging tap count (§15 item 10)', () => {
   describe(`baseline is TAP_BUDGET = ${TAP_BUDGET}`, () => {
     test('TAP #1: MealSection has a house Button labelled "Add food"', () => {
-      expect(MEAL_SECTION_SRC).toMatch(/import Button from '\.\.\/Button';/);
-      expect(MEAL_SECTION_SRC).toMatch(/addFoodButton/);
+      // RE-POINTED (LOC-865 piece 8, F-265): "Add food" is the shared quiet text action beside the meal name
+      // (`TextAction`, the one Button), no longer a full-width outlined pill. Still exactly ONE tap.
+      expect(MEAL_SECTION_SRC).toMatch(/import \{ TextAction \} from '\.\.\/Button';/);
+      expect(MEAL_SECTION_SRC).toMatch(/styles\.addFood\b/);
       // ONE Button element carries the title and the onAdd wiring together.
       // Haptics completion pass (2026-07-10): a haptics.selection() call was
       // added alongside onAdd (neutral navigation into FoodSearchScreen,
       // not a log write); still exactly ONE tap, TAP_BUDGET unaffected, so
       // the regex tolerates the wrap without loosening the tap-count pin.
       expect(MEAL_SECTION_SRC).toMatch(
-        /<Button\s+title="Add food"[^>]*?onPress=\{\(\) => \{ (?:haptics\.selection\(\); )?onAdd\?\.\(\); \}\}[^>]*?\/>/,
+        /<TextAction\s+label="Add food"[^>]*?onPress=\{\(\) => \{ (?:haptics\.selection\(\); )?onAdd\?\.\(\); \}\}[^>]*?\/>/,
       );
       expect(MEAL_SECTION_SRC).toMatch(/Add food/);
     });

@@ -51,6 +51,8 @@ describe('NutritionTargetsScreen reads the ED flag and calm mode fail-closed', (
   });
   test('the slider and the status row are gated on it', () => {
     expect(src).toMatch(/chooseActive = !suppressed/);
-    expect(src).toMatch(/\{!suppressed \? \(\s*<View style=\{styles\.formGroup\}>\s*<Text style=\{\[styles\.fieldLabel, live\.fieldLabel\]\}>Training status/);
+    // LOC-865 (piece 8): the label is now the shared Type role, not the old live-styled Text. The gate
+    // itself (`{!suppressed ? (` opening the status row) is exactly what it was.
+    expect(src).toMatch(/\{!suppressed \? \(\s*<View style=\{styles\.formGroup\}>\s*<Type role="label">Training status/);
   });
 });

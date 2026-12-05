@@ -114,8 +114,10 @@ describe('DiaryScreen NAV-3 date-jump wiring', () => {
     // Food Diary audit 2026-10-16, item 12: a day named by its date is not
     // repeated under itself ("Tue 15 Sept / Tue 15 Sept").
     expect(SRC).toMatch(/const dateSubCopy = selectedDateDetail === dateHeading \? null : selectedDateDetail;/);
+    // RE-POINTED (LOC-865 piece 8): the date row is a shared `Press`, so its spoken name is `label` (the
+    // same words, before `onPress`); the rule is unchanged: a labelled control that opens the picker.
     expect(SRC).toMatch(
-      /onPress=\{openDatePicker\}[\s\S]{0,160}accessibilityLabel=\{`\$\{dateSubCopy \? `\$\{dateHeading\}, \$\{dateSubCopy\}` : dateHeading\}\. Jump to a date`\}/,
+      /label=\{`\$\{dateSubCopy \? `\$\{dateHeading\}, \$\{dateSubCopy\}` : dateHeading\}\. Jump to a date`\}\s+onPress=\{openDatePicker\}/,
     );
   });
 
@@ -126,8 +128,9 @@ describe('DiaryScreen NAV-3 date-jump wiring', () => {
   });
 
   test('the chevrons are untouched: still call gotoYesterday / gotoTomorrow directly', () => {
-    expect(SRC).toMatch(/onPress=\{gotoYesterday\}[\s\S]{0,220}accessibilityLabel="Previous day"/);
-    expect(SRC).toMatch(/onPress=\{gotoTomorrow\}[\s\S]{0,220}accessibilityLabel="Next day"/);
+    // RE-POINTED (LOC-865 piece 8): `Press` names the control with `label`.
+    expect(SRC).toMatch(/label="Previous day" onPress=\{gotoYesterday\}/);
+    expect(SRC).toMatch(/label="Next day" onPress=\{gotoTomorrow\}/);
   });
 
   test('the day-swipe gesture wiring is untouched', () => {
@@ -149,7 +152,8 @@ describe('DiaryScreen empty-day add flow', () => {
     expect(SRC).toMatch(/inferMealSlotForHour\(new Date\(\)\.getHours\(\), keys\)/);
     expect(SRC).not.toMatch(/<EmptyDiary/);
     expect(SRC).toMatch(/onAdd=\{\(\) => addFood\(slot\.key\)\}/);
-    expect(SRC).toMatch(/<FeatureRow\s+icon="restaurant-outline"\s+title="Meal builder"[\s\S]{0,240}navigation\.navigate\('MealPlan', \{ entryDate: selectedDate \}\)/);
+    // RE-POINTED (LOC-865 piece 8): the door's glyph is the kit's `nutrition` (the approved Diary's own).
+    expect(SRC).toMatch(/<FeatureRow\s+icon="nutrition"\s+title="Meal builder"[\s\S]{0,240}navigation\.navigate\('MealPlan', \{ entryDate: selectedDate \}\)/);
     expect(SRC).not.toMatch(/initialTab: 'suggested'/);
     expect(SRC).not.toMatch(/likelyMealLabel/);
     expect(SRC).toMatch(/navigation\.navigate\('ScanBarcode', \{ entryDate: selectedDate, mealSlot: likelyMealSlot \}\)/);
@@ -178,7 +182,7 @@ describe('DiaryScreen diary tools', () => {
   // one door to a place. The sheet is still one clear tools sheet opened from
   // the day pager, never a generic alert.
   test('copy lives in a clear tools sheet, not a generic alert, and Trends is not repeated in it', () => {
-    expect(SRC).toMatch(/accessibilityLabel="Open diary tools"/);
+    expect(SRC).toMatch(/label="Open diary tools"/);
     expect(SRC).toMatch(/<DayToolsSheet\s+visible=\{diaryToolsOpen\}/);
     expect(DAY_TOOLS_SRC).toMatch(/accessibilityLabel="Diary tools"/);
     expect(DAY_TOOLS_SRC).toMatch(/<SectionLabel heading style=\{styles\.title\}>Day tools<\/SectionLabel>/);
@@ -205,32 +209,33 @@ describe('DiaryScreen meal-planning entry point', () => {
   test('meal planning stays as one plain route, not another summary block', () => {
     expect(SRC).toMatch(/navigation\.navigate\('MealPlan', \{ entryDate: selectedDate \}\)/);
     expect(SRC).toMatch(/accessibilityLabel="Open meal builder for this day or week"/);
-    expect(SRC).toMatch(/<FeatureRow\s+icon="restaurant-outline"\s+title="Meal builder"/);
+    expect(SRC).toMatch(/<FeatureRow\s+icon="nutrition"\s+title="Meal builder"/);
     // No second diary summary block came back with it.
     expect(SRC).not.toMatch(/buildPlanBtn/);
     expect(SRC).not.toMatch(/Create today or the week from your targets/);
   });
 
-  test('the banking gate is unchanged and trends is a header action', () => {
+  test('the banking gate is unchanged and trends is a row after the tools', () => {
     // RE-ANCHORED 2026-09-22/23: the chip row is gone, but the ED-safety
     // carve-out is unchanged -- "Higher-calorie day" is still gated on
     // bankingAvailable and still announces itself the same way, now as a
     // FeatureRow rather than a Chip.
     expect(SRC).toMatch(/\{bankingAvailable \? \([\s\S]{0,320}accessibilityLabel="Plan a higher-calorie day"/);
-    // "Trends" moved into the ScreenHeader's right slot as a HeaderAction,
-    // same destination and accessibility label the old Chip carried.
-    expect(SRC).toMatch(/<HeaderAction[\s\S]{0,240}navigation\.navigate\('FoodInsights'\)/);
-    expect(SRC).toMatch(/accessibilityLabel="Open nutrition trends and export"/);
+    // RE-POINTED (LOC-865 piece 8, the approved Diary frame): "Trends" left the header's right slot for a
+    // hairline row after the tools, with the same destination and the same spoken label.
+    expect(SRC).not.toMatch(/<HeaderAction/);
+    expect(SRC).toMatch(/<NavRow\s+label="Trends"\s+accessibilityLabel="Open nutrition trends and export"[\s\S]{0,160}navigation\.navigate\('FoodInsights'\)/);
   });
 
   test('small diary actions use button chrome instead of loose text links', () => {
     // CP-10 batch E (2026-07-10): live-themed, so each style prop now carries
     // the style-array form with a live.* override alongside the frozen
     // style. Same pins, new shape; the frozen definitions below are untouched.
-    expect(SRC).toMatch(/style=\{\[styles\.offCardButton, live\.offCardButton, styles\.offCardButtonMuted, live\.offCardButtonMuted\]\}/);
-    expect(SRC).toMatch(/style=\{\[styles\.offCardButton, live\.offCardButton\]\}/);
-    expect(SRC).toMatch(/offCardButton: \{[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(SRC).toContain('offCardCta: { ...type.label, color: colors.textPrimary }');
+    // RE-POINTED (LOC-865 piece 8): the offers use the shared buttons with no local button styles: a quiet
+    // text action ("Not now") and the outlined one (the CTA), as the approved frame draws them.
+    expect(SRC).toMatch(/<TextAction label="Not now" onPress=\{dismissMealReminderOffer\}/);
+    expect(SRC).toMatch(/<SecondaryButton\s+label="Set up reminders"/);
+    expect(SRC).not.toMatch(/offCardButton/);
     expect(SRC).toMatch(/offCardRow: \{[\s\S]*flexWrap: 'wrap'/);
     // RE-POINTED (D231, batch 3): the planned banner's button chrome is gone
     // with the banner; its replacement (PlannedMealsLine) wraps and draws its
@@ -244,8 +249,9 @@ describe('DiaryScreen meal-planning entry point', () => {
     // colour is set locally for it any more, which is the point of the
     // rule this test guards.
     expect(SRC).not.toMatch(/bankRow/);
-    expect(SRC).toMatch(/<FeatureRow\s+icon="trending-up-outline"\s+title="Higher-calorie day"/);
-    expect(SRC).toMatch(/featureRows: \{[\s\S]*borderRadius: radius\.md/);
+    // RE-POINTED (LOC-865 piece 8): the kit's own `trendUp` glyph, and the panel radius is the design token.
+    expect(SRC).toMatch(/<FeatureRow\s+icon="trendUp"\s+title="Higher-calorie day"/);
+    expect(SRC).toMatch(/featureRows: \{[\s\S]*borderRadius: redesignTokens\.round\.panel/);
     expect(SRC).not.toMatch(/offCardCta: \{[\s\S]*color: colors\.primary/);
     expect(SRC).not.toMatch(/featureRows: \{[\s\S]*color: colors\.primary/);
     expect(SRC).not.toMatch(/dayToolsRow/);
@@ -261,7 +267,8 @@ describe('the feature-row list never renders as an empty box, and no chip remain
   // (Day tools -> Copy from another day lists yesterday first), and the list
   // now sits below Water.
   test('the container is gated on at least one row rendering', () => {
-    expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{\[styles\.featureRows, live\.featureRows\]\}>\s*<FeatureRow\s+icon="restaurant-outline"\s+title="Meal builder"/);
+    // RE-POINTED (LOC-865 piece 8): the doors sit in one grey panel (colour from the theme at the use site).
+    expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{\[styles\.featureRows, \{ backgroundColor: t\.colors\.surface \}\]\}>\s*<FeatureRow\s+icon="nutrition"\s+title="Meal builder"/);
     expect(SRC).not.toMatch(/showCopyYesterdayDoor|title="Copy yesterday"|const copyYesterday\b/);
   });
 
@@ -272,29 +279,20 @@ describe('the feature-row list never renders as an empty box, and no chip remain
 });
 
 describe('DiaryScreen date navigation polish', () => {
-  test('date navigation renders as one coherent rail, not separate dark chevrons around a grey box', () => {
-    const dateClusterStyle = SRC.match(/dateCluster: \{[\s\S]*?\n  \},/)?.[0] || '';
-    const dateButtonStyle = SRC.match(/dateButton: \{[\s\S]*?\n  \},/)?.[0] || '';
-    // CP-10 batch E (2026-07-10): live-themed, so styles.dateCluster gained a
-    // live.dateCluster override, and the three chevron/calendar Ionicons now
-    // read t.colors.textSecondary instead of the frozen colors import. Same
-    // pins, new shape; the frozen style/colour tokens below are untouched.
-    expect(SRC).toMatch(/<View style=\{\[styles\.dateCluster, live\.dateCluster\]\}>/);
-    expect(SRC).toMatch(/Ionicons name="chevron-back" size=\{21\} color=\{t\.colors\.textSecondary\}/);
-    expect(SRC).toMatch(/Ionicons name="calendar-outline" size=\{15\} color=\{t\.colors\.textSecondary\}/);
-    expect(SRC).toMatch(/Ionicons name="chevron-forward" size=\{21\} color=\{t\.colors\.textSecondary\}/);
-    expect(dateClusterStyle).toMatch(/borderWidth: 1/);
-    expect(dateClusterStyle).toMatch(/backgroundColor: colors\.surface/);
-    // The rail's height moved onto touchTarget.minimum when the app's
-    // hard-coded 44s were consolidated and raised to Material's 48dp. The
-    // rule is that the rail carries a full touch target, not the number.
-    expect(dateClusterStyle).toMatch(/minHeight: touchTarget\.minimum/);
-    expect(SRC).toMatch(/dayPagerNav: \{[\s\S]*width: 42,[\s\S]*height: 42/);
-    expect(SRC).toMatch(/dayPagerNav: \{[\s\S]*backgroundColor: 'transparent'/);
-    expect(SRC).toMatch(/todayPillText: \{ \.\.\.type\.caption, color: colors\.textPrimary/);
-    expect(dateButtonStyle).toMatch(/backgroundColor: 'transparent'/);
-    expect(dateButtonStyle).not.toMatch(/borderWidth: 1/);
-    expect(dateButtonStyle).not.toMatch(/backgroundColor: colors\.surface/);
+  // RE-WRITTEN (LOC-865 piece 8, item 21 of the approved Diary frame): the date control is a plain row (chevron,
+  // calendar, "Today, Tue 24 Nov", chevron), never a boxed rail. What the old test protected still holds: every
+  // control carries a full touch target and the date row is not a bordered or filled button.
+  test('the date row is plain and every control in it is a full touch target', () => {
+    const navStyle = SRC.match(/dayPagerNav: \{[^\n]*\},/)?.[0] || '';
+    const rowStyle = SRC.match(/dateRow: \{[^\n]*\},/)?.[0] || '';
+    expect(SRC).toMatch(/<Icon name="chevron-back" role="control"/);
+    expect(SRC).toMatch(/<Icon name="calendar" role="inline"/);
+    expect(SRC).toMatch(/<Icon name="chevron" role="control"/);
+    expect(navStyle).toMatch(/minWidth: touchTarget\.minimum/);
+    expect(navStyle).toMatch(/minHeight: touchTarget\.minimum/);
+    expect(rowStyle).toMatch(/minHeight: touchTarget\.minimum/);
+    expect(navStyle + rowStyle).not.toMatch(/borderWidth/);
+    expect(navStyle + rowStyle).not.toMatch(/backgroundColor/);
   });
 });
 
@@ -302,8 +300,9 @@ describe('DiaryScreen bottom controls', () => {
   test('selection toolbar and barcode FAB respect the device bottom inset', () => {
     expect(SRC).toMatch(/import \{ SafeAreaView, useSafeAreaInsets \} from 'react-native-safe-area-context';/);
     expect(SRC).toMatch(/const insets = useSafeAreaInsets\(\);/);
-    expect(SRC).toMatch(/const scanFabStyle = useMemo\(/);
-    expect(SRC).toMatch(/bottom: spacing\.sm \+ bottomInset/);
+    // RE-POINTED (LOC-865 piece 8): the floating scan button is gone (Scan is the outlined button under the
+    // summary, S9), so only the selection toolbar pads by the inset.
+    expect(SRC).not.toMatch(/styles\.scanFab|scanFabStyle/);
     expect(SRC).toMatch(/const selectionBarStyle = useMemo\(/);
     expect(SRC).toMatch(/paddingBottom: spacing\.xl \+ bottomInset/);
   });

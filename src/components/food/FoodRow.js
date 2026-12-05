@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, iconSize, fontFamily, type } from '../../styles/theme';
+import { View, StyleSheet } from 'react-native';
+import Type from '../Type';
+import Icon from '../Icon';
+import Press from '../Press';
+import { spacing } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel, formatEnergy, spokenEnergy } from '../../lib/format';
@@ -124,9 +124,7 @@ export default function FoodRow({
   onEdit,
   editAccessibilityLabel,
 }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const sourceTag = SOURCE_LABEL[food.source] ?? null;
   // Energy DISPLAY unit (kcal | kj) is applied here, at the render sites
   // only; the maths stays in kcal.
@@ -152,120 +150,86 @@ export default function FoodRow({
     : pref === 'dislike' ? ' Not suggested.'
     : '';
   const a11yBrand = food.brand ? `, ${food.brand}` : '';
+  // LOC-865 (F-321, F-331): the approved food row. A hairline row on the page, no box: the
+  // name, then the portion line and the macro line in muted detail, then the one-tap add or the
+  // chevron. The page gives the side padding; every control is a full 48 dp target.
+  const mutedLine = isDislike ? t.colors.textMuted : undefined;
   return (
-    <TouchableOpacity
-      style={[styles.row, live.row]}
+    <Press
+      label={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}`}
       onPress={onPress}
       onLongPress={onLongPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}`}
       accessibilityHint={onLongPress ? (longPressHint ?? 'Long-press to cycle favourite, Don\'t suggest again, neutral') : undefined}
+      style={[styles.row, { borderBottomColor: t.colors.borderSubtle }]}
     >
       <View style={styles.rowMain}>
         <View style={styles.nameRow}>
-          <Text
-            style={[styles.rowName, live.rowName, isDislike && [styles.rowNameMuted, live.rowNameMuted]]}
-            numberOfLines={1}
+          <Type
+            role="label"
+            numberOfLines={2}
+            style={[styles.rowName, isDislike && { color: mutedLine, textDecorationLine: 'line-through' }]}
           >
             {food.name}
-          </Text>
+          </Type>
           {pref === 'fav' ? (
-            <Ionicons
-              name="star"
-              size={iconSize.sm}
-              color={t.colors.textSecondary}
-              style={styles.star}
-              importantForAccessibility="no"
-              accessibilityElementsHidden
-            />
+            <View style={styles.star} importantForAccessibility="no" accessibilityElementsHidden>
+              <Icon name="star" role="inline" color={t.colors.textPrimary} />
+            </View>
           ) : null}
         </View>
-        <Text
-          style={[styles.rowMeta, live.rowMeta, isDislike && [styles.rowMetaMuted, live.rowMetaMuted]]}
-          numberOfLines={2}
-        >
-          {metaLine}
-        </Text>
-        <Text
-          style={[styles.rowMacros, live.rowMacros, isDislike && [styles.rowMetaMuted, live.rowMetaMuted]]}
-          numberOfLines={1}
-        >
-          {`${p} P · ${c} C · ${f} F`}
-        </Text>
+        <Type role="detail" tone="muted" numberOfLines={2} style={styles.rowLine}>{metaLine}</Type>
+        <Type role="detail" tone="muted" numberOfLines={1} style={styles.rowLine}>{`${p} P · ${c} C · ${f} F`}</Type>
       </View>
-      {pref === 'dislike'
-        ? <Ionicons name="close-circle" size={20} color={t.colors.textMuted} style={{ marginRight: spacing.sm }} />
-        : null}
+      {pref === 'dislike' ? (
+        <View style={styles.rowChevron} importantForAccessibility="no" accessibilityElementsHidden>
+          <Icon name="close-circle" role="inline" color={t.colors.textMuted} />
+        </View>
+      ) : null}
       {onEdit ? (
-        <TouchableOpacity
-          style={styles.editBtn}
+        <Press
+          label={editAccessibilityLabel || `Edit ${food.name}`}
           onPress={onEdit}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel={editAccessibilityLabel || `Edit ${food.name}`}
+          style={styles.glyph}
         >
-          <Ionicons name="pencil-outline" size={18} color={t.colors.textMuted} />
-        </TouchableOpacity>
+          <Icon name="pencil-outline" role="inline" color={t.colors.textMuted} />
+        </Press>
       ) : null}
       {showAdd ? (
-        <TouchableOpacity
-          style={styles.addBtn}
+        <Press
+          label={addAccessibilityLabel || `Add ${food.name}`}
           onPress={onAdd}
-          accessibilityRole="button"
-          accessibilityLabel={addAccessibilityLabel || `Add ${food.name}`}
           accessibilityHint={`Adds ${portion.spoken} to the foods to log.`}
+          style={styles.glyph}
         >
-          <Ionicons name="add" size={iconSize.lg} color={t.colors.textSecondary} />
-        </TouchableOpacity>
+          <Icon name="plus" role="control" color={t.colors.textPrimary} />
+        </Press>
       ) : (
-        <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} style={styles.rowChevron} importantForAccessibility="no" accessibilityElementsHidden />
+        <View style={styles.rowChevron} importantForAccessibility="no" accessibilityElementsHidden>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </View>
       )}
-    </TouchableOpacity>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingLeft: spacing.lg, paddingRight: spacing.sm, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
     minHeight: 64,
   },
   rowMain: { flex: 1, minWidth: 0, paddingRight: spacing.sm },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  rowName: { color: colors.textPrimary, fontSize: fontSize.md, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, flexShrink: 1 },
+  rowName: { flexShrink: 1 },
   star: { flexShrink: 0 },
-  rowNameMuted: { color: colors.textMuted, textDecorationLine: 'line-through' },
-  rowMeta: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-  rowMacros: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  rowMetaMuted: { color: colors.textMuted, opacity: 0.7 },
-  // D230 R6/R16: the one-tap add is a bare ink glyph on a full 48 dp target,
-  // the logger's grammar for a glyph control (no pill, no amber).
-  addBtn: {
+  rowLine: { marginTop: spacing.xxs },
+  // The add and edit glyphs are bare ink or muted glyphs on a full 48 dp target (no pill).
+  glyph: {
     width: touchTarget.minimum,
     height: touchTarget.minimum,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowChevron: { marginLeft: spacing.xs, marginRight: spacing.sm },
-  editBtn: {
-    minWidth: 32, minHeight: 32,
-    alignItems: 'center', justifyContent: 'center',
-    marginRight: spacing.xs,
-  },
+  rowChevron: { marginLeft: spacing.xs },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. rowMain/nameRow/star/addBtn/
-// rowChevron have no colour or type tokens.
-function buildLiveStyles(t) {
-  return {
-    row: { borderBottomColor: t.colors.borderSubtle },
-    rowName: { color: t.colors.textPrimary, fontSize: t.fontSize.md },
-    rowNameMuted: { color: t.colors.textMuted },
-    rowMeta: { ...t.type.bodySm, color: t.colors.textSecondary },
-    rowMacros: { ...t.type.caption, color: t.colors.textMuted },
-    rowMetaMuted: { color: t.colors.textMuted },
-  };
-}

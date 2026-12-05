@@ -7,352 +7,106 @@
  *
  * Linked from NutritionTargetsScreen so it's the
  * first thing a new Pro user reads before fiddling with numbers.
+ *
+ * LOC-865 piece 8 (the approved "Nutrition basics" frame, `Info.js` at tag
+ * loc742-samples): flat sections, no card and no icon disc around each, a
+ * section heading, the paragraphs in the body role, the macro and phase lists
+ * as hairline rows, and the tip letters in an ink disc. The copy is the
+ * screen's own, with F-292 fixed: no full stop as a number separator
+ * ("1. Calories. Your energy budget" is "Calories: your energy budget", and the
+ * sections are numbered by their order) and no ">" inside a sentence.
  */
-import { useMemo } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, fontFamily } from '../styles/theme';
-import useTheme from '../hooks/useTheme';
+import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
-import Card from '../components/Card';
+import useTheme from '../hooks/useTheme';
+import { redesignTokens } from '../styles/theme';
+
+const pv = redesignTokens;
+
+const SECTIONS = [
+  { h: 'Calories: your energy budget', p: [
+    'Your body burns energy every day just existing, plus more on top for training and movement. That total is your maintenance.',
+    "Eat below maintenance over time and you lose weight. Eat above and you gain. The body composition change follows the weekly average, not any single day. One big meal won't undo a week of progress.",
+    'The trend over weeks matters more than perfection on any single day.',
+    'Cardio and steps are part of that maintenance number already, whether or not you track them elsewhere.',
+    'Other apps add exercise calories back on top. Volyume never does. Your weight trend already counts everything you burn, so nothing is counted twice.'] },
+  { h: 'The three macros', p: ['All food is made of three macronutrients. Each does a different job.'], rows: [
+    ['Protein', '4 kcal/g', 'Builds and protects muscle. The non-negotiable. Get this right and the rest is much more forgiving.'],
+    ['Fat', '9 kcal/g', "Hormones, vitamins, joint health. Keep above a minimum. Don't go ultra-low."],
+    ['Carbs', '4 kcal/g', 'Training fuel. Higher carbs mean better performance in the gym, especially in a bulk.']] },
+  { h: 'How to set your numbers', p: ['Volyume calculates a starting point for you from your goal, age, weight and activity. The rough idea:'], rows: [
+    ['Cut', 'lose 0.5 to 0.8% bodyweight per week', 'calories down, protein up to protect muscle'],
+    ['Maintain', 'weight steady', 'calories at maintenance, protein moderate'],
+    ['Lean gain', 'gain 0.25 to 0.5% per week', 'small surplus, slow tissue gain, minimal fat'],
+    ['Bulk', 'gain 0.5 to 1% per week', 'larger surplus, faster growth, some fat comes with it']],
+  after: ["You don't have to do the maths. Log your morning weight and weekly check-in. Your coach watches the trend and nudges these numbers up or down for you when there's a clear enough change to act on."] },
+  { h: 'How to actually track', p: ["You don't need to weigh every gram. Pick what fits your life:"], tips: [
+    ['A', 'Log it in the app.', 'Open your food diary, scan a barcode, snap a label, or pick a saved meal. The first week is the slowest; after that most meals are repeats.'],
+    ['B', 'Weigh the protein source dry/raw,', 'eyeball the rest. A palm of chicken is roughly 25 to 30 g protein. A cupped hand of rice is about 40 g carbs. A thumb of oil or butter is about 10 g fat.'],
+    ['C', 'Or repeat meals.', "The simplest plan is 3 to 5 meals you already know the totals for, eaten in the same proportions every day. No tracking needed once you've measured them once."]] },
+  { h: 'Adherence beats perfection', p: [
+    "Hitting your protein every day matters more than hitting your calories to the gram. If you can stay within 100 kcal either side of your target on most days, you're doing it right.",
+    "Miss a day? Don't double up the next day. Pick up where you left off. The weekly average is what counts."] },
+  { h: 'Your coach does the adjustments', p: [
+    "You don't need to second-guess the numbers each week. At each weekly check-in, your coach looks at your morning weight trend, compares it to the target rate for your phase, and shifts your calories up or down when there's a clear enough change to act on. It ignores one-off swings from a single week (water, salt, sleep, time of month).",
+    "Two safety nets are built in: a 5% cap on any single change so it never swings too hard, and a 2-week cooldown after each change so the trend has time to react before the next one. The result you'll see is small, infrequent nudges, not weekly churn.",
+    'Your job: log your morning weight most days and fill in the weekly check-in. Your coach does the rest.',
+    "Volyume's starting numbers are estimates. The 2 to 4 week trend is what counts. That's exactly what your coach watches for you."] },
+];
 
 export default function NutritionEducationScreen() {
-  // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
-  // Memoised: this screen renders several mapped Section/MacroLine/PhaseLine
-  // lists.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       <BackHeader title="Nutrition basics" />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, live.content]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, live.intro]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
+        <Type role="sub" tone="muted">
           If you've never tracked calories or macros, this is the 5-minute
           version of why they matter and how to use them without it taking
           over your life.
-        </Text>
+        </Type>
 
-        <Section
-          icon="flame-outline"
-          tint={t.colors.warning}
-          title="1. Calories. Your energy budget"
-        >
-          <Body>
-            Your body burns energy every day just existing, plus more on top for
-            training and movement. That total is your maintenance.
-          </Body>
-          <Body>
-            Eat below maintenance over time and you lose weight. Eat above and
-            you gain. The body composition change follows the weekly average,
-            not any single day. One big meal won't undo a week of progress.
-          </Body>
-          <KeyPoint>Trend over weeks &gt; perfection on any day.</KeyPoint>
-          <Body>
-            Cardio and steps are part of that maintenance number already,
-            whether or not you track them elsewhere.
-          </Body>
-          <KeyPoint>
-            Other apps add exercise calories back on top. Volyume never does.
-            Your weight trend already counts everything you burn, so nothing is
-            counted twice.
-          </KeyPoint>
-        </Section>
-
-        <Section
-          icon="restaurant-outline"
-          tint={t.colors.primary}
-          title="2. The three macros"
-        >
-          <Body>
-            All food is made of three macronutrients. Each does a different job.
-          </Body>
-          <MacroLine
-            color={t.colors.primary}
-            name="Protein"
-            kcalPerG="4 kcal/g"
-            role="Builds and protects muscle. The non-negotiable. Get this right and the rest is much more forgiving."
-          />
-          <MacroLine
-            color={t.colors.warning}
-            name="Fat"
-            kcalPerG="9 kcal/g"
-            role="Hormones, vitamins, joint health. Keep above a minimum. Don't go ultra-low."
-          />
-          <MacroLine
-            color={t.colors.success}
-            name="Carbs"
-            kcalPerG="4 kcal/g"
-            role="Training fuel. Higher carbs = better performance in the gym, especially in a bulk."
-          />
-        </Section>
-
-        <Section
-          icon="podium-outline"
-          tint={t.colors.primary}
-          title="3. How to set your numbers"
-        >
-          <Body>
-            Volyume calculates a starting point for you from your goal, age,
-            weight and activity. The rough idea:
-          </Body>
-          <PhaseLine name="Cut" rate="lose 0.5 to 0.8% bodyweight per week" gist="calories down, protein up to protect muscle" />
-          <PhaseLine name="Maintain" rate="weight steady" gist="calories at maintenance, protein moderate" />
-          <PhaseLine name="Lean gain" rate="gain 0.25 to 0.5% per week" gist="small surplus, slow tissue gain, minimal fat" />
-          <PhaseLine name="Bulk" rate="gain 0.5 to 1% per week" gist="larger surplus, faster growth, some fat comes with it" />
-          <KeyPoint>
-            You don't have to do the maths. Log your morning weight and weekly
-            check-in. Your coach watches the trend and nudges these numbers
-            up or down for you when there's a clear enough change to act on.
-          </KeyPoint>
-        </Section>
-
-        <Section
-          icon="scale-outline"
-          tint={t.colors.success}
-          title="4. How to actually track"
-        >
-          <Body>
-            You don't need to weigh every gram. Pick what fits your life:
-          </Body>
-          <BulletRow num="A">
-            <Body>
-              <Strong>Log it in the app.</Strong> Open your food diary, scan a
-              barcode, snap a label, or pick a saved meal. The first week is the
-              slowest; after that most meals are repeats.
-            </Body>
-          </BulletRow>
-          <BulletRow num="B">
-            <Body>
-              <Strong>Weigh the protein source dry/raw,</Strong> eyeball the
-              rest. A palm of chicken is roughly 25 to 30g protein. A cupped hand of rice
-              ≈ 40g carbs. A thumb of oil/butter ≈ 10g fat.
-            </Body>
-          </BulletRow>
-          <BulletRow num="C">
-            <Body>
-              <Strong>Or repeat meals.</Strong> The simplest plan is 3 to 5 meals
-              you already know the totals for, eaten in the same proportions
-              every day. No tracking needed once you've measured them once.
-            </Body>
-          </BulletRow>
-        </Section>
-
-        <Section
-          icon="checkmark-circle-outline"
-          tint={t.colors.success}
-          title="5. Adherence beats perfection"
-        >
-          <Body>
-            Hitting your protein every day matters more than hitting your
-            calories to the gram. If you can stay within ±100 kcal of your
-            target on most days, you're doing it right.
-          </Body>
-          <KeyPoint>
-            Miss a day? Don't double up the next day. Pick up where you left
-            off. The weekly average is what counts.
-          </KeyPoint>
-        </Section>
-
-        <Section
-          icon="trending-up-outline"
-          tint={t.colors.primary}
-          title="6. Your coach does the adjustments"
-        >
-          <Body>
-            You don't need to second-guess the numbers each week. At each
-            weekly check-in, your coach looks at your morning weight trend,
-            compares it to the target rate for your phase, and shifts your
-            calories up or down when there's a clear enough change to act
-            on. It ignores one-off swings from a single week (water, salt,
-            sleep, time of month).
-          </Body>
-          <Body>
-            Two safety nets are built in: a 5% cap on any single change so
-            it never swings too hard, and a 2-week cooldown after each
-            change so the trend has time to react before the next one.
-            The result you'll see is small, infrequent nudges, not weekly
-            churn.
-          </Body>
-          <KeyPoint>
-            Your job: log your morning weight most days and fill in the
-            weekly check-in. Your coach does the rest.
-          </KeyPoint>
-        </Section>
-
-        {/* "Coming soon" teaser removed 2026-05-27 per CLAUDE.md design
-            rule: "Coming soon placeholders or greyed-out future features.
-            Ship what's there or hide it." The teaser was promising a diet
-            builder that doesn't exist. */}
-
-        <Text style={[styles.footer, live.footer]}>
-          Volyume's starting numbers are estimates. The 2 to 4 week trend is what
-          counts. That's exactly what your coach watches for you.
-        </Text>
+        {SECTIONS.map((s, i) => (
+          <View key={s.h} style={styles.sect}>
+            <Type role="section" accessibilityRole="header" accessibilityLabel={`${i + 1} of ${SECTIONS.length}. ${s.h}`}>{s.h}</Type>
+            {s.p.map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+            {(s.rows || []).map(([name, tag, body]) => (
+              <View key={name} style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}>
+                <View style={styles.rowHead}>
+                  <Type role="labelStrong">{name}</Type>
+                  <Type role="detail" tone="muted" style={styles.rowTag}>{tag}</Type>
+                </View>
+                <Type role="body" paragraph>{body}</Type>
+              </View>
+            ))}
+            {(s.tips || []).map(([letter, lead, rest]) => (
+              <View key={letter} style={styles.tip}>
+                <View style={[styles.tipMark, { backgroundColor: t.colors.primaryFill }]} accessibilityElementsHidden importantForAccessibility="no">
+                  <Type role="detailSmall" tone="onInk">{letter}</Type>
+                </View>
+                <Type role="body" paragraph style={styles.tipBody}><Type role="labelStrong">{lead}</Type>{` ${rest}`}</Type>
+              </View>
+            ))}
+            {(s.after || []).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+          </View>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ─── Building blocks ──────────────────────────────────────────────────────
-// CP-10 batch G lane 1 (2026-07-11): each block below is a sibling function-
-// component scope (not prop-drilled `live`/`t` from NutritionEducationScreen),
-// so its own useTheme() call is cleaner than threading two extra props
-// through every call site. Same shared buildLiveStyles(t) as the screen.
-
-function Section({ icon, tint, title, children }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <Card style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <View style={[styles.sectionIconWrap, { backgroundColor: withAlpha(tint, 0.125) }]}>
-          <Ionicons name={icon} size={18} color={tint} />
-        </View>
-        <Text style={[styles.sectionTitle, live.sectionTitle]} accessibilityRole="header">{title}</Text>
-      </View>
-      <View style={styles.sectionBody}>{children}</View>
-    </Card>
-  );
-}
-
-function Body({ children }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return <Text style={[styles.body, live.body]}>{children}</Text>;
-}
-
-function Strong({ children }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return <Text style={[styles.strong, live.strong]}>{children}</Text>;
-}
-
-function KeyPoint({ children }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <View style={[styles.keypoint, live.keypoint]}>
-      <Ionicons name="bookmark" size={14} color={t.colors.primary} />
-      <Text style={[styles.keypointText, live.keypointText]}>{children}</Text>
-    </View>
-  );
-}
-
-function MacroLine({ color, name, kcalPerG, role }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <View style={[styles.macroLine, live.macroLine]}>
-      <View style={[styles.macroDot, { backgroundColor: color }]} />
-      <View style={{ flex: 1 }}>
-        <View style={styles.macroHead}>
-          <Text style={[styles.macroName, live.macroName]}>{name}</Text>
-          <Text style={[styles.macroKcal, live.macroKcal]}>{kcalPerG}</Text>
-        </View>
-        <Text style={[styles.macroRole, live.macroRole]}>{role}</Text>
-      </View>
-    </View>
-  );
-}
-
-function PhaseLine({ name, rate, gist }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <View style={[styles.phaseLine, live.phaseLine]}>
-      <View style={styles.phaseHead}>
-        <Text style={[styles.phaseName, live.phaseName]}>{name}</Text>
-        <Text style={[styles.phaseRate, live.phaseRate]}>{rate}</Text>
-      </View>
-      <Text style={[styles.phaseGist, live.phaseGist]}>{gist}</Text>
-    </View>
-  );
-}
-
-function BulletRow({ num, children }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <View style={styles.bulletRow}>
-      <View style={[styles.bulletChip, live.bulletChip]}><Text style={[styles.bulletChipText, live.bulletChipText]}>{num}</Text></View>
-      <View style={{ flex: 1 }}>{children}</View>
-    </View>
-  );
-}
-
-// ─── Styles ──────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-
-  intro: { ...type.body, color: colors.textSecondary },
-
-  section: { gap: spacing.md },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sectionIconWrap: { width: 32, height: 32, borderRadius: circle(32), alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { ...type.title, color: colors.textPrimary, flex: 1 },
-  sectionBody: { gap: spacing.sm },
-
-  body: { ...type.bodySm, color: colors.textPrimary },
-  strong: { color: colors.textPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-
-  keypoint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, backgroundColor: colors.primaryBg, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.xs },
-  keypointText: { ...type.bodySm, color: colors.textPrimary, flex: 1, fontWeight: fontWeight.medium },
-
-  macroLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: spacing.sm },
-  macroDot: { width: 10, height: 10, borderRadius: circle(10), marginTop: 6 },
-  macroHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
-  macroName: { ...type.bodyStrong, color: colors.textPrimary },
-  macroKcal: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  macroRole: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-
-  phaseLine: { backgroundColor: colors.surface2, borderRadius: radius.md, padding: spacing.md, gap: spacing.xxs },
-  phaseHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
-  phaseName: { ...type.bodyStrong, color: colors.textPrimary },
-  phaseRate: { color: colors.primary, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  phaseGist: { ...type.bodySm, color: colors.textSecondary },
-
-  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs },
-  bulletChip: { width: 22, height: 22, borderRadius: circle(22), backgroundColor: colors.primaryFill, alignItems: 'center', justifyContent: 'center' },
-  bulletChipText: { color: colors.onPrimary, fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-
-  footer: { ...type.captionTight, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm, fontStyle: 'italic' },
+  safe: { flex: 1 },
+  content: { paddingTop: pv.space.sm, paddingBottom: pv.space.xl * 2 },
+  sect: { marginTop: pv.space.xl },
+  para: { marginTop: pv.space.sm },
+  row: { marginTop: pv.space.md, paddingTop: pv.space.md, borderTopWidth: StyleSheet.hairlineWidth },
+  rowHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: pv.space.sm },
+  rowTag: { flexShrink: 1 },
+  tip: { flexDirection: 'row', alignItems: 'flex-start', columnGap: pv.space.md, marginTop: pv.space.md },
+  tipMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tipBody: { flex: 1, minWidth: 0 },
 });
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/width/height/borderRadius/borderLeftWidth,
-// no token) and fontWeight (not part of useTheme()'s shape) are correctly
-// omitted. sectionIconWrap/macroDot need no live entry: their colour is
-// already fully inline (withAlpha(tint,...) / the `color` prop), never
-// frozen. Every word of copy is untouched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    intro: { ...t.type.body, color: t.colors.textSecondary },
-    sectionTitle: { ...t.type.title, color: t.colors.textPrimary },
-    body: { ...t.type.bodySm, color: t.colors.textPrimary },
-    strong: { color: t.colors.textPrimary },
-    keypoint: { backgroundColor: t.colors.primaryBg },
-    keypointText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    macroLine: { borderTopColor: t.colors.borderSubtle },
-    macroName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    macroKcal: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroRole: { ...t.type.bodySm, color: t.colors.textSecondary },
-    phaseLine: { backgroundColor: t.colors.surface2 },
-    phaseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    phaseRate: { color: t.colors.primary, fontSize: t.fontSize.xs },
-    phaseGist: { ...t.type.bodySm, color: t.colors.textSecondary },
-    bulletChip: { backgroundColor: t.colors.primaryFill },
-    bulletChipText: { color: t.colors.onPrimary, fontSize: t.fontSize.xs },
-    footer: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
-}

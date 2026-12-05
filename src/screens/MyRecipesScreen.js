@@ -28,15 +28,17 @@
  */
 import { todayLocalKey } from '../lib/dayKey';
 import { appAlert } from '../components/AppAlert';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import Text from '../components/Text';
+import { useCallback, useEffect, useState } from 'react';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import T from '../components/Type';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, spacing, type, radius, circle } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import ModalHeader from '../components/ModalHeader';
 import EmptyState from '../components/EmptyState';
@@ -47,7 +49,7 @@ import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import RecipeDetailSheet from '../components/food/RecipeDetailSheet';
 import { useToast } from '../components/Toast';
-import { energyUnitLabel, DOT_JOIN, formatEnergy } from '../lib/format';
+import { energyUnitLabel, DOT_JOIN, formatEnergy, joinDot } from '../lib/format';
 import { perServingTotals } from '../lib/food/macros';
 import {
   listRecipesWithTotals, deleteRecipe, applyRecipeToDiary, getRecipeWithIngredients, deleteFoodEntry,
@@ -59,26 +61,17 @@ import { logError } from '../lib/errorLog';
 import { mealSlotLabel } from '../lib/food/mealSlots';
 import { isValidEntryGrams, MAX_ENTRY_GRAMS } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { touchTarget } from '../styles/layout';
 import * as haptics from '../lib/haptics';
-
-// D230 R16: the row's icon buttons are 40 dp boxes; this slop on each side
-// brings them to the 48 dp minimum (and no further, so neighbouring buttons
-// do not take each other's touches).
-const ACTION_BOX = 40;
-const ACTION_SLOP = (touchTarget.minimum - ACTION_BOX) / 2;
 
 export default function MyRecipesScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const userId = user?.id;
   const toast = useToast();
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js).
-  // Memoised because this is a list-heavy screen (renderItem runs once per
-  // FlashList row). See buildLiveStyles header comment after the frozen
-  // `styles` block below.
+  // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
+  // padding (the shared token: 24, or 16 at 360 wide and under).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const side = usePageSide();
 
   // Returned-from-builder hint: pass mealSlot + entryDate forward
   // so the Diary "Add" CTA can hand off seamlessly later.
@@ -303,86 +296,81 @@ export default function MyRecipesScreen({ navigation, route }) {
 
   function renderItem({ item }) {
     const busy = loggingId === item.id;
+    // L05-MR1 / F-290: per serving, in the app's one macro format ("15 P · 20 C · 5 F").
+    const per = item.totals ? perServingTotals(item.totals, item.total_servings) : null;
     return (
-      <View style={[styles.row, live.row]}>
-        <TouchableOpacity
+      <View style={[styles.row, { paddingHorizontal: side }]}>
+        <Press
           style={styles.rowMain}
           onPress={() => { haptics.selection(); onLog(item); }}
           disabled={!!loggingId}
-          accessibilityRole="button"
-          accessibilityLabel={`Log ${item.name}`}
+          label={`Log ${item.name}`}
           accessibilityHint="Choose servings before adding it to your diary. Use the info button to view what is inside, or edit or delete"
         >
           <View style={styles.rowText}>
-            <Text style={[styles.name, live.name]} numberOfLines={1}>{item.name}</Text>
-            <Text style={[styles.meta, live.meta]}>
+            <T role="label" numberOfLines={1}>{item.name}</T>
+            <T role="detail" tone="muted">
               {item.total_servings} {item.total_servings === 1 ? 'serving' : 'servings'}
               {item.notes ? `${DOT_JOIN}${item.notes}` : ''}
-            </Text>
+            </T>
             {/* L05-MR1 (2026-07-09 design audit): recipe rows showed no
                 calories/macros, unlike saved-meal rows. Shown per serving
                 (dividing the whole-recipe total by total_servings) and
                 labelled as such, since an unlabelled whole-recipe number
                 sitting next to "N servings" read as ambiguous about which
                 one it was. */}
-            {item.totals ? (
-              <Text style={[styles.meta, live.meta]}>
-                {formatEnergy(perServingTotals(item.totals, item.total_servings).kcal, energyUnit)} {energyUnitLabel(energyUnit)} per serving{DOT_JOIN}P {perServingTotals(item.totals, item.total_servings).protein}g
-              </Text>
+            {per ? (
+              <T role="detail" tone="muted">
+                {joinDot(`${formatEnergy(per.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} per serving`, `${Math.round(per.protein)} P`, `${Math.round(per.carbs)} C`, `${Math.round(per.fat)} F`)}
+              </T>
             ) : null}
           </View>
           {busy
             ? <ActivityIndicator size="small" color={t.colors.primary} />
             : (
-              <View style={[styles.logPill, live.logPill]}>
-                <Ionicons name="add" size={16} color={t.colors.primary} />
-                <Text style={[styles.logPillText, live.logPillText]}>Log</Text>
+              <View style={styles.logMark}>
+                <Icon name="plus" role="inline" color={t.colors.textPrimary} />
+                <T role="action">Log</T>
               </View>
             )}
-        </TouchableOpacity>
+        </Press>
         <View style={styles.rowActions}>
           {/* Campaign 24 Wave B (IA_DEFECT finding): read-only inspect
               entry point, matching MyMealsScreen.js:213-220's info-circle
               button (same icon, same a11y label pattern, same haptic).
               Placed first, ahead of Edit, so a non-committal "just check
               what's inside" is reachable before any editing/write surface. */}
-          <TouchableOpacity
+          <Press
             onPress={() => { haptics.selection(); setInspecting(item); }}
             disabled={!!loggingId}
-            hitSlop={ACTION_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={`View ${item.name}`}
-            style={styles.actionBtn}
+            visual={24}
+            label={`View ${item.name}`}
           >
-            <Ionicons name="information-circle-outline" size={18} color={t.colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity
+            <Icon name="information-circle-outline" role="control" color={t.colors.textMuted} />
+          </Press>
+          <Press
             onPress={() => { haptics.selection(); onEdit(item); }}
             disabled={!!loggingId}
-            hitSlop={ACTION_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={`Edit ${item.name}`}
-            style={styles.actionBtn}
+            visual={24}
+            label={`Edit ${item.name}`}
           >
-            <Ionicons name="create-outline" size={18} color={t.colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity
+            <Icon name="create-outline" role="control" color={t.colors.textMuted} />
+          </Press>
+          <Press
             onPress={() => onDelete(item)}
             disabled={!!loggingId}
-            hitSlop={ACTION_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={`Delete ${item.name}`}
-            style={styles.actionBtn}
+            visual={24}
+            label={`Delete ${item.name}`}
           >
-            <Ionicons name="trash-outline" size={18} color={t.colors.error} />
-          </TouchableOpacity>
+            <Icon name="trash-outline" role="control" color={t.colors.textMuted} />
+          </Press>
         </View>
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       {/* Coherence pass: this screen is presented as a modal (RootNavigator
           DiaryStack), so it carries the same ModalHeader chrome as its
           sibling food modals (Add food, Scan, Recipe builder) rather than a
@@ -391,40 +379,44 @@ export default function MyRecipesScreen({ navigation, route }) {
         title="Recipes"
         onClose={() => navigation.goBack()}
         rightAccessory={(
-          <TouchableOpacity onPress={() => { haptics.selection(); onCreate(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel="New recipe">
-            <Ionicons name="add" size={26} color={t.colors.primary} />
-          </TouchableOpacity>
+          <Press onPress={() => { haptics.selection(); onCreate(); }} visual={24} label="New recipe">
+            <Icon name="plus" role="control" color={t.colors.textPrimary} />
+          </Press>
         )}
       />
 
       {loading ? (
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+        <View style={{ paddingHorizontal: side }}>
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
         </View>
       ) : loadError ? (
-        <EmptyState
-          icon="warning-outline"
-          title="Your recipes did not load"
-          text="These could not be loaded. Your saved recipes have not been changed."
-          actionLabel="Try again"
-          onAction={reload}
-        />
+        <View style={{ paddingHorizontal: side }}>
+          <EmptyState
+            icon="warning-outline"
+            title="Your recipes did not load"
+            text="These could not be loaded. Your saved recipes have not been changed."
+            actionLabel="Try again"
+            onAction={reload}
+          />
+        </View>
       ) : recipes.length === 0 ? (
-        <EmptyState
-          icon="restaurant-outline"
-          title="Create your first recipe"
-          text="Save the ingredients once, then log the recipe in one tap whenever you eat it."
-          actionLabel="Create a recipe"
-          onAction={onCreate}
-        />
+        <View style={{ paddingHorizontal: side }}>
+          <EmptyState
+            icon="restaurant-outline"
+            title="Create your first recipe"
+            text="Save the ingredients once, then log the recipe in one tap whenever you eat it."
+            actionLabel="Create a recipe"
+            onAction={onCreate}
+          />
+        </View>
       ) : (
         <FlashList
           data={recipes}
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          contentContainerStyle={styles.listContent}
         />
       )}
 
@@ -435,7 +427,7 @@ export default function MyRecipesScreen({ navigation, route }) {
         keyboardAvoiding
         sheetStyle={styles.servingsSheet}
       >
-        <Text style={[styles.sheetTitle, live.sheetTitle]} numberOfLines={1} accessibilityRole="header">{servePrompt?.name}</Text>
+        <T role="sheetTitle" style={styles.centred} numberOfLines={1} accessibilityRole="header">{servePrompt?.name}</T>
         {servingG ? (
           <View style={styles.unitRow} accessibilityRole="radiogroup" accessibilityLabel="Amount unit">
             <Chip
@@ -454,11 +446,11 @@ export default function MyRecipesScreen({ navigation, route }) {
         ) : null}
         {unit === 'servings' ? (
           <>
-            <Text style={[styles.sheetSub, live.sheetSub]}>How many servings did you eat?</Text>
+            <T role="sub" tone="muted">How many servings did you eat?</T>
             {servingG ? null : (
-              <Text style={[styles.sheetSub, live.sheetSub]}>
+              <T role="sub" tone="muted">
                 To log this recipe in grams, add its cooked weight when you edit it.
-              </Text>
+              </T>
             )}
             <Stepper
               value={servings}
@@ -477,11 +469,11 @@ export default function MyRecipesScreen({ navigation, route }) {
           </>
         ) : (
           <>
-            <Text style={[styles.sheetSub, live.sheetSub]}>
+            <T role="sub" tone="muted">
               {servingG
                 ? `How many grams of the cooked recipe did you eat? One serving is ${Math.round(servingG)} g.`
                 : 'How many grams of the cooked recipe did you eat?'}
-            </Text>
+            </T>
             <Stepper
               value={Number.isFinite(gramsNum) ? Math.min(MAX_ENTRY_GRAMS, Math.max(0, gramsNum)) : 0}
               onChange={(g) => setGramsText(String(Math.round(g)))}
@@ -506,9 +498,6 @@ export default function MyRecipesScreen({ navigation, route }) {
                 />
               )}
             />
-            {!gramsValid && gramsText !== '' ? (
-              <Text style={[styles.sheetSub, live.sheetSub]}>Enter an amount from 1 to 5000 grams.</Text>
-            ) : null}
           </>
         )}
         <Button
@@ -516,6 +505,7 @@ export default function MyRecipesScreen({ navigation, route }) {
           onPress={confirmLog}
           loading={!!loggingId}
           disabled={!canLog}
+          disabledReason="Enter an amount from 1 to 5000 grams."
         />
       </BottomSheet>
 
@@ -532,71 +522,33 @@ export default function MyRecipesScreen({ navigation, route }) {
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
+  // Hairline rows (the approved list grammar): one rule above each row.
   row: {
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-    gap: spacing.sm,
+    paddingVertical: S.md,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopColor: redesignTokens.color.line,
+    gap: S.sm,
   },
   rowMain: {
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: S.sm,
   },
-  rowText: { flex: 1, minWidth: 0 },
-  name: { ...type.bodyStrong, color: colors.textPrimary },
-  meta: { color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.xxs },
-  logPill: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryBg,
-    paddingHorizontal: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  logPillText: { ...type.label, color: colors.primary },
-  rowActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  actionBtn: {
-    width: ACTION_BOX,
-    height: ACTION_BOX,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: circle(ACTION_BOX),
-  },
+  rowText: { flex: 1, minWidth: 0, gap: S.xs },
+  logMark: { flexDirection: 'row', alignItems: 'center', gap: S.xs },
+  // 24 dp glyphs with a 12 dp hit slop are 48 dp targets (D230 R16).
+  rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.xl },
+  listContent: { paddingBottom: S.xl },
   // Servings picker bottom sheet (food audit F-4)
   servingsSheet: { alignItems: 'center' },
-  sheetTitle: { ...type.title, color: colors.textPrimary, textAlign: 'center' },
-  sheetSub: { color: colors.textMuted, fontSize: fontSize.sm },
+  centred: { textAlign: 'center' },
   servingsStepper: { justifyContent: 'center', alignSelf: 'center' },
-  unitRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
+  unitRow: { flexDirection: 'row', justifyContent: 'center', gap: S.sm },
   gramsStepper: { alignSelf: 'stretch' },
   gramsInput: { textAlign: 'center' },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing
-// sub-properties of the matching frozen style, at identical rest values, so
-// this screen's tokens stay live under a theme/accessibility toggle. Pure
-// layout keys (flex/gap/padding/width, no token) are correctly omitted --
-// there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    row: { paddingHorizontal: t.screenPadding, borderBottomColor: t.colors.borderSubtle },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    meta: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    logPill: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.border },
-    logPillText: { ...t.type.label, color: t.colors.primary },
-    sheetTitle: { ...t.type.title, color: t.colors.textPrimary },
-    sheetSub: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-  };
-}

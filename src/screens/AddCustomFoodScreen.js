@@ -38,7 +38,7 @@ import { todayLocalKey } from '../lib/dayKey';
 import { appAlert } from '../components/AppAlert';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Text from '../components/Text';
+import Type from '../components/Type';
 import Ionicons from '@expo/vector-icons/Ionicons';
 // Campaign item 14 (D25): react-native-keyboard-controller outside sheets.
 // KeyboardAwareScrollView replaces the ScrollView + KeyboardAvoidingView
@@ -47,7 +47,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 // keyboard handling, matching iOS's native behaviour on Android too.
 import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
+import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import ModalHeader from '../components/ModalHeader';
@@ -83,11 +84,8 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const userId = user?.id;
   const toast = useToast();
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js). This
-  // screen never renders a FlatList/FlashList/SectionList row, so an
-  // unmemoised call matches ScanBarcodeScreen's own precedent.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const side = usePageSide();
 
   const mealSlot = route?.params?.mealSlot ?? 'snack';
   const entryDate = route?.params?.entryDate ?? todayLocalKey();
@@ -668,13 +666,19 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     }
   }
 
+  // LOC-865 (F-275): a main button that cannot be pressed yet says why, on a line under it
+  // (Button disabledReason), and the quieter "Save the food" carries the same words as its hint.
+  const saveBlockedReason = canSave ? undefined
+    : (name.trim().length === 0
+      ? 'Add a name to save this food.'
+      : 'Check the figures marked above, then save.');
   const onSaveAndLog = () => saveFood({ log: true });
   const onSaveOnly = () => saveFood({ log: false });
   const busyLog = saving && !savingOnly;
   const busyOnly = saving && savingOnly;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <ModalHeader title={isEditMode ? 'Edit food' : 'New food'} onClose={() => navigation.goBack()} />
 
       {/* L03-C5 (2026-07-09 design audit) originally standardised this on the
@@ -683,25 +687,25 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           here with the keyboard-controller equivalent — proper avoidance
           plus interactive dismiss, no fixed footer below this scroll. */}
       <KeyboardGestureArea interpolator="ios" style={styles.keyboardAvoid}>
-      <KeyboardAwareScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.contextLabel, live.contextLabel]}>
+      <KeyboardAwareScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingHorizontal: side }]} keyboardShouldPersistTaps="handled">
+        <Type role="sub" tone="muted" style={styles.contextLabel}>
           {isEditMode ? 'Edit this food\'s details.' : 'Save this food, then add it to your diary.'}
-        </Text>
+        </Type>
         {/* D138: historical integrity, one line -- an edit must never look
             like it silently rewrites what was already logged. */}
         {isEditMode ? (
-          <Text style={[styles.unsureNote, live.unsureNote]}>
+          <Type role="sub" tone="muted" style={styles.note}>
             Logged entries keep the numbers they were logged with. This changes only future logs of this food.
-          </Text>
+          </Type>
         ) : null}
         {prefillBarcode ? (
-          <Text style={[styles.barcodeHint, live.barcodeHint]}>Scanned barcode: {prefillBarcode}</Text>
+          <Type role="detail" tone="muted" style={styles.note}>Scanned barcode: {prefillBarcode}</Type>
         ) : null}
         {dupeFood ? (
-          <View style={[styles.dupeBanner, live.dupeBanner]}>
-            <Text style={[styles.dupeText, live.dupeText]}>
+          <View style={[styles.dupeBanner, { backgroundColor: t.colors.surface }]}>
+            <Type role="sub" tone="muted">
               You've saved this barcode before as {dupeFood.name}.
-            </Text>
+            </Type>
             <Button
               title="Log that instead"
               variant="secondary"
@@ -713,11 +717,11 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         <Field label="Name" value={name} onChange={setName} placeholder="Chicken breast, raw" autoFocus />
         <Field label="Brand (optional)" value={brand} onChange={setBrand} placeholder="Tesco" />
 
-        <SectionLabel style={styles.sectionLabelSpacing}>Per 100 g</SectionLabel>
+        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Per 100 g</SectionLabel>
         {(_unsure('kcal100g', kcal) || _unsure('protein100g', protein)
           || _unsure('carbs100g', carbs) || _unsure('fat100g', fat)
           || _unsure('fibre100g', fibre)) ? (
-          <Text style={[styles.unsureNote, live.unsureNote]}>The figures marked with a dot were hard to read. Check them before you save.</Text>
+          <Type role="sub" tone="muted" style={styles.note}>The figures marked with a dot were hard to read. Check them before you save.</Type>
         ) : null}
         <View style={styles.row}>
           <NumField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" unsure={_unsure('kcal100g', kcal)} error={errKcal} />
@@ -733,7 +737,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <NumField label="Salt (optional)" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
         </View>
 
-        <SectionLabel style={styles.sectionLabelSpacing}>Portions</SectionLabel>
+        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Portions</SectionLabel>
         {/* L05-ACF1 (2026-07-09 design audit): name the Serving (g) amount as
             a household unit ("slice", "cup", "tin"), stored as
             custom_foods.serving_label alongside the gram figure. Optional;
@@ -756,12 +760,17 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           />
         ))}
         {extraPortions.length < MAX_EXTRA_PORTIONS ? (
+          // LOC-865 (F-275): a quiet action with its plus, so it reads as something to press and
+          // not as a line of plain text.
           <Button
             title="Add another portion"
             accessibilityLabel="Add another portion, such as 1 slice or 1 mug"
             variant="tertiary"
+            size="sm"
+            icon="add"
+            fullWidth={false}
             onPress={() => setExtraPortions((list) => [...list, { label: '', grams: '' }])}
-            style={styles.addPortionBtn}
+            style={styles.addPortion}
           />
         ) : null}
         {/* D138: editing a food's own details logs nothing, so the "Eaten"
@@ -769,19 +778,21 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             place here. */}
         {isEditMode ? null : (
           <>
-            <SectionLabel style={styles.sectionLabelSpacing}>{isRecipePick ? 'Quantity in the recipe' : 'Quantity eaten'}</SectionLabel>
+            <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>{isRecipePick ? 'Quantity in the recipe' : 'Quantity eaten'}</SectionLabel>
             <NumField label={isRecipePick ? 'In the recipe (g)' : 'Eaten (g)'} value={quantityG} onChange={setQuantityG} suffix="g" error={errEaten} />
             {/* L05-ACF3 (2026-07-09 design audit): the two gram fields need
                 an explanation of which drives what. */}
-            <Text style={[styles.unsureNote, live.unsureNote]}>
+            <Type role="sub" tone="muted" style={styles.note}>
               {isRecipePick
-                ? "The first portion is this food's usual portion, saved for next time. The amount in the recipe is how much goes into this recipe."
-                : "The first portion is this food's usual portion, saved for next time. Eaten is how much you had today, logged now."}
-            </Text>
-            {portionPreview ? (
-              <Text style={[styles.portionPreview, live.portionPreview]}>
-                {`${quantityG} g${portionPreview.unitPrefix} works out to ${portionPreview.kcal} kcal · ${portionPreview.protein} g protein · ${portionPreview.carbs} g carbs · ${portionPreview.fat} g fat.`}
-              </Text>
+                ? "The first portion is the amount you usually have, saved for next time. The amount in the recipe is how much goes into this recipe."
+                : "The first portion is the amount you usually have, saved for next time. Eaten is how much you are adding to your diary now."}
+            </Type>
+            {/* LOC-865 (F-275): the preview is a quiet line in the same type as the note above it, and it waits
+                until some energy has been entered, so a blank form no longer shows a line of zeros. */}
+            {portionPreview && portionPreview.kcal > 0 ? (
+              <Type role="sub" tone="muted" style={styles.note}>
+                {`${quantityG} g${portionPreview.unitPrefix} comes to ${portionPreview.kcal} kcal, ${portionPreview.protein} g protein, ${portionPreview.carbs} g carbs and ${portionPreview.fat} g fat.`}
+              </Type>
             ) : null}
           </>
         )}
@@ -815,8 +826,9 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           size="lg"
           loading={busyLog}
           disabled={(!savedFood && !canSave) || busyOnly}
+          disabledReason={!savedFood && !canSave ? saveBlockedReason : undefined}
           onPress={onSaveAndLog}
-          style={styles.saveBtn}
+          style={styles.save}
         />
         {/* D230 4.11: the way to keep a new food without logging it (before
             this, every new food was logged the moment it was saved). */}
@@ -828,8 +840,9 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             size="lg"
             loading={busyOnly}
             disabled={!canSave || busyLog}
+            accessibilityHint={!canSave ? saveBlockedReason : undefined}
             onPress={onSaveOnly}
-            style={styles.saveOnlyBtn}
+            style={styles.saveOnly}
           />
         )}
       </KeyboardAwareScrollView>
@@ -889,7 +902,6 @@ function portionRowState(p) {
 }
 
 function PortionRow({ number, portion, onChange, onRemove }) {
-  const t = useTheme();
   const state = portionRowState(portion);
   const labelError = state === 'bad' && !portion.label.trim()
     ? 'Give this portion a name, such as 1 slice.' : undefined;
@@ -906,7 +918,7 @@ function PortionRow({ number, portion, onChange, onRemove }) {
         placeholder="e.g. 1 slice, 1 mug, 1 tbsp"
         maxLength={PORTION_LABEL_MAX}
         accessibilityLabel={`Portion ${number} name`}
-        surface={t.colors.inputBg}
+        well
         containerStyle={styles.field}
         error={labelError}
       />
@@ -929,32 +941,25 @@ function PortionRow({ number, portion, onChange, onRemove }) {
             onChangeText={(v) => onChange({ ...portion, grams: v.replace(/[^0-9.,]/g, '') })}
             keyboardType="decimal-pad"
             selectTextOnFocus
-            placeholder="0"
             accessibilityLabel={`Portion ${number} weight, grams`}
-            surface={t.colors.inputBg}
+            well
             error={gramsError}
-            trailing={<Text style={{ color: t.colors.textMuted, fontSize: t.fontSize.sm }}>g</Text>}
+            trailing={<Type role="detail" tone="muted">g</Type>}
           />
         )}
       />
       <Button
         title="Remove this portion"
         accessibilityLabel={`Remove portion ${number}`}
-        variant="outline"
+        variant="secondary"
         onPress={onRemove}
-        style={styles.removePortionBtn}
+        style={styles.removePortion}
       />
     </View>
   );
 }
 
 function Field({ label, value, onChange, placeholder, autoFocus }) {
-  // CP-10 batch D (2026-07-10): Field is a sibling function-component scope
-  // (not prop-drilled `live`/`t` from AddCustomFoodScreen, it is called from
-  // several places in one render), so its own useTheme() call is cleaner
-  // than threading two extra props through. Same shared buildLiveStyles(t)
-  // as the parent screen.
-  const t = useTheme();
   return (
     <TextField
       label={label}
@@ -963,7 +968,7 @@ function Field({ label, value, onChange, placeholder, autoFocus }) {
       placeholder={placeholder}
       autoFocus={autoFocus}
       accessibilityLabel={label}
-      surface={t.colors.inputBg}
+      well
       containerStyle={styles.field}
     />
   );
@@ -973,7 +978,6 @@ function NumField({ label, value, onChange, suffix, unsure, error }) {
   // CP-10 batch D (2026-07-10): same rationale as Field above, own useTheme()
   // call rather than prop-drilling.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
     <TextField
       label={unsure ? (
@@ -991,49 +995,40 @@ function NumField({ label, value, onChange, suffix, unsure, error }) {
       ) : label}
       value={value}
       onChangeText={onChange}
-      placeholder="0"
       keyboardType="decimal-pad"
       accessibilityLabel={suffix === 'g' ? `${label}, grams` : label}
       accessibilityHint={unsure ? 'Hard to read. Check this value.' : undefined}
-      surface={t.colors.inputBg}
+      well
       error={error}
       containerStyle={[styles.field, styles.numField]}
-      fieldStyle={unsure && [styles.numWrapUnsure, live.numWrapUnsure]}
-      trailing={<Text style={[styles.numSuffix, live.numSuffix]}>{suffix}</Text>}
+      fieldStyle={unsure && styles.numWrapUnsure}
+      trailing={<Type role="detail" tone="muted">{suffix}</Type>}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
   scroll: { flex: 1 },
-  scrollContent: { padding: spacing.lg, paddingBottom: spacing.xxxl },
-  contextLabel: { color: colors.textMuted, fontSize: fontSize.sm, marginBottom: spacing.lg },
-  barcodeHint: {
-    ...type.label,
-    color: colors.primary,
-    marginTop: -spacing.md, marginBottom: spacing.lg,
-  },
+  scrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
+  contextLabel: { marginBottom: spacing.sm },
+  note: { marginBottom: spacing.sm },
+  // The "was this saved before" line: a borderless grey panel with the quiet action in it.
   dupeBanner: {
     gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
+    borderRadius: redesignTokens.round.panel,
     padding: spacing.md, marginBottom: spacing.lg,
   },
-  dupeText: { ...type.bodySm, color: colors.textSecondary },
 
   sectionLabelSpacing: { marginTop: spacing.lg, marginBottom: spacing.sm },
   microsWrap: { marginTop: spacing.lg },
   field: { marginBottom: spacing.md },
   numField: { flex: 1 },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  numSuffix: { color: colors.textMuted, fontSize: fontSize.sm, marginLeft: spacing.xs },
-  numWrapUnsure: { borderColor: colors.primary },
-  unsureNote: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: -spacing.xs, marginBottom: spacing.sm },
-  // L05-ACF2 (2026-07-09 design audit): the live portion-calorie preview.
-  portionPreview: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, marginTop: -spacing.xs, marginBottom: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.md },
+  // A figure the label scan could not read: the heavier edge is the second cue, the dot beside the
+  // label is the first (a mark that is not only a colour, D230 R15).
+  numWrapUnsure: { borderWidth: 2 },
 
   // D230 R20: an extra portion's card, its weight Stepper (the typed field is
   // the Stepper's centre) and its 48 dp remove control.
@@ -1041,30 +1036,9 @@ const styles = StyleSheet.create({
   portionStepper: { alignSelf: 'stretch' },
   portionGramsField: { flexGrow: 1 },
   portionGramsInput: { textAlign: 'center' },
-  addPortionBtn: { marginBottom: spacing.md },
-  removePortionBtn: { marginTop: spacing.sm, minHeight: 48 },
+  addPortion: { alignSelf: 'flex-start', marginBottom: spacing.md },
+  removePortion: { marginTop: spacing.sm, minHeight: 48 },
 
-  saveBtn: { marginTop: spacing.xl },
-  saveOnlyBtn: { marginTop: spacing.md },
+  save: { marginTop: spacing.xl },
+  saveOnly: { marginTop: spacing.md },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's three function-component scopes (AddCustomFoodScreen,
-// Field, NumField) so they can never drift out of step with each other or
-// the frozen block. Pure layout keys (flex/gap/padding/width, no token) are
-// correctly omitted -- there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    contextLabel: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    barcodeHint: { ...t.type.label, color: t.colors.primary },
-    dupeBanner: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    dupeText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    numSuffix: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    numWrapUnsure: { borderColor: t.colors.primary },
-    unsureNote: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    portionPreview: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-  };
-}

@@ -77,6 +77,8 @@ import {
 import { resolveFoodRefs } from '../../lib/food/sources/localCache';
 import { scaleMacros } from '../../lib/food/macros';
 import MyMealsScreen from '../MyMealsScreen';
+import { ICON_ROLES } from '../../components/Icon';
+import { hitSlopFor } from '../../components/Press';
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'MyMealsScreen.js'), 'utf8');
 const store = { user: { id: 'u1' }, accessibility: { energyUnit: 'kcal' } };
@@ -111,9 +113,12 @@ function flattenRaw(node) {
 }
 const flattenText = (node) => flattenRaw(node).replace(/\u00a0/g, ' ');
 
+// LOC-865 piece 8: the row's controls are the shared `Press`, whose spoken name is its
+// `label` prop (it sets accessibilityLabel itself when drawn), so an unrendered element
+// is matched on either.
 function findByA11y(element, label) {
   if (!element || typeof element !== 'object') return null;
-  if (element.props?.accessibilityLabel === label) return element;
+  if (element.props?.accessibilityLabel === label || element.props?.label === label) return element;
   const children = Array.isArray(element.props?.children) ? element.props.children : [element.props?.children];
   for (const child of children) {
     const found = findByA11y(child, label);
@@ -435,10 +440,15 @@ describe('MyMealsScreen: the house undo toast, calm failures, 48 dp icons (D230)
     for (const label of ['View Chicken and rice', 'More actions for Chicken and rice']) {
       const button = findByA11y(row, label);
       expect(button).toBeTruthy();
+      // LOC-865 piece 8: the glyph is the shared Icon at its 'control' role (24) and the shared
+      // Press works the hit slop out from the drawn size (`visual`), so the contract is the
+      // same 48 dp, read from the two shared parts instead of a local size and slop.
       const glyph = button.props.children;
-      const slop = button.props.hitSlop;
-      expect(glyph.props.size + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
-      expect(glyph.props.size + slop.left + slop.right).toBeGreaterThanOrEqual(48);
+      const drawn = ICON_ROLES[glyph.props.role];
+      const slop = hitSlopFor(button.props.visual);
+      expect(drawn).toBe(24);
+      expect(drawn + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
+      expect(drawn + slop.left + slop.right).toBeGreaterThanOrEqual(48);
     }
   });
 

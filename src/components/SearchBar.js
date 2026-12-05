@@ -10,10 +10,12 @@
  * onChangeText(''). Input font is >=16 so iOS doesn't zoom on focus.
  */
 
-import { ActivityIndicator, View, TouchableOpacity, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import TextInput from './TextInput';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, iconSize, type } from '../styles/theme';
+import Icon from './Icon';
+import Press from './Press';
+import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 
 export default function SearchBar({
@@ -42,7 +44,7 @@ export default function SearchBar({
   const handleClear = () => (onClear ? onClear() : onChangeText?.(''));
   return (
     <View style={[styles.bar, live.bar, style]}>
-      <Ionicons name="search-outline" size={iconSize.sm} color={t.colors.textMuted} />
+      <Icon name="search" role="inline" color={t.colors.textMuted} />
       <TextInput
         style={[styles.input, live.input]}
         value={value}
@@ -60,30 +62,40 @@ export default function SearchBar({
       {loading ? (
         <ActivityIndicator size="small" color={t.colors.textMuted} />
       ) : value ? (
-        <TouchableOpacity
+        // LOC-865 (F-283): the clear cross is drawn small (the inline icon role) and
+        // sits in a full 48 dp target of its own, so a thumb finds it. Press names it.
+        <Press
+          label="Clear search"
           onPress={handleClear}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
+          style={styles.clear}
         >
-          <Ionicons name="close-circle" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
+          <Icon name="close" role="inline" color={t.colors.textMuted} />
+        </Press>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The search field is an input, so it keeps the control outline (never a container edge).
+  // sweep-allow container-border: a search input's outline, the control edge the design keeps
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.inputBg,
-    borderRadius: radius.md,
+    borderRadius: redesignTokens.round.button,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    minHeight: touchTarget.minimum,
+  },
+  clear: {
+    width: touchTarget.minimum,
+    height: touchTarget.minimum,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     ...type.body,

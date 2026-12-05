@@ -80,14 +80,15 @@ describe('FeatureRow (the diary doors, D230 R1 and R2)', () => {
     expect(row.length).toBeGreaterThan(0);
   });
 
-  test('the icon tile is ink: surface2 behind a textSecondary glyph, never amber', () => {
+  // RE-WRITTEN (LOC-865 piece 8): the approved row has no icon tile; its glyph is the plain muted one the kit's
+  // RowLink draws. The rule this guarded (D230 R2: a list of doors carries no accent of its own) still holds.
+  test('the glyph is plain muted ink with no tile, never amber', () => {
     const tree = create(
-      <FeatureRow icon="restaurant-outline" title="Meal builder" sub="Build a day or week from your targets." onPress={() => {}} bordered={false} />,
+      <FeatureRow icon="nutrition" title="Meal builder" sub="Build a day or week from your targets." onPress={() => {}} />,
     );
-    const glyph = tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'restaurant-outline')[0];
-    expect(glyph.props.color).toBe(colors.textSecondary);
     const txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain(`"backgroundColor":"${colors.surface2}"`);
+    expect(txt).toContain(`"stroke":"${colors.textMuted}"`);
+    expect(txt).not.toContain(`"backgroundColor":"${colors.surface2}"`);
     // Flag on: `primary` is itself ink (the title shares it), so "never amber"
     // is pinned against the amber marker colour and its tint.
     expect(txt).not.toContain(colors.marker);
@@ -146,27 +147,40 @@ describe('EntryRow', () => {
     food_ref: 'off:abc',
   };
 
+  // Review round 1 (LOC-865 piece 8): the row lost its background, so the red Delete panel that Swipeable keeps
+  // behind it showed through the figure while a swipe was under way. The row itself carries the page background
+  // (or the selected tint), so it is always opaque.
+  test('the row is opaque: the page background unselected, the selected tint when selected', () => {
+    const rowBackground = (props) => {
+      const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} {...props} />);
+      const styled = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.style != null);
+      const flat = styled.map((n) => [].concat(n.props.style).flat(Infinity).filter(Boolean).reduce((a, x) => ({ ...a, ...x }), {}));
+      const row = flat.find((st) => st.flexDirection === 'row' && st.minHeight != null);
+      return row && row.backgroundColor;
+    };
+    const unselected = rowBackground({});
+    expect(unselected).toBeTruthy();
+    expect(unselected).not.toBe('transparent');
+    expect(unselected.toLowerCase()).toBe(colors.background.toLowerCase());
+    expect(rowBackground({ selectionMode: true, selected: true }).toLowerCase()).toBe(colors.surface2.toLowerCase());
+  });
+
   test('rounds kcal + macros to integers', () => {
     const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} />).toJSON();
     const txt = nb(JSON.stringify(tree));
-    // The energy reads "143 kcal" (142.7 rounded) and the macro caption carries
-    // the rounded 10 / 4 / 10.
-    expect(txt).toContain('"143 kcal"');
-    // D230 4.3: "170 g" (a space before the unit) in the meta line, plus a
-    // logged time when present.
-    expect(txt).toContain('170 g');
-    expect(txt).toContain('"10 P · 4 C · 10 F"');
+    // RE-POINTED (LOC-865 piece 8, F-265, the approved Diary food row): one line, "170 g · 143 kcal" (142.7
+    // rounded). The rounded 10 / 4 / 10 macros are the row's spoken label and the entry sheet's, not a second line.
+    expect(txt).toContain('170 g · 143 kcal');
+    expect(txt).toContain('10 grams of protein, 4 carbs, 10 fat');
   });
 
-  test('shows the eaten time in the meta line when eaten_at is present', () => {
-    // Item 15 data layer (kept after the 2026-07-10 meal-card restoration):
-    // the quiet time shown is eaten_at, not logged_at; history is backfilled
-    // eaten_at = logged_at by schema v67 so old rows still show their time.
+  // RE-WRITTEN (LOC-865 piece 8, the approved one-line row): the eaten time is no longer drawn on the row; it is
+  // the time the entry sheet (EatenTimePicker) shows and edits, one tap away. The row stays one honest line.
+  test('the eaten time is not drawn on the one-line row (it lives in the entry sheet)', () => {
     const tree = create(<EntryRow entry={{ ...baseEntry, eaten_at: new Date('2026-06-29T13:42:00').getTime() }} onEdit={() => {}} />).toJSON();
     const txt = nb(JSON.stringify(tree));
-    expect(txt).toContain('13:42');
-    // D230 4.3: one spaced middle dot between the amount and the time.
-    expect(txt).toContain('170 g · 13:42');
+    expect(txt).not.toContain('13:42');
+    expect(txt).toContain('170 g · 143 kcal');
   });
 
   // ED-safety non-goal (Ultimate-Audit item 15, D22 15a/15b timeline food
@@ -210,13 +224,13 @@ describe('EntryRow', () => {
     expect(txt).toContain('Greek yoghurt, 143 calories, 10 grams of protein, 4 carbs, 10 fat. Tap to edit.');
   });
 
-  test('the macro caption reads "10 P · 4 C · 10 F" (D230 R15, 4.3)', () => {
+  // RE-WRITTEN (LOC-865 piece 8): the P / C / F caption left the row with the second line; the macros are said in
+  // words in the row's spoken label (D230 R15/R16, never the letters) and shown in the entry sheet.
+  test('the row draws no "P · C · F" letters caption; the macros are in its spoken label', () => {
     const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} />);
-    const caption = tree.root.findAll(
-      (n) => typeof n.type === 'string' && /Text/.test(n.type)
-        && nb([].concat(n.props.children).join('')) === '10 P · 4 C · 10 F',
-    );
-    expect(caption.length).toBeGreaterThan(0);
+    const txt = nb(JSON.stringify(tree.toJSON()));
+    expect(txt).not.toContain('10 P · 4 C · 10 F');
+    expect(txt).toContain('10 grams of protein, 4 carbs, 10 fat');
   });
 
   // Item 9 (campaign 2026-07-10): quiet inline weighing-basis chip. Shown
@@ -252,7 +266,8 @@ describe('EntryRow', () => {
     test('the chip uses only neutral tokens, no colour-coding (ED-safety bound)', () => {
       const tree = create(<EntryRow entry={{ ...baseEntry, weight_state: 'cooked' }} onEdit={() => {}} />).toJSON();
       const txt = JSON.stringify(tree);
-      expect(txt).toContain(`"backgroundColor":"${colors.surface2}"`);
+      // RE-POINTED (LOC-865 piece 8): the basis is plain words on the row's quiet line, no chip box at all.
+      expect(txt).toContain('Cooked');
       expect(txt).not.toContain(colors.error);
       expect(txt).not.toContain(colors.success);
       expect(txt).not.toContain(colors.warning);
@@ -408,7 +423,7 @@ describe('read-only diary components (E10 lapse views)', () => {
   test('EntryRow readOnly carries no tap-to-edit: disabled, no onPress, plain label', () => {
     const tree = create(<EntryRow entry={entries[0]} onEdit={() => {}} readOnly />);
     const row = tree.root.findAll(
-      (n) => typeof n.type === 'string' && /Touchable/.test(n.type) && n.props.accessibilityLabel?.startsWith('Oats')
+      (n) => typeof n.type === 'string' && n.props.accessibilityLabel?.startsWith('Oats') && 'disabled' in n.props,
     )[0];
     expect(row.props.disabled).toBe(true);
     expect(row.props.onPress).toBeUndefined();
@@ -584,7 +599,8 @@ describe('FoodRow three-line grammar (D230 R6)', () => {
     const macroNode = tree.root.findAll((n) => typeof n.type === 'string'
       && Array.isArray(n.children) && n.children.join('') === '3 P · 17 C · 1 F')[0];
     const flat = Object.assign({}, ...[].concat(macroNode.props.style).flat(Infinity).filter(Boolean));
-    expect(flat.fontSize).toBe(require('../../../styles/theme').type.caption.fontSize);
+    // LOC-865: the macro caption is the shared `detail` role (13, muted), not the retired type.caption.
+    expect(flat.fontSize).toBe(require('../../../styles/theme').redesignTokens.text.detail.fontSize);
     const row = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string'
       && n.props.accessibilityLabel.startsWith('Wholemeal bread'))[0];
     expect(row.props.accessibilityLabel).toBe(
@@ -611,9 +627,10 @@ describe('FoodRow three-line grammar (D230 R6)', () => {
     const flat = Object.assign({}, ...[].concat(btn.props.style).flat(Infinity).filter(Boolean));
     expect(flat.width).toBeGreaterThanOrEqual(touchTarget.minimum);
     expect(flat.height).toBeGreaterThanOrEqual(touchTarget.minimum);
-    const glyph = btn.findAll((n) => n.props?.name === 'add')[0];
-    expect(glyph.props.color).toBe(colors.textSecondary);
-    expect(glyph.props.color).not.toBe(colors.primary);
+    // LOC-865: the glyph is the shared Icon `plus` at the control role, in ink (never amber).
+    const glyph = btn.findAll((n) => n.props?.name === 'plus')[0];
+    expect(glyph.props.color).toBe(colors.textPrimary);
+    expect(glyph.props.color).not.toBe(colors.marker);
     expect(btn.props.accessibilityHint).toBe('Adds 1 slice, 36 grams to the foods to log.');
     btn.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);
@@ -636,7 +653,7 @@ describe('FoodRow three-line grammar (D230 R6)', () => {
     expect(texts(tree).some((t) => t.includes('Starred'))).toBe(false);
     const star = tree.root.findAll((n) => n.props?.name === 'star')[0];
     expect(star).toBeTruthy();
-    expect(star.props.color).toBe(colors.textSecondary);
+    expect(star.props.color).toBe(colors.textPrimary);
     const row = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string'
       && n.props.accessibilityLabel.startsWith('Wholemeal bread'))[0];
     expect(row.props.accessibilityLabel).toMatch(/ Starred\.$/);

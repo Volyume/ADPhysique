@@ -137,7 +137,9 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
     // override ahead of the inline paddingBottom object, matching the
     // ActiveWorkoutScreen/WorkoutSummaryScreen precedent above. The pinned
     // contract itself is unchanged -- widened only to allow the insertion.
-    expect(foodSearch).toMatch(/styles\.plateBar,\s*live\.plateBar,\s*\{\s*paddingBottom:\s*Math\.max\(spacing\.md,\s*insets\.bottom\s*\+\s*spacing\.sm\)/);
+    // RE-POINTED (LOC-865 piece 8): the plate bar's colours now come from the theme tokens inline (the local `live.plateBar`
+    // style block went with the move to the approved parts); the rule is unchanged: the footer pads by the system inset.
+    expect(foodSearch).toMatch(/styles\.plateBar,\s*\{[^}]*paddingBottom:\s*Math\.max\(spacing\.md,\s*insets\.bottom\s*\+\s*spacing\.sm\)/);
     expect(read('components/ProGate.js')).toMatch(/<BottomSheet/);
   });
 });

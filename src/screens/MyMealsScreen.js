@@ -38,15 +38,17 @@
  */
 import { todayLocalKey } from '../lib/dayKey';
 import { appAlert } from '../components/AppAlert';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from '../components/Text';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import T from '../components/Type';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, spacing, type, iconSize, hitSlop } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { usePageSide } from '../components/Page';
 import { energyUnitLabel, formatEnergy, joinDot } from '../lib/format';
 import ModalHeader from '../components/ModalHeader';
 import BottomSheet from '../components/BottomSheet';
@@ -75,12 +77,11 @@ export default function MyMealsScreen({ navigation, route }) {
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const userId = user?.id;
   const toast = useToast();
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js).
-  // Memoised because this is a list-heavy screen (renderItem runs once per
-  // FlashList row). See buildLiveStyles header comment after the frozen
-  // `styles` block below.
+  // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
+  // padding (the shared token: 24, or 16 at 360 wide and under) so the rows, the empty
+  // state and the header line up on one edge.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const side = usePageSide();
 
   // The slot and the day this screen was opened for. A round trip through the
   // food search returns here with only the food in the params (navigate replaces
@@ -340,58 +341,57 @@ export default function MyMealsScreen({ navigation, route }) {
   }
 
   function renderItem({ item }) {
+    // The one macro format of the app (the diary's "50 P · 0 C · 6 F"), whole numbers.
+    const { protein = 0, carbs = 0, fat = 0 } = item.totals ?? {};
     return (
-      <TouchableOpacity
-        style={[styles.row, live.row]}
+      <Press
+        style={[styles.row, { paddingHorizontal: side }]}
         onPress={() => setOpened(item)}
         onLongPress={() => openMenu(item)}
-        accessibilityRole="button"
-        accessibilityLabel={`Add ${item.name}`}
+        label={`Add ${item.name}`}
         accessibilityHint="Opens the foods in this meal so you can change them before adding. Use more actions to rename or delete"
       >
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.name, live.name]} numberOfLines={1}>{item.name}</Text>
-          <Text style={[styles.meta, live.meta]}>
-            {joinDot(`${item.itemCount} ${item.itemCount === 1 ? 'food' : 'foods'}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${item.totals.protein}g protein`)}
-          </Text>
+        <View style={styles.rowText}>
+          <T role="label" numberOfLines={1}>{item.name}</T>
+          <T role="detail" tone="muted">
+            {joinDot(`${item.itemCount} ${item.itemCount === 1 ? 'food' : 'foods'}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`)}
+          </T>
         </View>
         <View style={styles.rowActions}>
-          <Ionicons name="add-circle-outline" size={iconSize.lg} color={t.colors.primary} />
-          <TouchableOpacity
+          <Icon name="add-circle-outline" role="control" color={t.colors.textPrimary} />
+          <Press
             onPress={() => { haptics.selection(); setOpened(item); }}
-            hitSlop={hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel={`View ${item.name}`}
+            visual={24}
+            label={`View ${item.name}`}
           >
-            <Ionicons name="information-circle-outline" size={iconSize.lg} color={t.colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity
+            <Icon name="information-circle-outline" role="control" color={t.colors.textMuted} />
+          </Press>
+          <Press
             onPress={() => { haptics.selection(); openMenu(item); }}
-            hitSlop={hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel={`More actions for ${item.name}`}
+            visual={24}
+            label={`More actions for ${item.name}`}
           >
-            <Ionicons name="ellipsis-horizontal-circle-outline" size={iconSize.lg} color={t.colors.textMuted} />
-          </TouchableOpacity>
+            <Icon name="ellipsis-horizontal-circle-outline" role="control" color={t.colors.textMuted} />
+          </Press>
         </View>
-      </TouchableOpacity>
+      </Press>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       {/* Coherence pass: presented as a modal (RootNavigator DiaryStack),
           so it uses the shared ModalHeader like its sibling food modals. */}
       <ModalHeader title="Saved meals" onClose={() => navigation.goBack()} />
 
       {loading ? (
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+        <View style={{ paddingHorizontal: side }}>
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
         </View>
       ) : loadError ? (
-        <View style={styles.empty}>
+        <View style={[styles.empty, { paddingHorizontal: side }]}>
           <EmptyState
             icon="warning-outline"
             title="Your saved meals did not load"
@@ -401,14 +401,15 @@ export default function MyMealsScreen({ navigation, route }) {
           />
         </View>
       ) : meals.length === 0 ? (
-        <View style={styles.empty}>
+        <View style={[styles.empty, { paddingHorizontal: side }]}>
           <EmptyState
             icon="restaurant-outline"
             title="Save your go-to meals"
             // D94 (Campaign 3, Phase 10): the only creation path is the
             // diary long-press, and this line never said so - the one
             // instruction for a gesture-only flow must name the gesture.
-            text={'Tap an entry in your diary and choose Select entries, or press and hold one, then tap "Save as meal".'}
+            // F-291: the button names are quoted so the sentence reads as a sentence.
+            text={'Tap an entry in your diary and choose "Select entries", or press and hold one, then tap "Save as meal".'}
             actionLabel="Back to diary"
             onAction={() => navigation.goBack()}
           />
@@ -418,7 +419,7 @@ export default function MyMealsScreen({ navigation, route }) {
           data={meals}
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          contentContainerStyle={styles.listContent}
         />
       )}
 
@@ -428,7 +429,7 @@ export default function MyMealsScreen({ navigation, route }) {
         keyboardAvoiding
         accessibilityLabel="Rename meal"
       >
-        <Text style={[styles.sheetTitle, live.sheetTitle]} accessibilityRole="header">Rename meal</Text>
+        <T role="sheetTitle" accessibilityRole="header">Rename meal</T>
         <TextField
           value={renameText}
           onChangeText={setRenameText}
@@ -472,40 +473,25 @@ export default function MyMealsScreen({ navigation, route }) {
   );
 }
 
+const S = redesignTokens.space;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
+  // Hairline rows (the approved list grammar): one rule above each row, 56 high at least.
   row: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
+    paddingVertical: S.md,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopColor: redesignTokens.color.line,
     minHeight: 64,
   },
-  name: { ...type.bodyStrong, color: colors.textPrimary },
-  meta: { color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.xxs },
-  // 24 dp glyphs with the house 12 dp hit slop are 48 dp targets; the 24 dp gap
-  // puts their centres 48 dp apart, so neighbouring targets meet without
-  // overlapping (D230 R16).
-  rowActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xl, marginLeft: spacing.md },
-  empty: {
-    flex: 1, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  sheetTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
+  rowText: { flex: 1, minWidth: 0, gap: S.xs },
+  // 24 dp glyphs with a 12 dp hit slop are 48 dp targets; the 24 dp gap puts their
+  // centres 48 dp apart, so neighbouring targets meet without overlapping (D230 R16).
+  rowActions: { flexDirection: 'row', alignItems: 'center', gap: S.xl, marginLeft: S.md },
+  // F-291: the empty state sits at the top like every other empty state (the shared
+  // EmptyState is left-aligned under the header); it is not centred in the screen.
+  empty: { flex: 1 },
+  listContent: { paddingBottom: S.xl },
+  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: S.sm },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing
-// sub-properties of the matching frozen style, at identical rest values, so
-// this screen's tokens stay live under a theme/accessibility toggle. Pure
-// layout keys (flex/gap/padding/width, no token) are correctly omitted --
-// there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    row: { paddingHorizontal: t.screenPadding, borderBottomColor: t.colors.borderSubtle },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    meta: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    sheetTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-  };
-}

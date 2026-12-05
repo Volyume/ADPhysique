@@ -101,10 +101,12 @@ describe('the emphatic set is curated: committing actions only', () => {
 });
 
 describe('the hand-rolled fills on the reviewed screens follow the same rule', () => {
-  test('the Nutrition scanner is a raised disc with an amber glyph', () => {
+  // RE-WRITTEN (LOC-865 piece 8): the floating raised disc is gone; the Nutrition scan is the outlined shared
+  // button beside "Log food" (the approved Diary, S9). No hand-rolled fill remains on this screen.
+  test('the Nutrition scan is the shared outlined button, not a hand-rolled disc', () => {
     const diary = read('screens/DiaryScreen.js');
-    expect(diary).toMatch(/scanFab: \{[\s\S]{0,300}backgroundColor: colors\.surface2, borderWidth: 1, borderColor: colors\.border,/);
-    expect(diary).toMatch(/<Ionicons name="barcode-outline" size=\{26\} color=\{t\.colors\.primary\} \/>/);
+    expect(diary).not.toMatch(/styles\.scanFab|scanFabStyle/);
+    expect(diary).toMatch(/<Button\s+title="Scan"\s+icon="barcode-outline"\s+variant="outline"/);
   });
   test('the workout logger primaries are raised surfaces with white labels', () => {
     // D228 item 9 (monolith first cut): supPrimaryBtn and staleResume moved

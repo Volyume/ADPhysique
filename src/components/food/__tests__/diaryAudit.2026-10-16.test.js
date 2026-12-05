@@ -155,11 +155,11 @@ describe('items 11, 12 and 13: the diary row', () => {
 
   test('a planned row carries a quiet "Planned" label and says it', () => {
     const tree = mount(<EntryRow entry={row({ is_planned: 1 })} onEdit={() => {}} />);
-    expect(tree.root.findAll((n) => n.props?.testID === 'entry-planned-tag' && typeof n.type === 'string')).toHaveLength(1);
+    // RE-POINTED (LOC-865 piece 8): the label is plain words on the row's quiet second line, not a tag box.
     expect(allText(tree)).toContain('Planned');
     expect(label(row({ is_planned: 1 }))).toContain('Planned, not eaten yet.');
     const eaten = mount(<EntryRow entry={row()} onEdit={() => {}} />);
-    expect(eaten.root.findAll((n) => n.props?.testID === 'entry-planned-tag')).toHaveLength(0);
+    expect(allText(eaten)).not.toContain('Planned');
   });
 
   test('a food name gets two lines', () => {
@@ -243,26 +243,31 @@ describe('items 6, 7 and 13: the edit sheet', () => {
   );
   const mealChips = (tree) => [...new Set(pressables(tree, (l) => l.startsWith('Meal: ')).map((n) => n.props.accessibilityLabel))];
 
+  // LOC-865 (F-273): ONE delete model. The sheet's Remove no longer asks first (a swipe does not
+  // either, and both show the same Undo toast, which the caller's onDelete raises). These two
+  // tests keep what item 6 pinned (a failure is said and keeps the sheet open; a success closes
+  // it) and add the new truth: no confirmation dialog stands in front of the delete.
   test('6: a failed Remove says so and the sheet stays open', async () => {
     const onClose = jest.fn();
     const onDelete = jest.fn(() => Promise.reject(new Error('disk')));
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
     const tree = sheet({ onClose, onDelete });
     await act(async () => { pressables(tree, (l) => l === 'Remove entry')[0].props.onPress(); });
-    const buttons = spy.mock.calls[0][2];
-    await act(async () => { await buttons.find((b) => b.text === 'Remove').onPress(); });
+    expect(spy).not.toHaveBeenCalled();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(mockToastShow).toHaveBeenCalledWith('That entry was not removed. Try again in a moment.', { variant: 'error' });
     spy.mockRestore();
   });
 
-  test('6: a Remove that lands closes the sheet', async () => {
+  test('6: a Remove that lands closes the sheet, with no confirmation first (F-273)', async () => {
     const onClose = jest.fn();
+    const onDelete = jest.fn(async () => {});
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
-    const tree = sheet({ onClose, onDelete: jest.fn(async () => {}) });
+    const tree = sheet({ onClose, onDelete });
     await act(async () => { pressables(tree, (l) => l === 'Remove entry')[0].props.onPress(); });
-    await act(async () => { await spy.mock.calls[0][2].find((b) => b.text === 'Remove').onPress(); });
+    expect(spy).not.toHaveBeenCalled();
+    expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });

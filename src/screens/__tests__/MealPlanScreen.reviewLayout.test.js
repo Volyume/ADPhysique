@@ -1,0 +1,180 @@
+/**
+ * MealPlanScreen review layout (LOC-865 piece 8, F-276 and F-286).
+ *
+ * Pins what the register found overloaded on the plan review, against the real screen:
+ *  - the "not enough history" sentence is said ONCE for the day, never again under each
+ *    meal, and a meal repeats only what is true of it alone (F-276, F-286);
+ *  - the day-wide Raw/Cooked switch always shows a selected state, including a "Mixed"
+ *    readout when the person has set foods both ways (F-276). BEFORE this change a mixed
+ *    day showed neither option selected: the first test below would have found no
+ *    selected chip;
+ *  - every meal's macros are written in the one app-wide format "60 P · 90 C · 19 F"
+ *    (the diary's), not "P 60 g · C 90 g · F 19 g";
+ *  - the foot of the review holds ONE main action ("Add this day"), the rest quiet text
+ *    actions, and every capability stays reachable (refresh, shopping list, create week,
+ *    swap, keep, dietary needs, the preferences panel).
+ * The engine is mocked at the service boundary, as MealPlanScreen.test.js does.
+ */
+import { create, act } from 'react-test-renderer';
+
+jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('../../components/BackHeader', () => () => null);
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
+jest.mock('../../lib/food/mealPlanService', () => ({
+  loadActiveMealPlan: jest.fn(),
+  planConflictsWithExclusions: jest.fn(() => []),
+  generateAndSaveDayPlan: jest.fn(),
+  generateAndSaveMealPlan: jest.fn(),
+  regenerateActiveMealPlan: jest.fn(),
+  applyPlanDayToDiary: jest.fn(),
+  applyPlanWeekToDiary: jest.fn(),
+  repeatPlanDayOnActivePlan: jest.fn(),
+  swapMealInPlan: jest.fn(),
+  swapFoodInMeal: jest.fn(),
+  findRoleAlternatives: jest.fn(() => []),
+  setMealPinOnActivePlan: jest.fn(),
+  excludedRoleAlternatives: jest.fn(() => []),
+}));
+jest.mock('../../lib/food/db', () => ({
+  updateMealPlan: jest.fn(),
+  getFoodEntriesForDay: jest.fn(async () => []),
+  getFoodEntriesForRange: jest.fn(async () => []),
+  getRollupsForRange: jest.fn(async () => []),
+  clearPlannedDay: jest.fn(),
+}));
+jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(() => Promise.resolve('true')),
+  setItem: jest.fn(() => Promise.resolve()),
+}));
+
+import { loadActiveMealPlan } from '../../lib/food/mealPlanService';
+import useAppStore from '../../store/useAppStore';
+import MealPlanScreen from '../MealPlanScreen';
+
+const nav = { goBack: jest.fn(), navigate: jest.fn(), getParent: jest.fn(() => ({ navigate: jest.fn() })) };
+const store = {
+  user: { id: 'u1' },
+  userProfile: {},
+  accessibility: { reduceMotion: true },
+  addMealPlanExcludedFood: jest.fn(),
+  setMealPlanPrefs: jest.fn(),
+};
+
+const slot = (n, reason, items = []) => ({
+  slot: `meal_${n}`,
+  mealId: `m${n}`,
+  name: `Plate ${n}`,
+  reason,
+  totals: { kcal: 600, protein: 60.4, carbs: 90.2, fat: 19.4 },
+  items,
+  components: items.map(() => ({ food: 'x', g: 100 })),
+});
+const planOf = (slots) => ({
+  prefs: {},
+  schedule: ['rest'],
+  targetSnapshot: { targetKcal: 2400 },
+  days: [{ variant: 'rest', withinTolerance: true, totals: { kcal: 2400, protein: 240, carbs: 360, fat: 78 }, slots }],
+});
+const rice = (weightState) => ({ foodRef: 'curated:white_rice', name: 'White rice (cooked)', quantityG: 100, weightState });
+
+async function mount(plan) {
+  loadActiveMealPlan.mockResolvedValue({ id: 'rec1', plan });
+  let tree;
+  await act(async () => { tree = create(<MealPlanScreen navigation={nav} />); });
+  return tree;
+}
+const text = (tree) => JSON.stringify(tree.toJSON());
+const count = (hay, needle) => hay.split(needle).length - 1;
+const byLabel = (tree, label) => tree.root.findAll((n) => n.props.accessibilityLabel === label && n.props.accessibilityRole === 'radio');
+const checked = (tree, label) => byLabel(tree, label).some((n) => n.props.accessibilityState?.checked === true);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAppStore.mockImplementation((selector) => selector(store));
+});
+
+describe('F-276 and F-286: say it once', () => {
+  test('four simple-start meals: "not enough history" appears once, not once per meal', async () => {
+    const plan = planOf([1, 2, 3, 4].map((n) => slot(n, 'generic_start')));
+    const t = text(await mount(plan));
+    expect(count(t, 'not enough history')).toBe(1);
+  });
+
+  test('four ordinary macro-fit meals repeat no sentence under each plate', async () => {
+    const plan = planOf([1, 2, 3, 4].map((n) => slot(n, 'macro_fit')));
+    const t = text(await mount(plan));
+    expect(count(t, 'This fits the calories and protein left for this meal.')).toBe(0);
+    expect(count(t, 'Chosen to fit your calories and protein for the day')).toBe(1);
+  });
+
+  test('a meal still says what is true of it alone (kept, or one of your own)', async () => {
+    const plan = planOf([slot(1, 'pinned'), slot(2, 'macro_fit'), slot(3, 'saved_meal')]);
+    const t = text(await mount(plan));
+    expect(count(t, 'You chose to keep this one.')).toBe(1);
+    expect(count(t, 'This is one of your saved meals.')).toBe(1);
+  });
+});
+
+describe('F-276: the Raw/Cooked switch always shows a selected state', () => {
+  test('all foods raw selects "Raw or dry"', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
+    expect(checked(tree, 'Show every weight raw or dry')).toBe(true);
+    expect(checked(tree, 'Show every weight cooked')).toBe(false);
+  });
+
+  test('all foods cooked selects "Cooked"', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('cooked')])]));
+    expect(checked(tree, 'Show every weight cooked')).toBe(true);
+  });
+
+  test('foods set both ways select "Mixed" instead of showing neither option selected', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')]), slot(2, 'macro_fit', [rice('cooked')])]));
+    expect(checked(tree, 'Show every weight raw or dry')).toBe(false);
+    expect(checked(tree, 'Show every weight cooked')).toBe(false);
+    const mixed = tree.root.findAll((n) => String(n.props.accessibilityLabel || '').startsWith('Weights are set a mix'));
+    expect(mixed.some((n) => n.props.accessibilityState?.checked === true)).toBe(true);
+  });
+
+  test('each food shows Raw and Cooked with one of them selected, on chips of one width', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
+    expect(checked(tree, 'Weigh White rice (cooked) raw')).toBe(true);
+    expect(checked(tree, 'Weigh White rice (cooked) cooked')).toBe(false);
+    const style = (label) => {
+      const n = byLabel(tree, label)[0];
+      return [].concat(n.props.style).flat(Infinity).filter(Boolean).reduce((a, s) => ({ ...a, ...s }), {});
+    };
+    expect(style('Weigh White rice (cooked) raw').minWidth).toBeGreaterThan(0);
+    expect(style('Weigh White rice (cooked) raw').minWidth).toBe(style('Weigh White rice (cooked) cooked').minWidth);
+  });
+});
+
+describe('F-276: one macro format and one main action', () => {
+  test('macros read "60 P · 90 C · 19 F", the diary format', async () => {
+    const t = text(await mount(planOf([slot(1, 'macro_fit')])));
+    expect(t).toContain('60 P · 90 C · 19 F');
+    expect(t).not.toMatch(/P 60 g/);
+    expect(t).toContain('240 P · 360 C · 78 F');
+  });
+
+  test('the foot has one main button and keeps every other action reachable as text', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
+    const labels = tree.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function')
+      .map((n) => n.props.accessibilityLabel);
+    for (const want of ['Add this day', 'Refresh meals', 'Shopping list', 'Create a week instead', 'Swap Plate 1 for something else', 'Keep Plate 1 in your plan']) {
+      expect(labels).toContain(want);
+    }
+    // The one filled button: only "Add this day" is the primary variant.
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'MealPlanScreen.js'), 'utf8');
+    const foot = src.slice(src.indexOf('F-276: ONE main action'), src.indexOf('Meal-swap sheet'));
+    expect((foot.match(/<PrimaryButton\b/g) || []).length).toBe(2); // the day and the week form of the same slot
+    expect(foot).not.toMatch(/<SecondaryButton\b/);
+    expect((foot.match(/<TextAction\b/g) || []).length).toBe(4);
+  });
+});

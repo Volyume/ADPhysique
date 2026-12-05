@@ -42,9 +42,10 @@ describe('item 22: "Higher-calorie day" has its own icon', () => {
     const tabIcons = ROOT_NAV.match(/ProfileTab: focused \? '([^']+)' : '([^']+)'/).slice(1);
     expect(tabIcons).toContain('pulse');
     expect(tabIcons).not.toContain(icon);
-    const trends = DIARY.match(/icon="(analytics-outline)"\s+label="Trends"/);
-    expect(trends).not.toBeNull();
-    expect(icon).not.toBe(trends[1]);
+    // RE-POINTED (LOC-865 piece 8): Trends is a plain hairline row with no glyph (the approved Diary frame), so
+    // there is no Trends glyph to borrow; the kit's own `trendUp` is this door's.
+    expect(DIARY).toMatch(/<NavRow\s+label="Trends"/);
+    expect(icon).toBe('trendUp');
     const mealBuilder = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Meal builder"/);
     expect(icon).not.toBe(mealBuilder[1]);
   });
@@ -112,9 +113,12 @@ describe('item 63: gram figures on Nutrition targets are spaced on the redesigne
 
 describe('item 65: the education tips stay one paragraph with a bold lead-in', () => {
   test('each tip is a single Body that opens with a Strong lead-in', () => {
-    expect(EDU).toMatch(/<BulletRow num="A">\s*<Body>\s*<Strong>Log it in the app\.<\/Strong>/);
-    expect(EDU).toMatch(/<BulletRow num="B">\s*<Body>\s*<Strong>Weigh the protein source dry\/raw,<\/Strong>/);
-    expect(EDU).toMatch(/<BulletRow num="C">\s*<Body>\s*<Strong>Or repeat meals\.<\/Strong>/);
+    // RE-POINTED (LOC-865 piece 8): the screen is data-driven now; a tip is ONE `Type` paragraph that opens with a
+    // bold (labelStrong) lead-in and runs straight on, the rule item 65 pinned (never a caption over a body).
+    expect(EDU).toMatch(/\['A', 'Log it in the app\.',/);
+    expect(EDU).toMatch(/\['B', 'Weigh the protein source dry\/raw,',/);
+    expect(EDU).toMatch(/\['C', 'Or repeat meals\.',/);
+    expect(EDU).toMatch(/<Type role="body" paragraph style=\{styles\.tipBody\}><Type role="labelStrong">\{lead\}<\/Type>\{` \$\{rest\}`\}<\/Type>/);
   });
 });
 
@@ -170,14 +174,19 @@ describe('no fixed pixel width on a text cell of the redesigned rows (QA clip ch
     }
   });
 
-  test('AdherenceRow hands the redesigned path to that row, and the live row is left as it was', () => {
-    expect(INSIGHTS).toMatch(/if \(t\.redesign\) return <RedesignAdherenceRow /);
-    expect(INSIGHTS).toMatch(/adherenceLabel: \{ color: colors\.textSecondary, fontSize: fontSize\.sm, width: 72 \}/);
+  // LOC-865 (piece 8): the flag-off adherence row (the fixed 72 px label cell) is gone with the old
+  // look, so AdherenceRow hands every render to the sized row.
+  test('AdherenceRow hands every render to that row, and the old fixed-width row is not coming back', () => {
+    expect(INSIGHTS).toMatch(/return <RedesignAdherenceRow /);
+    expect(INSIGHTS).not.toMatch(/adherenceLabel: \{[^}]*width: 72/);
   });
 
   test('the Nutrition targets hero figure is a wrapping row of whole pieces on the redesigned path', () => {
     expect(TARGETS).toMatch(/import DisplayFigure from '\.\.\/components\/DisplayFigure';/);
-    expect(TARGETS).toMatch(/\{t\.redesign \? \(\s*[\s\S]*?<DisplayFigure role="stat" testID="hero-kcal">/);
+    // LOC-865 (piece 8): the legacy one-line figure is gone with the old look, so the hero is the
+    // DisplayFigure outright rather than one branch of `t.redesign ? (...) : (...)`.
+    expect(TARGETS).toMatch(/<DisplayFigure role="stat" testID="hero-kcal">/);
+    expect(TARGETS).not.toMatch(/styles\.heroKcal/);
   });
 
   test('NutritionSummary has no numeric width on a text cell either', () => {
@@ -197,23 +206,43 @@ describe('icon-and-label rows can give way: the label shrinks, the chevron or fi
     const m = body.match(new RegExp(`\\n  ${name}: \\{([^{}]*)\\}`));
     return m ? m[1] : null;
   };
-  const TARGETS_SHRINK = ['whyHeaderLeft', 'whyHeaderLabel', 'heroFloorText', 'awarenessTitle', 'expandTitle', 'calcKey', 'calcValue', 'perMealHeading', 'easeNudgeText'];
-
-  test.each(TARGETS_SHRINK)('NutritionTargetsScreen %s can shrink', (name) => {
-    const blk = styleBlock(TARGETS, name);
-    expect(blk).not.toBeNull();
-    expect(blk).toMatch(/flexShrink: 1|flex: 1/);
+  // LOC-865 (piece 8): the targets screen no longer carries label styles of its own (the old
+  // whyHeaderLabel, heroFloorText, calcKey and the rest are gone with the old look); every label that
+  // shares a row with an icon or a chevron is a shared Type that takes the room left (`flexFill`:
+  // flex 1, minWidth 0), so the same clip the old guard pinned (60 px past the page at 2.0x) cannot return.
+  test('flexFill gives way: it takes the room left and has a zero minimum width', () => {
+    const blk = styleBlock(TARGETS, 'flexFill');
+    expect(blk).toMatch(/flex: 1/);
+    expect(blk).toMatch(/minWidth: 0/);
   });
 
-  test('the "Open the full calculation" group also has a zero minimum width, so the chevron stays on the line', () => {
-    expect(styleBlock(TARGETS, 'whyHeaderLeft')).toMatch(/minWidth: 0/);
+  test('the "Open the full calculation" label, the why rows, the floor line and the protein guidance label all use it', () => {
+    expect(TARGETS).toMatch(/<Type role="label" style=\{styles\.flexFill\}>Open the full calculation<\/Type>/);
+    expect(TARGETS).toMatch(/<Type role="label" style=\{styles\.flexFill\}>\{gramText\(title, !!t\.redesign\)\}<\/Type>/);
+    expect(TARGETS).toMatch(/<Type role="sub" style=\{styles\.flexFill\}>Held at your safe minimum<\/Type>/);
+    expect(TARGETS).toMatch(/<Type role="detail" tone="muted" style=\{styles\.flexFill\}>Different guidelines/);
   });
 
-  test.each([['targetsChangedText'], ['targetModeText']])('DiaryScreen %s can shrink', (name) => {
+  test.each([['targetsChangedText']])('DiaryScreen %s can shrink', (name) => {
     expect(styleBlock(DIARY, name)).toMatch(/flexShrink: 1/);
   });
 
   test.each([['nutrientLabel'], ['nutrientValue']])('FoodInsightsScreen %s can shrink', (name) => {
     expect(styleBlock(INSIGHTS, name)).toMatch(/flexShrink: 1/);
+  });
+});
+
+// F-292 (LOC-865 piece 8): the education screen used a full stop as a number separator ("1. Calories. Your energy
+// budget") and a ">" inside a sentence ("Trend over weeks > perfection on any day"). The sections are numbered by
+// their order and the sentence says what it means. Written to fail on the old copy.
+describe('F-292: the education copy has no full-stop numbering and no ">" inside a sentence', () => {
+  test('no heading starts with a number and a full stop, and no sentence uses > or an equals sign', () => {
+    const heads = [...EDU.matchAll(/\{ h: '([^']+)'/g)].map((m) => m[1]);
+    expect(heads.length).toBe(6);
+    heads.forEach((h) => expect(h).not.toMatch(/^\d+\./));
+    expect(heads[0]).toBe('Calories: your energy budget');
+    expect(EDU).not.toMatch(/&gt;|perfection on any day\./);
+    expect(EDU).toContain('The trend over weeks matters more than perfection on any single day.');
+    expect(EDU).not.toMatch(/'[^']* > [^']*'/);
   });
 });

@@ -56,16 +56,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as haptics from '../lib/haptics';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, shadow, circle, type, iconSize, fontFamily } from '../styles/theme';
+import { colors, spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import Card from '../components/Card';
@@ -82,7 +80,7 @@ import {
 // D138 one-tap usual: the SAME payload builders FoodSearchScreen's confirmLog
 // uses, so a chip-logged entry and a sheet-logged entry are byte-identical.
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
-import { isoDate, shiftDate, weekDatesMon, weekdayShort, friendlyDate } from '../lib/food/diaryDates';
+import { isoDate, shiftDate, weekDatesMon, weekdayShort, friendlyDate, shortDateLabel } from '../lib/food/diaryDates';
 import {
   entryRowFromPayload, insertEntry, removeEntry, patchEntry, rollupFromEntries,
   emptySlotKey, emptySlotKeysFromKey,
@@ -121,7 +119,11 @@ import { SkeletonRow } from '../components/Skeleton';
 import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
-import Button from '../components/Button';
+import Button, { TextAction, SecondaryButton } from '../components/Button';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
+import { NavRow } from '../components/NavRow';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import FeatureRow from '../components/food/FeatureRow';
@@ -132,7 +134,6 @@ import DayToolsSheet from '../components/food/DayToolsSheet';
 import PlannedMealsLine from '../components/food/PlannedMealsLine';
 import CopyFromDaySheet from '../components/food/CopyFromDaySheet';
 import MealsSheet from '../components/food/MealsSheet';
-import HeaderAction from '../components/HeaderAction';
 import { useToast } from '../components/Toast';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -608,9 +609,8 @@ export default function DiaryScreen({ navigation, route }) {
   // control AND any persisted bank's display).
   const weekDates = useMemo(() => weekDatesMon(selectedDate), [selectedDate]);
   const selectedDateDetail = useMemo(() => {
-    const d = parseLocalDay(selectedDate);
-    if (Number.isNaN(d.getTime())) return selectedDate;
-    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    // F-268: one short date format, "Thu 17 Sep" (diaryDates.shortDateLabel).
+    return shortDateLabel(selectedDate);
   }, [selectedDate]);
   const bankActiveThisWeek = !!calorieBank && weekDates.includes(calorieBank.bigDayKey);
   // Founder ruling 2026-10-16 (food audit): a new bank uses today and the rest
@@ -1803,46 +1803,23 @@ export default function DiaryScreen({ navigation, route }) {
   // repeated; Today, Yesterday and Tomorrow keep the date beneath them.
   const dateSubCopy = selectedDateDetail === dateHeading ? null : selectedDateDetail;
   const bottomInset = Math.max(0, Number(insets?.bottom) || 0);
-  // CP-10 batch E (2026-07-10): `t` joins the dep list on both memos below so
-  // a theme change (which changes live.scanFab/live.selectionBar's colours)
-  // invalidates the cached array too -- bottomInset alone would otherwise
-  // strand a stale live.* reference after the first theme toggle. `live` is
-  // deliberately NOT listed: it is a fresh object every render derived
-  // purely from `t` (buildLiveStyles(t) above), so depending on `t` already
-  // captures every render where live.scanFab/live.selectionBar could change.
-  const scanFabStyle = useMemo(
-    // Founder report 2026-07-13: the FAB floated a full spacing.xl above the
-    // tab bar and sat over the water card / last food rows. Tuck it into the
-    // corner just above the bar instead, and give the scroll content enough
-    // bottom padding (scrollContent) that everything can scroll clear of it.
-    () => [styles.scanFab, live.scanFab, { bottom: spacing.sm + bottomInset }],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bottomInset, t],
-  );
   const selectionBarStyle = useMemo(
-    () => [styles.selectionBar, live.selectionBar, { paddingHorizontal: t.screenPadding, paddingBottom: spacing.xl + bottomInset }],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => [styles.selectionBar, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding, paddingBottom: spacing.xl + bottomInset }],
     [bottomInset, t],
   );
 
-  // Item 23 (redesign): the offer's buttons are a text action and an outline,
-  // spread after the legacy props so the legacy JSX stays as it is.
-  const offerDismissRedesign = { variant: 'tertiary', style: styles.offCardButtonPlain, textStyle: undefined };
-  const offerCtaRedesign = { variant: 'outline', style: styles.offCardButtonPlain, textStyle: undefined };
-  // The same coach receipt chip as MacroRings' footer below, for the
-  // redesigned NutritionSummary (the legacy path keeps its footer inline).
+  // The coach receipt chip (audit item 6), shared by the summary's footer and the target-less rings' footer:
+  // shown only when the coach itself recently changed the calorie target, linking to that week's decision.
   const summaryFooter = coachingSetUp && targetsChangedRecently ? (
-    <TouchableOpacity
+    <Press
       style={styles.targetsChangedRow}
       onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); }}
-      hitSlop={{ left: spacing.md, right: spacing.md }}
-      accessibilityRole="button"
-      accessibilityLabel="Targets updated. See why."
+      label="Targets updated. See why."
     >
-      <Ionicons name="information-circle-outline" size={13} color={t.colors.textSecondary} />
-      <Text style={[styles.targetsChangedText, live.targetsChangedText]}>Targets updated. See why</Text>
-      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-    </TouchableOpacity>
+      <Icon name="information-circle-outline" role="inline" color={t.colors.textSecondary} />
+      <Type role="detail" tone="muted" style={styles.targetsChangedText}>Targets updated. See why</Type>
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+    </Press>
   ) : null;
 
   return (
@@ -1861,23 +1838,11 @@ export default function DiaryScreen({ navigation, route }) {
         // the Diary's one amber.
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.textSecondary} />}
       >
-        {/* Founder order 2026-09-22/23: "Trends" moved out of the day-tools
-            chip row and into the header's right slot as a labelled
-            HeaderAction, same accessibility label and destination
-            (FoodInsights) the old Chip carried. D230 R2: its glyph is ink,
-            so the scan button stays the Diary's one amber. */}
-        <ScreenHeader
-          title="Nutrition"
-          right={(
-            <HeaderAction
-              icon="analytics-outline"
-              label="Trends"
-              ink
-              onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
-              accessibilityLabel="Open nutrition trends and export"
-            />
-          )}
-        />
+        {/* LOC-865 piece 8: the approved Diary header is the title alone. "Trends"
+            (a labelled header action since the founder's 2026-09-22/23 order) is
+            a row near the foot of the page with "Nutrition targets", as in the
+            approved Diary frame; same destination (FoodInsights) and spoken label. */}
+        <ScreenHeader title="Nutrition" />
 
         {/* Founder decision 2026-10-20 ("Open the diary"): a person who has not
             set coaching up logs food and sees the day's totals; one quiet row
@@ -1893,62 +1858,34 @@ export default function DiaryScreen({ navigation, route }) {
             Progress and You at the top, with day navigation as a
             secondary row rather than the whole header bar. */}
         <View style={styles.dayPagerCard}>
-          <View style={[styles.dateCluster, live.dateCluster]}>
-            <TouchableOpacity
-              onPress={gotoYesterday}
-              hitSlop={12}
-              style={styles.dayPagerNav}
-              accessibilityRole="button"
-              accessibilityLabel="Previous day"
-            >
-              <Ionicons name="chevron-back" size={21} color={t.colors.textSecondary} />
-            </TouchableOpacity>
-            {/* NAV-3: the date itself is the jump-to-date affordance, opening
-                the native date picker so any day is reachable directly. */}
-            <TouchableOpacity
-              onPress={openDatePicker}
-              hitSlop={12}
-              style={styles.dateButton}
-              accessibilityRole="button"
-              accessibilityLabel={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
-            >
-              <Ionicons name="calendar-outline" size={15} color={t.colors.textSecondary} />
-              <View style={styles.dateCopy}>
-                {t.redesign ? (
-                  // Item 21: a plain row, one line, "Today, Tue 24 Nov".
-                  <Text style={[styles.dateLabel, live.dateLabel]}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Text>
-                ) : (
-                  <>
-                    <Text style={[styles.dateLabel, live.dateLabel]}>{dateHeading}</Text>
-                    {dateSubCopy ? <Text style={[styles.dateSubLabel, live.dateSubLabel]}>{dateSubCopy}</Text> : null}
-                  </>
-                )}
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={gotoTomorrow}
-              hitSlop={12}
-              style={styles.dayPagerNav}
-              accessibilityRole="button"
-              accessibilityLabel="Next day"
-            >
-              <Ionicons name="chevron-forward" size={21} color={t.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-          {!isViewingToday ? (
-            <TouchableOpacity onPress={() => { haptics.selection(); gotoToday(); }} hitSlop={10} style={[styles.todayPill, live.todayPill]} accessibilityRole="button" accessibilityLabel="Jump to today">
-              <Text style={[styles.todayPillText, live.todayPillText]}>Today</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            onPress={() => { haptics.selection(); openDiaryActions(); }}
-            hitSlop={12}
-            style={[styles.dayPagerMore, live.dayPagerMore]}
-            accessibilityRole="button"
-            accessibilityLabel="Open diary tools"
+          <Press label="Previous day" onPress={gotoYesterday} style={styles.dayPagerNav}>
+            <Icon name="chevron-back" role="control" color={t.colors.textMuted} />
+          </Press>
+          {/* NAV-3: the date itself is the jump-to-date affordance, opening
+              the native date picker so any day is reachable directly. Item 21
+              (the approved frame): a plain row, one line, "Today, Tue 24 Nov". */}
+          <Press
+            label={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
+            onPress={openDatePicker}
+            style={styles.dateRow}
           >
-            <Ionicons name="options-outline" size={19} color={t.colors.textSecondary} />
-          </TouchableOpacity>
+            <Icon name="calendar" role="inline" color={t.colors.textMuted} />
+            <Type role="label" style={styles.dateLabel}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Type>
+          </Press>
+          <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
+            <Icon name="chevron" role="control" color={t.colors.textMuted} />
+          </Press>
+          {!isViewingToday ? (
+            <Press label="Jump to today" onPress={() => { haptics.selection(); gotoToday(); }} style={styles.dayPagerNav}>
+              <Type role="detail">Today</Type>
+            </Press>
+          ) : null}
+          {/* Day tools (Copy from another day, Meals): the approved frame has
+              no entry for them, so the control stays as the one glyph at the
+              end of the date row. */}
+          <Press label="Open diary tools" onPress={() => { haptics.selection(); openDiaryActions(); }} style={styles.dayPagerNav}>
+            <Icon name="settings" role="row" color={t.colors.textMuted} />
+          </Press>
         </View>
 
         <View style={styles.macroRingsWrap}>
@@ -1982,7 +1919,6 @@ export default function DiaryScreen({ navigation, route }) {
               planned={plannedTotals}
               dayTypeLabel={dayTypeChip}
               onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
-              onTargetPress={openNutritionTargets}
               footer={summaryFooter}
             />
             );
@@ -1995,19 +1931,7 @@ export default function DiaryScreen({ navigation, route }) {
             dayTypeLabel={coachingSetUp ? dayTypeChip : null}
             onPress={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
             onTargetPress={coachingSetUp && effectiveTargets ? openNutritionTargets : undefined}
-            footer={coachingSetUp && targetsChangedRecently ? (
-              <TouchableOpacity
-                style={styles.targetsChangedRow}
-                onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); }}
-                hitSlop={{ left: spacing.md, right: spacing.md }}
-                accessibilityRole="button"
-                accessibilityLabel="Targets updated. See why."
-              >
-                <Ionicons name="information-circle-outline" size={13} color={t.colors.textSecondary} />
-                <Text style={[styles.targetsChangedText, live.targetsChangedText]}>Targets updated. See why</Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
-            ) : null}
+            footer={summaryFooter}
           />
           )}
           {/* D138 item 4: a user with no nutrition targets sees rings with
@@ -2037,7 +1961,7 @@ export default function DiaryScreen({ navigation, route }) {
               education row to the Diary without a founder order. */}
         </View>
 
-        {t.redesign && !selectionMode ? (
+        {!selectionMode ? (
           // LOC-742 Step 7 (S9): the day's two doors sit under the summary,
           // one charcoal "Log food" and an outlined "Scan". They replace the
           // floating scan button (hidden below) so a food and a scan are
@@ -2127,6 +2051,7 @@ export default function DiaryScreen({ navigation, route }) {
                 <AnimatedEntrance index={i}>
                   <MealSection
                     slot={slot}
+                    first={i === 0}
                     entries={entriesBySlot[slot.key] ?? []}
                     usuals={(entriesBySlot[slot.key]?.length) ? null : (slotUsuals[slot.key] ?? null)}
                     onLogUsual={(food) => onLogUsual(food, slot.key)}
@@ -2165,11 +2090,10 @@ export default function DiaryScreen({ navigation, route }) {
                 meal). It extends today's ladder by one; Day tools -> Meals
                 sets the standing number. */}
             {!selectionMode ? (
-              <Button
-                title="Add another meal"
+              <TextAction
+                label="Add another meal"
                 icon="add"
                 onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
-                variant="outline"
                 style={styles.addMealRow}
                 accessibilityLabel="Add another meal"
               />
@@ -2207,26 +2131,42 @@ export default function DiaryScreen({ navigation, route }) {
             not a row any more (Day tools -> Copy from another day lists
             yesterday first). */}
         {loaded && !selectionMode ? (
-          <View style={[styles.featureRows, live.featureRows]}>
+          <View style={[styles.featureRows, { backgroundColor: t.colors.surface }]}>
             <FeatureRow
-              icon="restaurant-outline"
+              icon="nutrition"
               title="Meal builder"
               sub="Build a day or week from your targets."
               onPress={() => { lightTap(); navigation.navigate('MealPlan', { entryDate: selectedDate }); }}
               accessibilityLabel="Open meal builder for this day or week"
-              bordered={false}
               divider={bankingAvailable}
             />
             {bankingAvailable ? (
               <FeatureRow
-                icon="trending-up-outline"
+                icon="trendUp"
                 title="Higher-calorie day"
                 sub={bankingRowSub}
                 onPress={() => setBankSheetVisible(true)}
                 accessibilityLabel="Plan a higher-calorie day"
-                bordered={false}
               />
             ) : null}
+          </View>
+        ) : null}
+
+        {/* LOC-865 piece 8 (the approved Diary frame): "Trends" and "Nutrition
+            targets" are two hairline rows after the tools. Trends is the
+            header action it used to be, moved; Nutrition targets is the target
+            link the summary card used to carry, moved out of it so the empty
+            summary is only the ring, the figure and the three bars. Targets
+            exist only once coaching is set up (the same condition the card's
+            link had); the destination and the cross-tab route are unchanged. */}
+        {loaded && !selectionMode ? (
+          <View style={styles.linkRows}>
+            <NavRow
+              label="Trends"
+              accessibilityLabel="Open nutrition trends and export"
+              onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
+            />
+            {coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
           </View>
         ) : null}
 
@@ -2245,63 +2185,38 @@ export default function DiaryScreen({ navigation, route }) {
             both offers sit on the house Card. */}
         {mealReminderOfferVisible ? (
           <Card padding="md" style={styles.offCard}>
-            <Text style={[styles.mealReminderOfferTitle, live.mealReminderOfferTitle]}>
-              Want a nudge to log?
-            </Text>
-            <Text style={[styles.offCardText, live.offCardText]}>
+            <Type role="label">Want a nudge to log?</Type>
+            <Type role="detail" tone="muted" style={styles.offCardText}>
               A gentle reminder at your usual meal times can make logging easier. You choose the times, and you can turn it off any time.
-            </Text>
+            </Type>
             <View style={styles.offCardRow}>
-              <Button
-                title="Not now"
-                onPress={dismissMealReminderOffer}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={[styles.offCardButton, live.offCardButton, styles.offCardButtonMuted, live.offCardButtonMuted]}
-                textStyle={[styles.offCardDismiss, live.offCardDismiss]}
-                {...(t.redesign ? offerDismissRedesign : null)}
-                accessibilityLabel="Not now"
-              />
-              <Button
-                title="Set up reminders"
+              <TextAction label="Not now" onPress={dismissMealReminderOffer} accessibilityLabel="Not now" />
+              <SecondaryButton
+                label="Set up reminders"
                 // NotificationSettings lives in ProfileStack, so this diary
                 // (DiaryStack) must cross-tab, same idiom as the OFF-consent
                 // card's "Sharing settings" button just below. Navigate
-                // first, then dismiss, so the tap is never lost.
+                // first, then dismiss, so the tap is never lost. F-282: it
+                // opens at the Meal reminders section, not the top of the screen.
                 onPress={() => {
-                  navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings');
+                  navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals' });
                   dismissMealReminderOffer();
                 }}
-                variant="secondary"
                 size="sm"
                 fullWidth={false}
-                style={[styles.offCardButton, live.offCardButton]}
-                textStyle={[styles.offCardCta, live.offCardCta]}
-                {...(t.redesign ? offerCtaRedesign : null)}
                 accessibilityLabel="Set up meal reminders"
               />
             </View>
           </Card>
         ) : showOffCard && selectedDate === isoDate(new Date()) ? (
           <Card padding="md" style={styles.offCard}>
-            <Text style={[styles.offCardText, live.offCardText]}>
+            <Type role="detail" tone="muted">
               Share barcode fixes? This helps food searches improve for everyone. It is off by default and you choose.
-            </Text>
+            </Type>
             <View style={styles.offCardRow}>
-              <Button
-                title="Not now"
-                onPress={onDismissOffCard}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={[styles.offCardButton, live.offCardButton, styles.offCardButtonMuted, live.offCardButtonMuted]}
-                textStyle={[styles.offCardDismiss, live.offCardDismiss]}
-                {...(t.redesign ? offerDismissRedesign : null)}
-                accessibilityLabel="Not now"
-              />
-              <Button
-                title="Sharing settings"
+              <TextAction label="Not now" onPress={onDismissOffCard} accessibilityLabel="Not now" />
+              <SecondaryButton
+                label="Sharing settings"
                 // F4 (audit NAV-3): SettingsPrivacy lives in ProfileStack; the
                 // old bare navigate silently no-opped AFTER dismissing the
                 // card, destroying the affordance. Navigate first (cross-tab),
@@ -2310,12 +2225,8 @@ export default function DiaryScreen({ navigation, route }) {
                   navigateCrossTab(navigation, 'ProfileTab', 'SettingsPrivacy');
                   onDismissOffCard();
                 }}
-                variant="secondary"
                 size="sm"
                 fullWidth={false}
-                style={[styles.offCardButton, live.offCardButton]}
-                textStyle={[styles.offCardCta, live.offCardCta]}
-                {...(t.redesign ? offerCtaRedesign : null)}
                 accessibilityLabel="Open sharing settings"
               />
             </View>
@@ -2370,57 +2281,38 @@ export default function DiaryScreen({ navigation, route }) {
         hasPlanned={plannedCount > 0}
       />
 
-      {/* FABs hide while selecting so the bottom toolbar owns the
-          action space, and on the read-only diary (a scan is a write,
-          and ScanBarcode is a hard-locked Pro route anyway). */}
-      {!selectionMode && !t.redesign ? (
-        <TouchableOpacity
-          style={scanFabStyle}
-          onPress={() => {
-            haptics.selection();
-            // Pass the likely meal slot so a scan no longer defaults to
-            // 'snack'. The empty-day CTA uses the same inferred slot.
-            navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
-          }}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Scan barcode"
-          // D230 R16: say what the tap does before it opens the camera.
-          accessibilityHint="Opens the camera to scan a barcode."
-        >
-          <Ionicons name="barcode-outline" size={26} color={t.colors.primary} />
-        </TouchableOpacity>
-      ) : null}
+      {/* The floating scan button of the old layout is gone: "Scan" is the outlined
+          button beside "Log food" under the summary (the approved frame, S9). */}
 
       {selectionMode ? (
         <View style={selectionBarStyle}>
           <View style={styles.selTopRow}>
-            <TouchableOpacity onPress={() => { haptics.selection(); exitSelection(); }} hitSlop={10} style={styles.selCancel} accessibilityRole="button" accessibilityLabel="Cancel selection">
-              <Ionicons name="close" size={22} color={t.colors.textPrimary} />
-            </TouchableOpacity>
-            <Text style={[styles.selCount, live.selCount]}>{selectedIds.size} selected</Text>
+            <Press onPress={() => { haptics.selection(); exitSelection(); }} style={styles.selCancel} label="Cancel selection">
+              <Icon name="close" role="control" />
+            </Press>
+            <Type role="labelStrong">{selectedIds.size} selected</Type>
           </View>
           <View style={styles.selActions}>
-            <TouchableOpacity onPress={() => { haptics.selection(); setMovePickerVisible(true); }} style={styles.selAction} accessibilityRole="button" accessibilityLabel="Move to another meal">
-              <Ionicons name="swap-vertical" size={20} color={t.colors.textPrimary} />
-              <Text style={[styles.selActionLabel, live.selActionLabel]}>Move</Text>
-            </TouchableOpacity>
+            <Press onPress={() => { haptics.selection(); setMovePickerVisible(true); }} style={styles.selAction} label="Move to another meal">
+              <Icon name="swap-vertical" role="row" />
+              <Type role="detail">Move</Type>
+            </Press>
             {/* Haptics completion pass (2026-07-10): copying to today is a
                 bulk food-log write (diary-marking), excluded per the
                 campaign's ED-pattern-detection rule -- left without an
                 added haptic. */}
-            <TouchableOpacity onPress={doCopySelectedToToday} style={styles.selAction} accessibilityRole="button" accessibilityLabel="Copy to today">
-              <Ionicons name="copy-outline" size={20} color={t.colors.textPrimary} />
-              <Text style={[styles.selActionLabel, live.selActionLabel]}>To today</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => { haptics.selection(); openSaveMeal(); }} style={styles.selAction} accessibilityRole="button" accessibilityLabel="Save selected as a meal">
-              <Ionicons name="bookmark-outline" size={20} color={t.colors.textPrimary} />
-              <Text style={[styles.selActionLabel, live.selActionLabel]}>Save meal</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={doDeleteSelected} style={styles.selAction} accessibilityRole="button" accessibilityLabel="Delete selected">
-              <Ionicons name="trash-outline" size={20} color={t.colors.error} />
-              <Text style={[styles.selActionLabel, live.selActionLabel, { color: t.colors.error }]}>Delete</Text>
-            </TouchableOpacity>
+            <Press onPress={doCopySelectedToToday} style={styles.selAction} label="Copy to today">
+              <Icon name="copy-outline" role="row" />
+              <Type role="detail">To today</Type>
+            </Press>
+            <Press onPress={() => { haptics.selection(); openSaveMeal(); }} style={styles.selAction} label="Save selected as a meal">
+              <Icon name="bookmark-outline" role="row" />
+              <Type role="detail">Save meal</Type>
+            </Press>
+            <Press onPress={doDeleteSelected} style={styles.selAction} label="Delete selected">
+              <Icon name="trash-outline" role="row" color={t.colors.error} />
+              <Type role="detail">Delete</Type>
+            </Press>
           </View>
         </View>
       ) : null}
@@ -2518,16 +2410,18 @@ const trackPlannedConfirmed = (scope, n) => trackDiary('planned_meal_confirmed',
 const trackEntriesMoved = (action, n) => trackDiary('diary_entries_moved', { action, items: toBucket('count', n) });
 
 const styles = StyleSheet.create({
-  // D148: the one floating action is a raised charcoal disc with an amber
-  // glyph, not an amber disc. It is found by form, place and glyph.
-  scanFab: {
-    position: 'absolute', right: spacing.lg, bottom: spacing.xl,
-    width: 56, height: 56, borderRadius: circle(56),
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-    ...shadow.lg,
-  },
   safe: { flex: 1, backgroundColor: colors.background },
+  // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
+  // plain (no boxes), each a 48 dp target.
+  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg, marginBottom: spacing.sm },
+  dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  dateLabel: { flexShrink: 1, textAlign: 'center' },
+  selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  // Audit item 6: the quiet coach-receipt chip, a full touch target on one row.
+  targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget.minimum },
+  targetsChangedText: { flexShrink: 1 },
   // Two rows so a wide selection ("5 selected") and four labelled actions never
   // collide on a narrow screen the way a single row did: count + cancel on top,
   // the action set spread evenly beneath.
@@ -2541,84 +2435,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   selTopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  selCancel: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  selCount: { ...type.bodyStrong, color: colors.textPrimary },
   selActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  selAction: { flex: 1, alignItems: 'center', gap: spacing.xxs },
-  selActionLabel: { color: colors.textPrimary, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  dayPagerCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    // Founder device report 2026-09-26: "Spacing at the top of Nutrition is
-    // off ... The Nutrition and Trends button is almost touching the content
-    // below". Today, Train and Coach put their content gap (spacing.lg) under
-    // ScreenHeader's own spacing.xs; this screen spaces its blocks with
-    // margins instead of a gap, so the day pager sat 4pt under the header.
-    // The same spacing.lg here gives the tab the same air under its title.
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  dateCluster: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: touchTarget.minimum,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    // The date rail is navigation chrome, not a primary control. surface2
-    // sits HIGHER on the elevation ladder than the meal cards it navigates,
-    // which inverts the hierarchy, so it keeps `surface`. The button-shaped
-    // controls on this screen took the unified surface2 vocabulary instead.
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.xxs,
-  },
-  dayPagerNav: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    backgroundColor: 'transparent',
-  },
-  dateButton: {
-    flex: 1,
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: 'transparent',
-  },
-  dateCopy: { alignItems: 'center', justifyContent: 'center', minWidth: 0 },
-  dateLabel: { ...type.label, color: colors.textPrimary, textAlign: 'center' },
-  dateSubLabel: { ...type.caption, color: colors.textMuted, textAlign: 'center', marginTop: -2 },
-  todayPill: {
-    // Was 42, below the platform minimum on a control users tap every day.
-    minHeight: touchTarget.minimum,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  todayPillText: { ...type.caption, color: colors.textPrimary, fontWeight: fontWeight.semibold },
-  dayPagerMore: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
   scroll: { flex: 1 },
   // Bottom padding clears the 56pt scan FAB (bottom: spacing.sm) plus a gap,
   // so the water card / last food rows always scroll out from under it.
@@ -2627,69 +2444,26 @@ const styles = StyleSheet.create({
   // D138 item 4: the no-targets way out, tucked under the rings.
   noTargetsWrap: { marginTop: spacing.md },
   setupRowWrap: { marginBottom: spacing.md },
-  // RE-ANCHORED 2026-09-22/23 (founder order): the day's remaining doors as
-  // ONE bordered/rounded surface holding a short list of flush FeatureRow
-  // children (shared FeatureRow primitive owns the row chrome and every
-  // colour/type inside it; this is layout only -- border/background colour
-  // set here is the container's own neutral chrome, never text/icon
-  // colour on the rows).
+  // RE-ANCHORED 2026-09-22/23 (founder order), restyled LOC-865: the day's doors are ONE grey panel holding a
+  // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
+  // the use site from the theme.
   featureRows: {
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: redesignTokens.round.panel,
+    paddingHorizontal: redesignTokens.space.md,
     overflow: 'hidden',
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
   },
-  // NU-2: quiet mode rows under the rings and the banking-paused note.
-  targetModeRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xxs, marginTop: spacing.sm,
-  },
-  targetModeText: { flexShrink: 1, color: colors.textMuted, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  // Audit item 6: the quiet coach-receipt chip, same row shape as
-  // targetModeRow and always a link (never just informational), so it reads
-  // distinctly from the NU-2 exit rows below. D231 (batch 3): it is rendered
-  // as the calorie card's footer (MacroRings `footer`), not above the card.
-  // D230 R16: a full 48 dp touch target. A top/bottom hit slop could not do
-  // it (it would be clipped at the edge of what it sits in), so the row
-  // itself is the target's height and the hit slop widens it sideways only.
-  targetsChangedRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'center', gap: spacing.xxs, minHeight: touchTarget.minimum,
-    paddingHorizontal: spacing.sm,
-  },
-  targetsChangedText: { flexShrink: 1, color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  bankOffNote: {
-    color: colors.textMuted, fontSize: fontSize.xs, textAlign: 'center',
-    marginTop: spacing.sm, paddingHorizontal: spacing.lg,
-  },
+  // The approved Diary's two hairline rows, Trends and Nutrition targets.
+  linkRows: { marginTop: spacing.md },
   // D230 R4: the house Card owns the surface, edge, radius and padding.
   offCard: {
     gap: spacing.sm,
     marginBottom: spacing.lg,
   },
-  offCardText: { ...type.bodySm, color: colors.textSecondary },
-  // Item 9(c) (D141): the meal-reminder offer's title line, the offCard
-  // shape's only user with a heading above the body text.
-  mealReminderOfferTitle: { ...type.bodyStrong, color: colors.textPrimary },
+  offCardText: { marginTop: spacing.xs },
   offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, flexWrap: 'wrap' },
-  offCardButton: {
-    minHeight: 40,
-    justifyContent: 'center',
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-  },
-  offCardButtonPlain: { minHeight: touchTarget.minimum, flexShrink: 1 },
-  offCardButtonMuted: {
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  offCardDismiss: { fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textMuted },
-  offCardCta: { ...type.label, color: colors.textPrimary },
   // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { minHeight: touchTarget.minimum, marginBottom: spacing.md },
+  addMealRow: { minHeight: touchTarget.minimum, alignSelf: 'flex-start' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   actionGrow: { flexGrow: 1, flexBasis: 160 },
   actionScan: { minWidth: 100, flexShrink: 0 },
@@ -2714,34 +2488,11 @@ const styles = StyleSheet.create({
 // the Delete action is theme-neutral factual state (a destructive-action
 // colour), not an ED-gated valence mapping, so it converts mechanically
 // like every other colour token here.
-const PLAIN_CONTROL = { borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent' };
 
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    scanFab: { backgroundColor: t.colors.surface2, borderColor: t.colors.border, shadowOpacity: t.shadow.lg.shadowOpacity },
-    selectionBar: { backgroundColor: t.colors.surface, borderTopColor: t.colors.border },
-    selCount: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    selActionLabel: { color: t.colors.textPrimary, fontSize: t.fontSize.xs },
     // Item 21 (redesign): the date row is a plain row, no box around it or
     // around its Today and tools controls.
-    dateCluster: t.redesign ? PLAIN_CONTROL : { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    dateLabel: { ...t.type.label, color: t.colors.textPrimary },
-    dateSubLabel: { ...t.type.caption, color: t.colors.textMuted },
-    todayPill: t.redesign ? PLAIN_CONTROL : { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    todayPillText: { ...t.type.caption, color: t.colors.textPrimary },
-    dayPagerMore: t.redesign ? PLAIN_CONTROL : { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    targetModeText: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    targetsChangedText: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    bankOffNote: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    offCardText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mealReminderOfferTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    offCardButton: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    offCardButtonMuted: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    offCardDismiss: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    offCardCta: { ...t.type.label, color: t.colors.textPrimary },
-    // D230 R2: the list sits on `surface` with the card edge, so the doors'
-    // `surface2` ink tiles read against it (NavGroup's own pairing).
-    featureRows: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
   };
 }

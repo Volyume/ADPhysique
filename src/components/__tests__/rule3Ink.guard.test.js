@@ -17,7 +17,8 @@ describe('rule 3: ink on the shared doors and block dots', () => {
     expect(src).not.toMatch(/colors\.(primary|primaryBg|primaryDim|primaryFill|gold|warning)\b/);
     expect(src).toMatch(/color=\{t\.colors\.textSecondary\}/);
     expect(src).toMatch(/navRowIcon: \{ backgroundColor: t\.colors\.surface2 \}/);
-    expect(src).toMatch(/accessibilityLabel=\{sub \? `\$\{label\}\. \$\{sub\}` : label\}/);
+    // RE-POINTED (LOC-865 piece 8): a caller may name the row itself (the Diary's Trends row); otherwise label and sub.
+    expect(src).toMatch(/accessibilityLabel=\{accessibilityLabel \|\| \(sub \? `\$\{label\}\. \$\{sub\}` : label\)\}/);
   });
   test('BlockShapeCard carries no amber token; the recovery dot is a dashed outline', () => {
     const src = code(read('BlockShapeCard.js'));

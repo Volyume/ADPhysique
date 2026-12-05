@@ -1831,9 +1831,10 @@ describe('NUTRITION: the first targets are described as profile and research bas
     const src = read('screens/FoodInsightsScreen.js');
     expect(src).toContain('const MIN_DAYS_FOR_ADHERENCE_BAR = 3;');
     expect(src).toMatch(/const enoughDays = total >= MIN_DAYS_FOR_ADHERENCE_BAR;/);
-    expect(src).toMatch(/\{enoughDays \? \(/);
+    // RE-POINTED (LOC-865 piece 8): the fill is drawn by the redesigned adherence row, still only when enoughDays.
+    expect(src).toMatch(/\{enoughDays \? <View style=\{\[styles\.redesignAdherenceFill/);
     // The per-day figures are never hidden.
-    expect(src).toMatch(/\{hit\}\/\{total\}/);
+    expect(src).toMatch(/`\$\{hit\}\/\$\{total\}`/);
   });
 
   test('the Diary carries NO standing primer door (founder device order 2026-08-17 reversed C5-P21-03)', () => {

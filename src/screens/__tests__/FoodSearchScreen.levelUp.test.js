@@ -171,11 +171,13 @@ function textsInOrder(tree) {
     .map((n) => n.children.join(''));
 }
 
-// The pressable tabs themselves (the composite TouchableOpacity, not the
-// host view it draws, which repeats the same role).
+// The pressable tabs themselves: the shared `Press` (it carries the spoken `label`; the layers it
+// draws through repeat the same role and are not counted). RE-POINTED (LOC-865): tabs were a
+// TouchableOpacity, now `Press`.
 function findTabs(tree) {
   return tree.root.findAll((n) => typeof n.type !== 'string'
-    && n.props?.accessibilityRole === 'tab' && typeof n.props.onPress === 'function');
+    && n.props?.accessibilityRole === 'tab' && typeof n.props.onPress === 'function'
+    && typeof n.props.label === 'string');
 }
 
 function flatStyle(style) {
@@ -259,7 +261,10 @@ describe('R7: "Around this time" on the Recent tab', () => {
     expect(mockListProps.ListHeaderComponent).toBeUndefined();
   });
 
-  test('a meal with no recents of its own still keeps the keyboard down when there is something here to tap', async () => {
+  // RE-POINTED (LOC-865, F-269): the search box is focused on open whatever the lists hold
+  // (a person who wants a recent food taps it; one who wants to type is already in the box). The
+  // keyboard is put away when a food is chosen (FoodSearchScreen.openPicker).
+  test('a meal with something to tap still opens with the search box focused (F-269)', async () => {
     mockGetSlotRecents.mockResolvedValue([]);
     mockGetEntriesForClockWindow.mockResolvedValue([
       { food_ref: 'off:banana', eaten_at: sameTime(2), quantity_g: 118, entry_date: '2026-07-01' },
@@ -267,7 +272,7 @@ describe('R7: "Around this time" on the Recent tab', () => {
     const { tree } = await mount({ mealSlot: 'meal_5', entryDate: todayLocalKey() });
     expect(textsInOrder(tree)).toContain('row:Clock off:banana');
     const input = tree.root.findByProps({ accessibilityLabel: 'Search foods or brands' });
-    expect(input.props.autoFocus).toBe(false);
+    expect(input.props.autoFocus).toBe(true);
   });
 
   test('belongs to the Recent tab only', async () => {

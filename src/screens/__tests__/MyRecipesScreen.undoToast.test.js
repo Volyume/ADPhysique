@@ -84,6 +84,7 @@ jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 
 import MyRecipesScreen from '../MyRecipesScreen';
+import { ICON_ROLES } from '../../components/Icon';
 import { appAlert } from '../../components/AppAlert';
 import {
   listRecipesWithTotals, applyRecipeToDiary, deleteFoodEntry, deleteRecipe,
@@ -204,17 +205,17 @@ describe('MyRecipesScreen failures are full sentences with a logged cause (D230 
 });
 
 describe('MyRecipesScreen 48 dp icons and heading roles (D230 R16)', () => {
-  test('view, edit and delete reach 48 dp: a 40 dp box plus 4 dp of hit slop on each side', async () => {
+  test('view, edit and delete reach 48 dp: a 24 dp glyph plus 12 dp of hit slop on each side', async () => {
+    // LOC-865 piece 8: the row icons are the shared Press around the shared Icon at its
+    // 'control' role (24), and Press works the hit slop out from the drawn size, so the
+    // pinned 48 dp is read from the drawn host (its hitSlop) and the icon role, not from
+    // a local 40 dp box.
     const { tree } = await mount();
     for (const label of ['View Chilli', 'Edit Chilli', 'Delete Chilli']) {
       const button = byLabel(tree, label);
-      const flat = Object.assign({}, ...[].concat(button.props.style));
-      // hitSlop is a number (every side) or an insets object.
-      const slop = typeof button.props.hitSlop === 'number'
-        ? { top: button.props.hitSlop, bottom: button.props.hitSlop, left: button.props.hitSlop, right: button.props.hitSlop }
-        : button.props.hitSlop;
-      expect(flat.width + slop.left + slop.right).toBeGreaterThanOrEqual(48);
-      expect(flat.height + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
+      const slop = button.props.hitSlop;
+      expect(ICON_ROLES.control + slop.left + slop.right).toBeGreaterThanOrEqual(48);
+      expect(ICON_ROLES.control + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
     }
   });
 

@@ -97,6 +97,25 @@ describe('the empty day', () => {
   });
 });
 
+// Review round 1 (LOC-865 piece 8): on the empty day the hero read "2,600 kcal" with "left" alone on the line
+// below. As the approved Diary draws it, the big figure is the number, and its unit travels with the word beneath.
+describe('the empty day hero: the number, then its unit with the word', () => {
+  test('the big figure is the number alone and the line under it is "kcal left"', () => {
+    const r = render({ rollup: null });
+    // The texts are joined by " | " in reading order: the number alone, then "kcal left" (not "2,600 kcal | left").
+    expect(text(r)).toContain('2,600 | kcal left');
+    expect(text(r)).not.toMatch(/2,600 kcal \| left/);
+  });
+
+  test('kcalRemaining still hands the compact card its joined figure and the spoken sentence', () => {
+    const k = kcalRemaining(1200, 2600);
+    expect(k.figure).toBe('1,400 kcal');
+    expect(k.value).toBe('1,400');
+    expect(k.unit).toBe('kcal');
+    expect(k.word).toBe('left');
+  });
+});
+
 describe('the figures', () => {
   test('macroRemainingText: left, exactly on target, and over', () => {
     expect(macroRemainingText(80, 180)).toBe('100 g left');

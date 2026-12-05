@@ -1,92 +1,53 @@
 /**
- * FeatureRow: the diary's one full-width "feature door" row -- an icon
- * box on the left, a title, a one-line sub, a chevron on the right.
+ * FeatureRow: the diary's "feature door" row, in the approved layout (LOC-865
+ * piece 8; the approved Diary's `RowLink` with a leading glyph, `Diary.js` at
+ * tag loc742-samples): a plain muted glyph, a title, a one-line detail and a
+ * chevron, at least 48 dp tall, the text reflowing whole at large type.
  *
- * Founder order 2026-09-22/23, on a live screenshot of the Nutrition tab:
- * the day-tools Chips ("Meal builder" / "Higher-calorie day") read as
- * "ugly pills... only to one side", not features in their own right. This
- * is THE shared anatomy behind that fix, first lifted from the row the
- * retired EmptyDiary card hand-rolled for its "Meal builder" promo.
- * D230 R1 retired EmptyDiary (the workspace is the same on every day), so
- * DiaryScreen.js's feature list under the log is the one caller: "Meal
- * builder", "Copy yesterday" and "Higher-calorie day" are all this row.
+ * It had an icon tile of its own and a border and radius of its own; the
+ * approved rows are bare. The caller (DiaryScreen) holds a short list of these
+ * in ONE grey panel, so a door is never a card inside a card. `divider` draws
+ * the hairline between two rows of that list.
  *
- * D230 R2 (one amber on the Diary): the icon tile is INK, NavRow's
- * treatment (NavRow.js header, D214): a `surface2` tile behind a
- * `textSecondary` glyph, so a list of doors carries no accent of its own.
- *
- * `bordered` (default true) draws the row's own border/radius on the
- * `surface` tier, for a row standing alone. Pass `bordered={false}` when
- * the caller already wraps a short LIST of these rows in one
- * bordered/rounded surface (DiaryScreen's feature list), so the list reads
- * as one card with flush rows inside it, never cards inside a card.
- * `divider` draws a bottom hairline on a flush row that has another row
- * directly below it in that shared list -- never a full border, so the
- * list still reads as one card.
+ * Founder order 2026-09-22/23 stands: the doors are full-width rows, never
+ * chips; D230 R2: no accent of its own (ink glyph).
  */
-import { TouchableOpacity, View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, radius, type, hitSlop, iconSize } from '../../styles/theme';
+import { View, StyleSheet } from 'react-native';
+import Type from '../Type';
+import Icon from '../Icon';
+import Press from '../Press';
 import useTheme from '../../hooks/useTheme';
+import { redesignTokens } from '../../styles/theme';
 
-export default function FeatureRow({
-  icon,
-  title,
-  sub,
-  onPress,
-  accessibilityLabel,
-  bordered = true,
-  divider = false,
-}) {
+const pv = redesignTokens;
+
+export default function FeatureRow({ icon, title, sub, onPress, accessibilityLabel, divider = false }) {
   const t = useTheme();
   return (
-    <TouchableOpacity
-      style={[
-        styles.row,
-        bordered && [styles.rowBordered, { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface }],
-        divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.borderSubtle },
-      ]}
+    <Press
+      label={accessibilityLabel || (sub ? `${title}. ${sub}` : title)}
       onPress={onPress}
-      hitSlop={hitSlop}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      style={[styles.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.borderSubtle }]}
     >
-      <View style={[styles.iconBox, { backgroundColor: t.colors.surface2 }]}>
-        <Ionicons name={icon} size={18} color={t.colors.textSecondary} />
-      </View>
+      <Icon name={icon} role="row" color={t.colors.textMuted} />
       <View style={styles.copy}>
-        <Text style={[styles.title, { color: t.colors.textPrimary }]}>{title}</Text>
-        <Text style={[styles.sub, { color: t.colors.textSecondary }]}>{sub}</Text>
+        <Type role="label">{title}</Type>
+        {sub ? <Type role="detail" tone="muted" style={styles.sub}>{sub}</Type> : null}
       </View>
-      <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-    </TouchableOpacity>
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     alignSelf: 'stretch',
-    minHeight: 62,
+    minHeight: pv.hit.min,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    gap: pv.space.md,
+    paddingVertical: pv.space.sm,
   },
-  rowBordered: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  copy: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
-  title: { ...type.label },
-  sub: { ...type.caption, marginTop: 2, textAlign: 'left' },
+  copy: { flex: 1, minWidth: 0 },
+  sub: { marginTop: pv.space.xs / 2 },
 });

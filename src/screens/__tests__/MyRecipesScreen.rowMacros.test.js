@@ -121,10 +121,12 @@ describe('MyRecipesScreen recipe row calories/macros (L05-MR1)', () => {
     expect(text).toContain('per serving');
     expect(text).toContain('200');
     expect(text).toContain('kcal');
-    expect(text).toContain('P 15g');
-    // The raw whole-recipe numbers must not appear unlabelled elsewhere.
+    // LOC-865 piece 8 (F-290): the one macro format of the app, "15 P · 20 C · 5 F",
+    // in place of "P 15g". The whole-recipe figures (60 protein, 800 kcal) still must
+    // not appear unlabelled on the row.
+    expect(text).toContain('15 P · 20 C · 5 F');
     expect(text).not.toContain('800 kcal');
-    expect(text).not.toContain('P 60g');
+    expect(text).not.toContain('60 P');
   });
 
   test('a one-serving recipe shows the same number as its (single-serving) total', async () => {
@@ -147,7 +149,7 @@ describe('MyRecipesScreen recipe row calories/macros (L05-MR1)', () => {
     const text = flattenText(tree.toJSON());
     expect(text).toContain('350');
     expect(text).toContain('per serving');
-    expect(text).toContain('P 28g');
+    expect(text).toContain('28 P · 4 C · 24 F');
   });
 
   test('a recipe with no resolvable totals renders without a macro line (no crash)', async () => {

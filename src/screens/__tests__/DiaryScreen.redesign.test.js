@@ -250,11 +250,16 @@ describe('Scan is one outlined button in the action row (S9)', () => {
     expect(nav.navigate).toHaveBeenCalledWith('ScanBarcode', expect.objectContaining({ entryDate: expect.any(String) }));
   });
 
-  test('legacy path: the floating scan button is still there and no action row is drawn', async () => {
+  // RE-WRITTEN (LOC-865 piece 8): the floating scan button of the old layout is gone (the design-system sweep
+  // allows no TouchableOpacity or literal icon on this screen, and the redesign shipped in 4.0.0). "Log food" and
+  // "Scan" are the action row on every path, so a flag-off build still reaches both from the same place.
+  test('legacy path: no floating scan button; the action row (Log food, Scan) is drawn', async () => {
     mockRedesign = false;
     const tree = await mountDiary();
-    expect(scanButtons(tree).length).toBeGreaterThan(0);
-    expect(textOf(tree)).not.toContain('Log food');
+    const scans = scanButtons(tree);
+    expect(scans.length).toBeGreaterThan(0);
+    expect(scans.filter((n) => JSON.stringify(n.props.style || {}).includes('"position":"absolute"'))).toHaveLength(0);
+    expect(textOf(tree)).toContain('Log food');
   });
 });
 

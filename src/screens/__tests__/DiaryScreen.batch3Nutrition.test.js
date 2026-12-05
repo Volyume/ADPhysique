@@ -199,14 +199,27 @@ async function flush() {
   });
 }
 
+// LOC-945: every Diary a test mounts is unmounted when that test ends. They were left mounted, and a mounted Diary
+// stays subscribed to the store, so each `beforeEach` store write re-rendered every Diary the earlier tests had left
+// and re-ran its day load: the cost of a test grew with its position in the file. On a slow host a test then ran past
+// Jest's 5000 ms and the next ones failed on the screen the timed-out test was still driving.
+const mountedDiaries = new Set();
+
 async function mountDiary(params = {}) {
   let tree;
   await act(async () => {
     tree = create(<DiaryScreen navigation={makeNav()} route={{ params }} />);
   });
+  mountedDiaries.add(tree);
   await flush();
   return tree;
 }
+
+afterEach(async () => {
+  const trees = [...mountedDiaries];
+  mountedDiaries.clear();
+  await act(async () => { trees.forEach((t) => t.unmount()); });
+});
 
 const byLabel = (tree, label) => tree.root.findAll(
   (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
@@ -269,29 +282,21 @@ describe('the calorie card: its target is a button of its own', () => {
     expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' }).length).toBeGreaterThan(0);
   };
 
-  test('opening the card shows "of N kcal" and a labelled "Nutrition targets" button to Nutrition targets, separate from the card\'s By meal breakdown', async () => {
+  // RE-WRITTEN (LOC-865 piece 8, the approved Diary frame and the owner's brief: the empty summary carries no extra
+  // "Nutrition targets" action): the summary panel is only the ring, the figure and the bars, and "Nutrition
+  // targets" is a hairline row after the tools. What the old test protected still holds: it opens Nutrition targets
+  // by the same cross-tab route, with coaching set up, and it is a control of its own, separate from the by-meal button.
+  test('the summary carries no target action; "Nutrition targets" is a row after the tools, separate from the card\'s By meal breakdown', async () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    // The compact panel does not say the target; the full one does.
+    // The compact panel does not say the target; the full one does, and neither holds a target button.
     expect(textOf(tree)).not.toContain('of 2,600 kcal');
     await openFullPanel(tree);
-    const matches = byLabel(tree, 'Target 2,600 calories. Open nutrition targets.');
+    expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
+    expect(textOf(tree)).toContain('of 2,600 kcal');
+    const matches = byLabel(tree, 'Nutrition targets');
     expect(matches).toHaveLength(1);
     const target = matches[0];
-    // The Button draws 36 dp tall (a compact button) and grows its touch area to
-    // the 48 dp floor through hitSlop (Button.js, S3): the touch height is what
-    // the minimum governs.
-    const host = tree.root.find(
-      (n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Target 2,600 calories. Open nutrition targets.',
-    );
-    expect(host.props.accessibilityRole).toBe('button');
-    const slop = host.props.hitSlop ?? {};
-    expect(flattenStyle(host.props.style).minHeight + (slop.top ?? 0) + (slop.bottom ?? 0))
-      .toBeGreaterThanOrEqual(touchTarget.minimum);
-    // The visible words are the target's own.
-    expect(textOf(tree)).toContain('of 2,600 kcal');
-    expect(textOf(tree)).toContain('Nutrition targets');
-
     await act(async () => { target.props.onPress(); });
     expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining(OPEN_TARGETS));
     // It did not open the by-meal sheet: its header is not on screen (the "By meal"
@@ -305,6 +310,47 @@ describe('the calorie card: its target is a button of its own', () => {
     await act(async () => { byMeal[0].props.onPress(); });
     expect(textOf(tree).split('By meal')).toHaveLength(3);
     expect(mockParentNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  // LOC-865 piece 8, acceptance: "remaining kcal, protein, carbs and fat shown as numbers on a realistically
+  // populated day, pinned by test", with the meals as compact rows (F-265). Nine foods in three meals; the figures
+  // are the target less what was eaten, each with its label, and not unlabelled bars.
+  test('a populated day (three meals, nine foods): the summary states kcal, protein, carbs and fat remaining as numbers, and the meals are compact rows', async () => {
+    const f = (id, slot, over) => entry({ id, meal_slot: slot, ...over });
+    dayWith({ [TODAY]: [
+      f('a1', 'meal_1', { food_ref: 'global:oats', quantity_g: 70, kcal: 265, protein_g: 9, carbs_g: 47, fat_g: 5 }),
+      f('a2', 'meal_1', { food_ref: 'global:eggs', quantity_g: 120, kcal: 157, protein_g: 15, carbs_g: 1, fat_g: 11 }),
+      f('a3', 'meal_1', { food_ref: 'global:banana', quantity_g: 100, kcal: 89, protein_g: 1, carbs_g: 23, fat_g: 0 }),
+      f('b1', 'meal_2', { food_ref: 'global:chicken', quantity_g: 160, kcal: 264, protein_g: 50, carbs_g: 0, fat_g: 6 }),
+      f('b2', 'meal_2', { food_ref: 'global:rice', quantity_g: 180, kcal: 234, protein_g: 5, carbs_g: 50, fat_g: 1 }),
+      f('b3', 'meal_2', { food_ref: 'global:veg', quantity_g: 150, kcal: 53, protein_g: 4, carbs_g: 9, fat_g: 1 }),
+      f('c1', 'meal_3', { food_ref: 'global:salmon', quantity_g: 150, kcal: 312, protein_g: 36, carbs_g: 0, fat_g: 20 }),
+      f('c2', 'meal_3', { food_ref: 'global:potato', quantity_g: 180, kcal: 207, protein_g: 4, carbs_g: 47, fat_g: 1 }),
+      f('c3', 'meal_3', { food_ref: 'global:broccoli', quantity_g: 130, kcal: 44, protein_g: 4, carbs_g: 9, fat_g: 1 }),
+    ] });
+    const tree = await mountDiary();
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
+    const text = textOf(tree);
+    // Eaten: 1,625 kcal, 128 g protein, 186 g carbs, 46 g fat. Remaining = target less eaten, with its label.
+    const T = targets;
+    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal', 'left']));
+    expect(text).toContain(`Protein`);
+    expect(text).toContain(`${Math.round(T.proteinG - 128)} g left`);
+    expect(text).toContain(`${Math.round(T.carbsG - 186)} g left`);
+    expect(text).toContain(`${Math.round(T.fatG - 46)} g left`);
+    // The meals are rows, not cards: "Add food" is the quiet text action once per meal, and a food is one line.
+    expect(byLabel(tree, 'Add food to Meal 1')).toHaveLength(1);
+    expect(byLabel(tree, 'Add food to Meal 3')).toHaveLength(1);
+    expect(text).toContain('70 g · 265 kcal');
+    expect(text).toContain('511 kcal · 25 g protein');
+  });
+
+  test('the empty day shows no target action in the summary either (the owner\'s build 11 screenshot)', async () => {
+    dayWith({});
+    const tree = await mountDiary();
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' }).length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
+    expect(byLabel(tree, 'Nutrition targets')).toHaveLength(1);
   });
 
   test('the target is not a button in totals-only mode (coaching not set up)', async () => {
@@ -571,7 +617,9 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
   });
 
   test('the chip is MacroRings\' footer, with its own condition and destination', () => {
-    expect(SRC).toMatch(/footer=\{coachingSetUp && targetsChangedRecently \? \(\s*<TouchableOpacity\s+style=\{styles\.targetsChangedRow\}/);
+    // RE-POINTED (LOC-865 piece 8): one chip element (`summaryFooter`, a `Press`) serves both footers.
+    expect(SRC).toMatch(/const summaryFooter = coachingSetUp && targetsChangedRecently \? \(\s*<Press\s+style=\{styles\.targetsChangedRow\}/);
+    expect(SRC).toMatch(/footer=\{summaryFooter\}/);
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart \}\)/);
   });
 
@@ -593,5 +641,13 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
 
   test('"Copy yesterday" is gone as code: no row, no confirm, no door state', () => {
     expect(SRC).not.toMatch(/showCopyYesterdayDoor|yesterdayHasFood|const copyYesterday\b|Copy yesterday's entries/);
+  });
+});
+
+// LOC-945: written to fail on the suite as it was, where nothing was unmounted. By the time this test runs, the
+// ones above have each mounted at least one Diary; none of them may still be mounted.
+describe('the mounted Diaries are not carried from test to test', () => {
+  test('no Diary from an earlier test is still mounted', () => {
+    expect(mountedDiaries.size).toBe(0);
   });
 });

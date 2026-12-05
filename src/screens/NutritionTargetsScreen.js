@@ -1,23 +1,30 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity,
+  View, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { format } from 'date-fns/format';
 
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, iconSize, fontFamily } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { gramText } from '../lib/food/gramText';
 import DisplayFigure from '../components/DisplayFigure';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { joinSep } from '../lib/displayFormat';
 import BackHeader from '../components/BackHeader';
-import Button from '../components/Button';
-import Press from '../components/Press';
 import Card from '../components/Card';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
+import { usePageSide, PageSideContext } from '../components/Page';
+import { NavRow, NavGroup } from '../components/NavRow';
+import LabelValueRow from '../components/LabelValueRow';
+import { MacroBar } from '../components/Indicators';
+import { AttentionLine } from '../components/States';
+import { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
+import { selectedChoice } from '../styles/selected';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import Chip from '../components/Chip';
@@ -55,11 +62,10 @@ import { femaleNutritionAwareness } from '../lib/femaleNutritionAwareness';
 import { ageYearsFromDateOfBirth } from '../lib/profileAge';
 // Campaign 24 hostile-review F3: display-units helpers for the weight and
 // rate strings (single-system rule, §15 of the C23 spec).
-import { formatBodyWeight, formatBodyWeightRate } from '../lib/units';
+import { formatBodyWeight, formatBodyWeightRate, usesImperialHeight, ftInToCm } from '../lib/units';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
 import AgeYearsField from '../components/AgeYearsField';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { touchTarget } from '../styles/layout';
 import { CALCULATION_ONLY_NOTES } from '../lib/sensitiveFieldNotes';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -186,20 +192,22 @@ const CONFIDENCE_LABELS = {
   low:    'Low confidence. Useful for a starting baseline, not a safety floor.',
 };
 
-const CONFIDENCE_ICONS = { high: 'checkmark-circle', medium: 'information-circle', low: 'alert-circle' };
-// CP-10 batch E (2026-07-10, lead ruling at review): the confidence valence
-// mapping goes live as a build function on the buildMarkStyle(c) precedent
-// (WorkoutHistory, item 8) — the high=success / medium=warning / low=error
-// assignment is byte-identical in meaning to the frozen table it replaces
-// and must never be reordered or swapped; only the token SOURCE moved from
-// the frozen import to the live theme so this screen carries no static
-// island under a live toggle.
-const buildConfidenceColors = (t) => ({ high: t.colors.success, medium: t.colors.warning, low: t.colors.error });
+// Confidence is told in words ("High confidence. ..."), never by a coloured icon alone.
 
 // ─── Small helpers ──────────────────────────────────────────────────────────────
 
+// A raw engine label ("lean gain") read as a heading starts with a capital (F-281).
+const sentenceCase = (text) => (typeof text === 'string' && text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
+// One decimal for a grams-per-kilo figure (2.06 reads as 2.1): display only, the stored figure is untouched (F-281).
+const oneDp = (n) => (Number.isFinite(Number(n)) ? Number(Number(n).toFixed(1)) : n);
+
 function SectionHeading({ title }) {
   return <SectionLabel variant="title" style={styles.sectionHeading}>{title}</SectionLabel>;
+}
+
+// A heading of the read-only summary (the results below the form): the same title, named as a heading to a screen reader.
+function ResultHead({ children }) {
+  return <SectionLabel variant="title" heading style={styles.resultHead}>{children}</SectionLabel>;
 }
 
 function PillGroup({ options, selected, onSelect, keyExtractor, labelExtractor }) {
@@ -222,96 +230,58 @@ function PillGroup({ options, selected, onSelect, keyExtractor, labelExtractor }
 }
 
 function NumericField({ fieldStyle, inputStyle, ...props }) {
-  // CP-10 batch E (2026-07-10): sibling function-component scope (not
-  // prop-drilled `live`/`t` from NutritionTargetsScreen, matching
-  // AddCustomFoodScreen's Field/NumField precedent from batch D), own
-  // useTheme() call and shared buildLiveStyles(t).
   const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
     <TextField
       surface={t.colors.inputBg}
       fieldStyle={[styles.numInputField, fieldStyle]}
-      inputStyle={[styles.numInput, live.numInput, inputStyle]}
+      inputStyle={[styles.numInput, t.type.body, inputStyle]}
       placeholderTextColor={t.colors.textMuted}
       {...props}
     />
   );
 }
 
-function MacroCard({ label, grams, perKg, perKgLbm, basis, kcalPercent, barColor, energyUnit = 'kcal' }) {
-  // CP-10 batch E (2026-07-10): sibling function-component scope, own
-  // useTheme() call and shared buildLiveStyles(t). `barColor` itself already
-  // arrives live from the caller (t.colors.macroProtein/macroCarb/macroFat,
-  // see the render sites below), so it is used as-is; it is theme-neutral
-  // macro-category identity, never an adherence/valence colour (D3 comment
-  // above), so it converts mechanically like any other colour token.
+// One boxed choice (a goal, a protein approach): the shared selected grammar, an ink edge, a SemiBold label and a tick,
+// never colour alone (F-322). A Press, so the hit area and the spoken name come with it.
+function ChoiceCard({ label, detail, selected, onPress, accessibilityLabel, children }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
-  const ratioText =
-    basis === 'lbm' && perKgLbm != null
-      ? `${perKgLbm} g/kg lean`
-      : perKg != null
-        ? `${perKg} g/kg`
-        : null;
+  const choice = selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.md });
   return (
-    <Card radius="md" padding="md" style={styles.macroCard}>
-      <Text style={[styles.macroGrams, live.macroGrams]}>{gramText(`${grams}g`, !!t.redesign)}</Text>
-      <Text style={[styles.macroLabel, live.macroLabel]}>{label}</Text>
-      {/* D3 (design audit 03): a thin proportional bar in the macro's
-          category hue, sized by its share of the day's calories. Category
-          identity only, never adherence, it does not change on hit/miss. */}
-      {kcalPercent != null && barColor ? (
-        <View style={[styles.macroBarTrack, live.macroBarTrack]}>
-          <View
-            style={[
-              styles.macroBarFill,
-              { width: `${Math.min(100, Math.max(0, kcalPercent))}%`, backgroundColor: barColor },
-            ]}
-          />
-        </View>
-      ) : null}
-      {ratioText ? (
-        <Text style={[styles.macroPerKg, live.macroPerKg]}>{ratioText}</Text>
-      ) : null}
-      {/* Descriptive %-of-calories this macro contributes (grams × its Atwater
-          factor ÷ target kcal). Factual readout, not a judgement. */}
-      {kcalPercent != null ? (
-        <Text style={[styles.macroPercent, live.macroPercent]}>{`~${kcalPercent}% of ${energyUnitLabel(energyUnit)}`}</Text>
-      ) : null}
-    </Card>
+    <Press
+      label={accessibilityLabel ?? label}
+      onPress={onPress}
+      accessibilityState={{ selected }}
+      style={[styles.choiceCard, choice.box]}
+    >
+      <View style={styles.choiceHead}>
+        <Type role={choice.labelRole} style={styles.flexFill}>{label}</Type>
+        {selected ? <Icon name="check" role="inline" color={t.colors.textPrimary} /> : null}
+      </View>
+      {detail ? <Type role="detail" tone="muted">{detail}</Type> : null}
+      {children}
+    </Press>
   );
 }
 
 // D3 (design audit 03): each "why" compresses to its one bolded claim (the
 // title carries the number) with the full paragraph behind a disclosure.
-function WhySection({ icon, color, title, body }) {
+function WhySection({ icon, title, body }) {
   const [open, setOpen] = useState(false);
-  // CP-10 batch E (2026-07-10): sibling function-component scope, own
-  // useTheme() call and shared buildLiveStyles(t). The `color` prop itself
-  // already arrives live from the caller (t.colors.warning/primary/success,
-  // see the WhySection render sites below); this is per-topic icon identity
-  // (calories/protein/fat/carbs), not an ED-gated valence mapping, so it
-  // converts mechanically like any other colour token.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
     <View style={styles.whySection}>
-      <TouchableOpacity
-        style={styles.whySectionHeader}
+      <Press
+        label={`${gramText(title, !!t.redesign)}. ${open ? 'Hide' : 'Show'} the explanation`}
         onPress={() => { haptics.selection(); setOpen(v => !v); }}
-        activeOpacity={0.7}
-        accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${gramText(title, !!t.redesign)}. ${open ? 'Hide' : 'Show'} the explanation`}
+        style={styles.whySectionHeader}
       >
-        <View style={[styles.whySectionIcon, { backgroundColor: withAlpha(color, alpha.tint) }]}>
-          <Ionicons name={icon} size={14} color={color} />
-        </View>
-        <Text style={[styles.whySectionTitle, live.whySectionTitle]}>{gramText(title, !!t.redesign)}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} />
-      </TouchableOpacity>
-      {open ? <Text style={[styles.whySectionBody, live.whySectionBody]}>{gramText(body, !!t.redesign)}</Text> : null}
+        <Icon name={icon} role="inline" color={t.colors.textMuted} />
+        <Type role="label" style={styles.flexFill}>{gramText(title, !!t.redesign)}</Type>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+      </Press>
+      {open ? <Type role="sub" tone="muted" style={styles.whySectionBody}>{gramText(body, !!t.redesign)}</Type> : null}
     </View>
   );
 }
@@ -375,7 +345,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // scope, above) on the buildMarkStyle(c) precedent — lead ruling at the
   // batch E review.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const pageSide = usePageSide();
   // Use a shallow selector instead of useAppStore() with no args. The
   // bare call subscribes to the entire store object, so every store
   // mutation (rest timer ticks, sync events, etc.) re-renders this
@@ -440,13 +410,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   const [suppressionKnown, setSuppressionKnown] = useState(false);
   const [trainingStatus, setTrainingStatusState] = useState(TRAINING_STATUS.NATURAL);
   const commitChain = useRef(Promise.resolve());
-  const [expanded,     setExpanded]     = useState(false);
   // L05-NT2 (design audit 2026-07-09): was default-expanded, which forced all
   // four "why" disclosures open on first read and was the single biggest
   // contributor to the ~11-block stacked scroll the finding flagged. Now
-  // collapsed by default, matching the "How was this calculated?" disclosure
-  // (`expanded`, above) it sits beside. Nothing inside either disclosure
-  // changed, still one tap away.
+  // collapsed by default. LOC-865 (F-281): the old "How was this calculated?"
+  // disclosure is folded into this one, so a single door opens the whole
+  // calculation: the four "why" rows and the working underneath them.
   const [whyExpanded,  setWhyExpanded]  = useState(false);
   const [calculating,  setCalculating]  = useState(false);
   const [calm,         setCalm]         = useState(false);
@@ -981,26 +950,51 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  const calcDisabledReason = 'Fill in sex, age, height and weight, and tick the consent box, to calculate.';
+
   if (!coachingSetUp) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Nutrition targets" />
-        <View style={{ paddingHorizontal: t.screenPadding }}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <PageSideContext.Provider value={pageSide}>
+          <BackHeader title="Nutrition targets" />
+        </PageSideContext.Provider>
+        <View style={{ paddingHorizontal: pageSide }}>
           <CoachingSetupCard surface="targets" variant="nutrition" onPress={() => navigation.navigate('CoachingSetup')} />
         </View>
       </SafeAreaView>
     );
   }
 
+  // The one line that says who the numbers are for. Height and weight are written in the same
+  // system: centimetres with kilograms, feet and inches with stones or pounds (F-281).
+  const summaryLine = (() => {
+    const phaseWord = sentenceCase(results?.phase ?? GOALS.find(g => g.key === goal)?.label ?? goal);
+    if (age && weight && heightFt) {
+      const heightText = usesImperialHeight(bodyWeightUnits)
+        ? `${heightFt} ft${heightIn ? ` ${heightIn} in` : ''}`
+        : `${ftInToCm(heightFt, heightIn)} cm`;
+      return joinSep(
+        sex === 'male' ? 'Male' : sex === 'female' ? 'Female' : null,
+        age,
+        heightText,
+        formatBodyWeight(Number(weight), bodyWeightUnits),
+        phaseWord,
+      );
+    }
+    return phaseWord || 'Targets set during coaching setup';
+  })();
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Nutrition targets" />
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <PageSideContext.Provider value={pageSide}>
+        <BackHeader title="Nutrition targets" />
+      </PageSideContext.Provider>
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flexFill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={[styles.content, live.content]}
+          contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]}
           keyboardShouldPersistTaps="handled"
           // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
           // auto-scroll that keeps the focused input visible, so the keyboard
@@ -1013,43 +1007,44 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           // reachable numeric-entry surface.
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
         >
-          <Text style={[styles.pageSubtitle, live.pageSubtitle]}>
-            Calculate your personalised daily calorie and protein targets.
-          </Text>
+          {/* F-281: the subtitle names what the page is. With saved numbers it is a read-only page
+              of those numbers, so it no longer says "Calculate". */}
+          <Type role="sub" tone="muted">
+            {results
+              ? 'Your daily calorie and protein targets, and the reasons behind them.'
+              : 'Calculate your personalised daily calorie and protein targets.'}
+          </Type>
 
-          {/* Founder device order 2026-08-17: the derivation tooltip (a
-              lone glyph hiding an essay that overflowed the screen) is
-              replaced by a proper entry row opening the shared explainer
-              sheet below. */}
-          <TouchableOpacity
-            style={[styles.explainerRow, live.explainerRow]}
-            onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.calories); }}
-            accessibilityRole="button"
-            accessibilityLabel="How these numbers are worked out"
-          >
-            <Ionicons name="calculator-outline" size={16} color={t.colors.textSecondary} />
-            <Text style={[styles.explainerRowText, live.explainerRowText]}>How these numbers are worked out</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-          </TouchableOpacity>
+          {/* Founder device order 2026-08-17: the derivation tooltip (a lone glyph hiding an essay that
+              overflowed the screen) is a proper entry row opening the shared explainer sheet below.
+              F-281: this is the one door to "how these numbers are worked out"; the working for
+              this person's own numbers sits behind "Open the full calculation" in the results. */}
+          <NavGroup>
+            <NavRow
+              icon="calculator-outline"
+              label="How these numbers are worked out"
+              onPress={() => setExplainer(EXPLAINERS.calories)}
+            />
+            <NavRow
+              icon="book-outline"
+              label="New to calories and macros?"
+              sub="5-minute guide to what these numbers mean and how to actually use them."
+              onPress={() => navigation.navigate('NutritionEducation')}
+            />
+          </NavGroup>
 
-          {/* Education entry point, surfaces a 5-min nutrition primer for
-              users new to tracking. Doesn't change targets, just teaches. */}
-          <Card
-            onPress={() => { haptics.selection(); navigation.navigate('NutritionEducation'); }}
-            radius="md"
-            padding="md"
-            style={[styles.eduCard, live.eduCard]}
-            accessibilityLabel="New to calories and macros? Open the 5-minute guide"
-          >
-            <View style={[styles.eduIconWrap, live.eduIconWrap]}>
-              <Ionicons name="book-outline" size={18} color={t.colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.eduTitle, live.eduTitle]}>New to calories and macros?</Text>
-              <Text style={[styles.eduBody, live.eduBody]}>5-minute guide to what these numbers mean and how to actually use them.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-          </Card>
+          {/* The summary of who the numbers are for, with the door to the editable calculator. */}
+          {formCollapsed && results ? (
+            <Card radius="md" padding="md" style={styles.collapsedSummary}>
+              <Type role="label">{summaryLine}</Type>
+              <TextAction
+                label="Adjust"
+                icon="settings-outline"
+                onPress={() => setFormCollapsed(false)}
+                accessibilityLabel="Adjust"
+              />
+            </Card>
+          ) : null}
 
           {/* U-C-1: "Set it for me" fast path. Gives a usable daily target from
               the prefilled body stats before the full form. Reuses the single
@@ -1057,33 +1052,23 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               unchanged); the full form is one tap away via "Fine-tune". */}
           {formCollapsed && !results ? (
             <Card style={styles.fastCard}>
-              <Text style={[styles.fastTitle, live.fastTitle]}>Set it for me</Text>
-              <Text style={[styles.fastSubtitle, live.fastSubtitle]}>
+              <Type role="section">Set it for me</Type>
+              <Type role="sub" tone="muted">
                 Answer a few quick questions and your coach will set a starting daily target. You can fine-tune anything afterwards.
-              </Text>
+              </Type>
 
-              <Text style={[styles.fieldLabel, live.fieldLabel]}>Your goal</Text>
+              <Type role="label">Your goal</Type>
               <View style={styles.goalGrid}>
-                {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => {
-                  const active = goal === g.key;
-                  return (
-                    <Card
-                      key={g.key}
-                      onPress={() => { haptics.selection(); setGoal(g.key); }}
-                      radius="md"
-                      padding="md"
-                      style={[styles.goalCard, active && [styles.goalCardActive, live.goalCardActive]]}
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`${g.label}, ${g.detail}`}
-                    >
-                      {active && (
-                        <Ionicons name="checkmark-circle" size={14} color={t.colors.primary} style={styles.goalCheck} />
-                      )}
-                      <Text style={[styles.goalLabel, live.goalLabel, active && [styles.goalLabelActive, live.goalLabelActive]]}>{g.label}</Text>
-                      <Text style={[styles.goalDetail, live.goalDetail, active && [styles.goalDetailActive, live.goalDetailActive]]}>{g.detail}</Text>
-                    </Card>
-                  );
-                })}
+                {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
+                  <ChoiceCard
+                    key={g.key}
+                    label={g.label}
+                    detail={g.detail}
+                    selected={goal === g.key}
+                    onPress={() => { haptics.selection(); setGoal(g.key); }}
+                    accessibilityLabel={`${g.label}, ${g.detail}`}
+                  />
+                ))}
               </View>
 
               {/* U-C-1: the minimum inputs the engine needs (sex, age, height,
@@ -1093,37 +1078,37 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   protein approach and body fat % keep their defaults behind
                   "Fine-tune these numbers". */}
               <View style={styles.formGroup}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Sex</Text>
+                <Type role="label">Sex</Type>
                 <PillGroup
                   options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }]}
                   selected={sex}
                   onSelect={(v) => { if (profileLoaded) setSex(v); }}
                 />
-                <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.sex}</Text>
+                <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.sex}</Type>
               </View>
               <View style={styles.formGroup}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Age</Text>
+                <Type role="label">Age</Type>
                 <AgeYearsField value={age} onChangeText={setAge} />
-                <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.age}</Text>
+                <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.age}</Type>
               </View>
               <View style={styles.formGroup}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Height</Text>
+                <Type role="label">Height</Type>
                 <HeightFeetInchesField
                   feet={heightFt}
                   onChangeFeet={setHeightFt}
                   inches={heightIn}
                   onChangeInches={setHeightIn}
                 />
-                <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.height}</Text>
+                <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.height}</Type>
               </View>
               <View style={styles.formGroup}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Current weight (kg)</Text>
+                <Type role="label">Current weight (kg)</Type>
                 {/* D94 (Campaign 3, F5): this field takes kilograms whatever
                     display unit the user set elsewhere; say so rather than
                     silently ignoring the preference. Converting the field
                     itself is safety-adjacent (weight feeds the floor maths)
                     and stays with the founder's FR-1 territory. */}
-                <Text style={[styles.fieldHintKg, live.fieldHintKg]}>Entered in kilograms, whatever unit you display elsewhere.</Text>
+                <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
                 <NumericField
                   value={weight}
                   onChangeText={setWeight}
@@ -1132,17 +1117,17 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   maxLength={5}
                   accessibilityLabel="Current weight in kilograms"
                 />
-                <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.weight}</Text>
+                <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.weight}</Type>
               </View>
 
               {/* The same GDPR consent the full form requires, bound to the same
                   state, only one of the two ever renders at a time. */}
               <Card style={styles.consentCard}>
-                <Ionicons name="lock-closed-outline" size={18} color={t.colors.textSecondary} style={{ marginTop: spacing.xxs }} />
+                <Icon name="lock-closed-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.consentBody}>
-                  <Text style={[styles.consentText, live.consentText]}>
+                  <Type role="sub" tone="muted">
                     Your body data is stored on this device and synced to your Volyume account so your devices stay in step. It is never shared with anyone beyond the secure EU service that stores your Volyume data, and you can delete it at any time.
-                  </Text>
+                  </Type>
                   <ConsentCheckboxRow
                     checked={consent}
                     onPress={() => setConsent(v => !v)}
@@ -1152,27 +1137,21 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 </View>
               </Card>
 
-              <Button
-                title={calculating ? 'Setting…' : 'Set my targets'}
+              <PrimaryButton
+                label={calculating ? 'Setting…' : 'Set my targets'}
                 icon={calculating ? 'hourglass-outline' : 'calculator-outline'}
                 onPress={handleCalculate}
                 disabled={!formComplete || calculating}
-                variant="primary"
-                style={[styles.calcBtn, live.calcBtn, (!formComplete || calculating) && [styles.calcBtnDisabled, live.calcBtnDisabled]]}
-                textStyle={[styles.calcBtnText, live.calcBtnText, !formComplete && [styles.calcBtnTextDisabled, live.calcBtnTextDisabled]]}
+                disabledReason={calculating ? undefined : calcDisabledReason}
                 accessibilityLabel="Set my targets"
               />
 
               {/* Founder device report 2026-08-06 (bare text links on the
                   check-in flow): standalone quiet actions render the shared
-                  Button outline variant app-wide. */}
-              <Button
-                title="Fine-tune these numbers"
-                variant="outline"
-                size="sm"
+                  Button. */}
+              <TextAction
+                label="Fine-tune these numbers"
                 icon="options-outline"
-                fullWidth={false}
-                style={styles.fineTuneLink}
                 onPress={() => { haptics.selection(); setFormCollapsed(false); }}
                 accessibilityLabel="Fine-tune these numbers"
               />
@@ -1188,43 +1167,39 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* Biological sex */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Sex</Text>
+            <Type role="label">Sex</Type>
             <PillGroup
               options={[{ key: 'male', label: 'Male' }, { key: 'female', label: 'Female' }]}
               selected={sex}
               onSelect={(v) => { if (profileLoaded) setSex(v); }}
             />
-            <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.sex}</Text>
+            <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.sex}</Type>
           </View>
 
           {/* Age */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Age</Text>
+            <Type role="label">Age</Type>
             <AgeYearsField value={age} onChangeText={setAge} />
-            <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.age}</Text>
+            <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.age}</Type>
           </View>
 
           {/* Height */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Height</Text>
+            <Type role="label">Height</Type>
             <HeightFeetInchesField
               feet={heightFt}
               onChangeFeet={setHeightFt}
               inches={heightIn}
               onChangeInches={setHeightIn}
             />
-            <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.height}</Text>
+            <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.height}</Type>
           </View>
 
           {/* Weight */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Current weight (kg)</Text>
-                {/* D94 (Campaign 3, F5): this field takes kilograms whatever
-                    display unit the user set elsewhere; say so rather than
-                    silently ignoring the preference. Converting the field
-                    itself is safety-adjacent (weight feeds the floor maths)
-                    and stays with the founder's FR-1 territory. */}
-                <Text style={[styles.fieldHintKg, live.fieldHintKg]}>Entered in kilograms, whatever unit you display elsewhere.</Text>
+            <Type role="label">Current weight (kg)</Type>
+            {/* D94 (Campaign 3, F5): see the note on the quick card's weight field. */}
+            <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
             <NumericField
               value={weight}
               onChangeText={setWeight}
@@ -1233,12 +1208,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               maxLength={5}
               accessibilityLabel="Current weight in kilograms"
             />
-            <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.weight}</Text>
+            <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.weight}</Type>
           </View>
 
           {/* Body fat */}
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Body fat estimate % <Text style={[styles.optional, live.optional]}>(optional)</Text></Text>
+            <Type role="label">Body fat estimate % <Type role="label" tone="muted">(optional)</Type></Type>
             <NumericField
               value={bodyFat}
               onChangeText={setBodyFat}
@@ -1247,13 +1222,13 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               maxLength={4}
               accessibilityLabel="Body fat estimate percentage"
             />
-            <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.sensitiveNote]}>{CALCULATION_ONLY_NOTES.bodyFat}</Text>
+            <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.bodyFat}</Type>
           </View>
 
           {/* BF Source, only shown when BF is entered */}
           {bodyFat.trim() ? (
             <View style={styles.formGroup}>
-              <Text style={[styles.fieldLabel, live.fieldLabel]}>Estimate source</Text>
+              <Type role="label">Estimate source</Type>
               <PillGroup
                 options={BF_SOURCES}
                 selected={bfSource}
@@ -1267,7 +1242,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <SectionHeading title="Activity & training" />
 
           <View style={styles.formGroup}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Activity level</Text>
+            <Type role="label">Activity level</Type>
             <PillGroup
               options={ACTIVITY_OPTIONS}
               selected={activity}
@@ -1279,15 +1254,15 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               under calm mode or an open ED flag. */}
           {!suppressed ? (
             <View style={styles.formGroup}>
-              <Text style={[styles.fieldLabel, live.fieldLabel]}>Training status</Text>
+              <Type role="label">Training status</Type>
               <PillGroup
                 options={[{ key: TRAINING_STATUS.NATURAL, label: 'Natural' }, { key: TRAINING_STATUS.ENHANCED, label: 'Enhanced' }]}
                 selected={trainingStatus}
                 onSelect={handleTrainingStatus}
               />
-              <Text style={[styles.fieldHintKg, live.fieldHintKg, styles.statusHint]}>
+              <Type role="detail" tone="muted">
                 Kept on this phone only. Enhanced lets the weekly coach accept faster weight gain during a building phase.
-              </Text>
+              </Type>
             </View>
           ) : null}
 
@@ -1296,35 +1271,16 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <SectionHeading title="Goal & phase" />
 
           <View style={styles.goalGrid}>
-            {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => {
-              const active = goal === g.key;
-              return (
-                <Card
-                  key={g.key}
-                  onPress={() => { haptics.selection(); setGoal(g.key); }}
-                  radius="md"
-                  padding="md"
-                  style={[styles.goalCard, active && [styles.goalCardActive, live.goalCardActive]]}
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={g.label}
-                >
-                  {active && (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={14}
-                      color={t.colors.primary}
-                      style={styles.goalCheck}
-                    />
-                  )}
-                  <Text style={[styles.goalLabel, live.goalLabel, active && [styles.goalLabelActive, live.goalLabelActive]]}>
-                    {g.label}
-                  </Text>
-                  <Text style={[styles.goalDetail, live.goalDetail, active && [styles.goalDetailActive, live.goalDetailActive]]}>
-                    {g.detail}
-                  </Text>
-                </Card>
-              );
-            })}
+            {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
+              <ChoiceCard
+                key={g.key}
+                label={g.label}
+                detail={g.detail}
+                selected={goal === g.key}
+                onPress={() => { haptics.selection(); setGoal(g.key); }}
+                accessibilityLabel={g.label}
+              />
+            ))}
           </View>
 
           {/* ── SECTION 4: PROTEIN APPROACH ───────────────────────────────────────────────── */}
@@ -1334,51 +1290,38 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <View style={styles.approachNote}>
             {/* F-195: the 16 dp glyph keeps its place; the touch area grows to 48 dp through hitSlopFor. */}
             <Press
+              label="About protein target guidelines"
               onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.proteinApproaches); }}
               visual={16}
-              label="About protein target guidelines"
             >
-              <Ionicons name="information-circle-outline" size={16} color={t.colors.textSecondary} />
+              <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
             </Press>
-            <Text style={[styles.approachNoteText, live.approachNoteText]}>Different guidelines use different targets. Pick the level you can consistently sustain.</Text>
+            <Type role="detail" tone="muted" style={styles.flexFill}>Different guidelines use different targets. Pick the level you can consistently sustain.</Type>
           </View>
 
           {['standard', 'optimised', 'advanced', 'custom'].map(key => {
             const ap = PROTEIN_APPROACHES[key];
             const active = proteinApproach === key;
             return (
-              <Card
+              <ChoiceCard
                 key={key}
+                label={ap.label}
+                selected={active}
                 onPress={() => { haptics.selection(); setProteinApproach(key); }}
-                radius="md"
-                padding="md"
-                style={[styles.approachCard, active && [styles.approachCardActive, live.approachCardActive]]}
-                accessibilityState={{ selected: active }}
                 accessibilityLabel={ap.label}
               >
-                <View style={styles.approachCardHeader}>
-                  {active && <Ionicons name="checkmark-circle" size={14} color={t.colors.primary} style={{ marginRight: spacing.xs }} />}
-                  <Text style={[styles.approachCardLabel, live.approachCardLabel, active && [styles.approachCardLabelActive, live.approachCardLabelActive]]}>
-                    {ap.label}
-                  </Text>
-                  <Text style={[styles.approachCardRange, live.approachCardRange, active && [styles.approachCardRangeActive, live.approachCardRangeActive]]}>
-                    {key !== 'custom' ? ap.range : ''}
-                  </Text>
-                  {key === 'optimised' && (
-                    <View style={[styles.recommendedBadge, live.recommendedBadge]}>
-                      <Text style={[styles.recommendedBadgeText, live.recommendedBadgeText]}>Recommended</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.approachCardDesc, live.approachCardDesc, active && [styles.approachCardDescActive, live.approachCardDescActive]]}>
-                  {ap.description}
-                </Text>
+                {key !== 'custom' ? (
+                  <Type role="detail" tone="muted">
+                    {joinSep(ap.range, key === 'optimised' ? 'Recommended' : null)}
+                  </Type>
+                ) : null}
+                <Type role="detail" tone="muted">{ap.description}</Type>
                 {active && key === 'custom' && (
                   <View style={styles.customProteinRow}>
-                    <Text style={[styles.customProteinLabel, live.customProteinLabel]}>Protein target</Text>
+                    <Type role="label" style={styles.flexFill}>Protein target</Type>
                     <NumericField
                       fieldStyle={styles.customProteinInputField}
-                      inputStyle={[styles.customProteinInput, live.customProteinInput]}
+                      inputStyle={styles.customProteinInput}
                       value={customProteinGPerKg}
                       onChangeText={setCustomProteinGPerKg}
                       placeholder="e.g. 2.0"
@@ -1386,21 +1329,21 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       maxLength={4}
                       accessibilityLabel="Protein target, grams per kilogram"
                     />
-                    <Text style={[styles.customProteinUnit, live.customProteinUnit]}>g / kg</Text>
+                    <Type role="label">g/kg</Type>
                   </View>
                 )}
-              </Card>
+              </ChoiceCard>
             );
           })}
 
           {/* ── GDPR Consent ───────────────────────────────────────────────────────────────────── */}
 
           <Card style={styles.consentCard}>
-            <Ionicons name="lock-closed-outline" size={18} color={t.colors.textSecondary} style={{ marginTop: spacing.xxs }} />
+            <Icon name="lock-closed-outline" role="row" color={t.colors.textMuted} />
             <View style={styles.consentBody}>
-              <Text style={[styles.consentText, live.consentText]}>
+              <Type role="sub" tone="muted">
                 Your body data is stored on this device and synced to your Volyume account so your devices stay in step. It is never shared with anyone beyond the secure EU service that stores your Volyume data, and you can delete it at any time.
-              </Text>
+              </Type>
               <ConsentCheckboxRow
                 checked={consent}
                 onPress={() => setConsent(v => !v)}
@@ -1412,41 +1355,15 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           </>) : null}
 
-          {formCollapsed && results ? (
-            <Card radius="md" padding="md" style={styles.collapsedSummary}>
-              <View style={styles.collapsedRow}>
-                <Ionicons name="nutrition" size={14} color={t.colors.textMuted} />
-                <Text style={[styles.collapsedText, live.collapsedText]} numberOfLines={1}>
-                  {age && weight && heightFt
-                    ? `${sex === 'male' ? 'Male · ' : sex === 'female' ? 'Female · ' : ''}${age} · ${heightFt} ft${heightIn ? ` ${heightIn} in` : ''} · ${formatBodyWeight(Number(weight), bodyWeightUnits)} · ${results?.phase ?? GOALS.find(g => g.key === goal)?.label ?? goal}`
-                    : `${results?.phase ?? GOALS.find(g => g.key === goal)?.label ?? 'Targets set during coaching setup'}`}
-                </Text>
-              </View>
-              <Button
-                title="Adjust"
-                icon="settings-outline"
-                onPress={() => setFormCollapsed(false)}
-                variant="outline"
-                size="sm"
-                fullWidth={false}
-                style={[styles.reconfigureBtn, live.reconfigureBtn]}
-                textStyle={[styles.reconfigureBtnText, live.reconfigureBtnText]}
-                accessibilityLabel="Adjust"
-              />
-            </Card>
-          ) : null}
-
           {/* ── Calculate button, only shown when form is open ───────────────────────────── */}
 
           {!formCollapsed && (
-            <Button
-              title={calculating ? 'Calculating…' : 'Calculate targets'}
+            <PrimaryButton
+              label={calculating ? 'Calculating…' : 'Calculate targets'}
               icon={calculating ? 'hourglass-outline' : 'calculator-outline'}
               onPress={handleCalculate}
               disabled={!formComplete || calculating}
-              variant="primary"
-              style={[styles.calcBtn, live.calcBtn, (!formComplete || calculating) && [styles.calcBtnDisabled, live.calcBtnDisabled]]}
-              textStyle={[styles.calcBtnText, live.calcBtnText, !formComplete && [styles.calcBtnTextDisabled, live.calcBtnTextDisabled]]}
+              disabledReason={calculating ? undefined : calcDisabledReason}
               accessibilityLabel="Calculate targets"
             />
           )}
@@ -1455,7 +1372,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {results ? (
             <View style={styles.resultsSection}>
-              {/* Hero card. targetKcal is persisted but the ±10% range is
+              {/* Hero panel. targetKcal is persisted but the ±10% range is
                   not, so a record loaded from the DB has no kcalMin/kcalMax
                  , derive them rather than crash on undefined. */}
               {(() => {
@@ -1463,24 +1380,19 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const kMin = Math.round(Number(results.kcalMin) || tk * 0.9);
                 const kMax = Math.round(Number(results.kcalMax) || tk * 1.1);
                 return (
-                  <Card elevated padding="xl" style={styles.heroCard}>
-                    <Text style={[styles.heroLabel, live.heroLabel]}>Daily energy target</Text>
-                    {t.redesign ? (
-                      // LOC-742 Step 7: the hero figure is a wrapping row of
-                      // whole pieces ("2,650" and "kcal"), never shrunk or cut:
-                      // at 2.0x text on a 360 wide phone the one-line figure ran
-                      // past the page edge.
-                      <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>
-                    ) : (
-                    <Text style={[styles.heroKcal, live.heroKcal]}>
-                      {formatEnergy(tk, energyUnit)} {energyUnitLabel(energyUnit)}
-                    </Text>
-                    )}
-                    <Text style={[styles.heroRange, live.heroRange]}>
+                  <Card padding="lg" style={styles.heroCard}>
+                    <Type role="eyebrow" tone="muted">Daily energy target</Type>
+                    {/* LOC-742 Step 7: the hero figure is a wrapping row of
+                        whole pieces ("2,650" and "kcal"), never shrunk or cut. */}
+                    <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>
+                    <Type role="detail" tone="muted">
                       Estimated range: {formatEnergy(kMin, energyUnit)} to {formatEnergy(kMax, energyUnit)} {energyUnitLabel(energyUnit)}
-                    </Text>
+                    </Type>
                     {/* D226: the slider, inside the estimated range. Hidden
-                        under calm mode or an open ED flag (chooseActive). */}
+                        under calm mode or an open ED flag (chooseActive).
+                        F-281: its two ends are the lowest and highest target
+                        you can choose, named so they do not read as a second
+                        estimate beside the range above. */}
                     {chooseActive ? (
                       <View style={styles.energyChoice}>
                         <EnergySlider
@@ -1496,77 +1408,82 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                           accessibilityLabel="Daily energy target"
                         />
                         <View style={styles.energyChoiceEnds}>
-                          <Text style={[styles.heroRange, live.heroRange]}>{formatEnergy(bounds.min, energyUnit)}</Text>
-                          <Text style={[styles.heroRange, live.heroRange]}>{formatEnergy(bounds.max, energyUnit)}</Text>
+                          <Type role="detail" tone="muted">{`Lowest ${formatEnergy(bounds.min, energyUnit)}`}</Type>
+                          <Type role="detail" tone="muted">{`Highest ${formatEnergy(bounds.max, energyUnit)}`}</Type>
                         </View>
                         {bounds.heldBy ? (
-                          <Text style={[styles.heroRange, live.heroRange, styles.energyChoiceNote]}>
+                          <Type role="detail" tone="muted">
                             The lowest you can choose is set by the minimum your body needs.
-                          </Text>
+                          </Type>
                         ) : null}
                       </View>
                     ) : null}
                     {/* NU-7: make the floor's action legible. floorApplied is the
                         engine's structured signal that a safety system raised
-                        this target (sex floor or the 1.5% rate gate). Valence
-                        mapping preserved: floorApplied always reads as the
-                        success/protective colour (colors.success -> t.colors.success),
-                        never warning/error, exactly as before. */}
+                        this target (sex floor or the 1.5% rate gate). The words
+                        carry it; no colour is the only carrier. */}
                     {results.floorApplied ? (
                       <View style={styles.heroFloorRow}>
-                        <Ionicons name="shield-checkmark-outline" size={14} color={t.colors.success} />
-                        <Text style={[styles.heroFloorText, live.heroFloorText]}>Held at your safe minimum</Text>
+                        <Icon name="shield-checkmark-outline" role="inline" color={t.colors.textPrimary} />
+                        <Type role="sub" style={styles.flexFill}>Held at your safe minimum</Type>
                       </View>
                     ) : null}
                     {/* C5-P21-01 (D96): provenance, stated where the number
-                        is. The full derivation exists in the tooltip at the
-                        top of this screen, but the figure itself carried no
-                        statement of where it came from. Both halves, in the
-                        register the audit asks for: profile plus research
-                        now, learned from your own data over time. It claims
-                        no learned history, so it is honest on day 0. */}
-                    {/* C6 closeout B4: two variants of the same sentence,
-                        selected on whether a calorie change has ever been
-                        APPLIED. Day-0 wording unchanged; the calibrated
-                        variant claims only what is true - the target has
-                        been adjusted from the user's own evidence - with
-                        no counts, no percentages, no precision claims. */}
-                    <Text style={[styles.heroProvenance, live.heroProvenance]}>
+                        is. Both halves, in the register the audit asks for:
+                        profile plus research now, learned from your own data
+                        over time. C6 closeout B4: two variants of the same
+                        sentence, selected on whether a calorie change has
+                        ever been APPLIED; the calibrated variant claims only
+                        what is true, with no counts, no percentages, no
+                        precision claims. */}
+                    <Type role="detail" tone="muted">
                       {calorieEverApplied
                         ? 'Started from your profile and the research; this target has since been adjusted from your own weigh-ins and logging.'
                         : 'Worked out from your profile and the research, then adjusted as your weigh-ins and food logging build up.'}
-                    </Text>
+                    </Type>
                   </Card>
                 );
               })()}
 
-              {/* Macro cards. The %-of-kcal subline is descriptive: each macro's
-                  grams × its Atwater factor (P/C 4, F 9) ÷ the target kcal. */}
+              {/* Macro panel: one ink, a bar each. The %-of-kcal figure is descriptive:
+                  each macro's grams × its Atwater factor (P/C 4, F 9) ÷ the target kcal. */}
               {(() => {
                 const tk = Math.round(Number(results.targetKcal) || 0);
                 const pct = (grams, factor) =>
                   tk > 0 && grams > 0 ? Math.round(((grams * factor) / tk) * 100) : null;
+                const perKgText =
+                  results.proteinBasis === 'lbm' && results.proteinGPerKgLbm != null
+                    ? `${oneDp(results.proteinGPerKgLbm)} g/kg lean`
+                    : results.proteinGPerKg != null
+                      ? `${oneDp(results.proteinGPerKg)} g/kg`
+                      : null;
+                const macroRows = [
+                  { key: 'protein', label: 'Protein', grams: results.proteinG, ratio: perKgText, percent: pct(results.proteinG, 4) },
+                  { key: 'carbs', label: 'Carbs', grams: results.carbsG, ratio: null, percent: pct(results.carbsG, 4) },
+                  { key: 'fat', label: 'Fat', grams: results.fatG, ratio: null, percent: pct(results.fatG, 9) },
+                ];
                 return (
-                  <View style={styles.macroRow}>
-                    <MacroCard
-                      label="Protein"
-                      grams={results.proteinG}
-                      perKg={results.proteinGPerKg}
-                      perKgLbm={results.proteinGPerKgLbm}
-                      basis={results.proteinBasis}
-                      kcalPercent={pct(results.proteinG, 4)}
-                      barColor={t.colors.macroProtein}
-                      energyUnit={energyUnit}
-                    />
-                    <MacroCard label="Carbs" grams={results.carbsG} kcalPercent={pct(results.carbsG, 4)} barColor={t.colors.macroCarb} energyUnit={energyUnit} />
-                    <MacroCard label="Fat"   grams={results.fatG}   kcalPercent={pct(results.fatG, 9)}   barColor={t.colors.macroFat} energyUnit={energyUnit} />
-                  </View>
+                  <Card padding="lg">
+                    {macroRows.map(({ key, label, grams, ratio, percent }) => (
+                      <MacroBar
+                        key={key}
+                        label={label}
+                        figures={joinSep(
+                          gramText(`${grams}g`, !!t.redesign),
+                          ratio,
+                          percent != null ? `~${percent}% of ${energyUnitLabel(energyUnit)}` : null,
+                        )}
+                        value={percent ?? 0}
+                        max={100}
+                      />
+                    ))}
+                  </Card>
                 );
               })()}
 
               {/* ── Per-meal protein distribution ───────────────────
                   Guidance only, daily total unchanged. Splits the
-                  prescribed daily protein across 3 to 6 meals, with
+                  prescribed daily protein across 3 to 8 meals, with
                   the recommended count chosen to keep per-meal in the
                   0.4 to 0.55 g/kg muscle protein synthesis window. */}
               {results.proteinG > 0 && (() => {
@@ -1592,133 +1509,95 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 }
 
                 return (
-                  // L05-NT2: padding="md" (was the Card default "lg") so this
-                  // secondary detail card sits visually below the heroCard's
-                  // padding="xl", tightening the results stack without
-                  // changing any of its content.
-                  <Card padding="md" style={styles.perMealCard}>
+                  <View>
                     <View style={styles.perMealHeader}>
-                      <Text style={[styles.perMealHeading, live.perMealHeading]}>PER MEAL</Text>
+                      <ResultHead>Per meal</ResultHead>
                       <Press
-                        onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.perMeal); }}
-                        visual={14}
                         label="About splitting protein across the day"
+                        onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.perMeal); }}
+                        visual={16}
                       >
-                        <Ionicons name="information-circle-outline" size={14} color={t.colors.textSecondary} />
+                        <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
                       </Press>
                     </View>
+                    <Card padding="lg" style={styles.perMealCard}>
+                      <Type role="stat">{gramText(`${perMeal}g`, !!t.redesign)}</Type>
+                      <Type role="detail" tone="muted">protein per meal</Type>
 
-                    <View style={styles.perMealCenter}>
-                      <Text style={[styles.perMealValue, live.perMealValue]}>{gramText(`${perMeal}g`, !!t.redesign)}</Text>
-                      <Text style={[styles.perMealUnit, live.perMealUnit]}>protein per meal</Text>
-                    </View>
-
-                    <View style={styles.mealDotsRow}>
-                      {Array.from({ length: effectiveMeals }).map((_, i) => (
-                        <View key={i} style={[styles.mealDot, live.mealDot]} />
-                      ))}
-                    </View>
-
-                    {/* Campaign 3 discoverability audit, finding #4 (docs/
-                        discoverability-audit-2026-08-10/SETTINGS-INVENTORY.md
-                        §4 #4): this control and MealPlanScreen's "Meals per
-                        day" row used to share an identical label while
-                        writing different keys with different effects, so a
-                        user who set one and checked the other saw an
-                        unexplained mismatch. Traced every reader of
-                        @volyume_meals_per_day: it is not display-only here.
-                        DiaryScreen.js reads it to size the diary's numbered
-                        meal-slot ladder and FoodSearchScreen.js reads it to
-                        split what is left today across the Suggested tab
-                        (the MealNames screen, a third reader, was deleted
-                        under D228 item 6). MealPlanScreen's
-                        mealPlanMealsPerDay only sizes the separate
-                        auto-generated Meal Plan and is untouched by this
-                        fix. Label and sub below name the true, wider
-                        consequence instead of promising only the protein
-                        split shown on this card. */}
-                    <Text style={[styles.mealCountSectionLabel, live.mealCountSectionLabel]}>Diary meals per day</Text>
-                    <Text style={[styles.mealCountSectionSub, live.mealCountSectionSub]}>Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.</Text>
-                    <View style={styles.mealCountRow}>
-                      <Text style={[styles.mealCountLabel, live.mealCountLabel]}>Across</Text>
-                      <View style={styles.mealCountChips}>
+                      {/* Campaign 3 discoverability audit, finding #4 (docs/
+                          discoverability-audit-2026-08-10/SETTINGS-INVENTORY.md
+                          §4 #4): this control and MealPlanScreen's meal-count
+                          row used to share an identical label while writing
+                          different keys with different effects. Traced every
+                          reader of @volyume_meals_per_day: it is not display-
+                          only here. DiaryScreen.js reads it to size the diary's
+                          numbered meal-slot ladder and FoodSearchScreen.js reads
+                          it to split what is left today across the Suggested
+                          tab. MealPlanScreen's own key only sizes the separate
+                          auto-generated plan and is untouched. The label and
+                          sub below name the true, wider consequence. */}
+                      <Type role="label" style={styles.perMealLabel}>Diary meals per day</Type>
+                      <Type role="detail" tone="muted">Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.</Type>
+                      <View style={styles.pillWrap}>
                         {[3, 4, 5, 6, 7, 8].map(n => {
                           const active = effectiveMeals === n;
                           const isRecommended = recommended === n;
                           return (
-                            <TouchableOpacity
+                            <Chip
                               key={n}
-                              style={[styles.mealCountChip, live.mealCountChip, active && [styles.mealCountChipActive, live.mealCountChipActive]]}
+                              label={String(n)}
+                              selected={active}
                               onPress={() => { haptics.selection(); changeMealsPerDay(n); }}
-                              accessibilityRole="button"
                               accessibilityLabel={`${n} meals per day${isRecommended ? ', recommended' : ''}`}
-                              accessibilityState={{ selected: active }}
-                            >
-                              <Text style={[styles.mealCountChipText, live.mealCountChipText, active && [styles.mealCountChipTextActive, live.mealCountChipTextActive]]}>
-                                {n}
-                              </Text>
-                              {isRecommended && (
-                                <View style={[styles.mealCountRecDot, live.mealCountRecDot]} />
-                              )}
-                            </TouchableOpacity>
+                            />
                           );
                         })}
                       </View>
-                      <Text style={[styles.mealCountLabel, live.mealCountLabel]}>meals per day</Text>
-                    </View>
 
-                    <Text style={[styles.mealCountRecCaption, live.mealCountRecCaption]}>
-                      <Text style={[styles.mealCountRecCaptionDot, live.mealCountRecCaptionDot]}>●</Text>
-                      {` Recommended: ${recommended} meals per day for this protein target`}
-                    </Text>
+                      <Type role="detail" tone="muted">{`Recommended: ${recommended} meals per day for this protein target`}</Type>
 
-                    {mealsPerDay !== null && mealsPerDay !== recommended && (
-                      <Button
-                        title="Use recommended"
-                        icon="checkmark-circle-outline"
-                        onPress={() => changeMealsPerDay(recommended)}
-                        variant="outline"
-                        size="sm"
-                        fullWidth={false}
-                        style={[styles.mealCountRecButton, live.mealCountRecButton]}
-                        textStyle={[styles.mealCountRecButtonText, live.mealCountRecButtonText]}
-                        accessibilityLabel={`Use Volyume's recommended ${recommended} meals per day`}
-                      />
-                    )}
+                      {mealsPerDay !== null && mealsPerDay !== recommended && (
+                        <TextAction
+                          label="Use recommended"
+                          icon="checkmark-circle-outline"
+                          onPress={() => changeMealsPerDay(recommended)}
+                          accessibilityLabel={`Use Volyume's recommended ${recommended} meals per day`}
+                        />
+                      )}
 
-                    {windowHint && (
-                      <View style={[styles.perMealHint, live.perMealHint]}>
-                        <Ionicons name="information-circle-outline" size={13} color={t.colors.warning} />
-                        <Text style={[styles.perMealHintText, live.perMealHintText]}>{gramText(windowHint, !!t.redesign)}</Text>
-                      </View>
-                    )}
-                  </Card>
+                      {windowHint && (
+                        <AttentionLine>{gramText(windowHint, !!t.redesign)}</AttentionLine>
+                      )}
+                    </Card>
+                  </View>
                 );
               })()}
 
-              {/* ── How we got here (D3, design audit 03): the rationale,
-                  phase and confidence merged into ONE card instead of three
-                  same-shape siblings. Every element is unchanged; only the
-                  grouping and header treatment moved. ── */}
-              {/* L05-NT2: padding="md" (was Card default "lg"), same density
-                  rationale as perMealCard above. */}
-              <Card padding="md" style={styles.howCard}>
-              <Text style={[styles.howCardTitle, live.howCardTitle]}>Why these targets</Text>
+              {/* ── Why these targets (D3, design audit 03): the rationale,
+                  phase and confidence merged into ONE panel. LOC-865 (F-280,
+                  F-281): the working behind the numbers opens from ONE row,
+                  "Open the full calculation", which holds both the four
+                  "why" rows and the formula table that used to sit behind a
+                  third link. ── */}
+              <View>
+              <ResultHead>Why these targets</ResultHead>
+              <Card padding="lg" style={styles.whyCard}>
 
               {/* Phase, may be absent when loaded from DB */}
               {(results.goal || results.phase) ? (
                 <View style={styles.howPhaseBlock}>
-                  <Text style={[styles.phaseTitle, live.phaseTitle]}>
-                    {results.phase || GOALS.find(g => g.key === results.goal)?.label || ''}
-                  </Text>
-                  <Text style={[styles.phaseDesc, live.phaseDesc]}>
+                  <Type role="label">
+                    {sentenceCase(results.phase || GOALS.find(g => g.key === results.goal)?.label || '')}
+                  </Type>
+                  <Type role="detail" tone="muted">
                     {PHASE_DESCRIPTIONS[results.goal] ?? ''}
-                  </Text>
+                  </Type>
                 </View>
               ) : null}
 
               {/* ── Why these numbers for you? ─────────────────────── */}
               {(() => {
+
                 // Derive weight, form state is preferred; fall back to back-calculation
                 const formWeightKg = parseDecimalInput(weight) > 0 ? parseDecimalInput(weight) : null;
                 // proteinGPerKg may be absent when results come from the DB (DB stores
@@ -1780,7 +1659,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const proteinWhy = results.proteinBasis === 'lbm'
                   ? (() => {
                       const estimatedLabel = results.confidence === 'low' ? 'about' : 'roughly';
-                      const lbmLine = `You have ${estimatedLabel} ${lbmKg} kg of muscle and bone. At ${results.proteinGPerKgLbm} g per kg of that muscle mass, ${results.proteinG}g is based on ${approachLabel}. `;
+                      const lbmLine = `You have ${estimatedLabel} ${lbmKg} kg of muscle and bone. At ${oneDp(results.proteinGPerKgLbm)} g per kg of that muscle mass, ${results.proteinG}g is based on ${approachLabel}. `;
                       const scalingLine = results.confidence === 'low'
                         ? `Because this uses a best estimate, treat it as a sensible starting point rather than an exact measurement. `
                         : `Your coach scales to muscle mass rather than total weight because fat tissue does not need protein to maintain itself. This gives a more precise target regardless of your body fat level. `;
@@ -1795,7 +1674,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     })()
                   : (() => {
                       const bwLine = safeProteinGPerKg != null
-                        ? `At ${safeProteinGPerKg} g/kg bodyweight (${results.proteinG}g), your target is based on ${approachLabel}. `
+                        ? `At ${oneDp(safeProteinGPerKg)} g/kg bodyweight (${results.proteinG}g), your target is based on ${approachLabel}. `
                         : `Your target of ${results.proteinG}g is based on ${approachLabel}. `;
                       const tipLine = `Tip: entering a body-fat estimate or measured figure lets your coach scale closer to your lean mass instead of total weight. A measured source is stronger, but even a good estimate can improve the starting point. `;
                       const purposeLine = isGain
@@ -1818,68 +1697,89 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${results.carbsG}g keeps glycogen full so every session has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
                   : `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. When holding muscle while losing fat, carbs are kept moderate: enough to fuel your sessions and top up your energy stores, but not so many that they cancel the small deficit needed for fat loss. Eat most of your carbs around your training sessions. The rest of the day can be lower-carb without affecting performance.`;
 
+
                 return (
-                  <View style={[styles.whyGroup, live.whyGroup]}>
-                    <TouchableOpacity
-                      style={styles.whyHeader}
+                  <View style={styles.whyGroup}>
+                    <Press
+                      label="Open the full target calculation"
                       onPress={() => { haptics.selection(); setWhyExpanded(v => !v); }}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
                       accessibilityState={{ expanded: whyExpanded }}
-                      accessibilityLabel="Open the full target calculation"
+                      style={styles.whyHeader}
                     >
-                      <View style={styles.whyHeaderLeft}>
-                        <Ionicons name="school-outline" size={18} color={t.colors.textSecondary} />
-                        <Text style={[styles.whyHeaderLabel, live.whyHeaderLabel]}>Open the full calculation</Text>
-                      </View>
-                      <Ionicons name={whyExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={t.colors.textMuted} />
-                    </TouchableOpacity>
+                      <Type role="label" style={styles.flexFill}>Open the full calculation</Type>
+                      <Icon name={whyExpanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+                    </Press>
                     {whyExpanded && (
                       <View style={styles.whyBody}>
-                        {/* CP-10 batch E: each WhySection's `color` prop is the
-                            same per-topic icon identity as before (calories =
-                            warning, protein/carbs = primary, fat = success),
-                            just resolved live via t.colors instead of the
-                            frozen import -- not an ED-gated valence mapping,
-                            see WhySection's own header comment above. */}
-                        <WhySection icon="flame-outline" color={t.colors.warning} title={`Calories: ${formatEnergy(results.targetKcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`} body={calorieWhy} />
-                        <WhySection icon="barbell-outline" color={t.colors.primary} title={`Protein: ${results.proteinG}g`} body={proteinWhy} />
-                        <WhySection icon="water-outline" color={t.colors.success} title={`Fat: ${results.fatG}g`} body={fatWhy} />
-                        <WhySection icon="leaf-outline" color={t.colors.primary} title={`Carbs: ${results.carbsG}g`} body={carbWhy} />
+                        <WhySection icon="flame-outline" title={`Calories: ${formatEnergy(results.targetKcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`} body={calorieWhy} />
+                        <WhySection icon="barbell-outline" title={`Protein: ${results.proteinG}g`} body={proteinWhy} />
+                        <WhySection icon="water-outline" title={`Fat: ${results.fatG}g`} body={fatWhy} />
+                        <WhySection icon="leaf-outline" title={`Carbs: ${results.carbsG}g`} body={carbWhy} />
+
+                        {/* The working (formerly its own "How was this calculated?" row). */}
+                        <View>
+                          <LabelValueRow label="Formula" value={results.bmrFormula ?? ''} muted />
+                          <LabelValueRow label="Resting calorie burn" value={`${formatEnergy(results.bmrKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`} />
+                          <LabelValueRow
+                            label="Maintenance calories"
+                            value={Number(results.maintenanceKcal) > 0
+                              ? `${formatEnergy(results.maintenanceKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`
+                              : 'Not worked out yet'}
+                          />
+                          <LabelValueRow
+                            label="Maintenance source"
+                            value={!(Number(results.maintenanceKcal) > 0)
+                              ? 'Finish your profile and this will be worked out for you'
+                              : results.maintenanceAuthority?.source === 'athlete_history'
+                                ? 'Your logged intake and weight trend'
+                                : results.maintenanceAuthority?.source === 'held_athlete_history'
+                                  ? 'Earlier logged history, being rechecked'
+                                  : 'Formula estimate, building your history'}
+                          />
+                          <LabelValueRow label="Phase adjustment" value={sentenceCase(results.phase) ?? ''} />
+                          <LabelValueRow
+                            label="Projected weekly change"
+                            value={results.targetRateKgPerWeek != null && results.targetRateKgPerWeek !== ''
+                              && Number.isFinite(Number(results.targetRateKgPerWeek))
+                              ? formatBodyWeightRate(results.targetRateKgPerWeek, bodyWeightUnits)
+                              : 'Not worked out yet'}
+                          />
+                          <Type role="labelStrong" style={styles.calcGroupTitle}>Macro method</Type>
+                          <LabelValueRow
+                            label="Protein basis"
+                            value={results.proteinBasis === 'lbm'
+                              ? `${oneDp(results.proteinGPerKgLbm) ?? 'n/a'} g/kg muscle mass`
+                              : `${oneDp(results.proteinGPerKg) ?? 'n/a'} g/kg bodyweight`}
+                          />
+                          <LabelValueRow label="Fat" value="Depends on your phase: 0.7 to 1.0 g per kg of body weight, never below 0.5 g" />
+                          <LabelValueRow label="Carbs" value="Remaining calories" />
+                          <Type role="detail" tone="muted" style={styles.disclaimer}>
+                            These targets are estimates, not medical advice. Consult a qualified professional before making significant dietary changes.
+                          </Type>
+                        </View>
                       </View>
                     )}
                   </View>
                 );
               })()}
 
-              {/* Confidence, only shown when available. Keeps its status icon
-                  colour; the per-confidence tinted border retired with the
-                  card merge (D3). */}
+              {/* Confidence, only shown when available, in words. */}
               {results.confidence ? (
-                <View style={[styles.confidenceRow, live.confidenceRow]}>
-                  <Ionicons
-                    name={CONFIDENCE_ICONS[results.confidence] ?? 'information-circle'}
-                    size={20}
-                    color={buildConfidenceColors(t)[results.confidence] ?? t.colors.textMuted}
-                  />
-                  <Text style={[styles.confidenceText, live.confidenceText]}>
-                    {CONFIDENCE_LABELS[results.confidence]}
-                  </Text>
-                </View>
+                <Type role="detail" tone="muted">
+                  {CONFIDENCE_LABELS[results.confidence]}
+                </Type>
               ) : null}
 
               </Card>
+              </View>
 
               {/* Warnings. NU-7: when a floor raised the target, the technical
                   floor lines collapse into one plain-register explanation (the
                   phrase checks below are DISPLAY-ONLY routing; every structural
                   decision still gates on results.floorApplied, the engine's
                   contract). Remaining warnings de-duplicate before stacking.
-                  Valence mapping preserved exactly: floorApplied always reads
-                  success/protective (floorBanner/heroFloorText), every other
-                  warning always reads warning/caution (warningBanner/warningText) --
-                  only the colour SOURCE moved from the frozen `colors` import
-                  to the live `t.colors` equivalent at the same property path. */}
+                  Redesign: each is the shared attention row, so the words
+                  carry the meaning and no colour does it alone. */}
               {(() => {
                 const all = [...new Set(results.warnings ?? [])];
                 const isFloorLine = (w) =>
@@ -1888,20 +1788,14 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 return (
                   <>
                     {results.floorApplied ? (
-                      <View style={[styles.floorBanner, live.floorBanner]}>
-                        <Ionicons name="shield-checkmark-outline" size={16} color={t.colors.success} />
-                        <Text style={[styles.floorBannerText, live.floorBannerText]}>
-                          Your numbers came out below the safe minimum, so they were raised
-                          to it. The target above is your safe minimum. Eating below it
-                          would work against your training, recovery and health.
-                        </Text>
-                      </View>
+                      <AttentionLine>
+                        Your numbers came out below the safe minimum, so they were raised
+                        to it. The target above is your safe minimum. Eating below it
+                        would work against your training, recovery and health.
+                      </AttentionLine>
                     ) : null}
                     {rest.map((w, i) => (
-                      <View key={i} style={[styles.warningBanner, live.warningBanner]}>
-                        <Ionicons name="warning-outline" size={16} color={t.colors.warning} />
-                        <Text style={[styles.warningText, live.warningText]}>{w}</Text>
-                      </View>
+                      <AttentionLine key={i}>{w}</AttentionLine>
                     ))}
                   </>
                 );
@@ -1918,16 +1812,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   // energy-availability-caution "ease this cut" nudge --
                   // ED-safety-adjacent (wellbeing.js/nutritionEngine.js
                   // territory) -- left without an added haptic.
-                  <TouchableOpacity
-                    style={[styles.easeNudge, live.easeNudge]}
+                  <SecondaryButton
+                    label={`Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                    icon="trending-up-outline"
                     onPress={() => { setGoal(easedGoal); handleCalculate(easedGoal); }}
-                    accessibilityRole="button"
                     accessibilityLabel={`Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'kilocalories'}`}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="trending-up-outline" size={16} color={t.colors.primary} />
-                    <Text style={[styles.easeNudgeText, live.easeNudgeText]}>Ease this cut to about {formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
-                  </TouchableOpacity>
+                  />
                 );
               })() : null}
 
@@ -1938,123 +1828,36 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const awareness = femaleNutritionAwareness(sex);
                 if (!awareness) return null;
                 return (
-                  <Card radius="md" padding="md" style={styles.awarenessCard}>
-                    <View style={styles.awarenessHeader}>
-                      <Ionicons name="nutrition-outline" size={16} color={t.colors.primary} />
-                      <Text style={[styles.awarenessTitle, live.awarenessTitle]}>{awareness.title}</Text>
-                    </View>
-                    <Text style={[styles.awarenessIntro, live.awarenessIntro]}>{awareness.intro}</Text>
+                  <Card padding="lg" style={styles.awarenessCard}>
+                    <Type role="label">{awareness.title}</Type>
+                    <Type role="sub" tone="muted">{awareness.intro}</Type>
                     {awareness.nutrients.map(n => (
                       <View key={n.key} style={styles.awarenessNutrient}>
-                        <Text style={[styles.awarenessNutrientName, live.awarenessNutrientName]}>{n.name}</Text>
-                        <Text style={[styles.awarenessNutrientBody, live.awarenessNutrientBody]}>{n.why}</Text>
-                        <Text style={[styles.awarenessNutrientFoods, live.awarenessNutrientFoods]}>{n.foods}</Text>
+                        <Type role="labelStrong">{n.name}</Type>
+                        <Type role="sub" tone="muted">{n.why}</Type>
+                        <Type role="sub" tone="muted">{n.foods}</Type>
                       </View>
                     ))}
-                    <Text style={[styles.awarenessFootnote, live.awarenessFootnote]}>{awareness.footnote}</Text>
+                    <Type role="detail" tone="muted">{awareness.footnote}</Type>
                   </Card>
                 );
               })()}
 
-              {/* How calculated (expandable) */}
-              <Card
-                onPress={() => { haptics.selection(); setExpanded(v => !v); }}
-                radius="md"
-                padding="md"
-                style={styles.expandHeader}
-                accessibilityLabel="How was this calculated?"
-              >
-                <Text style={[styles.expandTitle, live.expandTitle]}>How was this calculated?</Text>
-                <Ionicons
-                  name={expanded ? 'chevron-up' : 'chevron-down'}
-                  size={18}
-                  color={t.colors.textSecondary}
-                />
-              </Card>
-
-              {expanded && (
-                <Card radius="md" padding="md" style={styles.expandBody}>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Formula</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>{results.bmrFormula}</Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Resting calorie burn</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>{formatEnergy(results.bmrKcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Maintenance calories</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>
-                      {Number(results.maintenanceKcal) > 0
-                        ? `${formatEnergy(results.maintenanceKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`
-                        : 'Not worked out yet'}
-                    </Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Maintenance source</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>
-                      {!(Number(results.maintenanceKcal) > 0)
-                        ? 'Finish your profile and this will be worked out for you'
-                        : results.maintenanceAuthority?.source === 'athlete_history'
-                        ? 'Your logged intake and weight trend'
-                        : results.maintenanceAuthority?.source === 'held_athlete_history'
-                          ? 'Earlier logged history, being rechecked'
-                          : 'Formula estimate, building your history'}
-                    </Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Phase adjustment</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>{results.phase}</Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Projected weekly change</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>
-                      {results.targetRateKgPerWeek != null && results.targetRateKgPerWeek !== ''
-                        && Number.isFinite(Number(results.targetRateKgPerWeek))
-                        ? formatBodyWeightRate(results.targetRateKgPerWeek, bodyWeightUnits)
-                        : 'Not worked out yet'}
-                    </Text>
-                  </View>
-                  <View style={[styles.calcRow, { marginTop: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: t.colors.border }]}>
-                    <Text style={[styles.calcKey, live.calcKey, { fontFamily: fontFamily.bold, fontWeight: fontWeight.bold }]}>Macro method</Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Protein basis</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>
-                      {results.proteinBasis === 'lbm'
-                        ? `${results.proteinGPerKgLbm ?? 'n/a'} g/kg muscle mass`
-                        : `${results.proteinGPerKg ?? 'n/a'} g/kg bodyweight`}
-                    </Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Fat</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>Depends on your phase: 0.7 to 1.0 g per kg of body weight, never below 0.5 g</Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={[styles.calcKey, live.calcKey]}>Carbs</Text>
-                    <Text style={[styles.calcValue, live.calcValue]}>Remaining calories</Text>
-                  </View>
-                  <Text style={[styles.disclaimer, live.disclaimer]}>
-                    These targets are estimates, not medical advice. Consult a qualified professional before making significant dietary changes.
-                  </Text>
-                </Card>
-              )}
-
-              {/* Recalculate */}
-              <Button
-                title="Recalculate"
+              {/* Recalculate. F-281: never a dead-looking button. With the saved details complete it
+                  recalculates; with them not yet confirmed (the consent box starts unticked on this
+                  page) it opens the form, the one place to confirm them. The calculation itself still
+                  needs every field and the consent, exactly as before. */}
+              <SecondaryButton
+                label="Recalculate"
                 icon="refresh-outline"
-                onPress={handleCalculate}
-                disabled={!formComplete || calculating}
-                variant="outline"
-                style={[styles.recalcBtn, live.recalcBtn]}
-                textStyle={[styles.recalcBtnText, live.recalcBtnText]}
+                onPress={formComplete ? handleCalculate : () => { haptics.selection(); setFormCollapsed(false); }}
+                disabled={calculating}
                 accessibilityLabel="Recalculate"
               />
             </View>
           ) : null}
 
-          <View style={{ height: spacing.xxl }} />
+          <View style={styles.endSpace} />
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -2069,32 +1872,28 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         accessibilityLabel="Update your meals to match your new target"
       >
         {planReview ? (
-          <View style={styles.planReviewSheet}>
-            <Text style={[styles.planReviewTitle, live.planReviewTitle]}>Your meals and your new target</Text>
+          <View style={styles.sheetStack}>
+            <Type role="sheetTitle">Your meals and your new target</Type>
             {planReview.action === CONTINUITY_ACTION.REBUILD ? (
-              <Text style={[styles.planReviewLine, live.planReviewLine]}>
+              <Type role="body" tone="muted">
                 {REBUILD_COPY[planReview.reason] ?? REBUILD_COPY[REBUILD_REASON.USER_REQUESTED]}
-              </Text>
+              </Type>
             ) : (
               (planReviewReceipt?.lines ?? []).map((line, i) => (
-                <Text key={`receipt-${i}`} style={[styles.planReviewLine, live.planReviewLine]}>{line}</Text>
+                <Type key={`receipt-${i}`} role="body" tone="muted">{line}</Type>
               ))
             )}
-            <Button
-              title={planReview.action === CONTINUITY_ACTION.REBUILD ? 'Build a new plan' : 'Update my meals'}
+            <PrimaryButton
+              label={planReview.action === CONTINUITY_ACTION.REBUILD ? 'Build a new plan' : 'Update my meals'}
               onPress={handleConfirmPlanReview}
-              disabled={planUpdating}
-              style={styles.planReviewCta}
+              loading={planUpdating}
               accessibilityLabel={planReview.action === CONTINUITY_ACTION.REBUILD
                 ? 'Build a new meal plan around your new target'
                 : 'Update your meals to match your new target'}
             />
-            {/* Founder order 2026-09-26 (D206): "ghost" is not a Button
-                variant, so "Not now" rendered as a second primary beside
-                the action it declines. It is the quieter sibling. */}
-            <Button
-              title="Not now"
-              variant="secondary"
+            {/* Founder order 2026-09-26 (D206): "Not now" is the quieter sibling of the action it declines. */}
+            <SecondaryButton
+              label="Not now"
               onPress={() => setPlanReview(null)}
               disabled={planUpdating}
               accessibilityLabel="Leave your meals as they are for now"
@@ -2113,13 +1912,13 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         accessibilityLabel={explainer?.title ?? 'Explanation'}
       >
         {explainer ? (
-          <View style={styles.explainerSheet}>
-            <Text style={[styles.explainerTitle, live.explainerTitle]}>{explainer.title}</Text>
+          <View style={styles.sheetStack}>
+            <Type role="sheetTitle">{explainer.title}</Type>
             {explainer.sections.map((section) => (
               <View key={section.heading} style={styles.explainerSection}>
-                <Text style={[styles.explainerHeading, live.explainerHeading]}>{section.heading}</Text>
+                <Type role="label">{section.heading}</Type>
                 {section.lines.map((line, i) => (
-                  <Text key={`${section.heading}-${i}`} style={[styles.explainerBody, live.explainerBody]}>{line}</Text>
+                  <Type key={`${section.heading}-${i}`} role="sub" tone="muted">{line}</Type>
                 ))}
               </View>
             ))}
@@ -2131,890 +1930,51 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
+// Layout only: every colour, size and weight comes from the shared parts (Type, Card, Chip, Press), so
+// this file holds no type or colour of its own (LOC-865, piece 8).
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  // Founder device order 2026-08-17: the explainer entry row + shared sheet.
-  explainerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md, minHeight: touchTarget.minimum,
-  },
-  explainerRowText: { flex: 1, minWidth: 0, ...type.bodySm, color: colors.textPrimary },
-  explainerSheet: { gap: spacing.md },
-  explainerTitle: {
-    fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary,
-  },
-  explainerSection: { gap: spacing.xxs },
-  explainerHeading: { ...type.overline, color: colors.textMuted },
-  explainerBody: { ...type.bodySm, color: colors.textSecondary },
-  // Campaign 17A job 5: the target-change receipt sheet.
-  planReviewSheet: { gap: spacing.sm },
-  planReviewTitle: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  planReviewLine: { ...type.body, color: colors.textSecondary },
-  planReviewCta: { marginTop: spacing.md },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-  // D3: neutral edge, a static education row does not spend the amber.
-  eduCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderLeftWidth: 3, borderLeftColor: colors.border, marginTop: spacing.sm },
-  // U-C-1: "Set it for me" fast-path card.
-  fastCard: { marginTop: spacing.md, gap: spacing.md },
-  fastTitle: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  fastSubtitle: { ...type.bodySm, color: colors.textSecondary },
-  fineTuneLink: { alignSelf: 'center', marginTop: spacing.xs },
-  eduIconWrap: { width: 32, height: 32, borderRadius: circle(32), backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center' },
-  eduTitle: { ...type.label, color: colors.textPrimary },
-  eduBody: { ...type.captionTight, color: colors.textSecondary, marginTop: spacing.xxs },
-  pageSubtitle: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    marginTop: -spacing.sm,
-  },
-
-  // ── Section heading ───────────────────────────────────────────────────────────────────
-
-  // D3: real section headers (design audit 03 rule 3), using the shared
-  // SectionLabel title variant so heading scale stays centralized.
-  sectionHeading: {
-    marginTop: spacing.sm,
-  },
-
-  // ── Form groups ────────────────────────────────────────────────────────────────────
-
-  formGroup: {
-    gap: spacing.sm,
-  },
-  fieldLabel: {
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  fieldHintKg: { ...type.caption, color: colors.textMuted, marginBottom: spacing.xs },
-  // Item 4: the "who can see this" line under a sensitive field.
-  sensitiveNote: { marginTop: spacing.xs, marginBottom: 0 },
-  optional: {
-    fontFamily: fontFamily.regular, fontWeight: fontWeight.regular,
-    color: colors.textMuted,
-  },
-  numInputField: {
-    borderRadius: radius.md,
-    alignSelf: 'flex-start',
-    minWidth: 120,
-  },
-  numInput: {
-    ...type.body,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-
-  // ── Pills ────────────────────────────────────────────────────────────────────────
-
-  pillWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-
-  // ── Goal grid ────────────────────────────────────────────────────────────────────
-
-  goalGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  goalCard: {
-    width: '47%',
-    gap: spacing.xxs,
-  },
-  goalCardActive: {
-    backgroundColor: colors.primaryBg,
-    borderColor: colors.primary,
-  },
-  goalCheck: {
-    marginBottom: spacing.xxs,
-  },
-  goalLabel: {
-    ...type.label,
-    color: colors.textPrimary,
-  },
-  goalLabelActive: {
-    color: colors.primary,
-  },
-  goalDetail: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  goalDetailActive: {
-    color: colors.primaryDim,
-  },
-
-  // ── Consent ───────────────────────────────────────────────────────────────────────
-
-  consentCard: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-  },
-  consentBody: {
-    flex: 1,
-    gap: spacing.md,
-  },
-  consentText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  // ── Calculate button ──────────────────────────────────────────────────────────────────
-
-  calcBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryFill,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-  },
-  calcBtnDisabled: {
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  calcBtnText: {
-    ...type.title,
-    color: colors.onPrimary,
-  },
-  calcBtnTextDisabled: {
-    color: colors.textDisabled,
-  },
-
-  // ── Results section ──────────────────────────────────────────────────────────────────
-
-  // L05-NT2: tightened from spacing.md so the ~8-block results stack reads
-  // as one dense scannable column rather than loosely separated cards. No
-  // block was removed; this only reduces the whitespace between them.
-  resultsSection: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-
-  // D3: surfaceElevated ranks the hero (design audit 03 rule 4); the amber
-  // lives in the kcal numeral itself, so the border is neutral.
-  heroCard: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  heroLabel: {
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  heroKcal: {
-    ...type.num('display'),
-    color: colors.textPrimary,
-  },
-  heroRange: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
+  safe: { flex: 1 },
+  flexFill: { flex: 1, minWidth: 0 },
+  content: { gap: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
+  endSpace: { height: spacing.xxl },
+  sheetStack: { gap: spacing.md },
+  explainerSection: { gap: spacing.xs },
+  fastCard: { gap: spacing.md },
+  sectionHeading: { marginTop: spacing.sm },
+  resultHead: { marginBottom: spacing.sm },
+  formGroup: { gap: spacing.sm },
+  numInputField: { alignSelf: 'flex-start', minWidth: 120 },
+  numInput: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  pillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  choiceCard: { gap: spacing.xs, flexGrow: 1, flexBasis: '45%' },
+  choiceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  consentCard: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  consentBody: { flex: 1, minWidth: 0, gap: spacing.md },
+  collapsedSummary: { gap: spacing.sm, alignItems: 'flex-start' },
+  resultsSection: { gap: spacing.lg },
+  heroCard: { gap: spacing.sm },
   energyChoice: { alignSelf: 'stretch', gap: spacing.xs },
   energyChoiceEnds: { flexDirection: 'row', justifyContent: 'space-between' },
-  energyChoiceNote: { textAlign: 'center' },
-  statusHint: { marginTop: spacing.xs },
-
-  macroRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  macroCard: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xxs,
-  },
-  macroGrams: {
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary,
-  },
-  macroLabel: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-  },
-  macroPerKg: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-  macroPercent: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-  // D3: thin proportional bar in the macro's category hue (identity, never
-  // adherence), sized by the macro's share of the day's calories.
-  macroBarTrack: {
-    alignSelf: 'stretch',
-    height: 4,
-    borderRadius: radius.hair,
-    backgroundColor: colors.surface3,
-    marginTop: spacing.xs,
-    overflow: 'hidden',
-  },
-  macroBarFill: {
-    height: '100%',
-    borderRadius: radius.hair,
-  },
-
-  // Per-meal protein card, distribution guidance, daily total unchanged
-  perMealCard: {
-    gap: spacing.md,
-  },
-  perMealHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  perMealHeading: {
-    flexShrink: 1,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textMuted,
-  },
-  perMealCenter: {
-    alignItems: 'center',
-    gap: spacing.xxs,
-    paddingVertical: spacing.xs,
-  },
-  perMealValue: {
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    // D3: neutral, the daily kcal numeral is this screen's one amber
-    // object; a second amber hero numeral competed with it.
-    color: colors.textPrimary,
-    lineHeight: 38,
-  },
-  perMealUnit: {
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
-  },
-  mealDotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  mealDot: {
-    width: 8,
-    height: 8,
-    borderRadius: circle(8),
-    backgroundColor: colors.primaryFill,
-    opacity: 0.7,
-  },
-  // Campaign 3 discoverability audit finding #4: honest, distinct label +
-  // one-line consequence sub for this control (see the JSX comment above
-  // where it renders).
-  mealCountSectionLabel: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textMuted,
-    textAlign: 'center',
-    textTransform: 'uppercase',
-  },
-  mealCountSectionSub: {
-    ...type.caption,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: spacing.xs,
-  },
-  mealCountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  mealCountLabel: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  mealCountChips: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  mealCountChip: {
-    width: touchTarget.minimum,
-    height: touchTarget.minimum,
-    borderRadius: circle(touchTarget.minimum),
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  mealCountChipActive: {
-    backgroundColor: colors.primaryBg,
-    borderColor: colors.primary,
-  },
-  mealCountChipText: {
-    ...type.num('bodyStrong'),
-    color: colors.textSecondary,
-  },
-  mealCountChipTextActive: {
-    color: colors.primary,
-  },
-  mealCountRecDot: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 6,
-    height: 6,
-    borderRadius: circle(6),
-    backgroundColor: colors.primaryFill,
-  },
-  mealCountRecCaption: {
-    ...type.caption,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  mealCountRecCaptionDot: {
-    color: colors.primary,
-    fontSize: fontSize.micro,
-  },
-  mealCountRecButton: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.mid),
-    backgroundColor: colors.surface2,
-  },
-  mealCountRecButtonText: {
-    ...type.caption,
-    fontWeight: fontWeight.semibold,
-    color: colors.primary,
-  },
-  perMealHint: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    backgroundColor: colors.warningBg,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.warning, alpha.edge),
-  },
-  perMealHintText: {
-    ...type.captionTight,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-
-  phaseTitle: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  phaseDesc: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  confidenceRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: spacing.md,
-  },
-  confidenceText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.warningBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.warning, alpha.edge),
-  },
-  warningText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.warning,
-  },
-  // NU-7: the floor explanation reads as protection, not alarm.
-  floorBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.successBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.success, alpha.edge),
-  },
-  floorBannerText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-  heroFloorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    marginTop: spacing.xs,
-  },
-  heroFloorText: {
-    flexShrink: 1,
-    ...type.bodySm,
-    color: colors.success,
-  },
-  heroProvenance: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-    textAlign: 'center',
-  },
-
-  easeNudge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.strong),
-    backgroundColor: colors.primaryBg,
-  },
-  easeNudgeText: {
-    flexShrink: 1,
-    fontSize: fontSize.sm,
-    color: colors.primary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-
-  // U6: female iron/micronutrient awareness card. D3: neutral surface,
-  // only warnings and the EA ease-nudge keep tint (design audit 03).
-  awarenessCard: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-  },
-  awarenessHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  awarenessTitle: {
-    flexShrink: 1,
-    fontSize: fontSize.md,
-    color: colors.textPrimary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  awarenessIntro: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  awarenessNutrient: {
-    gap: 2,
-    marginTop: spacing.xs,
-  },
-  awarenessNutrientName: {
-    fontSize: fontSize.sm,
-    color: colors.textPrimary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  awarenessNutrientBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  awarenessNutrientFoods: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  awarenessFootnote: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-  },
-
-  expandHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  expandTitle: {
-    flexShrink: 1,
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  expandBody: {
-    gap: spacing.sm,
-  },
-  calcRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  calcKey: {
-    flexShrink: 1,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  calcValue: {
-    flexShrink: 1,
-    ...type.label,
-    color: colors.textPrimary,
-  },
-  disclaimer: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    fontStyle: 'italic',
-    marginTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.md,
-  },
-
-  recalcBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.mid),
-  },
-  recalcBtnText: {
-    ...type.label,
-    color: colors.primary,
-  },
-
-  // ── Collapsed form summary ────────────────────────────────────────────────────────
-
-  collapsedSummary: {
-    gap: spacing.sm,
-  },
-  collapsedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  collapsedText: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-  },
-  reconfigureBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, alpha.mid),
-  },
-  reconfigureBtnText: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.primary,
-  },
-
-  // ── Protein approach ─────────────────────────────────────────────────────────
-
-  approachNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  approachNoteText: {
-    ...type.captionTight,
-    flex: 1,
-    color: colors.textMuted,
-  },
-  approachCard: {
-    gap: spacing.xs,
-  },
-  approachCardActive: {
-    backgroundColor: colors.primaryBg,
-    borderColor: colors.primary,
-  },
-  approachCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  approachCardLabel: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  approachCardLabelActive: { color: colors.primary },
-  approachCardRange: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  approachCardRangeActive: { color: colors.primaryDim },
-  approachCardDesc: {
-    ...type.captionTight,
-    color: colors.textSecondary,
-  },
-  approachCardDescActive: { color: colors.primaryDim },
-  recommendedBadge: {
-    backgroundColor: withAlpha(colors.primary, alpha.tint),
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-  },
-  recommendedBadgeText: {
-    fontSize: fontSize.micro,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.primary,
-  },
-  customProteinRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingTop: spacing.xs,
-  },
-  customProteinLabel: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-  },
-  customProteinInputField: {
-    width: 90,
-    minWidth: 90,
-    borderRadius: radius.md,
-  },
-  customProteinInput: {
-    ...type.body,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    textAlign: 'center',
-  },
-  customProteinUnit: {
-    ...type.label,
-    color: colors.textSecondary,
-  },
-
-  // ── How we got here (D3: whys + phase + confidence in one card) ─────────────
-
-  howCard: {
-    gap: spacing.md,
-  },
-  howCardTitle: {
-    ...type.title,
-    color: colors.textPrimary,
-  },
-  howPhaseBlock: {
-    gap: spacing.xs,
-  },
-  whyGroup: {
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: spacing.sm,
-  },
-  whyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-  },
-  whyHeaderLeft: {
-    flexShrink: 1, minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  whyHeaderLabel: {
-    flexShrink: 1,
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  whyBody: {
-    paddingTop: spacing.xs,
-    gap: spacing.sm,
-  },
-  whySection: {
-    gap: spacing.sm,
-  },
-  whySectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  whySectionIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  whySectionTitle: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  whySectionBody: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    lineHeight: 21,
-    paddingLeft: spacing.xxl,
-  },
+  heroFloorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  perMealHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  perMealCard: { gap: spacing.sm },
+  perMealLabel: { marginTop: spacing.sm },
+  howPhaseBlock: { gap: spacing.xs },
+  whyCard: { gap: spacing.md },
+  whyGroup: { gap: spacing.xs },
+  whyHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: spacing.xxxl },
+  whyBody: { gap: spacing.md },
+  whySection: { gap: spacing.xs },
+  whySectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: spacing.xxxl },
+  whySectionBody: { paddingLeft: spacing.xl },
+  calcGroupTitle: { marginTop: spacing.md },
+  disclaimer: { marginTop: spacing.md },
+  awarenessCard: { gap: spacing.sm },
+  awarenessNutrient: { gap: spacing.xs },
+  approachNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  customProteinRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.xs },
+  customProteinInputField: { width: 96, minWidth: 96 },
+  customProteinInput: { textAlign: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
 });
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's four function-component scopes (NutritionTargetsScreen,
-// NumericField, MacroCard, WhySection) so they can never drift out of step
-// with each other or the frozen block. Pure layout keys (flex/gap/padding/
-// width, no token) are correctly omitted -- there is nothing to unfreeze for
-// them. Same pattern as AddCustomFoodScreen.js's buildLiveStyles (batch D).
-//
-// Every valence mapping here is preserved in MEANING, not just mechanically
-// converted: floorBanner/heroFloorText/floor icon always read the
-// success/protective token (never warning/error); warningBanner/warningText/
-// perMealHint always read the warning/caution token; confidence keeps its
-// existing high=success/medium=warning/low=error assignment via
-// buildConfidenceColors(t) (module scope — lead ruling at the batch E
-// review, buildMarkStyle precedent). macroBarFill's category hue (protein/carb/
-// fat) and the WhySection per-topic icon colours are theme-neutral identity,
-// not adherence or ED-gated valence (D3 comments in-file), so they convert
-// mechanically like any other colour token, same as FoodInsightsScreen's
-// colors.success target-met bar fill (batch E part 1).
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    planReviewTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    planReviewLine: { ...t.type.body, color: t.colors.textSecondary },
-    explainerRow: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    explainerRowText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    explainerTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    explainerHeading: { ...t.type.overline, color: t.colors.textMuted },
-    explainerBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    eduCard: { borderLeftColor: t.colors.border },
-    fastTitle: { fontSize: t.fontSize.lg, color: t.colors.textPrimary },
-    fastSubtitle: { ...t.type.bodySm, color: t.colors.textSecondary },
-    eduIconWrap: { backgroundColor: t.colors.primaryBg },
-    eduTitle: { ...t.type.label, color: t.colors.textPrimary },
-    eduBody: { ...t.type.captionTight, color: t.colors.textSecondary },
-    pageSubtitle: { ...t.type.bodySm, color: t.colors.textMuted },
-    fieldLabel: { ...t.type.label, color: t.colors.textSecondary },
-    fieldHintKg: { ...t.type.caption, color: t.colors.textMuted },
-    optional: { color: t.colors.textMuted },
-    numInput: { ...t.type.body },
-    goalCardActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    goalLabel: { ...t.type.label, color: t.colors.textPrimary },
-    goalLabelActive: { color: t.colors.primary },
-    goalDetail: { ...t.type.caption, color: t.colors.textMuted },
-    goalDetailActive: { color: t.colors.primaryDim },
-    consentText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    calcBtn: { backgroundColor: t.colors.primaryFill },
-    calcBtnDisabled: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    calcBtnText: { ...t.type.title, color: t.colors.onPrimary },
-    calcBtnTextDisabled: { color: t.colors.textDisabled },
-    heroLabel: { ...t.type.label, color: t.colors.textSecondary },
-    heroKcal: { ...t.type.num('display'), color: t.colors.textPrimary },
-    heroRange: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    macroGrams: { fontSize: t.fontSize.xl, color: t.colors.textPrimary },
-    macroLabel: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    macroPerKg: { ...t.type.caption, color: t.colors.textMuted },
-    macroPercent: { ...t.type.caption, color: t.colors.textMuted },
-    macroBarTrack: { backgroundColor: t.colors.surface3 },
-    perMealHeading: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    perMealValue: { color: t.colors.textPrimary },
-    perMealUnit: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    mealDot: { backgroundColor: t.colors.primaryFill },
-    mealCountLabel: { ...t.type.caption, color: t.colors.textMuted },
-    mealCountSectionLabel: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    mealCountSectionSub: { ...t.type.caption, color: t.colors.textMuted },
-    mealCountChip: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    mealCountChipActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    mealCountChipText: { ...t.type.num('bodyStrong'), color: t.colors.textSecondary },
-    mealCountChipTextActive: { color: t.colors.primary },
-    mealCountRecDot: { backgroundColor: t.colors.primaryFill },
-    mealCountRecCaption: { ...t.type.caption, color: t.colors.textMuted },
-    mealCountRecCaptionDot: { color: t.colors.primary },
-    mealCountRecButton: { borderColor: withAlpha(t.colors.primary, alpha.mid), backgroundColor: t.colors.surface2 },
-    mealCountRecButtonText: { ...t.type.caption, color: t.colors.primary },
-    perMealHint: { backgroundColor: t.colors.warningBg, borderColor: withAlpha(t.colors.warning, alpha.edge) },
-    perMealHintText: { ...t.type.captionTight, color: t.colors.textSecondary },
-    phaseTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    phaseDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    confidenceRow: { borderTopColor: t.colors.borderSubtle },
-    confidenceText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    warningBanner: { backgroundColor: t.colors.warningBg, borderColor: withAlpha(t.colors.warning, alpha.edge) },
-    warningText: { ...t.type.bodySm, color: t.colors.warning },
-    floorBanner: { backgroundColor: t.colors.successBg, borderColor: withAlpha(t.colors.success, alpha.edge) },
-    floorBannerText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    heroFloorText: { ...t.type.bodySm, color: t.colors.success },
-    heroProvenance: { ...t.type.captionTight, color: t.colors.textMuted },
-    easeNudge: { borderColor: withAlpha(t.colors.primary, alpha.strong), backgroundColor: t.colors.primaryBg },
-    easeNudgeText: { fontSize: t.fontSize.sm, color: t.colors.primary },
-    awarenessTitle: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    awarenessIntro: { ...t.type.bodySm, color: t.colors.textSecondary },
-    awarenessNutrientName: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    awarenessNutrientBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    awarenessNutrientFoods: { ...t.type.bodySm, color: t.colors.textSecondary },
-    awarenessFootnote: { ...t.type.captionTight, color: t.colors.textMuted },
-    expandTitle: { ...t.type.label, color: t.colors.textSecondary },
-    calcKey: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    calcValue: { ...t.type.label, color: t.colors.textPrimary },
-    disclaimer: { ...t.type.captionTight, color: t.colors.textMuted, borderTopColor: t.colors.border },
-    recalcBtn: { borderColor: withAlpha(t.colors.primary, alpha.mid) },
-    recalcBtnText: { ...t.type.label, color: t.colors.primary },
-    collapsedText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    reconfigureBtn: { borderColor: withAlpha(t.colors.primary, alpha.mid) },
-    reconfigureBtnText: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    approachNoteText: { ...t.type.captionTight, color: t.colors.textMuted },
-    approachCardActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    approachCardLabel: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    approachCardLabelActive: { color: t.colors.primary },
-    approachCardRange: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    approachCardRangeActive: { color: t.colors.primaryDim },
-    recommendedBadge: { backgroundColor: withAlpha(t.colors.primary, alpha.tint) },
-    recommendedBadgeText: { fontSize: t.fontSize.micro, color: t.colors.primary },
-    customProteinLabel: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    customProteinInput: { ...t.type.body },
-    customProteinUnit: { ...t.type.label, color: t.colors.textSecondary },
-    howCardTitle: { ...t.type.title, color: t.colors.textPrimary },
-    whyGroup: { borderTopColor: t.colors.borderSubtle },
-    whyHeaderLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    whySectionTitle: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    whySectionBody: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-  };
-}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import { colors, fontSize, fontWeight, spacing, fontFamily } from '../../styles/theme';
+import Type from '../Type';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
@@ -42,9 +42,7 @@ import { FOOD_NOTE_MAX_LENGTH } from '../../lib/food/entryNote';
  * be reached (food Diary audit 2026-10-16, item 13).
  */
 export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSave, onClose, mealSlots = null }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const toast = useToast();
   // Pre/Post-workout picker options are opt-in (off by default, 2026-07-11
   // fix): mirrors the DiaryScreen/MealPlanScreen "Around training" gate so
@@ -119,8 +117,8 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
 
   return (
     <BottomSheet visible={visible} onClose={handleClose} keyboardAvoiding scroll accessibilityLabel="Quick add">
-          <Text style={[styles.title, live.title]} accessibilityRole="header">Quick add</Text>
-          <Text style={[styles.subtitle, live.subtitle]}>Log energy now, with macros if you have them.</Text>
+          <Type role="sheetTitle" accessibilityRole="header">Quick add</Type>
+          <Type role="sub" tone="muted" style={styles.subtitle}>Log energy now, with macros if you have them.</Type>
 
           <SectionLabel style={styles.fieldLabel}>{`Energy (${unitLabel})`}</SectionLabel>
           <TextField
@@ -189,7 +187,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
               variant="secondary"
               onPress={handleClose}
               fullWidth={false}
-              style={styles.actionButton}
+              style={styles.action}
             />
             <Button
               title="Add to diary"
@@ -197,7 +195,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
               state={saved ? 'success' : submitting ? 'loading' : 'idle'}
               onSettled={handleClose}
               fullWidth={false}
-              style={styles.actionButton}
+              style={styles.action}
             />
           </View>
     </BottomSheet>
@@ -205,41 +203,20 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing.xs },
-  // D230 R15: the label is the house SectionLabel (it sets its own overline
-  // type and capitals); only the spacing above it is local.
+  subtitle: { marginTop: -spacing.xs },
+  // D230 R15: the label is the house SectionLabel; only the spacing above it is local.
   fieldLabel: { marginTop: spacing.xs },
-  calorieInput: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
+  calorieInput: { textAlign: 'left' },
   // The three macro fields share a row and wrap under each other when the
   // text is too large for three across (food Diary audit 2026-10-16, item 13).
   macroRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   macroField: { flexGrow: 1, flexBasis: 96 },
-  macroInput: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    textAlign: 'center',
-  },
+  macroInput: { textAlign: 'center' },
   // Food Diary audit 2026-10-16, item 7: the meal chips wrap (six meals, a
   // 24-character name or the largest text size never clip a chip).
   mealRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   mealChip: { flexGrow: 1, flexShrink: 1, maxWidth: '100%', alignSelf: 'stretch', justifyContent: 'center', minHeight: touchTarget.minimum },
   mealChipLabel: { textAlign: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  actionButton: { flex: 1 },
+  action: { flex: 1 },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. calorieInput/macroRow/
-// macroField/macroInput/mealRow/mealChip/mealChipLabel/actions/actionButton
-// have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-  };
-}

@@ -11,19 +11,25 @@
  * applies it atomically (food/db.js adjustWaterMl) and a second tap inside
  * the first write's await window can never be lost.
  *
- * D230 R2 (one amber on the Diary): the water glyph is ink. The fill keeps
- * its tint: it is a data mark (a chart), like the calorie ring and the macro
- * bars, and the house rule on amber is about chrome, not charts.
+ * D230 R2 (one amber on the Diary): the fill keeps its tint: it is a data
+ * mark (a chart), like the calorie ring and the macro bars, and the house rule
+ * on amber is about chrome, not charts.
+ *
+ * LOC-865 piece 8 (F-278): compact, as the approved Diary draws it. The droplet
+ * is gone, "Water" is a heading on its own line above the control, the panel
+ * pads on the scale's 12, and the bar is a hairline of 4. The control, its
+ * 48 dp buttons, the 250 / 500 ml steps, the value that opens the target and
+ * the one-time hint are unchanged.
  */
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import Card from '../Card';
+import Type from '../Type';
 import Stepper from '../Stepper';
 import HintCaption from '../HintCaption';
 import * as haptics from '../../lib/haptics';
-import { colors, spacing, radius, type } from '../../styles/theme';
+import { redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+
+const pv = redesignTokens;
 
 export const WATER_STEP_ML = 250;
 export const WATER_HOLD_STEP_ML = 500;
@@ -43,7 +49,6 @@ export default function WaterRow({
   showHint = false, onDismissHint,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
   const value = waterValueText(ml, targetMl);
   const progress = targetMl > 0 ? Math.max(0, Math.min(1, ml / targetMl)) : 0;
   // The Stepper reports the next value; the row hands its caller the delta.
@@ -53,37 +58,36 @@ export default function WaterRow({
     else if (delta < 0) onSub?.(-delta);
   };
   return (
-    <Card padding="md" style={styles.waterRow}>
-      <View style={styles.waterHeader}>
-        <Ionicons name="water-outline" size={18} color={t.colors.textSecondary} />
-        <Text style={[styles.waterLabel, live.waterLabel]}>Water</Text>
+    <View style={[styles.waterRow, { backgroundColor: t.colors.surface }]}>
+      <Type role="label" accessibilityRole="header">Water</Type>
+      <View style={styles.controlRow}>
+        {/* NU-9: a hold moves a bottle (500 ml) at a time, so a full day of
+            water no longer needs 12 taps; the value doubles as the target
+            editor. */}
+        <Stepper
+          value={ml}
+          onChange={onStep}
+          min={0}
+          max={WATER_MAX_ML}
+          step={WATER_STEP_ML}
+          label="Water"
+          formatValue={() => value}
+          decreaseLabel="Remove 250 millilitres of water. Hold to remove 500."
+          increaseLabel="Add 250 millilitres of water. Hold to add 500."
+          onDecreaseLongPress={() => onSub(500)}
+          onIncreaseLongPress={() => onAdd(500)}
+          onValuePress={() => { haptics.selection(); onEditTarget?.(); }}
+          valuePressLabel={`Water ${value}. Change your daily target.`}
+          style={styles.waterStepper}
+        />
       </View>
-      {/* NU-9: a hold moves a bottle (500 ml) at a time, so a full day of
-          water no longer needs 12 taps; the value doubles as the target
-          editor. */}
-      <Stepper
-        value={ml}
-        onChange={onStep}
-        min={0}
-        max={WATER_MAX_ML}
-        step={WATER_STEP_ML}
-        label="Water"
-        formatValue={() => value}
-        decreaseLabel="Remove 250 millilitres of water. Hold to remove 500."
-        increaseLabel="Add 250 millilitres of water. Hold to add 500."
-        onDecreaseLongPress={() => onSub(500)}
-        onIncreaseLongPress={() => onAdd(500)}
-        onValuePress={() => { haptics.selection(); onEditTarget?.(); }}
-        valuePressLabel={`Water ${value}. Change your daily target.`}
-        style={styles.waterStepper}
-      />
       <View
-        style={[styles.waterTrack, live.waterTrack]}
+        style={[styles.waterTrack, { backgroundColor: pv.color.track }]}
         accessibilityRole="progressbar"
         accessibilityLabel="Water intake"
         accessibilityValue={{ min: 0, max: targetMl, now: Math.round(ml) }}
       >
-        <View testID="water-fill" style={[styles.waterFill, live.waterFill, { width: `${Math.round(progress * 100)}%` }]} />
+        <View testID="water-fill" style={[styles.waterFill, { backgroundColor: t.colors.primary, width: `${Math.round(progress * 100)}%` }]} />
       </View>
       {/* Wave A C7: the hold-for-500 move had no visible affordance
           (accessibilityLabel only). Gone once discovered or dismissed. */}
@@ -94,35 +98,24 @@ export default function WaterRow({
           style={styles.waterHint}
         />
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   waterRow: {
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
+    borderRadius: pv.round.panel,
+    paddingHorizontal: pv.space.md,
+    paddingVertical: pv.space.sm,
+    gap: pv.space.sm,
   },
-  waterHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  waterLabel: { ...type.bodyStrong, color: colors.textPrimary },
+  // The control row: the buttons sit at the two edges.
+  controlRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.md },
   // The buttons sit at the two edges and the value fills the space between.
-  waterStepper: { alignSelf: 'stretch' },
-  waterTrack: {
-    height: 6, borderRadius: radius.full,
-    backgroundColor: colors.surface2, overflow: 'hidden',
-  },
-  waterFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
-  // waterRow already pads/gaps its children; HintCaption's own padding would
+  waterStepper: { flex: 1, minWidth: 200 },
+  waterTrack: { height: pv.space.xs, borderRadius: pv.round.secondary, overflow: 'hidden' },
+  waterFill: { height: '100%', borderRadius: pv.round.secondary },
+  // The row already pads/gaps its children; HintCaption's own padding would
   // double up, so this instance is flush.
   waterHint: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
 });
-
-// The tree's frozen-plus-live pattern: this mirrors only the colour- and
-// type-bearing keys of the frozen block above, at identical rest values.
-function buildLiveStyles(t) {
-  return {
-    waterLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    waterTrack: { backgroundColor: t.colors.surface2 },
-    waterFill: { backgroundColor: t.colors.primary },
-  };
-}

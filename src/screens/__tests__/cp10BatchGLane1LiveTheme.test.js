@@ -322,7 +322,8 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     const source = readScreen('NotificationSettingsScreen.js');
     expect(source).toMatch(/import \{[^}]*SettingsPage[^}]*useSettingsStyles[^}]*\} from '\.\.\/components\/SettingsPrimitives';/);
     expect(source).toMatch(/const live = useSettingsStyles\(\);/);
-    expect(source).toMatch(/<SettingsPage title="Notifications">/);
+    // LOC-865 (F-282): the page also takes the `scrollRef` the Diary's "Set up reminders" door scrolls with.
+    expect(source).toMatch(/<SettingsPage title="Notifications"[^>]*>/);
     expect(source).toMatch(/import useTheme from '\.\.\/hooks\/useTheme';/);
     expect(source).toMatch(/const t = useTheme\(\);/);
     expect(source).not.toMatch(/import \{[^}]*\b(colors|fontSize|type)\b[^}]*\} from '\.\.\/styles\/theme';/);

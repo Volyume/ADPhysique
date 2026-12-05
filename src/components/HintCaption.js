@@ -21,6 +21,9 @@ const pv = redesignTokens;
  * stays as compact as the caption was, so the water card and the scroll lists
  * that carry a hint do not grow), the side padding from the page token like every
  * row above and below it.
+ *
+ * LOC-865 piece 8 (F-283, F-268): the caption and the action share a row and wrap together at large
+ * text (the row wraps, the caption may shrink below its content width), so neither is cut.
  */
 export default function HintCaption({ text, onDismiss, style }) {
   const side = usePageSide();
@@ -39,11 +42,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     paddingTop: pv.space.xs,
     paddingBottom: pv.space.sm,
     columnGap: pv.space.sm,
   },
-  text: { flex: 1 },
+  text: { flex: 1, minWidth: 0 },
   // The drawn control is 24 tall; Press grows its target to 48 through the hit slop, so the row does not grow.
   dismiss: { minHeight: 24, paddingHorizontal: pv.space.sm, alignItems: 'center', justifyContent: 'center' },
 });

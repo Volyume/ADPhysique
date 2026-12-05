@@ -50,26 +50,29 @@ import { todayLocalKey } from '../lib/dayKey';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { trackNow } from '../lib/telemetry/growth';
 import {
-  View, StyleSheet, TouchableOpacity, ActivityIndicator,
+  View, StyleSheet, ActivityIndicator,
   Linking, AppState,
 } from 'react-native';
-import Text from '../components/Text';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera, useCameraDevice, useCodeScanner,
 } from 'react-native-vision-camera';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import NetInfo from '@react-native-community/netinfo';
 import { planReady as hapticScanSuccess, selection as hapticSelection } from '../lib/haptics';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import { resolveBarcode } from '../lib/food/waterfall';
 import { logError, logInfo } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
 import ModalHeader from '../components/ModalHeader';
-import Button from '../components/Button';
+import Button, { TextAction } from '../components/Button';
 import BottomSheet from '../components/BottomSheet';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
@@ -102,11 +105,8 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const userId = user?.id;
   const toast = useToast();
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js). This
-  // screen never renders a FlatList/FlashList row, so an unmemoised call
-  // matches ScanBarcodeScreen's own precedent as a plain camera screen.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const side = usePageSide();
 
   const mealSlot = route?.params?.mealSlot ?? 'snack';
   const entryDate = route?.params?.entryDate ?? todayLocalKey();
@@ -295,7 +295,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   if (permission === 'not-determined') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]}>
         <View style={styles.center}>
           <ActivityIndicator color={t.colors.textMuted} />
         </View>
@@ -305,30 +305,23 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   if (permission !== 'granted') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
         <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
-        <View style={styles.permissionWrap}>
-          <Ionicons name="camera-outline" size={48} color={t.colors.textMuted} />
-          <Text style={[styles.permissionTitle, live.permissionTitle]}>Camera access needed</Text>
-          <Text style={[styles.permissionBody, live.permissionBody]}>
+        <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
+          <Icon name="camera" role="feature" color={t.colors.textMuted} />
+          <Type role="section" style={styles.permissionTitle}>Camera access needed</Type>
+          <Type role="body" tone="muted" style={styles.permissionBody}>
             Volyume uses the camera to scan barcodes. Turn it on in Settings.
-          </Text>
-          {permission === 'denied' ? (
-            <Button
-              title="Open Settings"
-              onPress={() => Linking.openSettings()}
-              accessibilityLabel="Open Settings"
-            />
-          ) : (
-            <Button
-              title="Allow camera"
-              onPress={requestPermission}
-              accessibilityLabel="Allow camera"
-            />
-          )}
+          </Type>
+          {/* One main action: Settings once the camera has been refused, the request before that. */}
           <Button
-            title="Type it in instead"
-            variant="tertiary"
+            title={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
+            onPress={permission === 'denied' ? () => Linking.openSettings() : requestPermission}
+            accessibilityLabel={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
+            fullWidth={false}
+          />
+          <TextAction
+            label="Type it in instead"
             onPress={gotoManual}
             accessibilityLabel="Type it in instead"
           />
@@ -339,14 +332,13 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   if (!device) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
         <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
-        <View style={styles.permissionWrap}>
-          <Ionicons name="alert-circle-outline" size={48} color={t.colors.textMuted} />
-          <Text style={[styles.permissionTitle, live.permissionTitle]}>No camera available</Text>
-          <Button
-            title="Type it in instead"
-            variant="tertiary"
+        <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
+          <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
+          <Type role="section" style={styles.permissionTitle}>No camera available</Type>
+          <TextAction
+            label="Type it in instead"
             onPress={gotoManual}
             accessibilityLabel="Type it in instead"
           />
@@ -358,29 +350,28 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   const isActive = focused && appActive && !resolving && !manualOpen;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <ModalHeader
         title="Scan barcode"
         closePosition="left"
         onClose={closeScan}
         rightAccessory={(
-        <TouchableOpacity
+        <Press
+          label={torch ? 'Torch on' : 'Torch off'}
           onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityState={{ selected: torch }}
-          accessibilityLabel={torch ? 'Torch on' : 'Torch off'}
+          style={styles.glyph}
         >
-          <Ionicons
+          <Icon
             name={torch ? 'flashlight' : 'flashlight-outline'}
-            size={22}
-            color={torch ? t.colors.primary : t.colors.textPrimary}
+            role="control"
+            color={t.colors.textPrimary}
           />
-        </TouchableOpacity>
+        </Press>
         )}
       />
 
-      <View style={[styles.cameraWrap, live.cameraWrap]}>
+      <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
           style={StyleSheet.absoluteFillObject}
           device={device}
@@ -390,14 +381,16 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           enableZoomGesture
         />
         <View style={styles.overlay} pointerEvents="none">
-          <View style={[styles.reticle, live.reticle]} />
-          <Text style={[styles.hint, live.hint]}>
-            {resolving ? 'Looking it up' : 'Point at a barcode'}
-          </Text>
+          <View style={[styles.reticle, { borderColor: t.colors.onPrimary }]} />
+          <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+            <Type role="body" tone="onInk">
+              {resolving ? 'Looking it up' : 'Point at a barcode'}
+            </Type>
+          </View>
         </View>
         {resolving ? (
-          <View style={[styles.resolvingBadge, live.resolvingBadge]}>
-            <ActivityIndicator size="small" color={t.colors.textPrimary} />
+          <View style={[styles.resolvingBadge, { backgroundColor: t.colors.scrim }]}>
+            <ActivityIndicator size="small" color={t.colors.onPrimary} />
           </View>
         ) : null}
         {/* L05-SB2: escape hatch for a damaged/curved barcode the camera
@@ -405,26 +398,26 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             equivalent capture-row links (scrim text over the live preview). */}
         {!resolving ? (
           <View style={styles.manualLinkWrap} pointerEvents="box-none">
-            <TouchableOpacity
+            <Press
+              label="Enter barcode number"
               onPress={openManual}
-              hitSlop={12}
-              style={styles.manualLinkBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Enter barcode number"
+              style={styles.camLink}
             >
-              <Text style={[styles.manualLinkText, live.manualLinkText]}>Enter barcode number</Text>
-            </TouchableOpacity>
+              <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+                <Type role="label" tone="onInk">Enter barcode number</Type>
+              </View>
+            </Press>
             {/* F2: a second quiet link, same visual grammar as the manual-entry
                 one above, for a food with no barcode at all. */}
-            <TouchableOpacity
+            <Press
+              label="No barcode? Scan the label"
               onPress={gotoLabelScan}
-              hitSlop={12}
-              style={styles.manualLinkBtn}
-              accessibilityRole="button"
-              accessibilityLabel="No barcode? Scan the label"
+              style={styles.camLink}
             >
-              <Text style={[styles.manualLinkText, live.manualLinkText]}>No barcode? Scan the label</Text>
-            </TouchableOpacity>
+              <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+                <Type role="label" tone="onInk">No barcode? Scan the label</Type>
+              </View>
+            </Press>
           </View>
         ) : null}
       </View>
@@ -435,10 +428,10 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         keyboardAvoiding
         accessibilityLabel="Enter barcode number"
       >
-        <Text style={[styles.manualTitle, live.manualTitle]} accessibilityRole="header">Enter barcode number</Text>
-        <Text style={[styles.manualBody, live.manualBody]}>
+        <Type role="sheetTitle" accessibilityRole="header">Enter barcode number</Type>
+        <Type role="sub" tone="muted">
           Type the number printed under the barcode, 8 to 14 digits.
-        </Text>
+        </Type>
         <TextField
           label="Barcode number"
           value={manualValue}
@@ -448,12 +441,14 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           maxLength={14}
           autoFocus
           accessibilityLabel="Barcode number"
+          error={manualError || undefined}
         />
-        {manualError ? <Text style={[styles.manualErrorText, live.manualErrorText]}>{manualError}</Text> : null}
+        {/* sweep-allow competing-primary: the manual-entry sheet is its own surface over the camera; the permission button is on a different branch of this screen and is never shown with it */}
         <Button
           title="Look up"
           onPress={submitManual}
           disabled={manualValue.length === 0}
+          disabledReason="Type the number to look it up."
           accessibilityLabel="Look up barcode number"
         />
       </BottomSheet>
@@ -462,72 +457,35 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  cameraWrap: { flex: 1, backgroundColor: colors.background },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  reticle: {
-    width: 240, height: 160, borderWidth: 2, borderColor: colors.primary,
-    borderRadius: radius.md, backgroundColor: 'transparent',
+  // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
+  cameraWrap: {
+    flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
+    marginTop: spacing.xs, marginBottom: spacing.lg,
   },
-  hint: {
-    marginTop: spacing.lg, color: colors.textPrimary, ...type.body,
-    backgroundColor: colors.scrim, paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm, borderRadius: radius.sm,
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // sweep-allow container-border: the viewfinder frame over the live camera, a marker and not a container
+  reticle: {
+    width: 240, height: 160, borderWidth: 2,
+    borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
+  },
+  // Text over a live picture keeps a scrim behind it so it can always be read.
+  scrimPill: {
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm,
   },
   resolvingBadge: {
     position: 'absolute', top: spacing.lg, right: spacing.lg,
-    backgroundColor: colors.scrim, padding: spacing.sm, borderRadius: radius.sm,
+    padding: spacing.sm, borderRadius: radius.sm,
   },
   manualLinkWrap: {
-    position: 'absolute', bottom: spacing.xl, left: 0, right: 0,
-    alignItems: 'center', gap: spacing.xs,
+    position: 'absolute', bottom: spacing.sm, left: 0, right: 0,
+    alignItems: 'center',
   },
-  manualLinkBtn: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
-  manualLinkText: {
-    ...type.body, color: colors.textPrimary, backgroundColor: colors.scrim,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm,
-  },
-  manualTitle: { ...type.title, color: colors.textPrimary },
-  manualBody: { ...type.bodySm, color: colors.textSecondary },
-  manualErrorText: { ...type.bodySm, color: colors.error },
-  permissionWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
-  permissionTitle: {
-    color: colors.textPrimary, ...type.title,
-    marginTop: spacing.lg,
-  },
-  permissionBody: {
-    ...type.body,
-    color: colors.textMuted, textAlign: 'center',
-    marginTop: spacing.sm, marginBottom: spacing.xl,
-  },
-  permissionBtn: {
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md, borderRadius: radius.md,
-  },
-  permissionBtnText: { color: colors.textPrimary, ...type.bodyStrong },
+  // A full 48 dp target around each quiet link.
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
+  glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  permissionWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  permissionTitle: { marginTop: spacing.sm },
+  permissionBody: { textAlign: 'center', marginBottom: spacing.md },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so a
-// theme/accessibility toggle applies without an app restart. Pure layout
-// keys (flex/gap/padding/width/position, no token) are correctly omitted --
-// there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    cameraWrap: { backgroundColor: t.colors.background },
-    reticle: { borderColor: t.colors.primary },
-    hint: { color: t.colors.textPrimary, ...t.type.body, backgroundColor: t.colors.scrim },
-    resolvingBadge: { backgroundColor: t.colors.scrim },
-    manualLinkText: { ...t.type.body, color: t.colors.textPrimary, backgroundColor: t.colors.scrim },
-    manualTitle: { ...t.type.title, color: t.colors.textPrimary },
-    manualBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    manualErrorText: { ...t.type.bodySm, color: t.colors.error },
-    permissionTitle: { color: t.colors.textPrimary, ...t.type.title },
-    permissionBody: { ...t.type.body, color: t.colors.textMuted },
-    permissionBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    permissionBtnText: { color: t.colors.textPrimary, ...t.type.bodyStrong },
-  };
-}

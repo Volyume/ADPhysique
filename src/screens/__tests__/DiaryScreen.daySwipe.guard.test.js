@@ -69,7 +69,8 @@ describe('DiaryScreen day-swipe gesture wiring', () => {
   });
 
   test('the chevrons themselves still call gotoYesterday / gotoTomorrow directly on press', () => {
-    expect(SRC).toMatch(/onPress=\{gotoYesterday\}[\s\S]{0,220}accessibilityLabel="Previous day"/);
-    expect(SRC).toMatch(/onPress=\{gotoTomorrow\}[\s\S]{0,220}accessibilityLabel="Next day"/);
+    // RE-POINTED (LOC-865 piece 8): `Press` names the control with `label`.
+    expect(SRC).toMatch(/label="Previous day" onPress=\{gotoYesterday\}/);
+    expect(SRC).toMatch(/label="Next day" onPress=\{gotoTomorrow\}/);
   });
 });

@@ -96,11 +96,13 @@ describe('WaterRow: the house Stepper', () => {
   });
 });
 
-describe('WaterRow: ink glyph, chart fill (R2)', () => {
-  test('the glyph is ink and the fill keeps its tint', () => {
+// RE-WRITTEN (LOC-865 piece 8, F-278): the droplet glyph went with the row's own heading line ("Water" now shares
+// the row with the control, so the card is about half as tall). R2 still holds: no amber chrome; the fill keeps its
+// tint because it is a chart mark.
+describe('WaterRow: compact, no glyph, chart fill (R2)', () => {
+  test('there is no droplet glyph and the fill keeps its tint', () => {
     const { tree } = render();
-    const glyph = tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'water-outline')[0];
-    expect(glyph.props.color).toBe(colors.textSecondary);
+    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'water-outline')).toHaveLength(0);
     const fill = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'water-fill')[0];
     expect(flattenStyle(fill.props.style).backgroundColor).toBe(colors.primary);
     expect(flattenStyle(fill.props.style).width).toBe('60%');
@@ -116,5 +118,32 @@ describe('WaterRow: the one-time hint', () => {
     expect(onDismissHint).toHaveBeenCalledTimes(1);
     const { tree: hidden } = render();
     expect(JSON.stringify(hidden.toJSON())).not.toContain('Hold to add 500 ml.');
+  });
+});
+
+// F-278 (LOC-865 piece 8): the water card is compact, and as the approved Diary draws it the "Water" heading is
+// its own line ABOVE the control row (review round 1: it had been put inline beside the buttons).
+describe('WaterRow: compact (F-278)', () => {
+  test('the "Water" heading is its own line above the stepper row, with no droplet row above it', () => {
+    const { tree } = render();
+    const control = tree.root.findAll((n) => typeof n.type === 'string' && JSON.stringify(n.props?.style || {}).includes('"flexWrap":"wrap"'));
+    expect(control.length).toBeGreaterThan(0);
+    // The Add and Remove buttons are in the wrapping control row; the heading is NOT inside it.
+    expect(control[0].findAll((n) => n.props?.accessibilityLabel === ADD).length).toBeGreaterThan(0);
+    expect(control[0].findAll((n) => n.props?.accessibilityRole === 'header')).toHaveLength(0);
+    // The heading comes before the control row in the panel, and is a header the screen reader can land on.
+    const all = tree.root.findAll(() => true);
+    const headingAt = all.findIndex((n) => n.props?.accessibilityRole === 'header');
+    expect(headingAt).toBeGreaterThanOrEqual(0);
+    expect(headingAt).toBeLessThan(all.indexOf(control[0]));
+    expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'water-outline')).toHaveLength(0);
+  });
+
+  test('the function is unchanged: a tap adds 250 ml and a hold adds 500 ml', () => {
+    const { tree, onAdd } = render();
+    const add = pressable(tree, ADD);
+    add.props.onPress();
+    add.props.onLongPress();
+    expect(onAdd.mock.calls.map((c) => c[0])).toEqual([250, 500]);
   });
 });

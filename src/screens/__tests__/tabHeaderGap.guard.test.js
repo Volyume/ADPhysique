@@ -52,7 +52,8 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     // The day pager is the first thing rendered after the header (only a
     // comment sits between them).
     expect(src).toMatch(
-      /<ScreenHeader\s*\n\s*title="Nutrition"[\s\S]*?\/>\s*\n(?:\s*\{\/\*[\s\S]*?\*\/\}\s*\n)?\s*<View style=\{styles\.dayPagerCard\}>/,
+      // RE-POINTED (LOC-865 piece 8): the header is the title alone, on one line.
+      /<ScreenHeader\s+title="Nutrition"[\s\S]*?\/>\s*\n(?:\s*\{\/\*[\s\S]*?\*\/\}\s*\n)*\s*<View style=\{styles\.dayPagerCard\}>/,
     );
     expect(styleBlock(src, 'dayPagerCard')).toMatch(/marginTop: spacing\.lg,/);
     // The scroll content has no gap of its own, which is why the margin is
