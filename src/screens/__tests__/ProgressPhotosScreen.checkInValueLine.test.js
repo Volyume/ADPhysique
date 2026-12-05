@@ -118,6 +118,7 @@ import { listProgressScanEntries } from '../../lib/progressScanStore';
 import { PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences';
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
 import ProgressPhotosScreen from '../ProgressPhotosScreen';
+import { setJson } from './progressPhotosSetNodes';
 
 const mk = (y, m, d) => {
   const ts = new Date(y, m - 1, d).getTime();
@@ -162,17 +163,9 @@ async function render(photos, { tier = 'pro', suppressed = false, scans = [] } =
   return tree;
 }
 
-function flashList(tree) {
-  return tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'FlatList')[0];
-}
-
+// LOC-867: a set is the Latest set block or an Earlier sets row, read by the time it was taken.
 function checkInFor(tree, photo) {
-  const fl = flashList(tree);
-  const checkInItem = (fl.props.data || []).find(
-    (it) => it.type === 'checkin' && it.photos.some((p) => p.name === photo.name),
-  );
-  if (!checkInItem) return null;
-  return fl.props.renderItem({ item: checkInItem, index: 0 });
+  return setJson(tree, photo.ts);
 }
 
 afterEach(() => jest.clearAllMocks());

@@ -1002,6 +1002,10 @@ export function buildPhysiqueAssessment({
   };
 }
 
+// The honesty line shown when the provisional anchor engaged (safety-privacy-blueprint.md §3). One constant, read by the
+// scan's stored copy below and by the results receipt (progressScanResultsContract.js), so the two cannot drift.
+export const SCAN_CALIBRATION_NOTE = 'Scoring is still being calibrated for your build, so confidence is reduced. Your comparisons over time are still meaningful.';
+
 export function progressScanAssessmentCopy(assessment = null) {
   if (!assessment) return 'Progress photos saved. Volyume could not read enough from the photos for a useful score.';
   if (assessment.visualLeannessScore == null) {
@@ -1021,9 +1025,7 @@ export function progressScanAssessmentCopy(assessment = null) {
   // F1(a): when the provisional anchor engaged, reflect it in the receipt with the safety
   // blueprint's exact calibration honesty line (safety-privacy-blueprint.md §3), so reduced
   // confidence is explained by the model's own validation state, not the person or the photos.
-  const calibrationNote = assessment.anchorEngaged
-    ? ' Scoring is still being calibrated for your build, so confidence is reduced. Your comparisons over time are still meaningful.'
-    : '';
+  const calibrationNote = assessment.anchorEngaged ? ` ${SCAN_CALIBRATION_NOTE}` : '';
   return `${prefix}. ${band}. Scan Confidence: ${confidence}. Progress Signal: ${progress}. Score from photos taken in similar conditions.${calibrationNote}`;
 }
 

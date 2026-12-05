@@ -50,7 +50,8 @@ describe('A1: the chart is wired to the shared unit mapping, not a hand-rolled l
 
   test('a stone user is told the chart reads in kilograms', () => {
     expect(SOURCE).toMatch(/const note = chartUnitNote\(bwu\);/);
-    expect(SOURCE).toMatch(/\{note \? <Text style=\{live\.caption\}>\{note\}<\/Text> : null\}/);
+    // LOC-867: the note is a detail-role line under the legend (the page parts' Role), no longer a card caption.
+    expect(SOURCE).toMatch(/\{note \? <Role role="detail" muted>\{note\}<\/Role> : null\}/);
   });
 });
 

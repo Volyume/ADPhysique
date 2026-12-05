@@ -92,12 +92,12 @@ describe('image polish: every transition zeroes under Reduce Motion', () => {
 });
 
 describe('image polish: recyclingKey on the FlashList grid cell', () => {
-  test('ProgressPhotosScreen check-in cover image carries a per-photo recyclingKey', () => {
+  test('ProgressPhotosScreen latest-set tile image carries a per-photo recyclingKey', () => {
     const src = sourceOf('screens/ProgressPhotosScreen.js');
-    // The FlashList grid cell (the real recycling surface): recyclingKey is
-    // keyed on the cover photo's own filename, not the list index, so a
-    // reused cell resets instead of crossfading from the previous photo.
-    expect(src).toMatch(/recyclingKey=\{cover\.name\}/);
+    // LOC-867 (piece 10): the photos are the Latest set's pose tiles in the list header (the Earlier sets rows carry no
+    // image). recyclingKey is keyed on the photo's own filename, not the list index, so a reused view resets instead of
+    // crossfading from the previous photo.
+    expect(src).toMatch(/recyclingKey=\{photo\.name\}/);
   });
 
   test('ProgressPhotoViewer keys its single reused Image on the current photo', () => {

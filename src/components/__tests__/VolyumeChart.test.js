@@ -424,7 +424,8 @@ describe('D214 addendum 4: time-spaced points, a dots series, ticks, round rules
       <VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} min={81.9} max={82.7} sections={3} yTicks={[82, 82.2, 82.4, 82.6, 99]} yAxisSuffix=" kg" />,
     );
     const labels = tree.root.findAllByType('Text').map((t) => t.props.children).filter((c) => typeof c === 'string' && c.endsWith(' kg'));
-    expect(labels).toEqual(['82 kg', '82.2 kg', '82.4 kg', '82.6 kg']); // 99 is outside the domain
+    // 99 is outside the domain. LOC-867 (F-098): one precision for the scale, so "82 kg" is "82.0 kg" beside "82.2 kg".
+    expect(labels).toEqual(['82.0 kg', '82.2 kg', '82.4 kg', '82.6 kg']);
     // without yTicks: the evenly spaced default (sections + 1 rules)
     const dflt = create(<VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} min={81.9} max={82.7} sections={3} yAxisSuffix=" kg" />);
     expect(dflt.root.findAllByType('Text').map((t) => t.props.children).filter((c) => typeof c === 'string' && c.endsWith(' kg'))).toHaveLength(4);

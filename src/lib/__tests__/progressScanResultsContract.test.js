@@ -9,9 +9,11 @@ import {
   buildScoreTierContract,
   CONFIDENCE_CHIP_LABEL,
   confidenceChipLabel,
+  confidenceTierWord,
   isRecalibratedAssessment,
   resolveConfidenceTier,
 } from '../progressScanResultsContract';
+import { SCAN_CALIBRATION_NOTE } from '../progressScanAnalysis';
 
 function assessment(overrides = {}) {
   return {
@@ -148,6 +150,35 @@ describe('buildScanReceipt: one calm sentence + Why? lines per outcome', () => {
     expect(receipt.whyLines).toEqual([
       'Two poses used the same photo, so this set was not scored. Retake each pose separately and the set will score.',
     ]);
+  });
+
+  test('scored: the sentence never repeats the figures the screen draws beside it (F-116)', () => {
+    const { progressScanAssessmentCopy } = require('../progressScanAnalysis');
+    const base = scanWith({ deltaExplanation: { comparisonStatus: 'comparable', summary: 'Your waist signal is narrower than last time.' } });
+    const scan = { ...base, copySummary: progressScanAssessmentCopy(base.signals.physiqueAssessment) };
+    expect(scan.copySummary).toMatch(/Volyume Score \d+\/100.*Scan Confidence:.*Progress Signal:/);
+    const receipt = buildScanReceipt(scan);
+    expect(receipt.outcome).toMatch(/^scored/);
+    expect(receipt.sentence).toBe('Your waist signal is narrower than last time.');
+    expect(receipt.sentence).not.toMatch(/Volyume Score|Scan Confidence|Progress Signal|\d+\/100/);
+  });
+
+  test('scored with nothing the figures do not say: an empty sentence, and the calibration line when the anchor engaged', () => {
+    const plain = buildScanReceipt({ ...scanWith({ deltaExplanation: { comparisonStatus: 'comparable' } }), copySummary: 'Volyume Score 70/100. Lean band.' });
+    expect(plain.sentence).toBe('');
+    const anchored = buildScanReceipt(scanWith({
+      deltaExplanation: { comparisonStatus: 'comparable' },
+      signals: { physiqueAssessment: { visualLeannessScore: 70, scanConfidenceTier: 'moderate', anchorEngaged: true } },
+    }));
+    expect(anchored.sentence).toBe(SCAN_CALIBRATION_NOTE);
+  });
+
+  test('every score contract carries the tier as one word for a cell already labelled Confidence', () => {
+    expect(confidenceTierWord('high')).toBe('High');
+    expect(confidenceTierWord('not_enough')).toBe('Not enough');
+    expect(confidenceTierWord('nonsense')).toBe('Not enough');
+    expect(buildScoreTierContract(scanWith({}), {}).tierWord).toBe('High');
+    expect(buildScoreTierContract(scanWith({}), { suppressed: true }).tierWord).toBeNull();
   });
 
   test('baseline: exact blueprint copy, no Why? lines', () => {

@@ -6,6 +6,11 @@
  *   Personal best                  Recovery     Progress photos
  *   Looking back (Consistency, Recaps, Year of lifts)
  *
+ * LOC-867 (piece 10): "Your week" is not here (it opens the Coach tab's own
+ * screen) and Snapshots live in Settings > Data; Bodyweight is a figure and one
+ * line; the Personal best card carries a chevron; the photos and Recovery rows
+ * are one line each, said as estimates.
+ *
  * It is a re-composition of what the Coach tab's Progress rows read
  * (components/coach/CoachProgress.js), with the same hooks and the same
  * derivations, and no gate of its own:
@@ -29,7 +34,6 @@ import { View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { format } from 'date-fns/format';
 
-import Text from '../Text';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { NavRow, NavGroup } from '../NavRow';
@@ -37,14 +41,13 @@ import { SkeletonCard } from '../Skeleton';
 import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
+import { Role, SectionHead, CalmNote, Rule, Stat } from './PageParts';
+import Icon from '../Icon';
 import PressableCard from '../PressableCard';
-import SectionLabel from '../SectionLabel';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import useWeightTrend from '../../hooks/useWeightTrend';
 import useVisualPillar from '../../hooks/useVisualPillar';
-import { designRole } from '../../styles/designRole';
 import { redesignTokens } from '../../styles/theme';
 import { loadMuscleRecovery } from '../../lib/recovery/load';
 import { buildRecoveryPillarCopy } from '../../lib/recovery/recoveryPillar';
@@ -53,7 +56,6 @@ import {
   STRENGTH_EXPLAINER, STRENGTH_LABEL, strengthHeadline, personalBestCard, bodyweightSection, trainingWeekFigures,
 } from '../../lib/progress/progressHome';
 import { logError } from '../../lib/errorLog';
-import { joinSep } from '../../lib/displayFormat';
 import { recentMonthRecapParams, recapBannerText, recapDoorRows, RECAP_GATE } from '../../lib/progress/recapDoor';
 
 // How long a `focusWeightTrend` arrival waits for the sections to lay out before Bodyweight is measured and scrolled to.
@@ -61,61 +63,7 @@ const FOCUS_BODY_DELAY_MS = 350;
 
 const pv = redesignTokens;
 
-function Role({ role, muted, style, children, ...rest }) {
-  const t = useTheme();
-  const r = designRole(role, muted ? t.colors.textMuted : t.colors.textPrimary);
-  return <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, style]} {...rest}>{children}</Text>;
-}
-
-/** A section's heading with its one link. The link wraps under the heading at large text instead of cutting. */
-function SectionHead({ title, linkLabel, onLinkPress, linkHint }) {
-  return (
-    <View style={styles.sectionHead}>
-      <View style={styles.sectionTitle}><SectionLabel variant="title" heading>{title}</SectionLabel></View>
-      {linkLabel ? (
-        <Button
-          title={linkLabel}
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          style={styles.linkAction}
-          onPress={onLinkPress}
-          accessibilityLabel={linkHint ? `${linkLabel}. ${linkHint}` : linkLabel}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/** A calm note in place of a withheld figure: a quiet panel, the line as the code has it. */
-function CalmNote({ title, children }) {
-  const t = useTheme();
-  return (
-    <View style={[styles.note, { backgroundColor: t.colors.surface }]} accessibilityLabel={joinSep(title, children)} accessible>
-      {title ? <Role role="labelStrong">{title}</Role> : null}
-      <Role role="body" muted>{children}</Role>
-    </View>
-  );
-}
-
-function Rule() {
-  const t = useTheme();
-  return <View style={[styles.rule, { backgroundColor: t.colors.borderSubtle }]} />;
-}
-
-function Stat({ value, label, ring }) {
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value}. ${label}`}>
-      <View style={styles.statFigure}>
-        <DisplayFigure role="stat">{value}</DisplayFigure>
-        {ring ? <Ring value={ring[0]} max={ring[1]} size={44} /> : null}
-      </View>
-      <Role role="detail" muted>{label}</Role>
-    </View>
-  );
-}
-
-/** The approved "Personal best" card: the label, the lift, its best set. */
+/** The approved "Personal best" card: the label, the lift, its best set, and the chevron that says it opens the exercise. */
 function PersonalBest({ card, onPress }) {
   const t = useTheme();
   return (
@@ -124,10 +72,14 @@ function PersonalBest({ card, onPress }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={card.spoken}
+      accessibilityHint="Opens the exercise"
     >
-      <Role role="detail" muted>{card.label}</Role>
-      <Role role="label">{card.name}</Role>
-      <Role role="valueSmall" muted>{card.detail}</Role>
+      <View style={styles.pbText}>
+        <Role role="detail" muted>{card.label}</Role>
+        <Role role="label">{card.name}</Role>
+        <Role role="valueSmall" muted>{card.detail}</Role>
+      </View>
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>
   );
 }
@@ -290,7 +242,6 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
             <DisplayFigure role="big">{body.figure}</DisplayFigure>
             <Role role="detail" muted style={styles.tight}>{body.caption}</Role>
             {body.line ? <Role role="body" muted style={styles.gap}>{body.line}</Role> : null}
-            {body.evidence ? <Role role="detail" muted style={styles.tight}>{body.evidence}</Role> : null}
           </View>
         ) : (
           <View style={styles.gap}>
@@ -302,11 +253,12 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
             which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
         <View style={styles.action}>
-          <Button title="Log weight" variant="tertiary" size="sm" fullWidth={false} style={styles.linkAction} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
+          <Button title="Log weight" icon="add" variant="tertiary" size="sm" fullWidth={false} style={styles.linkAction} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
         </View>
       </View>
 
-      <Rule />
+      {/* One hairline between blocks: the next block's own first row draws it when no heading sits between. */}
+      {showWeek ? <Rule /> : null}
 
       {showWeek ? (
         <View>
@@ -318,21 +270,19 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         </View>
       ) : null}
 
-      {showWeek ? <Rule /> : null}
-
       <NavGroup>
         {!visualPillar.suppressed ? (
           <NavRow
             icon="camera-outline"
             label="Progress photos"
-            sub={!visualPillar.loading ? joinSep(visualCopy.state, visualCopy.evidence) || null : null}
+            sub={!visualPillar.loading ? visualCopy.row : null}
             onPress={go('ProgressPhotos')}
           />
         ) : null}
         <NavRow
           icon="battery-charging-outline"
           label="Recovery"
-          sub={joinSep(recoveryCopy.state, recoveryCopy.evidence) || null}
+          sub={recoveryCopy.row}
           onPress={go('Recovery')}
         />
       </NavGroup>
@@ -343,21 +293,6 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           <NavRow icon="pulse" label="Consistency" onPress={go('Consistency')} />
           <NavRow icon="newspaper-outline" label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
           <NavRow icon="calendar-outline" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
-          {/* Snapshots and the weekly story live in the Coach tab's stack (they are
-              not registered in the Progress stack), so they open through the one
-              sanctioned cross-tab jump rather than a bare navigate (the F4 dead-tap class). */}
-          <NavRow
-            icon="book-outline"
-            label="Your week"
-            sub="Your training, eating, weigh-ins and your coach's decision, in one place."
-            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'WeeklyStory')}
-          />
-          <NavRow
-            icon="time-outline"
-            label="Snapshots"
-            sub="Automatic safety copies from before each app update"
-            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'Snapshots')}
-          />
         </NavGroup>
       </View>
     </View>
@@ -366,21 +301,15 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
 const styles = StyleSheet.create({
   page: { gap: pv.space.lg },
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
-  sectionTitle: { flexShrink: 1 },
   strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
   strengthText: { flex: 1, minWidth: 0 },
   tight: { marginTop: pv.space.xs },
   tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
   action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
-  rule: { height: StyleSheet.hairlineWidth },
-  note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
-  pbCard: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs, minHeight: pv.hit.min },
+  pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, borderRadius: pv.round.panel, padding: pv.space.lg, minHeight: pv.hit.min },
+  pbText: { flex: 1, minWidth: 0, gap: pv.space.xs },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
-  stat: { flexGrow: 1, flexBasis: 140, gap: pv.space.hair },
-  // The ring drops under the figure when the pair does not fit the cell (large text), never over the next stat.
-  statFigure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.xs },
   // A text action lines up with the heading above it: its own side padding is pulled back.
   linkAction: { marginLeft: -pv.space.md },
 });

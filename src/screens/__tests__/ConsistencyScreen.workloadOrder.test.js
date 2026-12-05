@@ -121,10 +121,11 @@ describe('ConsistencyScreen render order (D214, 7.3)', () => {
     mockProgressState = { ...baseProgress };
   });
 
-  test('order is the plan week, the grid, the milestone, the block, the plan rows, the load, then the sessions line', () => {
+  // LOC-867 (F-408): the plan rows sit with the plan week, and the sessions line under the grid it describes.
+  test('order is the plan week and its plan rows, the grid, the milestone, the sessions line, the block, then the load', () => {
     expect(orderedMarkers(render())).toEqual([
-      'PLAN_WEEK_CARD', 'GRID', 'MILESTONE', 'BLOCK_CARD', 'BLOCK_PROGRESS_CARD', 'LOAD_CARD',
-      'Sessions usually last about 57 minutes.',
+      'PLAN_WEEK_CARD', 'BLOCK_PROGRESS_CARD', 'GRID', 'MILESTONE',
+      'Sessions usually last about 57 minutes.', 'BLOCK_CARD', 'LOAD_CARD',
     ]);
   });
 
@@ -135,8 +136,8 @@ describe('ConsistencyScreen render order (D214, 7.3)', () => {
   test('with nothing lifted in the four weeks the load card is withheld and the rest keeps its order', () => {
     mockProgressState = { ...baseProgress, mesoTonnage: [], workloadData: null, loadComparison: null };
     expect(orderedMarkers(render())).toEqual([
-      'PLAN_WEEK_CARD', 'GRID', 'MILESTONE', 'BLOCK_CARD', 'BLOCK_PROGRESS_CARD',
-      'Sessions usually last about 57 minutes.',
+      'PLAN_WEEK_CARD', 'BLOCK_PROGRESS_CARD', 'GRID', 'MILESTONE',
+      'Sessions usually last about 57 minutes.', 'BLOCK_CARD',
     ]);
   });
 
