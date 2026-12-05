@@ -19,16 +19,20 @@
 import { todayLocalKey } from '../lib/dayKey';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity,
+  View, StyleSheet, Keyboard,
   ActivityIndicator, ScrollView,
 } from 'react-native';
-import Text from '../components/Text';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import { NavRow } from '../components/NavRow';
+import DismissButton from '../components/DismissButton';
+import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, iconSize, fontFamily } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import SectionLabel from '../components/SectionLabel';
@@ -101,6 +105,14 @@ const EMPTY_ICON = {
 // only), so a habit counts while it is still a habit.
 const AROUND_LOOKBACK_DAYS = 60;
 
+// LOC-865 (F-258, F-260), wording only: said under a typed search's results, where it matters.
+// F-258: lib/food/sources/liveOff.js and usda.js send the typed words or the barcode and a fixed app name, nothing
+// that names the person (no user id, no account), and only when the food is not already on the phone.
+export const LOOKUP_DISCLOSURE = 'Foods not already on this phone are looked up online at Open Food Facts in France, then USDA FoodData Central in the United States. The words or barcode you search are sent. Your name and account are not.';
+// F-260: the typed search lists everything it finds (the waterfall is untouched); the standing exclusions steer
+// the Suggested tab, the shortcuts above and the meal plans (foodRefExcluded).
+export const ALLERGEN_SEARCH_NOTE = 'Search shows every food it finds. The allergens you set under Dietary needs steer suggestions and meal plans, so always check the label.';
+
 export default function FoodSearchScreen({ navigation, route }) {
   const { user, userProfile, energyUnit } = useAppStore(useShallow((s) => ({
     user: s.user,
@@ -111,11 +123,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // Energy DISPLAY unit (kcal | kj): display-only, applied at the render sites
   // below. plateKcal and every macros.kcal stay kcal for the maths/log writes.
   const toast = useToast();
-  // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). Memoised
-  // because this screen renders two FlashLists (rows + suggested cards),
-  // matching MyMealsScreen's own precedent (batch D).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  // The page's side padding, from the token (24, or 16 at 360 wide and under).
+  const side = usePageSide();
   // This screen is a root-stack modal outside the tab navigator (RootNavigator.js),
   // so nothing else absorbs the bottom system inset for the sticky plateBar footer.
   const insets = useSafeAreaInsets();
@@ -516,7 +526,13 @@ export default function FoodSearchScreen({ navigation, route }) {
     return () => debounceRef.current && clearTimeout(debounceRef.current);
   }, [query, userId]);
 
+  // LOC-865 (F-269): the search box is focused the moment the screen opens (so typing is
+  // the first move), which means the keyboard can be up when a food is chosen. It is put
+  // away here, before the sheet opens, so the amount sheet never sits over or behind it
+  // and the sheet's own field takes the keyboard when it is wanted. Still one tap on the
+  // row, one on "Add to <meal>": the tap budget is unchanged.
   function openPicker(food) {
+    Keyboard.dismiss();
     setPicker({ food });
   }
 
@@ -831,6 +847,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       }
     }
     if (routedFood && !picker) {
+      Keyboard.dismiss();
       setPicker({ food: routedFood, fromScan: !!scannedFood });
       navigation.setParams({ scannedFood: undefined, preselectedFood: undefined });
     }
@@ -1092,7 +1109,6 @@ export default function FoodSearchScreen({ navigation, route }) {
       out.push({ type: 'cta', key: 'cta-new-custom', label: 'Add custom food', icon: 'add-circle-outline', action: 'custom' });
       if (!isRecipePick) {
         out.push({ type: 'cta', key: 'cta-scan-barcode', label: 'Scan barcode', icon: 'barcode-outline', action: 'scan' });
-        out.push({ type: 'cta', key: 'cta-quick-add', label: 'Quick add calories', icon: 'flash-outline', action: 'quick' });
       }
       if (route?.params?.pickMode !== 'recipe') {
         out.push({ type: 'cta', key: 'cta-my-recipes', label: 'Recipes', icon: 'restaurant-outline', action: 'recipes' });
@@ -1103,26 +1119,29 @@ export default function FoodSearchScreen({ navigation, route }) {
     return out;
   }, [activeTab, tabRows, route?.params?.pickMode, isRecipePick]);
 
+  // LOC-865 (F-270): Quick add calories has its own door on the add screen's top area (below the
+  // search box, always visible, and by name); its sheet is unchanged.
+  function openQuickAdd() {
+    haptics.selection();
+    quickSavedRef.current = false;
+    setShowQuickAdd(true);
+  }
+
   function renderItem({ item }) {
     if (item.type === 'cta') {
+      // The approved hairline row (NavRow): glyph, label, chevron, a full 48 dp target. NavRow
+      // ticks the selection haptic itself.
       return (
-        <TouchableOpacity
-          style={[styles.ctaRow, live.ctaRow]}
+        <NavRow
+          icon={item.icon}
+          label={item.label}
           onPress={() => {
-            haptics.selection();
             if (item.action === 'custom') return newCustomFood();
             if (item.action === 'scan') return navigation.navigate('ScanBarcode', { mealSlot, entryDate });
-            if (item.action === 'quick') { quickSavedRef.current = false; setShowQuickAdd(true); return null; }
             if (item.action === 'meals') return navigation.navigate('MyMeals', { mealSlot, entryDate });
             return navigation.navigate('MyRecipes', { mealSlot, entryDate });
           }}
-          accessibilityRole="button"
-          accessibilityLabel={item.label}
-        >
-          <Ionicons name={item.icon} size={20} color={t.colors.textSecondary} />
-          <Text style={[styles.ctaText, live.ctaText]}>{item.label}</Text>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-        </TouchableOpacity>
+        />
       );
     }
     return renderFoodRow(item.food);
@@ -1196,8 +1215,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             icon="add"
             onPress={gotoCustomReplace}
             variant="secondary"
-            style={[styles.footerBtn, live.footerBtn]}
-            textStyle={[styles.footerBtnText, live.footerBtnText]}
+            style={styles.footer}
             accessibilityLabel="Add custom food"
           />
         );
@@ -1226,7 +1244,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     if (suggestLoading) {
       // Content-shaped skeleton rather than a bare spinner (premium loading).
       return (
-        <View>
+        <View style={{ paddingHorizontal: side }}>
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
@@ -1235,21 +1253,25 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
     if (suggestMeta && !suggestMeta.hasTargets) {
       return (
-        <EmptyState
-          icon="restaurant-outline"
-          text="Set your targets first and Volyume can suggest meals that fit them."
-          actionLabel="Set nutrition targets"
-          onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets')}
-          actionAccessibilityLabel="Set nutrition targets"
-        />
+        <View style={{ paddingHorizontal: side }}>
+          <EmptyState
+            icon="restaurant-outline"
+            text="Set your targets first and Volyume can suggest meals that fit them."
+            actionLabel="Set nutrition targets"
+            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets')}
+            actionAccessibilityLabel="Set nutrition targets"
+          />
+        </View>
       );
     }
     if (!suggestions.length) {
       return (
-        <EmptyState
-          icon="restaurant-outline"
-          text="No suggestions ready for this meal. Try search, or create meals from your targets."
-        />
+        <View style={{ paddingHorizontal: side }}>
+          <EmptyState
+            icon="restaurant-outline"
+            text="No suggestions ready for this meal. Try search, or create meals from your targets."
+          />
+        </View>
       );
     }
     return (
@@ -1259,7 +1281,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         // kinds: a food carries foodRef (no id), a meal carries id.
         keyExtractor={(s) => (s.kind === 'food' ? `food:${s.foodRef}` : `meal:${s.id}`)}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: spacing.xxxl }}
+        contentContainerStyle={{ paddingBottom: spacing.xxxl, paddingHorizontal: side }}
         // D230 R3 (food level-up 2026-10-16): explanation is on demand. The
         // standing additions note that sat here (Founder 2026-06-30: a
         // suggested meal is a base to build on) now lives only where the
@@ -1268,37 +1290,39 @@ export default function FoodSearchScreen({ navigation, route }) {
         // source), so this list carries no second copy of it.
         ListHeaderComponent={suggestMeta?.perMeal ? (
           <View>
-            <Text
-              style={[styles.suggestHint, live.suggestHint]}
+            <Type
+              role="detail"
+              tone="muted"
+              style={styles.suggestHint}
               accessibilityLabel={`Sized for this meal: around ${Math.round(suggestMeta.perMeal.protein)} grams of protein, ${spokenEnergy(suggestMeta.perMeal.kcal, energyUnit)}.`}
             >
               Sized for this meal: around {Math.round(suggestMeta.perMeal.protein)} g protein, {formatEnergy(suggestMeta.perMeal.kcal, energyUnit)} {energyUnitLabel(energyUnit)}.
-            </Text>
+            </Type>
           </View>
         ) : undefined}
         renderItem={({ item }) => {
           const isFood = item.kind === 'food';
           const busyKey = isFood ? item.foodRef : item.id;
           return (
-            <TouchableOpacity
-              style={[styles.suggestCard, live.suggestCard]}
+            // A suggestion is a borderless grey panel (no box edge, no amber bar).
+            <Press
+              label={isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`}
+              style={[styles.suggestCard, { backgroundColor: t.colors.surface }]}
               onPress={() => (isFood ? logSuggestedFood(item) : setMealSheet(item))}
               disabled={!!loggingMealId}
-              accessibilityRole="button"
-              accessibilityLabel={isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.suggestName, live.suggestName]}>
+              <View style={styles.suggestText}>
+                <Type role="label">
                   {isFood ? `${item.name} · ${formatWithUnit(formatNumber(item.quantityG), 'g')}` : item.name}
-                </Text>
-                <Text style={[styles.suggestMacros, live.suggestMacros]}>
+                </Type>
+                <Type role="detail" tone="muted" style={styles.suggestMacros}>
                   {formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
-                </Text>
+                </Type>
               </View>
               {loggingMealId === busyKey
-                ? <ActivityIndicator size="small" color={t.colors.primary} />
-                : <Ionicons name={isFood ? 'add-circle' : 'chevron-forward'} size={isFood ? 26 : 22} color={t.colors.textSecondary} />}
-            </TouchableOpacity>
+                ? <ActivityIndicator size="small" color={t.colors.textPrimary} />
+                : <Icon name={isFood ? 'plus' : 'chevron'} role={isFood ? 'control' : 'inline'} color={t.colors.textPrimary} />}
+            </Press>
           );
         }}
       />
@@ -1326,7 +1350,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   ) : undefined;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       {/* D230 R5: the header says where this add is logging, by the meal's
           own name (mealSlotLabel, so a renamed meal shows its name). */}
       {/* In pick mode (a recipe's or a saved meal's "Add a food") nothing is
@@ -1336,30 +1360,30 @@ export default function FoodSearchScreen({ navigation, route }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={[styles.tabBar, live.tabBar]}
-        contentContainerStyle={styles.tabBarContent}
+        style={[styles.tabBar, { borderBottomColor: t.colors.borderSubtle }]}
+        contentContainerStyle={[styles.tabBarContent, { paddingHorizontal: side }]}
         keyboardShouldPersistTaps="handled"
       >
-        {/* D230 R4/R16: still a tab strip (role tab, selected state), each
-            tab a full 48 dp target with no hit slop needed, and the selected
-            tab drawn in ink (WindowChips' inkSelected treatment: the label
-            and the rule beneath it in textPrimary, the rest in textMuted).
-            Amber stays on the thing to do, never on a control's state. */}
+        {/* The approved tab strip: a label with a rule under the chosen one. Still a tab strip
+            (role tab, selected state), each tab a full 48 dp target, the chosen one in SemiBold
+            ink with an ink rule (the shared selected grammar: never colour alone). The names are
+            the approved frame's own (Recent, Suggested, Favourites, Often, More). */}
         {SEARCH_TABS.map((tab) => (
-          <TouchableOpacity
+          <Press
             key={tab.key}
+            label={tab.label}
             style={styles.tab}
             onPress={() => { haptics.selection(); setActiveTab(tab.key); }}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === tab.key }}
           >
-            <Text style={[styles.tabLabel, live.tabLabel, activeTab === tab.key && [styles.tabLabelActive, live.tabLabelActive]]}>{tab.label}</Text>
-            <View style={[styles.tabUnderline, activeTab === tab.key && [styles.tabUnderlineActive, live.tabUnderlineActive]]} />
-          </TouchableOpacity>
+            <Type role={activeTab === tab.key ? 'labelStrong' : 'label'} tone={activeTab === tab.key ? 'ink' : 'muted'}>{tab.label}</Type>
+            <View style={[styles.tabUnderline, activeTab === tab.key && { backgroundColor: t.colors.textPrimary }]} />
+          </Press>
         ))}
       </ScrollView>
 
-      {dateLine ? <Text style={[styles.dateLine, live.dateLine]}>{dateLine}</Text> : null}
+      {dateLine ? <Type role="sub" tone="muted" style={[styles.dateLine, { paddingHorizontal: side }]}>{dateLine}</Type> : null}
 
       {/* NU-9: the search box renders on EVERY tab, including Suggested. The
           locked design intent (searchTabs.js header) is a persistent search
@@ -1367,23 +1391,33 @@ export default function FoodSearchScreen({ navigation, route }) {
           2+ char query is a database search from any tab (selectTabRows), so
           typing here shows results and clearing returns to the suggestions. */}
       <SearchBar
-        // D138: RN's autoFocus only fires at mount, so remounting once the
-        // recents list has actually reported back (rather than flipping the
-        // prop on a live instance) is what makes the flag take effect. A
-        // repeat user with a populated recents list never remounts, so
-        // their list keeps focus exactly as before.
-        key={recentsLoaded ? 'search-loaded' : 'search-loading'}
         value={query}
         onChangeText={setQuery}
         placeholder="Search foods or brands"
         accessibilityLabel="Search foods or brands"
         loading={searching}
-        // D230 R7: "Around this time" is something to tap too, so it keeps
-        // the keyboard down as the slot recents do (a meal with no history of
-        // its own, the very case it exists for).
-        autoFocus={recentsLoaded && recents.length === 0 && aroundRows.length === 0}
-        style={styles.searchBar}
+        // LOC-865 (F-269): focused on open, always. The keyboard is put away again when a
+        // food is chosen (openPicker), so a person who wants a recent food taps it, and a
+        // person who wants to type has the box ready without a first tap.
+        autoFocus
+        style={[styles.searchBar, { marginHorizontal: side }]}
       />
+
+      {/* LOC-865 (F-270): Quick add calories, a door by its own name where it is seen on every
+          tab, instead of a row under "More". Not in recipe pick mode, which returns one food. */}
+      {!isRecipePick ? (
+        <View style={[styles.door, { paddingHorizontal: side }]}>
+          <Button
+            title="Quick add calories"
+            icon="flash-outline"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={openQuickAdd}
+            accessibilityLabel="Quick add calories"
+          />
+        </View>
+      ) : null}
 
       {/* D230 R13: a line of several foods ("2 eggs, toast and a tea") is
           offered as separate foods; the review sheet below lists them and
@@ -1395,7 +1429,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           onPress={openLineReview}
           variant="secondary"
           loading={lineMatching}
-          style={styles.lineOfferBtn}
+          style={[styles.lineOffer, { marginHorizontal: side }]}
           accessibilityLabel={`Add these ${lineParts.length} as separate foods`}
         />
       ) : null}
@@ -1404,7 +1438,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           title={`Back to the ${lineParked.length} ${lineParked.length === 1 ? 'food' : 'foods'} you were checking`}
           onPress={resumeLineReview}
           variant="secondary"
-          style={styles.lineOfferBtn}
+          style={[styles.lineOffer, { marginHorizontal: side }]}
           accessibilityLabel={`Back to the ${lineParked.length} ${lineParked.length === 1 ? 'food' : 'foods'} you were checking`}
         />
       ) : null}
@@ -1420,20 +1454,23 @@ export default function FoodSearchScreen({ navigation, route }) {
         keyExtractor={(i) => i.key}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: spacing.xxxl }}
+        contentContainerStyle={{ paddingBottom: spacing.xxxl, paddingHorizontal: side }}
         ListHeaderComponent={aroundHeader}
         ListEmptyComponent={renderEmpty()}
         ListFooterComponent={
           activeTab !== 'custom' && query.trim().length >= 2 && results.length > 0 ? (
-            <Button
-              title="Add custom food"
-              icon="add"
-              onPress={gotoCustomReplace}
-              variant="secondary"
-              style={[styles.footerBtn, live.footerBtn]}
-              textStyle={[styles.footerBtnText, live.footerBtnText]}
-              accessibilityLabel="Add custom food"
-            />
+            <View style={styles.footerNotes}>
+              <Type role="detail" tone="muted">{ALLERGEN_SEARCH_NOTE}</Type>
+              <Type role="detail" tone="muted">{LOOKUP_DISCLOSURE}</Type>
+              <Button
+                title="Add custom food"
+                icon="add"
+                onPress={gotoCustomReplace}
+                variant="secondary"
+                style={styles.footer}
+                accessibilityLabel="Add custom food"
+              />
+            </View>
           ) : null
         }
       />
@@ -1441,23 +1478,20 @@ export default function FoodSearchScreen({ navigation, route }) {
       )}
 
       {!isRecipePick && plate.length > 0 ? (
-        <View style={[styles.plateBar, live.plateBar, { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm) }]}>
-          <TouchableOpacity
+        <View style={[styles.plateBar, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: side, paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm) }]}>
+          <Press
+            label={`Review selected foods, about ${spokenEnergy(plateKcal, energyUnit)}`}
             style={styles.plateInfo}
             onPress={() => { haptics.selection(); setShowPlate(true); }}
-            accessibilityRole="button"
-            accessibilityLabel={`Review selected foods, about ${spokenEnergy(plateKcal, energyUnit)}`}
           >
-            <Text style={[styles.plateCount, live.plateCount]}>{plate.length} to log</Text>
-            <Text style={[styles.plateKcalLine, live.plateKcalLine]}>About {formatEnergy(plateKcal, energyUnit)} {energyUnitLabel(energyUnit)} · tap to review</Text>
-          </TouchableOpacity>
+            <Type role="labelStrong">{plate.length} to log</Type>
+            <Type role="detail" tone="muted" style={styles.plateKcalLine}>About {formatEnergy(plateKcal, energyUnit)} {energyUnitLabel(energyUnit)} · tap to review</Type>
+          </Press>
           <Button
             title={`Log ${plate.length}`}
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            style={[styles.plateLogBtn, live.plateLogBtn]}
-            textStyle={[styles.plateLogText, live.plateLogText]}
             accessibilityLabel={`Log ${plate.length} foods to ${mealSlotLabel(mealSlot)}`}
           />
         </View>
@@ -1470,24 +1504,22 @@ export default function FoodSearchScreen({ navigation, route }) {
         sheetStyle={styles.plateModalSheet}
       >
         <View style={styles.plateModalHeader}>
-          <Text style={[styles.plateModalTitle, live.plateModalTitle]} accessibilityRole="header">Selected foods ({plate.length})</Text>
-          <TouchableOpacity onPress={() => setShowPlate(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-            <Ionicons name="close" size={22} color={t.colors.textPrimary} />
-          </TouchableOpacity>
+          <Type role="sheetTitle" style={styles.plateModalTitle} accessibilityRole="header">Selected foods ({plate.length})</Type>
+          <DismissButton box label="Close" onPress={() => setShowPlate(false)} />
         </View>
-        <ScrollView style={{ maxHeight: 360 }}>
+        <ScrollView style={styles.plateList}>
           {plate.map((it) => (
-            <View key={it.key} style={[styles.plateItem, live.plateItem]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.plateItemName, live.plateItemName]} numberOfLines={1}>{it.food.name}</Text>
-                <Text
-                  style={[styles.plateItemMeta, live.plateItemMeta]}
+            <View key={it.key} style={[styles.plateItem, { borderBottomColor: t.colors.borderSubtle }]}>
+              <View style={styles.plateItemText}>
+                <Type role="label" numberOfLines={1}>{it.food.name}</Type>
+                <Type
+                  role="detail"
+                  tone="muted"
+                  style={styles.plateItemMeta}
                   accessibilityLabel={`${formatNumber(Math.round(it.quantityG))} grams, ${spokenEnergy(it.kcal, energyUnit)}`}
-                >{formatNumber(Math.round(it.quantityG))} g · {formatEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
+                >{formatNumber(Math.round(it.quantityG))} g · {formatEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Type>
               </View>
-              <TouchableOpacity onPress={() => removeFromPlate(it.key)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${it.food.name}`}>
-                <Ionicons name="close-circle" size={22} color={t.colors.textMuted} />
-              </TouchableOpacity>
+              <DismissButton box label={`Remove ${it.food.name}`} onPress={() => removeFromPlate(it.key)} />
             </View>
           ))}
         </ScrollView>
@@ -1495,19 +1527,17 @@ export default function FoodSearchScreen({ navigation, route }) {
           <Button
             title="Clear"
             onPress={() => { setPlate([]); setShowPlate(false); }}
-            variant="outline"
+            variant="secondary"
             fullWidth={false}
-            style={[styles.plateClearBtn, live.plateClearBtn]}
-            textStyle={[styles.plateClearText, live.plateClearText]}
             accessibilityLabel="Clear selected foods"
           />
+          {/* sweep-allow competing-primary: the review sheet is its own surface over the page; the bar's "Log N" button is under its scrim and is the same action */}
           <Button
             title="Log selected"
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            style={[styles.plateLogBtnWide, live.plateLogBtnWide]}
-            textStyle={[styles.plateLogText, live.plateLogText]}
+            style={styles.plateLogWide}
             accessibilityLabel={`Log ${plate.length} to ${mealSlotLabel(mealSlot)}`}
           />
         </View>
@@ -1584,114 +1614,72 @@ export default function FoodSearchScreen({ navigation, route }) {
 
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
 
   tabBar: {
     // flexShrink: 0 so the strip keeps its intrinsic height and never gets
     // squished by the list below (which was clipping the tab labels).
     flexGrow: 0, flexShrink: 0,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
   tabBarContent: {
-    paddingHorizontal: spacing.md,
     alignItems: 'center',
+    gap: spacing.md,
   },
-  // D230 R4/R16: every tab is at least the 48 dp touch target by its own
-  // height (no hit slop), the label centred and the rule on the bottom edge.
+  // Every tab is at least the 48 dp touch target by its own height, the label centred and
+  // the rule on the bottom edge.
   tab: {
     minHeight: touchTarget.minimum,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
     justifyContent: 'center',
   },
-  tabLabel: {
-    ...type.label,
-    color: colors.textMuted,
-  },
-  tabLabelActive: { ...type.w('label', 'semibold'), color: colors.textPrimary },
   tabUnderline: {
-    position: 'absolute', left: spacing.md, right: spacing.md, bottom: 0,
-    height: 2, backgroundColor: 'transparent',
-    borderRadius: radius.hair,
-  },
-  // Ink, not amber: the selected tab is a control's state, not the action.
-  tabUnderlineActive: { backgroundColor: colors.textPrimary },
-
-  // D230 R5: the add screen's day line, the add sheet's own style for it.
-  dateLine: {
-    ...type.bodySm, color: colors.textSecondary,
-    paddingHorizontal: spacing.lg, paddingTop: spacing.sm,
+    height: 2, marginTop: spacing.xs2, backgroundColor: 'transparent',
   },
 
-  searchBar: {
-    margin: spacing.md,
-  },
+  // D230 R5: the add screen's day line.
+  dateLine: { paddingTop: spacing.sm },
+
+  searchBar: { marginTop: spacing.md, marginBottom: spacing.xs },
+  // The Quick add door: a quiet action under the search box, left-aligned with it.
+  door: { alignItems: 'flex-start' },
 
   // D230 R13: the typed line's offer, a full 48 dp row under the box.
-  lineOfferBtn: {
+  lineOffer: {
     minHeight: touchTarget.minimum,
-    marginHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
 
   sectionLabel: {
-    paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs,
+    paddingTop: spacing.md, paddingBottom: spacing.xs,
   },
-
-  ctaRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  ctaText: { ...type.bodyStrong, color: colors.textPrimary, marginLeft: spacing.md, flex: 1 },
 
   suggestHint: {
-    ...type.caption, color: colors.textMuted,
-    paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm,
+    paddingTop: spacing.md, paddingBottom: spacing.sm,
   },
+  // A suggestion: a borderless grey panel, text then a glyph.
   suggestCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-    borderLeftWidth: 3, borderLeftColor: colors.primary,
-    borderRadius: radius.lg,
-    marginHorizontal: spacing.md, marginTop: spacing.sm,
+    borderRadius: redesignTokens.round.panel,
+    marginTop: spacing.sm,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
-  suggestName: { ...type.bodyStrong, color: colors.textPrimary },
-  suggestMacros: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
+  suggestText: { flex: 1, minWidth: 0 },
+  suggestMacros: { marginTop: spacing.xxs },
 
-  footerBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 48,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+  // Under a list of results: the two notes (F-258, F-260), then the fallback, the outlined secondary button.
+  footerNotes: { gap: spacing.sm, paddingTop: spacing.md },
+  footer: {
     marginTop: spacing.md,
-    marginHorizontal: spacing.md,
     marginBottom: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
   },
-  footerBtnText: { ...type.bodyStrong, color: colors.textPrimary },
 
   plateBar: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderTopWidth: 1, borderTopColor: colors.border,
-    backgroundColor: colors.surface,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
-  plateInfo: { flex: 1 },
-  plateCount: { ...type.bodyStrong, color: colors.textPrimary },
-  plateKcalLine: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  plateLogBtn: {
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-  },
-  plateLogText: { ...type.bodyStrong, color: colors.textPrimary },
+  plateInfo: { flex: 1, minHeight: touchTarget.minimum, justifyContent: 'center' },
+  plateKcalLine: { marginTop: spacing.xxs },
   plateModalSheet: {
     paddingTop: spacing.lg,
   },
@@ -1699,65 +1687,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
-  plateModalTitle: { ...type.title, color: colors.textPrimary },
+  plateModalTitle: { flex: 1 },
+  plateList: { maxHeight: 360 },
   plateItem: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
-  plateItemName: { color: colors.textPrimary, fontSize: fontSize.md, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  plateItemMeta: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
+  plateItemText: { flex: 1 },
+  plateItemMeta: { marginTop: spacing.xxs },
   plateModalActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
-  plateClearBtn: {
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-  },
-  plateClearText: { color: colors.textSecondary, fontSize: fontSize.md, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  plateLogBtnWide: {
-    flex: 1, alignItems: 'center',
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-    paddingVertical: spacing.md, borderRadius: radius.md,
-  },
+  plateLogWide: { flex: 1 },
 });
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so
-// this screen's tokens stay live under a theme/accessibility toggle. Pure
-// layout keys (flex/gap/padding/width, no token) are correctly omitted --
-// there is nothing to unfreeze for them. Same pattern as MyMealsScreen.js's
-// buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    tabBar: { borderBottomColor: t.colors.border },
-    tabLabel: { ...t.type.label, color: t.colors.textMuted },
-    tabLabelActive: { ...t.type.w('label', 'semibold'), color: t.colors.textPrimary },
-    tabUnderlineActive: { backgroundColor: t.colors.textPrimary },
-    dateLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    ctaRow: { borderBottomColor: t.colors.borderSubtle },
-    ctaText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    suggestHint: { ...t.type.caption, color: t.colors.textMuted },
-    suggestCard: {
-      backgroundColor: t.colors.surface,
-      borderColor: t.colors.border,
-      borderLeftColor: t.colors.primary,
-    },
-    suggestName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    suggestMacros: { ...t.type.caption, color: t.colors.textSecondary },
-    footerBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    footerBtnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    plateBar: { borderTopColor: t.colors.border, backgroundColor: t.colors.surface },
-    plateCount: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    plateKcalLine: { ...t.type.caption, color: t.colors.textMuted },
-    plateLogBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    plateLogText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    plateModalTitle: { ...t.type.title, color: t.colors.textPrimary },
-    plateItem: { borderBottomColor: t.colors.borderSubtle },
-    plateItemName: { color: t.colors.textPrimary, fontSize: t.fontSize.md },
-    plateItemMeta: { ...t.type.caption, color: t.colors.textMuted },
-    plateClearBtn: { borderColor: t.colors.border },
-    plateClearText: { color: t.colors.textSecondary, fontSize: t.fontSize.md },
-    plateLogBtnWide: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-  };
-}

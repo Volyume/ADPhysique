@@ -75,6 +75,10 @@ export function kcalRemaining(eaten, target, unit = 'kcal') {
   return {
     over,
     figure: `${formatEnergy(Math.abs(left), unit)} ${energyUnitLabel(unit)}`,
+    // The number alone and its unit, for the full panel, which draws the number large and the unit with
+    // the word beneath it ("2,100" over "kcal left"), as the approved Diary does.
+    value: formatEnergy(Math.abs(left), unit),
+    unit: energyUnitLabel(unit),
     word: over ? 'over' : 'left',
     spoken: `${spokenEnergy(Math.abs(left), unit)} ${over ? 'over' : 'left'}`,
   };
@@ -198,8 +202,8 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         <View style={styles.fullTop}>
           <Ring value={kcal} max={kcalTarget} size={70} startTick={!loggedAnything} />
           <View style={styles.fullCopy}>
-            <DisplayFigure role="big" testID="summary-hero">{hero.figure}</DisplayFigure>
-            <Label role="label" style={styles.tight}>{hero.word}</Label>
+            <DisplayFigure role="big" testID="summary-hero">{hero.value}</DisplayFigure>
+            <Label role="label" style={styles.tight}>{`${hero.unit} ${hero.word}`}</Label>
             <Label muted style={styles.tight}>
               {loggedAnything ? joinSep(targetLine, plannedLine) : 'Nothing logged yet'}
             </Label>

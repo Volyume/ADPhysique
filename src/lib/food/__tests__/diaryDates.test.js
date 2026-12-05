@@ -9,6 +9,7 @@ import {
   weekDatesMon,
   weekdayShort,
   friendlyDate,
+  shortDateLabel,
 } from '../diaryDates';
 
 describe('isoDate', () => {
@@ -80,5 +81,31 @@ describe('friendlyDate', () => {
     const label = friendlyDate('2026-06-10', today);
     expect(label).toContain('Wed');
     expect(label).toContain('10 Jun');
+  });
+});
+
+// F-268 (LOC-865 piece 8): one short date format, "Thu 17 Sep". The device's own en-GB data wrote September as
+// "Sept" on some phones, so the Diary's "Thu 17 Sept" disagreed with the rest of the app's "17 Sep".
+describe('shortDateLabel', () => {
+  test('writes the weekday, the day and a three-letter month from fixed names', () => {
+    expect(shortDateLabel('2026-09-17')).toBe('Thu 17 Sep');
+    expect(shortDateLabel('2026-06-05')).toBe('Fri 5 Jun');
+    expect(shortDateLabel('2026-12-01')).toBe('Tue 1 Dec');
+  });
+
+  test('every month is three letters, never "Sept"', () => {
+    for (let m = 1; m <= 12; m += 1) {
+      const label = shortDateLabel(`2026-${String(m).padStart(2, '0')}-10`);
+      expect(label).toMatch(/^[A-Z][a-z]{2} 10 [A-Z][a-z]{2}$/);
+    }
+    expect(shortDateLabel('2026-09-02')).not.toContain('Sept');
+  });
+
+  test('friendlyDate uses it for a day that is not today, yesterday or tomorrow', () => {
+    expect(friendlyDate('2026-09-17', '2026-06-17')).toBe('Thu 17 Sep');
+  });
+
+  test('an unreadable key is returned as it came', () => {
+    expect(shortDateLabel('not-a-date')).toBe('not-a-date');
   });
 });

@@ -31,10 +31,10 @@
  * sources gain only the InfoTooltip, no visual change to the chip itself.
  */
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Type from '../Type';
+import Icon from '../Icon';
 import InfoTooltip from '../InfoTooltip';
-import { colors, fontSize, spacing, radius, withAlpha, alpha } from '../../styles/theme';
+import { spacing, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 
 const LABELS = {
@@ -63,10 +63,10 @@ const TOOLTIPS = {
   recipe: 'A recipe you built yourself.',
 };
 
+// LOC-865 (F-321, F-008): the chip is a borderless grey tag, not a bordered box. The CoFID
+// "verified" treatment is its tick, which is a shape and not a colour.
 export default function SourceChip({ source }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   // An unknown source prints nothing: no raw key in capitals, ever.
   const label = LABELS[source];
   if (!label) return null;
@@ -74,13 +74,15 @@ export default function SourceChip({ source }) {
   const tooltipText = TOOLTIPS[source] ?? null;
   const chip = (
     <View
-      style={[styles.chip, live.chip, isCofid && [styles.chipVerified, live.chipVerified]]}
+      style={[styles.chip, { backgroundColor: t.colors.surface }]}
       accessibilityLabel={isCofid ? 'Source: CoFID, UK government food data' : `Source: ${label}`}
     >
       {isCofid ? (
-        <Ionicons name="checkmark-circle" size={fontSize.xs} color={t.colors.success} style={styles.tick} />
+        <View style={styles.tick}>
+          <Icon name="checkmark-circle" role="inline" color={t.colors.success} />
+        </View>
       ) : null}
-      <Text style={[styles.text, live.text]} numberOfLines={1}>{label}</Text>
+      <Type role="detailSmall" tone="muted" numberOfLines={1}>{label}</Type>
     </View>
   );
   if (!tooltipText) return chip;
@@ -96,23 +98,12 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: redesignTokens.round.secondary,
     alignSelf: 'flex-start',
   },
-  chipVerified: {
-    borderColor: withAlpha(colors.success, alpha.mid),
-  },
   tick: { marginRight: spacing.xxs },
-  text: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
   verifiedRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -120,14 +111,3 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    chip: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    chipVerified: { borderColor: withAlpha(t.colors.success, alpha.mid) },
-    text: { color: t.colors.textMuted },
-  };
-}

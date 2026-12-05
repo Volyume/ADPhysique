@@ -186,7 +186,9 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
 
   test('keeps extra food actions in the Custom tab, not as a header icon pile', () => {
     expect(SCREEN_SOURCE).toMatch(/key: 'cta-scan-barcode'/);
-    expect(SCREEN_SOURCE).toMatch(/key: 'cta-quick-add'/);
+    // RE-POINTED (LOC-865, F-270): Quick add calories left the "More" tab for its own door under
+    // the search box (see the door test below); the other doors stay under More.
+    expect(SCREEN_SOURCE).not.toMatch(/key: 'cta-quick-add'/);
     expect(SCREEN_SOURCE).toMatch(/navigation\.navigate\('MyMeals', \{ mealSlot, entryDate \}\)/);
     expect(SCREEN_SOURCE).not.toMatch(/accessibilityLabel="Add a saved meal"/);
     expect(SCREEN_SOURCE).not.toMatch(/styles\.headerActions/);
@@ -207,11 +209,11 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).not.toMatch(/<ModalHeader title="Add food"/);
     expect(SCREEN_SOURCE).not.toMatch(/headerSubtitle/);
     expect(SCREEN_SOURCE).not.toMatch(/>to \{mealSlotLabel\(mealSlot\)\}/);
-    // Batch 2 wave B (B-2 Button adoption): the hand-rolled TouchableOpacity +
-    // raw <Text> pair is now <Button title="Log selected" textStyle={styles.plateLogText}>.
-    // CP-10 batch E (2026-07-10): live-themed, so textStyle now carries the
-    // style-array form [styles.plateLogText, live.plateLogText].
-    expect(SCREEN_SOURCE).toMatch(/title="Log selected"[\s\S]{0,220}textStyle=\{\[styles\.plateLogText, live\.plateLogText\]\}/);
+    // RE-POINTED (LOC-865): the plate's buttons are the shared Button with no local button or
+    // text styles (the sweep forbids them), so the old textStyle pin is replaced by the pin that
+    // the button is the shared Button carrying the meal-naming accessibility label.
+    expect(SCREEN_SOURCE).toMatch(/title="Log selected"[\s\S]{0,220}accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{mealSlotLabel\(mealSlot\)\}`\}/);
+    expect(SCREEN_SOURCE).not.toMatch(/textStyle=/);
     expect(SCREEN_SOURCE).toMatch(/accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{mealSlotLabel\(mealSlot\)\}`\}/);
     expect(SCREEN_SOURCE).not.toMatch(/<Text style=\{styles\.plateLogText\}>Log \{plate\.length\} to \{mealSlotLabel\(mealSlot\)\}<\/Text>/);
   });
@@ -249,18 +251,21 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).not.toContain('No suggestions ready for this slot');
   });
 
-  test('custom-food fallback uses a bordered button surface, not an orange text link', () => {
-    // CP-10 batch E (2026-07-10): live-themed, so style now carries the
-    // style-array form [styles.footerBtn, live.footerBtn]. Same pin, new shape.
-    expect(SCREEN_SOURCE).toMatch(/style=\{\[styles\.footerBtn, live\.footerBtn\]\}/);
-    // footerBtn is a style override ON the shared <Button variant="secondary">,
-    // which draws radius.lg. Pinning md here forced the primitive to a radius
-    // it does not use anywhere else, so a small Button rendered a different
-    // corner depending on whether the screen overrode it. The rule this test
-    // states -- a bordered button surface, not an orange text link -- is
-    // unchanged; only the radius now agrees with the component.
-    expect(SCREEN_SOURCE).toMatch(/footerBtn: \{[\s\S]*borderRadius: radius\.lg[\s\S]*backgroundColor: colors\.surface2/);
-    expect(SCREEN_SOURCE).toMatch(/footerBtnText: \{ \.\.\.type\.bodyStrong, color: colors\.textPrimary \}/);
+  // RE-POINTED (LOC-865): the fallback is the shared outlined secondary Button (never a text link,
+  // never a hand-styled box); the old pin on the local footerBtn style objects described the
+  // look this piece retires.
+  test('custom-food fallback is the shared outlined secondary button, not an orange text link', () => {
+    expect(SCREEN_SOURCE).toMatch(/title="Add custom food"[\s\S]{0,120}variant="secondary"[\s\S]{0,80}style=\{styles\.footer\}/);
+    expect(SCREEN_SOURCE).not.toMatch(/footerBtn/);
+  });
+
+  // LOC-865 (F-270): Quick add calories is a visible door by name, under the search box, on every
+  // tab, in place of a row hidden under "More". Its sheet (QuickAddSheet) is the same one.
+  test('Quick add calories is a door by name under the search box, not a row under More', () => {
+    expect(SCREEN_SOURCE).toMatch(/title="Quick add calories"[\s\S]{0,200}onPress=\{openQuickAdd\}/);
+    const door = SCREEN_SOURCE.indexOf('title="Quick add calories"');
+    expect(SCREEN_SOURCE.indexOf('<SearchBar')).toBeLessThan(door);
+    expect(SCREEN_SOURCE).toMatch(/<QuickAddSheet/);
   });
 });
 

@@ -118,10 +118,11 @@ describe('ScanLabelScreen capture failure (R18)', () => {
 });
 
 describe('ScanLabelScreen words (R15, R16)', () => {
-  test('the header reads "Scan the label"', async () => {
+  // RE-POINTED (LOC-865 F-288): the scan screens share one title pattern, "Scan <thing>".
+  test('the header reads "Scan label"', async () => {
     const tree = await mount();
     const text = JSON.stringify(tree.toJSON());
-    expect(text).toContain('Scan the label');
+    expect(text).toContain('Scan label');
     expect(text).not.toContain('Snap label');
   });
 

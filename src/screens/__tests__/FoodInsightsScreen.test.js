@@ -185,11 +185,32 @@ describe('FoodInsightsScreen — protein-consistency headline (ULTIMATE-NUT-04)'
     expect(text).not.toContain('Hit = within target range.');
   });
 
-  test('reads in the singular for a single logged day', async () => {
+  // LOC-865 (F-289, piece 8): one logged day used to read "You hit your protein on 0 of 1 day you
+  // logged." and drew five "0/1" rows, a claim about adherence from a single, perhaps partial, day
+  // (the lib's own law: "do not create false adherence conclusions"). Below the diary's own
+  // `enoughToSayAnything` line (4 logged days) the hit count and the fractions are not drawn.
+  test('one logged day makes no adherence claim: no hit count, no fractions, one plain line', async () => {
     const days = last7();
     const text = await mountWith([rollup(days[0], true)]);
-    expect(text).toContain('You hit your protein on 1 of 1 day you logged.');
-    expect(text).not.toContain('1 day you logged.s'); // guard against bad pluralisation
+    expect(text).not.toContain('You hit your protein on');
+    expect(text).not.toMatch(/\b\d\/\d\b/); // no raw "0/1" fraction anywhere
+    expect(text).toContain('You have logged 1 day so far. This fills in once there are a few days to read a pattern from.');
+  });
+
+  test('four logged days is enough: the hit count and the rows come back', async () => {
+    const days = last7();
+    const text = await mountWith([rollup(days[0], true), rollup(days[1], true), rollup(days[2], false), rollup(days[3], true)]);
+    expect(text).toContain('You hit your protein on 3 of 4 days you logged.');
+    expect(text).toMatch(/3\/4/);
+  });
+
+  test('a day with nothing logged shows a dash, not a zero, and a one-day week shows no export-less zeros', async () => {
+    const days = last7();
+    const tree = await render([rollup(days[6], true)]);
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain('\u2013'); // the dash
+    const spoken = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /, nothing logged$/.test(n.props.accessibilityLabel));
+    expect(spoken.length).toBeGreaterThan(0);
   });
 
   test('is hidden until at least one day is logged', async () => {
@@ -235,16 +256,25 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     expect(barRowCount(tree)).toBe(13); // 90 days → 13 weekly bars, not 90 rows
   });
 
+  // LOC-865 (F-289): the export actions are for a window that has something to export, so the
+  // window-aware copy is read with a logged day, and an empty window offers none.
   test('window-aware copy on the export button and empty state', async () => {
     const tree = await render([]); // nothing logged
     await tapWindow(tree, 90);
-    const text = flattenText(tree.toJSON());
-    expect(text).toContain('Export 90 days as CSV');
-    expect(text).toContain('Log food on a few days to see this view fill out.');
-    expect(text).toContain('Open diary');
+    const empty = flattenText(tree.toJSON());
+    expect(empty).not.toContain('Export 90 days as CSV');
+    expect(empty).not.toContain('Export as PDF report');
+    expect(empty).toContain('Log food on a few days to see this view fill out.');
+    expect(empty).toContain('Open diary');
     const openDiary = tree.root.findByProps({ accessibilityLabel: 'Open diary' });
     await act(async () => { openDiary.props.onPress(); });
     expect(nav.goBack).toHaveBeenCalled();
+
+    const logged = await render([rollup(last7()[6], true)]);
+    await tapWindow(logged, 90);
+    const text = flattenText(logged.toJSON());
+    expect(text).toContain('Export 90 days as CSV');
+    expect(text).toContain('Export as PDF report');
   });
 
   test('a weekly bar averages only the logged days, never calendar zeros', async () => {
@@ -363,12 +393,16 @@ describe('FoodInsightsScreen - quiet valence under the safety state (D228 item 2
     expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes(', on target'))).toHaveLength(0);
     // The totals and averages stay.
     expect(text).toContain('This week');
-    expect(text).toMatch(/2,400\u00a0kcal\/day/);
+    // The figure and its unit are two nodes so the unit can wrap below the figure at the largest text size
+    // (one text joins them with a no-break space and ran 114 px off a 360 px page at 2.0x; LOC-865 clip check).
+    expect(text).toMatch(/2,400\s*kcal\/day/);
+    expect(text).not.toMatch(/2,400\u00a0kcal\/day/);
     expect(text).toContain('Average over 7 days logged this week.');
     expect(text).toContain('Calories');
     expect(barRowCount(tree)).toBe(7);
     // RE-POINTED (LOC-862, F-207): the flag-on screen joins figure and unit with a
     // no-break space (U+00A0) and now groups thousands, so 2400 is "2,400".
+    // LOC-865 (F-287): the target is "2,400" like every other figure (it was "2400").
     expect(text).toContain('Target: 2,400\u00a0kcal.'); // the target line stays
     expect(text).toContain('Faint line is your 2,400\u00a0kcal target.');
     expect(text).toContain('Averages');
@@ -446,7 +480,9 @@ describe('FoodInsightsScreen - house chrome (D230 4.8)', () => {
     const chips = tree.root.findByType(WindowChips);
     expect(chips.props.windows.map((w) => w.key)).toEqual([7, 14, 30, 90]);
     expect(chips.props.selectedKey).toBe(7);
-    expect(chips.props.inkSelected).toBe(true);
+    // LOC-865 (F-287): the window row follows the one shared selected grammar (the Chip's own: ink edge,
+    // SemiBold label, tick), so it no longer asks for a second, ink-selected look.
+    expect(chips.props.inkSelected).toBeFalsy();
     expect(chips.props.accessibilityPrefix).toBe('Nutrition window');
     // D230 review #17 (R16): the window row is one labelled group; the chips keep their own labels.
     expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Nutrition window' && n.type === 'View').length).toBeGreaterThan(0);

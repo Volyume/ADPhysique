@@ -145,8 +145,9 @@ describe('the user actually SEES both of them', () => {
 
   test('the food-level reason is rendered from the component\'s own code', () => {
     expect(SCREEN).toMatch(/const foodWhy = explainFood\(slot\.components\?\.\[i\]\?\.foodReason\)/);
+    // RE-POINTED (LOC-865 piece 8): drawn with the shared `T` role.
     expect(SCREEN).toMatch(/\{foodWhy \? \(/);
-    expect(SCREEN).toMatch(/\{foodWhy\}<\/Text>/);
+    expect(SCREEN).toMatch(/\{foodWhy\}<\/T>/);
   });
 
   test('the swap sheet computes and renders the absences', () => {

@@ -66,7 +66,9 @@ describe('item 22: old-named rows drawn inside the numbered card', () => {
     const t = texts(mount([
       row('a', 'curated:oats', { meal_slot: 'breakfast' }), row('b', 'curated:eggs', { meal_slot: 'breakfast' }),
     ]));
-    expect(t.split('Breakfast').length - 1).toBe(1);
+    // RE-POINTED (LOC-865 piece 8): the detail line carries its own spoken label (the same words), so the
+    // count is of what is DRAWN: accessibility labels are removed first.
+    expect(t.replace(/"accessibilityLabel":"[^"]*"/g, '').split('Breakfast').length - 1).toBe(1);
     expect(t).toContain('Includes Breakfast');
   });
 });

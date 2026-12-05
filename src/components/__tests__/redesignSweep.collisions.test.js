@@ -63,10 +63,11 @@ describe('ModalHeader right slot', () => {
 });
 
 describe('Recipe builder and Workout summary collision fixes (source)', () => {
-  test('the Ingredients row wraps only with the flag on', () => {
+  // RE-POINTED (LOC-865 piece 8): the redesign is the only look now, so the row wraps on every path; the rule
+  // (at the largest text the action drops under "Ingredients" instead of leaving the page) is unchanged.
+  test('the Ingredients row wraps', () => {
     const src = read('screens/RecipeBuilderScreen.js');
-    expect(src).toMatch(/ingHeaderRedesign: \{ flexWrap: 'wrap'/);
-    expect(src).toMatch(/t\.redesign && styles\.ingHeaderRedesign/);
+    expect(src).toMatch(/ingHeader: \{\s*flexDirection: 'row', flexWrap: 'wrap'/);
   });
 
   test('the summary stacks its stat tiles from 1.5x text, flag on only', () => {

@@ -26,13 +26,20 @@ jest.mock('../../components/BackHeader', () => () => null);
 jest.mock('../../components/Button', () => {
   const React = require('react');
   const { Text, TouchableOpacity } = require('react-native');
-  return ({ title, onPress, disabled, accessibilityLabel }) => (
+  const Button = ({ title, onPress, disabled, accessibilityLabel }) => (
     React.createElement(
       TouchableOpacity,
       { accessibilityRole: 'button', onPress, disabled, accessibilityLabel: accessibilityLabel || title },
       React.createElement(Text, null, title),
     )
   );
+  // LOC-865 piece 8: the screen reads the kit's named buttons (PrimaryButton, SecondaryButton,
+  // TextAction), each the same button with its `label` as the title.
+  const named = (props) => React.createElement(Button, { ...props, title: props.label });
+  Button.PrimaryButton = named;
+  Button.SecondaryButton = named;
+  Button.TextAction = named;
+  return Button;
 });
 // A shared spy (D230 lane 2C) so the failure sentences below can be asserted;
 // every earlier suite here ignores the toast, so nothing else changes.
@@ -403,23 +410,23 @@ describe('MealPlanScreen review-before-add flow', () => {
   const source = require('fs').readFileSync(require('path').join(__dirname, '..', 'MealPlanScreen.js'), 'utf8');
 
   test('puts the add-to-diary action after the meal list and day totals', () => {
-    // CP-10 batch E (2026-07-10): MealPlanScreen now reads a live theme
-    // (src/hooks/useTheme.js); styles.emptyTitle/planActionPanel each gained
-    // a live.* override in a style array. The pinned contract (which frozen
-    // style backs each element, and their relative order) is unchanged --
-    // widened only to allow the insertion.
-    expect(source).toContain('<Text style={[styles.emptyTitle, live.emptyTitle]}>Meal builder</Text>');
+    // LOC-865 piece 8 (F-129, F-276): re-pinned to the approved layout. The header
+    // says "Meal builder" once, so the body no longer opens on a second "Meal builder"
+    // title (the old emptyTitle); the plan card and its buttons are the shared kit
+    // parts (Card, PrimaryButton, SecondaryButton, TextAction). Every pinned sentence,
+    // the order of the sections and the one main action are unchanged.
+    expect(source).not.toContain('styles.emptyTitle');
     expect(source).toContain("title={!plan ? 'Meal builder' : isDayPlan ? 'Review day meals' : 'Review week meals'}");
     expect(source).toContain('Build meals from your targets, review them, then add the ones you want to your diary.');
-    expect(source).toContain('title="Build today"');
-    expect(source).toContain('title="Build week"');
+    expect(source).toContain('label="Build today"');
+    expect(source).toContain('label="Build week"');
     expect(source).not.toContain('<Text style={styles.emptyTitle}>Create meals</Text>');
     expect(source).not.toContain('title="Plan this day"');
     expect(source).not.toContain('title="Plan the week"');
     expect(source).toContain('Nothing counts until you mark it eaten');
-    expect(source.indexOf('{/* Day totals')).toBeLessThan(source.indexOf('<View style={[styles.planActionPanel, live.planActionPanel]}>'));
+    expect(source.indexOf('{/* Day totals')).toBeLessThan(source.indexOf('F-276: ONE main action'));
     expect(source.indexOf('Meal preferences')).toBeLessThan(source.indexOf('Review meals'));
-    expect(source.indexOf('Meal preferences')).toBeLessThan(source.indexOf('<View style={[styles.planActionPanel, live.planActionPanel]}>'));
+    expect(source.indexOf('Meal preferences')).toBeLessThan(source.indexOf('F-276: ONE main action'));
     expect(source).toContain('const [prefsOpen, setPrefsOpen] = useState(false);');
     expect(source).toContain('Changes update the meals around the same targets.');
     expect(source).toContain('easy to repeat');
@@ -432,27 +439,30 @@ describe('MealPlanScreen review-before-add flow', () => {
     // device). Pinned OUT so it cannot quietly return without a decision.
     expect(source).not.toContain('Switch this on if you want separate meals before and after training.');
     expect(source).not.toContain("label: 'Pre + post'");
-    expect(source).toContain('accessibilityState={{ checked: selected, disabled: busy }}');
-    expect(source).toContain('const insets = useSafeAreaInsets();');
+    // The preference options are the shared Chip as a radio (its own checked state);
+    // the page's bottom padding comes from the shared Page, so the screen no longer
+    // computes its own from the safe-area insets.
+    expect(source).toContain('accessibilityRole="radio"');
+    expect(source).not.toContain('useSafeAreaInsets');
     expect(source).toContain("edges={['top', 'bottom']}");
-    expect(source).toContain('bottomScrollPadding');
-    expect(source).toContain('emptyBottomPadding');
     expect(source).toContain('const hasSwappableFoods = (day?.slots || []).some');
     expect(source).toContain('Hold a swappable food, or open its swap list, and choose "Don\\\'t suggest again" to leave it out of future plans.');
     expect(source).toContain('Review the meals and add the plan when it looks right.');
-    expect(source).toContain("`Ready to add ${planStartDate === todayLocalKey() ? 'today' : planStartLabel}`");
+    expect(source).toContain("const todayWord = planStartDate === todayLocalKey() ? 'today' : planStartLabel;");
+    expect(source).toContain('`Ready to add ${todayWord}`');
     // Item 24 / F4 (2026-10-20): the card names the diary day it writes to and
     // says what the button really does; the Build week card no longer claims
     // to leave logged food alone, because it writes nothing to the diary.
-    expect(source).toContain('Adds the meals that are still empty on ${planStartDate === todayLocalKey() ? \'today\' : planStartLabel}. Food you have logged stays, and planned meals already there are replaced.');
+    expect(source).toContain('Adds the meals that are still empty on ${todayWord}. Food you have logged stays, and planned meals already there are replaced.');
     expect(source).toContain('Adds the week from the date shown, into meals that are still empty. Food you have logged stays, and you can choose to replace planned meals.');
     expect(source).not.toContain('Adds these meals to today');
     expect(source).toContain('Build seven dated days and a shopping list. Nothing is added to your diary until you tap Add this week.');
     expect(source).not.toContain('Build seven dated days and a shopping list. Existing logged food is left alone.');
     expect(source).toContain('accessibilityLabel="Refresh meals"');
     expect(source).toContain("isDayPlan ? 'Create week' : 'Create day'");
-    expect(source).toMatch(/swapBtn: \{[\s\S]*borderWidth: 1,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(source).toMatch(/swapText: \{ color: colors\.textPrimary/);
+    // F-276: Swap and Keep are the shared outlined button; the footer keeps ONE main button.
+    expect(source).toMatch(/title="Swap"[\s\S]{0,160}variant="secondary"/);
+    expect((source.match(/<PrimaryButton label="Add this (day|week)"/g) || []).length).toBe(2);
   });
 
   test('nutrition-target redirect carries a return intent back to Meal Plan', () => {
@@ -575,11 +585,12 @@ describe('MealPlanScreen — Dietary needs row (founder ask 2026-07-09, inline f
     expect(controlsBody.indexOf('label="Dietary needs"')).toBeLessThan(controlsBody.indexOf('label="Meal plan meals per day"'));
     expect(controlsBody).toContain('sub={dietSummary}');
     expect(controlsBody).toContain('onPress={onOpenDietary}');
-    // Rendered from both call sites (empty-state prefsPanel and the
-    // built-plan collapsible prefsPanel), each wired to the live summary
-    // and the same handler, not two divergent copies.
+    // LOC-865 piece 8: the controls are built ONCE (one element, wired to the live
+    // summary and the same handler) and placed in both panels, the empty builder's
+    // and the built plan's collapsible one: still no two divergent copies.
+    expect((source.match(/\{preferencesControls\}/g) || []).length).toBe(2);
     const callSites = source.match(/<MealPreferencesControls[^/]*\/>/g) || [];
-    expect(callSites.length).toBe(2);
+    expect(callSites.length).toBe(1);
     callSites.forEach((call) => {
       expect(call).toContain('dietSummary={dietSummary}');
       expect(call).toContain('onOpenDietary={handleOpenDietary}');

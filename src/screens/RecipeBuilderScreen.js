@@ -27,18 +27,19 @@ import { todayLocalKey } from '../lib/dayKey';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { parseCookedWeight, MAX_COOKED_WEIGHT_G } from '../lib/food/recipeWeight';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View, StyleSheet, TouchableOpacity,
-} from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet } from 'react-native';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
 // Campaign item 14 (D25): react-native-keyboard-controller outside sheets.
 // KeyboardAwareScrollView replaces the ScrollView + KeyboardAvoidingView
 // pair below; KeyboardGestureArea adds cross-platform interactive
 // (drag-to-dismiss) keyboard handling.
 import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, type, iconSize, hitSlop } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+import { formatCount, formatGrams } from '../lib/displayFormat';
 import useTheme from '../hooks/useTheme';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
 import {
@@ -54,8 +55,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import EmptyState from '../components/EmptyState';
 import ModalHeader from '../components/ModalHeader';
-import Button from '../components/Button';
-import SectionLabel from '../components/SectionLabel';
+import { TextAction, SecondaryButton } from '../components/Button';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -80,8 +80,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   // render via .map inside a KeyboardAwareScrollView), so an unmemoised call
   // matches AddCustomFoodScreen's own precedent (batch D).
   const t = useTheme();
-  const live = buildLiveStyles(t);
-
   const recipeId = route?.params?.recipeId ?? null;
   const mealSlot = route?.params?.mealSlot ?? 'snack';
   const entryDate = route?.params?.entryDate ?? todayLocalKey();
@@ -400,34 +398,38 @@ export default function RecipeBuilderScreen({ navigation, route }) {
     }
   }
 
+  // F-290 (LOC-865): why Save is not available, said where the person is looking instead of leaving it dim.
+  const saveHint = saving || canSave ? null
+    : name.trim().length === 0 ? 'Add a name to save this recipe.' : 'Total servings needs a number above zero.';
+  const side = { paddingHorizontal: t.screenPadding };
+  const grams = (n) => formatGrams(formatCount(n));
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <ModalHeader
         title={recipeId ? 'Edit recipe' : 'New recipe'}
         closePosition="left"
         onClose={() => navigation.goBack()}
         rightAccessory={(
-          <Button
-            title="Save"
-            variant="tertiary"
-            size="sm"
+          <TextAction
+            label="Save"
             onPress={onSave}
             loading={saving}
             disabled={!canSave}
-            fullWidth={false}
             accessibilityLabel="Save recipe"
+            accessibilityHint={saveHint || undefined}
           />
         )}
       />
 
       {loading ? (
-        <View style={{ paddingHorizontal: t.screenPadding, paddingTop: spacing.lg }}>
+        <View style={[side, styles.loading]}>
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
         </View>
       ) : loadError ? (
-        <View style={[styles.loadError, live.loadError]}>
+        <View style={[styles.loadError, side]}>
           <EmptyState
             icon="restaurant-outline"
             title="This recipe did not load"
@@ -442,39 +444,38 @@ export default function RecipeBuilderScreen({ navigation, route }) {
          it with the keyboard-controller equivalent. "Save" lives in the
          ModalHeader above (not a fixed footer under this scroll). */
       <KeyboardGestureArea interpolator="ios" style={styles.keyboardAvoid}>
-      <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xxl }}>
-        <View style={[styles.section, live.section]}>
-          <View style={styles.importRow}>
-            <TextField
-              label="Import from web"
-              value={importUrl}
-              onChangeText={setImportUrl}
-              placeholder="Paste a recipe link"
-              placeholderTextColor={t.colors.textMuted}
-              surface="surface"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              editable={!importing}
-              accessibilityLabel="Recipe web address"
-              containerStyle={styles.importField}
-            />
-            <Button
-              title="Import"
-              onPress={onImportFromWeb}
-              loading={importing}
-              disabled={importing || importUrl.trim().length === 0}
-              fullWidth={false}
-              accessibilityLabel="Import from web"
-              style={styles.importButton}
-            />
-          </View>
-          <Text style={[styles.importHint, live.importHint]}>
+      <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollBody}>
+        {/* F-290 (the approved Recipe builder frame): every field is one full-width column on the same left
+            edge, and "Import" is a full-width outlined button under its link field, not a button squeezed
+            beside it at its own height. */}
+        <View style={[styles.section, side]}>
+          <TextField
+            label="Import from web"
+            value={importUrl}
+            onChangeText={setImportUrl}
+            placeholder="Paste a recipe link"
+            placeholderTextColor={t.colors.textMuted}
+            surface="surface"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            editable={!importing}
+            accessibilityLabel="Recipe web address"
+          />
+          <SecondaryButton
+            label="Import"
+            onPress={onImportFromWeb}
+            loading={importing}
+            disabled={importing || importUrl.trim().length === 0}
+            accessibilityLabel="Import from web"
+            style={styles.importAction}
+          />
+          <Type role="detail" tone="muted" style={styles.hint}>
             Each ingredient is matched to a food with a rough amount. Check the amounts after importing.
-          </Text>
+          </Type>
         </View>
 
-        <View style={[styles.section, live.section]}>
+        <View style={[styles.section, side]}>
           <TextField
             label="Name"
             value={name}
@@ -486,25 +487,24 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             autoFocus={!recipeId}
             accessibilityLabel="Name"
           />
+          {saveHint ? <Type role="detail" tone="muted" style={styles.hint} testID="recipe-save-hint">{saveHint}</Type> : null}
         </View>
 
-        <View style={[styles.row2, live.row2]}>
-          <View style={[styles.section, live.section, { flex: 1, marginRight: spacing.md }]}>
-            <TextField
-              label="Total servings"
-              value={totalServings}
-              onChangeText={setTotalServings}
-              placeholder="4"
-              placeholderTextColor={t.colors.textMuted}
-              surface="surface"
-              keyboardType="decimal-pad"
-              maxLength={5}
-              accessibilityLabel="Total servings"
-            />
-          </View>
+        <View style={[styles.section, side]}>
+          <TextField
+            label="Total servings"
+            value={totalServings}
+            onChangeText={setTotalServings}
+            placeholder="4"
+            placeholderTextColor={t.colors.textMuted}
+            surface="surface"
+            keyboardType="decimal-pad"
+            maxLength={5}
+            accessibilityLabel="Total servings"
+          />
         </View>
 
-        <View style={[styles.section, live.section]}>
+        <View style={[styles.section, side]}>
           <TextField
             label="Cooked weight in grams"
             value={cookedWeight}
@@ -516,12 +516,12 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             maxLength={7}
             accessibilityLabel="Cooked weight in grams, optional"
           />
-          <Text style={[styles.importHint, live.importHint]}>
+          <Type role="detail" tone="muted" style={styles.hint}>
             Weigh the whole dish once it is cooked to log it in grams. Without it, the recipe is logged in servings.
-          </Text>
+          </Type>
         </View>
 
-        <View style={[styles.section, live.section]}>
+        <View style={[styles.section, side]}>
           <TextField
             label="Notes"
             value={notes}
@@ -536,33 +536,19 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           />
         </View>
 
-        <View style={[styles.section, live.section]}>
-          <View style={[styles.ingHeader, t.redesign && styles.ingHeaderRedesign]}>
-            <Text style={[styles.label, live.label]}>Ingredients</Text>
-            <Button
-              title="Add ingredient"
-              icon="add"
-              onPress={onPickIngredient}
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              style={[styles.addIngredientBtn, live.addIngredientBtn]}
-              textStyle={[styles.addLink, live.addLink]}
-              accessibilityLabel="Add ingredient"
-            />
+        <View style={[styles.section, side]}>
+          <View style={styles.ingHeader}>
+            <Type role="section" accessibilityRole="header">Ingredients</Type>
+            <TextAction label="Add ingredient" icon="add" onPress={onPickIngredient} accessibilityLabel="Add ingredient" />
           </View>
 
           {ingredients.length === 0 ? (
-            <Text style={[styles.ingEmpty, live.ingEmpty]}>No ingredients yet. Add foods and the recipe macros will appear here.</Text>
+            <Type role="body" tone="muted" paragraph style={styles.ingEmpty}>No ingredients yet. Add foods and the recipe macros will appear here.</Type>
           ) : ingredients.map((ing, i) => (
-            <View key={`${ing.food_ref}-${i}`} style={[styles.ingRow, live.ingRow]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.ingName, live.ingName]} numberOfLines={1}>
-                  {ing.food?.name ?? ing.food_ref}
-                </Text>
-                {ing.food?.brand ? (
-                  <Text style={[styles.ingBrand, live.ingBrand]} numberOfLines={1}>{ing.food.brand}</Text>
-                ) : null}
+            <View key={`${ing.food_ref}-${i}`} style={[styles.ingRow, { borderBottomColor: t.colors.borderSubtle }]}>
+              <View style={styles.ingName}>
+                <Type role="body" numberOfLines={1}>{ing.food?.name ?? ing.food_ref}</Type>
+                {ing.food?.brand ? <Type role="detail" tone="muted" numberOfLines={1}>{ing.food.brand}</Type> : null}
               </View>
               <TextField
                 value={qtyValue(i, String(ing.quantity_g ?? 0))}
@@ -574,29 +560,28 @@ export default function RecipeBuilderScreen({ navigation, route }) {
                 accessibilityLabel={`${ing.food?.name ?? ing.food_ref} quantity in grams`}
                 containerStyle={styles.qtyFieldContainer}
                 fieldStyle={styles.qtyField}
-                inputStyle={[styles.qtyInput, live.qtyInput]}
+                inputStyle={styles.qtyInput}
               />
-              <Text style={[styles.qtyUnit, live.qtyUnit]}>g</Text>
-              <TouchableOpacity onPress={() => onRemove(i)} hitSlop={hitSlop} style={{ marginLeft: spacing.sm }} accessibilityRole="button" accessibilityLabel={`Remove ${ing.food?.name ?? ing.food_ref}`}>
-                <Ionicons name="close-circle" size={iconSize.lg} color={t.colors.textMuted} />
-              </TouchableOpacity>
+              <Type role="detail" tone="muted">g</Type>
+              <Press onPress={() => onRemove(i)} label={`Remove ${ing.food?.name ?? ing.food_ref}`} style={styles.remove}>
+                <Icon name="close" role="row" color={t.colors.textMuted} />
+              </Press>
             </View>
           ))}
         </View>
 
-        <View style={[styles.macros, live.macros]}>
-          <SectionLabel style={styles.macrosTitle}>Per serving</SectionLabel>
-          <View style={styles.macrosRow}>
-            <MacroPill label={energyUnitLabel(energyUnit)} value={formatEnergy(macros.perServing.kcal, energyUnit)} />
-            <MacroPill label="P" value={`${macros.perServing.protein} g`} />
-            <MacroPill label="C" value={`${macros.perServing.carbs} g`} />
-            <MacroPill label="F" value={`${macros.perServing.fat} g`} />
-          </View>
-          <Text style={[styles.macrosSub, live.macrosSub]}>
-            {/* R15 number grammar (food audit 2026-10-16): grouped figures,
-                a space before the unit, and the house middle dot. */}
-            Whole recipe: {formatEnergy(macros.total.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · P {macros.total.protein} g · C {macros.total.carbs} g · F {macros.total.fat} g
-          </Text>
+        {/* The approved per-serving panel: the label, the calories as the one big figure, the three macros in
+            one line with their units, and the whole recipe beneath. The four tiles are gone (F-290: the macro
+            format differed again between the tiles and the line under them). */}
+        <View style={[styles.macros, { backgroundColor: t.colors.surface, marginHorizontal: t.screenPadding }]}>
+          <Type role="detail" tone="muted">Per serving</Type>
+          <Type role="big" style={styles.macrosFigure}>{`${formatEnergy(macros.perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Type>
+          <Type role="label">{`${grams(macros.perServing.protein)} P \u00b7 ${grams(macros.perServing.carbs)} C \u00b7 ${grams(macros.perServing.fat)} F`}</Type>
+          <Type role="detail" tone="muted" style={styles.macrosSub}>
+            {/* R15 number grammar (food audit 2026-10-16): grouped figures, a space before the unit, and the
+                house middle dot. */}
+            {`Whole recipe: ${formatEnergy(macros.total.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 P ${grams(macros.total.protein)} \u00b7 C ${grams(macros.total.carbs)} \u00b7 F ${grams(macros.total.fat)}`}
+          </Type>
         </View>
       </KeyboardAwareScrollView>
       </KeyboardGestureArea>
@@ -605,117 +590,35 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   );
 }
 
-function MacroPill({ label, value }) {
-  // CP-10 batch E (2026-07-10): sibling function-component scope (not
-  // prop-drilled `live`/`t` from RecipeBuilderScreen, matching
-  // AddCustomFoodScreen's Field/NumField precedent from batch D), own
-  // useTheme() call and shared buildLiveStyles(t).
-  const t = useTheme();
-  const live = buildLiveStyles(t);
-  return (
-    <View style={[styles.pill, live.pill]}>
-      <Text style={[styles.pillVal, live.pillVal]}>{value}</Text>
-      <Text style={[styles.pillLabel, live.pillLabel]}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
-  loadError: { padding: spacing.lg },
+  loading: { paddingTop: spacing.lg },
+  loadError: { paddingVertical: spacing.lg },
+  scrollBody: { paddingBottom: spacing.xxl },
 
-  section: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  row2: { flexDirection: 'row', paddingHorizontal: spacing.lg },
-  label: { color: colors.textSecondary, fontSize: fontSize.sm, marginBottom: spacing.xs },
-
-  importRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  importField: { flex: 1 },
-  importButton: { marginLeft: spacing.sm, minHeight: 50 },
-  importHint: { color: colors.textMuted, fontSize: fontSize.xs, marginTop: spacing.xs },
+  section: { paddingTop: spacing.lg },
+  hint: { marginTop: spacing.xs },
+  importAction: { marginTop: spacing.sm },
   notesField: { minHeight: 72 },
   notesInput: { minHeight: 72 },
 
   ingHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+    columnGap: spacing.sm, rowGap: spacing.xs, marginBottom: spacing.sm,
   },
-  // LOC-742 Step 11 (S2): the redesign never shrinks a button label, so at the
-  // largest text size "Ingredients" and "Add ingredient" no longer fit side by
-  // side; the button drops under the label instead of leaving the page.
-  ingHeaderRedesign: { flexWrap: 'wrap', rowGap: spacing.sm },
-  addIngredientBtn: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  addLink: { ...type.label, color: colors.textPrimary },
-  ingEmpty: { color: colors.textMuted, fontSize: fontSize.sm, paddingVertical: spacing.md },
+  ingEmpty: { paddingVertical: spacing.sm },
   ingRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
+    flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm,
+    paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  ingName: { color: colors.textPrimary, ...type.body },
-  ingBrand: { color: colors.textMuted, ...type.caption, marginTop: spacing.xxs },
+  ingName: { flex: 1, minWidth: 0 },
   qtyFieldContainer: { width: 72, gap: 0 },
-  qtyField: { minHeight: 40, borderRadius: radius.sm, borderWidth: 1 },
-  qtyInput: {
-    textAlign: 'right',
-    fontSize: fontSize.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    minHeight: 40,
-  },
-  qtyUnit: { color: colors.textMuted, fontSize: fontSize.sm, marginLeft: spacing.xs },
+  qtyField: { minHeight: 40 },
+  qtyInput: { textAlign: 'right', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, minHeight: 40 },
+  remove: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 
-  macros: { marginHorizontal: spacing.lg, marginTop: spacing.xl, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md },
-  macrosTitle: { marginBottom: spacing.sm },
-  macrosRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
-  macrosSub: { color: colors.textMuted, ...type.num('caption') },
-  pill: {
-    flex: 1, alignItems: 'center', paddingVertical: spacing.sm,
-    backgroundColor: colors.background, borderRadius: radius.sm,
-  },
-  pillVal: { color: colors.textPrimary, ...type.num('bodyStrong') },
-  pillLabel: { color: colors.textMuted, ...type.caption, marginTop: spacing.xxs },
+  macros: { marginTop: spacing.xl, padding: spacing.lg, borderRadius: redesignTokens.round.panel },
+  macrosFigure: { marginTop: spacing.xs },
+  macrosSub: { marginTop: spacing.sm },
 });
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's two function-component scopes (RecipeBuilderScreen,
-// MacroPill) so they can never drift out of step with each other or the
-// frozen block. Pure layout keys (flex/gap/padding/width, no token) are
-// correctly omitted -- there is nothing to unfreeze for them. Same pattern
-// as AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    section: { paddingHorizontal: t.screenPadding },
-    row2: { paddingHorizontal: t.screenPadding },
-    loadError: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    label: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    importHint: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    addIngredientBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    addLink: { ...t.type.label, color: t.colors.textPrimary },
-    ingEmpty: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    ingRow: { borderBottomColor: t.colors.borderSubtle },
-    ingName: { color: t.colors.textPrimary, ...t.type.body },
-    ingBrand: { color: t.colors.textMuted, ...t.type.caption },
-    qtyInput: { fontSize: t.fontSize.md },
-    qtyUnit: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    macros: { marginHorizontal: t.screenPadding, backgroundColor: t.colors.surface },
-    macrosSub: { color: t.colors.textMuted, ...t.type.num('caption') },
-    pill: { backgroundColor: t.colors.background },
-    pillVal: { color: t.colors.textPrimary, ...t.type.num('bodyStrong') },
-    pillLabel: { color: t.colors.textMuted, ...t.type.caption },
-  };
-}

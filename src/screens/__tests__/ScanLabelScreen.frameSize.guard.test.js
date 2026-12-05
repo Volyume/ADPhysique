@@ -37,13 +37,15 @@ describe('ScanLabelScreen UI-15 responsive alignment-guide sizing guard', () => 
   });
 
   test('the rendered guide sizes off the responsive width/height, not the fixed styles.frame constant', () => {
-    expect(src).toMatch(/style=\{\[styles\.frame, live\.frame, \{ width: frameW, height: frameH \}\]\}/);
+    // LOC-865: the frame's colour is read from the theme inline (the frozen `live` mirror is gone);
+    // the responsive width and height are pinned as before.
+    expect(src).toMatch(/style=\{\[styles\.frame, \{ borderColor: t\.colors\.onPrimary, width: frameW, height: frameH \}\]\}/);
   });
 
   test('scanning/camera logic is untouched: no change to OCR recognition or barcode handling near the fix', () => {
     expect(src).toMatch(/recogniseText|recogniseBlocks/);
     // The guide is inside the pointerEvents="none" decorative overlay, never
     // wired to onCapture/recognise calls.
-    expect(src).toMatch(/pointerEvents="none">\s*\n\s*<View style=\{\[styles\.frame, live\.frame, \{ width: frameW, height: frameH \}\]\} \/>/);
+    expect(src).toMatch(/pointerEvents="none">\s*\n\s*<View style=\{\[styles\.frame, \{ borderColor: t\.colors\.onPrimary, width: frameW, height: frameH \}\]\} \/>/);
   });
 });

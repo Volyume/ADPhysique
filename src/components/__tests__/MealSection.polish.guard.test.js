@@ -33,12 +33,12 @@ describe('Eat meal-card polish', () => {
     // `t.colors.X` for the icon prop), so the pins match that form instead
     // of the bare `styles.X`/`colors.X` references. Same call sites, same
     // frozen style objects underneath, still asserted below.
-    // One Button, titled "Add food", with the search glyph, in the
-    // secondary variant (Button.js: iconFg c.textSecondary, never amber).
-    expect(MEAL_SECTION).toMatch(/<Button\s+title="Add food"\s+icon="search-outline"\s+variant="secondary"/);
-    expect((MEAL_SECTION.match(/title="Add food"/g) || []).length).toBe(1);
-    expect(MEAL_SECTION).toContain('style={styles.addFoodButton}');
-    expect(MEAL_SECTION).toContain('addFoodButton: { flex: 1, minHeight: touchTarget.minimum }');
+    // RE-POINTED (LOC-865 piece 8, F-265): ONE shared text action, titled "Add food", with the plus glyph, beside
+    // the meal name on its own row (the approved Diary); never a full-width pill, never an icon pile.
+    expect(MEAL_SECTION).toMatch(/<TextAction\s+label="Add food"\s+icon="add"/);
+    expect((MEAL_SECTION.match(/label="Add food"/g) || []).length).toBe(1);
+    expect(MEAL_SECTION).toContain('style={styles.addFood}');
+    expect(MEAL_SECTION).toContain('addFood: { minHeight: pv.hit.min, flexShrink: 0 }');
     expect(MEAL_SECTION).not.toContain('style={styles.shortcutButton}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Add saved meal to ${slot.label}`}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Scan barcode for ${slot.label}`}');

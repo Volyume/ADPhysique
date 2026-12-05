@@ -177,7 +177,11 @@ describe('D138 item 3: browse loaders batch their ref resolution', () => {
   });
 });
 
-describe('D138 item 1: the search box autofocuses only for a genuinely empty recents list', () => {
+// RE-POINTED (LOC-865, F-269): D138 focused the box only for an empty recents list; the register
+// found that a person with recents had to tap the box first and the keyboard could stay up behind
+// the amount sheet. The box is now focused on open ALWAYS, and the keyboard is dismissed when a food
+// is chosen (openPicker). The empty-list case is unchanged; the populated case flips.
+describe('F-269: the search box is focused on open whatever recents hold; choosing a food puts the keyboard away', () => {
   test('an empty recents list (once loaded) autofocuses the search box', async () => {
     mockGetSlotRecents.mockResolvedValue([]);
     const nav = makeNav();
@@ -189,7 +193,7 @@ describe('D138 item 1: the search box autofocuses only for a genuinely empty rec
     expect(input.props.autoFocus).toBe(true);
   });
 
-  test('a populated recents list keeps the keyboard down (no autofocus)', async () => {
+  test('a populated recents list also opens with the search box focused', async () => {
     mockGetSlotRecents.mockResolvedValue([{ food_ref: 'off:a', last_quantity_g: 100 }]);
     mockResolveSlotRecentRefs.mockImplementation((userId, refs) => Promise.resolve(new Map(refs.map((r) => [
       r, { food_ref: r, name: 'Chicken', kcal_100g: 100 },
@@ -200,7 +204,12 @@ describe('D138 item 1: the search box autofocuses only for a genuinely empty rec
     await flush();
 
     const input = tree.root.findByProps({ accessibilityLabel: 'Search foods or brands' });
-    expect(input.props.autoFocus).toBe(false);
+    expect(input.props.autoFocus).toBe(true);
+  });
+
+  test('choosing a food dismisses the keyboard before the amount sheet opens (source pin)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'FoodSearchScreen.js'), 'utf8');
+    expect(src).toMatch(/function openPicker\(food\) \{\s*Keyboard\.dismiss\(\);\s*setPicker\(\{ food \}\);/);
   });
 });
 

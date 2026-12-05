@@ -23,8 +23,9 @@
  * to AddCustomFood. EAS dev-client builds with the package in
  * dependencies pick it up via autolinking.
  *
- * D230 R15 and R18 (food level-up 2026-10-16): the screen is titled "Scan the
- * label" (the barcode screen's own word for the same act), the offline
+ * D230 R15 and R18 (food level-up 2026-10-16): the screen is titled "Scan label",
+ * the barcode screen's pattern ("Scan barcode"; LOC-865 F-288: one title pattern,
+ * "Scan <thing>", on both scan screens), the offline
  * arrival line is a full sentence, and every catch that used to drop its cause (the capture failure above all,
  * which routes on without a word) logs it with logError first.
  *
@@ -33,16 +34,19 @@
 import { todayLocalKey } from '../lib/dayKey';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, ActivityIndicator,
+  View, StyleSheet, ActivityIndicator,
   Linking, AppState, useWindowDimensions,
 } from 'react-native';
-import Text from '../components/Text';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, useCameraDevice } from 'react-native-vision-camera';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, spacing, radius, type, circle } from '../styles/theme';
+import { spacing, radius, circle, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import { selection as hapticSelection } from '../lib/haptics';
 import Button from '../components/Button';
@@ -88,11 +92,8 @@ export default function ScanLabelScreen({ navigation, route }) {
   const mealSlot = route?.params?.mealSlot ?? 'snack';
   const entryDate = route?.params?.entryDate ?? todayLocalKey();
   const prefillBarcode = route?.params?.prefillBarcode ?? null;
-  // CP-10 batch D (2026-07-10): live theme (src/hooks/useTheme.js). This
-  // screen never renders a FlatList/FlashList row, so an unmemoised call
-  // matches ScanBarcodeScreen's own precedent as a plain camera screen.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const side = usePageSide();
 
   // UI-15: the alignment guide was a fixed 280x360 box, which left only
   // 20dp of margin per side on a 320dp-wide screen. Same responsive shape
@@ -299,7 +300,7 @@ export default function ScanLabelScreen({ navigation, route }) {
 
   if (permission === 'not-determined') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]}>
         <View style={styles.center}><ActivityIndicator color={t.colors.textMuted} /></View>
       </SafeAreaView>
     );
@@ -307,20 +308,21 @@ export default function ScanLabelScreen({ navigation, route }) {
 
   if (permission !== 'granted') {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-        <ModalHeader title="Scan the label" closePosition="left" onClose={closeScan} />
-        <View style={styles.fallbackWrap}>
-          <Ionicons name="camera-outline" size={48} color={t.colors.textMuted} />
-          <Text style={[styles.fallbackTitle, live.fallbackTitle]}>Camera access needed</Text>
-          <Text style={[styles.fallbackBody, live.fallbackBody]}>
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
+          <Icon name="camera" role="feature" color={t.colors.textMuted} />
+          <Type role="section" style={styles.fallbackTitle}>Camera access needed</Type>
+          <Type role="body" tone="muted" style={styles.fallbackBody}>
             Volyume uses the camera to read nutrition labels.
-          </Text>
-          {permission === 'denied' ? (
-            <Button title="Open Settings" onPress={() => Linking.openSettings()} />
-          ) : (
-            <Button title="Allow camera" onPress={requestPermission} />
-          )}
-          <Button title="Type it in instead" variant="tertiary" onPress={gotoManual} />
+          </Type>
+          {/* One main action: Settings once the camera has been refused, the request before that. */}
+          <Button
+            title={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
+            onPress={permission === 'denied' ? () => Linking.openSettings() : requestPermission}
+            fullWidth={false}
+          />
+          <Button title="Type it in instead" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -328,12 +330,12 @@ export default function ScanLabelScreen({ navigation, route }) {
 
   if (!device) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-        <ModalHeader title="Scan the label" closePosition="left" onClose={closeScan} />
-        <View style={styles.fallbackWrap}>
-          <Ionicons name="alert-circle-outline" size={48} color={t.colors.textMuted} />
-          <Text style={[styles.fallbackTitle, live.fallbackTitle]}>No camera available</Text>
-          <Button title="Type it in instead" variant="tertiary" onPress={gotoManual} />
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
+          <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
+          <Type role="section" style={styles.fallbackTitle}>No camera available</Type>
+          <Button title="Type it in instead" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -345,30 +347,31 @@ export default function ScanLabelScreen({ navigation, route }) {
     ? 'Reading'
     : onFront ? 'Front of pack (1 of 2)' : 'Nutrition panel (2 of 2)';
 
+  // Text over the live picture keeps a scrim behind it so it can always be read.
+  const scrimPill = { backgroundColor: t.colors.scrim };
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <ModalHeader
-        title="Scan the label"
+        title="Scan label"
         closePosition="left"
         onClose={closeScan}
         rightAccessory={(
-        <TouchableOpacity
+        <Press
+          label={torch ? 'Torch on' : 'Torch off'}
           onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          hitSlop={12}
-          accessibilityRole="button"
           accessibilityState={{ selected: torch }}
-          accessibilityLabel={torch ? 'Torch on' : 'Torch off'}
+          style={styles.glyph}
         >
-          <Ionicons
+          <Icon
             name={torch ? 'flashlight' : 'flashlight-outline'}
-            size={22}
-            color={torch ? t.colors.primary : t.colors.textPrimary}
+            role="control"
+            color={t.colors.textPrimary}
           />
-        </TouchableOpacity>
+        </Press>
         )}
       />
 
-      <View style={[styles.cameraWrap, live.cameraWrap]}>
+      <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
           ref={cameraRef}
           style={StyleSheet.absoluteFillObject}
@@ -379,62 +382,75 @@ export default function ScanLabelScreen({ navigation, route }) {
           enableZoomGesture
         />
         {prefillBarcode ? (
-          <View style={[styles.missBanner, live.missBanner]} pointerEvents="none">
-            <Text style={[styles.missTitle, live.missTitle]}>
+          <View style={[styles.missBanner, { backgroundColor: t.colors.surface }]} pointerEvents="none">
+            <Type role="label">
               {offline
                 ? `Barcode ${prefillBarcode}`
                 : `Barcode ${prefillBarcode} not in our food library`}
-            </Text>
-            <Text style={[styles.missBody, live.missBody]}>
+            </Type>
+            <Type role="detail" tone="muted">
               {!ocrAvailable
                 ? 'Enter the nutrition facts. The barcode is saved with them, so next time it scans straight away.'
                 : onFront
                   ? 'Scan the front for the name, then the nutrition panel.'
                   : 'Frame the nutrition panel and tap the shutter.'}
-            </Text>
+            </Type>
           </View>
         ) : null}
         {ocrAvailable ? (
           <View style={styles.overlay} pointerEvents="none">
-            <View style={[styles.frame, live.frame, { width: frameW, height: frameH }]} />
-            <Text style={[styles.hint, live.hint]}>{hintText}</Text>
+            <View style={[styles.frame, { borderColor: t.colors.onPrimary, width: frameW, height: frameH }]} />
+            <View style={[styles.hint, scrimPill]}>
+              <Type role="body" tone="onInk">{hintText}</Type>
+            </View>
           </View>
-        ) : null}
+        ) : (
+          // LOC-865 (F-288): without the label reader there was only a bare "Type it in". Say why,
+          // and what to do, in two plain lines.
+          <View style={styles.overlay} pointerEvents="none">
+            <View style={[styles.hint, scrimPill]}>
+              <Type role="body" tone="onInk" style={styles.centred}>
+                Label reading is not available on this phone. Type in the numbers from the pack instead.
+              </Type>
+            </View>
+          </View>
+        )}
         <View style={styles.captureRow}>
           {ocrAvailable ? (
             <>
-              <TouchableOpacity
-                style={[styles.captureBtn, live.captureBtn, busy && styles.captureBtnDisabled]}
+              <Press
+                label={onFront ? 'Capture front of pack' : 'Capture nutrition panel'}
                 onPress={onCapture}
                 disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel={onFront ? 'Capture front of pack' : 'Capture nutrition panel'}
+                style={[styles.shutter, { borderColor: t.colors.onPrimary }, busy && styles.shutterBusy]}
               >
-                {busy ? <ActivityIndicator color={t.colors.camera} /> : <View style={[styles.captureInner, live.captureInner]} />}
-              </TouchableOpacity>
+                {busy ? <ActivityIndicator color={t.colors.onPrimary} /> : <View style={[styles.shutterInner, { backgroundColor: t.colors.onPrimary }]} />}
+              </Press>
               {onFront && !busy ? (
-                <TouchableOpacity onPress={skipName} hitSlop={12} style={styles.skipBtn} accessibilityRole="button" accessibilityLabel="Skip name">
-                  <Text style={[styles.skipText, live.skipText]}>Skip name</Text>
-                </TouchableOpacity>
+                <Press label="Skip name" onPress={skipName} style={styles.camLink}>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Skip name</Type></View>
+                </Press>
               ) : null}
               {/* C8: quiet, discoverable way back to the name step for this
                   scan only, when the step was skipped (this time or via the
                   remembered flag). Never clears the flag. */}
               {shouldOfferAddNameLink({ step, skipRemembered, busy }) ? (
-                <TouchableOpacity onPress={addNameBack} hitSlop={12} style={styles.skipBtn} accessibilityRole="button" accessibilityLabel="Add a name">
-                  <Text style={[styles.skipText, live.skipText]}>Add a name</Text>
-                </TouchableOpacity>
+                <Press label="Add a name" onPress={addNameBack} style={styles.camLink}>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Add a name</Type></View>
+                </Press>
               ) : null}
               {/* COMP-022: a barcode heal must never dead-end mid-capture, a
-                  persistent escape that keeps the barcode (✕ would discard it). */}
+                  persistent escape that keeps the barcode (the close cross would discard it). */}
               {prefillBarcode && !busy ? (
-                <TouchableOpacity onPress={gotoManual} hitSlop={12} style={styles.skipBtn} accessibilityRole="button" accessibilityLabel="Type it in">
-                  <Text style={[styles.skipText, live.skipText]}>Type it in</Text>
-                </TouchableOpacity>
+                <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Type it in</Type></View>
+                </Press>
               ) : null}
             </>
           ) : (
-            <Button title="Type it in" variant="tertiary" onPress={gotoManual} />
+            <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
+              <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Type it in</Type></View>
+            </Press>
           )}
         </View>
       </View>
@@ -442,18 +458,19 @@ export default function ScanLabelScreen({ navigation, route }) {
       {/* COMP-022 arrival choice: camera warm behind the scrim, one tap in. */}
       {arrivalChoice ? (
         <View style={styles.choiceOverlay}>
-          <View style={[styles.choiceScrim, live.choiceScrim]} />
-          <View style={[styles.choiceCard, live.choiceCard]}>
-            <Text style={[styles.choiceTitle, live.choiceTitle]} accessibilityRole="header">
+          <View style={[styles.choiceScrim, { backgroundColor: t.colors.scrim }]} />
+          <View style={[styles.choiceCard, { backgroundColor: t.colors.background }]}>
+            <Type role="sheetTitle" accessibilityRole="header">
               {offline ? 'The full food library could not be checked' : 'Not in the food library yet'}
-            </Text>
-            <Text style={[styles.choiceBody, live.choiceBody]}>
+            </Type>
+            <Type role="sub" tone="muted">
               {offline
                 ? "You're offline, so only the on-device list was checked. Label scanning still works offline. Whatever you save is kept on this phone."
                 : "Fix it once and it's yours. Scan the label, about 30 seconds, or type it in. The barcode is saved either way, so next time it scans instantly."}
-            </Text>
+            </Type>
+            {/* sweep-allow competing-primary: the arrival sheet's one main action; the permission button is on a different branch of this screen and is never shown with it */}
             <Button title="Scan the label" onPress={() => setArrivalChoice(false)} />
-            <Button title="Type it in" variant="tertiary" onPress={gotoManual} />
+            <Button title="Type it in" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} style={styles.choiceLink} />
           </View>
         </View>
       ) : null}
@@ -462,91 +479,52 @@ export default function ScanLabelScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   choiceOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end' },
-  choiceScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
+  choiceScrim: { ...StyleSheet.absoluteFillObject },
+  // The approved sheet: page colour, rounded top, 24 side padding.
   choiceCard: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
-    padding: spacing.xl, gap: spacing.md,
+    borderTopLeftRadius: redesignTokens.round.sheet, borderTopRightRadius: redesignTokens.round.sheet,
+    padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md,
   },
-  choiceTitle: { ...type.title, color: colors.textPrimary },
-  choiceBody: { ...type.bodySm, color: colors.textSecondary },
-  cameraWrap: { flex: 1, backgroundColor: colors.camera },
+  choiceLink: { alignSelf: 'center' },
+  // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
+  cameraWrap: {
+    flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
+    marginTop: spacing.xs, marginBottom: spacing.lg,
+  },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // sweep-allow container-border: the alignment guide over the live camera, a marker and not a container
   frame: {
-    width: 280, height: 360, borderWidth: 2, borderColor: colors.primary,
-    borderRadius: radius.md, backgroundColor: 'transparent',
+    width: 280, height: 360, borderWidth: 2,
+    borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
-  hint: {
-    ...type.body,
-    marginTop: spacing.lg, color: colors.textPrimary,
-    backgroundColor: colors.scrim, paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm, borderRadius: radius.sm,
-  },
+  hint: { marginTop: spacing.lg, marginHorizontal: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm },
+  centred: { textAlign: 'center' },
+  // The barcode-miss line, a grey panel on the picture's top edge (the approved banner).
   missBanner: {
     position: 'absolute', top: spacing.lg, left: spacing.lg, right: spacing.lg,
-    backgroundColor: colors.scrim, borderRadius: radius.md,
+    borderRadius: redesignTokens.round.panel,
     paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.xs,
   },
-  missTitle: {
-    ...type.bodyStrong, color: colors.textPrimary,
-  },
-  missBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
   captureRow: {
-    position: 'absolute', bottom: spacing.xl, left: 0, right: 0,
+    position: 'absolute', bottom: spacing.md, left: 0, right: 0,
     alignItems: 'center',
   },
-  captureBtn: {
+  // sweep-allow container-border: the shutter ring, a camera control outline and not a container
+  shutter: {
     width: 72, height: 72, borderRadius: circle(72),
-    backgroundColor: colors.primaryFill,
+    borderWidth: 4,
     alignItems: 'center', justifyContent: 'center',
-    // eslint-disable-next-line no-restricted-syntax -- white capture-ring is camera-UI convention, sits over the live preview
-    borderWidth: 4, borderColor: 'rgba(255,255,255,0.9)',
   },
-  captureBtnDisabled: { opacity: 0.6 },
-  skipBtn: { marginTop: spacing.md, paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
-  skipText: { ...type.body, color: colors.textPrimary, backgroundColor: colors.scrim, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm },
-  captureInner: { width: 48, height: 48, borderRadius: circle(48), backgroundColor: colors.camera },
-  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
-  fallbackTitle: {
-    ...type.title, color: colors.textPrimary,
-    marginTop: spacing.lg,
-  },
-  fallbackBody: {
-    ...type.body,
-    color: colors.textMuted, textAlign: 'center',
-    marginTop: spacing.sm, marginBottom: spacing.xl,
-  },
+  shutterBusy: { opacity: 0.6 },
+  shutterInner: { width: 48, height: 48, borderRadius: circle(48) },
+  // A full 48 dp target around each quiet link.
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
+  linkPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm },
+  glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  fallbackTitle: { marginTop: spacing.sm },
+  fallbackBody: { textAlign: 'center', marginBottom: spacing.md },
 });
-
-// CP-10 batch D (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so a
-// theme/accessibility toggle applies without an app restart. Pure layout
-// keys (flex/gap/padding/width/position, no token) are correctly omitted --
-// there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    choiceScrim: { backgroundColor: t.colors.scrim },
-    choiceCard: { backgroundColor: t.colors.surface },
-    choiceTitle: { ...t.type.title, color: t.colors.textPrimary },
-    choiceBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    cameraWrap: { backgroundColor: t.colors.camera },
-    frame: { borderColor: t.colors.primary },
-    hint: { ...t.type.body, color: t.colors.textPrimary, backgroundColor: t.colors.scrim },
-    missBanner: { backgroundColor: t.colors.scrim },
-    missTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    missBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    captureBtn: { backgroundColor: t.colors.primaryFill },
-    skipText: { ...t.type.body, color: t.colors.textPrimary, backgroundColor: t.colors.scrim },
-    captureInner: { backgroundColor: t.colors.camera },
-    fallbackTitle: { ...t.type.title, color: t.colors.textPrimary },
-    fallbackBody: { ...t.type.body, color: t.colors.textMuted },
-  };
-}

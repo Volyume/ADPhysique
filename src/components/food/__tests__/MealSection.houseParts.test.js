@@ -59,9 +59,11 @@ function render(props = {}) {
 }
 
 describe('the card, the chips and the add button are house parts', () => {
-  test('the meal card is the house Card', () => {
+  // RE-WRITTEN (LOC-865 piece 8, F-265): a meal is a compact row of the approved Diary, not a grey card. The
+  // guard's rule (one meal is one house-built unit, nothing hand-rolled around it) now reads: no Card per meal.
+  test('the meal is a compact row, not a Card', () => {
     const tree = render();
-    expect(tree.root.findAllByType(Card)).toHaveLength(1);
+    expect(tree.root.findAllByType(Card)).toHaveLength(0);
   });
 
   test('every chip is the house Chip, role "button", at a 48 dp minimum, with an ink glyph', () => {
@@ -94,17 +96,19 @@ describe('the card, the chips and the add button are house parts', () => {
     expect(onEditUsual).toHaveBeenCalledWith(oats);
   });
 
-  test('"Add food" is the house Button, ink variant, search glyph, full width at 48 dp', () => {
+  // RE-WRITTEN (LOC-865 piece 8, F-265): "Add food" is the shared quiet text action (`TextAction`, the one Button's
+  // tertiary form) beside the meal name, with the plus glyph, at a 48 dp touch height; no full-width pill.
+  test('"Add food" is the shared text action, plus glyph, at 48 dp', () => {
     const onAdd = jest.fn();
     const tree = render({ onAdd });
     const buttons = tree.root.findAllByType(Button);
     expect(buttons).toHaveLength(1);
     const add = buttons[0];
     expect(add.props.title).toBe('Add food');
-    expect(add.props.variant).toBe('secondary');
-    expect(add.props.icon).toBe('search-outline');
+    expect(add.props.variant).toBe('tertiary');
+    expect(add.props.icon).toBe('add');
     expect(add.props.accessibilityLabel).toBe('Add food to Breakfast');
-    expect(add.props.fullWidth).not.toBe(false);
+    expect(add.props.fullWidth).toBe(false);
     expect(flattenStyle(add.props.style).minHeight).toBe(touchTarget.minimum);
     add.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);

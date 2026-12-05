@@ -157,7 +157,9 @@ describe('the user actually SEES it', () => {
 
   test('the day-level line is rendered', () => {
     expect(SCREEN).toMatch(/const dayReason = useMemo\(\(\) => explainDay\(day\?\.slots\)/);
-    expect(SCREEN).toMatch(/\{dayReason \? <Text style=\{\[styles\.dayReason/);
+    // RE-POINTED (LOC-865 F-276/F-286): the day line is drawn once with the shared `T` role, and a meal repeats only what
+    // is true of that meal alone.
+    expect(SCREEN).toMatch(/\{dayReason \? <T role="sub" tone="muted">\{dayReason\}<\/T> : null\}/);
   });
 
   test('the per-meal line is rendered from the slot\'s own code', () => {
@@ -165,6 +167,7 @@ describe('the user actually SEES it', () => {
   });
 
   test('and only when a reason was recorded', () => {
-    expect(SCREEN).toMatch(/explainMeal\(slot\.reason\) \? \(/);
+    // RE-POINTED (LOC-865 F-276): the per-meal line is null unless the code names something true of that meal alone.
+    expect(SCREEN).toMatch(/return line && line !== dayReason \? line : null;/);
   });
 });

@@ -46,8 +46,17 @@ export function friendlyDate(isoStr, todayIso = isoDate(new Date())) {
   if (isoStr === todayIso) return 'Today';
   if (isoStr === yesterday) return 'Yesterday';
   if (isoStr === tomorrow) return 'Tomorrow';
+  return shortDateLabel(isoStr);
+}
+
+// LOC-865 (F-268): "Thu 17 Sep". Fixed English names, as weekdayShort is, so the Diary writes a date the
+// way the rest of the app does ("17 Sep") and never "17 Sept", which the device's own date data gave on
+// some phones and not on others.
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function shortDateLabel(isoStr) {
   const d = parseLocalDay(isoStr);
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return `${weekdayShort(isoStr)} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
 }
 
 // D230 R5: the quiet line that says which day an add lands on, shown only

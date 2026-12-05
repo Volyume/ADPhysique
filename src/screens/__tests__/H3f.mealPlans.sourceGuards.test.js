@@ -32,8 +32,9 @@ test('the 5 and 7 day chips carry a plain note when the day has oily fish', () =
 });
 
 test('Weigh as listed is in the plan row, the shopping list and the detail sheet', () => {
-  expect(PLAN).toContain('Weigh as listed</Text>');
-  expect(read('components', 'food', 'FoodDetailSheet.js')).toContain('Weigh as listed</Text>');
+  // RE-POINTED (LOC-865 piece 8): the plan row draws the note with the shared `T` role.
+  expect(PLAN).toContain('Weigh as listed</T>');
+  expect(read('components', 'food', 'FoodDetailSheet.js')).toContain('Weigh as listed</Type>');
   const plan = { days: [{ slots: [{ components: [{ food: 'quinoa', g: 100 }, { food: 'broccoli', g: 80 }] }] }] };
   const items = buildGroceryList(plan).sections.flatMap((s) => s.items);
   const quinoa = items.find((i) => /quinoa/i.test(i.name));

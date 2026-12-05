@@ -99,7 +99,8 @@ describe('FoodSearchScreen speaks energy through spokenEnergy', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../../screens/FoodSearchScreen.js'), 'utf8');
 
   test('the plate bar, plate rows and the sized-for-this-meal line carry spoken labels', () => {
-    expect(src).toMatch(/accessibilityLabel=\{`Review selected foods, about \$\{spokenEnergy\(plateKcal, energyUnit\)\}`\}/);
+    // RE-POINTED (LOC-865 piece 8): the plate bar is a shared `Press`, whose `label` is the accessibility label.
+    expect(src).toMatch(/label=\{`Review selected foods, about \$\{spokenEnergy\(plateKcal, energyUnit\)\}`\}/);
     expect(src).toMatch(/accessibilityLabel=\{`\$\{formatNumber\(Math\.round\(it\.quantityG\)\)\} grams, \$\{spokenEnergy\(it\.kcal, energyUnit\)\}`\}/);
     expect(src).toMatch(/Sized for this meal: around \$\{Math\.round\(suggestMeta\.perMeal\.protein\)\} grams of protein, \$\{spokenEnergy\(suggestMeta\.perMeal\.kcal, energyUnit\)\}/);
   });

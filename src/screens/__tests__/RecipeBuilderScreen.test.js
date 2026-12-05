@@ -163,10 +163,10 @@ describe('RecipeBuilderScreen polish guards', () => {
     // Batch 2 wave B (B-2 Button adoption): the hand-rolled TouchableOpacity +
     // raw <Ionicons>/<Text> pair now renders as <Button icon="add" variant="secondary">,
     // so the icon/label are props on Button, not raw JSX children.
-    expect(RECIPE_BUILDER_SOURCE).toContain('icon="add"');
-    expect(RECIPE_BUILDER_SOURCE).toContain('title="Add ingredient"');
-    expect(RECIPE_BUILDER_SOURCE).toMatch(/addIngredientBtn: \{[\s\S]*minHeight: 40,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(RECIPE_BUILDER_SOURCE).toContain('addLink: { ...type.label, color: colors.textPrimary }');
+    // RE-POINTED (LOC-865 piece 8, the approved Recipe builder frame): "Add ingredient" is the shared quiet
+    // text action beside the "Ingredients" heading, not a contained pill; the plus glyph and the words stay.
+    expect(RECIPE_BUILDER_SOURCE).toMatch(/<TextAction label="Add ingredient" icon="add"/);
+    expect(RECIPE_BUILDER_SOURCE).not.toContain('addIngredientBtn');
     expect(RECIPE_BUILDER_SOURCE).not.toContain('title="+ Add ingredient"');
   });
 });
@@ -260,14 +260,35 @@ describe('RecipeBuilderScreen sentences, logged causes and the 48 dp remove icon
     expect(text).not.toContain('We match');
   });
 
-  test('the remove icon is a 48 dp target: a 24 dp glyph plus the house 12 dp hit slop', async () => {
+  // RE-POINTED (LOC-865 piece 8): the remove control is a shared `Press` whose box is itself the 48 dp target
+  // (touchTarget.minimum square), holding the shared close glyph at its role size; no hit slop is needed.
+  test('the remove control is a 48 dp target', async () => {
     const { tree } = await mountWith({ addedIngredient: INGREDIENT });
     const remove = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Remove Chicken breast' && typeof n.props.onPress === 'function')[0];
     expect(remove).toBeTruthy();
-    const glyph = remove.findAll((n) => n.type === 'Ionicons')[0];
-    const slop = remove.props.hitSlop;
-    expect(glyph.props.size + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
-    expect(glyph.props.size + slop.left + slop.right).toBeGreaterThanOrEqual(48);
+    const host = remove.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Remove Chicken breast')[0] || remove;
+    const style = [].concat(host.props.style || remove.props.style).flat(3).filter(Boolean).reduce((a, b) => ({ ...a, ...b }), {});
+    expect(style.width).toBeGreaterThanOrEqual(48);
+    expect(style.height).toBeGreaterThanOrEqual(48);
+  });
+
+  // F-290 (LOC-865 piece 8): a dim Save said nothing about why, and the macro format differed between the tiles
+  // and the line under them. Save now says what is missing, and the per-serving line is ONE format with units.
+  test('a recipe with no name says why it cannot be saved yet, and the hint goes with the name', async () => {
+    const { tree } = await mountWith({});
+    const hint = tree.root.findAll((n) => n.props?.testID === 'recipe-save-hint' && typeof n.type === 'string');
+    expect(hint.length).toBe(1);
+    expect(JSON.stringify(hint[0].props.children)).toContain('Add a name to save this recipe.');
+    const save = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save recipe' && typeof n.type === 'string')[0];
+    expect(save.props.accessibilityHint).toBe('Add a name to save this recipe.');
+  });
+
+  test('the per-serving macros are one line with their units, the same grams format as the whole recipe', async () => {
+    const { tree } = await mountWith({ addedIngredient: INGREDIENT });
+    const text = JSON.stringify(tree.toJSON()).replace(/\u00a0/g, ' '); // Text keeps a unit with its figure
+    expect(text).toMatch(/\d+ g P \u00b7 \d+ g C \u00b7 \d+ g F/);
+    expect(text).toMatch(/Whole recipe: [\d,]+ kcal \u00b7 P \d+ g \u00b7 C \d+ g \u00b7 F \d+ g/);
+    expect(text).not.toMatch(/"P"/); // the four tiles ("P", "C", "F" under figures) are gone
   });
 });
 

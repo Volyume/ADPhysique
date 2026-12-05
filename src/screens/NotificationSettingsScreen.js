@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, Switch, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -92,7 +92,7 @@ function trackReminderOff(category) {
   try { trackNow('reminders_turned_off', { category }); } catch (_) { /* telemetry never blocks */ }
 }
 
-export default function NotificationSettingsScreen({ navigation }) {
+export default function NotificationSettingsScreen({ navigation, route }) {
   // Volyume is fully free (founder ruling): morning weight, weekly check-in
   // and meal reminders are coaching inputs available to everyone, same as
   // the general-utility training reminders. No tier read on this screen.
@@ -101,6 +101,15 @@ export default function NotificationSettingsScreen({ navigation }) {
   // the screen carries no static colour island of its own.
   const live = useSettingsStyles();
   const toast = useToast();
+  // F-282 (LOC-865): the Diary's "Set up reminders" opens this screen with `section: 'meals'`, and the screen scrolls
+  // to the Meal reminders section once its place is known, instead of leaving the person at the top to find it. Any
+  // other entry (no param) is unchanged.
+  const scrollRef = useRef(null);
+  const [mealSectionY, setMealSectionY] = useState(null);
+  const wantsMealSection = route?.params?.section === 'meals';
+  useEffect(() => {
+    if (wantsMealSection && mealSectionY != null) scrollRef.current?.scrollTo?.({ y: Math.max(0, mealSectionY - 8), animated: false });
+  }, [wantsMealSection, mealSectionY]);
   const [morningEnabled, setMorningEnabled] = useState(false);
   const [morningHour, setMorningHour] = useState(7);
   const [morningMinute, setMorningMinute] = useState(0);
@@ -690,7 +699,7 @@ export default function NotificationSettingsScreen({ navigation }) {
   const trainingTime = fmt(trainingHour, trainingMinute);
 
   return (
-    <SettingsPage title="Notifications">
+    <SettingsPage title="Notifications" scrollRef={scrollRef}>
       {/* F-041: the marketing line used to say every notification was local,
           which is false for Community alerts and sat beside Privacy's "News
           by email". It now says what is true and where email lives. */}
@@ -879,7 +888,9 @@ export default function NotificationSettingsScreen({ navigation }) {
           streak. Volyume is fully free (founder ruling), so this is
           available to everyone; the diary it points at carries no tier
           gate either. */}
-      <SectionHeader title="Meal reminders" />
+      <View onLayout={(e) => setMealSectionY(e.nativeEvent.layout.y)}>
+        <SectionHeader title="Meal reminders" />
+      </View>
       <View style={[styles.section, live.section]}>
         {mealReminders.map((r) => (
           <View key={r.id}>

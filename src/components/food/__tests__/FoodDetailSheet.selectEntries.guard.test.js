@@ -33,15 +33,17 @@ describe('FoodDetailSheet: visible "Select entries" route (edit mode only)', () 
   });
 
   test('carries an accessible name and a hint describing what selecting unlocks', () => {
-    expect(SRC).toMatch(/accessibilityLabel="Select entries"/);
+    // LOC-865 (F-311): a tappable is now a shared Press, whose spoken name is its `label`.
+    expect(SRC).toMatch(/label="Select entries"/);
     expect(SRC).toMatch(
       /accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"/,
     );
   });
 
-  test('the existing delete action is untouched (still its own Pressable, own handler)', () => {
+  test('the existing delete action is untouched (still its own Press, own handler)', () => {
+    // LOC-865: Pressable became the shared Press (named by `label`); the handler is unchanged.
     expect(SRC).toMatch(
-      /\{mode === 'edit' && onDelete \? \(\s*<Pressable onPress=\{handleDelete\}/,
+      /\{mode === 'edit' && onDelete \? \(\s*<Press label="Remove entry" onPress=\{handleDelete\}/,
     );
   });
 });

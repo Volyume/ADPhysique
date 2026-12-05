@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { appAlert } from '../AppAlert';
-import { View, StyleSheet, Pressable } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../../styles/theme';
+import { View, StyleSheet } from 'react-native';
+import Type from '../Type';
+import Icon from '../Icon';
+import Press from '../Press';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
@@ -11,7 +11,7 @@ import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
 // idle → loading → success morph; the commit haptic is its success beat.
-import Button from '../Button';
+import Button, { TextAction } from '../Button';
 import Chip from '../Chip';
 import CollapsibleSection from '../CollapsibleSection';
 import SectionLabel from '../SectionLabel';
@@ -153,9 +153,7 @@ export default function FoodDetailSheet({
   initialQuantityG, initialMealSlot = 'snack', initialEntryDate, initialWeightState, initialEatenAt = null, initialNote = null,
   onSave, onDelete, onSelectEntries, onClose, saveTitle = null, fixedMacros = null, mealSlots = null,
 }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id ?? null);
   // Energy DISPLAY unit (kcal | kj). Display-only: macros.kcal stays kcal (the
@@ -373,35 +371,21 @@ export default function FoodDetailSheet({
     }
   }
 
-  function handleDelete() {
-    appAlert(
-      'Remove this entry?',
-      'It comes off this day\'s totals.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            // Haptics completion pass (2026-07-10): data-first, mirrors
-            // DiaryScreen.requestDelete -- the commit beat fires only after
-            // the delete actually succeeds, never on a swallowed failure.
-            // Food Diary audit 2026-10-16, item 6: a failed remove used to be
-            // swallowed and the sheet closed as if the entry had gone. Now
-            // the person is told, and the sheet stays open to try again (the
-            // caller logs the cause).
-            try {
-              await onDelete?.();
-            } catch (_e) {
-              toast.show('That entry was not removed. Try again in a moment.', { variant: 'error' });
-              return;
-            }
-            haptics.commit();
-            onClose?.();
-          },
-        },
-      ],
-    );
+  // LOC-865 (F-273): ONE delete model across the diary. A swipe removes an entry with no
+  // question and offers Undo; the sheet's remove now does the same. The caller's onDelete
+  // (DiaryScreen.deleteFromEditSheet) writes the delete and shows the same house Undo toast
+  // the swipe shows, so the confirmation dialog that used to stand in front of it is gone.
+  // A failed remove still says so and keeps the sheet open to try again (audit item 6), and
+  // the commit beat fires only after the delete has succeeded.
+  async function handleDelete() {
+    try {
+      await onDelete?.();
+    } catch (_e) {
+      toast.show('That entry was not removed. Try again in a moment.', { variant: 'error' });
+      return;
+    }
+    haptics.commit();
+    onClose?.();
   }
 
   const macros = fixedMacros
@@ -465,10 +449,10 @@ export default function FoodDetailSheet({
               line beneath it. A6: the shared SourceChip carries CoFID's
               verified treatment and every source's gloss at the point of use. */}
           <View style={styles.block} testID="food-sheet-title">
-            <Text accessibilityRole="header" style={[styles.title, live.title]} numberOfLines={2}>{food.name}</Text>
+            <Type role="sheetTitle" accessibilityRole="header" numberOfLines={2}>{food.name}</Type>
             {food.brand || food.source ? (
               <View style={styles.titleMeta}>
-                {food.brand ? <Text style={[styles.brand, live.brand]} numberOfLines={1}>{food.brand}</Text> : null}
+                {food.brand ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.brand}>{food.brand}</Type> : null}
                 {food.source ? <SourceChip source={food.source} /> : null}
               </View>
             ) : null}
@@ -478,30 +462,31 @@ export default function FoodDetailSheet({
               keystrokes: step it, type it, or just add it. An entry with no
               food behind it (fixedMacros) has no amount to change. */}
           {fixedMacros ? (
-            <Text style={[styles.gramHint, live.gramHint]} testID="food-sheet-fixed">
+            <Type role="detail" tone="muted" testID="food-sheet-fixed">
               This entry keeps the figures it was added with.
-            </Text>
+            </Type>
           ) : (
           <View style={styles.block} testID="food-sheet-amount">
             <SectionLabel>Amount</SectionLabel>
-            {units.length > 1 ? (
-              <View style={[styles.unitRow, styles.unitRowWrap]}>
-                {units.map(u => (
-                  <Chip
-                    key={u.key}
-                    label={u.key !== 'g' ? `${u.label} (${Math.round(u.grams)}${NBSP}g)` : 'Grams'}
-                    selected={unitKey === u.key}
-                    onPress={() => { haptics.selection(); selectUnit(u.key); }}
-                    style={[styles.unitBtn, styles.unitBtnWrap]}
-                    labelStyle={[styles.unitBtnText, live.unitBtnText]}
-                    selectedLabelStyle={[styles.unitBtnTextActive, live.unitBtnTextActive]}
-                    accessibilityRole="radio"
-                    accessibilityLabel={u.key !== 'g' ? `Per ${portionNoun(u.label)}` : 'Grams'}
-                    numberOfLines={2}
-                  />
-                ))}
-              </View>
-            ) : null}
+            {/* LOC-865 (F-272): the unit chips are offered for EVERY food (grams, plus the food's own
+                named serving and custom portions when it has them), so the unit is always visible
+                and a portion is one tap. Typing the amount is first-class: the typed field is the
+                Stepper's centre, so a number is one tap and a few digits, with the buttons beside
+                it for a nudge. */}
+            <View style={[styles.unitRow, styles.unitRowWrap]}>
+              {units.map(u => (
+                <Chip
+                  key={u.key}
+                  label={u.key !== 'g' ? `${u.label} (${Math.round(u.grams)}${NBSP}g)` : 'Grams'}
+                  selected={unitKey === u.key}
+                  onPress={() => { haptics.selection(); selectUnit(u.key); }}
+                  style={[styles.choice, styles.choiceWrap]}
+                  accessibilityRole="radio"
+                  accessibilityLabel={u.key !== 'g' ? `Per ${portionNoun(u.label)}` : 'Grams'}
+                  numberOfLines={2}
+                />
+              ))}
+            </View>
             {/* The typed field IS the Stepper's centre (the house Stepper's
                 `centre` slot, D230 lane 2B note 1): one number, between the
                 two buttons; a screen reader reaches the buttons and the
@@ -536,7 +521,7 @@ export default function FoodDetailSheet({
                 2026-10-16) has no true gram figure to show: its serving
                 weight is a share of the raw ingredients. */}
             {isServing && !servingsOnly ? (
-              <Text style={[styles.gramHint, live.gramHint]}>= {Math.round(quantityG)} g</Text>
+              <Type role="detail" tone="muted">= {Math.round(quantityG)} g</Type>
             ) : null}
           </View>
           )}
@@ -548,7 +533,7 @@ export default function FoodDetailSheet({
             accessibilityLiveRegion="polite"
             accessibilityLabel={summarySpoken}
           >
-            <Text style={[styles.summary, live.summary]}>{summaryLine}</Text>
+            <Type role="sub">{summaryLine}</Type>
           </View>
 
           {/* D230 R8: the rest, on demand, closed on every open. It sits before
@@ -562,7 +547,7 @@ export default function FoodDetailSheet({
               onToggle={() => { haptics.selection(); setMoreOpen((v) => !v); }}
             >
               {lastVerified ? (
-                <Text style={[styles.lastVerified, live.lastVerified]}>{lastVerified}</Text>
+                <Type role="detail" tone="muted">{lastVerified}</Type>
               ) : null}
               {/* Ultimate-Audit item 12, founder ruling 2026-10-19: only shown
                   for a curated food with a CoFID raw/cooked pair. Switching
@@ -576,9 +561,7 @@ export default function FoodDetailSheet({
                       label="Raw"
                       selected={weightState === 'raw'}
                       onPress={() => switchWeightState('raw')}
-                      style={styles.unitBtn}
-                      labelStyle={[styles.unitBtnText, live.unitBtnText]}
-                      selectedLabelStyle={[styles.unitBtnTextActive, live.unitBtnTextActive]}
+                      style={styles.choice}
                       accessibilityRole="radio"
                       accessibilityLabel="Weighed raw"
                     />
@@ -586,9 +569,7 @@ export default function FoodDetailSheet({
                       label="Cooked"
                       selected={weightState === 'cooked'}
                       onPress={() => switchWeightState('cooked')}
-                      style={styles.unitBtn}
-                      labelStyle={[styles.unitBtnText, live.unitBtnText]}
-                      selectedLabelStyle={[styles.unitBtnTextActive, live.unitBtnTextActive]}
+                      style={styles.choice}
                       accessibilityRole="radio"
                       accessibilityLabel="Weighed cooked"
                     />
@@ -598,23 +579,23 @@ export default function FoodDetailSheet({
               {/* Item 27: a curated food named cooked or dry with no pair has
                   no Raw/Cooked choice, so say the grams are as listed. */}
               {!showWeightChoice && curatedKey && weighAsListed(curatedKey, food.name) ? (
-                <Text style={[styles.lastVerified, live.lastVerified]}>Weigh as listed</Text>
+                <Type role="detail" tone="muted">Weigh as listed</Type>
               ) : null}
               {sugarG != null ? (
-                <Text
-                  style={[styles.nutrientLine, live.nutrientLine]}
+                <Type
+                  role="detail"
                   accessibilityLabel={`${sugarG} ${gramsWord(sugarG)} of sugars`}
                 >
-                  <Text style={[styles.nutrientLabel, live.nutrientLabel]}>Sugars </Text>{`${sugarG} g`}
-                </Text>
+                  <Type role="detail" tone="muted">Sugars </Type>{`${sugarG} g`}
+                </Type>
               ) : null}
               {saltG != null ? (
-                <Text
-                  style={[styles.nutrientLine, live.nutrientLine]}
+                <Type
+                  role="detail"
                   accessibilityLabel={`${saltG} ${gramsWord(saltG)} of salt, ${sodiumMg} milligrams sodium`}
                 >
-                  <Text style={[styles.nutrientLabel, live.nutrientLabel]}>Salt </Text>{`${saltG} g`}
-                </Text>
+                  <Type role="detail" tone="muted">Salt </Type>{`${saltG} g`}
+                </Type>
               ) : null}
               {/* Ultimate-Audit item 16 (MN-1), D22 16b primary surface. */}
               <MicronutrientDetail food={food} quantityG={basisG} />
@@ -628,7 +609,7 @@ export default function FoodDetailSheet({
               the choice would be ignored, so it is not offered. */}
           {saveTitle ? null : (
           <View style={styles.block} testID="food-sheet-meal">
-            {dateLine ? <Text style={[styles.dateLine, live.dateLine]}>{dateLine}</Text> : null}
+            {dateLine ? <Type role="sub" tone="muted">{dateLine}</Type> : null}
             <SectionLabel>Meal</SectionLabel>
             <View style={styles.mealRow} accessibilityRole="radiogroup" accessibilityLabel="Meal">
               {mealChoices.map(s => (
@@ -637,9 +618,7 @@ export default function FoodDetailSheet({
                   label={s.label}
                   selected={mealSlot === s.key}
                   onPress={() => { haptics.selection(); setMealSlot(s.key); }}
-                  style={styles.mealBtn}
-                  labelStyle={[styles.mealBtnText, live.mealBtnText]}
-                  selectedLabelStyle={[styles.mealBtnTextActive, live.mealBtnTextActive]}
+                  style={styles.mealChoice}
                   accessibilityRole="radio"
                   accessibilityLabel={`Meal: ${s.label}`}
                 />
@@ -665,30 +644,22 @@ export default function FoodDetailSheet({
             {mode === 'edit' ? (
               <>
                 <SectionLabel>Eaten at</SectionLabel>
-                <View style={styles.unitRow}>
-                  <Pressable
+                <View style={styles.eatenRow}>
+                  <Chip
+                    label={eatenAt
+                      ? new Date(eatenAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+                      : 'No time set'}
                     onPress={() => { haptics.selection(); setShowTimePicker(true); }}
-                    style={({ pressed }) => [styles.unitBtn, styles.eatenAtBtn, live.eatenAtBtn, pressed && { opacity: 0.7 }]}
-                    accessibilityRole="button"
                     accessibilityLabel={eatenAt
                       ? `Change the time you ate this, currently ${new Date(eatenAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
                       : 'Set the time you ate this'}
-                  >
-                    <Text style={[styles.unitBtnTextActive, live.unitBtnTextActive]}>
-                      {eatenAt
-                        ? new Date(eatenAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-                        : 'No time set'}
-                    </Text>
-                  </Pressable>
+                  />
                   {eatenAt != null ? (
-                    <Pressable
+                    <TextAction
+                      label="Clear"
                       onPress={() => { haptics.selection(); setEatenAt(null); }}
-                      style={({ pressed }) => [styles.unitBtn, pressed && { opacity: 0.7 }]}
-                      accessibilityRole="button"
                       accessibilityLabel="Clear the eaten time"
-                    >
-                      <Text style={[styles.unitBtnText, live.unitBtnText]}>Clear</Text>
-                    </Pressable>
+                    />
                   ) : null}
                 </View>
               </>
@@ -706,27 +677,26 @@ export default function FoodDetailSheet({
                 wires onSelectEntries to enterSelection(editSheet.entry) --
                 no new state, no second selection mechanism). */}
             {mode === 'edit' && onSelectEntries ? (
-              <Pressable
+              <Press
+                label="Select entries"
                 onPress={() => { haptics.selection(); onSelectEntries(); }}
-                style={({ pressed }) => [styles.deleteBtn, live.selectBtn, pressed && { opacity: 0.7 }]}
-                accessibilityRole="button"
-                accessibilityLabel="Select entries"
                 accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
+                style={styles.glyph}
               >
-                <Ionicons name="checkbox-outline" size={18} color={t.colors.textSecondary} />
-              </Pressable>
+                <Icon name="checkbox-outline" role="control" color={t.colors.textSecondary} />
+              </Press>
             ) : null}
             {mode === 'edit' && onDelete ? (
-              <Pressable onPress={handleDelete} style={({ pressed }) => [styles.deleteBtn, live.deleteBtn, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel="Remove entry">
-                <Ionicons name="trash-outline" size={18} color={t.colors.error} />
-              </Pressable>
+              <Press label="Remove entry" onPress={handleDelete} style={styles.glyph}>
+                <Icon name="trash-outline" role="control" color={t.colors.error} />
+              </Press>
             ) : null}
             <Button
               title="Cancel"
               onPress={handleClose}
               variant="secondary"
               fullWidth={false}
-              style={styles.cancelBtn}
+              style={styles.cancel}
             />
             {/* D230 R5: the button names the meal it adds to, and follows
                 the meal chips above. */}
@@ -736,7 +706,7 @@ export default function FoodDetailSheet({
               state={saved ? 'success' : submitting ? 'loading' : 'idle'}
               onSettled={handleClose}
               fullWidth={false}
-              style={styles.saveBtn}
+              style={styles.save}
             />
           </View>
 
@@ -756,94 +726,45 @@ export default function FoodDetailSheet({
 const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
-  title: { ...type.w('title', 'bold'), color: colors.textPrimary },
   // The brand and the source chip share one line beneath the title.
   titleMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brand: { ...type.bodySm, color: colors.textMuted, flexShrink: 1 },
-  lastVerified: { ...type.caption, color: colors.textMuted },
-  // Unit selector (household serving vs grams), and the weigh-basis and
-  // eaten-at rows that share its shape.
+  brand: { flexShrink: 1 },
+  // Unit selector (household serving vs grams) and the weigh-basis row that shares its shape.
   unitRow: { flexDirection: 'row', gap: spacing.xs },
   // D230 R20: with custom portions the chips can outnumber the row at a large
   // text size, so the amount row wraps rather than clipping a chip.
   unitRowWrap: { flexWrap: 'wrap' },
-  unitBtnWrap: { flexBasis: '30%', flexGrow: 1 },
-  unitBtn: {
+  choiceWrap: { flexBasis: '30%', flexGrow: 1 },
+  choice: {
     flex: 1,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
     alignSelf: 'stretch',
     alignItems: 'center', justifyContent: 'center', minHeight: touchTarget.minimum,
   },
-  unitBtnText: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  unitBtnTextActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  // Ultimate-Audit item 15 (D22 15b): the eaten-at button reuses unitBtn's
-  // shape but stays visually neutral (border, not a selected-chip fill) --
-  // it is a value to open, not a radio choice.
-  eatenAtBtn: {
-    borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-  },
+  eatenRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   // The house Stepper with the typed field beside it. At the largest text
   // sizes the field wraps under the Stepper rather than squeezing it.
   amountRow: { alignItems: 'stretch' },
   // The Stepper spans the row; its centre slot holds the field.
   amountStepper: { alignSelf: 'stretch' },
   amountField: { flexGrow: 1 },
-  amountInput: {
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    textAlign: 'center',
-  },
-  gramHint: { ...type.bodySm, color: colors.textMuted },
-  summary: { ...type.num('body'), color: colors.textPrimary },
-  dateLine: { ...type.bodySm, color: colors.textSecondary },
-  nutrientLine: { ...type.num('bodySm'), color: colors.textPrimary },
-  nutrientLabel: { color: colors.textMuted },
+  amountInput: { textAlign: 'center' },
   // Food Diary audit 2026-10-16, item 7: the meal chips wrap, so six meals,
   // a 24-character meal name or the largest text size never clip a chip.
   mealRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  mealBtn: {
+  mealChoice: {
     flexGrow: 1, flexShrink: 1, maxWidth: '100%',
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.xs,
     alignSelf: 'stretch',
     alignItems: 'center', justifyContent: 'center', minHeight: touchTarget.minimum,
   },
-  mealBtnText: { color: colors.textSecondary, fontSize: fontSize.sm, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  mealBtnTextActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
   actions: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
   },
-  deleteBtn: {
+  // A bare glyph on a full 48 dp target (select, remove): no box around it.
+  glyph: {
     width: touchTarget.minimum, height: touchTarget.minimum,
-    borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
-  cancelBtn: { minHeight: touchTarget.minimum },
+  cancel: { minHeight: touchTarget.minimum },
   // The primary variant as the house draws it; this only fills the row.
-  saveBtn: { flex: 1, minHeight: touchTarget.minimum },
+  save: { flex: 1, minHeight: touchTarget.minimum },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. block/titleMeta/unitRow/
-// unitBtn/amountRow/amountField/amountInput/mealRow/mealBtn/actions/
-// cancelBtn/saveBtn have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { ...t.type.w('title', 'bold'), color: t.colors.textPrimary },
-    brand: { ...t.type.bodySm, color: t.colors.textMuted },
-    lastVerified: { ...t.type.caption, color: t.colors.textMuted },
-    unitBtnText: { color: t.colors.textSecondary },
-    unitBtnTextActive: { color: t.colors.primary },
-    eatenAtBtn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    gramHint: { ...t.type.bodySm, color: t.colors.textMuted },
-    summary: { ...t.type.num('body'), color: t.colors.textPrimary },
-    dateLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    nutrientLine: { ...t.type.num('bodySm'), color: t.colors.textPrimary },
-    nutrientLabel: { color: t.colors.textMuted },
-    mealBtnText: { color: t.colors.textSecondary },
-    mealBtnTextActive: { color: t.colors.primary },
-    deleteBtn: { borderColor: t.colors.border },
-    selectBtn: { borderColor: t.colors.border },
-  };
-}

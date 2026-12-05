@@ -24,27 +24,39 @@
  * "close to target on N of M days" insights. The bars are drawn in one plain
  * colour, the target is still stated, and nothing is said in place of what
  * goes. Nobody who is not calm and not flagged sees any difference.
+ *
+ * LOC-865 (piece 8, F-287, F-289): the approved layout. One number format
+ * throughout (thousands separators, grams with their space). With fewer logged
+ * days than the diary needs before it can say anything (the lib's own
+ * `enoughToSayAnything`), the hit counts and the "0/1" fractions are not drawn:
+ * one plain line says the pattern fills in as days are logged, and a day with
+ * nothing logged shows a dash rather than a zero. The export actions appear only
+ * when the window has a logged day to export.
  */
 import { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, ScrollView, useWindowDimensions,
 } from 'react-native';
-import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily, redesignTokens } from '../styles/theme';
+import { spacing, radius, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import { toEnergy, energyUnitLabel, formatEnergy } from '../lib/format';
 import BackHeader from '../components/BackHeader';
-import Button from '../components/Button';
+import { SecondaryButton, TextAction } from '../components/Button';
 import Card from '../components/Card';
+import Type from '../components/Type';
+import Press from '../components/Press';
+import Text from '../components/Text';
 import SectionLabel from '../components/SectionLabel';
 import WindowChips from '../components/WindowChips';
 import EmptyState from '../components/EmptyState';
 import { SkeletonCard } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
-import { formatCount, joinSep } from '../lib/displayFormat';
+import { BarRows, barCellWidth } from '../components/Indicators';
+import { usePageSide, PageSideContext } from '../components/Page';
+import { formatCount, formatGrams, joinSep, DASH } from '../lib/displayFormat';
 import { useToast } from '../components/Toast';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
@@ -130,12 +142,13 @@ export default function FoodInsightsScreen({ navigation }) {
   // FlatList/FlashList/SectionList), so an unmemoised call matches
   // AddCustomFoodScreen's own precedent (batch D).
   const t = useTheme();
-  const live = buildLiveStyles(t);
   // Live-subscribing so a resize (e.g. Android split-screen/freeform) picks
   // up the correct chart width, matching RestTimer.js's useWindowDimensions
   // pattern rather than a frozen module-scope Dimensions.get().
   const { width: windowWidth } = useWindowDimensions();
-  const CHART_WIDTH = useMemo(() => windowWidth - spacing.lg * 2 - spacing.lg * 2, [windowWidth]);
+  const pageSide = usePageSide();
+  // The page side on each edge, then the card's own padding (lg) on each edge.
+  const CHART_WIDTH = useMemo(() => windowWidth - pageSide * 2 - spacing.lg * 2, [windowWidth, pageSide]);
 
   const [rollups, setRollups] = useState([]);
   const [targets, setTargets] = useState(null);
@@ -258,7 +271,7 @@ export default function FoodInsightsScreen({ navigation }) {
     if (!isWeekly) {
       return days.map((d) => {
         const r = rollupByDate.get(d);
-        return { key: d, label: dayLabel(d), kcal: Math.round(r?.kcal_total ?? 0) };
+        return { key: d, label: dayLabel(d), kcal: Math.round(r?.kcal_total ?? 0), logged: Number(r?.entries_count) > 0 };
       });
     }
     const weeks = [];
@@ -269,7 +282,7 @@ export default function FoodInsightsScreen({ navigation }) {
         const r = rollupByDate.get(d);
         if (r && r.entries_count > 0) { sum += r.kcal_total ?? 0; n++; }
       }
-      weeks.push({ key: chunk[0], label: weekLabel(chunk[0]), kcal: n > 0 ? Math.round(sum / n) : 0 });
+      weeks.push({ key: chunk[0], label: weekLabel(chunk[0]), kcal: n > 0 ? Math.round(sum / n) : 0, logged: n > 0 });
     }
     return weeks;
   }, [days, rollupByDate, isWeekly]);
@@ -397,25 +410,34 @@ export default function FoodInsightsScreen({ navigation }) {
     return m || 1;
   }, [chartBars, targets]);
 
+  // Fewer logged days than the diary can say anything from (lib/food/insights MIN_LOGGED_DAYS): the early state.
+  const early = !coverage.enoughToSayAnything;
+  const canExport = coverage.loggedDays >= 1;
+  const targetKcal = targets?.targetKcal;
+  const unitLabel = energyUnitLabel(energyUnit);
+  const targetLine = (suffix) => `Target: ${formatEnergy(targetKcal, energyUnit)} ${unitLabel}${suffix}`;
+
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Trends" onBack={() => navigation.goBack()} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <PageSideContext.Provider value={pageSide}>
+        <BackHeader title="Trends" onBack={() => navigation.goBack()} />
+      </PageSideContext.Provider>
 
       {/* Window selector (ULTIMATE-NUT-05). Pinned below the header so it stays
-          visible while the cards scroll. D230 (R4, 4.8): the house WindowChips,
-          ink-selected because the window is a control, not the screen's one
-          amber. The accessibility prefix names the group (R16). */}
-      <View style={[styles.windowBar, { paddingHorizontal: t.screenPadding }]} accessibilityLabel="Nutrition window">
+          visible while the cards scroll. LOC-865 (F-287): the house WindowChips
+          with the shared selected grammar (ink edge, SemiBold label, tick), the
+          same as every other chip row, not a second selected look. The accessibility
+          prefix names the group (R16). */}
+      <View style={[styles.windowBar, { paddingHorizontal: pageSide }]} accessibilityLabel="Nutrition window">
         <WindowChips
           windows={WINDOW_OPTIONS}
           selectedKey={windowDays}
           onSelect={onSelectWindow}
           accessibilityPrefix="Nutrition window"
-          inkSelected
         />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingHorizontal: pageSide }]}>
         {loading ? (
           <View style={styles.loadingStack} accessibilityLabel="Loading your trends">
             <SkeletonCard height={120} />
@@ -437,55 +459,52 @@ export default function FoodInsightsScreen({ navigation }) {
             this light. Facts about the DIARY, never a judgement of the person:
             no score, no streak, no nagging to log more. */}
         {insights.length > 0 ? (
-          <>
-            <SectionLabel heading style={styles.sectionLabelSpacing}>What the week shows</SectionLabel>
-            <Card style={styles.card}>
-              {insights.map((ins, i) => (
-                <View
-                  key={ins.key}
-                  style={i > 0 ? styles.insightRowSpaced : null}
-                  accessible
-                  accessibilityLabel={`${ins.headline} ${ins.body}`}
-                >
-                  <Text style={[styles.insightHeadline, live.insightHeadline]}>{ins.headline}</Text>
-                  <Text style={[styles.insightBody, live.insightBody]}>{ins.body}</Text>
-                </View>
-              ))}
-            </Card>
-          </>
+          <Block heading={<BlockHeading>What the week shows</BlockHeading>}>
+            {insights.map((ins, i) => (
+              <View
+                key={ins.key}
+                style={i > 0 ? styles.insightRowSpaced : null}
+                accessible
+                accessibilityLabel={`${ins.headline} ${ins.body}`}
+              >
+                <Type role="label">{ins.headline}</Type>
+                <Type role="detail" tone="muted" style={styles.tight}>{ins.body}</Type>
+              </View>
+            ))}
+          </Block>
         ) : null}
 
         {/* Period-average summary: avg kcal/day over the selected window + a
             neutral, factual "vs the period before" delta (no good/bad
             colour). Above the chart so the headline number reads first. */}
         {periodAvg ? (
-          <>
-            <SectionLabel heading style={styles.sectionLabelSpacing}>{periodHeadline}</SectionLabel>
-            <Card style={styles.card}>
-              <Text
-                style={[styles.summaryValue, live.summaryValue]}
-                accessibilityLabel={`Averaging ${formatEnergy(periodAvg.current.avg, energyUnit)} ${energyWord} a day ${periodPhrase}`}
-              >
-                {formatEnergy(periodAvg.current.avg, energyUnit)} {energyUnitLabel(energyUnit)}/day
-              </Text>
-              <Text style={[styles.summaryCaption, live.summaryCaption]}>
-                Average over {periodAvg.current.n} {periodAvg.current.n === 1 ? 'day' : 'days'} logged{periodIsWeek ? ' this week' : ` in the last ${windowDays} days`}.
-              </Text>
-              {quiet ? null : periodAvg.delta != null ? (
-                <Text style={[styles.summaryDelta, live.summaryDelta]}>
-                  {periodAvg.delta === 0
-                    ? `Same as the ${periodIsWeek ? 'week' : `${windowDays} days`} before.`
-                    : `${periodAvg.delta > 0 ? '+' : '−'}${formatEnergy(Math.abs(periodAvg.delta), energyUnit)} ${energyUnitLabel(energyUnit)}/day vs the ${periodIsWeek ? 'week' : `${windowDays} days`} before.`}
-                </Text>
-              ) : (
-                <Text style={[styles.summaryDelta, live.summaryDelta]}>No logged days before that to compare.</Text>
-              )}
-            </Card>
-          </>
+          <Block heading={<BlockHeading>{periodHeadline}</BlockHeading>}>
+            {/* The figure and its unit are two nodes in a wrapping row: one text joins them with a
+                no-break space, which cannot wrap and ran off the page at the largest text size. */}
+            <View
+              style={styles.statRow}
+              accessible
+              accessibilityLabel={`Averaging ${formatEnergy(periodAvg.current.avg, energyUnit)} ${energyWord} a day ${periodPhrase}`}
+            >
+              <Type role="stat">{formatEnergy(periodAvg.current.avg, energyUnit)}</Type>
+              <Type role="value" tone="muted">{unitLabel}/day</Type>
+            </View>
+            <Type role="detail" tone="muted" style={styles.tight}>
+              Average over {periodAvg.current.n} {periodAvg.current.n === 1 ? 'day' : 'days'} logged{periodIsWeek ? ' this week' : ` in the last ${windowDays} days`}.
+            </Type>
+            {quiet ? null : periodAvg.delta != null ? (
+              <Type role="detail" tone="muted" style={styles.tight}>
+                {periodAvg.delta === 0
+                  ? `Same as the ${periodIsWeek ? 'week' : `${windowDays} days`} before.`
+                  : `${formatEnergy(Math.abs(periodAvg.delta), energyUnit)} ${unitLabel}/day ${periodAvg.delta > 0 ? 'more' : 'less'} than the ${periodIsWeek ? 'week' : `${windowDays} days`} before.`}
+              </Type>
+            ) : (
+              <Type role="detail" tone="muted" style={styles.tight}>No logged days before that to compare.</Type>
+            )}
+          </Block>
         ) : null}
 
-        <SectionLabel heading style={styles.sectionLabelSpacing}>Calorie trend</SectionLabel>
-        <Card style={styles.card}>
+        <Block heading={<BlockHeading>Calorie trend</BlockHeading>}>
           {calorieLine.length >= 2 ? (
             <>
               <VolyumeChart
@@ -511,170 +530,121 @@ export default function FoodInsightsScreen({ navigation }) {
                   const p = calorieLine[i];
                   if (!p) return null;
                   return {
-                    title: `${formatEnergy(p.value, energyUnit)} ${energyUnitLabel(energyUnit)}`,
+                    title: `${formatEnergy(p.value, energyUnit)} ${unitLabel}`,
                     sub: weekLabel(p.iso),
                   };
                 }}
               />
-              {targets?.targetKcal ? (
-                <Text style={[styles.cardFootnote, live.cardFootnote]}>
-                  {`Each point is a logged day. Faint line is your ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)} target.`}
-                </Text>
+              {targetKcal ? (
+                <Type role="detail" tone="muted" style={styles.tight}>
+                  {`Each point is a logged day. Faint line is your ${formatEnergy(targetKcal, energyUnit)} ${unitLabel} target.`}
+                </Type>
               ) : (
-                <Text
-                  style={[styles.cardFootnote, live.cardFootnote, styles.cardFootnoteLink, live.cardFootnoteLink]}
-                  onPress={goToNutritionTargets}
+                <Press
+                  label="Set a calorie target in Nutrition targets to see the target line"
                   accessibilityRole="link"
-                  accessibilityLabel="Set a calorie target in Nutrition targets to see the target line"
+                  onPress={goToNutritionTargets}
+                  style={styles.tight}
                 >
-                  Each point is a logged day. Set a calorie target in Nutrition targets to see the target line.
-                </Text>
+                  <Type role="link" tone="muted">Each point is a logged day. Set a calorie target in Nutrition targets to see the target line.</Type>
+                </Press>
               )}
             </>
           ) : (
-            <Text style={[styles.emptyText, live.emptyText]}>
-              Log at least two days to see your calorie trend.
-            </Text>
+            <Type role="sub" tone="muted">Log at least two days to see your calorie trend.</Type>
           )}
-        </Card>
+        </Block>
 
-        <SectionLabel heading style={styles.sectionLabelSpacing}>Calories</SectionLabel>
-        <Card style={styles.card}>
-          {t.redesign ? (() => {
-            // Required here so the flag-off screen loads the modules it always did.
-            const { BarRows } = require('../components/Indicators');
-            // LOC-742 Step 7 (item 58): the day labels, the tracks and the
-            // figures each have a cell of their own whose width follows the
-            // text size, so at 2.0x a day name never sits under a bar track.
-            // Same bars, same figures and the same "on target" words as the
-            // live rows below; only the layout is the approved one.
-            return (
-            <BarRows
-              max={maxKcal}
-              rows={chartBars.map((b) => {
-                const targetMet = !quiet && within(b.kcal, targets?.targetKcal, ADHERENCE_TOLERANCE.kcal);
-                const figure = formatCount(toEnergy(b.kcal, energyUnit));
-                return {
-                  key: b.key,
-                  label: b.label,
-                  value: b.kcal,
-                  valueText: targetMet ? joinSep(figure, 'on target') : figure,
-                  accessibilityLabel: `${b.label}, ${toEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`,
-                };
-              })}
-            />
-            );
-          })() : chartBars.map((b) => {
-            const pct = Math.min(1, b.kcal / maxKcal);
-            // Quiet: the bar is not judged against the target at all.
-            const targetMet = !quiet && within(b.kcal, targets?.targetKcal, ADHERENCE_TOLERANCE.kcal);
-            return (
-              <View
-                key={b.key}
-                style={styles.barRow}
-                accessible
-                accessibilityLabel={`${b.label}, ${formatEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`}
-              >
-                <Text style={[styles.barDay, live.barDay]}>{b.label}</Text>
-                <View style={[styles.barTrack, live.barTrack]}>
-                  <View style={[
-                    styles.barFill,
-                    live.barFill,
-                    { width: `${Math.round(pct * 100)}%` },
-                    targetMet && { backgroundColor: t.colors.success },
-                  ]} />
-                </View>
-                <Text style={[styles.barValue, live.barValue]}>{formatEnergy(b.kcal, energyUnit)}</Text>
-                {/* D230 (4.8): the cue is text as well as colour. Absent in quiet
-                    mode, where targetMet is never true. */}
-                {targetMet ? <Text style={[styles.barOnTarget, live.barOnTarget]}>on target</Text> : null}
-              </View>
-            );
-          })}
-          {targets?.targetKcal ? (
-            <Text style={[styles.cardFootnote, live.cardFootnote]}>
-              {quiet
-                ? (isWeekly
-                  ? `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
-                  : `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)
-                : (isWeekly
-                  ? `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day. Each bar is a weekly average.`
-                  : `Target: ${formatEnergy(targets.targetKcal, energyUnit)} ${energyUnitLabel(energyUnit)}.`)}
-            </Text>
+        <Block heading={<BlockHeading>Calories</BlockHeading>}>
+          {/* LOC-742 Step 7 (item 58): the day labels, the tracks and the
+              figures each have a cell of their own whose width follows the
+              text size, so at 2.0x a day name never sits under a bar track.
+              LOC-865 (F-289): a day with nothing logged shows a dash, not a
+              zero, so a mostly empty week does not read as a column of zeros. */}
+          <BarRows
+            max={maxKcal}
+            rows={chartBars.map((b) => {
+              const targetMet = !quiet && b.logged && within(b.kcal, targetKcal, ADHERENCE_TOLERANCE.kcal);
+              const figure = b.logged ? formatCount(toEnergy(b.kcal, energyUnit)) : DASH;
+              return {
+                key: b.key,
+                label: b.label,
+                value: b.kcal,
+                valueText: targetMet ? joinSep(figure, 'on target') : figure,
+                accessibilityLabel: b.logged
+                  ? `${b.label}, ${toEnergy(b.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}${isWeekly ? ' average' : ''}${targetMet ? ', on target' : ''}`
+                  : `${b.label}, nothing logged`,
+              };
+            })}
+          />
+          {targetKcal ? (
+            <Type role="detail" tone="muted" style={styles.tight}>
+              {isWeekly ? targetLine('/day. Each bar is a weekly average.') : targetLine('.')}
+            </Type>
           ) : quiet ? null : (
-            <Text
-              style={[styles.cardFootnote, live.cardFootnote, styles.cardFootnoteLink, live.cardFootnoteLink]}
-              onPress={goToNutritionTargets}
+            <Press
+              label="Set a calorie target in Nutrition targets to see target colours"
               accessibilityRole="link"
-              accessibilityLabel="Set a calorie target in Nutrition targets to see target colours"
+              onPress={goToNutritionTargets}
+              style={styles.tight}
             >
-              Set your calorie target in Nutrition targets to see target colours.
-            </Text>
+              <Type role="link" tone="muted">Set your calorie target in Nutrition targets to see target colours.</Type>
+            </Press>
           )}
-        </Card>
+        </Block>
 
         {/* Protein-consistency headline (ULTIMATE-NUT-04): the single most
-            behaviour-relevant figure, surfaced above the four-row macro block.
-            Derived from the existing protein-hit count (within 10% of target,
-            NA-nutrition-8), pDays / logged. Hidden until a day is logged,
-            mirroring the macro block's guard. */}
-        {adherence && adherence.logged > 0 && (!quiet || proteinLine.length >= 2) ? (
-          <>
-            <SectionLabel heading style={styles.sectionLabelSpacing}>Protein</SectionLabel>
-            <Card style={styles.card}>
-              {/* Quiet (D228 item 2, tier c): the hit count goes; the grams
-                  over time and the target line stay. */}
-              {quiet ? null : (
-                <Text style={[styles.proteinHeadline, live.proteinHeadline]}>
-                  You hit your protein on {adherence.pDays} of {adherence.logged} {adherence.logged === 1 ? 'day' : 'days'} you logged.
-                </Text>
-              )}
-              {/* Protein grams over time (reuses the calorie-trend chart pattern):
-                  one point per logged day, faint flat rule at the protein target. */}
-              {proteinLine.length >= 2 ? (
-                <View style={styles.proteinChartWrap}>
-                  <VolyumeChart
-                    data={proteinLine}
-                    data2={proteinTargetRule}
-                    min={0}
-                    max={axisTop(proteinLine, proteinTargetRule)}
-                    width={CHART_WIDTH}
-                    height={120}
-                    color={t.colors.primary}
-                    color2={withAlpha(t.colors.textMuted, alpha.half)}
-                    thickness={2}
-                    thickness2={1}
-                    curved
-                    showDots={proteinLine.length <= 6}
-                    dotRadius={3}
-                    sections={3}
-                    yAxisSuffix=""
-                    backgroundColor={t.colors.surface}
-                    interactive
-                    accessibilityLabel="Daily protein trend in grams"
-                    formatTooltip={(i) => {
-                      const p = proteinLine[i];
-                      if (!p) return null;
-                      return { title: `${p.value} g protein`, sub: weekLabel(p.iso) };
-                    }}
-                  />
-                </View>
-              ) : null}
-              {quiet ? (
-                targets?.proteinG ? (
-                  <Text style={[styles.cardFootnote, live.cardFootnote]}>
-                    {`Faint line is your ${targets.proteinG} g target.`}
-                  </Text>
-                ) : null
-              ) : (
-                targets?.proteinG ? (
-                  <Text style={[styles.cardFootnote, live.cardFootnote]}>
-                    {`Faint line is your ${targets.proteinG} g target.`}
-                  </Text>
-                ) : null
-              )}
-            </Card>
-          </>
+            behaviour-relevant figure. Derived from the protein-hit count
+            (within 10% of target, NA-nutrition-8), pDays / logged. LOC-865
+            (F-289): below the days the diary needs before it can say anything
+            the count is not drawn (one logged day read "0 of 1"); the card then
+            stands only for its chart. */}
+        {adherence && adherence.logged > 0 && (!quiet || proteinLine.length >= 2) && (!early || proteinLine.length >= 2) ? (
+          <Block heading={<BlockHeading>Protein</BlockHeading>}>
+            {/* Quiet (D228 item 2, tier c): the hit count goes; the grams
+                over time and the target line stay. */}
+            {quiet || early ? null : (
+              <Type role="label">
+                You hit your protein on {adherence.pDays} of {adherence.logged} {adherence.logged === 1 ? 'day' : 'days'} you logged.
+              </Type>
+            )}
+            {/* Protein grams over time (reuses the calorie-trend chart pattern):
+                one point per logged day, faint flat rule at the protein target. */}
+            {proteinLine.length >= 2 ? (
+              <View style={styles.proteinChartWrap}>
+                <VolyumeChart
+                  data={proteinLine}
+                  data2={proteinTargetRule}
+                  min={0}
+                  max={axisTop(proteinLine, proteinTargetRule)}
+                  width={CHART_WIDTH}
+                  height={120}
+                  color={t.colors.primary}
+                  color2={withAlpha(t.colors.textMuted, alpha.half)}
+                  thickness={2}
+                  thickness2={1}
+                  curved
+                  showDots={proteinLine.length <= 6}
+                  dotRadius={3}
+                  sections={3}
+                  yAxisSuffix=""
+                  backgroundColor={t.colors.surface}
+                  interactive
+                  accessibilityLabel="Daily protein trend in grams"
+                  formatTooltip={(i) => {
+                    const p = proteinLine[i];
+                    if (!p) return null;
+                    return { title: `${formatGrams(formatCount(p.value))} protein`, sub: weekLabel(p.iso) };
+                  }}
+                />
+              </View>
+            ) : null}
+            {targets?.proteinG ? (
+              <Type role="detail" tone="muted" style={styles.tight}>
+                {`Faint line is your ${formatGrams(formatCount(targets.proteinG))} target.`}
+              </Type>
+            ) : null}
+          </Block>
         ) : null}
 
         {/* Quiet (D228 item 2, tier c): the macro adherence block is hit counts
@@ -682,51 +652,46 @@ export default function FoodInsightsScreen({ navigation }) {
             rows, footnotes and its empty state). Totals live in the averages
             below. */}
         {quiet ? null : (
-        <>
-        <SectionLabel heading style={styles.sectionLabelSpacing}>Macro balance</SectionLabel>
-        <Card style={styles.card}>
-          {adherence && adherence.logged > 0 ? (
+        <Block heading={<BlockHeading>Macro balance</BlockHeading>}>
+          {adherence && adherence.logged > 0 && early ? (
+            /* F-289: no "0/1" rows on a day or two; the pattern fills in as days are logged. */
+            <Type role="sub" tone="muted">
+              {`You have logged ${adherence.logged} ${adherence.logged === 1 ? 'day' : 'days'} so far. This fills in once there are a few days to read a pattern from.`}
+            </Type>
+          ) : adherence && adherence.logged > 0 ? (
             <>
               <AdherenceRow label="Calories" hit={adherence.kcalDays}  total={adherence.logged} />
               <AdherenceRow label="Protein"  hit={adherence.pDays}     total={adherence.logged} />
               <AdherenceRow label="Carbs"    hit={adherence.cDays}     total={adherence.logged} />
               <AdherenceRow label="Fat"      hit={adherence.fDays}     total={adherence.logged} />
               <AdherenceRow label="Fibre"    hit={adherence.fibreDays} total={adherence.logged} />
-              <Text style={[styles.cardFootnote, live.cardFootnote]}>
+              <Type role="detail" tone="muted" style={styles.tight}>
                 Out of {adherence.logged} {adherence.logged === 1 ? 'day' : 'days'} logged.
-                {adherence.logged < MIN_DAYS_FOR_ADHERENCE_BAR
-                  ? ' The bars fill in once there are a few days to read a pattern from.'
-                  : ''}
-              </Text>
-              <Text style={[styles.cardFootnote, live.cardFootnote]}>
+              </Type>
+              <Type role="detail" tone="muted" style={styles.tight}>
                 Fibre counts on days you reached {FIBRE_AIM_G} g or more. More is fine.
-              </Text>
+              </Type>
             </>
           ) : (
             <View style={styles.emptyActionStack}>
-              <Text style={[styles.emptyText, live.emptyText]}>
+              <Type role="sub" tone="muted">
                 Log food on a few days to see this view fill out.
-              </Text>
-              <Button
-                title="Open diary"
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
+              </Type>
+              <TextAction
+                label="Open diary"
                 onPress={() => navigation.goBack()}
                 accessibilityLabel="Open diary"
               />
             </View>
           )}
-        </Card>
-        </>
+        </Block>
         )}
 
         {/* Nutrient averages (build gap #18): plain mean grams/day per macro
-            over the window. Adherence-NEUTRAL by design, value in textPrimary,
-            label in textMuted, no good/bad colour, no target, no streak. Macro-
-            level only (no sodium/sugar on the rollup; micronutrients gated). */}
-        <SectionLabel heading style={styles.sectionLabelSpacing}>Averages</SectionLabel>
-        <Card style={styles.card}>
+            over the window. Adherence-NEUTRAL by design: ink value, muted label,
+            no good/bad colour, no target, no streak. Macro-level only (no
+            sodium/sugar on the rollup; micronutrients gated). */}
+        <Block heading={<BlockHeading>Averages</BlockHeading>}>
           {nutrientAverages.days > 0 ? (
             <>
               {NUTRIENT_ROWS.map((row) => (
@@ -736,42 +701,49 @@ export default function FoodInsightsScreen({ navigation }) {
                   accessible
                   accessibilityLabel={`${row.label}, ${nutrientAverages.avg[row.key]} grams a day on average`}
                 >
-                  <Text style={[styles.nutrientLabel, live.nutrientLabel]}>{row.label}</Text>
-                  <Text style={[styles.nutrientValue, live.nutrientValue]}>{nutrientAverages.avg[row.key]} g/day</Text>
+                  <Type role="body" style={styles.nutrientLabel}>{row.label}</Type>
+                  <Type role="value" style={styles.nutrientValue}>{formatCount(nutrientAverages.avg[row.key])} g/day</Type>
                 </View>
               ))}
-              <Text style={[styles.cardFootnote, live.cardFootnote]}>
-                Average over {nutrientAverages.days} {nutrientAverages.days === 1 ? 'day' : 'days'} logged.
-              </Text>
+              {/* F-286: the "This week" card above already says how many days this covers. */}
+              {periodAvg?.current.n === nutrientAverages.days ? null : (
+                <Type role="detail" tone="muted" style={styles.tight}>
+                  Average over {nutrientAverages.days} {nutrientAverages.days === 1 ? 'day' : 'days'} logged.
+                </Type>
+              )}
             </>
           ) : (
-            <Text style={[styles.emptyText, live.emptyText]}>
+            <Type role="sub" tone="muted">
               Log food on a few days to see your averages.
-            </Text>
+            </Type>
           )}
-        </Card>
+        </Block>
 
         {/* Ultimate-Audit item 16 (MN-1), D22 16b secondary surface: 7-day
             average, coverage-floor gated, awareness register. */}
         <WeeklyMicronutrientsCard userId={userId} startDate={weeklyMicroStart} endDate={weeklyMicroEnd} />
 
-        <Button
-          title={`Export ${windowDays} days as CSV`}
-          icon="download-outline"
-          onPress={() => onExport('csv')}
-          loading={exporting}
-          disabled={exporting}
-          accessibilityLabel={`Export the last ${windowDays} days as a CSV file`}
-        />
-        <Button
-          title="Export as PDF report"
-          icon="document-text-outline"
-          variant="outline"
-          onPress={() => onExport('pdf')}
-          disabled={exporting}
-          accessibilityLabel={`Export the last ${windowDays} days as a PDF report to share with a coach or GP`}
-          style={styles.exportSecondary}
-        />
+        {/* F-289: the export actions are for a window that has something to export. Two equal
+            quiet actions, so neither reads as the screen's main button. */}
+        {canExport ? (
+          <View style={styles.exportStack}>
+            <SecondaryButton
+              label={`Export ${windowDays} days as CSV`}
+              icon="download-outline"
+              onPress={() => onExport('csv')}
+              loading={exporting}
+              disabled={exporting}
+              accessibilityLabel={`Export the last ${windowDays} days as a CSV file`}
+            />
+            <SecondaryButton
+              label="Export as PDF report"
+              icon="document-text-outline"
+              onPress={() => onExport('pdf')}
+              disabled={exporting}
+              accessibilityLabel={`Export the last ${windowDays} days as a PDF report to share with a coach or GP`}
+            />
+          </View>
+        ) : null}
         </>
         )}
       </ScrollView>
@@ -779,29 +751,39 @@ export default function FoodInsightsScreen({ navigation }) {
   );
 }
 
+// One titled block of the page: the shared section heading over a grey panel.
+function BlockHeading({ children }) {
+  return <SectionLabel heading variant="title" style={styles.blockTitle}>{children}</SectionLabel>;
+}
+
+function Block({ heading, children }) {
+  return (
+    <View style={styles.block}>
+      {heading}
+      <Card style={styles.card}>{children}</Card>
+    </View>
+  );
+}
+
 // C5-P21-02 (D96): below this many logged days the bar TRACK is drawn but not
 // filled. A full bar is a strong visual claim, and a single logged day drew
-// five of them at 100%. The per-day figures ("1/1", "Out of 1 day logged")
-// stay visible throughout, so nothing is hidden; only the claim the bar makes
-// waits until there is a pattern to claim. No change to adherence.js
-// tolerances or to what counts as a hit.
+// five of them at 100%. LOC-865 (F-289): below the lib's "enough to say
+// anything" line the rows themselves are not drawn at all (see the Macro
+// balance block above), so this floor now only matters between the two lines.
+// No change to adherence.js tolerances or to what counts as a hit.
 const MIN_DAYS_FOR_ADHERENCE_BAR = 3;
 
-// LOC-742 Step 7: the adherence rows on the redesigned path. The live row gives
-// its label a fixed 72 px cell and its figure a fixed 44 px cell, which cannot
-// grow with the text size ("Calories" ran 29 px past its cell at 2.0x on a 360
-// wide phone). Here each cell is as wide as its own text at the size it is
-// really drawn (barCellWidth, the same part the Calories bars use), and when
-// the label, the track and the figure cannot all fit the line the label goes
-// whole above the track instead of being cut. Same words, same spoken label.
+// LOC-742 Step 7: the adherence rows. The label gets a cell as wide as its own
+// text at the size it is really drawn (barCellWidth, the same part the Calories
+// bars use) and so does the figure; when the label, the track and the figure
+// cannot all fit the line the label goes whole above the track instead of
+// being cut. Same words, same spoken label.
 const ADHERENCE_LABELS = ['Calories', 'Protein', 'Carbs', 'Fat', 'Fibre'];
 const ADHERENCE_MIN_TRACK = 24;
 const ADHERENCE_GAP = 8;
 const ADHERENCE_CHROME = 96; // screen padding and the card's own padding, both sides
 
 function RedesignAdherenceRow({ label, hit, total, enoughDays, pct }) {
-  // Required here so the flag-off screen loads the modules it always did.
-  const { barCellWidth } = require('../components/Indicators');
   const { fontScale, width } = useWindowDimensions();
   const valueText = `${hit}/${total}`;
   const labelW = barCellWidth(ADHERENCE_LABELS, 'detail', fontScale);
@@ -838,134 +820,35 @@ function RedesignAdherenceRow({ label, hit, total, enoughDays, pct }) {
 }
 
 function AdherenceRow({ label, hit, total }) {
-  // CP-10 batch E (2026-07-10): sibling function-component scope (not
-  // prop-drilled `live`/`t` from FoodInsightsScreen, matching
-  // AddCustomFoodScreen's Field/NumField precedent from batch D), own
-  // useTheme() call and shared buildLiveStyles(t).
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const enoughDays = total >= MIN_DAYS_FOR_ADHERENCE_BAR;
   const pct = total > 0 ? Math.round((hit / total) * 100) : 0;
-  if (t.redesign) return <RedesignAdherenceRow label={label} hit={hit} total={total} enoughDays={enoughDays} pct={pct} />;
-  return (
-    <View style={styles.adherenceRow} accessible accessibilityLabel={`${label}, hit ${hit} of ${total} days`}>
-      <Text style={[styles.adherenceLabel, live.adherenceLabel]}>{label}</Text>
-      <View style={[styles.adherenceTrack, live.adherenceTrack]}>
-        {enoughDays ? (
-          <View style={[styles.adherenceFill, live.adherenceFill, { width: `${pct}%` }]} />
-        ) : null}
-      </View>
-      <Text style={[styles.adherenceValue, live.adherenceValue]}>{hit}/{total}</Text>
-    </View>
-  );
+  return <RedesignAdherenceRow label={label} hit={hit} total={total} enoughDays={enoughDays} pct={pct} />;
 }
 
 const styles = StyleSheet.create({
   redesignAdherenceRow: { flexDirection: 'row', alignItems: 'center', gap: ADHERENCE_GAP, marginBottom: spacing.sm },
   redesignAdherenceStacked: { marginBottom: spacing.sm },
   redesignAdherenceTrackRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ADHERENCE_GAP },
-  redesignAdherenceTrack: { flex: 1, minWidth: ADHERENCE_MIN_TRACK, height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: redesignTokens.color.track },
+  redesignAdherenceTrack: { flex: 1, minWidth: ADHERENCE_MIN_TRACK, height: 5, borderRadius: radius.hair, overflow: 'hidden', backgroundColor: redesignTokens.color.track },
   redesignAdherenceFill: { height: '100%', backgroundColor: redesignTokens.color.amber },
   redesignAdherenceValue: { textAlign: 'right' },
-  safe: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  safe: { flex: 1 },
+  scrollContent: { paddingTop: spacing.md, paddingBottom: spacing.xxxl },
   loadingStack: { gap: spacing.lg },
-
   windowBar: { paddingTop: spacing.md },
-
-  sectionLabelSpacing: { marginBottom: spacing.sm },
-  card: {
-    marginBottom: spacing.lg,
-  },
-  cardFootnote: { ...type.caption, color: colors.textMuted, marginTop: spacing.md },
-  // L05-cross (2026-07-09 design audit): the tappable variant of the
-  // footnote above, used only when it links through to Nutrition targets.
-  cardFootnoteLink: { color: colors.primary, textDecorationLine: 'underline' },
-  proteinHeadline: { ...type.title, color: colors.textPrimary },
-  proteinChartWrap: { marginTop: spacing.md },
-  emptyActionStack: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-  emptyText: { color: colors.textMuted, fontSize: fontSize.sm, textAlign: 'center', paddingVertical: spacing.lg },
-
-  // Weekly-average summary: headline numeral always textPrimary, delta neutral
-  // (textSecondary), never a good/bad valence colour (locked coaching voice).
-  // Campaign 17B job 7: an observation and its "so what", nothing louder.
+  block: { marginTop: spacing.lg },
+  blockTitle: { marginBottom: spacing.sm },
+  card: { gap: spacing.xs },
+  tight: { marginTop: spacing.xs },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
   insightRowSpaced: { marginTop: spacing.md },
-  insightHeadline: { ...type.body, color: colors.textPrimary, fontWeight: fontWeight.semibold },
-  insightBody: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xxs },
-
-  summaryValue: { ...type.title, color: colors.textPrimary },
-  summaryCaption: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  summaryDelta: { fontSize: fontSize.sm, color: colors.textSecondary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, marginTop: spacing.sm },
-
-  barRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  barDay: { color: colors.textSecondary, fontSize: fontSize.sm, width: 48 }, // fits weekly date labels (e.g. "30 Jun")
-  barTrack: {
-    flex: 1, height: 12, borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    overflow: 'hidden',
-    marginHorizontal: spacing.sm,
-  },
-  barFill: { height: '100%', backgroundColor: colors.primary, borderRadius: radius.sm },
-  barValue: { color: colors.textPrimary, fontSize: fontSize.sm, width: 56, textAlign: 'right' },
-  barOnTarget: { ...type.caption, color: colors.textMuted, marginLeft: spacing.xs },
-
-  adherenceRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  adherenceLabel: { color: colors.textSecondary, fontSize: fontSize.sm, width: 72 },
-  adherenceTrack: {
-    flex: 1, height: 8, borderRadius: radius.xs,
-    backgroundColor: colors.surface2,
-    overflow: 'hidden',
-    marginHorizontal: spacing.sm,
-  },
-  adherenceFill: { height: '100%', backgroundColor: colors.primary, borderRadius: radius.xs },
-  adherenceValue: { color: colors.textPrimary, fontSize: fontSize.sm, width: 44, textAlign: 'right' },
-
-  // Nutrient averages (build gap #18): a plain two-column factual row, "Protein
-  // … 146 g/day". Label textMuted, value textPrimary, deliberately NO valence
-  // colour, no bar, no target (adherence-neutral, ED-safety requirement).
+  proteinChartWrap: { marginTop: spacing.md },
+  emptyActionStack: { alignItems: 'flex-start', gap: spacing.sm },
   nutrientRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    gap: spacing.sm, minHeight: spacing.xl + spacing.sm,
   },
-  nutrientLabel: { flexShrink: 1, color: colors.textMuted, fontSize: fontSize.sm },
-  nutrientValue: { flexShrink: 1, color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-
-  exportSecondary: { marginTop: spacing.sm },
+  nutrientLabel: { flexShrink: 1 },
+  nutrientValue: { flexShrink: 1 },
+  exportStack: { marginTop: spacing.lg, gap: spacing.sm },
 });
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's two function-component scopes (FoodInsightsScreen,
-// AdherenceRow) so they can never drift out of step with each other or the
-// frozen block. Pure layout keys (flex/gap/padding/width, no token) are
-// correctly omitted -- there is nothing to unfreeze for them. Same pattern
-// as AddCustomFoodScreen.js's buildLiveStyles (batch D). colors.success on
-// the "on target" bar fill is theme-neutral factual state, not an ED-gated
-// valence mapping (that care applies to NutritionTargetsScreen), so it
-// converts mechanically like every other colour token here.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    cardFootnote: { ...t.type.caption, color: t.colors.textMuted },
-    cardFootnoteLink: { color: t.colors.primary },
-    proteinHeadline: { ...t.type.title, color: t.colors.textPrimary },
-    emptyText: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    insightHeadline: { ...t.type.body, color: t.colors.textPrimary },
-    insightBody: { ...t.type.bodySm, color: t.colors.textMuted },
-    summaryValue: { ...t.type.title, color: t.colors.textPrimary },
-    summaryCaption: { ...t.type.caption, color: t.colors.textMuted },
-    summaryDelta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    barDay: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    barTrack: { backgroundColor: t.colors.surface2 },
-    barFill: { backgroundColor: t.colors.primary },
-    barValue: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    barOnTarget: { ...t.type.caption, color: t.colors.textMuted },
-    adherenceLabel: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    adherenceTrack: { backgroundColor: t.colors.surface2 },
-    adherenceFill: { backgroundColor: t.colors.primary },
-    adherenceValue: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    nutrientLabel: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    nutrientValue: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-  };
-}

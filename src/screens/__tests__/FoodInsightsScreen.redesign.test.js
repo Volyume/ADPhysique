@@ -195,11 +195,16 @@ describe('Trends dots follow the live rule (item 59)', () => {
   });
 });
 
-describe('the legacy path is unchanged', () => {
-  test('source: the live bar rows are still the fallback branch', () => {
+describe('the old look is gone from the screen (LOC-865, piece 8)', () => {
+  // This guard used to pin the flag-off fallback (the hand-built bar rows and the 72 px adherence
+  // label). The redesign is on for 4.0.0 and the screen now draws the approved layout only, so the
+  // guard pins that the old rows are not coming back.
+  test('source: one set of bar rows (BarRows) and one adherence row, no flag-off branch', () => {
     const fs = require('fs');
     const SRC = fs.readFileSync(require('path').join(__dirname, '..', 'FoodInsightsScreen.js'), 'utf8');
-    expect(SRC).toMatch(/\) : chartBars\.map\(\(b\) => \{/);
-    expect(SRC).toMatch(/styles\.barDay, live\.barDay/);
+    expect(SRC).not.toMatch(/\) : chartBars\.map\(\(b\) => \{/);
+    expect(SRC).not.toMatch(/styles\.barDay|adherenceLabel:/);
+    expect(SRC).toMatch(/<BarRows\b/);
+    expect(SRC).not.toMatch(/buildLiveStyles/);
   });
 });

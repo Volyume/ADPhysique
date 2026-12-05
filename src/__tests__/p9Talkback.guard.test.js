@@ -78,7 +78,9 @@ describe('P9/E11: the PR celebration is announced, not just shown', () => {
 describe('P9: diary entry row is a button with a delete action', () => {
   const src = read('src/components/food/EntryRow.js');
   test('row role and custom delete action', () => {
-    expect(src).toMatch(/accessibilityRole="button"/);
+    // RE-POINTED (LOC-865 piece 8): the row is a shared `Press`, which sets accessibilityRole="button" itself
+    // (Press.js) and takes the spoken name as `label`; the delete action is unchanged.
+    expect(src).toMatch(/<Press\b/);
     expect(src).toMatch(/\{ name: 'delete', label: 'Delete entry' \}/);
     expect(src).toMatch(/onAccessibilityAction/);
   });
