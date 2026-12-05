@@ -67,6 +67,6 @@ describe('the screen applies it only in coaching mode', () => {
     expect(SRC).toMatch(/setStep\(\(s\) => Math\.max\(s, sexValid \? resumeStep : Math\.min\(resumeStep, 2\)\)\);/);
   });
   test('the step 7 chip reads "Training focus"', () => {
-    expect(SRC).toMatch(/'Injuries & limitations', 'Training focus', 'Check-in rhythm'\]/);
+    expect(SRC).toMatch(/'Injuries & limitations', 'Training focus', 'Weekly check-in'\]/);
   });
 });

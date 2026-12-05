@@ -103,8 +103,8 @@ export function buildWeeklyRecapParams(output, { suppress = false, includeProgre
   // kg, stones and lbs both as lbs to one decimal (a week's change is too
   // small to read in stones), the same reading the coach screen's chip gives.
   const weightInLbs = bodyWeightUnits !== 'kg';
-  // The unit word for a given magnitude: "1 lb", "1.5 lbs", "0.7 kg".
-  const unitWord = (n) => (weightInLbs ? (n === 1 ? 'lb' : 'lbs') : 'kg');
+  // The unit word: "1 lb", "1.5 lb", "0.7 kg" (pounds are "lb" singular and plural).
+  const unitWord = () => (weightInLbs ? 'lb' : 'kg');
   const magnitude = (kg) => (weightInLbs
     ? Math.round(Math.abs(kg) * 2.2046226218 * 10) / 10
     : Math.round(Math.abs(kg) * 10) / 10);

@@ -49,8 +49,7 @@ import {
 } from '../lib/database';
 import { getRecentIntakeSummary } from '../lib/food/db';
 import { localWeekStartMs } from '../lib/dayKey';
-import { weekRangeLabel } from '../lib/coachOutput/viewCopy';
-import { buildWeeklyStory } from '../lib/weeklyStory';
+import { buildWeeklyStory, weekRangeText } from '../lib/weeklyStory';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
@@ -90,7 +89,7 @@ export default function WeeklyStoryScreen() {
       const isCurrentWeek = coachOutput?.weekStart != null && Number(coachOutput.weekStart) === weekStart;
 
       setStory(buildWeeklyStory({
-        weekLabel: weekRangeLabel(weekStart),
+        weekLabel: weekRangeText(weekStart),
         sessionStats,
         prsThisWeek,
         intake,
@@ -105,7 +104,7 @@ export default function WeeklyStoryScreen() {
       // Fail closed on an unexpected read error: no fabricated numbers, and
       // the body chapter reads as suppressed rather than risk showing a
       // number over an undetected open ED flag.
-      setStory(buildWeeklyStory({ weekLabel: weekRangeLabel(weekStart), suppress: true }));
+      setStory(buildWeeklyStory({ weekLabel: weekRangeText(weekStart), suppress: true }));
       setLoading(false);
     }
   }, [user?.id]);
@@ -116,7 +115,7 @@ export default function WeeklyStoryScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
       <Page header={<BackHeader title="Your week" />}>
         <Type role="sub" tone="muted">
-          {story.weekLabel ? `The week of ${story.weekLabel}, in one place.` : 'This week, in one place.'}
+          {story.weekLabel ? `This week: ${story.weekLabel}` : 'This week'}
         </Type>
 
         {loading && (

@@ -236,7 +236,7 @@ describe('EL-7: ExerciseDetailScreen inline e1RM sites honour evidence classes',
   const path = require('path');
   const src = fs.readFileSync(path.resolve(__dirname, '../../screens/ExerciseDetailScreen.js'), 'utf8');
   test('imports the shared predicates', () => {
-    expect(src).toMatch(/isBallisticEvidenceRow, isTrendEligibleRow \} from '\.\.\/lib\/algorithms'/);
+    expect(src).toMatch(/isBallisticEvidenceRow, isTrendEligibleRow(?:, muscleDisplayName)? \} from '\.\.\/lib\/algorithms'/);
   });
   test('the chart series and the working-set dates use the trend predicate', () => {
     expect(src).toMatch(/if \(!isTrendEligibleRow\(s\)\) continue;/);

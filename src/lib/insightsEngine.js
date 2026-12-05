@@ -12,7 +12,10 @@
  */
 
 import {
-  calculateWeeklyVolume, calculateExcludedWeeklyVolume, VOLUME_LANDMARKS, MUSCLE_DISPLAY_NAMES,
+  calculateWeeklyVolume,
+  calculateExcludedWeeklyVolume,
+  VOLUME_LANDMARKS,
+  muscleDisplayName,
 } from './algorithms';
 import { computeRecoveryEMAs, emaWeekOverWeekPct } from './recoveryEMA';
 
@@ -110,7 +113,7 @@ export function generateInsights(rawArgs = {}) {
       if ((excluded[muscleKey]?.excludedSets ?? 0) > 0) hasExcludedWork = true;
     }
     if (trainedAtAll && allWeeksLow && !hasExcludedWork) {
-      const name = MUSCLE_DISPLAY_NAMES[muscleKey] ?? muscleKey;
+      const name = muscleDisplayName(muscleKey);
       insights.push(mkInsight(
         'under_mev_muscle', 1,
         `There has been little work for your ${name.toLowerCase()} in the last 3 weeks.`,

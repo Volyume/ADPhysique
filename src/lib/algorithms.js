@@ -10,6 +10,11 @@ import {
 // there is no cycle. Plateau time claims are made in LOCAL weeks and days,
 // never by dividing milliseconds by a week constant.
 import { localWeekStartMs } from './dayKey';
+// LOC-872 (F-165): the record labels are written by the app's one set writer
+// (a figure, a no-break space, its unit; the multiplication sign). Display
+// text only: every numeric field of a record is unchanged. `kg`/`kgByReps`
+// apply no conversion; detectPR's weights are already in the gym unit `units`.
+import { kg as formatKg, kgByReps } from './format';
 import { localDaysElapsed } from './mesocycle';
 // D219 (design 5.3, lane A5): the deload check's over pass reads the ONE band
 // function. plan/bands.js imports only plan/science.js, so there is no cycle.
@@ -90,7 +95,7 @@ export const MUSCLE_DISPLAY_NAMES = {
 // client can carry an arbitrary primary_muscle string. A missing key falls
 // back to the calm generic word, which was the most defensive of the three
 // bodies (the other two returned an empty label or threw). Note this is NOT
-// the `MUSCLE_DISPLAY_NAMES[m] || m` convention used elsewhere in this file
+// the `muscleDisplayName(m)` convention used elsewhere in this file
 // and in the insights/copy modules, which deliberately leaks the raw key.
 export function muscleDisplayName(muscleKey) {
   const key = String(muscleKey || 'muscle');
@@ -505,7 +510,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
         value: weight,
         previousValue: lowestAssistance,
         reps,
-        label: `New best: ${weight}${units} assistance × ${reps} reps`,
+        label: `New best: ${kgByReps(weight, `${reps} reps`, { units, assisted: true })}`,
       });
     }
     const maxRepsAtSame = eligible
@@ -518,7 +523,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
         value: reps,
         previousValue: maxRepsAtSame,
         reps,
-        label: `Most reps at ${weight}${units} assistance: ${reps} reps`,
+        label: `Most reps at ${formatKg(weight, { units })} assistance: ${reps} reps`,
       });
     }
     return prs;
@@ -539,7 +544,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
       previousValue: best1RM,            // for "+X% vs previous" copy
       reps,
       weight,
-      label: `New estimated max: ${new1RM.toFixed(1)}${units}`,
+      label: `New estimated max: ${formatKg(new1RM, { units, maxDp: 1 })}`,
     });
   }
 
@@ -566,7 +571,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
       value: weight,
       previousValue: heaviestEver > 0 ? heaviestEver : null,
       reps,
-      label: `New heaviest weight: ${weight}${units} × ${reps} reps`,
+      label: `New heaviest weight: ${kgByReps(weight, `${reps} reps`, { units })}`,
     });
   }
 
@@ -580,7 +585,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
       value: reps,                       // the metric here is reps, not weight
       previousValue: maxRepsAtWeight,
       reps,
-      label: `Most reps at ${weight}${units}: ${reps} reps`,
+      label: `Most reps at ${formatKg(weight, { units })}: ${reps} reps`,
     });
   }
 
@@ -1383,7 +1388,7 @@ export function computeSessionAdjustments({
     const ex = firstExerciseForMuscle.get(muscle);
     const sig = muscleSignals[muscle] ?? {};
     const plannedSets = ex.plannedSets;
-    const displayName = sig.displayName || MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+    const displayName = sig.displayName || muscleDisplayName(muscle);
     const lk = landmarks[muscle] ?? VOLUME_LANDMARKS[muscle] ?? {};
     const mev = lk.mev ?? 0;
     const mav = lk.mav ?? Infinity;
@@ -1576,7 +1581,7 @@ export function buildSessionAdjustmentInput({
       checkinSore: soreKeys.has(m),
       checkinAt,
       presessionSoreness: presessionSoreness ?? null,
-      displayName: MUSCLE_DISPLAY_NAMES[m] || m,
+      displayName: muscleDisplayName(m),
     };
   }
 
@@ -1913,7 +1918,7 @@ export function detectLaggingMuscles(weeklyVolumeHistory = [], minWeeks = 3) {
     if (weeksBelow >= minWeeks) {
       results.push({
         muscle,
-        displayName: MUSCLE_DISPLAY_NAMES[muscle] || muscle,
+        displayName: muscleDisplayName(muscle),
         avgSets: Math.round((totalSets / recentWeeks.length) * 10) / 10,
         mev,
         weeksBelow,

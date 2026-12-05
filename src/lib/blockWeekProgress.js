@@ -34,7 +34,7 @@
  * Pure, no I/O: callers (`useProgressData.js`, `HomeScreen.js`) own every DB
  * read and pass this module plain values.
  */
-import { MUSCLE_DISPLAY_NAMES } from './algorithms';
+import { muscleDisplayName } from './algorithms';
 
 /**
  * The block week's own span: local start-of-day of
@@ -87,7 +87,7 @@ export function buildBlockProgressRows(plannedRows, actualByMuscle = {}, { limit
       const muscle = p?.muscle;
       const planned = p?.planned_sets ?? p?.plannedSets ?? 0;
       const actual = Math.round(actualByMuscle?.[muscle]?.workingSets || 0);
-      return { muscle, label: MUSCLE_DISPLAY_NAMES[muscle] || muscle, planned, actual };
+      return { muscle, label: muscleDisplayName(muscle), planned, actual };
     })
     .filter((p) => p.planned > 0)
     .sort((a, b) => b.planned - a.planned || String(a.muscle).localeCompare(String(b.muscle)));

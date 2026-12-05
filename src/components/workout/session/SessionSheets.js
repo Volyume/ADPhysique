@@ -18,7 +18,7 @@ import { SWAP_SCOPE_OPTIONS, swapScopeHint, slotMuscleChange, swapMuscleNote } f
 import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
-import { MUSCLE_DISPLAY_NAMES } from '../../../lib/algorithms';
+import { muscleDisplayName } from '../../../lib/algorithms';
 import { instructionsFor } from '../../../lib/exerciseInstructions';
 import { equipmentDisplayLabel } from '../../../lib/exerciseDisplay';
 import { GLOSSARY } from '../../../lib/coachGlossary';
@@ -1039,7 +1039,7 @@ function SessionSheets({
               {exercise?.primaryMuscle ? (
                 <Text style={[styles.infoMuscle, live.infoMuscle]}>
                   {[
-                    MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')),
+                    exercise.primaryMuscle ? muscleDisplayName(exercise.primaryMuscle) : '',
                     equipmentDisplayLabel(exercise),
                   ].filter(Boolean).join(' · ')}
                 </Text>

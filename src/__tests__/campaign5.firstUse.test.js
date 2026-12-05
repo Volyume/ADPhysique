@@ -621,7 +621,8 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     // Re-pinned 2026-08-18 (founder device order): the "It is ready on
     // Today whenever you are" tail read as nonsense on device and was cut.
     // The law - the first summary names what comes next - is unchanged.
-    expect(src).toContain('Next up: {nextSessionName}.');
+    expect(src).toContain('Next up: {nextSessionName}');
+    expect(src).not.toContain('Next up: {nextSessionName}.');
     // C5-P17-03: the purpose sentence renders OUTSIDE the expander.
     const card = src.slice(src.indexOf('Workout feedback'), src.indexOf('{feedbackExpanded &&'));
     expect(card).toContain('Your answers shape how your recovery is read');
@@ -636,9 +637,9 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     expect(sheet.indexOf('GLOSSARY.mesocycle')).toBeLessThan(sheet.indexOf('seedLines.map'));
     // C5-P11-07: the countdown carries its unit noun.
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, "Week 2 of 6 ·
-    // Build · recovery week in 4 weeks", so "recovery week" is lower case mid-sentence. The pinned
+    // Build · recovery week in 4 weeks", so "Recovery week" is sentence case after the dot (LOC-872, F-223). The pinned
     // rule (the countdown carries its unit noun) is unchanged.
-    expect(read('components/BlockShapeCard.js')).toMatch(/recovery week in \$\{weeksToRecovery\} \$\{weeksToRecovery === 1 \? 'week' : 'weeks'\}/);
+    expect(read('components/BlockShapeCard.js')).toMatch(/Recovery week in \$\{weeksToRecovery\} \$\{weeksToRecovery === 1 \? 'week' : 'weeks'\}/);
   });
 
   test('nothing describes a block as an optional layer the user configures', () => {
@@ -1273,7 +1274,7 @@ describe('DENSITY: the wizard explains each step once (C5-P36-01/02/03, D96)', (
     }
     // Every header sub, and therefore every step's purpose, is still stated.
     for (const sub of [
-      'These details let the app set a safe starting baseline without guessing.',
+      'These details let Volyume set a safe starting point without guessing.',
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       // RE-ANCHORED (LOC-870, F-035): the skip instruction left the header sub; it is
       // said once, on the field hint, in words that match the Skip for now button.
@@ -2146,7 +2147,7 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
     const a = src.indexOf('>2. Train your split<');
     const b = src.indexOf('title="Start training"');
     const c = src.indexOf('>3. Hit your daily targets<');
-    const d = src.indexOf('>4. Check in once a week<');
+    const d = src.indexOf('Check in once a week`');
     expect(a).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);

@@ -623,7 +623,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
 
     expect(groupHeaders(tree)).toEqual([
       'Too few to hold size, 2 muscles', // quads and hamstrings: planned, no sets
-      'Holds size, some growth, 1 muscle',
+      'Holds your size, some growth, 1 muscle',
       'Usual range for growth, 1 muscle',
       'Above the usual range, 1 muscle',
       'Close to the upper limit, 1 muscle',
@@ -831,7 +831,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
 // RE-PINNED under D219 lane A5: "the Under group" is the Too few to hold size group of the
 // one judgement (the population rule is unchanged: the plan plus what was logged).
 describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to hold size group is the plan\'s population, and the rest with no sets is "No sets"', () => {
-  const VERDICT_WORDS = /Too few to hold size|Holds your size|Holds size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/;
+  const VERDICT_WORDS = /Too few to hold size|Holds your size|Holds your size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/;
 
   test('a plan-programmed muscle with no sets is Too few to hold size; an unprogrammed one with no sets is No sets', async () => {
     atWednesday();
@@ -1068,7 +1068,7 @@ describe('D214 (7.4 items 2 and 3, PR-14 and VH-10): a recovery week is framed, 
     expect(text).not.toMatch(/share one shade|its legend says only/);
     // A recovery week already says nothing is judged, so the unjudged line is not said twice.
     expect(text).not.toContain('Nothing is judged until a set is logged.');
-    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).not.toMatch(/Too few to hold size|Holds your size|Holds size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/);
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).not.toMatch(/Too few to hold size|Holds your size|Holds your size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/);
   });
 
   // D214 addendum 2 (lane 5 landing): the recovery week is the programme
@@ -1488,7 +1488,7 @@ describe('F6 (progress-tab audit 2026-09-24): the division legend names the week
 // unjudged list; a window that HAS sets keeps lane 5's population rule.
 // ───────────────────────────────────────────────────────────────────────────
 describe('D214 addendum 9 (census 6.4): nothing is judged until a set is logged in the window shown', () => {
-  const VERDICT = /Too few to hold size|Holds your size|Holds size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/;
+  const VERDICT = /Too few to hold size|Holds your size|Holds your size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/;
   const NOTHING_JUDGED = 'Nothing is judged until a set is logged.';
 
   test('a plan that programmes muscles and nothing logged: one flat list, no band header, no verdict, and the one line', async () => {

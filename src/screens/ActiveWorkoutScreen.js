@@ -161,7 +161,7 @@ import HintCaption from '../components/HintCaption';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kg, kgByReps } from '../lib/format';
+import { joinDot, kg, kgByReps, unitLabel } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -4513,7 +4513,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting the cluster.`);
+      appAlert('Weight needed', `Add the weight you used (in ${unitLabel(units)}) before starting the cluster.`);
       return;
     }
     setCluster({
@@ -4669,7 +4669,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting your first side.`);
+      appAlert('Weight needed', `Add the weight you used (in ${unitLabel(units)}) before starting your first side.`);
       return;
     }
     // R4 (D64): pressing "Log set" IS side one's confirmation - the user

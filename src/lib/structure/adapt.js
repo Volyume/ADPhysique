@@ -91,12 +91,14 @@ export function structureArgs(inputs) {
   };
 }
 
-// The category in words, as the sign-off page heads it.
+// The category in words, as the sign-off page heads it. The training-style names
+// are the picker's plain labels (trainingArchetypes.js, LOC-872 F-032), so a plan
+// is named the way the person chose it.
 const CATEGORY_NAMES = Object.freeze({
   general: 'General', bodybuilding: 'Bodybuilding', classic_physique: 'Classic physique', mens_physique: "Men's physique",
   bikini: 'Bikini', wellness: 'Wellness', figure: 'Figure', womens_physique: "Women's physique",
-  general_v_taper: 'V-taper', general_x_frame: 'X-frame', general_upper_density: 'Upper-body density',
-  general_powerbuilder: 'Powerbuilder', general_minimalist: 'Minimalist',
+  general_v_taper: 'Wider shoulders', general_x_frame: 'Shoulders to legs', general_upper_density: 'Upper-body density',
+  general_powerbuilder: 'Strength and size', general_minimalist: 'Minimalist',
 });
 
 /** The saved plan's name: its category and day count ("Bikini, 4 days a week"). */

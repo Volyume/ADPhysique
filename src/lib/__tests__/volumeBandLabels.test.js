@@ -35,7 +35,7 @@ describe('the eight group words and the four tone words', () => {
     expect(VOLUME_BAND_LABELS).toEqual({
       below_maintenance: 'Too few to hold size',
       maintenance: 'Holds your size',
-      between: 'Holds size, some growth',
+      between: 'Holds your size, some growth',
       normal_growth: 'Usual range for growth',
       focus_range: 'Higher range for a focus',
       above_normal: 'Above the usual range',

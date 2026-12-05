@@ -71,8 +71,8 @@ describe('the hand-off to the engine', () => {
     expect(structureArgs(inputs)).not.toHaveProperty('archetype');
   });
 
-  test('the plan is named for its style', () => {
-    expect(structurePlanName({ goal: 'general', archetype: 'v_taper', days: 4 })).toBe('V-taper, 4 days a week');
+  test('the plan is named for its style, by the picker\'s own label', () => {
+    expect(structurePlanName({ goal: 'general', archetype: 'v_taper', days: 4 })).toBe('Wider shoulders, 4 days a week');
     expect(structurePlanName({ goal: 'general', days: 4 })).toBe('General, 4 days a week');
   });
 

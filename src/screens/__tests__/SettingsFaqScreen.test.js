@@ -90,12 +90,12 @@ describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
     act(() => { tree = create(<SettingsAboutScreen navigation={navigation} />); });
 
     const labels = tree.root.findAllByType('Text').map((n) => n.children[0]);
-    const helpIndex = labels.indexOf('Help & FAQ');
+    const helpIndex = labels.indexOf('Help and FAQ');
     const feedbackIndex = labels.indexOf('Send feedback');
     expect(helpIndex).toBeGreaterThanOrEqual(0);
     expect(feedbackIndex).toBeGreaterThan(helpIndex);
 
-    const helpRow = tree.root.findAll((n) => n.props.testID === 'Help & FAQ')[0];
+    const helpRow = tree.root.findAll((n) => n.props.testID === 'Help and FAQ')[0];
     act(() => { helpRow.props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledWith('SettingsFaq');
   });

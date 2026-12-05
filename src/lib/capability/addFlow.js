@@ -64,12 +64,12 @@ export const ADD_KIND = Object.freeze({
 // The kinds offered on the WHAT step, in the order a person meets them.
 // Labels are the app's established vocabulary (pinned across the lane by
 // capabilityGuards.test.js: "A movement pattern", "A specific exercise",
-// "always fine for me"); the details say what each one means in plain words.
+// "always fine for you"); the details say what each one means in plain words.
 export const KIND_OPTIONS = Object.freeze([
-  { kind: ADD_KIND.DEMAND, icon: 'body-outline', label: 'A movement or position', detail: 'Standing work, overhead positions, gripping a bar, and so on.' },
+  { kind: ADD_KIND.DEMAND, icon: 'body-outline', label: 'A position or action', detail: 'Standing work, overhead positions, gripping a bar, and so on.' },
   { kind: ADD_KIND.FAMILY, icon: 'repeat-outline', label: 'A movement pattern', detail: 'A whole pattern, like overhead pressing or squatting.' },
   { kind: ADD_KIND.EXERCISE, icon: 'barbell-outline', label: 'A specific exercise', detail: 'Volyume builds around that one exercise.' },
-  { kind: ADD_KIND.ALLOW, icon: 'checkmark-circle-outline', label: 'An exercise that is always fine for me', detail: 'Keep it in, even where your other answers would leave it out.' },
+  { kind: ADD_KIND.ALLOW, icon: 'checkmark-circle-outline', label: 'An exercise that is always fine for you', detail: 'Keep it in, even where your other answers would leave it out.' },
 ]);
 
 export const ROLE_OPTIONS = Object.freeze([
@@ -84,7 +84,7 @@ export const START_CHOICES = Object.freeze([
 ]);
 
 export const END_CHOICES = Object.freeze([
-  { key: 'open', label: 'Until I end it', detail: 'Volyume keeps working around it until you say it has passed.', days: null },
+  { key: 'open', label: 'Until you end it', detail: 'Volyume keeps working around it until you say it has passed.', days: null },
   { key: 'week', label: 'About a week', detail: 'Volyume checks with you around then.', days: 7 },
   { key: 'fortnight', label: 'About two weeks', detail: 'Volyume checks with you around then.', days: 14 },
   { key: 'month', label: 'About a month', detail: 'Volyume checks with you around then.', days: 30 },

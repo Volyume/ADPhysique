@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup, getCurrentMesocycleWeek } from '../lib/database';
-import { calculateWeeklyVolume, shouldDeload, MUSCLE_DISPLAY_NAMES, summariseWorkoutSets, buildLast4WeekDeloadBuckets } from '../lib/algorithms';
+import { calculateWeeklyVolume, shouldDeload, summariseWorkoutSets, buildLast4WeekDeloadBuckets, muscleDisplayName } from '../lib/algorithms';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
@@ -125,7 +125,7 @@ const S = redesignTokens.space;
 
 /** One muscle's week: its name and set count, the verdict said once above a run of equal verdicts (F-136). */
 function MuscleRow({ muscle, data, verdict, first }) {
-  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const name = muscleDisplayName(muscle);
   const sets = Math.round(data.workingSets);
   const setsText = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
   return (
@@ -332,7 +332,7 @@ export default function CoachReviewScreen({ route }) {
   const totalSets = weeklySetCount;
 
   const topMuscle = trainedMuscles.length > 0
-    ? (MUSCLE_DISPLAY_NAMES[trainedMuscles[0][0]] || trainedMuscles[0][0])
+    ? muscleDisplayName(trainedMuscles[0][0])
     : null;
 
   // Wave C item 1 (lead ruling, 2026-08-17) / FB-02: identical predicate to
@@ -414,7 +414,7 @@ export default function CoachReviewScreen({ route }) {
   const wellGroups = [];
   for (const [muscle, data] of optimalMuscles) {
     const j = judgeMuscle(muscle, data);
-    const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+    const name = muscleDisplayName(muscle);
     const detail = j.reason ?? j.line;
     const group = wellGroups.find((g) => g.label === j.label && g.detail === detail);
     if (group) group.names.push(name); else wellGroups.push({ label: j.label, detail, names: [name] });
@@ -530,7 +530,7 @@ export default function CoachReviewScreen({ route }) {
                     const rows = [];
                     watchMuscles.forEach(([muscle, data]) => {
                       const j = judgeMuscle(muscle, data);
-                      rows.push({ key: muscle, text: `${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`, subtext: j.line });
+                      rows.push({ key: muscle, text: `${muscleDisplayName(muscle)}${DOT_JOIN}${j.label.toLowerCase()}`, subtext: j.line });
                     });
                     if (showDeloadSuggestion) {
                       rows.push({

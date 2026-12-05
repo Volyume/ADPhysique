@@ -429,7 +429,7 @@ describe('F-212: the volume card prints the status once and repeats no word', ()
     for (let i = 0; i < 4; i += 1) many.push(setRow(`r${i}`, 'row', 20 + i, { weight: 40 }));
     setUp({ sets: many });
     const { tree } = await renderScreen(pastParams());
-    const statusWords = lines(tree).filter((l) => /^(Holds your size|Too few to hold size|Holds size, some growth)$/.test(l.trim()));
+    const statusWords = lines(tree).filter((l) => /^(Holds your size|Too few to hold size|Holds your size, some growth)$/.test(l.trim()));
     expect(statusWords.length).toBeLessThanOrEqual(1);
   });
 });

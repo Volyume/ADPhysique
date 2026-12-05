@@ -387,7 +387,7 @@ describe('the keep window (addendum 15: "A, default 7 days but they can have an 
     expect(DEFAULT_KEEP_DAYS).toBe(7);
     expect(keepLabel(7)).toBe('7 days');
     expect(keepLabel(90)).toBe('90 days');
-    expect(keepLabel(0)).toBe('Until I delete them');
+    expect(keepLabel(0)).toBe('Until deleted');
     expect(keepLabel(12)).toBe('7 days');
   });
 
@@ -463,7 +463,7 @@ describe('the saved toast says the window (addendum 15, the founder: "display in
   });
   test('the Settings line, the removal confirm and the stop-keeping confirm', () => {
     const { settingsKeepSub, removeNowTitle, removeNowBody, stopKeepBody } = require('../rules');
-    expect(settingsKeepSub(7)).toBe("Older videos are removed from this phone. Tap Keep on a video, in Your videos under the exercise's three dots during a workout or under the workout in History, and it stays until you delete it. A video of a PR set is kept for you.");
+    expect(settingsKeepSub(7)).toBe("Older videos are removed from this phone. To keep a video, tap Keep on it. During a workout, find it in Your videos under the exercise's three dots. Afterwards, find it under the workout in History. A kept video stays until you delete it. A video of a PR set is kept for you.");
     expect(settingsKeepSub(0)).toBe('Videos stay on this phone until you delete them. A video of a PR set is kept for you.');
     expect(removeNowTitle(3)).toBe('Remove 3 videos now?');
     expect(removeNowTitle(1)).toBe('Remove 1 video now?');

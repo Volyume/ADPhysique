@@ -77,6 +77,7 @@ import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { scalePickerOptions, isNumericScale } from '../lib/checkInChipText';
+import { CALORIE_ANSWER_WORDS, CALORIE_CHIP_OPTIONS } from '../lib/coachOutput/checkinVocabulary';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -107,11 +108,10 @@ const SORENESS_OPTIONS = scalePickerOptions([
   { value: 4, label: 'High' },
   { value: 5, label: 'Very high' },
 ]);
-const EAT_OPTIONS = scalePickerOptions([
-  { value: 'yes', label: 'Yes' },
-  { value: 'no', label: 'No' },
-  { value: 'untracked', label: "Didn't track" },
-]);
+// LOC-872 (F-079): the calorie answer's words come from checkinVocabulary, the
+// one place they are written, so the check-in, the quick summary and the
+// coaching result's week rows say the same thing.
+const EAT_OPTIONS = scalePickerOptions(CALORIE_CHIP_OPTIONS);
 
 // Device-local, per person: the scan offer's "Not now" is remembered for the
 // check-in week it was said in, and the daily weight reminder ask is made once.
@@ -1434,11 +1434,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               </Card>
             ) : null}
             <Choices
-              options={[
-                { value: 'yes', label: 'Hit it' },
-                { value: 'no', label: 'Off target' },
-                { value: 'untracked', label: 'Did not track' },
-              ]}
+              options={EAT_OPTIONS}
               value={calsAdherence}
               onChange={setCalsAdherence}
               label="Calorie target: how did you get on?"
@@ -1621,7 +1617,6 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // user accepted every pre-filled value and answered only the two required
   // recovery questions.
   function renderFastCheckIn() {
-    const CALS_TEXT = { yes: 'Hit your target', no: 'Off your target', untracked: 'Did not track' };
     const meta = autoDerived.trainingMeta;
     const summaryRows = [
       {
@@ -1635,13 +1630,13 @@ export default function WeeklyCheckInScreen({ navigation }) {
       hasNutritionTarget && {
         key: 'cals',
         label: 'Nutrition',
-        // Quiet: the verdict word ("Off your target") goes and, with no value,
+        // Quiet: the verdict word (from checkinVocabulary) goes and, with no value,
         // the row is left out below. Nothing is said in its place.
         // Item 12: under five logged days the row says it cannot judge (the
         // quick path stays; the stored answer is unchanged, see D2.md Q).
         // Below MIN_INTAKE_DAYS the row is the one-tap question below, not a
         // verdict, so it is not listed here.
-        value: (calsAdherence && !quiet && !calsLowCoverage) ? CALS_TEXT[calsAdherence] : null,
+        value: (calsAdherence && !quiet && !calsLowCoverage) ? CALORIE_ANSWER_WORDS[calsAdherence] : null,
         good: !quiet && !calsLowCoverage && calsAdherence === 'yes',
       },
       {

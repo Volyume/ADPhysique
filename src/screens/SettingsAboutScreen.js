@@ -50,14 +50,14 @@ export default function SettingsAboutScreen({ navigation }) {
       <View style={[settingsStyles.section, live.section]}>
         <SettingRow
           icon="help-circle-outline"
-          label="Help & FAQ"
+          label="Help and FAQ"
           sub="Common questions, answered offline"
           onPress={() => navigation.navigate('SettingsFaq')}
         />
         <SettingRow
           icon="chatbubble-ellipses-outline"
           label="Send feedback"
-          sub="Quick sentiment + optional note"
+          sub="Tell Volyume how it is going. Adding a note is optional."
           onPress={() => feedback?.open({ trigger: 'settings' })}
         />
         <SettingRow

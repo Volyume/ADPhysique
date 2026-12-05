@@ -83,7 +83,7 @@ describe('the streamlined wizard', () => {
   });
 
   test('the marker clears only after the targets are written, and only with every required field', () => {
-    const guard = src.indexOf("'Baseline needs checking'");
+    const guard = src.indexOf("'Please check your details'");
     const targets = src.indexOf('await saveNutritionTargets(user.id, nutritionData);');
     const clear = src.indexOf('const setUp = { ...merged, coachingDeferred: false };');
     expect(guard).toBeGreaterThan(0);

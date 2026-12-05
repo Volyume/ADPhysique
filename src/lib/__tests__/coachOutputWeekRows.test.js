@@ -286,11 +286,11 @@ describe('buildWeekRows: food rows and marks under the safety verdict', () => {
 });
 
 describe('formatCoachingRateWeight: the coaching trend in the person\'s own body-weight unit (item 15)', () => {
-  test('kg users read kg a week; lb and stone users read lbs a week', () => {
+  test('kg users read kg a week; lb and stone users read lb a week', () => {
     // 0.5% of 80 kg is 0.4 kg a week.
     expect(formatCoachingRateWeight(-0.5, 80, 'kg')).toBe('-0.4 kg a week');
-    expect(formatCoachingRateWeight(-0.5, 80, 'lbs')).toBe('-0.88 lbs a week');
-    expect(formatCoachingRateWeight(-0.5, 80, 'st')).toBe('-0.88 lbs a week');
+    expect(formatCoachingRateWeight(-0.5, 80, 'lbs')).toBe('-0.88 lb a week');
+    expect(formatCoachingRateWeight(-0.5, 80, 'st')).toBe('-0.88 lb a week');
     expect(formatCoachingRateWeight(0.25, 80, 'kg')).toBe('+0.2 kg a week');
   });
   test('the engine\'s steady band, and a rate that rounds to nothing, read Steady', () => {

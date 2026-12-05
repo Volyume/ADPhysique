@@ -81,7 +81,7 @@ describe('the search field on the Settings home', () => {
   test('an empty field leaves the six sections and their rows exactly as they were', () => {
     const { tree } = mount();
     expect(headings(tree)).toEqual([
-      'Training', 'Nutrition', 'Reminders', 'Display & accessibility', 'Privacy & data', 'Account & help',
+      'Training', 'Nutrition', 'Reminders', 'Display and accessibility', 'Privacy and data', 'Account and help',
     ]);
     expect(rowLabels(tree)).toHaveLength(ROWS);
     // Blank space is not a query either.

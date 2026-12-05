@@ -40,6 +40,7 @@ import { formatSeconds } from '../../../lib/workoutHelpers';
 import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 import { kg, kgByReps } from '../../../lib/format';
+import { plural } from '../../../lib/displayFormat';
 import SetLockup from '../../SetLockup';
 
 const MIDDLE_DOT = '\u00B7';
@@ -64,7 +65,7 @@ function unitWord(units) {
 }
 
 function pressLabel(weight, reps, units) {
-  return `Use ${weight} ${unitWord(units)} for ${reps} ${Number(reps) === 1 ? 'rep' : 'reps'}`;
+  return `Use ${weight} ${unitWord(units)} for ${reps} ${plural(reps, 'rep')}`;
 }
 
 function figure(value) {
@@ -76,7 +77,7 @@ function figure(value) {
 // The set, by exercise kind (D220 addendum 34): reps alone, a time, a
 // distance with its time, or the weight and reps.
 function setText(set, units, kind = 'weight_reps') {
-  if (kind === 'reps_only') return `${set.reps} ${Number(set.reps) === 1 ? 'rep' : 'reps'}`;
+  if (kind === 'reps_only') return `${set.reps} ${plural(set.reps, 'rep')}`;
   if (kind === 'duration') return formatSeconds(set.reps);
   if (kind === 'distance') return `${figure(set.weight)} ${distanceWord(units)} ${MIDDLE_DOT} ${formatSeconds(set.reps)}`;
   return kgByReps(set.weight, set.reps, { units });
@@ -94,7 +95,7 @@ function chipLabel(set, units, kind) {
 }
 
 function chipSpoken(set, units, kind) {
-  if (kind === 'reps_only') return `Use ${set.reps} ${Number(set.reps) === 1 ? 'rep' : 'reps'}`;
+  if (kind === 'reps_only') return `Use ${set.reps} ${plural(set.reps, 'rep')}`;
   if (kind === 'duration') return `Use ${formatSeconds(set.reps)}`;
   if (kind === 'distance') return `Use ${figure(set.weight)} ${units === 'kg' ? 'metres' : 'yards'} in ${formatSeconds(set.reps)}`;
   return pressLabel(figure(set.weight), set.reps, units);

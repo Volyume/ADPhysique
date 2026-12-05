@@ -44,7 +44,7 @@ import {
   computeDivisionCoverage, divisionCoverageLine,
 } from '../lib/divisionDiff';
 import { buildPlanInputs } from '../lib/planAutoGen';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { getExerciseWhyThis, getSplitRationale } from '../lib/whyThisTemplates';
 import { explainSelection } from '../lib/planRationale';
 import { rankSwaps } from '../lib/swapEngine';
@@ -70,7 +70,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { kg } from '../lib/format';
+import { kg, unitLabel } from '../lib/format';
 
 /**
  * T2-32 (D112 R5, closes audit T2-32): the plan-view marker for one routine
@@ -167,9 +167,7 @@ function MuscleTagRow({ exercises }) {
       {/* F-418: the chips wrap onto the next line instead of running off the card's edge. */}
       <View style={tagStyles.chipRow}>
         {coverage.map(({ muscle, count }) => {
-          const displayName =
-            MUSCLE_DISPLAY_NAMES[muscle] ||
-            muscle.charAt(0).toUpperCase() + muscle.slice(1).replace(/_/g, ' ');
+          const displayName = muscleDisplayName(muscle);
           const chipStyle = count >= 3
             ? [tagStyles.chipHigh, tagLive.chipHigh]
             : count === 2
@@ -1453,9 +1451,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 </Text>
               ) : null}
               <Type role="detail" tone="muted">
-                {MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ||
-                  (exercise.primaryMuscle || '').charAt(0).toUpperCase() +
-                  (exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
+                {exercise.primaryMuscle ? muscleDisplayName(exercise.primaryMuscle) : ''}
               </Type>
               <View style={styles.exerciseNotes}>
                 {(() => {
@@ -1738,7 +1734,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 value={editStartWeight}
                 onChangeText={setEditStartWeight}
                 keyboardType="decimal-pad"
-                placeholder={units === 'lbs' ? 'lbs' : 'kg'}
+                placeholder={unitLabel(units)}
                 maxLength={6}
                 placeholderTextColor={t.colors.textMuted}
               />

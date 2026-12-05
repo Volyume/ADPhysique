@@ -152,7 +152,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
   ) : error ? (
     <EmptyState
       icon="cloud-offline-outline"
-      title={error === 'offline' ? 'You are offline' : 'Could not search just now'}
+      title={error === 'offline' ? 'You are offline' : 'Could not search'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
         : 'Try that again in a moment.'}

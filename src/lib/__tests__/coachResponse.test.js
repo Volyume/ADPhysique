@@ -228,9 +228,9 @@ describe('part 2: plain-language trend interpretation', () => {
     expect(r.interpretation).toContain('level with last week');
   });
 
-  test('lbs labelling follows the units flag', () => {
+  test('pounds labelling follows the units flag, written "lb"', () => {
     const r = build({ units: 'lbs' });
-    expect(r.interpretation).toContain('0.4 lbs');
+    expect(r.interpretation).toContain('0.4 lb');
   });
 
   test('no trend data: honest fallback, nothing fabricated', () => {
@@ -557,7 +557,7 @@ describe('buildFreeCoachLine', () => {
   test('weight direction plus sessions, no rate, no figure, no unit', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 3, morningWeights: weights(-0.5) });
     expect(line).toBe('Weight trend is down this week. 3 sessions trained.');
-    expect(line).not.toMatch(/\d+(\.\d+)?\s?(kg|lbs|st)/i);
+    expect(line).not.toMatch(/\d+(\.\d+)?\s?(kg|lbs?|st)/i);
   });
 
   test('rising trend reads up', () => {

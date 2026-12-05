@@ -9,7 +9,7 @@
  * derivation makes that defect class unrepresentable.
  */
 
-import { kgByReps } from './format';
+import { kgByReps, unitLabel } from './format';
 
 // Drop sets count for weekly volume but NOT towards the set-target progress.
 // Only straight, amrap, myo-reps, rest-pause and superset sets tick the
@@ -300,7 +300,7 @@ export function validateSetEntryValue({
     return {
       ok: false,
       title: 'Weight needed',
-      message: `Add the weight you used (in ${units}) before ${weightAction}.`,
+      message: `Add the weight you used (in ${unitLabel(units)}) before ${weightAction}.`,
     };
   }
 

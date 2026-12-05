@@ -198,7 +198,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
   test('not calm and not flagged: Nutrition verdict and the trend weight print, as before', async () => {
     const text = flattenText((await fastCheckIn()).toJSON());
     expect(text).toContain('Nutrition');
-    expect(text).toMatch(/(Hit your target|Off your target)/);
+    expect(text).toMatch(/(Hit your target|Off target)/);
     expect(text).toMatch(/\d+ days? logged · trend 80/);
     expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');
   });
@@ -206,7 +206,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
   test('calm alone: the verdict word goes, the trend weight and the diary count stay', async () => {
     mockSafety.current = STATES.calm;
     const text = flattenText((await fastCheckIn()).toJSON());
-    expect(text).not.toMatch(/Hit your target|Off your target/);
+    expect(text).not.toMatch(/Hit your target|Off target/);
     expect(text).toMatch(/\d+ days? logged · trend 80/);
     expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');
   });
@@ -219,7 +219,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
   ])('%s: no verdict word and no trend weight; the count and the diary line stay', async (_l, key) => {
     mockSafety.current = STATES[key];
     const text = flattenText((await fastCheckIn()).toJSON());
-    expect(text).not.toMatch(/Hit your target|Off your target/);
+    expect(text).not.toMatch(/Hit your target|Off target/);
     expect(text).not.toContain('trend 80');
     expect(text).toMatch(/\d+ days? logged/);
     expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');

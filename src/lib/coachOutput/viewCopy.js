@@ -4,6 +4,7 @@ import { BODY_METRICS_FLAG_LINE } from '../bodyMetricsPolicy';
 import { formatBodyWeightRate } from '../units';
 // LOC-866 (F-135): the decision writes its week the way the weekly check-in does.
 import { formatWeekRange } from '../checkinDerive';
+import { calorieAnswerWord } from './checkinVocabulary';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -204,15 +205,6 @@ export function buildTimingLine({ checkinDayName = null, pending = false } = {})
 export const ENERGY_LABELS = Object.freeze({ 1: 'Low', 2: 'Below normal', 3: 'Normal', 4: 'Good', 5: 'High' });
 export const SORENESS_LABELS = Object.freeze({ 1: 'None', 2: 'Mild', 3: 'Moderate', 4: 'High', 5: 'Very high' });
 
-/** The check-in's calorie answer, as a value (never a mark). */
-const CALORIE_VALUES = Object.freeze({
-  yes: 'Hit your target',
-  no: 'Off target',
-  under: 'Under target',
-  over: 'Over target',
-  untracked: 'Not tracked',
-});
-
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const capitalise = (s) => (typeof s === 'string' && s.length ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -289,7 +281,7 @@ export function buildWeekRows({
     const days = finite(coverage?.value);
     if (days != null) push('food', 'restaurant-outline', 'Food logged', `${days} of 7 days`);
     const cals = checkin?.calsAdherence ?? null;
-    if (cals && CALORIE_VALUES[cals]) push('calories', 'flame-outline', 'Calories', CALORIE_VALUES[cals]);
+    if (cals && calorieAnswerWord(cals)) push('calories', 'flame-outline', 'Calories', calorieAnswerWord(cals));
   }
 
   // Recovery: an answer worth a look is marked; a fine one is simply stated.

@@ -120,15 +120,29 @@ export function formatEnergy(kcal, unit = 'kcal', opts = {}) {
 export const NBSP = ' ';
 
 /**
+ * The word a person reads for a stored unit. The stored gym and body-weight
+ * unit is 'kg' or 'lbs' (database, store, sync, props and comparisons keep it);
+ * the one display word for pounds is "lb", singular and plural ("1 lb",
+ * "70 lb"), the same as the Settings Units labels and `formatLoad`. Anything
+ * else passes through; a missing value reads "kg".
+ * @param {string} [units]
+ * @returns {string}
+ */
+export function unitLabel(units) {
+  if (units === 'lbs') return 'lb';
+  return units || 'kg';
+}
+
+/**
  * Joins an already-formatted number (e.g. from formatNumber/formatDecimal)
  * with a short unit label using a non-breaking space, so the pair never
- * wraps mid-token.
+ * wraps mid-token. A stored 'lbs' is written "lb" (see unitLabel).
  * @param {string|number} formattedValue
  * @param {string} unit - e.g. 'kg', 'lb', 'kcal', 'cm'
  * @returns {string}
  */
 export function formatWithUnit(formattedValue, unit) {
-  return `${formattedValue}${NBSP}${unit}`;
+  return `${formattedValue}${NBSP}${unitLabel(unit)}`;
 }
 
 // ─── The one grammar for a figure, a set and a list of facts (P1-07) ───────
@@ -222,7 +236,7 @@ export function weightFigure(n, maxDp = 2) {
 
 /**
  * A weight with its unit ("72.5 kg"). `units` is whatever label the caller
- * already shows ('kg', 'lbs'); no conversion happens here. Non-finite input
+ * already shows ('kg', 'lbs', written "lb"); no conversion happens here. Non-finite input
  * returns the fallback (default '').
  * `maxDp` caps the decimals (default 2, so a 1.25 kg plate keeps its second
  * decimal; an estimated max passes 1).
@@ -257,14 +271,14 @@ export function signedKg(delta, opts = {}) {
  * so they cannot disagree.
  *
  *   kgByReps(72.5, 8)                        -> "72.5 kg × 8"
- *   kgByReps(70, 8, { units: 'lbs' })        -> "70 lbs × 8"
+ *   kgByReps(70, 8, { units: 'lbs' })        -> "70 lb × 8"
  *   kgByReps(0, 12)                          -> "BW × 12"   (no load: "BW")
  *   kgByReps(40, 8, { assisted: true })      -> "40 kg assistance × 8"
  *   kgByReps(72.5, null)                     -> "72.5 kg"   (no reps logged)
  *   kgByReps(null, null)                     -> ""
  *
  * Options:
- *   units      the unit label to show ('kg' default, 'lbs').
+ *   units      the unit to show ('kg' default, 'lbs'; a stored 'lbs' is written "lb").
  *   showUnit   false drops the unit: a column whose heading already says KG
  *              ("137.5 × 15"). The set is otherwise written the same.
  *   compact    true drops the thin spaces around the ×: the one fixed-width
@@ -295,7 +309,7 @@ export function kgByReps(weight, reps, opts = {}) {
  * @returns {{ figure: string, unit: string, times: string, reps: string, text: string }}
  */
 export function setParts(weight, reps, opts = {}) {
-  const units = opts.units || 'kg';
+  const units = unitLabel(opts.units);
   const w = Number(weight);
   const hasWeight = weight != null && weight !== '' && Number.isFinite(w) && w > 0;
   // A count of zero (or less) is "no reps logged", the same as a missing one,
@@ -307,8 +321,8 @@ export function setParts(weight, reps, opts = {}) {
   let unit = '';
   if (hasWeight) {
     figure = weightFigure(w);
-    const unitLabel = opts.showUnit === false ? '' : units;
-    unit = opts.assisted ? `${unitLabel} assistance`.trim() : unitLabel;
+    const shownUnit = opts.showUnit === false ? '' : units;
+    unit = opts.assisted ? `${shownUnit} assistance`.trim() : shownUnit;
   } else if (r && opts.noLoad !== null) {
     figure = opts.noLoad ?? 'BW';
   }

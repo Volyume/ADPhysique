@@ -69,7 +69,7 @@ export function groupChatErrorLine(code) {
   if (restrictionLine(code)) return restrictionLine(code);
   if (code === 'offline') return GROUP_CHAT_OFFLINE_LINE;
   if (code === 'not_allowed' || code === 'not_found') return 'This chat is only for members of the group.';
-  return 'Volyume could not open this chat just now. Try again in a moment.';
+  return 'Volyume could not open this chat. Try again.';
 }
 
 function dayKeyOf(value) {
@@ -276,7 +276,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
           <View style={[styles.centre, { paddingHorizontal: t.screenPadding }]}>
             <EmptyState
               icon="cloud-offline-outline"
-              title="This is not available right now"
+              title={errorCode === 'offline' ? 'You are offline' : 'This chat is not available'}
               text={groupChatErrorLine(errorCode)}
               actionLabel="Try again"
               onAction={load}

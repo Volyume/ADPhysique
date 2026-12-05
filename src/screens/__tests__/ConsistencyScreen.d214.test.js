@@ -325,7 +325,8 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     const all = texts(render());
     expect(all.filter((t) => /Week 2 of 6/.test(t))).toHaveLength(1);
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, one line, no full stops.
-    expect(all).toContain('Week 2 of 6 · Build · recovery week in 4 weeks');
+    expect(all).toContain('Week 2 of 6 · Build · Recovery week in 4 weeks');
+    expect(all).toContain('Week 2 of 6');
     expect(all).toContain('Upper Lower 4-Day');
     // The block section only (the load card's (i) names its own 20% and 30%).
     const block = all.slice(all.indexOf('Your block'), all.indexOf('Weight lifted')).join(' | ');
@@ -381,7 +382,7 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     expect(all).not.toContain('Week 5 of 6'); // LOC-867 (F-408): the bar that repeated it is gone
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K4): "Your hardest week of the block" goes (the phase
     // word is structural, never read from the plan's volumes), and the line takes the plan's form.
-    expect(all).toContain('Week 5 of 6 · Push · recovery week next');
+    expect(all).toContain('Week 5 of 6 · Push · Recovery week next');
     expect(all.join(' | ')).not.toMatch(/hardest/);
   });
 
@@ -395,7 +396,7 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
     const joined = all.join(' | ');
     expect(joined).not.toContain('Lighter on purpose');
     expect(joined).not.toContain('a recovery week');
-    expect(all).toContain('Week 3 of 6 · Build · recovery week in 3 weeks');
+    expect(all).toContain('Week 3 of 6 · Build · Recovery week in 3 weeks');
   });
 
   test('the calendar flag is read only as the fallback when the position cannot be', () => {
@@ -466,9 +467,9 @@ describe('Load: one card, the person\'s units, like for like (item 6, CS-1, CS-6
 
   test('a pounds user never reads "kg" in the load card', () => {
     const all = texts(render({}, { units: 'lbs' }));
-    expect(all).toContain('9,598 lbs so far this week');
-    expect(all).toContain('4-week average: 16,406 lbs a week');
-    expect(all).toContain('Each bar is one week, in lbs');
+    expect(all).toContain('9,598 lb so far this week');
+    expect(all).toContain('4-week average: 16,406 lb a week');
+    expect(all).toContain('Each bar is one week, in lb');
     expect(all.join(' | ')).not.toMatch(/\bkg\b/);
   });
 

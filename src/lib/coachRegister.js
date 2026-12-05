@@ -38,6 +38,7 @@
  */
 
 import { trendInBand } from './trendInBand';
+import { unitLabel } from './format';
 import { checkJargon } from './whyThisTemplates';
 import { buildCoachResponse, preCommitmentFacts, commitmentOutcomeFacts, withScience } from './coachResponse';
 
@@ -160,7 +161,7 @@ function preciseInterpretation({ output, history, units, showScience = false }) 
     return clean('Weigh-ins: too few to see a clear trend in your weight. Daily weigh-ins make the trend clearer.');
   }
 
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   const abs = Math.abs(delta);
   // T15: same science opt-in as the supportive register's interpretation.
   const avgTerm = withScience('7-day average', 'EWMA', showScience);

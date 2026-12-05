@@ -103,7 +103,7 @@ import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { deviceLocale, defaultBodyWeightUnit, defaultHeightUnit } from '../lib/onboarding/regionUnits';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { DOT_JOIN } from '../lib/format';
+import { DOT_JOIN, unitLabel } from '../lib/format';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
@@ -139,19 +139,19 @@ const TOTAL_STEPS = 8;
 // funnel reader never compares a step 6 of one wizard with a step 6 of the
 // other (D160; integer-only payload, the Campaign 1 privacy law).
 const ONBOARDING_WIZARD_VERSION = 2;
-const STEP_LABELS = ['Account', 'Baseline', 'Body composition', 'Training week', 'Your gym', 'Injuries & limitations', 'Training focus', 'Check-in rhythm'];
+const STEP_LABELS = ['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries & limitations', 'Training focus', 'Weekly check-in'];
 // What each step sets, said once under the title as one plain muted line
 // ("Sets: Calorie baseline, Weight trend"). It used to be a block of chips with
 // glyphs, which looked tappable and was not (LOC-870, F-034).
 const STEP_OUTCOMES = {
   1: [{ label: 'Secure sign-in' }, { label: 'Account recovery' }],
-  2: [{ label: 'Calorie baseline' }, { label: 'Weight trend' }],
-  3: [{ label: 'Body composition' }, { label: 'Body-fat baseline' }],
+  2: [{ label: 'Starting calories' }, { label: 'Weight trend' }],
+  3: [{ label: 'Body fat estimate' }, { label: 'Starting point' }],
   4: [{ label: 'Training split' }, { label: 'Session length' }, { label: 'Exercise pool' }],
   5: [{ label: 'Your gym' }, { label: 'People who train there' }],
   6: [{ label: 'Built around you' }, { label: 'Optional, skip freely' }],
-  7: [{ label: 'Goal phase' }, { label: 'Muscle priorities' }, { label: 'Nutrition target' }],
-  8: [{ label: 'Check-in rhythm' }],
+  7: [{ label: 'Your focus' }, { label: 'Muscles to bring up' }, { label: 'Nutrition target' }],
+  8: [{ label: 'Check-in day' }],
 };
 
 // COMP-013 plan setup sequence. Four honest stage lines, each mapped
@@ -2128,7 +2128,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         setAttempted2(true);
         setStep(2);
         appAlert(
-          'Baseline needs checking',
+          'Please check your details',
           'Please confirm your sex, body weight, height and age again. Volyume will not build targets from fallback body data.',
         );
         return;
@@ -2738,8 +2738,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
               // F-030: coaching mode is a pushed screen and goes back to where it
               // came from; a full run goes back to the start choice (the draft kept).
               onBack={coachingMode ? () => navigation.goBack() : backToStartChoice}
-              title="Set your starting baseline"
-              sub="These details let the app set a safe starting baseline without guessing."
+              title="Your starting details"
+              sub="These details let Volyume set a safe starting point without guessing."
             />
             {/* F-452: "Start with a plan" opened this setup because no training
                 goal is saved; one calm line says why. */}
@@ -2886,9 +2886,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 <Text style={[styles.fieldHint, live.fieldHint]}>Sets your starting trend and first calorie target.</Text>
                 <SegmentedControl
                   options={[
-                    { label: 'Stone+lbs', value: 'st' },
+                    { label: 'Stone and lb', value: 'st' },
                     { label: 'kg', value: 'kg' },
-                    { label: 'lbs', value: 'lbs' },
+                    { label: 'lb', value: 'lbs' },
                   ]}
                   value={localBWUnits}
                   onChange={(v) => { Keyboard.dismiss(); setLocalBWUnits(v); }}
@@ -2915,7 +2915,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                         ref={bodyWeightLbsRef}
                         value={bodyWeightStLbs}
                         onChangeText={setBodyWeightStLbs}
-                        placeholder="e.g. 0 lbs"
+                        placeholder="e.g. 0 lb"
                         keyboardType="decimal-pad"
                         maxLength={4}
                         autoComplete="off"
@@ -2926,12 +2926,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   </View>
                 ) : (
                   <View style={styles.pairRow}>
-                    <TextField accessibilityLabel={`Current body weight in ${localBWUnits}`}
+                    <TextField accessibilityLabel={`Current body weight in ${unitLabel(localBWUnits)}`}
                       ref={bodyWeightRef}
                       containerStyle={styles.pairFull}
                       value={bodyWeight}
                       onChangeText={setBodyWeight}
-                      placeholder={localBWUnits === 'kg' ? 'e.g. 80 kg' : 'e.g. 176 lbs'}
+                      placeholder={localBWUnits === 'kg' ? 'e.g. 80 kg' : 'e.g. 176 lb'}
                       keyboardType="decimal-pad"
                       autoComplete="off"
                       textContentType="none"
@@ -2968,7 +2968,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
-              title="Add your starting body composition"
+              title="Add your body fat estimate"
               sub="An honest estimate makes your first plan more accurate."
               onBack={goBack}
             />
@@ -3069,7 +3069,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               <View style={styles.section} onLayout={markY('experience')}>
                 <Dropdown
                   label="Training experience"
-                  hint="This sets your starting volume and how complex the exercises are."
+                  hint="This sets how much training you start with and how complex the exercises are."
                   tip={GLOSSARY.volume}
                   value={experience}
                   options={EXPERIENCE_OPTIONS}
@@ -3346,7 +3346,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
             step={step} skipGym={skipGymStep} coaching={coachingMode}
-            title="Anything Volyume should build around?"
+            title="Anything Volyume should build your training around?"
             sub="If you have an injury, pain, a long-term health condition or a disability, set it up now and every plan starts compatible. Plenty of people train seated, one-sided or without overhead work. If not, skip straight past."
             onBack={goBack}
           />
@@ -3729,7 +3729,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const stateFor = (i) => (i < sequenceStage - 1 ? 'done' : i === sequenceStage - 1 ? 'current' : 'upcoming');
       const planLine1 = [payoff?.goalLabel, payoff?.phaseLabel].filter(Boolean).join(' · ');
       const planLine2 = [payoff?.splitName, payoff?.days ? `${payoff.days} days` : null].filter(Boolean).join(' · ');
-      const planLine3 = payoff ? `${payoff.buildWeeks} build weeks + 1 recovery week` : '';
+      const planLine3 = payoff ? `${payoff.buildWeeks} weeks of building, then 1 lighter week` : '';
       return (
         <SafeAreaView key="step-8-building" style={[styles.safe, live.safe]}>
           <View style={styles.seqScroll}>

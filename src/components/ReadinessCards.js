@@ -62,7 +62,7 @@ import RecoveryLearningCard from './RecoveryLearningCard';
 import FatigueTrendCard from './FatigueTrendCard';
 import { SkeletonCard } from './Skeleton';
 import { computeRecoveryEMAs } from '../lib/recoveryEMA';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
 import { sessionSummaryParams } from '../lib/sessionReport';
 import {
@@ -297,8 +297,8 @@ const RECOVERY_ROW_STATUS_RANK = Object.freeze({ recovering: 0, nearly: 1, recov
 // this app does not link -- a plain compare is exact for this alphabet and
 // carries no ICU risk on-device.
 function compareMuscleNames(a, b) {
-  const nameA = MUSCLE_DISPLAY_NAMES[a] || a;
-  const nameB = MUSCLE_DISPLAY_NAMES[b] || b;
+  const nameA = muscleDisplayName(a);
+  const nameB = muscleDisplayName(b);
   if (nameA === nameB) return 0;
   return nameA < nameB ? -1 : 1;
 }

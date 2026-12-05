@@ -64,7 +64,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     const kg = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
     expect(kg).toContain('9,598 kg so far this week');
     const lbs = texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />));
-    expect(lbs).toContain('9,598 lbs so far this week');
+    expect(lbs).toContain('9,598 lb so far this week');
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
   });
 
@@ -72,7 +72,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     const tree = create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />);
     expect(texts(tree).join(' | ')).not.toMatch(/\bkg\b/i);
     const spoken = tree.root.findAll((n) => n.props.accessibilityRole === 'image')[0].props.accessibilityLabel;
-    expect(plain(spoken)).toContain('this week so far 9,598 lbs');
+    expect(plain(spoken)).toContain('this week so far 9,598 lb');
     expect(plain(spoken)).not.toMatch(/\bkg\b/i);
   });
 
@@ -106,7 +106,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     expect(texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />)))
       .toContain('4-week average: 16,406 kg a week');
     expect(texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={{ ...average, weeksOfData: 2 }} />)))
-      .toContain('2-week average: 16,406 lbs a week');
+      .toContain('2-week average: 16,406 lb a week');
   });
 
   // D214 addendum 9 (census K5): the four bars print bare figures ("12,430"), so ONE line under
@@ -115,7 +115,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     const kg = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
     expect(kg.filter((t) => t === 'Each bar is one week, in kg')).toHaveLength(1);
     const lbs = texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />));
-    expect(lbs.filter((t) => t === 'Each bar is one week, in lbs')).toHaveLength(1);
+    expect(lbs.filter((t) => t === 'Each bar is one week, in lb')).toHaveLength(1);
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
     // After the last bar's caption and before the comparison sentence and the average.
     const at = (needle) => kg.findIndex((t) => t === needle);

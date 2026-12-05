@@ -33,7 +33,7 @@ import {
   BAND, ROLE, volumeBand, formatSets, normaliseRole,
 } from './plan/bands';
 import { WEEKLY_BANDS } from './plan/science';
-import { MUSCLE_DISPLAY_NAMES } from './algorithms';
+import { muscleDisplayName } from './algorithms';
 import { muscleVerb } from './recovery/nextWorkoutRecommendation';
 import { VOLUME_BAND_LABELS, VOLUME_TONE_LABELS } from './volumeBandLabels';
 
@@ -140,7 +140,7 @@ function bandTail(band) {
  */
 function reasonFor({ muscle, role, band, sets }) {
   if (!FOCUS_LIKE.has(role)) return null;
-  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const name = muscleDisplayName(muscle);
   const n = formatSets(sets);
   const tail = `${n} ${setsWord(sets)} a week is ${bandTail(band)}`;
   if (role === ROLE.RAISED) return `Your check-ins raised the sets for ${name.toLowerCase()}. ${tail}.`;
@@ -165,7 +165,7 @@ function reasonFor({ muscle, role, band, sets }) {
 export function judgeWeek({ muscle, sets, role, target = null }) {
   const r = normaliseRole(role);
   const total = Number.isFinite(sets) && sets > 0 ? sets : 0;
-  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const name = muscleDisplayName(muscle);
   const v = volumeBand(total, r, { muscleLabel: String(name).toLowerCase(), target });
   const group = groupFor(v.band, r);
   const tone = toneFor(v.band);

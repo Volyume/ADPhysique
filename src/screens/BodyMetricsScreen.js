@@ -108,6 +108,7 @@ import {
   noonOfDay, HISTORY_PAGE_WEEKS, CHART_RANGE_DAYS, READING_FIELDS, ENROLMENT_NOTE,
 } from '../lib/bodyMetricsHistoryMerge';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { unitLabel } from '../lib/format';
 
 const pv = redesignTokens;
 
@@ -1143,7 +1144,7 @@ export default function BodyMetricsScreen() {
                 value: form.body_weight_st_lbs,
                 onChangeText: (v) => setForm((f) => ({ ...f, body_weight_st_lbs: v })),
                 label: 'Weight, pounds',
-                unit: 'lbs',
+                unit: 'lb',
                 keyboardType: 'decimal-pad',
                 maxLength: 4,
               })}
@@ -1153,7 +1154,7 @@ export default function BodyMetricsScreen() {
               value: form.body_weight,
               onChangeText: (v) => setForm((f) => ({ ...f, body_weight: v })),
               label: `Weight in ${bwu === 'kg' ? 'kilograms' : 'pounds'}`,
-              unit: bwu,
+              unit: unitLabel(bwu),
               keyboardType: 'decimal-pad',
             })
           )}

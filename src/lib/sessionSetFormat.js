@@ -19,6 +19,7 @@
  * Pure: no I/O, no store. Display only; stored sets are never changed.
  */
 import { formatLoggedSet } from './workoutHelpers';
+import { plural, SEP } from './displayFormat';
 
 const SET_TYPE_WORDS = Object.freeze({
   warmup: 'Warm-up',
@@ -87,14 +88,42 @@ export function describeExerciseSets(sets, opts = {}) {
     if (typeOf(s) === 'warmup') { warmupCount += 1; return; }
     lines.push({ key: s.id != null ? String(s.id) : `set-${i}`, ...describeSet(s, opts.units, opts.exerciseType) });
   });
-  const warmupLine = warmupCount > 0 ? `${warmupCount} warm-up ${warmupCount === 1 ? 'set' : 'sets'}` : null;
+  const warmupLine = warmupCount > 0 ? `${warmupCount} warm-up ${plural(warmupCount, 'set')}` : null;
   return { lines, warmupLine, warmupCount, workingCount: lines.length, isEmpty: list.length === 0 };
 }
 
-/** One text line for a whole exercise: "3 × 8 at 60 kg" style is not used; sets are joined with the one separator. */
+/**
+ * The working lines folded into one chip per run of equal weight (F-229). A top
+ * set then two back-offs, 100 kg × 5, 80 kg × 8, 80 kg × 8, is two chips:
+ * "100 kg × 5" and "80 kg × 8, 8". Weight and reps stay paired, every set stays
+ * visible and in the order it was logged; only neighbours merge, so a weight
+ * that comes back later is its own chip, and so is the same weight under another
+ * set type. A set with no load (a time, a distance, reps only) is never merged.
+ * @param {Array<{ key: string, text: string, typeWord: string, load: { weight: number, reps: number }|null }>} lines
+ * @returns {Array<{ key: string, text: string, typeWord: string, load: { weight: number, reps: number }|null, reps: number[] }>}
+ */
+export function groupSetRuns(lines) {
+  const out = [];
+  for (const line of Array.isArray(lines) ? lines : []) {
+    const prev = out[out.length - 1];
+    if (prev && line.load && prev.load && prev.load.weight === line.load.weight && prev.typeWord === line.typeWord) {
+      prev.reps.push(line.load.reps);
+      prev.text = `${prev.text}, ${line.load.reps}`;
+    } else {
+      out.push({ ...line, reps: line.load ? [line.load.reps] : [] });
+    }
+  }
+  return out;
+}
+
+/**
+ * One text line for a whole exercise: a chip per run of equal weight, the
+ * warm-up fold last, parts joined with the one separator (a chip may carry
+ * several reps, so a comma between chips would read as one more rep).
+ */
 export function summariseExerciseSets(sets, opts = {}) {
   const { lines, warmupLine } = describeExerciseSets(sets, opts);
-  const parts = lines.map((l) => (l.typeWord ? `${l.text} (${l.typeWord.toLowerCase()})` : l.text));
+  const parts = groupSetRuns(lines).map((l) => (l.typeWord ? `${l.text} (${l.typeWord.toLowerCase()})` : l.text));
   if (warmupLine) parts.push(warmupLine);
-  return parts.join(', ');
+  return parts.join(SEP);
 }

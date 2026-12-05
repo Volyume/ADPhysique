@@ -1068,11 +1068,11 @@ describe('State matrix — O: lb-unit user, unit strings correct throughout', ()
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
-    expect(training[0].props.accessibilityLabel).toMatch(/85 lbs for 5 reps/);
+    expect(training[0].props.accessibilityLabel).toMatch(/85 lb for 5 reps/);
     expect(training[0].props.accessibilityLabel).not.toMatch(/\bkg\b/);
     const body = pillarRow(tree, 'Body');
     // The EWMA weight figure correctly follows bodyWeightUnits (formatBodyWeight).
-    expect(body[0].props.accessibilityLabel).toMatch(/lbs/);
+    expect(body[0].props.accessibilityLabel).toMatch(/\blb\b/);
     // RE-PINNED at the Stage 3 lead review: the agent's matrix surfaced the
     // hard-coded 'kg/week' rate suffix as a §15 violation (an lbs-unit
     // user's Body row read "178 lbs, -1.8 kg/week" -- two unit systems on
@@ -1083,7 +1083,7 @@ describe('State matrix — O: lb-unit user, unit strings correct throughout', ()
     // WeightTrendCard.js's sibling hard-coded literal (BodyMetrics detail
     // surface, off this landing) is on record in the campaign notes, not
     // fixed here (touch only what the task requires).
-    expect(body[0].props.accessibilityLabel).toMatch(/lbs a week/); // census P10
+    expect(body[0].props.accessibilityLabel).toMatch(/lb a week/); // census P10
     expect(body[0].props.accessibilityLabel).not.toMatch(/kg\/week/);
   });
 });

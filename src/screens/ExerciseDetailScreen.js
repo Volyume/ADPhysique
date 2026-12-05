@@ -43,7 +43,7 @@ import {
 import { authoredSwapOptions, authoredPlanState } from '../lib/library/authored';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
-import { calculate1RM, MUSCLE_DISPLAY_NAMES, detectPlateau, detectPR, loadMultiplierFor, isE1rmEligibleRow, isEstimatedMaxRow, isBallisticEvidenceRow, isTrendEligibleRow } from '../lib/algorithms';
+import { calculate1RM, detectPlateau, detectPR, loadMultiplierFor, isE1rmEligibleRow, isEstimatedMaxRow, isBallisticEvidenceRow, isTrendEligibleRow, muscleDisplayName } from '../lib/algorithms';
 import { survivorExerciseId } from '../lib/exercise/retiredIds';
 import { exerciseNameFor, exerciseTypeOf, loadSemanticsOf } from '../lib/exercise/lookup';
 import { buildExerciseMetricSeries } from '../lib/liftProgress';
@@ -59,7 +59,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BottomSheet from '../components/BottomSheet';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { kg } from '../lib/format';
+import { kg, unitLabel } from '../lib/format';
 import { formatCount, formatRange } from '../lib/displayFormat';
 import { summariseExerciseSets } from '../lib/sessionSetFormat';
 
@@ -724,7 +724,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
   const formTip = formTipFor(exercise);
   const adaptedLines = adaptedSetupFor(exercise);
-  const primaryMuscle = MUSCLE_DISPLAY_NAMES[(exercise.primaryMuscle || '').toLowerCase()] || exercise.primaryMuscle;
+  const primaryMuscle = exercise.primaryMuscle ? muscleDisplayName(String(exercise.primaryMuscle).toLowerCase()) : exercise.primaryMuscle;
   const secondaryMuscles = exercise.secondaryMuscles || [];
   const equipmentLabel = equipmentDisplayLabel(exercise);
   const difficultyLabel = difficultyDisplayLabel(exercise);
@@ -842,7 +842,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
     ['Main muscle', primaryMuscle ? sentenceCase(primaryMuscle) : ''],
     ['Also works', secondaryMuscles.map((m) => {
       const key = m.muscle || m;
-      return sentenceCase(MUSCLE_DISPLAY_NAMES[key] || key);
+      return sentenceCase(muscleDisplayName(key));
     }).join(', ')],
     ['Region', subregionLabel ? sentenceCase(subregionLabel) : ''],
     ['Equipment', equipmentLabel ? sentenceCase(equipmentLabel) : ''],
@@ -1134,7 +1134,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             <SectionLabel variant="title" heading>Similar exercises</SectionLabel>
             <View style={styles.rows}>
               {substitutes.map(({ exercise: sub }) => {
-                const subPrimary = MUSCLE_DISPLAY_NAMES[(sub.primaryMuscle || '').toLowerCase()] || sub.primaryMuscle;
+                const subPrimary = sub.primaryMuscle ? muscleDisplayName(String(sub.primaryMuscle).toLowerCase()) : sub.primaryMuscle;
                 return (
                   <DetailRow
                     key={sub.id}
@@ -1282,14 +1282,14 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             </Type>
 
             <TextField
-              label={`Target weight (${units})`}
+              label={`Target weight (${unitLabel(units)})`}
               inputStyle={[designRole('big', t.colors.textPrimary).style, styles.weightInput]}
               value={goalWeightInput}
               onChangeText={setGoalWeightInput}
               keyboardType="decimal-pad"
               placeholder={`e.g. 100`}
               placeholderTextColor={t.colors.textMuted}
-              accessibilityLabel={`Target weight in ${units}`}
+              accessibilityLabel={`Target weight in ${unitLabel(units)}`}
             />
 
             <TextField

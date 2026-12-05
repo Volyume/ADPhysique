@@ -105,7 +105,7 @@ import {
 } from '../lib/coachApplyView';
 // NU-6: every energy figure this screen renders honours the kJ display
 // preference, as the food domain already does. Engine values stay kcal.
-import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { formatEnergy, energyUnitLabel, MINUS } from '../lib/format';
 import { applyCoachAdjustmentToActivePlan, planNextWeek } from '../lib/food/mealPlanService';
 import { buildPlanEditNarration } from '../lib/food/planExplain';
 import { buildRegisteredCoachResponse, resolveRegister, withScience } from '../lib/coachRegister';
@@ -2893,7 +2893,9 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   // NU-5: the chip's caption names the number a "7-day trend" (the check-in's
   // vocabulary), so the old "this week" suffix comes off the value here.
-  // Display-only; the engine label is untouched.
+  // Display-only. LOC-872 (F-165): the engine label now reads "+0.5 kg this week"
+  // (figure, unit space, true minus), so the strip below leaves "+0.5 kg"; the
+  // lbs / stone branch writes the same true minus.
   // C6 R-14 (D97-22): the engine's delta label is kg-only (its `units`
   // input is the immutable kg gym unit), so stone/lbs users read their
   // weekly change in kg on the one screen that decides from it while
@@ -2906,7 +2908,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     const bwu = bodyWeightUnits || 'st';
     if (bwu === 'kg') return trend.deltaLabel.replace(/ this week$/, '');
     const lbs = Math.round(Math.abs(trend.delta) * 2.2046226218 * 10) / 10;
-    return `${trend.delta >= 0 ? '+' : '-'}${lbs} lb${lbs === 1 ? '' : 's'}`;
+    return `${trend.delta >= 0 ? '+' : MINUS}${lbs} lb`;
   })();
 
   // Five-part coach response (Theme A, OPP-C01/C02/C06), rendered in the

@@ -34,7 +34,8 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
   });
 
   test('delegates the narrative composition to the pure buildWeeklyStory, not an inline builder', () => {
-    expect(SCREEN).toMatch(/import \{ buildWeeklyStory \} from '\.\.\/lib\/weeklyStory'/);
+    // LOC-872 (F-426): the same import also brings weekRangeText, the plain week range.
+    expect(SCREEN).toMatch(/import \{ buildWeeklyStory, weekRangeText \} from '\.\.\/lib\/weeklyStory'/);
     expect(SCREEN).toMatch(/buildWeeklyStory\(\{/);
   });
 
@@ -50,7 +51,18 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     expect(SCREEN).toMatch(/const suppress = deriveSafetyState\(\{ mode: wellbeing, edFlag \}\)\.suppressed;/);
     // The catch-all error path must also suppress rather than risk a number
     // rendering over an undetected open flag.
-    expect(SCREEN).toMatch(/buildWeeklyStory\(\{ weekLabel: weekRangeLabel\(weekStart\), suppress: true \}\)/);
+    // LOC-872 (F-426): the label is the plain range (weekRangeText), not weekRangeLabel's "14 Sep to 20 Sep 2026".
+    expect(SCREEN).toMatch(/buildWeeklyStory\(\{ weekLabel: weekRangeText\(weekStart\), suppress: true \}\)/);
+  });
+
+  test('F-426: a plain subtitle, no "in one place", no old week label; the overline stays the shared SectionLabel', () => {
+    expect(SCREEN).not.toContain('in one place');
+    expect(SCREEN).not.toContain('The week of');
+    expect(SCREEN).not.toMatch(/weekRangeLabel/);
+    expect(SCREEN).toContain("`This week: ${story.weekLabel}`");
+    expect(SCREEN).toContain("<SectionLabel tone=\"muted\">{c.heading}</SectionLabel>");
+    // No text transform or hand-typed capitals anywhere on the screen.
+    expect(SCREEN).not.toMatch(/textTransform|toUpperCase/);
   });
 
   test('uses BackHeader (the pushed-screen standard), not a hand-rolled header', () => {

@@ -32,7 +32,7 @@
 import { buildLiftProgressRows } from './liftProgress';
 import { computeEWMA } from './nutritionEngine';
 import { kgToLbs } from './units';
-import { kg, weightFigure } from './format';
+import { kg, weightFigure, unitLabel } from './format';
 import {
   isSteadyMove, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS,
 } from './weightTrend';
@@ -274,10 +274,10 @@ export function buildRecompShareParams(vm, units = 'kg') {
     eyebrow: 'Recomposition',
     title: 'Weight steady.',
     // D214 addendum 4 (BM-11): the gain is held in kilograms; a pounds user's
-    // card prints the pounds figure under its "lbs" label, never kilograms
+    // card prints the pounds figure under its "lb" label, never kilograms
     // under it. The wording is unchanged.
     heroValue: weightFigure(units === 'lbs' ? vm.lift.deltaLb : vm.lift.deltaKg),
-    heroUnit: `${units} added to your estimated one-rep max`,
+    heroUnit: `${unitLabel(units)} added to your estimated one-rep max`,
     caption: 'Your weight has held while your strength kept moving.',
     stats: [],
     date: Date.now(),

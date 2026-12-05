@@ -31,13 +31,13 @@ import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight } from 
 import { buildLiftProgressRows, buildExerciseMetricSeries, derivePRIndices, seriesDeltaPct } from '../lib/liftProgress';
 import { computeStrengthLifts } from '../lib/progress/pillars';
 import GettingStronger from '../components/progress/GettingStronger';
-import { MUSCLE_DISPLAY_NAMES, buildLoadSemanticsById } from '../lib/algorithms';
+import { buildLoadSemanticsById, muscleDisplayName } from '../lib/algorithms';
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { describeSet } from '../lib/sessionSetFormat';
 import { kgToLbs } from '../lib/units';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
-import { formatNumber, kg } from '../lib/format';
-import { joinSep } from '../lib/displayFormat';
+import { formatNumber, kg, unitLabel } from '../lib/format';
+import { joinSep, plural } from '../lib/displayFormat';
 import Sparkline from '../components/Sparkline';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -96,7 +96,7 @@ export function strengthRowSub({ level, bestE1rm, units, withheld }) {
  */
 export function standingSummary(standing, units) {
   if (!standing) return null;
-  const lifts = standing.count === 1 ? 'lift' : 'lifts';
+  const lifts = plural(standing.count, 'lift');
   const first = `${standing.overallLabel} overall, across ${standing.count} main ${lifts}.`;
   const second = standing.nearest
     ? `${kg(standing.nearest.delta, { units })} to ${standing.nearest.toLabel} on ${standing.nearest.lift}.`
@@ -347,7 +347,7 @@ export default function LiftProgressScreen({ navigation }) {
   // deep, from here.
   function makeWeightLiftedCard() {
     if (!weeklyLoad || weeklyLoad.length < 2) return;
-    const u = units === 'lbs' ? 'lbs' : 'kg';
+    const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
     const latest = weeklyLoad[weeklyLoad.length - 1]?.value || 0;
     const avg = Math.round(weeklyLoad.reduce((sum, p) => sum + p.value, 0) / weeklyLoad.length);
     navigation.navigate('ShareCard', {
@@ -599,7 +599,7 @@ function LiftRow({
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
   const muscle = item.primaryMuscle
-    ? (MUSCLE_DISPLAY_NAMES[item.primaryMuscle] || item.primaryMuscle)
+    ? (muscleDisplayName(item.primaryMuscle))
     : null;
   // The sparkline series for the selected metric. 'e1rm' is the
   // default best-set trend already on the row; the other lenses come
@@ -643,7 +643,7 @@ function LiftRow({
   const valueStyle = StyleSheet.flatten(designRole('value', t.colors.textPrimary).style);
   const meta = joinSep(
     muscle,
-    `${item.sessions} ${item.sessions === 1 ? 'session' : 'sessions'}`,
+    `${item.sessions} ${plural(item.sessions, 'session')}`,
     safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null,
   );
   const nameLines = fontScale >= LARGE_TEXT ? 4 : 2;
@@ -846,7 +846,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
   const weekLabel = active.weeksAgo === 0
     ? 'This week'
     : active.weeksAgo === 1 ? 'Last week' : `${active.weeksAgo} weeks ago`;
-  const unit = units === 'lbs' ? 'lbs' : 'kg';
+  const unit = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   return (
     <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
       <Type role="label" tone="muted">Weight lifted</Type>
@@ -873,7 +873,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
         )}
       </View>
       <View style={styles.heroAxisRow}>
-        <Type role="detailSmall" tone="muted">{series.length - 1} weeks ago</Type>
+        <Type role="detailSmall" tone="muted">{`${series.length - 1} ${plural(series.length - 1, 'week')} ago`}</Type>
         <Type role="detailSmall" tone="muted">this week</Type>
       </View>
       <Button

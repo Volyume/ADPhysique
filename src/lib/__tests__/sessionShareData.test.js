@@ -256,7 +256,7 @@ describe('the comparison with the last session', () => {
     expect(texts({ comparison: { verdict: 'on_pace', pct: 3, priorCount: 3, moreThanLast: 1240 } }))
       .toEqual(['Lifted 1,240\u00A0kg more than last session']);
     expect(texts({ comparison: { verdict: 'on_pace', pct: 3, priorCount: 3, moreThanLast: 800 }, units: 'lbs' }))
-      .toEqual(['Lifted 800\u00A0lbs more than last session']);
+      .toEqual(['Lifted 800\u00A0lb more than last session']);
   });
 
   test('it sits after the 4-week line, each with its own key', () => {

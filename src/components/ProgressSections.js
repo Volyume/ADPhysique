@@ -6,7 +6,7 @@ import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import InfoTooltip from './InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { formatNumber, formatWithUnit } from '../lib/format';
+import { formatNumber, formatWithUnit, unitLabel } from '../lib/format';
 import { workloadTakeaway } from '../lib/chartWindows';
 import { LOAD_IN_LINE_MIN, LOAD_ABOVE_MIN } from '../lib/trainingLoad';
 import { localDayKey, localDayKeysEndingAt } from '../lib/dayKey';
@@ -340,7 +340,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       {/* Census K5: the bars print bare figures ("12,430"), so one line under them
           names what they are and the person's unit. LOC-867 (F-408): "lifted" is said once, by the section heading
           above the card; the headline and this line no longer repeat it. */}
-      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unit}`}</Text>
+      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unitLabel(unit)}`}</Text>
 
       <LoadComparison data={comparison} />
       {showAverage ? (

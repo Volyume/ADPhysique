@@ -49,7 +49,7 @@ import { claimMilestones } from '../lib/milestones';
 import { selection as hapticSelection, prAchieved as hapticMilestone } from '../lib/haptics';
 import { MilestoneBurst } from '../components/PRCelebration';
 import ProgressPhotoPrompt from '../components/ProgressPhotoPrompt';
-import { calculateWeeklyVolume, calculateExcludedWeeklyVolume, VOLUME_LANDMARKS, MUSCLE_DISPLAY_NAMES, runAdaptiveEngine } from '../lib/algorithms';
+import { calculateWeeklyVolume, calculateExcludedWeeklyVolume, VOLUME_LANDMARKS, runAdaptiveEngine, muscleDisplayName } from '../lib/algorithms';
 import { getEffectiveLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import { getVolumeInsight, getVolumeWhy } from '../lib/volumeInsightCopy';
 // D219 (design 5.3, lane A5): the ONE judgement every surface that judges a
@@ -75,6 +75,7 @@ import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib
 import { workoutDayMs } from '../lib/workoutDate';
 import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
 import { formatNumber, formatWithUnit, DOT_JOIN } from '../lib/format';
+import { formatLoad } from '../lib/displayFormat';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { logError } from '../lib/errorLog';
 import { touchTarget } from '../styles/layout';
@@ -1719,7 +1720,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             // :936: `units === 'lbs' ? 'lbs' : 'kg'`).
             value={formatWithUnit(formatNumber(Math.round(tonnage || 0)), units === 'lbs' ? 'lbs' : 'kg')}
             label="Total weight lifted"
-            tooltip={'Sets x reps x weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
+            tooltip={'Sets × reps × weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
             animateOrder={0}
             stacked={stackStats}
           />
@@ -1947,7 +1948,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         {!readOnly && showShareOffer ? (
           <RevealSection delay={1130}>
             <ShareOfferRow
-              text="Show people who follow you which days you trained? Never your weight, food or photos."
+              text="Would you like people who follow you to see which days you trained? Your weight, food and photos are never shared."
               linkText="You can also share your workouts from your training profile."
               onAccept={acceptShareOffer}
               onDecline={declineNow}
@@ -1989,7 +1990,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   name alone says everything. */}
               {nextSessionName ? (
                 <Type role="sub" tone="muted">
-                  Next up: {nextSessionName}.
+                  Next up: {nextSessionName}
                 </Type>
               ) : null}
             </View>
@@ -2054,7 +2055,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     setDeclinedToday([]);
                     navigation.navigate('HowYouTrain', { preselect: { kind: 'exercise', exerciseNames } });
                   }}
-                  accessibilityLabel="Add it to Injuries and limitations"
+                  accessibilityLabel="Add it to Injuries & limitations"
                 />
                 <Button
                   title="Just today"
@@ -2195,6 +2196,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 Week in progress: {weekProgress.logged} of {weekProgress.planned} sessions logged.
               </Type>
             ) : null}
+            {/* F-223: mid-week the rows count sets "so far"; that is said once
+                here, so no row repeats it. */}
+            {!readOnly && weekProgress.inProgress ? (
+              <Type role="detail" tone="muted">Set counts are for the week so far.</Type>
+            ) : null}
             {/* D3: hairline rows between muscles, no card per muscle. F-212:
                 each muscle's status word is printed ONCE (beside its name),
                 and when every muscle shares the same word it is said once for
@@ -2227,9 +2233,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 const adviceAllowed = weekJudgeable && !hasExcludedWork;
                 const insight = adviceAllowed ? getVolumeInsight(judgement) : null;
                 const why = adviceAllowed ? getVolumeWhy(judgement) : null;
-                const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+                const name = muscleDisplayName(muscle);
                 const detail = insight
-                  || `${Math.round(data.workingSets)} ${Math.round(data.workingSets) === 1 ? 'set' : 'sets'} ${weekJudgeable ? 'this week' : 'so far this week'}${hasExcludedWork ? '. Explosive lifts like swings are not counted here.' : ''}`;
+                  || `${Math.round(data.workingSets)} ${Math.round(data.workingSets) === 1 ? 'set' : 'sets'}${weekJudgeable ? ' this week' : ''}${hasExcludedWork ? '. Explosive lifts like swings are not counted here.' : ''}`;
                 return { muscle, name, judgement, color, detail, why };
               });
               const uniform = new Set(rows.map((r) => r.judgement.label)).size === 1;
@@ -2370,7 +2376,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               <Icon name="sparkles" role="inline" color={chevronColor} />
               <Type role="sub" style={styles.flex1}>
                 Adjusted today: {sessionAdjustments.map(a =>
-                  `${(MUSCLE_DISPLAY_NAMES[a.muscle] || a.muscle).toLowerCase()}, ${a.setDelta < 0 ? '1 set fewer' : '1 set added'}`,
+                  `${(muscleDisplayName(a.muscle)).toLowerCase()}, ${a.setDelta < 0 ? '1 set fewer' : '1 set added'}`,
                 ).join(DOT_JOIN)}
               </Type>
             </View>
@@ -2393,7 +2399,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               <>
                 <View style={styles.sectionHead}>
                   <SectionLabel variant="title" heading>Workout feedback</SectionLabel>
-                  <Type role="detail" tone="muted">optional</Type>
+                  <Type role="detail" tone="muted">Optional</Type>
                 </View>
                 <Type role="label">How did the session feel?</Type>
                 {/* C5-P17-03 (D96): the purpose sentence sat INSIDE the
@@ -2462,7 +2468,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   // WAVE-A-FINDINGS.md COPY_DEFECT (:1744): the example hard-coded
                   // kg regardless of the user's chosen unit; same root cause as
                   // the hero-stat fix above, bundled per the change plan.
-                  placeholder={`Anything to remember for next session? e.g. try ${units === 'lbs' ? '185lbs' : '85kg'}, wider grip, reduce volume`}
+                  placeholder={`Anything to remember for next session? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip, reduce volume`}
                   placeholderTextColor={t.colors.textMuted}
                   multiline
                   numberOfLines={3}

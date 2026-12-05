@@ -22,7 +22,7 @@ import Chip from '../components/Chip';
 import { getAllExercises, createWorkout, getActiveBlock, uid } from '../lib/database';
 import { loadExerciseIntentState } from '../lib/exercise/intent';
 import { filterLibraryForGeneration } from '../lib/exercise/generation';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { suggestRestSeconds } from '../lib/restSuggest';
 import { parseDecimalInput, parseIntegerInput } from '../lib/parseDecimalInput';
 import {
@@ -35,7 +35,7 @@ import { useToast } from '../components/Toast';
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { touchTarget } from '../styles/layout';
-import { DOT_JOIN } from '../lib/format';
+import { DOT_JOIN, unitLabel } from '../lib/format';
 
 const DEFAULT_SETS = 3;
 // The shipped global default rest (defaultRestSeconds starts at 90, Hevy
@@ -305,7 +305,7 @@ export default function BuildWorkoutScreen({ navigation }) {
     // by its own display name.
     if (unfilled.length) {
       const unfilledLabels = unfilled.map((slotKey) => (
-        slotKey === 'shoulders' ? 'shoulders' : (MUSCLE_DISPLAY_NAMES[slotKey] || slotKey)
+        slotKey === 'shoulders' ? 'shoulders' : (muscleDisplayName(slotKey))
       ));
       dropLines.push(`Nothing fitted your kit for ${unfilledLabels.join(', ')}.`);
     }
@@ -351,9 +351,7 @@ export default function BuildWorkoutScreen({ navigation }) {
               <View style={styles.exerciseInfo}>
                 <Text style={[styles.exerciseName, live.exerciseName]}>{item.exercise.name}</Text>
                 <Type role="detail" tone="muted" style={styles.exerciseMuscle}>
-                  {MUSCLE_DISPLAY_NAMES[item.exercise.primaryMuscle] ||
-                    (item.exercise.primaryMuscle || '').charAt(0).toUpperCase() +
-                    (item.exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
+                  {item.exercise.primaryMuscle ? muscleDisplayName(item.exercise.primaryMuscle) : ''}
                   {item.exercise.equipment ? `${DOT_JOIN}${item.exercise.equipment}` : ''}
                 </Type>
               </View>
@@ -435,7 +433,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 
               {/* Starting Weight */}
               <View style={styles.controlGroup}>
-                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>Weight ({units})</Type>
+                <Type role="detail" tone="muted" style={styles.controlLabel} numberOfLines={1}>Weight ({unitLabel(units)})</Type>
                 <TextField
                   containerStyle={styles.weightFieldContainer}
                   fieldStyle={styles.weightField}
@@ -445,7 +443,7 @@ export default function BuildWorkoutScreen({ navigation }) {
                   onBlur={() => onNumBlur(item.key, 'startingWeight')}
                   placeholder="0"
                   placeholderTextColor={t.colors.textMuted}
-                  accessibilityLabel={`Starting weight in ${units}`}
+                  accessibilityLabel={`Starting weight in ${unitLabel(units)}`}
                   keyboardType="decimal-pad"
                   maxLength={6}
                 />

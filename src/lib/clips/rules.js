@@ -195,7 +195,7 @@ export const CLIP_STRINGS = Object.freeze({
   settingsKeepPR: 'A video of a PR set is kept for you.',
   settingsDeleteAllLabel: 'Delete all videos',
   settingsDeleteAllSub: 'Deletes every workout video from this phone. The workouts themselves stay.',
-  settingsDeleteAllNone: 'No videos on this phone.',
+  settingsDeleteAllNone: 'There are no videos to delete.',
   settingsDeletingLabel: 'Deleting...',
   settingsWorkingOut: 'Working it out...',
   deleteAllConfirmTitle: 'Delete all videos?',
@@ -305,11 +305,11 @@ export function lengthA11yLabel(lengthSeconds) {
     : `Recording length, ${n} seconds`;
 }
 
-/** The keep setting's words: "7 days", "30 days", "90 days", "Until I delete them". */
+/** The keep setting's words: "7 days", "30 days", "90 days", "Until deleted". */
 export function keepLabel(days) {
   const n = Number(days);
   if (!KEEP_OPTIONS.includes(n)) return keepLabel(DEFAULT_KEEP_DAYS);
-  return n === 0 ? 'Until I delete them' : `${n} days`;
+  return n === 0 ? 'Until deleted' : `${n} days`;
 }
 
 /** The saved toast in the person's own keep setting: "Saved for 30 days
@@ -366,7 +366,7 @@ export function primerBody(keepDays) {
 export function settingsKeepSub(keepDays) {
   const n = parseKeepDays(keepDays);
   if (n === 0) return `Videos stay on this phone until you delete them. ${CLIP_STRINGS.settingsKeepPR}`;
-  return `Older videos are removed from this phone. Tap Keep on a video, in Your videos under the exercise's three dots during a workout or under the workout in History, and it stays until you delete it. ${CLIP_STRINGS.settingsKeepPR}`;
+  return `Older videos are removed from this phone. To keep a video, tap Keep on it. During a workout, find it in Your videos under the exercise's three dots. Afterwards, find it under the workout in History. A kept video stays until you delete it. ${CLIP_STRINGS.settingsKeepPR}`;
 }
 
 /** The confirm before a shorter window removes videos now. */
