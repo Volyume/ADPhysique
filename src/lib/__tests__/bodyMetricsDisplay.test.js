@@ -91,7 +91,7 @@ import path from 'path';
 import {
   trimDecimals, formatWeightAmount, formatWeightRatePerWeek, dayKeyLabel, shortDate, weekdayDate,
   clockTime, morningsCaption, twoWeekVerdictLine, notEnoughForDirectionLine, roundToDisplay,
-  weekComparisonLine, noiseLine, TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption,
+  weekChangeStat, fortnightChangeStat, signedWeightChange, noiseLine, TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption,
   coachVerdictFromOutput, trendTitle, chartUnitNote, trendInfo, fittedAxis, niceAxisTicks, axisGutterWidth,
   weeklyTickTimes, MAINTENANCE_MIN_WEIGH_IN_DAYS, MAINTENANCE_MIN_FOOD_DAYS, MAINTENANCE_FOOD_WINDOW_DAYS,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine, weekGroupHeader, noteForDisplay,
@@ -199,26 +199,40 @@ describe('This week card lines (section 3 item 2)', () => {
       .toBe('Not enough time yet to show which way your weight is going: your weigh-ins cover 5 of 7 days.');
   });
 
-  test('this week against last, with the referent and "so far" on the open week', () => {
-    const line = weekComparisonLine({
+  test('the "Change this week" stat: this week\'s average against last week\'s, signed, in the person\'s units', () => {
+    expect(weekChangeStat({
       thisWeek: { count: 5, averageKg: 82.3 }, lastWeek: { count: 6, averageKg: 82.5 }, bwu: 'kg',
-    });
-    expect(line).toBe("This week's average so far is 82.3 kg, 0.2 kg below last week's.");
-    expect(weekComparisonLine({ thisWeek: { count: 1, averageKg: 83 }, lastWeek: { count: 2, averageKg: 82.5 }, bwu: 'kg' }))
-      .toBe("This week's average so far is 83 kg, 0.5 kg above last week's.");
+    })).toEqual({ value: '\u22120.2 kg', label: 'Average against last week' });
+    expect(weekChangeStat({ thisWeek: { count: 1, averageKg: 83 }, lastWeek: { count: 2, averageKg: 82.5 }, bwu: 'kg' }).value)
+      .toBe('+0.5 kg');
   });
 
-  test('it differences what is PRINTED: two averages that both read 82.3 kg are level, not "0.1 kg above"', () => {
-    const line = weekComparisonLine({
+  test('it differences what is PRINTED: two averages that both read 82.3 kg are "No change", not "+0.1 kg"', () => {
+    const stat = weekChangeStat({
       thisWeek: { count: 4, averageKg: 82.349 }, lastWeek: { count: 7, averageKg: 82.286 }, bwu: 'kg',
     });
-    expect(line).toBe("This week's average so far is 82.3 kg, level with last week's.");
+    expect(stat.value).toBe('No change');
   });
 
   test('omitted until last week has two weigh-ins (and until this week has one)', () => {
-    expect(weekComparisonLine({ thisWeek: { count: 3, averageKg: 82 }, lastWeek: { count: 1, averageKg: 82.5 }, bwu: 'kg' })).toBeNull();
-    expect(weekComparisonLine({ thisWeek: { count: 0, averageKg: null }, lastWeek: { count: 5, averageKg: 82.5 }, bwu: 'kg' })).toBeNull();
-    expect(weekComparisonLine({ thisWeek: null, lastWeek: null })).toBeNull();
+    expect(weekChangeStat({ thisWeek: { count: 3, averageKg: 82 }, lastWeek: { count: 1, averageKg: 82.5 }, bwu: 'kg' })).toBeNull();
+    expect(weekChangeStat({ thisWeek: { count: 0, averageKg: null }, lastWeek: { count: 5, averageKg: 82.5 }, bwu: 'kg' })).toBeNull();
+    expect(weekChangeStat({ thisWeek: null, lastWeek: null })).toBeNull();
+  });
+
+  test('the "Change in 2 weeks" stat is the trend\'s own two-week move, named by the window it covers', () => {
+    expect(fortnightChangeStat({ enough: true, deltaKg: -0.3, spanDays: 14, count: 10 }, 'kg'))
+      .toEqual({ value: '\u22120.3 kg', label: 'Change over the last 2 weeks' });
+    expect(fortnightChangeStat({ enough: true, deltaKg: 0.4, spanDays: 9, count: 8 }, 'kg').label)
+      .toBe('Change over the last 9 days');
+    expect(fortnightChangeStat({ enough: false, count: 3 }, 'kg')).toBeNull();
+    expect(fortnightChangeStat(null, 'kg')).toBeNull();
+  });
+
+  test('a signed change in pounds and in stones, and a move too small to print is "No change"', () => {
+    expect(signedWeightChange(-0.45, 'lbs')).toBe('\u22121 lb');
+    expect(signedWeightChange(0.004, 'kg')).toBe('No change');
+    expect(signedWeightChange(Number.NaN, 'kg')).toBeNull();
   });
 
   test('the noise line: "Day to day your weight usually moves within 0.4 kg."', () => {

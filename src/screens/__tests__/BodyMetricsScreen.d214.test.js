@@ -93,6 +93,19 @@ jest.mock('../../components/NavRow', () => {
     ),
   };
 });
+// A display figure draws its figure and unit as two pieces (DisplayFigure's own suite pins that); here it reads as one
+// string, so the copy the person reads is compared whole ("82.4 kg").
+jest.mock('../../components/DisplayFigure', () => {
+  const { Text: RNText } = require('react-native');
+  return ({ children }) => <RNText>{String(children)}</RNText>;
+});
+// A hairline row's tap is a plain button here, as the Button and NavRow doubles above are.
+jest.mock('../../components/PressableCard', () => {
+  const { TouchableOpacity } = require('react-native');
+  return ({ children, onPress, accessibilityLabel, style }) => (
+    <TouchableOpacity accessibilityLabel={accessibilityLabel} onPress={onPress} style={style}>{children}</TouchableOpacity>
+  );
+});
 jest.mock('../../components/Chip', () => {
   const { Text: RNText, TouchableOpacity } = require('react-native');
   return ({ label, selected, onPress, accessibilityLabel }) => (
@@ -437,7 +450,7 @@ describe('calm mode (the pause is asked once an app session; these run in order)
     expect(hasLabel(tree, 'Log weight')).toBe(true);
     expect(hasLabel(tree, 'Add measurements')).toBe(true);
     expect(all).toContain('Trend, last 3 months');
-    expect(all).toContain('Body fat and measurements');
+    expect(all).toContain('Measurements');
     expect(all).toContain('18%');
     expect(all).toContain('History');
     // everything that reads or advises is withheld
@@ -466,7 +479,7 @@ describe('an open ED-pattern flag', () => {
     expect(all).toContain('82.4 kg');
     expect(all).toContain('Trend weight');
     expect(hasLabel(tree, 'Log weight')).toBe(true);
-    expect(all).toContain('Body fat and measurements');
+    expect(all).toContain('Measurements');
     expect(all).toContain('History');
     for (const pattern of WITHHELD) expect(all.filter((t) => pattern.test(t))).toEqual([]);
     expect(info(tree).join(' | ')).not.toMatch(/Steady means/);
@@ -486,7 +499,7 @@ describe('an open ED-pattern flag', () => {
 });
 
 describe('the normal screen, in the spec\'s order', () => {
-  test('This week, the actions, the Trend card, readings, history, calories, recomposition, then the doors', async () => {
+  test('the figure, the Trend, Log weight, This week, Measurements, history, calories, recomposition, then the doors', async () => {
     const { tree } = await mount();
     const all = visible(tree);
     const at1 = (needle) => {
@@ -496,14 +509,14 @@ describe('the normal screen, in the spec\'s order', () => {
     };
     const order = [
       at1('Body metrics'),
-      at1('This week'),
       at1('Trend weight'),
-      at1('Log weight'),
-      at1('Add measurements'),
       at1('Trend, last 3 months'),
       at1('Trend · Weigh-ins'),
+      at1('Log weight'),
+      at1('This week'),
       // LOC-867 (F-097): the person's own readings and history come before the two estimates.
-      at1('Body fat and measurements'),
+      at1('Measurements'),
+      at1('Add measurements'),
       at1('History'),
       at1('Maintenance calories'),
       at1('Recomposition'),
@@ -522,8 +535,12 @@ describe('the normal screen, in the spec\'s order', () => {
     expect(all).toContain('3 weigh-ins this week');
     expect(all.join(' | ')).not.toMatch(/mornings so far/);
     expect(all.some((t) => /^Holding steady over the last 2 weeks, about [\d.]+ kg a week\.$/.test(t))).toBe(true);
-    // F-133: the comparison and the swing are one paragraph, and the weigh-in counts are not repeated in brackets.
-    expect(all.some((t) => /^This week's average so far is [\d.]+ kg, .+ last week's\. Day to day your weight usually moves within [\d.]+ kg\.$/.test(t))).toBe(true);
+    // LOC-867 (F-133, F-098): the swing is its own line under the verdict, and this week against last is a stat under
+    // "This week" (a signed change), not a sentence that repeats the verdict.
+    expect(all.some((t) => /^Day to day your weight usually moves within [\d.]+ kg\.$/.test(t))).toBe(true);
+    expect(all).toContain('Average against last week');
+    expect(all.some((t) => /^(\+|\u2212)[\d.]+ kg$|^No change$/.test(t))).toBe(true);
+    expect(all.join(' | ')).not.toMatch(/This week's average so far/);
     expect(all.join(' | ')).not.toMatch(/weigh-ins against/);
     // no chip, no arrow, no delta badge, no "Weekly change"
     expect(all.join(' | ')).not.toMatch(/Weekly change|Losing|Gaining|▲|▼|↑|↓/);
@@ -579,8 +596,7 @@ describe('the normal screen, in the spec\'s order', () => {
   test('Maintenance calories: the figure and where it comes from, and the intake line', async () => {
     const { tree } = await mount();
     const all = visible(tree);
-    expect(all).toContain('2,450');
-    expect(all).toContain('kcal a day');
+        expect(all).toContain('2,450 kcal a day');
     expect(all).toContain('estimated');
     expect(all).toContain('About 2,450 kcal a day, estimated from 23 weigh-ins and food logged on 6 of the last 7 days.');
     expect(all).toContain('Over the last 7 days you logged food on 6 days, averaging 2,100 kcal.');
@@ -599,10 +615,10 @@ describe('the normal screen, in the spec\'s order', () => {
     expect(all.filter((t) => /kcal a day/.test(t))).toEqual([]);
   });
 
-  test('Body fat and measurements: the latest from any entry with its date, the change with both dates', async () => {
+  test('Measurements: the latest from any entry with its date, the change with both dates', async () => {
     const { tree } = await mount();
     const all = visible(tree);
-    expect(all).toContain('Body fat and measurements');
+    expect(all).toContain('Measurements');
     expect(all).toContain('18%');
     expect(all).toContain('7 Sep · caliper');
     expect(all).toContain('Down from 19% on 28 Aug.');

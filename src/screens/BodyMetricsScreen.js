@@ -6,10 +6,14 @@
  * 04-BODY-METRICS-AUDIT-AND-SPEC.md section 3, the findings are
  * 05-R3-BODY-METRICS-READ.md BM-1 to BM-51). The screen answers one question,
  * "Is my weight doing what the plan wants, and what changed this week?", in
- * this order: This week (the trend weight, the verdict, this week against
- * last, the usual day-to-day swing), the actions, the Trend card,
- * Maintenance calories, Recomposition, Body fat and measurements, History,
- * then the doors (photos, units).
+ * this order: the trend weight (the figure, the verdict, the usual day-to-day
+ * swing, the weigh-ins this week), the Trend chart with "+ Log weight", This
+ * week (two stats), Measurements with "+ Add measurements", History,
+ * Maintenance calories, Recomposition, then the doors (photos, units).
+ *
+ * LOC-867 (piece 10): drawn to the approved frame, on the page in hairline
+ * sections and one grey chart panel, with no card around any block. The page
+ * parts are shared with Progress home (components/progress/PageParts.js).
  *
  * Withholds. Every withhold on this screen is `policy.show.<section>`, the
  * one pure rule in src/lib/bodyMetricsPolicy.js (ED-A, ED-B, ED-C, ED-E):
@@ -38,21 +42,23 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useShallow } from 'zustand/react/shallow';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import VolyumeChart from '../components/VolyumeChart';
-import Card from '../components/Card';
 import BackHeader from '../components/BackHeader';
 import InfoTooltip from '../components/InfoTooltip';
 import LegendRow from '../components/LegendRow';
 import { NavRow, NavGroup } from '../components/NavRow';
+import DisplayFigure from '../components/DisplayFigure';
+import {
+  Role, SectionHead, AddAction, Stat, Stats, HairlineRow,
+} from '../components/progress/PageParts';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
-import SectionLabel from '../components/SectionLabel';
 import SegmentedControl from '../components/SegmentedControl';
 import PhotoDatePicker from '../components/PhotoDatePicker';
 import { SkeletonCard } from '../components/Skeleton';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { spacing, radius, iconSize } from '../styles/theme';
+import { spacing, radius, iconSize, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
@@ -85,7 +91,7 @@ import {
 import {
   weightChartUnitLabel, weightChartValue, weightChartTooltipTitle,
   formatWeightAmount, formatWeightRatePerWeek, shortDate, weekdayDate, shortDateYear, weekdayDateYear,
-  morningsCaption, twoWeekVerdictLine, notEnoughForDirectionLine, weekComparisonLine, noiseLine,
+  morningsCaption, twoWeekVerdictLine, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
   TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption, coachVerdictFromOutput,
   trendTitle, chartUnitNote, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine,
@@ -102,6 +108,8 @@ import {
   noonOfDay, HISTORY_PAGE_WEEKS, CHART_RANGE_DAYS, READING_FIELDS, ENROLMENT_NOTE,
 } from '../lib/bodyMetricsHistoryMerge';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+
+const pv = redesignTokens;
 
 const NUTRITION_KEY = '@volyume_nutrition_targets';
 // COMP-019: per-chart window persistence.
@@ -279,7 +287,7 @@ export default function BodyMetricsScreen() {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   const scrollRef = useRef(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -954,35 +962,30 @@ export default function BodyMetricsScreen() {
   // ── Render helpers: plain functions, never components declared here, so a
   // TextInput keeps one identity across keystrokes (innerComponentRemount). ──
 
-  function titleRow(title, info) {
+  function errorBlock(title, what) {
     return (
-      <View style={styles.titleRow}>
-        <SectionLabel heading>{title}</SectionLabel>
-        {info ? <InfoTooltip text={info} size={14} /> : null}
+      <View style={styles.section}>
+        <SectionHead title={title} />
+        <Role role="body" muted>{readErrorLine(what)}</Role>
+        <View style={styles.sectionAction}>
+          <Button
+            title="Try again"
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => loadAll()}
+            accessibilityLabel={`Try loading your ${what} again`}
+          />
+        </View>
       </View>
     );
   }
 
-  function errorCard(title, what) {
-    return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow(title)}
-        <Text style={live.bodySm}>{readErrorLine(what)}</Text>
-        <Button
-          title="Try again"
-          variant="secondary"
-          size="sm"
-          fullWidth={false}
-          onPress={() => loadAll()}
-          accessibilityLabel={`Try loading your ${what} again`}
-        />
-      </Card>
-    );
-  }
-
-  function renderThisWeek() {
+  // The approved frame's top: "Trend weight" as the eyebrow, the figure, one verdict, one line of context and how
+  // many mornings were weighed. It sits on the page, in no card (LOC-867, piece 10).
+  function renderHero() {
     if (entriesStatus === 'loading') return <SkeletonCard height={190} />;
-    if (entriesStatus === 'error') return errorCard('This week', 'weigh-ins');
+    if (entriesStatus === 'error') return errorBlock('Trend weight', 'weigh-ins');
 
     // The verdict's slot: the policy's own line when set, else the coach's
     // fresh sentence, else the two-week direction with its rate, else the
@@ -999,24 +1002,21 @@ export default function BodyMetricsScreen() {
 
     let body;
     if (!dayZero && hasTrend) {
-      const comparison = policy.show.weekComparison
-        ? weekComparisonLine({ thisWeek: week.thisWeek, lastWeek: week.lastWeek, bwu }) : null;
       const noise = policy.show.noiseLine ? noiseLine(swing, bwu) : null;
       body = (
         <>
           {policy.show.trendWeight ? (
-            <View style={styles.hero}>
-              <Text style={live.heroNumber}>{formatBodyWeight(weightTrendVm.ewmaNow, bwu)}</Text>
-              <View style={styles.heroLabelRow}>
-                <Text style={live.heroLabel}>{heroLabel}</Text>
+            <>
+              <View style={styles.eyebrowRow}>
+                <Role role="eyebrow" muted>{heroLabel}</Role>
                 <InfoTooltip text={TREND_WEIGHT_INFO} size={14} />
               </View>
-              {policy.show.morningsCount ? <Text style={live.bodySm}>{morningsCaption(week.mornings)}</Text> : null}
-            </View>
+              <DisplayFigure role="big">{formatBodyWeight(weightTrendVm.ewmaNow, bwu)}</DisplayFigure>
+            </>
           ) : null}
-          {verdict ? <Text style={live.body}>{verdict}</Text> : null}
-          {/* One paragraph, not two (F-133: the hero was three paragraphs of prose). */}
-          {comparison || noise ? <Text style={live.bodySm}>{[comparison, noise].filter(Boolean).join(' ')}</Text> : null}
+          {verdict ? <Role role="body" muted>{verdict}</Role> : null}
+          {noise ? <Role role="body" muted>{noise}</Role> : null}
+          {policy.show.trendWeight && policy.show.morningsCount ? <Role role="detail" muted>{morningsCaption(week.mornings)}</Role> : null}
         </>
       );
     } else if (!dayZero && lastWeighIn) {
@@ -1031,12 +1031,12 @@ export default function BodyMetricsScreen() {
       body = (
         <>
           {policy.show.trendWeight ? (
-            <View style={styles.hero}>
-              <Text style={live.heroNumber}>{formatBodyWeight(lastWeighIn.kg, bwu)}</Text>
-              <Text style={live.heroLabel}>{lastWeighInCaption(lastWeighIn.dayKey)}</Text>
-            </View>
+            <>
+              <Role role="eyebrow" muted>{lastWeighInCaption(lastWeighIn.dayKey)}</Role>
+              <DisplayFigure role="big">{formatBodyWeight(lastWeighIn.kg, bwu)}</DisplayFigure>
+            </>
           ) : null}
-          {lapsed ? <Text style={live.body}>{lapsed}</Text> : null}
+          {lapsed ? <Role role="body" muted>{lapsed}</Role> : null}
         </>
       );
     } else {
@@ -1048,16 +1048,29 @@ export default function BodyMetricsScreen() {
         : startingWeightLine({ kg: onboardingWeightKg, ms: Number(profileStamps?.weightKg), bwu });
       body = policy.show.trendWeight ? (
         <>
-          <Text style={live.heroDayZero}>{starting ?? 'No weigh-ins yet.'}</Text>
-          <Text style={live.bodySm}>{DAY_ZERO_LINE}</Text>
+          <Role role="label">{starting ?? 'No weigh-ins yet.'}</Role>
+          <Role role="body" muted>{DAY_ZERO_LINE}</Role>
         </>
       ) : null;
     }
+    return <View style={styles.hero}>{body}</View>;
+  }
+
+  // "This week": the approved pair of stats. Both are direction figures, so both are withheld with the weekly
+  // comparison (`policy.show.weekComparison`), under calm mode and an open flag alike.
+  function renderWeekStats() {
+    if (entriesStatus !== 'ready' || !policy.show.weekComparison || dayZero) return null;
+    const change = weekChangeStat({ thisWeek: week.thisWeek, lastWeek: week.lastWeek, bwu });
+    const fortnight = fortnightChangeStat(twoWeek, bwu);
+    if (!change && !fortnight) return null;
     return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow('This week')}
-        {body}
-      </Card>
+      <View style={styles.section}>
+        <SectionHead title="This week" />
+        <Stats>
+          {change ? <Stat value={keepFigureWithUnit(change.value)} label={change.label} /> : null}
+          {fortnight ? <Stat value={keepFigureWithUnit(fortnight.value)} label={fortnight.label} /> : null}
+        </Stats>
+      </View>
     );
   }
 
@@ -1252,33 +1265,14 @@ export default function BodyMetricsScreen() {
         ) : null}
       </View>
     );
-    return inline ? content : <Card padding="lg" style={styles.card}>{content}</Card>;
+    return inline ? content : <View style={[styles.formPanel, { backgroundColor: t.colors.surface }]}>{content}</View>;
   }
 
-  function renderActions() {
+  // "+ Log weight" is the approved frame's tertiary action under the chart; the entry form opens in its place.
+  function renderLogWeight() {
     if (!policy.show.actions) return null;
-    if (formMode === 'weight' || formMode === 'measure') return renderEntryForm();
-    return (
-      // LOC-742 Step 6 (no clipping at 2.0x, plan Step 2): two buttons side by side leave "measurements"
-      // wider than its half of the row at the largest text size, so with the redesign on they stack
-      // there instead of cutting a word.
-      <View style={[styles.actionRow, t.redesign && fontScale >= 1.5 && styles.actionRowStacked]}>
-        <Button
-          title="Log weight"
-          icon="add-circle"
-          style={styles.actionBtn}
-          onPress={() => openNew('weight')}
-          accessibilityLabel="Log weight"
-        />
-        <Button
-          title="Add measurements"
-          variant="secondary"
-          style={styles.actionBtn}
-          onPress={() => openNew('measure')}
-          accessibilityLabel="Add measurements"
-        />
-      </View>
-    );
+    if (formMode === 'weight') return renderEntryForm();
+    return <AddAction label="Log weight" onPress={() => openNew('weight')} />;
   }
 
   function renderTrend() {
@@ -1287,9 +1281,9 @@ export default function BodyMetricsScreen() {
     // single weigh-in read plain "Trend", never "last year" over nothing).
     const heading = weighIns.length >= 2 ? trendTitle(windowKey) : 'Trend';
     if (entriesStatus === 'loading') return <SkeletonCard height={300} />;
-    if (entriesStatus === 'error') return errorCard(heading, 'trend');
+    if (entriesStatus === 'error') return errorBlock(heading, 'trend');
     const unit = weightChartUnitLabel(bwu);
-    const chartWidth = windowWidth - spacing.lg * 2 - spacing.lg * 2;
+    const chartWidth = windowWidth - t.screenPadding * 2 - pv.space.sm * 2;
     const summary = chart.ready
       ? (policy.show.takeaway && chart.takeaway
         ? `${heading}. ${chart.takeaway}`
@@ -1297,8 +1291,8 @@ export default function BodyMetricsScreen() {
       : heading;
     const note = chartUnitNote(bwu);
     return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow(heading, trendInfo(bwu, { includeSteady: policy.show.takeaway }))}
+      <View style={styles.section}>
+        <SectionHead title={heading} info={<InfoTooltip text={trendInfo(bwu, { includeSteady: policy.show.takeaway })} size={14} />} />
         {weighIns.length >= 2 ? (
           // The shared SegmentedControl (a text switch with an underline), not a row of Chips: a selected Chip
           // carries a check, and "check + 3 months" is wider than a quarter of the card at 412, so the label wrapped or
@@ -1312,7 +1306,7 @@ export default function BodyMetricsScreen() {
         ) : null}
         {chart.ready ? (
           <>
-            <View style={styles.chartWrap}>
+            <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }]}>
               <VolyumeChart
                 data={chart.data}
                 data2={chart.data2}
@@ -1350,17 +1344,17 @@ export default function BodyMetricsScreen() {
                 { key: 'weighins', label: 'Weigh-ins', swatch: { fill: t.colors.textMuted } },
               ]}
             />
-            {note ? <Text style={live.caption}>{note}</Text> : null}
-            {policy.show.takeaway && chart.takeaway ? <Text style={live.bodySm}>{chart.takeaway}</Text> : null}
+            {note ? <Role role="detail" muted>{note}</Role> : null}
+            {policy.show.takeaway && chart.takeaway ? <Role role="body" muted>{chart.takeaway}</Role> : null}
           </>
         ) : (
-          <Text style={live.bodySm}>
+          <Role role="body" muted>
             {weighIns.length < 2
               ? 'The chart starts once you have two weigh-ins.'
               : 'Fewer than two weigh-ins fall in this window.'}
-          </Text>
+          </Role>
         )}
-      </Card>
+      </View>
     );
   }
 
@@ -1369,28 +1363,25 @@ export default function BodyMetricsScreen() {
     if (maintenance.status === 'loading') return <SkeletonCard height={150} />;
     if (maintenance.status === 'error') {
       return (
-        <Card padding="lg" style={styles.card}>
-          {titleRow(MAINTENANCE_TITLE, MAINTENANCE_INFO)}
-          <Text style={live.bodySm}>{readErrorLine('maintenance estimate')}</Text>
-        </Card>
+        <View style={styles.section}>
+          <SectionHead title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
+          <Role role="body" muted>{readErrorLine('maintenance estimate')}</Role>
+        </View>
       );
     }
     if (!maintenanceVm) return null;
     return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow(MAINTENANCE_TITLE, MAINTENANCE_INFO)}
+      <View style={styles.section}>
+        <SectionHead title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
         {maintenanceVm.figure ? (
-          <View style={styles.hero}>
-            <View style={styles.figureRow}>
-              <Text style={live.heroNumber}>{maintenanceVm.figure.number}</Text>
-              <Text style={live.figureUnit}>{maintenanceVm.figure.unit}</Text>
-            </View>
-            <Text style={live.bodySm}>{maintenanceVm.figure.estimated}</Text>
+          <View>
+            <DisplayFigure role="stat">{`${maintenanceVm.figure.number} ${maintenanceVm.figure.unit}`}</DisplayFigure>
+            <Role role="detail" muted>{maintenanceVm.figure.estimated}</Role>
           </View>
         ) : null}
-        <Text style={live.body}>{maintenanceVm.line}</Text>
-        {policy.show.intake && intakeText ? <Text style={live.bodySm}>{intakeText}</Text> : null}
-      </Card>
+        <Role role="body">{maintenanceVm.line}</Role>
+        {policy.show.intake && intakeText ? <Role role="body" muted>{intakeText}</Role> : null}
+      </View>
     );
   }
 
@@ -1399,76 +1390,75 @@ export default function BodyMetricsScreen() {
     const lines = recompLines(recompVm, units);
     const shareParams = buildRecompShareParams(recompVm, units);
     return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow('Recomposition', GLOSSARY.recomposition)}
+      <View style={styles.section}>
+        <SectionHead title="Recomposition" info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />} />
         {lines.map((line, i) => (
-          <Text key={line} style={i === 0 ? live.bodyStrong : live.body}>{line}</Text>
+          <Role key={line} role="body" muted={i !== 0}>{line}</Role>
         ))}
         {shareParams ? (
-          <TouchableOpacity
-            style={[styles.shareRow, live.shareRow]}
+          <AddAction
+            label="Create share image"
+            icon="image-outline"
             onPress={() => navigation.navigate('ShareCard', { milestoneData: shareParams })}
-            accessibilityRole="button"
-            accessibilityLabel="Create share image"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="image-outline" size={16} color={t.colors.textSecondary} />
-            <Text style={live.shareText}>Create share image</Text>
-          </TouchableOpacity>
+          />
         ) : null}
-      </Card>
-    );
-  }
-
-  function readingRow({ key, label, value, unit, latest, previous, detail, changeUnit }) {
-    const change = policy.show.measurementChange ? readingChangeLine(latest, previous, changeUnit) : null;
-    return (
-      <View key={key} style={styles.readingRow}>
-        <View style={styles.readingHead}>
-          <Text style={live.readingLabel}>{label}</Text>
-          <Text style={live.readingValue}>{`${value}${unit}`}</Text>
-        </View>
-        <Text style={live.caption}>{detail}</Text>
-        {change ? <Text style={live.bodySm}>{change}</Text> : null}
       </View>
     );
   }
 
-  function renderReadings() {
+  function readingRow({ key, label, value, unit, latest, previous, detail, changeUnit, first }) {
+    const change = policy.show.measurementChange ? readingChangeLine(latest, previous, changeUnit) : null;
+    return <HairlineRow key={key} first={first} label={label} value={`${value}${unit}`} detail={detail} detail2={change} />;
+  }
+
+  // "Measurements": the approved frame's hairline rows with "+ Add measurements" under them. Body fat is a reading
+  // like the sites, so it is one of the rows; the entry form opens in place of the action.
+  function renderMeasurements() {
     if (!policy.show.measurements || entriesStatus !== 'ready') return null;
     const { bodyFat, sites } = readings;
-    if (!bodyFat.latest && !sites.length) return null;
+    const has = !!bodyFat.latest || sites.length > 0;
     return (
-      <Card padding="lg" style={styles.card}>
-        {titleRow('Body fat and measurements')}
-        {bodyFat.latest ? readingRow({
-          key: 'body_fat',
-          label: 'Body fat',
-          value: String(Math.round(bodyFat.latest.value * 10) / 10),
-          unit: '%',
-          latest: bodyFat.latest,
-          previous: bodyFat.previous,
-          changeUnit: '%',
-          detail: [
-            shortDate(bodyFat.latest.metric_date),
-            BODY_FAT_METHOD_LABELS[bodyFat.latest.entry.body_fat_source] ?? null,
-          ].filter(Boolean).join(' · '),
-        }) : null}
-        {sites.map((s) => readingRow({
-          key: s.key,
-          label: s.label,
-          value: String(Math.round(s.latest.value * 10) / 10),
-          unit: ' cm',
-          latest: s.latest,
-          previous: s.previous,
-          changeUnit: 'cm',
-          detail: shortDate(s.latest.metric_date),
-        }))}
-      </Card>
+      <View style={styles.section}>
+        <SectionHead title="Measurements" />
+        {has ? (
+          <View>
+            {bodyFat.latest ? readingRow({
+              key: 'body_fat',
+              first: true,
+              label: 'Body fat',
+              value: String(Math.round(bodyFat.latest.value * 10) / 10),
+              unit: '%',
+              latest: bodyFat.latest,
+              previous: bodyFat.previous,
+              changeUnit: '%',
+              detail: [
+                shortDate(bodyFat.latest.metric_date),
+                BODY_FAT_METHOD_LABELS[bodyFat.latest.entry.body_fat_source] ?? null,
+              ].filter(Boolean).join(' · '),
+            }) : null}
+            {sites.map((s, i) => readingRow({
+              key: s.key,
+              first: !bodyFat.latest && i === 0,
+              label: s.label,
+              value: String(Math.round(s.latest.value * 10) / 10),
+              unit: ' cm',
+              latest: s.latest,
+              previous: s.previous,
+              changeUnit: 'cm',
+              detail: shortDate(s.latest.metric_date),
+            }))}
+          </View>
+        ) : (
+          <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
+        )}
+        {policy.show.actions ? (formMode === 'measure'
+          ? renderEntryForm()
+          : <AddAction label="Add measurements" onPress={() => openNew('measure')} />) : null}
+      </View>
     );
   }
 
-  function renderHistoryRow(entry) {
+  function renderHistoryRow(entry, index) {
     if (formMode === 'edit' && editingEntry?.id === entry.id) {
       return <View key={entry.id} style={styles.inlineForm}>{renderEntryForm({ inline: true })}</View>;
     }
@@ -1479,61 +1469,58 @@ export default function BodyMetricsScreen() {
     const detail = historyRowDetail(entry, SITE_LABELS);
     const note = noteForDisplay(entry);
     return (
-      <TouchableOpacity
+      <HairlineRow
         key={entry.id}
-        style={[styles.historyRow, live.historyRow]}
+        first={index === 0}
+        label={title}
+        detail={detail}
+        detail2={note}
         onPress={() => openEdit(entry)}
-        accessibilityRole="button"
         accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}`}
-      >
-        <View style={styles.historyText}>
-          <Text style={live.historyTitle}>{title}</Text>
-          {detail ? <Text style={live.caption}>{detail}</Text> : null}
-          {note ? <Text style={live.bodySm}>{note}</Text> : null}
-        </View>
-        <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-      </TouchableOpacity>
+      />
     );
   }
 
   function renderHistory() {
     if (!policy.show.history) return null;
     if (entriesStatus === 'loading') return <SkeletonCard height={220} />;
-    if (entriesStatus === 'error') return errorCard('History', 'history');
+    if (entriesStatus === 'error') return errorBlock('History', 'history');
     const { groups, future } = historyView;
     if (!groups.length && !future.length && !canShowEarlier) return null;
     return (
       <View style={styles.section}>
-        <SectionLabel heading>History</SectionLabel>
+        <SectionHead title="History" />
         {future.length ? (
-          <Card padding="md" style={styles.card}>
-            <Text style={live.groupHeader}>Future dates</Text>
+          <View>
+            <Role role="detail" muted>Future dates</Role>
             {future.map(renderHistoryRow)}
-          </Card>
+          </View>
         ) : null}
         {groups.map((g) => (
-          <Card key={g.key} padding="md" style={styles.card}>
-            <Text style={live.groupHeader}>
+          <View key={g.key}>
+            <Role role="detail" muted style={styles.groupHeader}>
               {(t.redesign ? keepFigureWithUnit : (x) => x)(weekGroupHeader({
                 weekStartMs: g.weekStartMs, count: g.count, averageKg: g.averageKg, open: g.open, bwu,
                 withholdAverage: policy.withhold,
               }))}
-            </Text>
+            </Role>
             {g.entries.map(renderHistoryRow)}
-          </Card>
+          </View>
         ))}
         {!groups.length && !future.length ? (
-          <Text style={live.bodySm}>No entries in these weeks.</Text>
+          <Role role="body" muted>No entries in these weeks.</Role>
         ) : null}
         {canShowEarlier ? (
-          <Button
-            title="Show earlier weeks"
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            onPress={showEarlier}
-            accessibilityLabel="Show earlier weeks"
-          />
+          <View style={styles.sectionAction}>
+            <Button
+              title="Show earlier weeks"
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={showEarlier}
+              accessibilityLabel="Show earlier weeks"
+            />
+          </View>
         ) : null}
       </View>
     );
@@ -1573,10 +1560,11 @@ export default function BodyMetricsScreen() {
           // while a field is focused only dismisses the keyboard.
           keyboardShouldPersistTaps="handled"
         >
-          {renderThisWeek()}
-          {renderActions()}
+          {renderHero()}
           {renderTrend()}
-          {renderReadings()}
+          {renderLogWeight()}
+          {renderWeekStats()}
+          {renderMeasurements()}
           {/* F-097: the person's own log first, the two estimates after it. */}
           {renderHistory()}
           {renderCalories()}
@@ -1597,7 +1585,7 @@ export default function BodyMetricsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },
   optInContent: { padding: spacing.lg },
   confirmCard: {
     borderRadius: radius.lg, padding: spacing.xl,
@@ -1608,15 +1596,14 @@ const styles = StyleSheet.create({
   confirmBtn: { marginTop: spacing.sm },
   confirmHelpline: { marginTop: spacing.sm },
 
-  card: { gap: spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  hero: { gap: spacing.xxs },
-  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  figureRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
-
-  actionRow: { flexDirection: 'row', gap: spacing.sm },
-  actionRowStacked: { flexDirection: 'column' },
-  actionBtn: { flex: 1 },
+  // Sections sit on the page, in no box: a heading, then its content, a step apart.
+  section: { gap: pv.space.sm },
+  sectionAction: { alignSelf: 'flex-start' },
+  hero: { gap: pv.space.xs },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs },
+  groupHeader: { paddingTop: pv.space.xs },
+  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.sm },
+  formPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
 
   formBody: { gap: spacing.md },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -1648,25 +1635,7 @@ const styles = StyleSheet.create({
   formButtons: { flexDirection: 'row', gap: spacing.sm },
   formBtn: { flex: 1 },
   inlineForm: { paddingVertical: spacing.sm },
-
-  chartWrap: { marginHorizontal: -spacing.xs },
-
-  shareRow: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs,
-    minHeight: touchTarget.minimum, borderRadius: radius.full, borderWidth: 1,
-    paddingHorizontal: spacing.sm, marginTop: spacing.xs,
-  },
-
-  readingRow: { gap: spacing.xxs, paddingVertical: spacing.xs },
-  readingHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-
-  section: { gap: spacing.sm },
-  historyRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: touchTarget.minimum, paddingVertical: spacing.sm, gap: spacing.sm,
-    borderTopWidth: 1,
-  },
-  historyText: { flex: 1, gap: spacing.xxs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });
 
 // CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above carries
@@ -1684,15 +1653,6 @@ function buildLiveStyles(t) {
     confirmBody: { ...ty.bodySm, color: c.textSecondary },
     confirmHelpline: { ...ty.caption, color: c.textMuted },
 
-    heroNumber: { ...ty.num('h2'), color: c.textPrimary },
-    heroLabel: { ...ty.bodyStrong, color: c.textPrimary },
-    heroDayZero: { ...ty.bodyStrong, color: c.textPrimary },
-    figureUnit: { ...ty.bodyStrong, color: c.textPrimary },
-    body: { ...ty.body, color: c.textPrimary },
-    bodyStrong: { ...ty.bodyStrong, color: c.textPrimary },
-    bodySm: { ...ty.bodySm, color: c.textSecondary },
-    caption: { ...ty.caption, color: c.textMuted },
-
     formTitle: { ...ty.title, color: c.textPrimary },
     formLabel: { ...ty.bodySm, color: c.textSecondary },
     unitText: { ...ty.bodySm, color: c.textSecondary },
@@ -1701,15 +1661,5 @@ function buildLiveStyles(t) {
     dateText: { ...ty.bodyStrong, color: c.textPrimary },
     moreToggle: { borderTopColor: c.border },
     moreToggleText: { ...ty.bodySm, color: c.textSecondary },
-
-    shareRow: { borderColor: c.border, backgroundColor: c.surface2 },
-    shareText: { ...ty.label, color: c.textPrimary },
-
-    readingLabel: { ...ty.bodyStrong, color: c.textPrimary },
-    readingValue: { ...ty.num('bodyStrong'), color: c.textPrimary },
-
-    groupHeader: { ...ty.label, color: c.textSecondary },
-    historyRow: { borderTopColor: c.borderSubtle },
-    historyTitle: { ...ty.num('bodyStrong'), color: c.textPrimary },
   };
 }

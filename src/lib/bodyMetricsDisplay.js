@@ -194,17 +194,36 @@ export function roundToDisplay(kg, bwu = 'st') {
 }
 
 /**
- * This week against last: "This week's average so far is 82.3 kg, 0.2 kg below
- * last week's." Omitted (null) until last week holds two weigh-ins. "so far"
- * because the week is open. The two counts are not repeated here (F-098): the
- * hero line above already says how many weigh-ins this week holds.
+ * A signed weight change in the person's units, as the This week stats print it: "−0.2 kg", "+0.5 kg", "No change".
+ * The amount is the PRINTED one (`formatWeightAmount`), so a move too small to show reads "No change" and never "+0.0 kg".
  */
-export function weekComparisonLine({ thisWeek, lastWeek, bwu = 'st' }) {
+export function signedWeightChange(diffKg, bwu = 'st') {
+  const n = Number(diffKg);
+  if (!Number.isFinite(n)) return null;
+  const amount = formatWeightAmount(n, bwu);
+  const shown = parseFloat(trimDecimals(roundToDisplay(Math.abs(n), bwu), 2));
+  if (!(shown > 0) || Math.abs(n) < 0.01) return 'No change';
+  return `${n < 0 ? '\u2212' : '+'}${amount}`;
+}
+
+/**
+ * The "Change this week" stat: this week's average so far against last week's, each rounded as the screen prints it
+ * (so two averages that both read 82.3 kg are "No change", never "+0.1 kg"). Null until last week holds two weigh-ins and
+ * this week one. The two counts are not repeated here (F-098): the hero's own caption says how many weigh-ins this
+ * week holds.
+ */
+export function weekChangeStat({ thisWeek, lastWeek, bwu = 'st' }) {
   if (!thisWeek || !lastWeek || !(thisWeek.count > 0) || !(lastWeek.count >= 2)) return null;
   const diff = roundToDisplay(thisWeek.averageKg, bwu) - roundToDisplay(lastWeek.averageKg, bwu);
-  const level = Math.abs(diff) < 0.01;
-  const relation = level ? 'level with' : `${formatWeightAmount(diff, bwu)} ${diff < 0 ? 'below' : 'above'}`;
-  return `This week's average so far is ${formatBodyWeight(thisWeek.averageKg, bwu)}, ${relation} last week's.`;
+  const value = signedWeightChange(Math.abs(diff) < 0.01 ? 0 : diff, bwu);
+  return value ? { value, label: 'Average against last week' } : null;
+}
+
+/** The "Change in 2 weeks" stat: the trend's own two-week move (`twoWeekTrend`), null until that reading is enough. */
+export function fortnightChangeStat(twoWeek, bwu = 'st') {
+  if (!twoWeek?.enough) return null;
+  const value = signedWeightChange(twoWeek.deltaKg, bwu);
+  return value ? { value, label: twoWeekWindowPhrase(twoWeek).replace(/^over the last/, 'Change over the last') } : null;
 }
 
 /** "Day to day your weight usually moves within 0.4 kg." Null without a swing. */

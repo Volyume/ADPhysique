@@ -34,7 +34,6 @@ import { View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { format } from 'date-fns/format';
 
-import Text from '../Text';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { NavRow, NavGroup } from '../NavRow';
@@ -42,14 +41,13 @@ import { SkeletonCard } from '../Skeleton';
 import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
+import { Role, SectionHead, CalmNote, Rule, Stat } from './PageParts';
 import Icon from '../Icon';
 import PressableCard from '../PressableCard';
-import SectionLabel from '../SectionLabel';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
 import useWeightTrend from '../../hooks/useWeightTrend';
 import useVisualPillar from '../../hooks/useVisualPillar';
-import { designRole } from '../../styles/designRole';
 import { redesignTokens } from '../../styles/theme';
 import { loadMuscleRecovery } from '../../lib/recovery/load';
 import { buildRecoveryPillarCopy } from '../../lib/recovery/recoveryPillar';
@@ -58,68 +56,12 @@ import {
   STRENGTH_EXPLAINER, STRENGTH_LABEL, strengthHeadline, personalBestCard, bodyweightSection, trainingWeekFigures,
 } from '../../lib/progress/progressHome';
 import { logError } from '../../lib/errorLog';
-import { joinSep } from '../../lib/displayFormat';
 import { recentMonthRecapParams, recapBannerText, recapDoorRows, RECAP_GATE } from '../../lib/progress/recapDoor';
 
 // How long a `focusWeightTrend` arrival waits for the sections to lay out before Bodyweight is measured and scrolled to.
 const FOCUS_BODY_DELAY_MS = 350;
 
 const pv = redesignTokens;
-
-function Role({ role, muted, style, children, ...rest }) {
-  const t = useTheme();
-  const r = designRole(role, muted ? t.colors.textMuted : t.colors.textPrimary);
-  return <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, style]} {...rest}>{children}</Text>;
-}
-
-/** A section's heading with its one link. The link wraps under the heading at large text instead of cutting. */
-function SectionHead({ title, linkLabel, onLinkPress, linkHint }) {
-  return (
-    <View style={styles.sectionHead}>
-      <View style={styles.sectionTitle}><SectionLabel variant="title" heading>{title}</SectionLabel></View>
-      {linkLabel ? (
-        <Button
-          title={linkLabel}
-          trailingIcon="chevron-forward"
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          style={styles.linkAction}
-          onPress={onLinkPress}
-          accessibilityLabel={linkHint ? `${linkLabel}. ${linkHint}` : linkLabel}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/** A calm note in place of a withheld figure: a quiet panel, the line as the code has it. */
-function CalmNote({ title, children }) {
-  const t = useTheme();
-  return (
-    <View style={[styles.note, { backgroundColor: t.colors.surface }]} accessibilityLabel={joinSep(title, children)} accessible>
-      {title ? <Role role="labelStrong">{title}</Role> : null}
-      <Role role="body" muted>{children}</Role>
-    </View>
-  );
-}
-
-function Rule() {
-  const t = useTheme();
-  return <View style={[styles.rule, { backgroundColor: t.colors.borderSubtle }]} />;
-}
-
-function Stat({ value, label, ring }) {
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value}. ${label}`}>
-      <View style={styles.statFigure}>
-        <DisplayFigure role="stat">{value}</DisplayFigure>
-        {ring ? <Ring value={ring[0]} max={ring[1]} size={44} /> : null}
-      </View>
-      <Role role="detail" muted>{label}</Role>
-    </View>
-  );
-}
 
 /** The approved "Personal best" card: the label, the lift, its best set, and the chevron that says it opens the exercise. */
 function PersonalBest({ card, onPress }) {
@@ -359,22 +301,15 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
 const styles = StyleSheet.create({
   page: { gap: pv.space.lg },
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
-  sectionTitle: { flexShrink: 1 },
   strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
   strengthText: { flex: 1, minWidth: 0 },
   tight: { marginTop: pv.space.xs },
   tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
   action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
-  rule: { height: StyleSheet.hairlineWidth },
-  note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
   pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, borderRadius: pv.round.panel, padding: pv.space.lg, minHeight: pv.hit.min },
   pbText: { flex: 1, minWidth: 0, gap: pv.space.xs },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
-  stat: { flexGrow: 1, flexBasis: 140, gap: pv.space.hair },
-  // The ring drops under the figure when the pair does not fit the cell (large text), never over the next stat.
-  statFigure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.xs },
   // A text action lines up with the heading above it: its own side padding is pulled back.
   linkAction: { marginLeft: -pv.space.md },
 });

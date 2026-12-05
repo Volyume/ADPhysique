@@ -65,10 +65,10 @@ describe('BodyMetricsScreen failed reads (item 11)', () => {
 
   test('each card says so under its own title: "Couldn\'t load your ... just now."', () => {
     expect(source).toMatch(/const readErrorLine = \(what\) => `Couldn't load your \$\{what\} just now\.`;/);
-    expect(source).toMatch(/errorCard\('This week', 'weigh-ins'\)/);
+    expect(source).toMatch(/errorBlock\('Trend weight', 'weigh-ins'\)/);
     expect(source).toMatch(/const heading = weighIns\.length >= 2 \? trendTitle\(windowKey\) : 'Trend';/);
-    expect(source).toMatch(/errorCard\(heading, 'trend'\)/);
-    expect(source).toMatch(/errorCard\('History', 'history'\)/);
+    expect(source).toMatch(/errorBlock\(heading, 'trend'\)/);
+    expect(source).toMatch(/errorBlock\('History', 'history'\)/);
     expect(source).toMatch(/readErrorLine\('maintenance estimate'\)/);
     expect(source).toMatch(/logError\('BodyMetricsScreen\.loadMaintenance'/);
   });
@@ -80,12 +80,9 @@ describe('BodyMetricsScreen failed reads (item 11)', () => {
 });
 
 describe('BodyMetricsScreen share control', () => {
-  test('the recomposition CTA is a contained control, not loose amber text', () => {
-    expect(source).toContain('<Ionicons name="image-outline" size={16} color={t.colors.textSecondary} />');
-    expect(source).toMatch(/shareRow: \{[\s\S]*?minHeight: touchTarget\.minimum,/); // the touch-target token, no raw dp (closing review)
-    expect(source).toMatch(/shareRow: \{ borderColor: c\.border, backgroundColor: c\.surface2 \}/);
-    expect(source).toMatch(/shareText: \{ \.\.\.ty\.label, color: c\.textPrimary \}/);
-    expect(source).toMatch(/Create share image/);
+  test('the recomposition share action is the one tertiary add action, not a local pill (LOC-867)', () => {
+    expect(source).toMatch(/<AddAction[\s\S]*?label="Create share image"[\s\S]*?icon="image-outline"/);
+    expect(source).not.toMatch(/shareRow|shareText/);
   });
 
   test('the free/Pro read-only upsell card is gone (Volyume is fully free, founder decision 2026-09-03)', () => {
