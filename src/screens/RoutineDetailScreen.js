@@ -2,10 +2,13 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, TouchableOpacity, Modal, ScrollView, Platform } from 'react-native';
 import Text from '../components/Text';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
+import PeekMenu from '../components/PeekMenu';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, iconSize, hitSlop, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, iconSize, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -160,11 +163,8 @@ function MuscleTagRow({ exercises }) {
   return (
     <Card style={tagStyles.section}>
       <SectionLabel tone="muted">Muscles worked</SectionLabel>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tagStyles.chipRow}
-      >
+      {/* F-418: the chips wrap onto the next line instead of running off the card's edge. */}
+      <View style={tagStyles.chipRow}>
         {coverage.map(({ muscle, count }) => {
           const displayName =
             MUSCLE_DISPLAY_NAMES[muscle] ||
@@ -193,12 +193,13 @@ function MuscleTagRow({ exercises }) {
             </View>
           );
         })}
-      </ScrollView>
+      </View>
     </Card>
   );
 }
 
 export default function RoutineDetailScreen({ navigation, route }) {
+  const rowMenuRef = useRef(null);
   const toast = useToast();
   const { routineId } = route.params || {};
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
@@ -1323,10 +1324,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const heldSwapCount = exercises.filter(({ routineExercise }) => !!sessionSwaps[routineExercise?.id]).length;
   const listHeader = (
     <>
+      {/* F-418: this is the edit screen, so Start is a secondary choice here, not its one filled main action. */}
       <Button
         title="Start this workout"
+        variant="secondary"
         icon="play-circle"
-        size="lg"
         onPress={handleStartWorkout}
         style={styles.startBtn}
       />
@@ -1383,6 +1385,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
             accessibilityRole={isReordering ? undefined : 'button'}
             accessibilityLabel={isReordering ? undefined : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}`)}
           >
+            <View style={styles.exerciseHeadRow}>
             <View style={[styles.orderBadge, live.orderBadge, exercise.unresolved && [styles.orderBadgeUnresolved, live.orderBadgeUnresolved]]}>
               <Text style={[styles.orderNum, live.orderNum]}>{index + 1}</Text>
             </View>
@@ -1447,40 +1450,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   (exercise.primaryMuscle || '').charAt(0).toUpperCase() +
                   (exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
               </Text>
-              {(() => {
-                // C16 job 10 (completion pass): the reason the SELECTOR
-                // recorded when it chose this exercise, read from the saved
-                // row. It is the honest answer to "why is this here" - the
-                // subregion template below it describes what the movement
-                // does, which is a different question and was previously
-                // the only answer available. The template still covers
-                // plans generated before the reason was persisted, and
-                // manually added exercises, which genuinely have no
-                // engine reason.
-                const chosen = explainSelection(routineExercise.selectionReason);
-                const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                return why ? <Text style={[styles.exerciseWhy, live.exerciseWhy]}>{why}</Text> : null;
-              })()}
-              {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
-                  for a row conflicted with the user's capability rules.
-                  Resolved from the FULL library (routine rows carry partial
-                  exercise objects without demand columns). Purely
-                  informational - the row's existing Swap icon is the
-                  action path, no new button. */}
-              {(() => {
-                // Lead tighten (W3 review): only a FULL library row is
-                // judged - the routine row's partial exercise object has no
-                // demand columns and would read unknown-conflicts, marking
-                // an unresolved row with a caption it cannot earn.
-                const fullRow = allExercisesById.get(exercise.id);
-                const note = fullRow
-                  ? capabilityPlanCaption(
-                    planCapState, fullRow,
-                    capabilityServeOutcomes?.get(routineExercise.id) ?? null,
-                  )
-                  : null;
-                return note ? <Text style={[styles.exerciseCapabilityNote, live.exerciseCapabilityNote]}>{note}</Text> : null;
-              })()}
             </View>
             {isReordering ? (
               <View style={styles.reorderActions}>
@@ -1516,46 +1485,63 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={styles.cardActions}>
-                <TouchableOpacity
-                  onPress={() => openEdit(routineExercise, exercise)}
-                  hitSlop={hitSlop}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit ${exercise.name}`}
-                >
-                  <Ionicons name="create-outline" size={20} color={t.colors.textMuted} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => handleOpenSwap(routineExercise, exercise)}
-                  hitSlop={hitSlop}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Swap ${exercise.name}`}
-                >
-                  <Ionicons name="swap-horizontal" size={20} color={t.colors.textMuted} />
-                </TouchableOpacity>
-                {/* C9 Work 2: tell Volyume to stop offering this exercise.
-                    Distinct from Remove, which only takes it out of this
-                    routine: this is a durable preference that every builder
-                    and suggestion surface respects. It never deletes any
-                    training history. */}
-                <TouchableOpacity
-                  onPress={() => openAvoidSheet(routineExercise, exercise)}
-                  hitSlop={hitSlop}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Stop suggesting ${exercise.name}`}
-                >
-                  <Ionicons name="eye-off-outline" size={20} color={t.colors.textMuted} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => removeExercise(routineExercise, exercise.name)}
-                  hitSlop={hitSlop}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${exercise.name}`}
-                >
-                  <Ionicons name="trash-outline" size={20} color={t.colors.error} />
-                </TouchableOpacity>
-              </View>
+              // F-418, F-447: one 48 dp overflow replaces the four icons (edit, swap, stop suggesting, a red delete that
+              // was always visible), so the name and notes get the width. Delete lives only in the menu, and
+              // "stop suggesting" (F-399) is a named choice in it, reachable on every row.
+              <Press
+                label={`Options for ${exercise.name}`}
+                visual={24}
+                style={styles.cardOverflow}
+                onPress={() => rowMenuRef.current?.open({
+                  title: exercise.name,
+                  items: [
+                    { icon: 'create-outline', label: 'Edit sets and reps', onPress: () => openEdit(routineExercise, exercise) },
+                    { icon: 'swap-horizontal', label: 'Swap exercise', onPress: () => handleOpenSwap(routineExercise, exercise) },
+                    { icon: 'eye-off-outline', label: 'Stop suggesting this exercise', onPress: () => openAvoidSheet(routineExercise, exercise) },
+                    { icon: 'trash-outline', label: 'Remove from workout', destructive: true, onPress: () => removeExercise(routineExercise, exercise.name) },
+                  ],
+                })}
+              >
+                <Icon name="more" role="control" color={t.colors.textMuted} />
+              </Press>
             )}
+            </View>
+            <View style={styles.exerciseNotes}>
+              {(() => {
+                // C16 job 10 (completion pass): the reason the SELECTOR
+                // recorded when it chose this exercise, read from the saved
+                // row. It is the honest answer to "why is this here" - the
+                // subregion template below it describes what the movement
+                // does, which is a different question and was previously
+                // the only answer available. The template still covers
+                // plans generated before the reason was persisted, and
+                // manually added exercises, which genuinely have no
+                // engine reason.
+                const chosen = explainSelection(routineExercise.selectionReason);
+                const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
+                return why ? <Text style={[styles.exerciseWhy, live.exerciseWhy]}>{why}</Text> : null;
+              })()}
+              {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
+                  for a row conflicted with the user's capability rules.
+                  Resolved from the FULL library (routine rows carry partial
+                  exercise objects without demand columns). Purely
+                  informational - the row's existing Swap icon is the
+                  action path, no new button. */}
+              {(() => {
+                // Lead tighten (W3 review): only a FULL library row is
+                // judged - the routine row's partial exercise object has no
+                // demand columns and would read unknown-conflicts, marking
+                // an unresolved row with a caption it cannot earn.
+                const fullRow = allExercisesById.get(exercise.id);
+                const note = fullRow
+                  ? capabilityPlanCaption(
+                    planCapState, fullRow,
+                    capabilityServeOutcomes?.get(routineExercise.id) ?? null,
+                  )
+                  : null;
+                return note ? <Text style={[styles.exerciseCapabilityNote, live.exerciseCapabilityNote]}>{note}</Text> : null;
+              })()}
+            </View>
           </TouchableOpacity>
   );
 
@@ -1573,7 +1559,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Edit workout" right={reorderToggle} />
+      <BackHeader title={routine?.name || 'Edit workout'} right={reorderToggle} />
       {isReordering ? (
         // D32 (2026-07-10): true long-press drag, block-aware (see
         // handleMoveExercise's own comment). FlashList's virtualisation
@@ -1933,6 +1919,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         onSelect={(ex) => { setShowSwapPicker(false); handleConfirmSwap(ex); }}
         saveLabel="Swap in"
       />
+      <PeekMenu ref={rowMenuRef} />
     </SafeAreaView>
   );
 }
@@ -1942,9 +1929,7 @@ const styles = StyleSheet.create({
   list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   startBtn: { marginBottom: spacing.xl },
   exerciseCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
@@ -1970,6 +1955,9 @@ const styles = StyleSheet.create({
   },
   orderBadgeUnresolved: { backgroundColor: withAlpha(colors.warning, 0.251) },
   orderNum: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textSecondary },
+  exerciseHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  exerciseNotes: { gap: spacing.xxs },
+  cardOverflow: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   exerciseInfo: { flex: 1, gap: spacing.xxs },
   exerciseTitleRow: {
     flexDirection: 'row',
@@ -2116,6 +2104,7 @@ const tagStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     paddingRight: spacing.xs,
+    flexWrap: 'wrap',
   },
   chip: {
     borderRadius: radius.full,

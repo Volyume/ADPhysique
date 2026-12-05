@@ -13,6 +13,8 @@ import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import Stepper from '../components/Stepper';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
+import Press from '../components/Press';
+import SegmentedControl from '../components/SegmentedControl';
 import TextField from '../components/TextField';
 import BottomSheet from '../components/BottomSheet';
 import InfoTooltip from '../components/InfoTooltip';
@@ -50,16 +52,19 @@ import * as haptics from '../lib/haptics';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// F-150: one grammatical form, the verb phrase the rest of the app already uses for the same goals ("Build muscle",
+// "Get stronger" in onboarding and the library quiz), short enough to sit on one line. The label is saved as the
+// programme's goal text for a new plan.
 const GOALS = [
   { key: 'hypertrophy', label: 'Build muscle' },
-  { key: 'balanced',    label: 'Balanced bodybuilding' },
-  { key: 'aesthetic',   label: 'Aesthetic focus' },
-  { key: 'strength',    label: 'Strength-biased' },
+  { key: 'balanced',    label: 'Build a balanced physique' },
+  { key: 'aesthetic',   label: 'Improve aesthetics' },
+  { key: 'strength',    label: 'Get stronger' },
   { key: 'recomp',      label: 'Lose fat, keep muscle' },
 ];
 
-// Selectable training-days-per-week. Default stays 4 (the prior hardcoded
-// value) so existing behaviour is unchanged for users who don't touch it.
+// Selectable training-days-per-week. F-149: nothing is preselected (no default goal, no default four days), so the
+// plan never starts with days the person did not choose; the button says what is still needed.
 const DAY_COUNT_OPTIONS = [2, 3, 4, 5, 6];
 
 // S5: matches BuildWorkoutScreen's shipped defaults, so an exercise dropped
@@ -329,8 +334,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // Page 1 state
   const [page, setPage]               = useState(1);
   const [planName, setPlanName]       = useState('');
-  const [selectedGoal, setGoal]       = useState('hypertrophy');
-  const [daysPerWeek, setDaysPerWeek] = useState(4);
+  const [selectedGoal, setGoal]       = useState(null);
+  const [daysPerWeek, setDaysPerWeek] = useState(null);
 
   // Page 2 state
   const [programmeId, setProgrammeId]         = useState(null);
@@ -457,6 +462,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // three callers), when there is finally something worth keeping.
 
   function handleCreatePlan() {
+    if (!selectedGoal || !daysPerWeek) return;
     if (!planName.trim()) {
       toast.show('Enter a name for your plan', { variant: 'warning' });
       return;
@@ -1167,22 +1173,17 @@ export default function ManualBuilderScreen({ navigation, route }) {
             {/* Days per week */}
             <View style={styles.section}>
               <Text style={[styles.label, live.label]}>Training days per week</Text>
-              <View style={styles.pillWrap}>
-                {DAY_COUNT_OPTIONS.map(n => (
-                  <Chip
-                    key={n}
-                    label={String(n)}
-                    selected={daysPerWeek === n}
-                    onPress={() => { haptics.selection(); setDaysPerWeek(n); }}
-                    accessibilityLabel={`${n} training days per week`}
-                    style={styles.dayCountPill}
-                    labelStyle={[styles.pillText, live.pillText]}
-                  />
-                ))}
-              </View>
-              <Text style={[styles.hintText, live.hintText]}>
-                We&apos;ll create {daysPerWeek} empty days. You can add or remove days later.
-              </Text>
+              <SegmentedControl
+                options={DAY_COUNT_OPTIONS.map((n) => ({ label: String(n), value: n, accessibilityLabel: `${n} training days per week` }))}
+                value={daysPerWeek}
+                onChange={(n) => { haptics.selection(); setDaysPerWeek(n); }}
+                accessibilityLabel="Training days per week"
+              />
+              {daysPerWeek ? (
+                <Text style={[styles.hintText, live.hintText]}>
+                  This creates {daysPerWeek} empty days. You can add or remove days later.
+                </Text>
+              ) : null}
             </View>
 
             <Button variant="emphatic"
@@ -1191,6 +1192,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
               size="lg"
               style={styles.primaryBtn}
               onPress={handleCreatePlan}
+              disabled={!selectedGoal || !daysPerWeek}
+              disabledReason={!selectedGoal && !daysPerWeek ? 'Choose a goal and the training days to continue.' : !selectedGoal ? 'Choose a goal to continue.' : 'Choose the training days to continue.'}
               accessibilityLabel="Create plan and add workouts"
             />
           </ScrollView>
@@ -1468,16 +1471,15 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           </TouchableOpacity>
                         </View>
                         {groupIdx >= 0 && (
-                          <TouchableOpacity
+                          <Press
                             onPress={() => (isCircuit
                               ? handleUngroupCircuit(dayIdx, ex.supersetGroupId)
                               : handleUngroupSuperset(dayIdx, ex.supersetGroupId))}
-                            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Ungroup ${isCircuit ? 'circuit' : 'superset'} ${String.fromCharCode(65 + groupIdx)}`}
+                            visual={16}
+                            label={`Ungroup ${isCircuit ? 'circuit' : 'superset'} ${String.fromCharCode(65 + groupIdx)}`}
                           >
                             <Ionicons name="close-circle-outline" size={16} color={t.colors.textMuted} />
-                          </TouchableOpacity>
+                          </Press>
                         )}
                         {/* Phase 10 finding #1 (discoverability audit
                             2026-08-10): removal was long-press-only with a
@@ -1485,14 +1487,14 @@ export default function ManualBuilderScreen({ navigation, route }) {
                             control, mirroring the day-level trash icon at
                             :1006-1013. Reuses the same handler/undo-toast
                             path as the long press below - no new state. */}
-                        <TouchableOpacity
+                        {/* F-412: a 16 dp icon, 48 dp to press (Press grows the hit area to the minimum). */}
+                        <Press
                           onPress={() => handleLongPressExercise(dayIdx, ex.localId, ex.name)}
-                          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove ${ex.name}`}
+                          visual={16}
+                          label={`Remove ${ex.name}`}
                         >
                           <Ionicons name="trash-outline" size={16} color={t.colors.error} />
-                        </TouchableOpacity>
+                        </Press>
                       </TouchableOpacity>
                     );
                     }}
@@ -1710,13 +1712,6 @@ const styles = StyleSheet.create({
   },
   pillText: {
     ...type.label,
-  },
-  dayCountPill: {
-    minWidth: 48,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
   },
   hintText: {
     ...type.captionTight,

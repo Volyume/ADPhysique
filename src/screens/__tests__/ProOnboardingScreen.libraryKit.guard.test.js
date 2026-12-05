@@ -131,13 +131,14 @@ describe('F-16 REVISED: the answer is never stored as an equipment profile', () 
 
 describe('F-16 REVISED: one honest line, no claim of generation', () => {
   test('the completion line is the shared library-install line', () => {
-    expect(source).toMatch(/appAlert\('Plan ready', libraryKitInstalledLine\(libraryKit, planResult\.planName\)\);/);
+    // RE-POINTED (LOC-864, F-145): the line is said on the payoff card, not in a blocking alert before it.
+    expect(source).toMatch(/setPayoffNotes\(\[libraryKitInstalledLine\(libraryKit, planResult\.planName\)\]\);/);
   });
 
   test('the generation-only shortfall notes cannot fire for a kit install', () => {
     const successBranch = source.slice(
       source.indexOf("} else if (libraryKit) {\n          // F-16 REVISED: ONE line"),
-      source.indexOf('} else {\n          if (planResult.partial) {'),
+      source.indexOf('} else {\n          const notes = [];\n          if (planResult.partial) {'),
     );
     expect(successBranch).not.toMatch(/planShortfallNote|capabilityBlockedNote/);
   });

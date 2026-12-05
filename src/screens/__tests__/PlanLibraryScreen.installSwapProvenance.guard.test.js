@@ -18,7 +18,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'PlanLibraryScreen.js'), 'utf8');
+// RE-POINTED (LOC-864, F-147, F-148): the one add path, with its conflict replacement, is src/hooks/useAddLibraryPlan.js
+// now (the plan preview commits; the library card no longer does). The rule pinned is unchanged; `user.id` is `userId` there.
+const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useAddLibraryPlan.js'), 'utf8');
 
 describe('T2-28b: install-time replacement records a provenance row', () => {
   const site = SRC.indexOf('async function handleConflictReplacement(');
@@ -30,7 +32,7 @@ describe('T2-28b: install-time replacement records a provenance row', () => {
   });
 
   test('recordExerciseSwap is called beside updateRoutineExerciseExercise, scope PROGRAMME', () => {
-    expect(block).toContain('await recordExerciseSwap(user.id, conflict.exerciseId, picked.id, {');
+    expect(block).toContain('await recordExerciseSwap(userId, conflict.exerciseId, picked.id, {');
     expect(block).toContain('routineId: conflict.routineId ?? null,');
     expect(block).toContain('explicit: true,');
     expect(block).toContain('scope: SWAP_SCOPE.PROGRAMME,');

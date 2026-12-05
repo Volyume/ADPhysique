@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import Type from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -318,7 +319,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Create workout" />
+      <BackHeader title="New workout" />
 
       {/* L03-C5 (2026-07-09 design audit): the rep/weight TextFields sit in
           a ScrollView with the "Start training" footer below it in normal
@@ -327,7 +328,15 @@ export default function BuildWorkoutScreen({ navigation }) {
           ManualBuilderScreen) keeps the footer above the keyboard. */}
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
-        <Text style={[styles.subtitle, live.subtitle]}>Start blank and add whatever you want to do today. You can adjust sets, reps, rest and starting weight before you train.</Text>
+        {exercises.length === 0 ? (
+          // F-427: an empty workout used to be a subtitle and a long empty middle. It says what to do next, once.
+          <View style={styles.emptyGuide} testID="build-workout-empty">
+            <Type role="section">Nothing added yet</Type>
+            <Type role="sub" tone="muted">Add the exercises you want today, or start blank and add them as you go.</Type>
+          </View>
+        ) : (
+          <Text style={[styles.subtitle, live.subtitle]}>Adjust sets, reps, rest and starting weight before you train.</Text>
+        )}
 
         {exercises.map((item, index) => (
           <View key={item.key} style={[styles.exerciseCard, live.exerciseCard]}>
@@ -592,6 +601,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  emptyGuide: { gap: spacing.xs, paddingVertical: spacing.lg },
   safe: { flex: 1, backgroundColor: colors.background },
   keyboardAvoid: { flex: 1 },
   scroll: { flex: 1 },

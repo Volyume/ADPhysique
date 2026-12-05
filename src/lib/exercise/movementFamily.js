@@ -330,6 +330,20 @@ export function familyLabel(familyKey) {
   return FAMILY_LABELS[familyKey] ?? String(familyKey).replace(/_/g, ' ');
 }
 
+/**
+ * The movement patterns a person can choose to avoid, each with its plain label, in label order (F-399: the
+ * Avoided movements screen could only list and remove; it could not add). The keys are the ones
+ * `movementFamilyOf` resolves for an exercise, so a pattern chosen here constrains exactly what the same choice
+ * made from an exercise would. `side` and `press` are aliases of `lateral_raise` and `overhead_press`, left out.
+ * @returns {Array<{ key: string, label: string }>}
+ */
+export function listMovementFamilies() {
+  return Object.keys(FAMILY_LABELS)
+    .filter((key) => key !== 'side' && key !== 'press')
+    .map((key) => ({ key, label: FAMILY_LABELS[key] }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 // ---------------------------------------------------------------------------
 // Coverage roles
 // ---------------------------------------------------------------------------

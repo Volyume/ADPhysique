@@ -1443,6 +1443,21 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(nav.navigate).toHaveBeenLastCalledWith('PlanLibrary');
   });
 
+  test('the empty state is the approved block: one full-width action, Plans, then Your setup apart', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    const { tree } = await mountTrain({});
+    const action = findByLabel(tree, 'Start with a plan built from your setup').find((n) => typeof n.props.onPress === 'function');
+    expect(action).toBeTruthy();
+    const Button = require('../../components/Button').default;
+    const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Start with a plan')[0];
+    expect(btn.props.fullWidth).toBe(true);
+    const text = flattenText(tree);
+    expect(text.indexOf('Plans')).toBeLessThan(text.indexOf('Your setup'));
+    expect(text.indexOf('Your setup')).toBeLessThan(text.indexOf('Injuries & limitations'));
+    expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Your setup'));
+  });
+
   test('Previous plans and Archived plans are rows with their counts; their lists open in place and stay collapsed until asked', async () => {
     useAppStore.setState(USER);
     const other = { id: 'p2', name: 'Push Pull Legs', isActive: 0, tags: [] };

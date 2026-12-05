@@ -51,7 +51,7 @@ describe('ProOnboardingScreen premium polish guards', () => {
     // is right for a person under 18, whose gym step does not exist.
     // Coaching-first onboarding (founder brief 2026-10-19): `coaching` rides
     // it too, so the streamlined setup counts its own five steps.
-    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false })');
+    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false, stepLabel: stepLabelOverride = null })');
     expect(SOURCE).toContain('function QuestionGroup({ icon, title, sub, children })');
 
     const screenBody = SOURCE.slice(SOURCE.indexOf('export default function ProOnboardingScreen'));

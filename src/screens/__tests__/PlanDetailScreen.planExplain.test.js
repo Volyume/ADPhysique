@@ -30,6 +30,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// The add-to-my-plans sheet (src/hooks/useAddLibraryPlan.js) is pinned in its own suite; here it draws nothing.
+jest.mock('../../hooks/useAddLibraryPlan', () => ({ __esModule: true, default: () => ({ requestAdd: jest.fn(), addElement: null }) }));
 jest.mock('../../components/AnimatedEntrance', () => ({ children }) => children);
 jest.mock('../../components/Button', () => {
   const { Text } = require('react-native');

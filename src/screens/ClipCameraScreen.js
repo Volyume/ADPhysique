@@ -176,8 +176,12 @@ function ValueControl({
       accessibilityState={{ disabled: !!disabled }}
       testID={testID}
     >
-      <Text style={captionStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{caption}</Text>
-      <Text style={valueStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{value}</Text>
+      {/* F-428: one phrase, "Countdown 3 s", not two fragments the pill wraps apart at large text. */}
+      <Text style={captionStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>
+        {caption}
+        {' '}
+        <Text style={valueStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{value}</Text>
+      </Text>
     </Pressable>
   );
 }

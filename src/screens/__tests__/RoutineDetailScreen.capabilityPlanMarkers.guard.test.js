@@ -208,7 +208,8 @@ describe('rendered as plain text under the row; the existing Swap icon stays the
   });
 
   test('exactly one Swap affordance in the row (handleOpenSwap), no second capability-specific button added', () => {
-    const swapCalls = rowBlock.match(/onPress=\{\(\) => handleOpenSwap\(routineExercise, exercise\)\}/g) ?? [];
+    // RE-POINTED (LOC-864, F-418): the swap is one item in the row's overflow menu, still the only swap affordance.
+    const swapCalls = rowBlock.match(/onPress: \(\) => handleOpenSwap\(routineExercise, exercise\)/g) ?? [];
     expect(swapCalls.length).toBe(1);
     // The new marker block itself (bounded to just its own IIFE, not
     // everything after it in the row) carries no onPress/TouchableOpacity.

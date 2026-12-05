@@ -166,7 +166,8 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // every hook above (stable hook order).
   const nested = getFocusedRouteNameFromRoute(state.routes[state.index]);
   // F-244: the Year of lifts / recap story is a full-screen deck with its own close control.
-  if (nested === 'ActiveWorkout' || nested === 'YearOfLifts' || nested === 'RecapStory') return null;
+  // The camera is a full-screen surface too (F-428): the tab bar over the viewfinder was in the way of the record button.
+  if (nested === 'ActiveWorkout' || nested === 'YearOfLifts' || nested === 'RecapStory' || nested === 'ClipCamera') return null;
 
   return (
     <View>

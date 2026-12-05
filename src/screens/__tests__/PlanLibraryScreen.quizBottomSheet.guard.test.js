@@ -36,7 +36,8 @@ describe('PlanLibraryScreen quiz sheet (D36a)', () => {
     // Result step
     // RE-ANCHORED 2026-09-26 (D207 Lane G: "our" was a collaborative "we" for a coaching decision, now "your coach's")
     expect(quizWindow).toContain("Here is your coach's suggestion");
-    expect(quizWindow).toContain('accessibilityLabel={`Add ${quizResult.name}`}');
+    // RE-POINTED (LOC-864, F-148): the quiz suggests and the plan preview commits, so the result opens the plan.
+    expect(quizWindow).toContain('accessibilityLabel={`See ${quizResult.name}`}');
     // No-result step
     expect(quizWindow).toContain('No exact match found');
     expect(quizWindow).toContain('Browse all plans');
