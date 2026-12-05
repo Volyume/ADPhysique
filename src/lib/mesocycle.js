@@ -5,6 +5,16 @@
  *
  * Pure functions, no DB calls, no side effects.
  * All inputs are plain values or serialisable objects.
+ *
+ * WHAT IS LIVE HERE AND WHAT IS NOT (F-396, so nobody designs the plan flow
+ * against the wrong block). LIVE: BLOCK_PLANNED_WEEKS / BLOCK_DELOAD_WEEK (the
+ * 6-week block `activatePlanWithBlock` writes), localDaysElapsed,
+ * parseBlockStartMs, getCurrentBlockWeekIndex, getBlockStatus,
+ * blockCompletionState, applyTimeCrunch. NOT LIVE: MESO_SCHEDULE,
+ * getMesoSchedule, getCurrentMesoWeek, evaluateAutoReg and predictDeloadWeek
+ * are the old 5/6-week "experience schedule" narrative layer. They have no
+ * production caller; they stay as a DST cross-check and are a standing D37
+ * founder-triage item, so deleting them needs that ruling, not a clean-up.
  */
 
 // ---------------------------------------------------------------------------
@@ -28,6 +38,9 @@
 export const BLOCK_PLANNED_WEEKS = 6;
 export const BLOCK_DELOAD_WEEK = BLOCK_PLANNED_WEEKS; // the last week is the recovery week
 
+// NOT the block the app writes (that is BLOCK_PLANNED_WEEKS = 6 for everyone,
+// experience-independent). This is the retired experience-based 5/6-week
+// narrative schedule; only the unreferenced helpers below read it.
 const MESO_SCHEDULE = {
   // beginner / intermediate: 4 accumulation + 1 recovery = 5 weeks
   standard: [

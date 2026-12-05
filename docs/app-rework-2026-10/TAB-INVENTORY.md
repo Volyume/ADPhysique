@@ -1,5 +1,7 @@
 # Volyume tab inventory (code as read, v3.4.0)
 
+> **Dated 3.4.0 (banner added 2026-12-05, F-392).** Read before 4.0.0: with the redesign flag on (since 4.0.0) the app registers six tabs, Today, Train, Nutrition, Progress, Coach and Community, with Community off the bar. The definition is `src/navigation/shellTabs.js`; the Coach tab's internal ids (`ProfileTab`, `ProfileStack`, `You`) are historical and kept for deep links.
+
 Read-only fact sheet. Citation format: `File.js:line`. A bare `XScreen.js` means `src/screens/XScreen.js`; anything else is written from `src/` (for example `components/home/TodayLine.js:36`). Route names are the registered names. `Tab>Screen` means a cross-tab navigation through `navigateCrossTab` or `navigation.navigate('XTab', {screen})`. [unclear] marks anything I could not settle from code.
 
 Legend: [hidden under calm/ED] = a safety check in code hides the row entirely. [figures withheld under calm/ED] = the row still shows but drops numbers. "none" in the Taps column = display only.

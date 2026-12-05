@@ -255,8 +255,8 @@ const REST_NOTIF_ASKED_KEY = '@volyume_rest_notif_asked';
 
 // B8: keep-awake tag so this screen's activate/deactivate can never release
 // a keep-awake hold some other surface owns. Per-INSTANCE suffix because the
-// screen is registered in three stacks (Home, FirstRun, ProOnboarding) and
-// expo-keep-awake tags are a set, not ref-counted, with a shared tag, two
+// screen is registered in the Today stack (HomeStack) today, and a second
+// registration must stay safe: expo-keep-awake tags are a set, not ref-counted, with a shared tag, two
 // mounted instances would trade one hold and blur ordering would decide who
 // wins.
 const KEEP_AWAKE_TAG = 'volyume-active-workout';

@@ -1,3 +1,5 @@
+> **Banner added 2026-12-05 (F-393).** The cascade gate, trial, win-back and subscription rows below (`cascade_gate`, `trial_day3`, `winback`, `subscription_payment_failure`) describe the dormant billing design: the product is fully free since D137 (founder decision 2026-09-03) and none of them is laid. `subscription_expiring` and `coach_trial_ending` were removed from the code (F-042); nothing ever sent them. The rest of this document, the category enum, quiet hours, the push budget and the ED-flag suppression, is live.
+
 # Notifications (locked)
 
 Push, in-app, and email (where applicable) at v1. Locked 2026-05-23.

@@ -43,7 +43,7 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
 import { buildRecapMilestoneData } from '../lib/shareCard/recapPayload';
-import GradientCard from '../components/GradientCard';
+import Card from '../components/Card';
 import { VolyumeMark } from '../components/BrandMark';
 import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
@@ -487,9 +487,8 @@ function StoryCard({ card, width }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
     <View style={[styles.cardWrap, live.cardWrap, { width }]}>
-      <GradientCard
+      <Card
         tone={card.tone || 'primary'}
-        intensity={0.28}
         style={styles.card}
       >
         <View style={[styles.iconWrap, live.iconWrap]}>
@@ -528,7 +527,7 @@ function StoryCard({ card, width }) {
             </View>
           </View>
         )}
-      </GradientCard>
+      </Card>
     </View>
   );
 }

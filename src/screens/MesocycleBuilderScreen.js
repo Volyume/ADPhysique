@@ -1,3 +1,11 @@
+/**
+ * MesocycleBuilderScreen: the "Training blocks" screen (F-396).
+ *
+ * Despite the file and route name (`MesocycleBuilder`, kept so deep links and
+ * every navigate() call keep working) this is NOT a builder: it is a read-only
+ * list of the active block and past blocks, with tonnage bars. Blocks are
+ * created by the plan flow (`activatePlanWithBlock`, 6 weeks), never here.
+ */
 import { useState, useCallback, useMemo } from 'react';
 import {
   View, StyleSheet,

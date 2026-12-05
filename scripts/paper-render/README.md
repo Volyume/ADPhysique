@@ -192,7 +192,7 @@ lists every navigator that registers the screen.
 | `history` | WorkoutSummaryScreen | a finished session reopened from history (readOnly) |
 | `month`, `block` | YearOfLiftsScreen | the RecapStory route's monthly and block recaps |
 | `coaching` | ProOnboardingScreen | the CoachingSetup route in the Coach stack |
-| `signup` | LoginScreen | the sign-up sheet |
+| `signup` | WelcomeScreen | the sign-up sheet |
 | `day0` | Today, Coach, Nutrition, Train, Recovery, Consistency, VolumeHeatmap | a brand-new account |
 | `light` | Today, Coach, Nutrition, Recovery, Consistency, VolumeHeatmap | the light theme |
 | `planned` | DiaryScreen | the day has a generated meal plan |

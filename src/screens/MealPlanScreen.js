@@ -7,8 +7,8 @@
  *    note when a constrained day cannot be hit exactly.
  *
  * The screen NEVER computes nutrition: it renders what the engine
- * assembled and persists edits through the service. Pro surface (lives
- * inside the gated Diary stack). British English, no em dashes.
+ * assembled and persists edits through the service. Open to everyone
+ * (no tier gate since D137). British English, no em dashes.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, useWindowDimensions, Share } from 'react-native';

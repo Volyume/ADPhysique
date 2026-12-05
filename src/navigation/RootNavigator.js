@@ -61,7 +61,7 @@ import {
 } from '../lib/notifications';
 
 // Screens, deferred per-screen requires (F6b, audit PR-3). Statically
-// importing all eighty screens here evaluated the entire screen module
+// importing every screen here evaluated the entire screen module
 // graph (react-native-vision-camera at module scope in ScanBarcode
 // included) synchronously in one turn at boot, on the black pre-theme
 // placeholder. lazyScreen defers each screen module's evaluation to that
@@ -91,7 +91,6 @@ function lazyScreen(load) {
 }
 
 // Auth screens
-const LoginScreen = lazyScreen(() => require('../screens/LoginScreen').default);
 const WelcomeScreen = lazyScreen(() => require('../screens/WelcomeScreen').default);
 
 // Main screens (Pro-gated screens are defined with their guard in the
@@ -910,7 +909,6 @@ function WelcomeStack() {
   return (
     <Stack.Navigator screenOptions={{ ...useStackOptions(), headerShown: false, ...(useStackMotionOverride() || {}) }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
-      <Stack.Screen name="Login" component={LoginScreen} />
       {/* D145: the account step links to the policy in-app, so the pre-
           account stack carries the same screen the consent gate does. */}
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />

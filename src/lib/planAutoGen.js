@@ -1088,6 +1088,9 @@ async function generateAndSavePlanInner(userId, profile, {
     });
   }
 
+  // F-396: unreachable while STRUCTURE_ENGINE is on (the block above has
+  // already returned for every no-style-pool plan); it is the fallback for
+  // STRUCTURE_ENGINE being switched off.
   // D219 lane B6: with the release switch on, the new planner builds the plan
   // from the standard catalogue and saves it through the same writers. It
   // cannot build a style-tagged plan (the kettlebell and circuit templates
@@ -2389,6 +2392,7 @@ export async function generatePlanDryRun(userId, profile, { continuityProposal =
     return previewWithStructureEngine({ userId, inputs, allExercises, generationLibrary });
   }
 
+  // F-396: unreachable while STRUCTURE_ENGINE is on, like the save path's twin.
   // D219 lane B7: the twin of generateAndSavePlan's hand-over to the new
   // planner, for the same cases (switch on, no style pool) and with the same
   // fallback. With the switch off this block is never entered.

@@ -45,8 +45,12 @@ describe('isPushCategory', () => {
     expect(isPushCategory(CATEGORY.SYNC_ERROR)).toBe(false);
   });
 
-  test('returns false for email-only categories', () => {
-    expect(isPushCategory(CATEGORY.COACH_TRIAL_ENDING)).toBe(false);
+  test('F-042: the two categories nothing ever sent are gone from the enum and the channel map', () => {
+    expect(CATEGORY.SUBSCRIPTION_EXPIRING).toBeUndefined();
+    expect(CATEGORY.COACH_TRIAL_ENDING).toBeUndefined();
+    expect(Object.keys(CATEGORY_CHANNELS)).not.toContain('subscription_expiring');
+    expect(Object.keys(CATEGORY_CHANNELS)).not.toContain('coach_trial_ending');
+    expect(categoryForDataType('subscription_expiring')).toBeNull();
   });
 
   test('returns false for unknown categories', () => {

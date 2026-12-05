@@ -3,9 +3,9 @@
  * (docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md, "D22 —
  * Items 15 and 16 rulings", 16b: "FOOD INSIGHTS weekly average secondary").
  *
- * Renders on FoodInsightsScreen (already Pro-gated at the navigator level,
- * `withProGuard`; this card adds no gate of its own, so it sits behind
- * exactly the same access rule as the rest of that screen). Shows the 7-DAY
+ * Renders on FoodInsightsScreen (registered ungated since D137; this card adds
+ * no gate of its own, so it sits behind exactly the same access rule as the
+ * rest of that screen). Shows the 7-DAY
  * average per-day intake for whichever micronutrients clear the COVERAGE
  * FLOOR defined and documented in `src/lib/food/micronutrientCoverage.js`
  * (`computeWeeklyMicronutrientAverages`, `WEEKLY_COVERAGE_FLOOR`): at least
