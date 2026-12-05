@@ -55,9 +55,12 @@ describe('PAPER_RENDER_REDESIGN', () => {
     expect(seen).toBeGreaterThan(8);
   });
 
-  test('the stand-in is the flag on; the shipped flag in src is still off and is not touched by the harness', () => {
+  // LOC-873: the shipped flag has been ON since 4.0.0 (LOC-852), so this no longer pins it OFF (that made the
+  // test fail on main and the harness run stop here). It pins what the harness owes: the stand-in is the flag on,
+  // the real constant is still one plain boolean line, and no harness file writes to it.
+  test('the stand-in is the flag on; the shipped flag in src is one plain boolean and is not touched by the harness', () => {
     expect(require('./redesignOn.js').REDESIGN_ENABLED).toBe(true);
-    expect(fs.readFileSync(path.join(ROOT, 'src/lib/redesign.js'), 'utf8')).toMatch(/export const REDESIGN_ENABLED = false;/);
+    expect(fs.readFileSync(path.join(ROOT, 'src/lib/redesign.js'), 'utf8')).toMatch(/^export const REDESIGN_ENABLED = (?:true|false);$/m);
     for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js') && n !== 'redesignOn.test.js')) {
       expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).not.toMatch(/writeFileSync\([^)]*redesign\.js/);
     }

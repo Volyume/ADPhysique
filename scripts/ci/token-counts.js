@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+/**
+ * scripts/ci/token-counts.js (LOC-873, F-013, F-387, F-367, F-375)
+ *
+ * The design-baseline ratchet. It counts, over the shipped source (src/, not
+ * tests, not src/preview), the things that make the app drift from its design
+ * tokens, and fails when any count is HIGHER than the committed baseline
+ * (scripts/ci/token-counts.baseline.json). A count may fall; it may not rise.
+ * No new off-token value, no new TouchableOpacity, no new literal icon size, no
+ * new `colors.warning`, no new `textMuted`, no new reader of a retired colour.
+ *
+ *   node scripts/ci/token-counts.js            check against the baseline (exit 1 on a rise)
+ *   node scripts/ci/token-counts.js --update   write the baseline, ONLY when nothing rose
+ *   node scripts/ci/token-counts.js --json     print the counts
+ *   --root=<dir> --baseline=<file>              check another tree (the tests do)
+ *
+ * Wired into the free GitHub Actions ESLint job (.github/workflows/main-ci.yml,
+ * `npm run check:tokens`).
+ *
+ * What is counted
+ *   sweep.<rule>        the 15 rules of scripts/redesign-sweep/design-system-sweep.js
+ *                       (off-token spacing, radius and colour, TouchableOpacity, literal
+ *                       icon sizes, raw type, local button styles, ...) over every file
+ *   usage.colorsWarning        reads of `.warning` (the warning ink)
+ *   usage.warningBg            reads of `.warningBg`
+ *   usage.textMuted            reads of `.textMuted`
+ *   usage.durationLiterals     `duration: <number>` (motion tokens are `motion.*`)
+ *   usage.retiredColourKeys    reads of gold, silver, bronze, celebrationEmber,
+ *                              celebrationViolet and shadow.glow (the roles docs/rules/
+ *                              styling.md retired; src/lib/__tests__/rewardProps.guard
+ *                              names the files that may still read them)
+ *   a11y.iconOnlyNoSize        icon-only touchables whose own tag shows no 48 dp target (a
+ *                              hitSlop, or a style that names a touch-target token or a
+ *                              size): F-367. A heuristic over the syntax tree, not a measure;
+ *                              the shared kit controls are measured in
+ *                              src/components/__tests__/iconOnlyTouchTarget.test.js
+ *   tests.reactTestRendererFiles   test files that import react-test-renderer (deprecated
+ *                              under React 19; docs/test-renderer-migration-plan.md): F-375
+ *
+ * Not counted: a style built at run time or read from a variable, a colour behind
+ * a name, anything this list does not name. It matches source; it does not render.
+ * Every motion.* key existing is held by src/styles/__tests__/motionTokens.guard.test.js.
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { sweepSource, stripComments, RULES } = require('../redesign-sweep/design-system-sweep.js');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const BASELINE = path.join(__dirname, 'token-counts.baseline.json');
+
+function walk(dir, keep, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p, keep, out);
+    else if (keep(p)) out.push(p);
+  }
+  return out;
+}
+const relTo = (root, p) => path.relative(root, p).split(path.sep).join('/');
+const rel = (p) => relTo(ROOT, p);
+const isShipped = (root) => (p) => /\.js$/.test(p) && !/\.test\.js$/.test(p) && !/\/__tests__\//.test(`/${relTo(root, p)}`) && !/^src\/preview\//.test(relTo(root, p));
+
+const READS = {
+  'usage.colorsWarning': /\.warning\b/g,
+  'usage.warningBg': /\.warningBg\b/g,
+  'usage.textMuted': /\.textMuted\b/g,
+  'usage.durationLiterals': /\bduration\s*:\s*\d/g,
+  'usage.retiredColourKeys': /\.(?:gold|silver|bronze|celebrationEmber|celebrationViolet)\b|\bshadow\.glow\b/g,
+};
+
+const TOUCH = /^(Pressable|PressableCard|Press|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback)$/;
+const ICON = /^(Icon|Ionicons|Feather|MaterialCommunityIcons|MaterialIcons)$/;
+const TEXTY = /Text|Type|Label|Numeral|Title|Heading|Caption/;
+
+/**
+ * Icon-only touchables whose own tag shows no target size. @returns {number[]} line numbers
+ * @param {string} src
+ */
+function iconOnlyNoSize(src) {
+  if (!/Pressable|Press\b|Touchable/.test(src)) return [];
+  const parser = require('@babel/parser');
+  const traverse = require('@babel/traverse').default;
+  const ast = parser.parse(src, { sourceType: 'unambiguous', plugins: ['jsx'], errorRecovery: true });
+  const nameOf = (n) => (n.type === 'JSXIdentifier' ? n.name : n.type === 'JSXMemberExpression' ? nameOf(n.property) : '');
+  const lines = [];
+  traverse(ast, {
+    JSXElement(p) {
+      const tag = nameOf(p.node.openingElement.name);
+      if (!TOUCH.test(tag)) return;
+      const attrs = p.node.openingElement.attributes;
+      const has = (a) => attrs.some((x) => x.type === 'JSXAttribute' && x.name.name === a);
+      if (!has('onPress')) return;
+      const kids = p.node.children.filter((c) => !(c.type === 'JSXText' && !c.value.trim()));
+      if (!kids.length) return;
+      const hasIcon = kids.some((c) => c.type === 'JSXElement' && ICON.test(nameOf(c.openingElement.name)));
+      const hasText = kids.some((c) => c.type === 'JSXText'
+        || c.type === 'JSXExpressionContainer'
+        || (c.type === 'JSXElement' && !ICON.test(nameOf(c.openingElement.name)) && TEXTY.test(nameOf(c.openingElement.name))));
+      if (!hasIcon || hasText) return;
+      const style = attrs.find((x) => x.type === 'JSXAttribute' && x.name.name === 'style');
+      const styleSrc = style ? src.slice(style.start, style.end) : '';
+      const sized = has('hitSlop') || /touchTarget|hitSlop|minimum|\.hit\b|width|height|minWidth|minHeight/.test(styleSrc) || (style && /styles\.\w+/.test(styleSrc));
+      if (!sized) lines.push(p.node.loc.start.line);
+    },
+  });
+  return lines;
+}
+
+/** @returns {Record<string, number>} every metric, sorted by name */
+function countAll(root = ROOT) {
+  const counts = {};
+  for (const r of RULES) counts[`sweep.${r}`] = 0;
+  for (const k of Object.keys(READS)) counts[k] = 0;
+  counts['a11y.iconOnlyNoSize'] = 0;
+  counts['tests.reactTestRendererFiles'] = 0;
+
+  const shipped = walk(path.join(root, 'src'), isShipped(root));
+  for (const file of shipped) {
+    const r = path.relative(root, file).split(path.sep).join('/');
+    const source = fs.readFileSync(file, 'utf8');
+    for (const h of sweepSource(r, source).hits) counts[`sweep.${h.rule}`] += 1;
+    if (!/^src\/styles\/theme\.js$/.test(r)) {
+      const code = stripComments(source);
+      for (const [k, re] of Object.entries(READS)) counts[k] += (code.match(re) || []).length;
+    }
+    counts['a11y.iconOnlyNoSize'] += iconOnlyNoSize(source).length;
+  }
+  const tests = walk(path.join(root, 'src'), (p) => /\.test\.js$/.test(p) || /\/__tests__\/[^/]+\.js$/.test(p));
+  for (const file of tests) {
+    if (/from 'react-test-renderer'|require\('react-test-renderer'\)/.test(fs.readFileSync(file, 'utf8'))) counts['tests.reactTestRendererFiles'] += 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * @param {Record<string, number>} counts the current counts
+ * @param {Record<string, number>} baseline the committed baseline
+ * @returns {{ rises: string[], falls: string[], unknown: string[] }}
+ */
+function compare(counts, baseline) {
+  const rises = []; const falls = []; const unknown = [];
+  for (const [k, v] of Object.entries(counts)) {
+    if (!(k in baseline)) { unknown.push(`${k}: ${v} (no baseline entry: add it)`); continue; }
+    if (v > baseline[k]) rises.push(`${k}: ${baseline[k]} -> ${v} (+${v - baseline[k]})`);
+    else if (v < baseline[k]) falls.push(`${k}: ${baseline[k]} -> ${v}`);
+  }
+  return { rises, falls, unknown };
+}
+
+function main(argv) {
+  const args = argv.slice(2);
+  // --root=<dir> and --baseline=<file> point the check at another tree (the tests use them).
+  const option = (name) => { const a = args.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : null; };
+  const root = option('root') ? path.resolve(option('root')) : ROOT;
+  const baselinePath = option('baseline') ? path.resolve(option('baseline')) : BASELINE;
+  const counts = countAll(root);
+  if (args.includes('--json')) { console.log(JSON.stringify(counts, null, 2)); return 0; }
+  const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
+  if (args.includes('--update')) {
+    if (baseline) {
+      const { rises } = compare(counts, baseline);
+      if (rises.length) { console.error(`Refusing to write a baseline that is higher than the committed one:\n  ${rises.join('\n  ')}`); return 1; }
+    }
+    fs.writeFileSync(baselinePath, `${JSON.stringify(counts, null, 2)}\n`);
+    console.log(`Wrote ${relTo(root, baselinePath)} (${Object.keys(counts).length} counts).`);
+    return 0;
+  }
+  if (!baseline) { console.error(`No baseline at ${relTo(root, baselinePath)}. Run with --update once.`); return 2; }
+  const { rises, falls, unknown } = compare(counts, baseline);
+  const total = Object.keys(counts).length;
+  if (rises.length || unknown.length) {
+    console.error(`Design-token counts rose over the baseline (${rises.length + unknown.length} of ${total}):`);
+    for (const r of [...rises, ...unknown]) console.error(`  ${r}`);
+    console.error('\nFix the new site (use the token, the shared Icon, Press, the type roles), or if it is genuinely right on purpose mark it `// sweep-allow <rule>: <reason>` for the sweep rules. Run `node scripts/redesign-sweep/design-system-sweep.js <file>` to see where.');
+    return 1;
+  }
+  console.log(`Design-token counts: ${total} counts, none above the baseline.`);
+  if (falls.length) console.log(`${falls.length} fell (good); lock them in with: node scripts/ci/token-counts.js --update\n  ${falls.join('\n  ')}`);
+  return 0;
+}
+
+if (require.main === module) process.exit(main(process.argv));
+
+module.exports = { countAll, compare, iconOnlyNoSize, READS };

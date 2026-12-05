@@ -74,6 +74,39 @@ passes each fix their own theme). Files carry the variant in their name:
 `-light`, `-hc`, `-cvd`, `-fs2`. `a11yParams.js` reads the variables;
 `a11yParams.test.js` pins them (below).
 
+## The stored reference, and what a run deletes (LOC-873, F-385, F-386)
+
+**A stored reference.** `docs/design/render-reference/412-redesign.json` is the Jest
+stage's result for every registered screen at 412 wide, text scale 1, the redesign on
+(the shipped look), recorded from main `ad4a66da3` plus the LOC-873 branch: per screen,
+did it mount, what kind of page it is (content, loading, error) and how tall the page
+the converter built is. `scripts/paper-render/referenceCheck.js` records and compares:
+
+```
+# the Jest stage alone (about four minutes, no Chromium), then:
+node scripts/paper-render/referenceCheck.js compare <scratch>/paper-render-work/report-data.json docs/design/render-reference/412-redesign.json
+node scripts/paper-render/referenceCheck.js record  <report-data.json or phone manifest.json> <reference.json> --set=<conditions>
+```
+
+compare exits 1 when a screen is missing, stopped mounting, changed kind of page, or
+changed height by more than 8%. It reads what the run records and nothing else: not a
+pixel, colour or alignment. Run it before and after a screen change to see WHICH
+screens moved, then look at those. **Not stored:** a 360 wide or 2.0x text reference (a
+variant run is limited to `PAPER_RENDER_ONLY` or `PAPER_RENDER_SET` by design, so there
+is no every-screen variant run to record), light or dark under the old flag-off look,
+the four suppressed personas (calm mode, positive SCOFF, open flag, failed read), and a
+performance baseline (render time on a shared server is load; cold start, keystroke
+cost and frame timing are device measurements, register row F-118).
+
+**What a run deletes.** `shoot.js` used to remove its whole output folder first. It now
+removes only the PNGs of its own set (`outputClean.js`): a 2.0x text run no longer
+deletes the 412 set beside it, and a folder with other files in it is not emptied. A
+screen that stopped drawing still leaves no stale picture of its own set.
+
+**Large text in a test.** `src/__tests__/helpers/fontScale.js` (`withFontScale(2, () => ...)`)
+renders a component at the phone's largest text size inside a Jest test; this harness
+does the same for a picture with `PAPER_RENDER_FONT_SCALE=2`.
+
 ## The kit trial
 
 `PAPER_RENDER_SET=kit-trial` renders three surfaces and nothing else, so the

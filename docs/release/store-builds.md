@@ -1,0 +1,28 @@
+# Store builds and the commit each one carries
+
+LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
+
+**Why this file exists.** The repo did not record which commit a store build carried, so when the published code had to be known (3.4.0, November 2026) it was inferred from the text in a screenshot. A build is made from one commit; this table is where that commit is written down. The version-bump commit is not the build commit: the build is cut later, from whatever `main` is at the time.
+
+## How a row is added
+1. The build workflows print the exact row in the run summary (step "Print the build record row" in `build-android.yml` and `build-ios.yml`): version, platform, the commit the build was cut from, and the date. Nothing is committed by a workflow.
+2. Whoever cuts the build (the owner dispatches it) or lands the release adds that row here, in the same landing, and says which store track it went to.
+3. `scripts/__tests__/storeBuildRecord.guard.test.js` fails if the version in `package.json` has no row, so a version bump cannot reach a build with no place for its record.
+
+## Builds
+| Version | Platform | Build commit | Version-bump commit | Source of the build commit |
+|---|---|---|---|---|
+| 4.0.0 | iOS (Apple build 11) | `541118a9e111b073e3b1dde580adbf66856948f0` | `4cc478bdc31e54e50eb928a8d7f791c45fe52530` | the owner's report on LOC-855: built from main `541118a9e` |
+| 4.0.0 | Android | pending | `4cc478bdc31e54e50eb928a8d7f791c45fe52530` | not yet cut; row to be filled from the workflow summary |
+| 3.4.0 | Android and iOS | `942a44e0d3b282c3f25a9073a95e56c95f956e08` | `e653a1617782cc424a54598d0b3167cd1d1cc9a7` | inferred from the app's own screenshot text on 17 Nov 2026 (register F-389), not from a build record |
+| 3.3.0 | Android and iOS | not recorded | `9c1a4074201d0a98b9e3cf0b125ea93a783d6168` | cannot be recovered from the repo; the 3.4.0 commit message calls itself "the release that 3.3.0 build 94 could not be" |
+| 3.2.0 | Android and iOS | not recorded | `6b394a14e6f8df633610836740f47a73d16d324e` | not recorded |
+| 3.1.0 | Android and iOS | not recorded | `141dcbc388aa39a49cd6f0ca4790b971910033ca` | not recorded |
+| 3.0.0 | Android and iOS | not recorded | `24dd58f1f896b6b47c25e4acda6c26041cbf6ffe` | not recorded |
+
+"Not recorded" is honest, not a placeholder to be guessed at: nothing in the repo or the workflow history this piece could read says which commit those builds were cut from. Do not fill a row from the version-bump commit.
+
+## F-390: the group 1 fixes
+The register row asked whether the group 1 fixes (the combine branch of LOC-303, including the "Yes yes" wording fix ready since 19 November) would be merged or rebuilt against the new design. That was decided when LOC-742 replaced LOC-303 (26 November 2026): the redesign was built from `main`, not from the combine branch, and shipped as 4.0.0.
+
+Checked on this tree (5 Dec 2026): the "Yes yes" wording is no longer in `src/screens/WeeklyCheckInScreen.js`; `src/components/ScalePicker.js` (the shared scale picker the row worried would be redrawn) exists on `main` and is one of the kit components. Not checked: every other group 1 fix individually. The combine branch itself is not part of any release.

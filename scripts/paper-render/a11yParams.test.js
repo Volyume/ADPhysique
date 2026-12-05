@@ -77,15 +77,32 @@ describe('the palette goes through the app\'s own applyAccessibility()', () => {
       expect(Object.keys(resolved).some((k) => resolved[k] !== dark[k])).toBe(true);
     });
   });
-  test('higher contrast and colour-blind safe change the values theme.js documents', () => {
+  // LOC-873: this test predates the redesign flag (on since 4.0.0, LOC-852), under which
+  // the higher-contrast and colour-blind palettes are retired and every choice resolves
+  // the one light palette. It failed on main for that reason alone and no one ran this
+  // harness suite (it is invisible to npm test). The flag-off tables still exist on disk,
+  // so the harness's wiring is pinned against those, and the flag-on world says what it
+  // does now: the same colours whatever the choice.
+  test('flag off: higher contrast and colour-blind safe change the values theme.js documents', () => {
     jest.isolateModules(() => {
       const theme = require('../../src/styles/theme');
-      const dark = theme.resolveTheme({ theme: 'dark' }).colors;
-      const hc = theme.resolveTheme(readA11yParams({ PAPER_RENDER_HIGHER_CONTRAST: '1' }).prefs).colors;
-      const cvd = theme.resolveTheme(readA11yParams({ PAPER_RENDER_COLOR_BLIND_SAFE: '1' }).prefs).colors;
+      const off = { redesign: false };
+      const dark = theme.resolveTheme({ ...off, theme: 'dark' }).colors;
+      const hc = theme.resolveTheme({ ...off, ...readA11yParams({ PAPER_RENDER_HIGHER_CONTRAST: '1' }).prefs }).colors;
+      const cvd = theme.resolveTheme({ ...off, ...readA11yParams({ PAPER_RENDER_COLOR_BLIND_SAFE: '1' }).prefs }).colors;
       expect(hc.textSecondary).not.toBe(dark.textSecondary);
       expect(cvd.success.toUpperCase()).toBe('#56B4E9');
       expect(cvd.error.toUpperCase()).toBe('#CC79A7');
+    });
+  });
+  test('flag on (what ships): the harness\'s palette choices resolve the one light palette, none changes a colour', () => {
+    jest.isolateModules(() => {
+      const theme = require('../../src/styles/theme');
+      const one = theme.resolveTheme({ redesign: true, theme: 'light' }).colors;
+      for (const env of [{ PAPER_RENDER_HIGHER_CONTRAST: '1' }, { PAPER_RENDER_COLOR_BLIND_SAFE: '1' }, { PAPER_RENDER_THEME: 'dark' }]) {
+        const c = theme.resolveTheme({ redesign: true, ...readA11yParams(env).prefs }).colors;
+        expect(c).toEqual(one);
+      }
     });
   });
 });

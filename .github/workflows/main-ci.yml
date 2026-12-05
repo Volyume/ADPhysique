@@ -171,6 +171,14 @@ jobs:
       - name: Run import boundary check
         run: npm run check:imports
 
+      # The design-baseline ratchet (LOC-873, F-013, F-387): off-token values,
+      # TouchableOpacity, literal icon sizes, colors.warning, textMuted and the
+      # retired colour keys may fall but never rise over
+      # scripts/ci/token-counts.baseline.json. Free (runs on the same runner,
+      # about 20 seconds); needs no new server or paid service.
+      - name: Run design-token counts check
+        run: npm run check:tokens
+
   expo-doctor:
     name: Expo Doctor
     runs-on: ubuntu-latest

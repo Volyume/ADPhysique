@@ -42,16 +42,25 @@ Key roles (dark values shown; light/HC/CVD differ — never assume the hex):
   WCAG ratios documented in theme.js and asserted in theme.test.js.
 - Data: `macroProtein/Carb/Fat/Fibre` (category hues, never adherence),
   `chartLine/chartFill`, `scrim` (every backdrop), `camera`. Three groups of
-  role were DELETED in D173 and must not come back;
-  `src/lib/__tests__/rewardProps.guard.test.js` fails if any of them does.
-  - `gold` / `silver` / `bronze` (T1). A trophy tier is a game mechanic, and
-    amber discipline 3 forbids a medal colour alongside the accent.
-  - `celebrationEmber` / `celebrationViolet` (T4). The confetti palette. Their
-    only consumers were PRCelebration's particle builders, deleted with the
-    burst; law 5 forbids the animation they existed for.
-  - `shadow.glow` and its `theme.js` exception note (D174). Both consumers were
-    dead or unreachable, the Home Start-button glow the exception reserved was
-    never built, and the founder's design law says "No glow".
+  role were meant to go in D173 and must not come back. What is true today, and
+  what `src/lib/__tests__/rewardProps.guard.test.js` pins (the D173 deletions did
+  not survive a revert, and the guard this paragraph used to cite did not exist
+  until LOC-873, 5 Dec 2026):
+  - `silver` / `bronze` (T1). **Deleted.** A trophy tier is a game mechanic, and
+    amber discipline 3 forbids a medal colour alongside the accent. The guard
+    fails if either returns, in any palette, or if a file reads them.
+  - `gold` (the other half of T1). **Still defined, as the personal-record ink**
+    (a dark olive-gold in the redesign, `#8A6D00`), read by Sparkline, VolyumeChart,
+    Card's gold tone and PRCelebration (RecordLine stopped reading it in the logger rebuild, LOC-863). Not a medal tier. Frozen to
+    those files by the guard; deleting it changes what a record looks like, which
+    is a design decision, not a clean-up.
+  - `celebrationEmber` / `celebrationViolet` (T4). **Still defined**; their only
+    consumer is PRCelebration's confetti palette. Law 5 forbids the animation they
+    exist for, so this is a standing contradiction awaiting a design ruling
+    (reported on LOC-873). Frozen to PRCelebration by the guard.
+  - `shadow.glow` and its `theme.js` exception note (D174). **Still defined**; its
+    one consumer is the dormant ProUpgrade screen. The founder's design law says
+    "No glow". Frozen to that file by the guard.
 
 Tints: use `withAlpha(colour, alpha.X)` with the **named stops** —
 `alpha.ghost .08 · tint .12 · soft .19 · edge .25 · mid .33 · strong .40 ·
