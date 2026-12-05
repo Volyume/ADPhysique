@@ -96,6 +96,16 @@ jest.mock('../../components/NavRow', () => {
     ),
   };
 });
+jest.mock('../../components/DisplayFigure', () => {
+  const { Text: RNText } = require('react-native');
+  return ({ children }) => <RNText>{String(children)}</RNText>;
+});
+jest.mock('../../components/PressableCard', () => {
+  const { TouchableOpacity } = require('react-native');
+  return ({ children, onPress, accessibilityLabel, style }) => (
+    <TouchableOpacity accessibilityLabel={accessibilityLabel} onPress={onPress} style={style}>{children}</TouchableOpacity>
+  );
+});
 jest.mock('../../components/Chip', () => {
   const { Text: RNText, TouchableOpacity } = require('react-native');
   return ({ label, selected, onPress, accessibilityLabel }) => (
@@ -414,32 +424,30 @@ describe('History with the redesign on (review items 19, 20 and 60)', () => {
   });
 });
 
-describe('the two actions at the largest text size (no clipping at 2.0x)', () => {
+describe('the two add actions at the largest text size (no clipping at 2.0x)', () => {
+  // LOC-867 (piece 10): "Log weight" sits under the chart and "Add measurements" under the Measurements rows, each a
+  // tertiary text action of the approved frame. They never share a row, so neither can be cut at half the width.
   const { Dimensions, StyleSheet } = require('react-native');
-  // The host View that holds both action buttons.
-  const actionRow = (tree) => tree.root.findAll((n) => n.type === 'View'
+  const rowHoldingBoth = (tree) => tree.root.findAll((n) => n.type === 'View'
+    && StyleSheet.flatten(n.props.style)?.flexDirection === 'row'
     && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Log weight').length === 1
-    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Add measurements').length === 1)
-    .pop();
+    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Add measurements').length === 1);
   async function mountAt(fontScale) {
     const orig = Dimensions.get;
     Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
     try { return await mount(); } finally { Dimensions.get = orig; }
   }
 
-  test('at 2.0x the redesign stacks them, so "measurements" is never cut at half the row', async () => {
-    const { tree } = await mountAt(2);
-    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('column');
+  test.each([[2], [1]])('at %sx both are on the screen and never in one row', async (scale) => {
+    const { tree } = await mountAt(scale);
+    expect(tree.root.findAll((n) => n.type === 'TouchableOpacity' && n.props.accessibilityLabel === 'Log weight')).toHaveLength(1);
+    expect(tree.root.findAll((n) => n.type === 'TouchableOpacity' && n.props.accessibilityLabel === 'Add measurements')).toHaveLength(1);
+    expect(rowHoldingBoth(tree)).toHaveLength(0);
   });
 
-  test('at normal text they stay side by side', async () => {
-    const { tree } = await mountAt(1);
-    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('row');
-  });
-
-  test('with the redesign off they are never stacked, whatever the text size', async () => {
+  test('with the redesign off they are still two separate actions', async () => {
     mockRedesign = false;
     const { tree } = await mountAt(2);
-    expect(StyleSheet.flatten(actionRow(tree).props.style).flexDirection).toBe('row');
+    expect(rowHoldingBoth(tree)).toHaveLength(0);
   });
 });

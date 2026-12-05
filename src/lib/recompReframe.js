@@ -223,12 +223,12 @@ export function deriveRecomp(history, sets, exercises, opts = {}) {
  */
 export function recompLines(vm, units = 'kg') {
   if (!vm || !vm.render) return [];
-  const lines = [`Weight steady over the last ${vm.weeks === 1 ? 'week' : `${vm.weeks} weeks`}.`];
+  const lines = [];
   if (vm.lift) {
-    const amount = units === 'lbs'
-      ? `${kg(vm.lift.deltaLb, { units: 'lbs' })} (${kg(vm.lift.deltaKg)})`
-      : `${kg(vm.lift.deltaKg)} (${kg(vm.lift.deltaLb, { units: 'lbs' })})`;
-    lines.push(`Estimated one-rep max on ${vm.lift.name} up ${amount} over the same weeks.`);
+    // One unit, the gym's own (F-098): "up 20 kg (44 lbs)" said the same amount twice.
+    const amount = units === 'lbs' ? kg(vm.lift.deltaLb, { units: 'lbs' }) : kg(vm.lift.deltaKg);
+    const span = vm.weeks === 1 ? 'week' : `${vm.weeks} weeks`;
+    lines.push(`Estimated one-rep max on ${vm.lift.name} up ${amount} over the last ${span}.`);
   }
   if (vm.bodyFat) {
     const d = vm.bodyFat.deltaPP;
@@ -238,6 +238,9 @@ export function recompLines(vm, units = 'kg') {
     const d = vm.measurement.deltaCm;
     lines.push(`${vm.measurement.label} ${d < 0 ? 'down' : 'up'} ${trimDecimals(Math.abs(d), 1)} cm since ${shortDate(vm.measurement.fromKey)}.`);
   }
+  // The weight-steady premise is the This week card's own verdict, one screen up (F-098: the trend was
+  // stated three or four times). It stands alone only when nothing else moved.
+  if (!lines.length) lines.push(`Weight steady over the last ${vm.weeks === 1 ? 'week' : `${vm.weeks} weeks`}.`);
   return lines;
 }
 

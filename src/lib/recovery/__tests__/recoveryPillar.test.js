@@ -21,7 +21,7 @@ const entry = (muscle, status, readyInHours) => ({
 
 describe('buildRecoveryPillarCopy', () => {
   test('loading: nothing yet, so the row shows only its label', () => {
-    expect(buildRecoveryPillarCopy(undefined)).toEqual({ state: null, evidence: null });
+    expect(buildRecoveryPillarCopy(undefined)).toEqual({ state: null, evidence: null, row: null });
   });
 
   test('a failed read says so and never reads as all clear', () => {
@@ -29,6 +29,7 @@ describe('buildRecoveryPillarCopy', () => {
       expect(buildRecoveryPillarCopy(load)).toEqual({
         state: 'Estimated recovery by muscle',
         evidence: "Couldn't load the estimate just now.",
+        row: "Estimated recovery isn't available just now",
       });
     }
   });
@@ -38,6 +39,7 @@ describe('buildRecoveryPillarCopy', () => {
     expect(buildRecoveryPillarCopy(load)).toEqual({
       state: 'No sessions in the last 14 days',
       evidence: "Each muscle's recovery shows here after a session.",
+      row: 'No sessions in the last 14 days',
     });
   });
 
@@ -46,6 +48,8 @@ describe('buildRecoveryPillarCopy', () => {
     expect(buildRecoveryPillarCopy(load)).toEqual({
       state: 'All muscles recovered',
       evidence: 'Estimated from your sessions in the last 14 days.',
+      // LOC-867: even "all recovered" is a prediction from the sessions, so the Progress row says it as an estimate.
+      row: 'All muscles estimated as recovered',
     });
   });
 
@@ -65,6 +69,8 @@ describe('buildRecoveryPillarCopy', () => {
     expect(out.state).toBe('2 muscles still recovering and 1 nearly recovered');
     // D214 RC-15: "will be the last to recover", not the ambiguous "the last".
     expect(out.evidence).toBe('Lats will be the last to recover, estimated ready by Monday.');
+    // LOC-867: the Progress row's one line, the same recovering count, as an estimate.
+    expect(out.row).toBe('2 muscles still recovering, estimated');
   });
 
   test('the nearly muscles never count as recovering, and the last to recover may be one of them', () => {
@@ -78,6 +84,7 @@ describe('buildRecoveryPillarCopy', () => {
     };
     const out = buildRecoveryPillarCopy(load);
     expect(out.state).toBe('1 muscle still recovering and 1 nearly recovered');
+    expect(out.row).toBe('1 muscle still recovering, estimated');
     expect(out.evidence).toBe('Triceps will be the last to recover, estimated ready by Sunday.');
   });
 
@@ -88,6 +95,7 @@ describe('buildRecoveryPillarCopy', () => {
     };
     const out = buildRecoveryPillarCopy(load);
     expect(out.state).toBe('2 muscles nearly recovered');
+    expect(out.row).toBe('2 muscles nearly recovered, estimated');
     expect(out.state).not.toMatch(/still recovering/);
     expect(out.evidence).toBe('Triceps will be the last to recover, estimated ready later today.');
   });
@@ -96,6 +104,7 @@ describe('buildRecoveryPillarCopy', () => {
     const load = { nowMs: NOW, map: { chest: entry('chest', 'recovering', 20) } };
     const out = buildRecoveryPillarCopy(load);
     expect(out.state).toBe('1 muscle still recovering');
+    expect(out.row).toBe('1 muscle still recovering, estimated');
     expect(out.evidence).toBe('Chest will be the last to recover, estimated ready by tomorrow.');
   });
 

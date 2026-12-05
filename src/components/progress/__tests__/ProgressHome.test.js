@@ -131,7 +131,9 @@ describe('Progress state matrix (S15)', () => {
     // no-break space. The figure itself is the one formatBodyWeight gives.
     const [figure, unit] = formatBodyWeight(trend.ewmaNow, 'kg').split(' ');
     expect(text).toContain(`${figure} | ${unit}`);
-    expect(text).toContain(`Trend ${figure}\u00a0${unit}`);
+    // LOC-867 (F-133, owner brief): one line under the figure, never the derivation's sentence and a second
+    // "Trend 82.4 kg, ..." line saying the same again.
+    expect(text).not.toContain(`Trend ${figure}`);
     expect(labelled(r, 'Log weight').length).toBeGreaterThan(0);
     expect(text).toContain('Progress photos');
   });
@@ -168,6 +170,40 @@ describe('Progress state matrix (S15)', () => {
     const text = allText(r);
     expect(text).toContain('Current trend');
     expect(text).toContain('Progress photos');
+  });
+});
+
+describe('Bodyweight is one concise line (LOC-867)', () => {
+  test('the rate and the period under the figure, once', () => {
+    useWeightTrend.mockReturnValue({
+      ...deriveWeightTrend({ ...trendBase, nowMs: NOW }),
+      // A full verdict state: the engine says a rate is justified.
+      showRate: true,
+      twoWeek: { enough: true, ratePerWeek: -0.2, spanDays: 14, count: 10, deltaKg: -0.4 },
+    });
+    useVisualPillar.mockReturnValue({ suppressed: false, loading: false, hasScan: false, hasNote: false, packet: null, capturedAt: null });
+    let r;
+    act(() => { r = create(<ProgressHome navigation={{ navigate: jest.fn() }} data={data()} />); });
+    const text = allText(r);
+    expect(text).toMatch(/-0\.2[\s\u00a0]kg a week over the last 2 weeks/);
+    expect(text.match(/over the last 2 weeks/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Trend \d/);
+  });
+});
+
+describe('Bodyweight does not print a rate the engine does not justify (LOC-867 review)', () => {
+  // State 2 (7 to 13 weigh-ins): "enough for a line, not yet for a verdict". weightTrend.js sets showRate false and its
+  // sentence is the caveat; a bare "-0.2 kg a week" there would claim precision the data does not give.
+  test('a two-week reading with showRate false shows the derivation\'s own sentence and no rate', () => {
+    const trend = deriveWeightTrend({ ...trendBase, nowMs: NOW });
+    expect(trend.showRate).toBe(false);
+    useWeightTrend.mockReturnValue({ ...trend, twoWeek: { enough: true, ratePerWeek: -0.2, spanDays: 14, count: 10, deltaKg: -0.4 } });
+    useVisualPillar.mockReturnValue({ suppressed: false, loading: false, hasScan: false, hasNote: false, packet: null, capturedAt: null });
+    let r;
+    act(() => { r = create(<ProgressHome navigation={{ navigate: jest.fn() }} data={data()} />); });
+    const text = allText(r);
+    expect(text).toContain('Your trend is still taking shape. It becomes clearer with each weigh-in.');
+    expect(text).not.toMatch(/a week over the last/);
   });
 });
 
@@ -238,15 +274,44 @@ describe('Strength, Personal best and the doors', () => {
     });
   });
 
-  test('Your week and Snapshots open through the one cross-tab jump, never a bare navigate', () => {
+  test('LOC-867: "Your week" and "Snapshots" are not on Progress: Your week opens the Coach tab\'s own screen, Snapshots lives in Settings data', () => {
+    const { r } = mount('normal');
+    const text = allText(r);
+    expect(text).not.toContain('Your week');
+    expect(text).not.toContain('Snapshots');
+    expect(navigateCrossTab).not.toHaveBeenCalled();
+    // The two destinations still have their one door: the Coach tab row and the Settings data row.
+    const read = (p) => fs.readFileSync(path.join(__dirname, '..', '..', '..', p), 'utf8');
+    expect(read('screens/YouScreen.js')).toMatch(/label="Your week"[\s\S]{0,200}navigate\('WeeklyStory'\)/);
+    expect(read('screens/SettingsDataScreen.js')).toMatch(/Restore an earlier copy of your data[\s\S]{0,200}navigate\('Snapshots'\)/);
+  });
+
+  test('LOC-867: the Personal best card says it opens the exercise (a chevron and a hint) and opens ExerciseDetail', () => {
     const { r, navigate } = mount('normal');
-    expect(allText(r)).toContain('Snapshots');
-    act(() => { labelled(r, "Your week. Your training, eating, weigh-ins and your coach's decision, in one place.")[0].props.onPress(); });
-    act(() => { labelled(r, 'Snapshots. Automatic safety copies from before each app update')[0].props.onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'WeeklyStory');
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'Snapshots');
-    expect(navigate).not.toHaveBeenCalledWith('Snapshots');
-    expect(navigate).not.toHaveBeenCalledWith('WeeklyStory');
+    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens the exercise' && n.props.onPress)[0];
+    expect(card).toBeTruthy();
+    act(() => { card.props.onPress(); });
+    expect(navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'e2' });
+  });
+
+  test('LOC-867: the Recovery and Progress photos rows draw the producers\' one-line `row`', () => {
+    useWeightTrend.mockReturnValue(deriveWeightTrend({ ...trendBase, nowMs: NOW }));
+    useVisualPillar.mockReturnValue({ suppressed: false, loading: false, hasScan: false, hasNote: false, packet: null, capturedAt: null });
+    let r;
+    act(() => { r = create(<ProgressHome navigation={{ navigate: jest.fn() }} data={data()} />); });
+    const text = allText(r);
+    expect(text).toContain('No photos yet');
+    expect(text).not.toContain('Your photo comparison starts');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'ProgressHome.js'), 'utf8');
+    expect(src).toContain('visualCopy.row');
+    expect(src).toContain('recoveryCopy.row');
+  });
+
+  test('LOC-867: one hairline between blocks, never two (no Rule beside a list that draws its own top line)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'ProgressHome.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(src).not.toMatch(/<Rule \/>\s*\n\s*\n\s*<NavGroup>/);
+    const { r } = mount('normal', { showWeek: false });
+    expect(allText(r)).not.toContain('Training this week');
   });
 
   test('"View exercises", "View trend" and "View volume" open Lifts, Body metrics and Volume', () => {

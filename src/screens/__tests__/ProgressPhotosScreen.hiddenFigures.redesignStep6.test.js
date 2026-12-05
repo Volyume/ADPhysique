@@ -10,7 +10,8 @@
  *    same four figures: no score, band, change or confidence figure appears in
  *    either form;
  *  - unsuppressed, the four cells are drawn as before and the line is absent;
- *  - with the redesign off nothing changes: the four "Hidden" cells stay.
+ *  - LOC-867 (piece 10): the Progress photos screen is drawn in the one approved layout, so the line is the same with
+ *    the redesign flag off; the four "Hidden" cells no longer exist in any state, and none of the four figures is drawn.
  * Reuses the render and mock scaffold of ProgressPhotosScreen.checkInValueLine.test.js.
  */
 import { act } from 'react-test-renderer';
@@ -124,6 +125,14 @@ import { listProgressScanEntries } from '../../lib/progressScanStore';
 import { PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences';
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
 import ProgressPhotosScreen from '../ProgressPhotosScreen';
+import { setJson } from './progressPhotosSetNodes';
+
+function flattenText(node) {
+  if (node == null) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(flattenText).join('');
+  return flattenText(node.children);
+}
 
 const mk = (y, m, d) => {
   const ts = new Date(y, m - 1, d).getTime();
@@ -166,17 +175,9 @@ async function render(photos, { tier = 'pro', suppressed = false, scans = [] } =
   return tree;
 }
 
-function flashList(tree) {
-  return tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'FlatList')[0];
-}
-
+// LOC-867: a set is the Latest set block or an Earlier sets row, read by the time it was taken.
 function checkInFor(tree, photo) {
-  const fl = flashList(tree);
-  const checkInItem = (fl.props.data || []).find(
-    (it) => it.type === 'checkin' && it.photos.some((p) => p.name === photo.name),
-  );
-  if (!checkInItem) return null;
-  return fl.props.renderItem({ item: checkInItem, index: 0 });
+  return setJson(tree, photo.ts);
 }
 
 
@@ -189,6 +190,45 @@ const hiddenCells = (json) => (json.match(/"Hidden"/g) || []).length;
 beforeEach(() => { mockRedesign = true; });
 afterEach(() => jest.clearAllMocks());
 
+// LOC-867: an Earlier sets row is its own way of drawing a set. Under the shared withhold it draws the one line and
+// none of the four figures, the weight or the receipt (the mutation that removed the row's `!suppressed` gate survived
+// before this test).
+describe('an Earlier sets row under the withhold', () => {
+  const { progressScanAssessmentCopy } = require('../../lib/progressScanAnalysis');
+  const { getPhotoMetaMap } = require('../../lib/progressPhotoMeta');
+  const scoredScan = (id, photo, score) => {
+    const physiqueAssessment = { visualLeannessScore: score, scanConfidenceTier: 'high', leannessBandLabel: 'Lean', scanConfidenceLabel: 'High', progressSignalLabel: 'Improving' };
+    return eligibleScan(id, photo, {
+      signals: { physiqueAssessment },
+      copySummary: progressScanAssessmentCopy(physiqueAssessment),
+      deltaExplanation: { comparisonStatus: 'comparable', summary: 'Your waist signal is narrower than last time.' },
+    });
+  };
+  const withWeights = () => getPhotoMetaMap.mockImplementation(async (names) => {
+    const m = {};
+    for (const n of names) m[n] = { name: n, takenAt: parseInt(n, 10), pose: null, weightKg: 81.2, note: 'Morning, fasted' };
+    return m;
+  });
+
+  test('suppressed: the hidden line is drawn, and no figure, weight or receipt', async () => {
+    withWeights();
+    const tree = await render([NEW, OLD], { scans: [scoredScan('s-new', NEW, 66), scoredScan('s-old', OLD, 42)], suppressed: true });
+    const text = flattenText(setJson(tree, OLD.ts));
+    expect(text).toContain(PHOTO_FIGURES_HIDDEN_LINE);
+    expect(text).not.toMatch(/Score|Leanness|Confidence|Lean\b|42|81|\d+\s*st|\d+\s*lb|narrower than last time|Hidden/);
+  });
+
+  test('not suppressed: the same row draws its figures, its weight and its receipt', async () => {
+    withWeights();
+    const tree = await render([NEW, OLD], { scans: [scoredScan('s-new', NEW, 66), scoredScan('s-old', OLD, 42)], suppressed: false });
+    const text = flattenText(setJson(tree, OLD.ts));
+    expect(text).not.toContain(PHOTO_FIGURES_HIDDEN_LINE);
+    expect(text).toContain('Score 42/100');
+    expect(text).toMatch(/\d+\s*st\s*\d+\s*lb|\d+(\.\d)?\s*kg/); // the weight, in the person's unit
+    expect(text).toContain('narrower than last time');
+  });
+});
+
 describe('hidden photo figures (review item 53)', () => {
   test('suppressed with the redesign on: one line, and none of the four figures', async () => {
     const json = cardJson(await render([NEW, OLD], { scans: scans(), suppressed: true }));
@@ -199,11 +239,12 @@ describe('hidden photo figures (review item 53)', () => {
     expect(json).not.toMatch(/"Lean"|"Moderate"|"High"|"66"|Show anyway/);
   });
 
-  test('suppressed with the redesign off: the four "Hidden" cells, no line (unchanged)', async () => {
+  test('suppressed with the redesign off: the same one line (LOC-867: the screen has one layout, the four "Hidden" cells are gone)', async () => {
     mockRedesign = false;
     const json = cardJson(await render([NEW, OLD], { scans: scans(), suppressed: true }));
-    expect(hiddenCells(json)).toBe(4);
-    expect(json).not.toContain(PHOTO_FIGURES_HIDDEN_LINE);
+    expect(hiddenCells(json)).toBe(0);
+    expect(json).toContain(PHOTO_FIGURES_HIDDEN_LINE);
+    expect(json).not.toMatch(/"Lean"|"Moderate"|"High"|"66"|Show anyway/);
   });
 
   test('not suppressed with the redesign on: the figures are drawn and the line is absent', async () => {

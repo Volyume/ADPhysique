@@ -402,6 +402,7 @@ describe('buildVisualPillarCopy', () => {
     // RE-ANCHORED addendum 9 (P2, D204): a description of what starts the row.
     expect(copy.evidence).toBe('Your photo comparison starts with your first set of progress photos.');
     expect(copy.evidence).not.toMatch(/\b(take|start tracking)\b/i);
+    expect(copy.row).toBe('No photos yet');
   });
 
   test('scan exists but confidence too low for a note: distinct from "never scanned"', () => {
@@ -410,6 +411,7 @@ describe('buildVisualPillarCopy', () => {
     // what happened to the set and no longer tells the person to retake it.
     expect(copy.state).toBe('Latest photos were not clear enough');
     expect(copy.evidence).toBe('They could not be compared with your earlier photos.');
+    expect(copy.row).toBe('Latest photos were not clear enough');
     expect(copy.evidence).not.toMatch(/retake/i);
   });
 
@@ -421,6 +423,7 @@ describe('buildVisualPillarCopy', () => {
     // RE-ANCHORED addendum 9 (0.11): "Latest set of photos could not be compared".
     expect(copy.state).toBe('Latest set of photos could not be compared');
     expect(copy.state).not.toMatch(/comparable|scan/i);
+    expect(copy.row).toBe('Latest set could not be compared');
   });
 
   // RE-PINNED (lead amendment, Stage 2 review): the earlier draft anchored
@@ -441,6 +444,24 @@ describe('buildVisualPillarCopy', () => {
     // RE-ANCHORED addendum 9 (0.11): "sets of photos", the confidence in brackets.
     expect(copy.evidence).toBe('Looks leaner across your last 4 sets of photos (moderate confidence).');
     expect(copy.state).not.toMatch(/since/i);
+    // LOC-867: a read of change from photos is an estimate, and the Progress row says so.
+    expect(copy.row).toBe('Estimated visible change');
+  });
+
+  test('LOC-867: every state carries a one-line row, and none of them is a certainty or a long sentence', () => {
+    const states = [
+      buildVisualPillarCopy({ hasScan: false, hasNote: false, packet: null, capturedAt: null }),
+      buildVisualPillarCopy({ hasScan: true, hasNote: false, packet: null, capturedAt: NOW }),
+      buildVisualPillarCopy({ hasScan: true, hasNote: true, capturedAt: NOW, packet: { status: 'not_comparable' } }),
+      buildVisualPillarCopy({ hasScan: true, hasNote: true, capturedAt: NOW, packet: { status: 'valid', eligibleForAssessment: false, trendWindow: { count: 1 } } }),
+      buildVisualPillarCopy({ hasScan: true, hasNote: true, capturedAt: NOW, packet: { status: 'valid', eligibleForAssessment: true, confidenceTier: 'high', trendWindow: { count: 3, direction: 'down' } } }),
+    ];
+    for (const c of states) {
+      expect(typeof c.row).toBe('string');
+      expect(c.row.length).toBeGreaterThan(0);
+      expect(c.row.length).toBeLessThan(45);
+    }
+    expect(states[3].row).toBe('Building your photo comparison');
   });
 
   test('eligible + softer direction + high confidence', () => {

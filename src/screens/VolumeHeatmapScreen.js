@@ -141,6 +141,12 @@ const BAND_LABEL = Object.fromEntries(BAND_GROUPS.map(g => [g.status, g.label]))
 const SUMMARY_TOOLTIP = 'A set counts once for the muscle it works most and half for each muscle that helps, '
   + 'so the rows add up to more than the sets you logged.';
 
+// F-401 (LOC-867): the screen judges every muscle against the general weekly ranges (plan/bands.js), while the plan
+// generator programs each muscle to its own ceiling (planEngine.js GENERATOR_LANDMARK_OVERRIDES: the direct-set ceilings
+// it keeps on purpose, algorithms.js VOLUME_LANDMARKS header). The two are meant to differ, so the screen says so once,
+// in words that describe and never instruct (D204).
+const PLAN_CEILING_LINE = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, which can differ from them.';
+
 const RECOVERY_WEEK_LINE = 'Recovery week: sets are planned lower this week';
 
 // D214 addendum 9 (census 6.5). An ADAPTIVE adjustment (recovery evidence easing
@@ -815,6 +821,7 @@ export default function VolumeHeatmapScreen({ route }) {
         <Type role="detail" tone="muted">
           {'A muscle you picked as a focus in your plan is read against the higher range.'}
         </Type>
+        <Type role="detail" tone="muted">{PLAN_CEILING_LINE}</Type>
 
         {/* Sets a week: the trend card. The chips name the window, and a chip
             reloads only this card. */}

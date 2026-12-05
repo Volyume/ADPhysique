@@ -44,7 +44,7 @@ import {
 } from '../lib/challenges/api';
 import { readPlannedPerWeek } from '../lib/challenges/plannedPerWeek';
 import {
-  partRows, showCoachingCard, isWithheld, termsLink, daysLeftLine, drawLines, thresholdsLine, countsLine,
+  partRows, showCoachingCard, isWithheld, termsLink, daysLeftLine, drawLines, countsLine,
   tierLabel, pointsText, challengeTelemetryFields,
 } from '../lib/challenges/display';
 import { datesLine } from './ChallengeJoinScreen';
@@ -215,9 +215,11 @@ export default function ChallengeScreen({ navigation, route }) {
             {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
           </Text>
           <Text style={[t.type.bodySm, secondary]}>{daysLeftLine(c)}</Text>
+          {/* The Hub and the Community row say "Your score: N of 100" (scoreLine); this says the same words. */}
+          <Text style={[t.type.label, secondary]}>{closed ? 'Final score' : 'Your score'}</Text>
           <View style={styles.scoreRow}>
             <Text style={[t.type.numHero, { color: t.colors.textPrimary }]} maxFontSizeMultiplier={fontScaleCaps.numeral}>{total}</Text>
-            <Text style={[t.type.label, secondary]}>{closed ? 'final score, out of 100' : 'out of 100'}</Text>
+            <Text style={[t.type.label, secondary]}>of 100</Text>
           </View>
           <View style={[styles.track, { backgroundColor: t.colors.surface2 }]}>
             <View
@@ -230,7 +232,6 @@ export default function ChallengeScreen({ navigation, route }) {
           {draws.map((line) => (
             <Text key={line} style={[t.type.bodySm, { color: t.colors.textPrimary }]}>{line}</Text>
           ))}
-          {!closed ? <Text style={[t.type.bodySm, secondary]}>{thresholdsLine(c)}</Text> : null}
         </Band>
         <BandGap />
 

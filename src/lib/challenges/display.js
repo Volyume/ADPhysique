@@ -149,14 +149,16 @@ export function drawLines(score, c) {
     return [];
   }
   if (tier === 'main') return ['You are in the main draw.'];
-  if (tier === 'second') return ['You are in the second draw.', `${morePoints(n(score.to_main))} for the main draw.`];
+  // One sentence, not a sentence and a gap line (LOC-867, F-420).
+  if (tier === 'second') {
+    const k = n(score.to_main);
+    return [`You are in the second draw, ${k} ${plural(k, 'point', 'points')} from the main draw.`];
+  }
   return [`${morePoints(n(score.to_second))} for the second draw, ${n(score.to_main)} for the main draw.`];
 }
 
-export function thresholdsLine(c) {
-  if (!c) return '';
-  return `The main draw is for ${n(c.main_threshold)} points and above, the second draw for ${n(c.second_threshold)} and above.`;
-}
+// The draw thresholds are on the join screen ("Main prize draw, 70 points and above") and are the score plus the gap the
+// draw line already gives, so the challenge hero does not say them a third time (LOC-867, F-420).
 
 // The server counts everyone at or above each line, so the second count
 // includes the main-draw members; the sentence says so by naming the scores.

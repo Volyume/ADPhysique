@@ -521,7 +521,7 @@ export default function PlanDetailScreen({ navigation, route }) {
     // so the swap to real content is seamless, rather than a blank flash.
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title={plan?.name || 'Plan'} />
+        <BackHeader title="Plan" />
         <View style={[styles.content, live.content]}>
           <Skeleton width={'55%'} height={28} />
           <Skeleton width={'80%'} height={14} />
@@ -538,7 +538,7 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={plan?.name || 'Plan'} />
+      <BackHeader title="Plan" />
       <ScrollView
         ref={scrollRef}
         onScroll={onScroll}
@@ -622,7 +622,7 @@ export default function PlanDetailScreen({ navigation, route }) {
               <Text style={[styles.planDesc, live.planDesc]}>Would be swapped: {list}.</Text>
             );
           })()}
-          <View style={[styles.planStats, t.redesign && styles.planStatsWrap]}>
+          <View style={styles.planStats}>
             {/* C5-P10-02 (D96): days per week, from the plan's own days:N
                 tag via the existing getPlanDays() helper. The library used
                 to state a workout COUNT and never a frequency, and the
@@ -639,8 +639,8 @@ export default function PlanDetailScreen({ navigation, route }) {
             </View>
             {totalWorkingSets > 0 && (
               <View style={styles.planStat}>
-                <Type role="value">~{totalWorkingSets}</Type>
-                <Type role="detail" tone="muted">Est. sets/week</Type>
+                <Type role="value">{totalWorkingSets}</Type>
+                <Type role="detail" tone="muted">Sets a week, estimated</Type>
               </View>
             )}
             {plan.difficulty != null && (
@@ -872,10 +872,10 @@ const styles = StyleSheet.create({
   },
   planName: { color: colors.textPrimary },
   planDesc: { ...type.bodySm, color: colors.textSecondary },
-  planStats: { flexDirection: 'row', gap: spacing.xl },
+  // Two even columns (F-132: the stats sat at 16, 90 and 190 dp, off any grid).
+  planStats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.md },
   // LOC-742 Step 5: the four figures wrap to a second row at large text instead of running past the page.
-  planStatsWrap: { flexWrap: 'wrap', rowGap: spacing.md },
-  planStat: { gap: spacing.xxs },
+  planStat: { gap: spacing.xxs, flexBasis: '45%', flexGrow: 1 },
   section: { gap: spacing.md },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

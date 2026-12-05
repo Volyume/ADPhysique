@@ -9,8 +9,8 @@ import { designRole } from '../styles/designRole';
 // selected one filled amber. Shared by the onboarding wizard and the coached
 // builder for short choices (training days, session length) so the two flows
 // read as one product. Options are { label, value }; value is matched against
-// the current `value` prop. An option may carry its own `accessibilityLabel` ("3 training days per week"),
-// so a bare figure is spoken with its meaning.
+// the current `value` prop. An option may carry its own `accessibilityLabel` ("3 training days per week",
+// "Show front photos"), so a bare figure or a short word is spoken with its meaning.
 //
 // `equalWidth` (default true) splits the track into equal segments, which
 // reads cleanly for short, even labels. Set it false when one label is much

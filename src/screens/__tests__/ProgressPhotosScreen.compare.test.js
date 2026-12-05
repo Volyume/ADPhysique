@@ -131,6 +131,7 @@ import { PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences'
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
 import ProgressPhotosScreen, { filterAndSort } from '../ProgressPhotosScreen';
 import PhotoDateRangeSheet from '../../components/PhotoDateRangeSheet';
+import { setInstance, setJson } from './progressPhotosSetNodes';
 
 // Same formatter the screen uses, so the expected labels track the ICU data.
 const fmt = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -188,33 +189,19 @@ function flashList(tree) {
   return tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'FlatList')[0];
 }
 
-// Walk a raw React element tree (renderItem output isn't mounted).
-function findElement(el, pred) {
-  if (el == null || typeof el !== 'object') return null;
-  if (Array.isArray(el)) {
-    for (const c of el) { const r = findElement(c, pred); if (r) return r; }
-    return null;
-  }
-  if (pred(el)) return el;
-  return findElement(el.props && el.props.children, pred);
-}
-
-// The photo-set TouchableOpacity for a photo, produced by renderItem.
+// LOC-867 (piece 10): a set is the Latest set block (the newest set) or an Earlier sets row, each `testID="set-<key>"`.
+// A tap on a set opens the viewer from a photo tile (Latest set) or from the row (Earlier sets); both hand the screen
+// their on-screen rect, as the hero morph needs.
 function checkInFor(tree, photo) {
-  const fl = flashList(tree);
-  const checkInItem = (fl.props.data || []).find(
-    (it) => it.type === 'checkin' && it.photos.some((p) => p.name === photo.name),
-  );
-  if (!checkInItem) return null;
-  const el = fl.props.renderItem({ item: checkInItem, index: 0 });
-  return findElement(el, (n) => typeof n.props?.accessibilityLabel === 'string'
-    && n.props.accessibilityLabel.startsWith(`Photos from ${fmt(photo.ts)}`));
+  return setInstance(tree, photo.ts);
 }
 
 async function pressCheckIn(tree, photo) {
-  const checkIn = checkInFor(tree, photo);
-  if (!checkIn) throw new Error(`No photo set for ${photo.name}`);
-  await act(async () => { checkIn.props.onPress(); });
+  const set = checkInFor(tree, photo);
+  if (!set) throw new Error(`No photo set for ${photo.name}`);
+  const opener = set.findAll((n) => typeof n.props?.onPressWithLayout === 'function')[0];
+  if (!opener) throw new Error(`No tile or row opens the viewer for ${photo.name}`);
+  await act(async () => { opener.props.onPressWithLayout({ x: 0, y: 0, width: 10, height: 10 }); });
 }
 
 function hostNode(tree, name) {
@@ -235,24 +222,24 @@ describe('ProgressPhotosScreen timeline', () => {
   test('builds a newest-first dated timeline with month headers and photo-set dates', async () => {
     const tree = await render();
     const data = flashList(tree).props.data;
-    // Three photos in three different months => three headers + three photo sets,
-    // newest month first.
+    // Three photos in three different months => the newest is the Latest set block, and the list holds the two
+    // earlier sets under their month headings, newest month first.
     const headers = data.filter((d) => d.type === 'header').map((d) => d.label);
-    expect(headers).toEqual(['June 2026', 'March 2026', 'January 2026']);
-    expect(data.filter((d) => d.type === 'checkin')).toHaveLength(3);
-    // Each card shows its date.
-    const el = checkInFor(tree, NEW);
-    expect(el).toBeTruthy();
-    const dateText = findElement(el, (n) => n.props && n.props.children === fmt(NEW.ts));
-    expect(dateText).toBeTruthy();
+    expect(headers).toEqual(['March 2026', 'January 2026']);
+    expect(data.filter((d) => d.type === 'checkin')).toHaveLength(2);
+    // Every set shows its date: the Latest set in its heading, an earlier set as its row's label.
+    expect(flattenText(tree.toJSON())).toContain(`Latest set \u00b7 ${fmt(NEW.ts)}`);
+    expect(flattenText(setJson(tree, MID.ts))).toContain(fmt(MID.ts));
+    expect(flattenText(setJson(tree, OLD.ts))).toContain(fmt(OLD.ts));
   });
 
   test('partial progress photo cards stay compact and can add the next missing pose', async () => {
     const tree = await render([NEW]);
     const card = checkInFor(tree, NEW);
-    const complete = findElement(card, (n) => n.props?.accessibilityLabel === 'Add a Front photo for this date');
+    const complete = card.findAll((n) => n.props?.accessibilityLabel === 'Add a Front photo for this date'
+      && typeof n.props.onPress === 'function')[0];
 
-    expect(JSON.stringify(card)).not.toContain('Partial setup');
+    expect(JSON.stringify(setJson(tree, NEW.ts))).not.toContain('Partial setup');
     expect(complete).toBeTruthy();
     await act(async () => { complete.props.onPress(); });
     expect(surfaceOpen(tree, 'ProgressGhostCapture')).toBe(true);
@@ -263,7 +250,9 @@ describe('ProgressPhotosScreen timeline', () => {
     const tree = await render([NEW]);
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain('Partial setup');
-    expect(text).toContain('0/2 scoring photos');
+    // LOC-867 (F-116): plain words, no "0/2 scoring photos" and no "to score it".
+    expect(text).not.toMatch(/scoring photos|to score it/);
+    expect(text).toContain('Add the front and back photos to complete this date.');
     expect(text).toContain('Add front photo');
     await press(tree, 'Add a Front photo for this date');
     expect(surfaceOpen(tree, 'ProgressGhostCapture')).toBe(true);
@@ -277,8 +266,10 @@ describe('ProgressPhotosScreen timeline', () => {
     // every sibling BackHeader title in this screen group.
     expect(text).toContain('Progress photos');
     expect(text).toContain('Private on this device');
-    expect(text).toContain('Take clear front, back and side photos once a week.');
-    expect(text).toContain('Volyume scores the set and saves it to your library.');
+    expect(text).toContain('Front, back and side photos once a week show change the scale cannot.');
+    // F-116: the title is the header's; no eyebrow and no second "Physique progress" title.
+    expect(text.match(/Progress photos/g)).toHaveLength(1);
+    expect(text).not.toContain('Physique progress');
     expect(text).not.toContain('Latest result');
     expect(text).not.toContain('What the Volyume Score means');
     expect(text).toContain('No saved photos yet');
@@ -297,15 +288,17 @@ describe('ProgressPhotosScreen timeline sort toggle', () => {
 
   test('defaults to newest-first, and the Oldest toggle reverses the order', async () => {
     const tree = await render();
-    expect(headers(tree)).toEqual(['June 2026', 'March 2026', 'January 2026']);
+    expect(headers(tree)).toEqual(['March 2026', 'January 2026']);
     await press(tree, 'Sort oldest first');
-    expect(headers(tree)).toEqual(['January 2026', 'March 2026', 'June 2026']);
+    expect(headers(tree)).toEqual(['January 2026', 'March 2026']);
     // First photo set is now the OLDEST photo.
     const first = flashList(tree).props.data.find((d) => d.type === 'checkin');
     expect(first.cover.name).toBe(OLD.name);
     // Toggling back restores newest-first.
     await press(tree, 'Sort newest first');
-    expect(headers(tree)).toEqual(['June 2026', 'March 2026', 'January 2026']);
+    expect(headers(tree)).toEqual(['March 2026', 'January 2026']);
+    // The Latest set is the newest set whatever the order of the list under it.
+    expect(flattenText(tree.toJSON())).toContain(`Latest set \u00b7 ${fmt(NEW.ts)}`);
   });
 });
 
@@ -316,16 +309,16 @@ describe('ProgressPhotosScreen date-range filter', () => {
 
   test('applying a From bound narrows the timeline to photos on or after it', async () => {
     const tree = await render(); // OLD (Jan), MID (Mar), NEW (Jun)
-    expect(headers(tree)).toEqual(['June 2026', 'March 2026', 'January 2026']);
+    expect(headers(tree)).toEqual(['March 2026', 'January 2026']);
     // Apply "from 1 March 2026" (drops January's OLD photo). The sheet hands the
     // screen day-bounded ms; drive it directly to exercise the screen wiring.
     const fromMs = new Date(2026, 2, 1).getTime();
     await act(async () => { rangeSheet(tree).props.onApply({ fromMs, toMs: null }); });
-    expect(headers(tree)).toEqual(['June 2026', 'March 2026']);
+    expect(headers(tree)).toEqual(['March 2026']);
     expect(flashList(tree).props.data.some((d) => d.type === 'header' && d.label === 'January 2026')).toBe(false);
     // Clearing the range restores the full timeline.
     await press(tree, 'Clear the date filter');
-    expect(headers(tree)).toEqual(['June 2026', 'March 2026', 'January 2026']);
+    expect(headers(tree)).toEqual(['March 2026', 'January 2026']);
   });
 });
 
@@ -495,11 +488,11 @@ describe('ProgressPhotosScreen compare entry', () => {
       { id: 'scan-late', status: 'complete', requiredPosesComplete: true, capturedAt: late.ts, signals: { physiqueAssessment: { visualLeannessScore: 88 } }, assets: [{ id: 'late-front', pose: 'front', photoName: late.name, uri: late.uri, takenAt: late.ts }] },
     ];
     const tree = await render([late, early], { scans });
-    const cardText = JSON.stringify(checkInFor(tree, late));
+    const cardText = JSON.stringify(setJson(tree, late.ts));
 
-    expect(cardText).toContain('"children":"Score"');
-    expect(cardText).toContain('"children":"88/100"');
-    expect(cardText).not.toContain('"children":"22/100"');
+    expect(cardText).toContain('"Score"');
+    expect(cardText).toContain('"88/100"');
+    expect(cardText).not.toContain('22/100');
   });
 
   test('withheld-score photo sets fall back to normal photo comparison', async () => {
@@ -575,7 +568,8 @@ describe('ProgressPhotosScreen suppression copy', () => {
 describe('ProgressPhotosScreen has no tier-based read-only state', () => {
   test('the add button is always present and there is no free-plan upsell copy', async () => {
     const tree = await render([NEW, OLD], { tier: 'free' });
-    expect(findPressable(tree, 'Add photos')).toBeDefined();
+    // LOC-867: the visible words are the spoken name (WCAG 2.5.3), so the tertiary action is "Add a new set".
+    expect(findPressable(tree, 'Add a new set')).toBeDefined();
     expect(flattenText(tree.toJSON())).not.toContain('View-only on the free plan.');
   });
 

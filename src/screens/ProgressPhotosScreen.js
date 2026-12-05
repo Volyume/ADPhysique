@@ -13,11 +13,16 @@ import { appAlert } from '../components/AppAlert';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import BackHeader from '../components/BackHeader';
-import Card from '../components/Card';
 import { SkeletonCard } from '../components/Skeleton';
-import { colors, spacing, radius, fontWeight, type, iconSize, motion, fontFamily } from '../styles/theme';
+import SegmentedControl from '../components/SegmentedControl';
+import PressableCard from '../components/PressableCard';
+import Icon from '../components/Icon';
+import {
+  Role, SectionHead, AddAction, CalmNote, FieldList, HairlineRow,
+} from '../components/progress/PageParts';
+import { joinSep } from '../lib/displayFormat';
+import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { designRole } from '../styles/designRole';
 import { PHOTO_FIGURES_HIDDEN_LINE } from '../lib/progress/progressHome';
 import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
@@ -107,7 +112,6 @@ import {
   markRecalibrationNoteSeen,
   setProgressScanMeaningMomentSeen,
 } from '../lib/progressScanPreferences';
-import { joinDot } from '../lib/format';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
 // the node test env (mirrors ShareCardScreen).
@@ -120,6 +124,8 @@ try { Sharing = require('expo-sharing'); } catch (_) { Sharing = null; }
 
 // Pose filter chips. 'all' shows every photo; the others narrow to a pose so
 // like compares with like (spec §3.3). Function-neutral labels.
+const pv = redesignTokens;
+
 const POSES = [
   { key: 'all', label: 'All', a11y: 'Show all photo sets' },
   { key: 'front', label: 'Front', a11y: 'Show front photos' },
@@ -128,7 +134,8 @@ const POSES = [
 ];
 const POSE_LABEL = { front: 'Front', side: 'Side', back: 'Back' };
 const SCORE_POSES = ['front', 'back'];
-const PHOTO_LIBRARY_POSES = ['front', 'back', 'side'];
+// The approved frame's tile order: front, side, back.
+const PHOTO_LIBRARY_POSES_ORDER = ['front', 'side', 'back'];
 const BASELINE_HINT_KEY = '@volyume_seen_scan_baseline_receipt';
 const PROGRESS_SCAN_MIN_INTERVAL_MS = 7 * 86400000;
 const PROGRESS_SCAN_LIBRARY_LIMIT = 100;
@@ -157,7 +164,6 @@ export default function ProgressPhotosScreen({ navigation }) {
   // and every scan/photo write path are untouched.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const hiddenLineRole = designRole('detail', t.colors.textMuted);
   // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): the check-in card's own weight
   // readout hard-coded 'kg' regardless of the user's chosen body-weight
   // unit, unlike the already-correct sibling BeforeAfterShareSheet.js:148.
@@ -525,6 +531,19 @@ export default function ProgressPhotosScreen({ navigation }) {
       .filter((item) => item.type === 'checkin'),
     [enriched],
   );
+  // Earlier sets: the filtered timeline without the latest set (the Latest set block carries it, whatever the filter),
+  // and without a month heading left with no set under it.
+  const earlierTimeline = useMemo(() => {
+    const latestKey = allCheckIns[0]?.key;
+    const out = [];
+    for (const item of timeline) {
+      if (item.type === 'checkin' && item.key === latestKey) continue;
+      if (item.type === 'header' && out.length && out[out.length - 1].type === 'header') out.pop();
+      out.push(item);
+    }
+    if (out.length && out[out.length - 1].type === 'header') out.pop();
+    return out;
+  }, [timeline, allCheckIns]);
   const checkInByPhotoName = useMemo(() => {
     const map = new Map();
     for (const item of allCheckIns) {
@@ -1180,7 +1199,8 @@ export default function ProgressPhotosScreen({ navigation }) {
     const signalValue = suppressed
       ? 'Hidden'
       : (assessment?.progressSignalLabel || scan?.deltaExplanation?.trendSummary || (score == null ? 'Not scored' : 'Baseline'));
-    const confidenceValue = suppressed ? 'Hidden' : tierContract.chipLabel;
+    // One word under the "Confidence" label; the spoken label still carries the whole chip wording.
+    const confidenceValue = suppressed ? 'Hidden' : tierContract.tierWord;
     return [
       {
         label: 'Score',
@@ -1195,414 +1215,350 @@ export default function ProgressPhotosScreen({ navigation }) {
       { label: 'Confidence', value: confidenceValue },
     ];
   }
-  function renderCheckInCard(item) {
+  // One photo set, as both the Latest set block and an Earlier sets row read it: the same facts, the same gates.
+  function setModel(item) {
     const dateLabel = item.label || formatProgressPhotoDay(item.takenAt);
     const missingPoses = SCORE_POSES.filter((pose) => !item.poses.includes(pose));
     const nextMissingPose = missingPoses[0] || null;
     const hasSide = item.poses.includes('side');
-    const scorePoseCount = SCORE_POSES.filter((pose) => item.poses.includes(pose)).length;
-    const poseSummary = missingPoses.length === 0
-      ? (hasSide ? 'Front, back + side' : 'Front + back')
-      : `${scorePoseCount}/${SCORE_POSES.length} scoring photos`;
-    // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): was a hard-coded 'kg' literal
-    // regardless of bodyWeightUnits; matches BeforeAfterShareSheet.js:148's
-    // already-correct read of the same store field.
-    // S7-1 (2026-09-25): the card's bodyweight caption is a bodyweight display
-    // (usePhotoSuppression's own scope), so it is withheld under calm mode or
-    // an open ED flag like every other bodyweight figure on this tab; it used
-    // to render on every dated card regardless.
+    // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): the weight caption reads the person's own unit. It is a bodyweight
+    // display (usePhotoSuppression's own scope), so it is withheld under calm mode or an open ED flag like every
+    // other bodyweight figure on this tab.
     const weightText = (!suppressed && Number.isFinite(item.weightKg))
       ? formatBodyWeight(item.weightKg, bodyWeightUnits)
       : null;
     const scanForDay = scanForCheckIn(item);
     const scanSummary = libraryScanSummary(scanForDay);
-    // Receipts (results-ui-and-copy-blueprint.md §2/§9): one calm sentence +
-    // an optional Why? expansion, built from the engine's own reason/setup-
-    // finding codes. Withheld entirely under suppression, same as every
-    // other score-adjacent surface.
+    // Receipts (results-ui-and-copy-blueprint.md §2/§9): one calm sentence built from the engine's own reason and
+    // setup-finding codes. Withheld entirely under suppression, same as every other score-adjacent surface.
     const receipt = (!suppressed && scanForDay)
       ? buildScanReceipt(scanForDay, { previousScan: previousScanFor(scanForDay) })
       : null;
     const showRecalibrationNote = !suppressed && !!scanForDay
       && isRecalibratedAssessment(progressScanAssessmentForDisplay(scanForDay))
       && !seenRecalibrationIds.includes(scanForDay.id);
-    // Check-in value line (integration-plan.md §8): only on the most recent
-    // scan's card, only when it is genuinely check-in-eligible (buildScanReceipt's
-    // 'scored' outcome already means comparable + high/moderate confidence,
-    // never 'scored_downgraded'/'baseline'/'not_comparable'/'withheld' -- see
-    // progressScanResultsContract.js buildScanReceipt), Pro-gated (check-ins are
-    // a Pro feature; this line must never advertise Pro to a free/read-only
-    // viewer) and suppression fail-closed (receipt is already null when
-    // suppressed, so this adds the tier + latest-scan checks on top).
-    const isLatestScanCard = !!scanForDay && !!latestScan && scanForDay.id === latestScan.id;
-    const showCheckInValueLine = isLatestScanCard && receipt?.outcome === 'scored';
-    const metaText = joinDot(weightText, poseSummary);
-    const cover = item.cover || item.photos[0];
-    // Per-render node holder for the tapped thumbnail so the hero morph grows
-    // the viewer from this exact cover's window rect (D31). FlashList recycles
-    // cells, so we capture at press time from this render's own closure rather
-    // than a shared ref; an unmeasurable handle simply opens with no origin.
-    let coverNode = null;
-    const openWithMorph = () => {
-      if (coverNode && typeof coverNode.measureInWindow === 'function') {
-        coverNode.measureInWindow((x, y, width, height) => openViewer(cover.name, { x, y, width, height }));
-      } else {
-        openViewer(cover.name, null);
-      }
+    // Check-in value line (integration-plan.md §8): only on the most recent scan's set, only when it is genuinely
+    // check-in-eligible (the receipt's 'scored' outcome), and fail-closed under suppression (the receipt is null then).
+    const isLatestScan = !!scanForDay && !!latestScan && scanForDay.id === latestScan.id;
+    const showCheckInValueLine = isLatestScan && receipt?.outcome === 'scored';
+    return {
+      item, dateLabel, missingPoses, nextMissingPose, hasSide, weightText, scanForDay, scanSummary, receipt,
+      showRecalibrationNote, showCheckInValueLine,
     };
-    return (
-      <TouchableOpacity
-        key={item.key}
-        onPress={openWithMorph}
-        accessibilityRole="button"
-        accessibilityLabel={`Photos from ${dateLabel}. Tap to open.`}
-        style={[styles.checkInCard, live.checkInCard]}
-      >
-        <View ref={(n) => { coverNode = n; }} style={[styles.checkInCover, live.checkInCover]}>
-          <Image
-            source={{ uri: cover.uri }}
-            style={styles.checkInCoverImage}
-            contentFit="cover"
-            // FlashList reuses this cell's underlying view for a DIFFERENT
-            // check-in as the user scrolls; without a per-item recyclingKey
-            // expo-image can blend from the recycled cell's previous photo
-            // into the new one, so a stranger's frame (really: an unrelated
-            // earlier photo) would flash for a moment. Keying on the cover
-            // photo's own filename tells expo-image this is a logically new
-            // image, so a reused cell renders it fresh instead of crossfading.
-            recyclingKey={cover.name}
-            transition={reduceMotion ? 0 : motion.state}
-          />
-          <View pointerEvents="none" style={[styles.checkInCoverBadge, live.checkInCoverBadge]}>
-            <Ionicons name="images-outline" size={13} color={t.colors.textPrimary} />
-            <Text style={[styles.checkInCoverBadgeText, live.checkInCoverBadgeText]}>{item.photos.length}</Text>
-          </View>
-        </View>
-        <View style={styles.checkInBody}>
-          <View style={styles.checkInTopRow}>
-            <View style={styles.checkInTitleBlock}>
-              <Text style={[styles.checkInDate, live.checkInDate]} numberOfLines={1}>{dateLabel}</Text>
-              <Text style={[styles.checkInMeta, live.checkInMeta]} numberOfLines={1}>
-                {metaText}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-          </View>
-          {scanSummary && suppressed && t.redesign ? (
-            // LOC-742 Step 6 (review item 53): the four cells each read
-            // "Hidden"; the redesign says it once, in one line, naming no
-            // reason. What is withheld is the same four figures (the same
-            // `suppressed` gate decides), only the way it is said changes.
-            <Text
-              testID="photo-figures-hidden"
-              maxFontSizeMultiplier={hiddenLineRole.maxFontSizeMultiplier}
-              style={[hiddenLineRole.style, styles.hiddenFiguresLine]}
-            >
-              {PHOTO_FIGURES_HIDDEN_LINE}
-            </Text>
-          ) : scanSummary ? (
-            <View style={styles.libraryScoreRow}>
-              {scanSummary.map((part) => (
-                part.interactive ? (
-                  <TouchableOpacity
-                    key={part.label}
-                    style={[styles.libraryScoreCell, live.libraryScoreCell]}
-                    onPress={() => toggleRevealLowScore(scanForDay.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={part.accessibilityLabel}
-                  >
-                    <Text style={[styles.libraryScoreLabel, live.libraryScoreLabel]}>{part.label}</Text>
-                    <Text style={[styles.libraryScoreValue, live.libraryScoreValue]} numberOfLines={2}>{part.value}</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View
-                    key={part.label}
-                    style={[styles.libraryScoreCell, live.libraryScoreCell]}
-                    accessible={!!part.accessibilityLabel}
-                    accessibilityLabel={part.accessibilityLabel}
-                  >
-                    <Text style={[styles.libraryScoreLabel, live.libraryScoreLabel]}>{part.label}</Text>
-                    <Text style={[styles.libraryScoreValue, live.libraryScoreValue]} numberOfLines={2}>{part.value}</Text>
-                  </View>
-                )
-              ))}
-            </View>
-          ) : null}
-          {receipt && receipt.outcome === 'baseline' ? (
-            <>
-              {baselineHintDismissed === false ? (
-                <HintCaption
-                  text={receipt.sentence}
-                  onDismiss={dismissBaselineHint}
-                />
-              ) : null}
-              {/* The one-ever recalibration note is independent of the
-                  baseline caption swap and must survive it. */}
-              {showRecalibrationNote ? (
-                <View style={[styles.scanReceiptBlock, live.scanReceiptBlock]}>
-                  <Text style={[styles.scanRecalibrationNote, live.scanRecalibrationNote]}>{RECALIBRATION_NOTE_TEXT}</Text>
-                </View>
-              ) : null}
-            </>
-          ) : receipt ? (
-            <View style={[styles.scanReceiptBlock, live.scanReceiptBlock]}>
-              <Text style={[styles.scanReceiptSentence, live.scanReceiptSentence]}>{receipt.sentence}</Text>
-              {showRecalibrationNote ? (
-                <Text style={[styles.scanRecalibrationNote, live.scanRecalibrationNote]}>{RECALIBRATION_NOTE_TEXT}</Text>
-              ) : null}
-              {/* The Why? expansion was removed on founder order (2026-07-13):
-                  the receipt sentence already carries the primary reason, and
-                  the extra box read as clutter on device. buildScanReceipt
-                  still produces whyLines for the engine contract; this
-                  surface simply no longer renders them. */}
-              {showCheckInValueLine ? (
-                <Text style={[styles.scanCheckInValueLine, live.scanCheckInValueLine]}>
-                  If you check in this week, your coach can use this as context.
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          <View style={styles.checkInPoseRow}>
-            {PHOTO_LIBRARY_POSES.map((pose) => {
-              const complete = item.poses.includes(pose);
-              return (
-                <View key={pose} style={[styles.checkInPoseChip, live.checkInPoseChip, complete && [styles.checkInPoseChipDone, live.checkInPoseChipDone]]}>
-                  <Text style={[styles.checkInPoseText, live.checkInPoseText, complete && [styles.checkInPoseTextDone, live.checkInPoseTextDone]]}>
-                    {POSE_LABEL[pose]}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-          {item.note ? <Text style={[styles.checkInNote, live.checkInNote]} numberOfLines={2}>{item.note}</Text> : null}
-          {missingPoses.length > 0 ? (
-            <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Add {missingPoses.map((pose) => `${POSE_LABEL[pose].toLowerCase()} photo`).join(', ')} for this date to score it.
-            </Text>
-          ) : !hasSide ? (
-            <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Front and back are saved. Add side next time for a complete set.
-            </Text>
-          ) : (
-            <Text style={[styles.checkInHint, live.checkInHint]} numberOfLines={2}>
-              Front, back and side photos are saved together.
-            </Text>
-          )}
-          {nextMissingPose ? (
-            <TouchableOpacity
-              onPress={() => openCheckInPoseCapture(item, nextMissingPose)}
-              style={[styles.completeCheckInButton, live.completeCheckInButton]}
-              accessibilityRole="button"
-              accessibilityLabel={`Add a ${POSE_LABEL[nextMissingPose]} photo for this date`}
-            >
-              <Ionicons name="camera-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-              <Text style={[styles.completeCheckInText, live.completeCheckInText]}>
-                Add {POSE_LABEL[nextMissingPose]} photo
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </TouchableOpacity>
-    );
   }
 
-  function renderStudioHeader() {
+  // The four figures are one line, "hidden", under the shared withhold: what is withheld is the same four figures
+  // (the same `suppressed` gate decides), and the line names no reason (LOC-742 Step 6, review item 53).
+  function hiddenFiguresLine() {
+    return <Role testID="photo-figures-hidden" role="detail" muted>{PHOTO_FIGURES_HIDDEN_LINE}</Role>;
+  }
+
+  // The receipt sentence, the one-ever baseline hint, the recalibration note and the check-in value line.
+  function renderReceipt(m) {
+    const { receipt } = m;
+    if (!receipt) return null;
+    if (receipt.outcome === 'baseline') {
+      return (
+        <>
+          {baselineHintDismissed === false ? (
+            <HintCaption text={receipt.sentence} onDismiss={dismissBaselineHint} />
+          ) : null}
+          {/* The one-ever recalibration note is independent of the baseline caption swap and must survive it. */}
+          {m.showRecalibrationNote ? <Role role="detail" muted>{RECALIBRATION_NOTE_TEXT}</Role> : null}
+        </>
+      );
+    }
     return (
       <>
-        <Card padding="none" style={[styles.studioHero, live.studioHero]}>
-          <View style={[styles.heroTextHeader, live.heroTextHeader]}>
-            <View style={styles.heroTitleRow}>
-              <View style={[styles.heroIcon, live.heroIcon]}>
-                <Ionicons name="images-outline" size={iconSize.md} color={t.colors.primary} />
-              </View>
-              <View style={styles.heroTitleCopy}>
-                <Text style={[styles.heroTextEyebrow, live.heroTextEyebrow]}>Progress photos</Text>
-                <Text style={[styles.heroTextTitle, live.heroTextTitle]}>Physique progress</Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              style={[styles.heroPrivacyPill, live.heroPrivacyPill]}
-              onLongPress={canExportCalibration ? exportLatestScanCalibration : undefined}
-              delayLongPress={700}
-              activeOpacity={canExportCalibration ? 0.75 : 1}
-              accessibilityLabel="Progress photos privacy note"
-            >
-              <Ionicons name="shield-checkmark-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-              <Text style={[styles.heroPrivacyText, live.heroPrivacyText]} numberOfLines={1}>
-                Private on this device
-              </Text>
-            </TouchableOpacity>
-            <Text style={[styles.heroTextSubtitle, live.heroTextSubtitle]}>
-              Take clear front, back and side photos once a week. Volyume scores the set and saves it to your library.
-            </Text>
-
-            <View style={styles.heroActions}>
-              <Button
-                title="Add photos"
-                icon="camera-outline"
-                variant="outline"
-                size="sm"
-                onPress={onAdd}
-                fullWidth={false}
-                style={styles.heroActionButton}
-                accessibilityLabel="Add photos"
-              />
-              {(canCompareScans || canCompare) ? (
-                <Button
-                  title="Compare"
-                  icon="git-compare-outline"
-                  variant="outline"
-                  size="sm"
-                  onPress={canCompareScans ? openScanCompare : openCompare}
-                  fullWidth={false}
-                  style={styles.heroActionButton}
-                  accessibilityLabel="Compare two photo sets"
-                />
-              ) : null}
-              {canShowTrend ? (
-                <Button
-                  title="Trend"
-                  icon="trending-up-outline"
-                  variant="outline"
-                  size="sm"
-                  onPress={openTrend}
-                  fullWidth={false}
-                  style={styles.heroActionButton}
-                  accessibilityLabel="View score trend"
-                />
-              ) : null}
-            </View>
-
-          </View>
-        </Card>
-
-        {loadError && photos.length > 0 ? (
-          <Card style={[styles.loadErrorCard, live.loadErrorCard]}>
-            <View style={styles.loadErrorTop}>
-              <Ionicons name="warning-outline" size={iconSize.sm} color={t.colors.warning} />
-              <Text style={[styles.loadErrorTitle, live.loadErrorTitle]}>Could not refresh photos</Text>
-            </View>
-            <Text style={[styles.loadErrorBody, live.loadErrorBody]}>
-              Your saved photos are still here. Try again to refresh the library and latest score.
-            </Text>
-            <Button
-              title="Try again"
-              size="sm"
-              variant="secondary"
-              fullWidth={false}
-              onPress={refresh}
-              style={styles.loadErrorButton}
-              accessibilityLabel="Try loading progress photos again"
-            />
-          </Card>
-        ) : null}
-
-        {!loading && photos.length > 0 ? (
-          <View style={[styles.libraryControls, live.libraryControls]}>
-            <View style={styles.libraryHeader}>
-              <Text style={[styles.libraryTitle, live.libraryTitle]}>Photo library</Text>
-              {/* O2: persistent "how this works" explanation for the Volyume
-                  Score shown on every card below (the one-time meaning moment
-                  is never reachable again once dismissed). */}
-              <InfoTooltip text={GLOSSARY.volyumeScore} size={13} />
-            </View>
-            <View
-              style={[styles.segmentTrack, live.segmentTrack]}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Photo library view"
-            >
-              {POSES.map((p) => {
-                const active = p.key === poseFilter;
-                return (
-                  <TouchableOpacity
-                    key={p.key}
-                    style={[styles.segment, active && [styles.segmentActive, live.segmentActive]]}
-                    onPress={() => setPoseFilter(p.key)}
-                    hitSlop={8}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
-                    accessibilityLabel={p.a11y}
-                  >
-                    <Text style={[styles.segmentText, live.segmentText, active && [styles.segmentTextActive, live.segmentTextActive]]}>{p.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View style={styles.libraryToolsRow}>
-              <View
-                style={[styles.segmentTrack, live.segmentTrack, styles.sortTrack]}
-                accessibilityRole="radiogroup"
-                accessibilityLabel="Photo library sort order"
-              >
-                {SORTS.map((s) => {
-                  const active = s.key === sortOrder;
-                  return (
-                    <TouchableOpacity
-                      key={s.key}
-                      style={[styles.segment, styles.sortSegment, active && [styles.segmentActive, live.segmentActive]]}
-                      onPress={() => setSortOrder(s.key)}
-                      hitSlop={8}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: active }}
-                      accessibilityLabel={s.a11y}
-                    >
-                      <Text style={[styles.segmentText, live.segmentText, active && [styles.segmentTextActive, live.segmentTextActive]]}>{s.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={styles.dateGroup}>
-                <TouchableOpacity
-                  style={[styles.dateButton, live.dateButton, hasRange && [styles.dateButtonActive, live.dateButtonActive]]}
-                  onPress={() => setRangeOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel={hasRange ? `Filter by date, currently ${rangeLabel}. Tap to change.` : 'Filter by date'}
-                >
-                  <Ionicons name="calendar-outline" size={iconSize.sm} color={hasRange ? t.colors.textPrimary : t.colors.textMuted} />
-                  <Text style={[styles.dateButtonText, live.dateButtonText, hasRange && [styles.dateButtonTextActive, live.dateButtonTextActive]]} numberOfLines={1}>{rangeLabel}</Text>
-                </TouchableOpacity>
-
-                {hasRange ? (
-                  <TouchableOpacity
-                    style={[styles.dateClearButton, live.dateClearButton]}
-                    onPress={() => { setRangeFrom(null); setRangeTo(null); }}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear the date filter"
-                  >
-                    <Ionicons name="close-circle" size={iconSize.sm} color={t.colors.textSecondary} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        {showShareAction ? (
-          <View style={[styles.actionRow, live.actionRow]}>
-            <Button
-              title={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
-              variant="outline"
-              size="sm"
-              fullWidth={false}
-              icon="share-outline"
-              style={styles.shareActionButton}
-              onPress={openShare}
-              accessibilityLabel={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
-            />
-          </View>
+        {receipt.sentence ? <Role role="body" muted>{receipt.sentence}</Role> : null}
+        {m.showRecalibrationNote ? <Role role="detail" muted>{RECALIBRATION_NOTE_TEXT}</Role> : null}
+        {m.showCheckInValueLine ? (
+          <Role role="detail" muted>If you check in this week, your coach can use this as context.</Role>
         ) : null}
       </>
     );
   }
 
+  // What a set is still missing, said once, with the one action that completes it.
+  function renderMissing(m) {
+    const { item, missingPoses, nextMissingPose, hasSide } = m;
+    return (
+      <>
+        {missingPoses.length > 0 ? (
+          <Role role="detail" muted>
+            Add the {missingPoses.map((pose) => POSE_LABEL[pose].toLowerCase()).join(' and ')} {missingPoses.length === 1 ? 'photo' : 'photos'} to complete this date.
+          </Role>
+        ) : !hasSide ? (
+          <Role role="detail" muted>Add a side photo for a complete set.</Role>
+        ) : null}
+        {nextMissingPose ? (
+          <AddAction
+            label={`Add ${POSE_LABEL[nextMissingPose].toLowerCase()} photo`}
+            icon="camera-outline"
+            accessibilityLabel={`Add a ${POSE_LABEL[nextMissingPose]} photo for this date`}
+            onPress={() => openCheckInPoseCapture(item, nextMissingPose)}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  // One tile of the latest set: a photo opens the viewer (growing from the tile). A photo with no pose saved is still a
+  // tile, labelled "Photo", so none of a set's photos is ever out of reach.
+  function renderPhotoTile(m, photo, label) {
+    return (
+      <View key={photo.name} style={styles.tileCell}>
+        <PressableCard
+          style={[styles.tile, { backgroundColor: t.colors.surface }]}
+          onPressWithLayout={(rect) => openViewer(photo.name, rect)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} photo from ${m.dateLabel}. Tap to open.`}
+        >
+          <Image
+            source={{ uri: photo.uri }}
+            style={styles.tileImage}
+            contentFit="cover"
+            // The list reuses views; keying on the photo's own filename stops a recycled cell crossfading from a stranger's frame.
+            recyclingKey={photo.name}
+            transition={reduceMotion ? 0 : motion.state}
+          />
+        </PressableCard>
+        <Role role="detail" muted>{label}</Role>
+      </View>
+    );
+  }
+
+  // A pose the set does not hold yet: the tile is the way to add it.
+  function renderAddTile(m, pose) {
+    return (
+      <View key={pose} style={styles.tileCell}>
+        <PressableCard
+          style={[styles.tile, { backgroundColor: t.colors.surface }]}
+          onPress={() => openCheckInPoseCapture(m.item, pose)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add a ${POSE_LABEL[pose]} photo for this date`}
+        >
+          <Icon name="camera-outline" role="control" color={t.colors.textMuted} />
+        </PressableCard>
+        <Role role="detail" muted>{POSE_LABEL[pose]}</Role>
+      </View>
+    );
+  }
+
+  function renderPoseTiles(m) {
+    const { item } = m;
+    return (
+      <View style={styles.tiles}>
+        {PHOTO_LIBRARY_POSES_ORDER.map((pose) => {
+          const photo = item.photos.find((p) => p.pose === pose);
+          return photo ? renderPhotoTile(m, photo, POSE_LABEL[pose]) : renderAddTile(m, pose);
+        })}
+        {item.photos.filter((p) => !p.pose).map((photo) => renderPhotoTile(m, photo, 'Photo'))}
+      </View>
+    );
+  }
+
+  // The approved frame's top block: the latest set with its tiles, its figures, Compare and Share.
+  function renderLatestSet(item) {
+    const m = setModel(item);
+    const fields = m.scanSummary && !suppressed
+      ? m.scanSummary.map((part) => ({
+        label: part.label,
+        value: part.value,
+        accessibilityLabel: part.accessibilityLabel,
+        onPress: part.interactive ? () => toggleRevealLowScore(m.scanForDay.id) : undefined,
+      }))
+      : null;
+    const compareLabel = canCompareScans || canCompare;
+    return (
+      <View style={styles.section}>
+        <SectionHead
+          title={joinSep('Latest set', m.dateLabel)}
+          linkLabel={canShowTrend ? 'View trend' : null}
+          linkHint="Opens your score trend"
+          onLinkPress={openTrend}
+          // O2: the persistent "how this works" explanation for the Volyume Score, beside the figures it explains (the
+          // one-time meaning moment is never reachable again once dismissed), so it is there with one set or many.
+          info={<InfoTooltip text={GLOSSARY.volyumeScore} size={13} />}
+        />
+        {/* The set's own content: what a suite reads for one set, apart from the heading's (i) text. */}
+        <View style={styles.section} testID={`set-${item.key}`}>
+          {renderPoseTiles(m)}
+          {m.weightText ? <Role role="detail" muted>{m.weightText}</Role> : null}
+          {m.scanSummary && suppressed ? hiddenFiguresLine() : null}
+          {fields ? <FieldList fields={fields} /> : null}
+          {renderReceipt(m)}
+          {item.note ? <Role role="body" muted>{item.note}</Role> : null}
+          {renderMissing(m)}
+          {compareLabel || showShareAction ? (
+            <View style={styles.buttons}>
+              {compareLabel ? (
+                <View style={styles.buttonGrow}>
+                  <Button
+                    title="Compare"
+                    icon="git-compare-outline"
+                    onPress={canCompareScans ? openScanCompare : openCompare}
+                    accessibilityLabel="Compare two photo sets"
+                  />
+                </View>
+              ) : null}
+              {showShareAction ? (
+                <View style={styles.shareCell}>
+                  <Button
+                    title="Share"
+                    variant="secondary"
+                    fullWidth={false}
+                    onPress={openShare}
+                    accessibilityLabel={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  // An Earlier sets row: the date, what the set holds, its figures in one line, and a tap to open it. The actions a set
+  // can still need (reveal a low-confidence score, add a missing photo) sit under the row, never inside the tap.
+  function renderEarlierSet(item, index) {
+    const m = setModel(item);
+    const cells = m.scanSummary && !suppressed ? m.scanSummary : null;
+    const reveal = cells ? cells.find((part) => part.interactive) : null;
+    const held = item.poses.map((pose) => POSE_LABEL[pose]).filter(Boolean);
+    const figures = cells ? joinSep(cells.filter((part) => !part.interactive).map((part) => `${part.label} ${part.value}`)) : null;
+    return (
+      <View key={item.key} testID={`set-${item.key}`}>
+        <HairlineRow
+          first={index === 0}
+          label={m.dateLabel}
+          detail={joinSep(held.join(', '), m.weightText)}
+          detail2={figures}
+          onPressWithLayout={(rect) => openViewer((item.cover || item.photos[0]).name, rect)}
+          accessibilityLabel={`Photos from ${m.dateLabel}. Tap to open.`}
+        >
+          {m.scanSummary && suppressed ? hiddenFiguresLine() : null}
+          {renderReceipt(m)}
+          {item.note ? <Role role="detail" muted>{item.note}</Role> : null}
+        </HairlineRow>
+        {reveal ? (
+          <AddAction label="Show score anyway" icon="eye-outline" accessibilityLabel={reveal.accessibilityLabel} onPress={() => toggleRevealLowScore(m.scanForDay.id)} />
+        ) : null}
+        {renderMissing(m)}
+      </View>
+    );
+  }
+
+  // The privacy line. A long press on it is the founder-gated scan-signal export (canExportCalibration), as it was on the hero.
+  function renderPrivacyLine() {
+    return (
+      <PressableCard
+        style={styles.privacy}
+        onLongPress={canExportCalibration ? exportLatestScanCalibration : undefined}
+        delayLongPress={700}
+        accessibilityRole="text"
+        accessibilityLabel="Progress photos privacy note"
+      >
+        <Icon name="shield-checkmark-outline" role="inline" color={t.colors.textMuted} />
+        <Role role="detail" muted>Private on this device</Role>
+      </PressableCard>
+    );
+  }
+
+  // The Earlier sets controls: which pose, which order, which dates. Pure viewing of the person's own photos.
+  function renderLibraryControls() {
+    return (
+      <View style={styles.controls}>
+        <SegmentedControl
+          options={POSES.map((p) => ({ value: p.key, label: p.label, accessibilityLabel: p.a11y }))}
+          value={poseFilter}
+          onChange={setPoseFilter}
+          accessibilityLabel="Photo library view"
+        />
+        <SegmentedControl
+          options={SORTS.map((o) => ({ value: o.key, label: o.label, accessibilityLabel: o.a11y }))}
+          value={sortOrder}
+          onChange={setSortOrder}
+          accessibilityLabel="Photo library sort order"
+        />
+        <View style={styles.dates}>
+          <Button
+            title={rangeLabel}
+            icon="calendar-outline"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setRangeOpen(true)}
+            accessibilityLabel={hasRange ? `Filter by date, currently ${rangeLabel}. Tap to change.` : 'Filter by date'}
+          />
+          {hasRange ? (
+            <Button
+              title="Clear dates"
+              icon="close-circle"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => { setRangeFrom(null); setRangeTo(null); }}
+              accessibilityLabel="Clear the date filter"
+            />
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  function renderStudioHeader() {
+    const latest = allCheckIns[0] || null;
+    const showControls = !loading && photos.length > 0
+      && (earlierTimeline.length > 0 || hasRange || poseFilter !== 'all');
+    return (
+      <View style={styles.page}>
+        {loadError && photos.length > 0 ? (
+          <View style={styles.section}>
+            <CalmNote title="Could not refresh photos">Your saved photos are still here. Try again to refresh the library and latest score.</CalmNote>
+            <View style={styles.sectionAction}>
+              <Button
+                title="Try again"
+                size="sm"
+                variant="secondary"
+                fullWidth={false}
+                onPress={refresh}
+                accessibilityLabel="Try loading progress photos again"
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {!loading && latest ? renderLatestSet(latest) : null}
+
+        <View style={styles.section}>
+          {!loading && photos.length === 0 ? (
+            <>
+              <Role role="body" muted>Front, back and side photos once a week show change the scale cannot.</Role>
+              {/* sweep-allow competing-primary: this is the empty library's one primary; Compare, the Latest set's primary, is drawn only once a set exists, so never both */}
+              <Button title="Add photos" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add photos" />
+            </>
+          ) : (
+            <AddAction label="Add a new set" icon="camera-outline" onPress={onAdd} />
+          )}
+          {renderPrivacyLine()}
+        </View>
+
+        {showControls ? (
+          <View style={styles.section}>
+            <SectionHead title="Earlier sets" />
+            {renderLibraryControls()}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
   function renderTimelineEmpty() {
     if (loading) {
-      // Content-shaped first load (docs/rules/styling.md "Skeleton vs
-      // spinner"): the timeline renders check-in cards, so the placeholder
-      // mirrors that shape instead of a bare spinner (audit item 9).
+      // Content-shaped first load (docs/rules/styling.md "Skeleton vs spinner"): the list renders sets, so the
+      // placeholder mirrors that shape instead of a bare spinner (audit item 9).
       return (
         <View style={styles.loadingSkeletonList}>
           <SkeletonCard height={132} />
@@ -1631,10 +1587,12 @@ export default function ProgressPhotosScreen({ navigation }) {
           // A JSX attribute string keeps "\n" as two characters; the
           // expression form gives the real paragraph break (seen in the
           // 2026-10-23 renders, where the screen printed "\n\n").
-          text={'Add front, back and side photos to start.\n\nThe scale cannot tell muscle from water. Photos can.'}
+          text={'Add front, back and side photos to start.\n\nPhotos show change the scale cannot.'}
         />
       );
     }
+    // One set and no filter: the Latest set block is the whole library, so there is nothing to say under it.
+    if (poseFilter === 'all' && !hasRange) return null;
     return (
       <EmptyState
         icon="images-outline"
@@ -1659,11 +1617,11 @@ export default function ProgressPhotosScreen({ navigation }) {
 
       <FlashList
         style={styles.timelineList}
-        data={loading || photos.length === 0 || timeline.length === 0 ? [] : timeline}
+        data={loading || photos.length === 0 || earlierTimeline.length === 0 ? [] : earlierTimeline}
         extraData={{
           loading,
           photosCount: photos.length,
-          timelineCount: timeline.length,
+          timelineCount: earlierTimeline.length,
           poseFilter,
           rangeFrom,
           rangeTo,
@@ -1672,15 +1630,16 @@ export default function ProgressPhotosScreen({ navigation }) {
         }}
         keyExtractor={(item) => item.key}
         getItemType={(item) => item.type}
-        contentContainerStyle={[styles.grid, live.grid]}
-        ListHeaderComponent={<View style={[styles.listHeaderBleed, live.listHeaderBleed]}>{renderStudioHeader()}</View>}
+        contentContainerStyle={[styles.grid, { paddingHorizontal: t.screenPadding }]}
+        ListHeaderComponent={renderStudioHeader()}
         ListEmptyComponent={renderTimelineEmpty}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => {
           if (item.type === 'header') {
-            return <Text style={[styles.monthHeader, live.monthHeader]}>{item.label}</Text>;
+            return <Role role="detail" muted style={styles.monthHeader}>{item.label}</Role>;
           }
-          return renderCheckInCard(item);
+          const at = earlierTimeline.indexOf(item);
+          return renderEarlierSet(item, earlierTimeline[at - 1]?.type === 'header' || at === 0 ? 0 : 1);
         }}
       />
 
@@ -2072,292 +2031,23 @@ const styles = StyleSheet.create({
   scanReviewActions: { flexDirection: 'row', gap: spacing.sm },
   scanReviewButton: { flex: 1 },
   timelineList: { flex: 1 },
-  listHeaderBleed: {
-    marginHorizontal: -spacing.lg,
-  },
-  studioHero: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    overflow: 'hidden',
-  },
-  heroTextHeader: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  heroIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    flexShrink: 0,
-  },
-  heroTitleCopy: { flex: 1, minWidth: 0 },
-  heroTextEyebrow: { ...type.caption, color: colors.primary },
-  heroTextTitle: { ...type.title, color: colors.textPrimary },
-  heroPrivacyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    maxWidth: '100%',
-  },
-  heroPrivacyText: { ...type.caption, color: colors.textSecondary, lineHeight: 18, flexShrink: 1 },
-  heroTextSubtitle: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  heroActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  heroActionButton: { flex: 1, minWidth: 0 },
-  loadErrorCard: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-    borderColor: colors.warning,
-  },
-  loadErrorTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  loadErrorTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  loadErrorBody: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  loadErrorButton: { alignSelf: 'flex-start' },
-  libraryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  libraryTitle: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  libraryControls: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    padding: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    gap: spacing.sm,
-  },
-  segmentTrack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    padding: spacing.xxs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.background,
-  },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 34,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.xs,
-  },
-  segmentActive: {
-    backgroundColor: colors.surfaceElevated,
-  },
-  segmentText: { ...type.label, color: colors.textMuted },
-  segmentTextActive: { color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  libraryToolsRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: spacing.sm,
-  },
-  sortTrack: {
-    flex: 1,
-    minWidth: 0,
-  },
-  sortSegment: {
-    minHeight: 38,
-  },
-  dateGroup: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: spacing.xs,
-  },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flex: 1,
-    minWidth: 0,
-    minHeight: 40,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.background,
-  },
-  dateButtonActive: { backgroundColor: colors.surfaceElevated },
-  dateButtonText: { ...type.label, color: colors.textMuted, flex: 1, minWidth: 0 },
-  dateButtonTextActive: { color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  dateClearButton: {
-    width: 40,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.background,
-  },
-  actionRow: {
-    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, marginBottom: spacing.md,
-  },
-  shareActionButton: { flex: 1 },
-  grid: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  grid: { paddingBottom: spacing.xxl },
   loadingSkeletonList: { gap: spacing.md, paddingTop: spacing.md },
-  monthHeader: { ...type.label, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm },
-  checkInCard: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    padding: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  // Fixed height + flex-start, NOT minHeight: the card row's default
-  // alignItems 'stretch' tied the cover to the tallest sibling, so opening
-  // the Why? expansion stretched the photo into a tall distorted crop that
-  // stuck after collapse (founder device report 2026-07-13). The thumbnail
-  // keeps one portrait shape regardless of how tall the text column grows.
-  checkInCover: {
-    width: 104,
-    height: 132,
-    alignSelf: 'flex-start',
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-    backgroundColor: colors.surface2,
-  },
-  checkInCoverImage: { width: '100%', height: '100%' },
-  checkInCoverBadge: {
-    position: 'absolute',
-    top: spacing.xs,
-    left: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    backgroundColor: colors.scrim,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xxs,
-  },
-  checkInCoverBadgeText: { ...type.caption, color: colors.textPrimary },
-  checkInBody: { flex: 1, minWidth: 0, gap: spacing.sm, paddingVertical: spacing.xs },
-  checkInTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  checkInTitleBlock: { flex: 1, minWidth: 0 },
-  checkInDate: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
-  checkInMeta: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs, flexShrink: 1 },
-  hiddenFiguresLine: { marginTop: spacing.sm },
-  libraryScoreRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  libraryScoreCell: {
-    // Two-column wrapping grid. The `flex` shorthand here would set flexBasis:0,
-    // which inside a flexWrap row makes Yoga measure the row's height as a SINGLE
-    // line, so the wrapped second row (Change/Confidence) overflowed the row's
-    // reported height and the callout below it rendered overlapping the cells. An
-    // explicit non-zero flexBasis makes the row measure both lines correctly;
-    // flexGrow still lets the two cells on a line fill the width.
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: '47%',
-    minWidth: 96,
-    minHeight: 54,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    justifyContent: 'center',
-    gap: 2,
-  },
-  libraryScoreLabel: { ...type.caption, color: colors.textMuted },
-  // Equal visual weight with the Score cell (results-ui-and-copy-blueprint.md
-  // §1): every cell in this grid, including Confidence, shares this exact
-  // style token, so the confidence chip is never demoted relative to the
-  // score integer.
-  libraryScoreValue: { ...type.label, color: colors.textPrimary, lineHeight: 18 },
-  scanReceiptBlock: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  scanReceiptSentence: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  scanRecalibrationNote: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  scanCheckInValueLine: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  checkInPoseRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  checkInPoseChip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    backgroundColor: colors.surface2,
-  },
-  checkInPoseChipDone: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryBg,
-  },
-  checkInPoseText: { ...type.caption, color: colors.textMuted },
-  checkInPoseTextDone: { color: colors.primary },
-  checkInNote: { ...type.bodySm, color: colors.textSecondary },
-  checkInHint: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  completeCheckInButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  completeCheckInText: { ...type.label, color: colors.textPrimary },
+  // Sets sit on the page in hairline rows, in no box: a block's heading, then its content, a step apart.
+  page: { gap: pv.space.xl, paddingBottom: pv.space.lg },
+  section: { gap: pv.space.sm },
+  sectionAction: { alignSelf: 'flex-start' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm, rowGap: pv.space.sm },
+  tileCell: { width: '31%', gap: pv.space.xs },
+  tile: { aspectRatio: 0.75, borderRadius: pv.round.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  tileImage: { width: '100%', height: '100%' },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.sm },
+  buttonGrow: { flexGrow: 1, flexBasis: 160 },
+  shareCell: { minWidth: 100, flexShrink: 0 },
+  privacy: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, alignSelf: 'flex-start', minHeight: pv.hit.min },
+  controls: { gap: pv.space.sm },
+  dates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm },
+  monthHeader: { marginTop: pv.space.md, marginBottom: pv.space.xs },
   captureRouteOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -2505,6 +2195,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
+
+
 });
 
 // CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
@@ -2518,10 +2210,6 @@ const styles = StyleSheet.create({
 // untouched -- colours only.
 function buildLiveStyles(t) {
   return {
-    listHeaderBleed: { marginHorizontal: -t.screenPadding },
-    grid: { paddingHorizontal: t.screenPadding },
-    actionRow: { paddingHorizontal: t.screenPadding },
-    studioHero: { marginHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
     scanReviewSafe: { backgroundColor: t.colors.background },
     scanReviewHeader: { paddingHorizontal: t.screenPadding, borderBottomColor: t.colors.border },
@@ -2530,49 +2218,6 @@ function buildLiveStyles(t) {
     scanReviewImageWrap: { marginHorizontal: t.screenPadding, backgroundColor: t.colors.camera },
     scanReviewFooter: { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.border, backgroundColor: t.colors.background },
     scanReviewCopy: { ...t.type.bodySm, color: t.colors.textSecondary },
-    heroTextHeader: { backgroundColor: t.colors.surface },
-    heroIcon: { backgroundColor: t.colors.surface2, borderColor: t.colors.borderSubtle },
-    heroTextEyebrow: { ...t.type.caption, color: t.colors.primary },
-    heroTextTitle: { ...t.type.title, color: t.colors.textPrimary },
-    heroPrivacyPill: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    heroPrivacyText: { ...t.type.caption, color: t.colors.textSecondary },
-    heroTextSubtitle: { ...t.type.bodySm, color: t.colors.textSecondary },
-    loadErrorCard: { marginHorizontal: t.screenPadding, borderColor: t.colors.warning },
-    loadErrorTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    loadErrorBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    libraryTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    libraryControls: { marginHorizontal: t.screenPadding, borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
-    segmentTrack: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.background },
-    segmentActive: { backgroundColor: t.colors.surfaceElevated },
-    segmentText: { ...t.type.label, color: t.colors.textMuted },
-    segmentTextActive: { color: t.colors.textPrimary },
-    dateButton: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.background },
-    dateButtonActive: { backgroundColor: t.colors.surfaceElevated },
-    dateButtonText: { ...t.type.label, color: t.colors.textMuted },
-    dateButtonTextActive: { color: t.colors.textPrimary },
-    dateClearButton: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.background },
-    monthHeader: { ...t.type.label, color: t.colors.textMuted },
-    checkInCard: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    checkInCover: { backgroundColor: t.colors.surface2 },
-    checkInCoverBadge: { backgroundColor: t.colors.scrim },
-    checkInCoverBadgeText: { ...t.type.caption, color: t.colors.textPrimary },
-    checkInDate: { ...t.type.label, color: t.colors.textPrimary },
-    checkInMeta: { ...t.type.caption, color: t.colors.textMuted },
-    libraryScoreCell: { backgroundColor: t.colors.surface2 },
-    libraryScoreLabel: { ...t.type.caption, color: t.colors.textMuted },
-    libraryScoreValue: { ...t.type.label, color: t.colors.textPrimary },
-    scanReceiptBlock: { backgroundColor: t.colors.surface2 },
-    scanReceiptSentence: { ...t.type.bodySm, color: t.colors.textSecondary },
-    scanRecalibrationNote: { ...t.type.caption, color: t.colors.textMuted },
-    scanCheckInValueLine: { ...t.type.caption, color: t.colors.textMuted },
-    checkInPoseChip: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    checkInPoseChipDone: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
-    checkInPoseText: { ...t.type.caption, color: t.colors.textMuted },
-    checkInPoseTextDone: { color: t.colors.primary },
-    checkInNote: { ...t.type.bodySm, color: t.colors.textSecondary },
-    checkInHint: { ...t.type.caption, color: t.colors.textMuted },
-    completeCheckInButton: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    completeCheckInText: { ...t.type.label, color: t.colors.textPrimary },
     captureRouteOverlay: { backgroundColor: t.colors.scrim },
     captureRouteSheet: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     captureRouteHandle: { backgroundColor: t.colors.border },
@@ -2594,6 +2239,8 @@ function buildLiveStyles(t) {
     scanDateIntro: { ...t.type.bodySm, color: t.colors.textSecondary },
     scanDateField: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
     scanDateValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+
+
   };
 }
 

@@ -45,8 +45,12 @@ describe('ConsistencyScreen cohesion census (R2)', () => {
 
   test('D214: headings are SectionLabels, and every section of the plan has one', () => {
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.19): the load section's heading is "Weight lifted".
-    for (const heading of ['Your plan week', 'Last 12 weeks', 'Your block', "This week's plan", 'Weight lifted', 'Sessions']) {
+    // LOC-867 (F-408): "This week's plan" and "Sessions" are no longer sections of their own (six stacked sections to four).
+    for (const heading of ['Your plan week', 'Last 12 weeks', 'Your block', 'Weight lifted']) {
       expect(SRC).toContain(`<SectionLabel heading>${heading}</SectionLabel>`);
+    }
+    for (const gone of ["This week's plan", 'Sessions']) {
+      expect(SRC).not.toContain(`<SectionLabel heading>${gone}</SectionLabel>`);
     }
   });
 

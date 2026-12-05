@@ -94,6 +94,7 @@ import { listProgressScanEntries } from '../../lib/progressScanStore';
 import { PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences';
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
 import ProgressPhotosScreen from '../ProgressPhotosScreen';
+import { setJson, setInstance } from './progressPhotosSetNodes';
 import ProgressScanMeaningMoment from '../../components/ProgressScanMeaningMoment';
 
 const nav = { goBack: jest.fn(), navigate: jest.fn() };
@@ -106,35 +107,8 @@ function flattenText(node) {
   return flattenText(node.children);
 }
 
-// Same idea, but for a RAW (unmounted) React element tree, e.g. the output
-// of FlashList's renderItem called directly: a plain element's text children
-// live at `element.props.children`, not `element.children` (that shape only
-// exists on a MOUNTED tree's `.toJSON()` output).
-function flattenElementText(node) {
-  if (node == null) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(flattenElementText).join('');
-  if (typeof node === 'object' && 'props' in node) return flattenElementText(node.props.children);
-  return '';
-}
-
 async function flush() {
   await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
-}
-
-function flashList(tree) {
-  return tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'FlatList')[0];
-}
-
-// Walk a raw React element tree (renderItem output isn't mounted).
-function findElement(el, pred) {
-  if (el == null || typeof el !== 'object') return null;
-  if (Array.isArray(el)) {
-    for (const c of el) { const r = findElement(c, pred); if (r) return r; }
-    return null;
-  }
-  if (pred(el)) return el;
-  return findElement(el.props && el.props.children, pred);
 }
 
 // The un-mounted renderItem output for the check-in card at a given
@@ -144,11 +118,7 @@ function findElement(el, pred) {
 // cards must be inspected via renderItem, not the fully mounted tree, to
 // avoid cross-surface leakage).
 function checkInFor(tree, ts) {
-  const fl = flashList(tree);
-  const item = (fl.props.data || []).find((it) => it.type === 'checkin'
-    && it.photos.some((p) => p.name === `${ts}.jpg` || p.name === `${ts + 1}.jpg`));
-  if (!item) return null;
-  return fl.props.renderItem({ item, index: 0 });
+  return setJson(tree, ts);
 }
 
 // ProgressScanMeaningMoment is rendered for real (not stubbed), so it is
@@ -223,59 +193,93 @@ describe('Tier rendered contract on the score row (scoring blueprint §5 table)'
   test('High: score, band, confidence chip and trend all render', async () => {
     const s = scan('s-high', { ts: TS, tier: 'high', score: 74 });
     const tree = await render([s]);
-    const cardText = flattenElementText(checkInFor(tree, TS));
+    const cardText = flattenText(checkInFor(tree, TS));
     expect(cardText).toContain('74/100');
-    expect(cardText).toContain('High confidence');
-    expect(cardText).toContain('Confidence');
+    // LOC-867: the cell is labelled "Confidence", so its value is the one word, never "Confidence High confidence".
+    expect(cardText).toContain('ConfidenceHigh');
+    expect(cardText).not.toContain('High confidence');
   });
 
   test('Moderate: score and confidence chip render', async () => {
     const s = scan('s-mod', { ts: TS, tier: 'moderate', score: 61 });
     const tree = await render([s]);
-    const cardText = flattenElementText(checkInFor(tree, TS));
+    const cardText = flattenText(checkInFor(tree, TS));
     expect(cardText).toContain('61/100');
-    expect(cardText).toContain('Moderate confidence');
+    expect(cardText).toContain('ConfidenceModerate');
   });
 
   test('Low: the integer is gated behind "Show anyway"; tapping it reveals the score', async () => {
     const s = scan('s-low', { ts: TS, tier: 'low', score: 61 });
     const tree = await render([s]);
-    let cardText = flattenElementText(checkInFor(tree, TS));
-    expect(cardText).toContain('Low confidence');
+    let cardText = flattenText(checkInFor(tree, TS));
+    expect(cardText).toContain('ConfidenceLow');
     expect(cardText).not.toContain('61/100');
     expect(cardText).toContain('Show anyway');
 
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    const revealButton = findElement(checkInFor(tree, TS), (n) => typeof n.props?.accessibilityLabel === 'string'
-      && n.props.accessibilityLabel.includes('Score hidden until you choose Show anyway'));
+    const revealButton = setInstance(tree, TS).findAll((n) => typeof n.props?.accessibilityLabel === 'string'
+      && n.props.accessibilityLabel.includes('Score hidden until you choose Show anyway')
+      && typeof n.props.onPress === 'function')[0];
     expect(revealButton).toBeTruthy();
     await act(async () => { revealButton.props.onPress(); });
-    cardText = flattenElementText(checkInFor(tree, TS));
+    cardText = flattenText(checkInFor(tree, TS));
     expect(cardText).toContain('61/100');
   });
 
   test('Not enough: no score, no band claim, confidence chip says so', async () => {
     const s = scan('s-none', { ts: TS, score: null });
     const tree = await render([s]);
-    const cardText = flattenElementText(checkInFor(tree, TS));
-    expect(cardText).toContain('Not enough confidence');
+    const cardText = flattenText(checkInFor(tree, TS));
+    expect(cardText).toContain('ConfidenceNot enough');
     expect(cardText).not.toMatch(/\d+\/100/);
   });
 });
 
 describe('Confidence chip regression guard: a score never renders without its tier', () => {
   test.each([
-    ['high', 'High confidence'],
-    ['moderate', 'Moderate confidence'],
-  ])('when the %s tier score renders, its chip label renders in the same card', async (tier, chipLabel) => {
+    ['high', 'High'],
+    ['moderate', 'Moderate'],
+  ])('when the %s tier score renders, its tier word renders under the Confidence label in the same card', async (tier, word) => {
     const s = scan(`s-${tier}`, { ts: TS, tier, score: 68 });
     const tree = await render([s]);
-    const cardText = flattenElementText(checkInFor(tree, TS));
+    const cardText = flattenText(checkInFor(tree, TS));
     expect(cardText).toContain('68/100');
     // This assertion is the guard: if the Confidence cell were ever removed
     // or the chip label demoted (e.g. rendered empty), this fails while the
     // score assertion above keeps passing.
-    expect(cardText).toContain(chipLabel);
+    expect(cardText).toContain(`Confidence${word}`);
+  });
+});
+
+// LOC-867 (F-116, the brief's "without repetition"): the stored copySummary of a scored set is the four figures written out
+// as templated copy. The set already draws them as fields, so the receipt must not print them a second time.
+describe('A scored set prints its figures once (F-116)', () => {
+  const { progressScanAssessmentCopy } = require('../../lib/progressScanAnalysis');
+  const withRealCopy = (id, opts) => {
+    const base = scan(id, opts);
+    return { ...base, copySummary: progressScanAssessmentCopy(base.signals.physiqueAssessment) };
+  };
+
+  test('the receipt adds no sentence that repeats score, band, confidence or change', async () => {
+    const s = withRealCopy('s-real', { ts: TS, tier: 'high', score: 74 });
+    expect(s.copySummary).toMatch(/Scan Confidence:.*Progress Signal:/); // the producer's real wording
+    const tree = await render([s]);
+    const text = flattenText(checkInFor(tree, TS));
+    expect(text.match(/74\/100/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Scan Confidence|Progress Signal|Volyume Score 74|Lean band|Defined band/);
+  });
+
+  test('the calibration honesty line still shows when the anchor engaged', async () => {
+    const s = { ...withRealCopy('s-anchor', { ts: TS, tier: 'moderate', score: 61, assessmentOverrides: { anchorEngaged: true } }), deltaExplanation: { comparisonStatus: 'comparable' } };
+    const tree = await render([s]);
+    const text = flattenText(checkInFor(tree, TS));
+    expect(text).toContain('Scoring is still being calibrated for your build');
+    expect(text.match(/61\/100/g)).toHaveLength(1);
+  });
+
+  test('the Volyume Score (i) is there with one set, beside the figures it explains', async () => {
+    const tree = await render([scan('s-one', { ts: TS, tier: 'high', score: 74 })]);
+    expect(flattenText(tree.toJSON())).toContain('The Volyume Score is worked out from your own photos');
   });
 });
 
@@ -283,12 +287,13 @@ describe('Suppression: fail-closed, no scores/chips/receipts, photos stay viewab
   test('suppressed hides the score, the confidence chip and the receipt sentence', async () => {
     const s = scan('s-supp', { ts: TS, tier: 'high', score: 74 });
     const tree = await render([s], { suppressed: true });
-    const cardText = flattenElementText(checkInFor(tree, TS));
+    const cardText = flattenText(checkInFor(tree, TS));
     expect(cardText).not.toContain('74/100');
     expect(cardText).not.toContain('High confidence');
     expect(cardText).not.toContain('Volyume Score');
-    // The photo library itself stays viewable.
-    expect(flattenText(tree.toJSON())).toContain('Photo library');
+    // The photos themselves stay viewable: the Latest set's tiles and the way to add a set are still there.
+    expect(flattenText(tree.toJSON())).toContain('Latest set');
+    expect(flattenText(tree.toJSON())).toContain('Add a new set');
   });
 });
 
@@ -364,7 +369,7 @@ describe('Meaning moment: shown once before the first score render, persists dis
     expect(await AsyncStorage.getItem('@volyume_progress_scan_meaning_moment_seen')).toBe('true');
     expect(meaningMomentOpen(tree)).toBe(false);
     // The scored timeline card is still there and interactive underneath.
-    expect(flattenElementText(checkInFor(tree, TS))).toContain('74/100');
+    expect(flattenText(checkInFor(tree, TS))).toContain('74/100');
   });
 
   test('never shown once already seen, even with a score present', async () => {

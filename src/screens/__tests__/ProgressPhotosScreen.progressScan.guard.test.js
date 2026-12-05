@@ -55,8 +55,9 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     // rect and opens the SAME full-size viewer for the cover photo. Volyume
     // is fully free (founder decision 2026-09-03), so there is no read-only
     // gate on the tap any more.
-    expect(SCREEN).toMatch(/onPress=\{openWithMorph\}/);
-    expect(SCREEN).toMatch(/openViewer\(cover\.name, \{ x, y, width, height \}\)/);
+    // LOC-867: a photo tile (Latest set) and an Earlier sets row each hand the viewer their own rect.
+    expect(SCREEN).toMatch(/onPressWithLayout=\{\(rect\) => openViewer\(photo\.name, rect\)\}/);
+    expect(SCREEN).toMatch(/onPressWithLayout=\{\(rect\) => openViewer\(\(item\.cover \|\| item\.photos\[0\]\)\.name, rect\)\}/);
   });
 
   test('scan entries have scan-specific comparison and share surfaces', () => {
@@ -183,12 +184,13 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
   });
 
   test('empty photo hero is plain text, not a fake body placeholder', () => {
-    expect(SCREEN).toMatch(/heroTextHeader/);
-    expect(SCREEN).toMatch(/Physique progress/);
+    // LOC-867 (piece 10): no hero card; the privacy line and the one-sentence explainer are plain lines on the page.
+    expect(SCREEN).not.toMatch(/heroTextHeader|studioHero/);
+    // LOC-867 (F-116): the screen title is the header's alone; the hero no longer repeats it as an eyebrow and a "Physique progress" title.
+    expect(SCREEN).not.toMatch(/Physique progress/);
     expect(SCREEN).toMatch(/Private on this device/);
     expect(SCREEN).not.toMatch(/Private on this device unless you choose to share or export/);
-    expect(SCREEN).toMatch(/Take clear front, back and side photos once a week/);
-    expect(SCREEN).toMatch(/Volyume scores the set and saves it to your library/);
+    expect(SCREEN).toMatch(/Front, back and side photos once a week show change the scale cannot/);
     expect(SCREEN).not.toMatch(/Add side too if you can/);
     expect(SCREEN).not.toMatch(/Best results come from upright photos/);
     expect(SCREEN).not.toMatch(/What the Volyume Score means/);
@@ -201,13 +203,13 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).not.toMatch(/name="body-outline"/);
   });
 
-  test('photo-count badge stays legible over the dark thumbnail scrim', () => {
-    // CP-10 batch G lane 1: the badge icon's ink now resolves from the live
-    // theme; the pinned token (textPrimary, never onPrimary) is unchanged.
-    expect(SCREEN).toContain('Ionicons name="images-outline" size={13} color={t.colors.textPrimary}');
-    expect(SCREEN).toContain('checkInCoverBadgeText: { ...type.caption, color: colors.textPrimary }');
-    expect(SCREEN).not.toContain('Ionicons name="images-outline" size={13} color={t.colors.onPrimary}');
-    expect(SCREEN).not.toContain('checkInCoverBadgeText: { ...type.caption, color: colors.onPrimary }');
+  test('the Latest set draws its photos as pose tiles, with no count badge or scrim over a thumbnail (LOC-867)', () => {
+    expect(SCREEN).not.toMatch(/checkInCoverBadge/);
+    expect(SCREEN).toMatch(/function renderPhotoTile\(m, photo, label\)/);
+    expect(SCREEN).toMatch(/recyclingKey=\{photo\.name\}/);
+    // front, side, back as the approved frame orders them; a photo with no pose is still a tile
+    expect(SCREEN).toMatch(/PHOTO_LIBRARY_POSES_ORDER = \['front', 'side', 'back'\]/);
+    expect(SCREEN).toMatch(/item\.photos\.filter\(\(p\) => !p\.pose\)\.map\(\(photo\) => renderPhotoTile\(m, photo, 'Photo'\)\)/);
   });
 
   test('compare action copy is specific without adding another prompt card', () => {
@@ -229,13 +231,11 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/scanDateTitle: \{ \.\.\.type\.bodyStrong/);
   });
 
-  test('timeline controls use compact segmented tracks instead of loose chips', () => {
-    expect(SCREEN).toMatch(/libraryControls: \{[\s\S]*marginHorizontal: spacing\.lg,[\s\S]*gap: spacing\.sm/);
-    expect(SCREEN).toMatch(/segmentTrack: \{[\s\S]*borderRadius: radius\.md,[\s\S]*backgroundColor: colors\.surface/);
-    expect(SCREEN).toMatch(/segmentActive: \{[\s\S]*backgroundColor: colors\.surface2/);
-    expect(SCREEN).toMatch(/libraryToolsRow: \{[\s\S]*flexDirection: 'row'/);
-    expect(SCREEN).toMatch(/dateGroup: \{[\s\S]*flex: 1,[\s\S]*minWidth: 0/);
-    expect(SCREEN).toMatch(/dateButtonText: \{ \.\.\.type\.label, color: colors\.textMuted, flex: 1, minWidth: 0 \}/);
+  test('the Earlier sets controls are the shared segmented control and one tertiary date action, no loose chips (LOC-867)', () => {
+    expect(SCREEN).toMatch(/<SegmentedControl[\s\S]*?accessibilityLabel="Photo library view"/);
+    expect(SCREEN).toMatch(/<SegmentedControl[\s\S]*?accessibilityLabel="Photo library sort order"/);
+    expect(SCREEN).toMatch(/title=\{rangeLabel\}[\s\S]*?variant="tertiary"/);
+    expect(SCREEN).not.toMatch(/segmentTrack|libraryControls|dateButton/);
     expect(SCREEN).not.toMatch(/filterChipActive/);
     expect(SCREEN).not.toMatch(/sortChip/);
     expect(SCREEN).not.toMatch(/datesChip/);
@@ -252,14 +252,13 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).not.toMatch(/title="Export scan|title="Export signals|Scan calibration/);
   });
 
-  test('missing-pose and route recommendation controls avoid loose amber links', () => {
-    // CP-10 batch G lane 1: the icon's ink now resolves from the live theme.
-    expect(SCREEN).toContain('Ionicons name="camera-outline" size={iconSize.sm} color={t.colors.textSecondary}');
-    expect(SCREEN).toMatch(/completeCheckInButton: \{[\s\S]*minHeight: 40,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(SCREEN).toContain('completeCheckInText: { ...type.label, color: colors.textPrimary }');
+  test('a missing pose is a tile and one tertiary action, never a loose amber link or a local button (LOC-867)', () => {
+    expect(SCREEN).toMatch(/function renderAddTile\(m, pose\)/);
+    expect(SCREEN).toMatch(/accessibilityLabel=\{`Add a \$\{POSE_LABEL\[pose\]\} photo for this date`\}/);
+    expect(SCREEN).toMatch(/<AddAction[\s\S]*?icon="camera-outline"[\s\S]*?accessibilityLabel=\{`Add a \$\{POSE_LABEL\[nextMissingPose\]\} photo for this date`\}/);
+    expect(SCREEN).not.toMatch(/completeCheckInButton|completeCheckInText/);
     expect(SCREEN).toContain("route.recommendationLabel || 'Recommended'");
     expect(SCREEN).not.toContain("route.recommendationLabel || 'Best next'");
-    expect(SCREEN).not.toContain('completeCheckInText: { ...type.label, color: colors.primary }');
   });
 
   test('destructive scan copy says a set delete removes the full scored set', () => {

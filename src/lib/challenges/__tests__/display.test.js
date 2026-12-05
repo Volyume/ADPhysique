@@ -74,8 +74,9 @@ test('detail lines are plain', () => {
 test('draw and gap lines', () => {
   const c = { status: 'active', main_threshold: 70, second_threshold: 50 };
   expect(drawLines(score({ tier: 'main', to_main: 0 }), c)).toEqual(['You are in the main draw.']);
-  expect(drawLines(score({ tier: 'second', to_main: 8 }), c)).toEqual(['You are in the second draw.', '8 more points for the main draw.']);
-  expect(drawLines(score({ tier: 'second', to_main: 1 }), c)[1]).toBe('1 more point for the main draw.');
+  // LOC-867 (F-420): one sentence for the draw and the gap, not a sentence and a second line.
+  expect(drawLines(score({ tier: 'second', to_main: 8 }), c)).toEqual(['You are in the second draw, 8 points from the main draw.']);
+  expect(drawLines(score({ tier: 'second', to_main: 1 }), c)).toEqual(['You are in the second draw, 1 point from the main draw.']);
   expect(drawLines(score({ tier: null, to_second: 5, to_main: 25 }), c)).toEqual(['5 more points for the second draw, 25 for the main draw.']);
   expect(drawLines(score({ tier: null }), { status: 'closed' })).toEqual([]);
 });

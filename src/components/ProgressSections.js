@@ -189,7 +189,9 @@ export function BlockCard({
   const reached = total == null ? null : Math.min(Math.max(Math.round(Number(weekIndex) || 1), 1), total);
   // Stage 1 (2026-08-09): a block past its recovery week is finished and
   // awaiting the athlete's next-block decision; it never claims a live week.
-  const showBar = !isPlan && total != null;
+  // The shape card (children) draws the same week as dots with its own sentence, so the bar and its "Week 2 of 6" are
+  // drawn only when no shape card is (F-408: the week was named twice).
+  const showBar = !isPlan && total != null && !children;
   const weekText = !showBar ? null : (finished ? 'Block finished' : `Week ${reached} of ${total}`);
   const planSub = meso.splitType ? meso.splitType : 'Active plan';
   const name = meso.name ?? 'Training block';
@@ -300,7 +302,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
     <Card style={styles.loadCard}>
       <View style={styles.rowBetween}>
         <Text style={[styles.loadHeadline, live.loadHeadline]}>
-          {formatWithUnit(formatNumber(current), unit)} lifted so far this week
+          {formatWithUnit(formatNumber(current), unit)} so far this week
         </Text>
         {/* D204: the plan sets each session; this is a picture of how the load
             is moving. The comparison's words and the average are explained here
@@ -336,8 +338,9 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       </View>
 
       {/* Census K5: the bars print bare figures ("12,430"), so one line under them
-          names what they are and the person's unit. */}
-      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Weight lifted each week, in ${unit}`}</Text>
+          names what they are and the person's unit. LOC-867 (F-408): "lifted" is said once, by the section heading
+          above the card; the headline and this line no longer repeat it. */}
+      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unit}`}</Text>
 
       <LoadComparison data={comparison} />
       {showAverage ? (

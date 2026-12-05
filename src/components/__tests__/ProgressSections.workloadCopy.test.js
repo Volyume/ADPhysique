@@ -10,7 +10,7 @@
  * `docs/audit/progress-recovery-consistency-audit-2026-10-01/
  * 00-AUDIT-AND-PLAN.md` section 7.3 items 3, 4, 6 and 7). Those two cards are
  * ONE card now, and this file pins its replacements:
- *   - LoadCard (CS-1, CS-6): "9,598 kg lifted so far this week" in the
+ *   - LoadCard (CS-1, CS-6): "9,598 kg so far this week" in the
  *     person's own unit (the "kg" was hard-coded for a pounds user), four
  *     labelled bars, the like-for-like D204 sentence ("In line with recent
  *     weeks at this point") in place of the ratio of a part week to full ones,
@@ -62,9 +62,9 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
 
   test('the headline says what the figure is, with the person\'s unit', () => {
     const kg = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
-    expect(kg).toContain('9,598 kg lifted so far this week');
+    expect(kg).toContain('9,598 kg so far this week');
     const lbs = texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />));
-    expect(lbs).toContain('9,598 lbs lifted so far this week');
+    expect(lbs).toContain('9,598 lbs so far this week');
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
   });
 
@@ -113,25 +113,25 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
   // them says what they are and the person's unit, and it sits between the bars and the comparison.
   test('one unit line under the bars names the weight lifted and the person\'s unit', () => {
     const kg = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
-    expect(kg.filter((t) => t === 'Weight lifted each week, in kg')).toHaveLength(1);
+    expect(kg.filter((t) => t === 'Each bar is one week, in kg')).toHaveLength(1);
     const lbs = texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />));
-    expect(lbs.filter((t) => t === 'Weight lifted each week, in lbs')).toHaveLength(1);
+    expect(lbs.filter((t) => t === 'Each bar is one week, in lbs')).toHaveLength(1);
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
     // After the last bar's caption and before the comparison sentence and the average.
     const at = (needle) => kg.findIndex((t) => t === needle);
-    expect(at('Weight lifted each week, in kg')).toBeGreaterThan(at('so far'));
-    expect(at('Weight lifted each week, in kg')).toBeLessThan(at('In line with recent weeks at this point'));
-    expect(at('Weight lifted each week, in kg')).toBeLessThan(at('4-week average: 16,406 kg a week'));
+    expect(at('Each bar is one week, in kg')).toBeGreaterThan(at('so far'));
+    expect(at('Each bar is one week, in kg')).toBeLessThan(at('In line with recent weeks at this point'));
+    expect(at('Each bar is one week, in kg')).toBeLessThan(at('4-week average: 16,406 kg a week'));
   });
 
   test('it hides the comparison rather than comparing against nothing, and keeps the figure', () => {
     const none = { current: 9598, expected: null, ratio: null, comparison: null, weeksOfData: 1 };
     const all = texts(create(<LoadCard bars={bars} unit="kg" comparison={none} average={null} />));
-    expect(all).toContain('9,598 kg lifted so far this week');
+    expect(all).toContain('9,598 kg so far this week');
     // (The (i)'s own explanation names both ideas; the card's lines do not.)
     const lines = all.filter((t) => !t.startsWith('The total weight you lifted'));
     expect(lines.join(' | ')).not.toMatch(/recent weeks at this point|average/);
-    expect(texts(create(<LoadCard bars={bars} unit="kg" comparison={null} average={null} />))).toContain('9,598 kg lifted so far this week');
+    expect(texts(create(<LoadCard bars={bars} unit="kg" comparison={null} average={null} />))).toContain('9,598 kg so far this week');
   });
 
   test('no tonnage in the four weeks renders no card', () => {
@@ -330,5 +330,24 @@ describe('trainingDaysCaption: "51 days trained in the last 12 weeks · about 4 
       const c = trainingDaysCaption({ trainedDays: n, firstSessionAt: NOW - 200 * DAY, now: NOW });
       expect(c).not.toMatch(/streak|in a row|keep|miss|rest|goal|aim|try/i);
     }
+  });
+});
+
+// LOC-867 (F-408): "Week 2 of 6" was written by the block card's bar and again by the shape card's own sentence.
+describe('BlockCard names the week once (F-408)', () => {
+  const meso = { name: 'Push Pull Legs', _isPlan: false };
+  test('with the shape card as its child the bar and its "Week 2 of 6" are not drawn', () => {
+    const tree = create(
+      <BlockCard meso={meso} weekIndex={2} plannedWeeks={6} rirTarget={2} onPress={() => {}} onBuild={() => {}}>
+        <Text>Week 2 of 6 · Build · recovery week in 4 weeks</Text>
+      </BlockCard>,
+    );
+    const all = texts(tree);
+    expect(all.filter((t) => /Week 2 of 6/.test(t))).toHaveLength(1);
+  });
+
+  test('without a shape card the bar still says the week (nothing is lost)', () => {
+    const all = texts(create(<BlockCard meso={meso} weekIndex={2} plannedWeeks={6} rirTarget={2} onPress={() => {}} onBuild={() => {}} />));
+    expect(all.filter((t) => /Week 2 of 6/.test(t))).toHaveLength(1);
   });
 });
