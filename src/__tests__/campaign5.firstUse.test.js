@@ -2166,9 +2166,9 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
   });
 
   // RA-8 (trial thread on the pro_signup sign-in screen) removed: Volyume
-  // is fully free (founder ruling), so LoginScreen.js carries no trial
+  // is fully free (founder ruling), so the sign-in surface carries no trial
   // copy any more. The pro_signup param still opens create-account mode
-  // (LoginScreen.test.js E-1 pins that behaviour).
+  // (WelcomeSignInSheet.test.js E-1 pins that behaviour).
 });
 
 describe('REVIEW B: the interruption and state findings stay fixed (RB-1..RB-12, D96)', () => {

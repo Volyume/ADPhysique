@@ -1373,7 +1373,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // launch failure, malformed config) used to leave the wizard silently
       // returning to idle with no explanation. Show the same calm fallback
       // sentence as the resolved-error branch above (same fix pattern as
-      // LoginScreen and ProUpgradeScreen's oauth.threw catches).
+      // AuthSheet's and ProUpgradeScreen's oauth.threw catches).
       appAlert('Sign-in failed', "That did not go through. Please try again.");
     } finally {
       oauthInFlightRef.current = false;

@@ -352,7 +352,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
   // restoreSessionFromCloud which sets tier from the cloud row. New users
   // (no users_profile row yet) need the tier set explicitly though, so
   // we listen briefly for the session and then activate. This mirrors
-  // LoginScreen.handleOAuth + ProOnboardingScreen.handleOAuthOnboarding.
+  // AuthSheet.handleOAuth + ProOnboardingScreen.handleOAuthOnboarding.
   async function handleOAuth(provider) {
     // VOLYUME-2B: under Fabric the native Apple button can fire onPress twice
     // per tap; the duplicate authorization request always died with Apple

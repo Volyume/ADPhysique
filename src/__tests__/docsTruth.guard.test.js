@@ -11,7 +11,9 @@
  *   - the decision register carries the clarification entry;
  *   - the retired partner mirror helpers, the Login shim and the two
  *     never-sent notification categories do not come back;
- *   - the dormant billing screens say they are dormant.
+ *   - the dormant billing screens say they are dormant;
+ *   - nothing under src/ describes the deleted LoginScreen as if it still
+ *     existed (F-033, F-395: the class the Login shim removal leaves behind).
  *
  * Not covered: any document that is not named here, and the full text of any
  * banner (only that the banner is present).
@@ -120,5 +122,36 @@ describe('retired code does not come back (F-042, F-358, F-396)', () => {
     expect(src).toMatch(/DORMANT SINCE D137/);
     const screen = path.basename(file, '.js');
     expect(read('src', 'navigation', 'RootNavigator.js')).not.toMatch(new RegExp(`lazyScreen\\(\\(\\) => require\\('\\.\\./screens/${screen}'\\)`));
+  });
+});
+
+describe('no prose describes the deleted LoginScreen as live (F-033, F-395, F-396)', () => {
+  // The Sentry log keys keep their `LoginScreen.*` names on purpose (history
+  // stays continuous), and AuthSheet.js documents that. These three files pin
+  // the removal itself. Anything else naming LoginScreen is stale prose.
+  const ALLOWED_FILES = new Set([
+    'src/components/auth/AuthSheet.js',
+    'src/__tests__/docsTruth.guard.test.js',
+    'src/__tests__/campaign5.firstUse.test.js',
+    'src/screens/__tests__/WelcomeSignInSheet.test.js',
+  ]);
+  const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) return walk(rel);
+    return /\.js$/.test(e.name) ? [rel] : [];
+  });
+
+  test('only the log keys and the guards that pin the removal still name it', () => {
+    const offenders = [];
+    for (const file of walk('src')) {
+      if (ALLOWED_FILES.has(file)) continue;
+      const lines = read(...file.split('/')).split('\n');
+      lines.forEach((line, i) => {
+        // A `LoginScreen.<word>` log key (or its regex-escaped form in a test) is the documented exception.
+        const rest = line.replace(/LoginScreen\\?\.[\w*]+/g, '');
+        if (/LoginScreen/.test(rest)) offenders.push(`${file}:${i + 1}: ${line.trim()}`);
+      });
+    }
+    expect(offenders).toEqual([]);
   });
 });

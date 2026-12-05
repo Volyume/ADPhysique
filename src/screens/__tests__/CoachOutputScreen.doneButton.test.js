@@ -12,6 +12,10 @@
  * two states the safety rules treat specially. Under both it is still the
  * way out.
  *
+ * Each case also asserts a thing the screen draws differently in that state
+ * (calm mode drops the food-logging figure; an open ED flag adds the safety
+ * block and drops the coaching trend), so the four states are four states.
+ *
  * Not covered: the visual weight of the button (render pair sheets do that),
  * and the apply buttons inside the decision card (other suites).
  */
@@ -368,19 +372,50 @@ function doneButtons(tree) {
   return tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Done' && typeof n.props.onPress === 'function');
 }
 
+// What the screen draws differently in each state. Done is one constant secondary
+// Button, so without these the four cases below would be one state run four times.
+function textsOf(tree) {
+  return tree.root
+    .findAll((n) => typeof n.type === 'string' && n.type === 'Text')
+    .map((n) => [].concat(n.props.children).filter((c) => typeof c === 'string' || typeof c === 'number').join(''));
+}
+const has = (texts, s) => texts.some((t) => t.includes(s));
+
+// calm mode withholds the food-logging figure; an open ED flag adds the safety
+// block and withholds the coaching trend and the food-logging figure too.
+const STATES = {
+  ordinary: (t) => {
+    expect(has(t, 'Coaching trend')).toBe(true);
+    expect(has(t, 'Food logged')).toBe(true);
+    expect(has(t, 'Safety checks')).toBe(false);
+  },
+  calm: (t) => {
+    expect(has(t, 'Coaching trend')).toBe(true);
+    expect(has(t, 'Food logged')).toBe(false);
+    expect(has(t, 'Safety checks')).toBe(false);
+  },
+  ed: (t) => {
+    expect(has(t, 'Safety checks')).toBe(true);
+    expect(has(t, 'Coaching trend')).toBe(false);
+    expect(has(t, 'Food logged')).toBe(false);
+  },
+};
+
 describe('CoachOutputScreen: the Done button is one unconditional secondary action', () => {
   test.each([
-    ['an ordinary week', {}],
-    ['calm mode on', { calm: true }],
-    ['an open ED flag', { edFlag: true }],
-    ['calm mode and an open ED flag together', { calm: true, edFlag: true }],
-  ])('%s: Done is present, secondary, and leaves the screen', async (_name, { calm, edFlag }) => {
+    ['an ordinary week', {}, 'ordinary'],
+    ['calm mode on', { calm: true }, 'calm'],
+    ['an open ED flag', { edFlag: true }, 'ed'],
+    ['calm mode and an open ED flag together', { calm: true, edFlag: true }, 'ed'],
+  ])('%s: the screen is in that state, and Done is present, secondary, and leaves the screen', async (_name, { calm, edFlag }, state) => {
     await arrangeLeanGain();
     if (edFlag) {
       patch(database, 'getOpenEdPatternFlag', async () => ({ id: 'ed1', raisedAt: Date.now() - DAY_MS, clearedAt: null }));
     }
     if (calm) await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
     const tree = await mountOutput({ redesign: true });
+    // The state took effect on the real screen (not a state arranged and ignored).
+    STATES[state](textsOf(tree));
     const found = doneButtons(tree);
     expect(found.length).toBeGreaterThan(0);
     // The outermost match is the Button itself (its host children repeat the same props).
