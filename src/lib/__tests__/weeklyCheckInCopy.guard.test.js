@@ -4,6 +4,7 @@ const path = require('path');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, p), 'utf8');
 const CHECKIN = read('../../screens/WeeklyCheckInScreen.js');
 const COACH_HUB = read('../../screens/YouScreen.js');
+const { CHECKIN_OPEN_LINE } = require('../coachLedger');
 
 describe('weekly check-in copy stays aligned with the gate rules', () => {
   test('too-soon copy never labels a mid-week baseline date as the chosen check-in day', () => {
@@ -46,8 +47,16 @@ describe('weekly check-in copy stays aligned with the gate rules', () => {
     expect(COACH_HUB).toMatch(/: \(pastDecision && pendingCoachCopy\.open !== true \? ESTABLISHED_CHECKIN_TITLE : pendingCoachCopy\.title\);/);
     expect(COACH_HUB).toMatch(/const ESTABLISHED_CHECKIN_TITLE = 'Answer a few questions so your coach knows how your week went\.';/);
     expect(COACH_HUB).not.toMatch(/\$\{pendingCoachCopy\.title\}\. \$\{pendingCoachCopy\.body\}/);
-    // D231: "Weekly check-in is open" is shown as "Check-in is open".
-    expect(COACH_HUB).toMatch(/title: 'Check-in is open'/);
+    // D231: "Weekly check-in is open" is shown as "Check-in is open". The
+    // INTENT pinned here is that the Coach hub's open-check-in row speaks the
+    // check-in's own words (the input), never the decision's. The wording lives
+    // in one producer, coachLedger's CHECKIN_OPEN_LINE (also the Today card's
+    // countdown line), so the guard asserts the constant's value and that this
+    // row uses the constant, not a copy of the literal (LOC-951).
+    expect(CHECKIN_OPEN_LINE).toBe('Check-in is open');
+    expect(COACH_HUB).toMatch(/import \{[^}]*\bCHECKIN_OPEN_LINE\b[^}]*\} from '\.\.\/lib\/coachLedger'/);
+    expect(COACH_HUB).toMatch(/title: CHECKIN_OPEN_LINE,\s*\n\s*open: true/);
+    expect(COACH_HUB).not.toMatch(/title: 'Check-in is open'/);
     expect(COACH_HUB).not.toMatch(/title: 'Weekly check-in is open'/);
     expect(COACH_HUB).toMatch(/First check-in starts after your first morning weight/);
     expect(COACH_HUB).not.toMatch(/label="This week's review"/);
