@@ -43,7 +43,8 @@ describe('D15: consecutiveExceededWeeks derivation + threading', () => {
   });
 
   test('both consecutiveExceededWeeks and calmMode are passed into runWeeklyCoach', () => {
-    const callMatch = SCREEN.match(/const result = runWeeklyCoach\(\{[\s\S]*?\n\s{6}\}\);/);
+    // RE-PINNED (LOC-866): the one call sits inside runEngine, which both passes use.
+    const callMatch = SCREEN.match(/=> runWeeklyCoach\(\{[\s\S]*?\n\s{6}\}\);/);
     expect(callMatch).toBeTruthy();
     const call = callMatch[0];
     expect(call).toMatch(/consecutiveExceededWeeks,/);

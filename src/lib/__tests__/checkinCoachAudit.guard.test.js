@@ -110,7 +110,9 @@ describe('ALGO-005: real elapsed weeks since the last calorie change', () => {
     expect(COACH).not.toMatch(/lastCalAdjustmentWeeksAgo = lastCalAdjustmentDirection \? 1 : 99/);
   });
   test('source guard: carries lastCalAdjustmentWeekStart into the saved output', () => {
-    expect(COACH).toMatch(/const lastCalAdjustmentWeekStart = result\.adjustments\?\.calories\?\.change/);
+    // RE-PINNED (LOC-866): the same rule, as a function of the pass it is applied to (the saved week's own pass, or the
+    // live safety pass when that is the one shown).
+    expect(COACH).toMatch(/const lastCalAdjustmentWeekStartFor = \(r\) => \(r\.adjustments\?\.calories\?\.change/);
     expect(COACH).toMatch(/saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\)/);
   });
 });

@@ -98,7 +98,9 @@ describe('CoachOutputScreen v2 assessment receipt: packet composition', () => {
     const body = matchingParenSlice(SCREEN, start + 'composeScanEvidencePacket'.length);
     // RE-PINNED (LOC-866): the run's moment is one value, analysisNowMs, for the engine and the receipt alike:
     // Date.now() for the live week, the end of that week for a past one (the same week reads the same on every day).
-    expect(body).toMatch(/nowMs: analysisNowMs,/);
+    // RE-PINNED (LOC-866, option A): when the live safety pass is the result shown, the receipt is anchored on the same
+    // live clock (Date.now()); otherwise on analysisNowMs.
+    expect(body).toMatch(/nowMs: showLive \? Date\.now\(\) : analysisNowMs,/);
     expect(SCREEN).toMatch(/const analysisNowMs = viewingCurrentWeek \? Date\.now\(\) : localWeekEndMs\(weekStart\) - 1;/);
     expect(body).not.toMatch(/nowMs: weekStart/);
   });

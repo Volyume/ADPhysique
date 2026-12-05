@@ -88,14 +88,16 @@ describe('C2: a same-week reopen feeds the engine what the first open did', () =
     // RE-PINNED (LOC-866): the stored week is now read BEFORE the save (a past week that already has a stored
     // decision is shown as stored and never re-saved), so the block runs from that read to the live-week setOutput.
     const saveAt = SCREEN.indexOf('let storedThisWeek = null;');
-    const end = SCREEN.indexOf('setOutput(persistedResult);', saveAt);
+    // RE-PINNED (LOC-866, option A): the block now ends at the setOutput of the shown object.
+    const end = SCREEN.indexOf('setOutput(withStoredActions(', saveAt);
     expect(saveAt).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(saveAt);
     const block = SCREEN.slice(saveAt, end);
     expect(block).toMatch(/getLatestCoachOutput\(user\.id, \{ beforeWeekStart: weekStart \+ 1 \}\)/);
     expect(block).toMatch(/Number\(stored\.weekStart\) === Number\(weekStart\)\) storedThisWeek = stored;/);
     expect(block).toMatch(/\['appliedAdjustments', 'declinedAdjustments'\]/);
-    expect(block).toMatch(/if \(!persistedResult\[key\] && storedThisWeek\[key\]\) persistedResult\[key\] = storedThisWeek\[key\];/);
+    // the same rule (a map the fresh run carries wins), now applied to whichever object is shown
+    expect(block).toMatch(/if \(!shown\[key\] && storedThisWeek\[key\]\) shown\[key\] = storedThisWeek\[key\];/);
   });
 
   test('the save itself is unchanged (still saves the fresh run)', () => {

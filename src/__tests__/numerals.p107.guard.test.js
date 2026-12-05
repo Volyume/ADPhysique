@@ -122,7 +122,7 @@ describe('AC-3: the numeral roles', () => {
     ['Diary meal totals', 'src/components/food/MealSection.js'],
     ['Diary macro rings', 'src/components/food/MacroRings.js'],
     ['Leaderboard score and rank', 'src/components/community/PersonRow.js'],
-    ['Coach "Your week" rows', 'src/components/coachOutput/CoachOutputCards.js'],
+    // RE-POINTED (LOC-866, F-135): the Coach "Your week" rows are LabelValueRow now; their proof is the test below.
     // RE-POINTED (LOC-868): the summary's stats are drawn in designRole('stat') (tabular by construction).
     ['Summary tiles', 'src/screens/WorkoutSummaryScreen.js'],
     ['Challenge score', 'src/screens/ChallengeScreen.js'],

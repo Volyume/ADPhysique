@@ -1784,7 +1784,9 @@ describe('CHECK-IN: no false-confidence recommendation from a week with no check
   test('the Coach screen neither computes nor persists a verdict for an unreviewed week', () => {
     const src = read('screens/CoachOutputScreen.js');
     expect(src).toMatch(/const weekWasCheckedIn = checkin\?\.energyScore != null;/);
-    expect(src).toMatch(/if \(weekWasCheckedIn\) \{\s*\n\s*await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
+    // RE-PINNED (LOC-866): still saved only for a checked-in week; a past week that already has its stored decision is
+    // never re-saved by opening it.
+    expect(src).toMatch(/if \(weekWasCheckedIn && \(viewingCurrentWeek \|\| !storedThisWeek\)\) \{\s*\n\s*await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
     // With no check-in it opens the latest completed decision instead.
     expect(src).toMatch(/setRedirectWeekStart\(latestWeek\);/);
     expect(src).toMatch(/isCompletedCoachDecision\(latestOutput, latestCheckin\)/);

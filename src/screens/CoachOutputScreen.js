@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
+import { liveSafetyHolds } from '../lib/coachOutput/liveSafetyHolds';
 // Campaign 18: the week as one account, written from the engine's own context.
 import { buildCoachStory } from '../lib/coachStory';
 // Campaign 18 outcome follow-up: what changed, why, and what happened after.
@@ -1692,6 +1693,12 @@ export default function CoachOutputScreen({ navigation, route }) {
       // already at or below their floor. The engine holds any cut when
       // readFailed is set.
       const intake = await getRecentIntakeSummary(user.id, viewingCurrentWeek ? null : localDayKey(analysisNowMs)).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
+      // LOC-866: a PAST week is judged twice (see runEngine below). The week's own pass reads the food average as of
+      // the end of that week; the live safety pass reads exactly what this screen read before: the trailing seven
+      // days as of today. For the live week the two are one read.
+      const liveIntake = viewingCurrentWeek
+        ? intake
+        : await getRecentIntakeSummary(user.id).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
       const bodyProfile = await getUserBodyProfile(user.id).catch(() => null);
       const latestBf = (await getBodyMetricLog(user.id, 60).catch(() => []))
         .find(m => m.bodyFatPercent != null) ?? null;
@@ -1720,9 +1727,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // boundary, not in the DB, so the stored value and the frozen build are
       // untouched.
       const mapCals = (raw, avgKcal) => mapCalsAdherence(raw, avgKcal, nutrition?.targetKcal);
-      const engineCheckin = checkin
-        ? { ...checkin, calsAdherence: mapCals(checkin.calsAdherence, intake.avgKcal) }
-        : checkin;
+      const mapCalsFor = (intakeSummary) => (checkin
+        ? { ...checkin, calsAdherence: mapCals(checkin.calsAdherence, intakeSummary.avgKcal) }
+        : checkin);
+      const engineCheckin = mapCalsFor(intake);
       // NU-1: the narration layer (buildOffItems/buildFocus and the registered
       // coach response) speaks the same engine vocabulary
       // (hit/under/over/untracked), so the MAPPED check-in is what goes into
@@ -1732,9 +1740,10 @@ export default function CoachOutputScreen({ navigation, route }) {
 
       // Compute weeksInPhase from stored start timestamp
       const phaseStartedAt = userProfile?.phaseStartedAt ?? null;
-      const weeksInPhase = phaseStartedAt
-        ? Math.max(1, Math.floor((analysisNowMs - phaseStartedAt) / (7 * 86400000)) + 1)
-        : 1;
+      const weeksInPhaseFor = (clockMs) => (phaseStartedAt
+        ? Math.max(1, Math.floor((clockMs - phaseStartedAt) / (7 * 86400000)) + 1)
+        : 1);
+      const weeksInPhase = weeksInPhaseFor(analysisNowMs);
       // C6 P-2 (D97-20): distinct phase weeks with a saved weekly run,
       // plus the week being run now. Bounds the engine's CLAIM copy (week
       // label, diet-break wording) so months away are never narrated as
@@ -1968,7 +1977,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       // one-step rule under its own senior blocked-set (ED hold, FFM floor,
       // rapid-loss, safety hold, SCOFF, calm), so the recorded, synced and
       // displayed confidence are one value.
-      const photoCorroborationBasis = buildPhotoCorroborationBasis(scanCoachSummary, { nowMs: analysisNowMs });
+      // LOC-866: built per engine run (see runEngine below), on that run's own clock.
+      const photoCorroborationBasisFor = (clockMs) => buildPhotoCorroborationBasis(scanCoachSummary, { nowMs: clockMs });
       // CC31 (section 20): the physicalConstraint fact, assembled from the
       // capability lane's own reads. Best-effort: any failure passes null
       // and the engine behaves exactly as before the fact existed.
@@ -2033,7 +2043,13 @@ export default function CoachOutputScreen({ navigation, route }) {
       // (gainCeilingPct, null for natural). The status itself never enters the
       // run's inputs, output, the saved weekly run or the coach report.
       const gainCeilingPct = gainCeilingFor(await getTrainingStatus());
-      const result = runWeeklyCoach({
+      // C10D: the extra cycle opt-in, read fresh (once; both passes use it).
+      const cycleTrackingEnabled = await getCycleTracking().catch(() => false);
+      // LOC-866 (CEO ruling, option A): ONE function builds the engine's inputs and runs it, called once for the
+      // week's own pass and, for a past week, once more on the live clock. The inputs that depend on the clock
+      // (the engine's own nowMs, the food average, the phase clock, the scan basis, the check-in's mapped calorie
+      // answer) come in as arguments; everything else is the same read for both.
+      const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
         physicalConstraint,
         priorInterventions,
@@ -2068,7 +2084,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         // C10D: the extra cycle opt-in, read fresh. Without it the engine
         // defaults to OFF and performs no cycle-specific interpretation,
         // including on a menstrual flag parsed from the free-text note.
-        cycleTrackingEnabled: await getCycleTracking().catch(() => false),
+        cycleTrackingEnabled,
         // Step targets are not part of the shipped coaching product.
         dailyStepsSeries: null,
         stepsTodayKey: null,
@@ -2126,9 +2142,32 @@ export default function CoachOutputScreen({ navigation, route }) {
         // Fully free product (D137): there is no trial to have used; the
         // engine's differential paywall output is disabled regardless.
         hasUsedTrial: false,
-        // LOC-866: the engine's clock is the week's own (see analysisNowMs).
-        nowMs: analysisNowMs,
+        // LOC-866: this run's own clock (see analysisNowMs for the week's, Date.now() for the live pass).
+        nowMs: clockMs,
       });
+      // Pass 1: the week's own decision. The live week's only pass; for a past week the only result ever saved.
+      const pass1 = runEngine({
+        clockMs: analysisNowMs,
+        intake,
+        engineCheckin,
+        weeksInPhase,
+        photoCorroborationBasis: photoCorroborationBasisFor(analysisNowMs),
+      });
+      // Pass 2 (a past week only): exactly what this screen ran before the clock fix: the live clock, the live food
+      // average, the live phase clock, the live open-flag read. It is never saved. It alone drives the ED-flag raise
+      // and clear and their side effects, so those behave as they always did, and when it carries a live safety hold
+      // it is the result shown, in full (see liveSafetyHolds).
+      const livePass = viewingCurrentWeek ? null : runEngine({
+        clockMs: Date.now(),
+        intake: liveIntake,
+        engineCheckin: mapCalsFor(liveIntake),
+        weeksInPhase: weeksInPhaseFor(Date.now()),
+        photoCorroborationBasis: photoCorroborationBasisFor(Date.now()),
+      });
+      const safetyResult = livePass ?? pass1;
+      const liveHolds = livePass ? liveSafetyHolds(livePass, { calm: calmNow }) : [];
+      const showLive = liveHolds.length > 0;
+      const result = showLive ? livePass : pass1;
       // Register D227 lane B (spec E3): on an AUTHORED plan the early reduction
       // week is suggested by the plan's own triggers (two or more of five,
       // read from what the app records), in place of the coach's generic
@@ -2146,9 +2185,11 @@ export default function CoachOutputScreen({ navigation, route }) {
             : null;
           // eslint-disable-next-line global-require
           const { authoredReductionNote } = require('../lib/library/authoredCoach');
-          result.deloadSuggested = !!triggers?.suggested;
-          result.deloadNote = triggers?.suggested ? authoredReductionNote(triggers) : null;
-          result.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
+          for (const r of new Set([result, pass1])) {
+            r.deloadSuggested = !!triggers?.suggested;
+            r.deloadNote = triggers?.suggested ? authoredReductionNote(triggers) : null;
+            r.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
+          }
         }
       } catch (e) {
         logError('CoachOutputScreen.authoredReduction', e, { userId: user?.id });
@@ -2159,7 +2200,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       const learnedMaintenance = await learnEffectiveMaintenanceForUser(
         user.id,
         maintenanceAuthority,
-        result.effectiveMaintenance?.adaptiveObservation,
+        // LOC-866: as before the clock fix, the observation of the LIVE run (the safety pass on a past week).
+        safetyResult.effectiveMaintenance?.adaptiveObservation,
         {
           confounded: !!engineCheckin?.cycleOverride || !!engineCheckin?.notes?.trim(),
         },
@@ -2172,15 +2214,18 @@ export default function CoachOutputScreen({ navigation, route }) {
           evidenceSignature: maintenanceAuthority.evidenceSignature,
         })
         : maintenanceAuthority.resolved;
-      result.effectiveMaintenance = {
-        ...result.effectiveMaintenance,
-        authority: effectiveMaintenanceReceipt(receiptAuthority),
-        learningStatus: learnedMaintenance.updated ? 'persisted' : learnedMaintenance.reason,
-      };
+      for (const r of new Set([result, pass1])) {
+        r.effectiveMaintenance = {
+          ...r.effectiveMaintenance,
+          authority: effectiveMaintenanceReceipt(receiptAuthority),
+          learningStatus: learnedMaintenance.updated ? 'persisted' : learnedMaintenance.reason,
+        };
+      }
       setLiveMaintenanceAuthority(receiptAuthority);
+      // LOC-866: the ED state is the live run's (the safety pass on a past week), as it always was.
       const resultEdPatternOpen = edPatternOpen
-        || !!result.edPatternFired
-        || !!(result.heldDecisions ?? []).some(d => d.type === 'ed_pattern_lockout');
+        || !!safetyResult.edPatternFired
+        || !!(safetyResult.heldDecisions ?? []).some(d => d.type === 'ed_pattern_lockout');
       const scanNote = resolveProgressScanCoachNote({
         scan: scanCoachSummary,
         output: result,
@@ -2209,17 +2254,19 @@ export default function CoachOutputScreen({ navigation, route }) {
         targetsChanged: scanTargetsChanged,
         heldDecisions: result.heldDecisions,
         loadSignal: result.loadSignal,
-        nowMs: analysisNowMs,
+        nowMs: showLive ? Date.now() : analysisNowMs,
       }) : null;
       setProgressScanCoachContext(scanNote ? { ...scanNote, packet: scanEvidencePacket } : null);
 
       // Persist ED-pattern state machine transition + telemetry.
       // Raise on first fire, clear on confirmed clearance.
+      // LOC-866: driven by safetyResult: the live run (the live clock, today's weight trend). On a past week that
+      // is the second pass, never the week's own, so a flag is never cleared on an old week's trend.
       try {
-        if (result.edPatternFired && !edPatternOpen) {
+        if (safetyResult.edPatternFired && !edPatternOpen) {
           await raiseEdPatternFlag(user.id, {
             reason: 'multi-signal harm check',
-            signals: result.edPatternSignals,
+            signals: safetyResult.edPatternSignals,
           });
           // Founder decision B (2026-09-23, D196; answers D92-11): tell the
           // cloud now, so migrate_180's gate and the push-suppression gates
@@ -2245,10 +2292,10 @@ export default function CoachOutputScreen({ navigation, route }) {
           try { await cancelMealReminders(); } catch (_) {}
           try { await cancelPlannedMealConfirm(); } catch (_) {}
           await trackEngineEvent(user.id, 'ed_pattern_flag_fired', {
-            signals: result.edPatternSignals,
+            signals: safetyResult.edPatternSignals,
             goalLockAdvanced,
           });
-        } else if (result.edPatternClearedThisWeek && edPatternOpen) {
+        } else if (safetyResult.edPatternClearedThisWeek && edPatternOpen) {
           await clearEdPatternFlag(user.id);
           // Decision B: the clear travels the same way, forward-only on the
           // server (cleared_at is set once, never nulled). Best effort.
@@ -2280,14 +2327,14 @@ export default function CoachOutputScreen({ navigation, route }) {
       // re-opens the weekly card -- the cohort dashboard counts
       // unique user-days, not raw event rows.
       try {
-        if (result.rapidLossCorrectionApplied) {
-          const heldRow = (result.heldDecisions ?? []).find(
+        if (safetyResult.rapidLossCorrectionApplied) {
+          const heldRow = (safetyResult.heldDecisions ?? []).find(
             d => d.type === 'rapid_loss_corrected',
           );
           await trackEngineEvent(user.id, 'rapid_loss_compression_triggered', {
             weekly_loss_pct: heldRow?.weeklyLossPct ?? null,
             energy_score: heldRow?.energyScore ?? null,
-            kcal_delta: heldRow?.kcalDelta ?? result.adjustments?.calories?.change ?? null,
+            kcal_delta: heldRow?.kcalDelta ?? safetyResult.adjustments?.calories?.change ?? null,
             days_compressed: 7,
           });
         }
@@ -2300,28 +2347,28 @@ export default function CoachOutputScreen({ navigation, route }) {
       // powers the FFM-floor hold rate alert. Fire-and-forget.
       try {
         trackEngineEvent(user.id, 'weekly_coach_run', {
-          held_decisions_count: (result.heldDecisions ?? []).length,
-          flags_fired: result.edPatternFired ? ['ed_pattern'] : [],
-          ffm_floor_held: !!result.ffmFloorHeld,
-          rapid_loss_compression: !!result.rapidLossCorrectionApplied,
-          adjustment_magnitude_kcal: result.adjustments?.calories?.change ?? 0,
+          held_decisions_count: (safetyResult.heldDecisions ?? []).length,
+          flags_fired: safetyResult.edPatternFired ? ['ed_pattern'] : [],
+          ffm_floor_held: !!safetyResult.ffmFloorHeld,
+          rapid_loss_compression: !!safetyResult.rapidLossCorrectionApplied,
+          adjustment_magnitude_kcal: safetyResult.adjustments?.calories?.change ?? 0,
         }).catch(() => {});
-        if (result.ffmFloorHeld) {
+        if (safetyResult.ffmFloorHeld) {
           trackEngineEvent(user.id, 'ffm_floor_hold_fired', {
-            ffm_floor_kcal: result.ffmFloorContext?.floorKcal ?? null,
-            current_intake_avg_kcal: result.ffmFloorContext?.recentIntakeAvgKcal ?? null,
+            ffm_floor_kcal: safetyResult.ffmFloorContext?.floorKcal ?? null,
+            current_intake_avg_kcal: safetyResult.ffmFloorContext?.recentIntakeAvgKcal ?? null,
           }).catch(() => {});
         }
         // COMP-026 (B): emit when the step-trend modifier was actually evaluated
         // (steps supplied, not on the rapid-loss path). Flags + buckets only:
         // no step counts, no weight, no PII.
-        if (result.stepModifier && result.stepModifier.reason !== 'not_evaluated') {
+        if (safetyResult.stepModifier && safetyResult.stepModifier.reason !== 'not_evaluated') {
           trackEngineEvent(user.id, 'step_tdee_modifier_evaluated', {
-            active: !!result.stepModifier.active,
-            direction: result.stepModifier.direction ?? 0,
-            gain: result.stepModifier.gain ?? 0.5,
-            reason: result.stepModifier.reason ?? null,
-            applied: !!result.stepTrendApplied,
+            active: !!safetyResult.stepModifier.active,
+            direction: safetyResult.stepModifier.direction ?? 0,
+            gain: safetyResult.stepModifier.gain ?? 0.5,
+            reason: safetyResult.stepModifier.reason ?? null,
+            applied: !!safetyResult.stepTrendApplied,
           }).catch(() => {});
         }
       } catch (e) {
@@ -2337,9 +2384,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       // future runs compute real elapsed weeks. This week's weekStart when a
       // change is applied now; otherwise the value carried from the previous
       // output (or null if none has ever been made).
-      const lastCalAdjustmentWeekStart = result.adjustments?.calories?.change
+      const lastCalAdjustmentWeekStartFor = (r) => (r.adjustments?.calories?.change
         ? weekStart
-        : prevCalAdjustmentWeekStart;
+        : prevCalAdjustmentWeekStart);
       // Coach-wiring audit finding 1 (2026-07-13): the off-target counter fed
       // to the engine was derived from lastOutput.consecutiveOffTargetWeeks
       // but NEVER persisted, so it could only ever be 0 or 1 and the standard
@@ -2348,7 +2395,12 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the React state object too: the apply handlers re-save the whole
       // record from state, so a missing field there would wipe it on the
       // first tap of Apply.
-      const persistedResult = { ...result, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart };
+      const withCarriedCounters = (r) => ({
+        ...r, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor(r),
+      });
+      // LOC-866: what is SAVED is only ever the week's own pass (pass1). On the live week that is the result shown;
+      // on a past week the live safety pass (livePass) may be the one shown, and it is never saved.
+      const persistedResult = withCarriedCounters(pass1);
       // PM-01(a) / PM-03: persist only a week the user actually checked in
       // for. This save used to run on EVERY load, so merely opening the
       // screen (the Monday push, the volyume://coach deep link) manufactured
@@ -2360,10 +2412,12 @@ export default function CoachOutputScreen({ navigation, route }) {
       // never rewritten by opening it. The stored record is what the user was
       // told that week, with what they applied or declined; a later re-run
       // (new weigh-ins, a different day, a re-weighted window) must not
-      // replace it. It is shown as stored. Only the live week is re-saved on
-      // open (its inputs are still arriving), and a past week with no stored
-      // decision (checked in, never opened) is computed once for that week
-      // and saved.
+      // replace it. It is shown as stored, unless the live run carries a safety
+      // hold (see liveSafetyHolds), in which case the live run is shown instead,
+      // as it was before the clock fix, and still nothing is saved from it. Only
+      // the live week is re-saved on open (its inputs are still arriving), and a
+      // past week with no stored decision (checked in, never opened) is computed
+      // once for that week and saved.
       let storedThisWeek = null;
       try {
         const stored = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart + 1 });
@@ -2371,27 +2425,28 @@ export default function CoachOutputScreen({ navigation, route }) {
       } catch (e) {
         logError('CoachOutputScreen.storedWeekRead', e, { userId: user?.id });
       }
-      if (!viewingCurrentWeek && storedThisWeek) {
-        setOutput(storedThisWeek);
-      } else {
-        if (weekWasCheckedIn) {
-          await saveCoachOutput(user.id, { weekStart, ...persistedResult });
-        }
-
-        // C2 (c): saveCoachOutput keeps this week's stored Applied and
-        // Declined records across the recompute (preserveAppliedAdjustments),
-        // but the in-memory output did not, so a reopen offered Apply again on
-        // a change already taken and a second tap stacked another step. Show
-        // what is stored: carry the same two maps into the state object, under
-        // the same rule the save uses (a map the fresh run carries wins). The
-        // object is this run's own, already saved above, so filling it in place
-        // keeps it the one object the apply handlers re-save from.
+      // C2 (c): saveCoachOutput keeps this week's stored Applied and Declined
+      // records across the recompute (preserveAppliedAdjustments), but the
+      // in-memory output did not, so a reopen offered Apply again on a change
+      // already taken and a second tap stacked another step. Show what is
+      // stored: carry the same two maps into the state object, under the same
+      // rule the save uses (a map the fresh run carries wins).
+      const withStoredActions = (shown) => {
         if (storedThisWeek) {
           for (const key of ['appliedAdjustments', 'declinedAdjustments']) {
-            if (!persistedResult[key] && storedThisWeek[key]) persistedResult[key] = storedThisWeek[key];
+            if (!shown[key] && storedThisWeek[key]) shown[key] = storedThisWeek[key];
           }
         }
-        setOutput(persistedResult);
+        return shown;
+      };
+      if (!viewingCurrentWeek && storedThisWeek && !showLive) {
+        setOutput(storedThisWeek);
+      } else {
+        if (weekWasCheckedIn && (viewingCurrentWeek || !storedThisWeek)) {
+          await saveCoachOutput(user.id, { weekStart, ...persistedResult });
+        }
+        // The object shown is the one the apply handlers re-save from.
+        setOutput(withStoredActions(showLive ? withCarriedCounters(livePass) : persistedResult));
       }
 
       // T2 (world-class-audit-2026-07-03/05-cohesion.md #4): viewing a real

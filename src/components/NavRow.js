@@ -107,7 +107,7 @@ export function NavRow({
     <PressableCard
       style={[styles.navRow, live.navRow]}
       onPress={handlePress}
-      accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
+      accessibilityLabel={sub ? `${label}. ${sub}` : label}
     >
       <View style={[styles.navRowIcon, live.navRowIcon]}>
         <Icon name={icon} role="row" color={t.colors.textSecondary} />

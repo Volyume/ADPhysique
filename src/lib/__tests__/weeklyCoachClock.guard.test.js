@@ -63,4 +63,16 @@ describe('LOC-866: every runWeeklyCoach call passes its own clock', () => {
     const screen = fs.readFileSync(path.join(SRC, 'screens', 'CoachOutputScreen.js'), 'utf8');
     expect(screen).toMatch(/const analysisNowMs = viewingCurrentWeek \? Date\.now\(\) : localWeekEndMs\(weekStart\) - 1;/);
   });
+  test('the ED-flag state machine and the engine telemetry read the LIVE run (safetyResult), never the week\'s own pass', () => {
+    const screen = fs.readFileSync(path.join(SRC, 'screens', 'CoachOutputScreen.js'), 'utf8');
+    const code = screen.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    // option A (CEO, LOC-866): raise and clear are driven by the live pass; a bare result.edPattern... would be the week's own pass
+    expect(code).toMatch(/safetyResult\.edPatternFired && !edPatternOpen/);
+    expect(code).toMatch(/safetyResult\.edPatternClearedThisWeek && edPatternOpen/);
+    expect(code).not.toMatch(/(?<![A-Za-z])result\.edPattern(Fired|ClearedThisWeek|Signals)/);
+    // the past week is also run on the live clock, and that run is never saved
+    expect(code).toMatch(/const livePass = viewingCurrentWeek \? null : runEngine\(\{\s*clockMs: Date\.now\(\)/);
+    expect(code).toMatch(/const persistedResult = withCarriedCounters\(pass1\);/);
+    expect(code).not.toMatch(/saveCoachOutput\(user\.id, \{ weekStart, \.\.\.withCarriedCounters\(livePass/);
+  });
 });
