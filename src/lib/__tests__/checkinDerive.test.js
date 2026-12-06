@@ -125,7 +125,7 @@ describe('stripAutoNotes', () => {
 // of 7 days logged"), and the weight row built its own string.
 describe('quick check-in sentences (F-078, F-080)', () => {
   const {
-    trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT,
+    trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT, thinDiaryEatHint,
   } = require('../checkinDerive');
 
   test('Training says what was trained against what was planned, then the verdict in plain words', () => {
@@ -172,8 +172,18 @@ describe('quick check-in sentences (F-078, F-080)', () => {
     }
   });
 
-  test('the eating question hint gives the reason and does not repeat the diary count', () => {
+  test('the eating question hint with no known day count gives the reason and no figure', () => {
     expect(THIN_DIARY_EAT_HINT).not.toMatch(/\d/);
     expect(THIN_DIARY_EAT_HINT).toMatch(/your answer is what your coach reads/);
+    expect(thinDiaryEatHint(null)).toBe(THIN_DIARY_EAT_HINT);
+    expect(thinDiaryEatHint(undefined)).toBe(THIN_DIARY_EAT_HINT);
+  });
+
+  // LOC-978 (render pass 2, K2): the approved check-in keeps the diary's figure in the hint.
+  test('K2: the eating hint says the diary count as the approved check-in does, "1 of the last 7 days"', () => {
+    expect(thinDiaryEatHint(1)).toBe('Your diary has 1 of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.');
+    expect(thinDiaryEatHint(0)).toMatch(/^Your diary has 0 of the last 7 days, /);
+    expect(thinDiaryEatHint(4)).toMatch(/^Your diary has 4 of the last 7 days, /);
+    expect(thinDiaryEatHint(1)).not.toMatch(/—/);
   });
 });

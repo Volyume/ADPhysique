@@ -232,6 +232,22 @@ export function coverageSentence({ completed, planned, diaryDays } = {}) {
 }
 
 // The hint under the eating question when the diary is too thin to judge the
-// week. It says why the answer matters and does not repeat the diary count: the
-// footnote above already states it (F-078).
+// week. It says how many days the diary holds and why the answer matters, as the
+// approved check-in words it ("Your diary has 1 of the last 7 days, which is too
+// few to judge your week. Your answer is what your coach reads."). LOC-866 (F-078)
+// dropped the count because the footnote above states it; the approved frame keeps
+// it in the hint too (LOC-978, render pass 2, K2), so the figure is said here.
+const THIN_DIARY_REASON = 'which is too few to judge your week. Your answer is what your coach reads.';
+// The line when the diary's day count is not known: the reason alone, no figure.
 export const THIN_DIARY_EAT_HINT = 'Your diary has too few days to judge this week, so your answer is what your coach reads.';
+
+/**
+ * The hint under the eating question, with the diary's day count.
+ * @param {number|null|undefined} diaryDays days with food logged in the last 7
+ * @returns {string}
+ */
+export function thinDiaryEatHint(diaryDays) {
+  return Number.isFinite(diaryDays) && diaryDays >= 0
+    ? `Your diary has ${diaryDays} of the last 7 days, ${THIN_DIARY_REASON}`
+    : THIN_DIARY_EAT_HINT;
+}
