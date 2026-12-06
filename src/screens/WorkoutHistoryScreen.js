@@ -30,7 +30,7 @@ import { getDay } from 'date-fns/getDay';
 import { addMonths } from 'date-fns/addMonths';
 import { subMonths } from 'date-fns/subMonths';
 import { isSameDay } from 'date-fns/isSameDay';
-import { circle, redesignTokens } from '../styles/theme';
+import { circle, redesignTokens, fontScaleCaps } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -812,7 +812,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
     </View>
   ) : null;
 
-  function renderEntry({ item: entry }) {
+  function renderEntry({ item: entry, index }) {
     if (entry.type === 'header') {
       return (
         <View style={styles.sectionHead}>
@@ -827,7 +827,8 @@ export default function WorkoutHistoryScreen({ navigation }) {
         atMs={workoutDayMs(item.workout)}
         stats={{ setCount: item.setCount, workingSetCount: item.workingSetCount, tonnage: item.tonnage }}
         units={units}
-        exerciseNames={item.exerciseNames}
+        // The first row under a month heading (or the first of the list) draws no hairline above it, as the approved frame.
+        first={index === 0 || entries[index - 1]?.type === 'header'}
         onPress={() => openSummary(item)}
         onOptions={() => openOptions(item.workout)}
       />
@@ -890,16 +891,18 @@ export default function WorkoutHistoryScreen({ navigation }) {
             </View>
           ) : null}
 
-          {/* Filter chips: they wrap and each one grows to fill its line, so no
-              chip is left alone at the end of a short line and none is cut at
-              the page edge at the largest text size. */}
+          {/* Filter chips: the shared Chip as it is, at its own width, wrapping to a new line
+              when a line is full, so none is cut at the page edge. The label scales with the
+              page's reading text (the 2.0x cap), not the chrome cap that left it at 1.3x beside
+              a placeholder at 2.0x (LOC-976 D8). No local chip container style: a chip that
+              grows to a third of the row is a box the kit does not draw. */}
           <View style={[styles.filterRow, { paddingHorizontal: side }]}>
             {FILTERS.map(f => (
               <Chip
                 key={f.key}
                 label={f.label}
                 selected={filter === f.key}
-                style={styles.filterChip}
+                maxFontSizeMultiplier={fontScaleCaps.reading}
                 onPress={() => {
                   setFilter(f.key);
                   setSelectedDay(null);
@@ -995,7 +998,6 @@ const styles = StyleSheet.create({
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
-  filterChip: { flexGrow: 1, flexBasis: '30%' },
 
   sectionHead: { paddingTop: S.lg, paddingBottom: S.xs },
   skeletons: { gap: S.md },

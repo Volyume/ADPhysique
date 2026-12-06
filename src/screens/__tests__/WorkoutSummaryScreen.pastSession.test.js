@@ -418,7 +418,9 @@ describe('F-224: the summary opens from a workout id alone', () => {
 describe('F-212: the volume card prints the status once and repeats no word', () => {
   test('no two adjacent words repeat on the past summary, and the card has one explanation disclosure', async () => {
     const { tree } = await renderScreen(pastParams());
-    expect(text(tree)).not.toMatch(/\b(\w+)\s+\1\b/i);
+    // The header's back control now names where it goes ("Back" with no navigator, LOC-976 D10); it is chrome, and beside a
+    // session called "Back Width A" it would read as a repeated word that no one sees on screen.
+    expect(text(tree).replace(/^Back\n/, '')).not.toMatch(/\b(\w+)\s+\1\b/i);
     expect(byLabel(tree, 'Why this status?')).toHaveLength(1);
   });
 
