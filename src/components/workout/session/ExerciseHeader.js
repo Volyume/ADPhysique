@@ -97,8 +97,12 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', alignItems: 'flex-start', gap: pv.space.sm },
   name: { flex: 1, minWidth: 0 },
   namePress: { minHeight: 48, justifyContent: 'center' },
-  // The menu glyph's 48 dp target reaches past the page margin on the right.
-  menu: { minHeight: 48, minWidth: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: pv.space.xs, marginRight: -12 },
+  // The trailing control ends ON the page margin, whatever it holds: no negative margin and no minimum width, which
+  // were right only for a lone 24 dp glyph centred in a 48 dp box. With the "More" cue beside the glyph the box grew
+  // past 48, the -12 margin pushed its far edge 12 dp over the margin, and the dots ended about 10 dp past it (and past
+  // the 16 dp margin at 360 and 2.0x; LOC-976 D5). The 48 dp target comes from the Press hitSlop (`visual`), which
+  // grows the touch area and never the layout, so this row's trailing control is the width of what it draws.
+  menu: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
   sub: { marginTop: pv.space.xs },
   record: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: pv.space.md, marginTop: pv.space.xs },
   best: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: pv.space.sm },

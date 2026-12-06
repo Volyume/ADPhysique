@@ -356,6 +356,24 @@ export function formatLoggedSet(set, units, exerciseType = 'weight_reps') {
   return { text: kgByReps(set.weight, reps, { units }), showE1RM: true };
 }
 
+/**
+ * A weight-by-reps set as the active logger writes it, in the Last column of the set table and in the
+ * "Best set" line under the exercise name: "72.5 kg × 8". One function, so the two cannot disagree
+ * (LOC-976, D6: the Last column had been drawing "72.5×8", with no unit and no spaces, beside a
+ * "Best set 72.5 kg × 8" on the same screen). It adds nothing to kgByReps but the one choice of
+ * options, which is the point: neither call site may pick its own. A set with no load and reps
+ * prints `noLoad` in the load's place ('0' for a bodyweight row in the table, null for none).
+ *
+ * @param {number|string} weight
+ * @param {number|string} reps
+ * @param {string} units  the person's gym unit label ('kg' or 'lb')
+ * @param {string|null} [noLoad]
+ * @returns {string}
+ */
+export function loggerSetText(weight, reps, units, noLoad = null) {
+  return kgByReps(weight, reps, { units, noLoad });
+}
+
 // ─── Entry provenance (D219 learner data path) ───────────────────────────────
 //
 // `workout_sets.entry_typed` (local INTEGER, cloud boolean; cloud counterpart

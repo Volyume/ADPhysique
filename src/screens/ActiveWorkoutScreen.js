@@ -128,6 +128,7 @@ import {
   suggestionNeedsConfirmation,
   entryIsLifterInput,
   formatLoggedSet,
+  loggerSetText,
   slotAllSets,
   swapExerciseInSlot,
   swapCarryWeight,
@@ -5983,15 +5984,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function shortSetText(set) {
     const reps = set.actualReps ?? set.actual_reps ?? set.reps ?? '';
-    // Under scaled text the fact drops its spaces (D220 addendum 34, audit
-    // C18): the Last column is a fixed 80 dp and nothing on the row
-    // fit-scales, so "137.5×15" at 1.15x fits where "137.5 × 15" would not.
+    // The Last column and the "Best set" line write a set one way, loggerSetText ("72.5 kg × 8", LOC-976 D6).
+    // The earlier scaled-text compaction ("137.5×15", no unit) is gone: from 1.3x the Last figure leaves the row
+    // for a line of its own (SetRow), and the cell wraps to two lines below that, so it needs no second grammar.
+    // A distance row is not a load and keeps its own compaction.
     const dot = t.textScaled ? '·' : ' · ';
     if (setTableKind === 'reps_only') return `${reps}`;
     if (setTableKind === 'duration') return formatSeconds(reps);
     if (setTableKind === 'distance') return `${set.weight ?? 0}${dot}${formatSeconds(reps)}`;
-    // The unit is the column heading's (KG); a bodyweight row reads 0 like the well.
-    return kgByReps(set.weight ?? 0, reps, { showUnit: false, compact: t.textScaled, noLoad: '0' });
+    // A bodyweight row reads 0 like the well.
+    return loggerSetText(set.weight ?? 0, reps, units, '0');
   }
   function lastCellFor(workingIndex) {
     if (prevWorkingSets.length === 0) return null;
@@ -6462,7 +6464,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (setTableKind === 'reps_only') return life.mostReps ? `${life.mostReps.reps} ${Number(life.mostReps.reps) === 1 ? 'rep' : 'reps'}` : null;
     if (setTableKind === 'duration') return life.longestSet ? formatSeconds(life.longestSet.reps) : null;
     if (setTableKind === 'distance') return null;
-    return life.heaviest ? (kgByReps(life.heaviest.weight, life.heaviest.reps, { units, noLoad: null }) || null) : null;
+    return life.heaviest ? (loggerSetText(life.heaviest.weight, life.heaviest.reps, units) || null) : null;
   })();
   // The Exercises sheet: every exercise with its state; the next one that is
   // not left out names the Skip row and the Next exercise button.
