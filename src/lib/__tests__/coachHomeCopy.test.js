@@ -9,7 +9,7 @@
  * state is not known to be clear (calm mode, open ED flag, positive screening score, failed read).
  */
 const {
-  progressRowDetail, limitationsLine, reviewWeekRange, buildCoachHomeCopy,
+  progressRowDetail, limitationsLine, reviewDateLabel, buildCoachHomeCopy,
   trainingVerdict, decisionVerdictLine, checkinDueLine,
   PROGRESS_ROW_OPEN, PROGRESS_ROW_QUIET, PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL,
 } = require('../coachHomeCopy');
@@ -41,22 +41,33 @@ describe('limitationsLine (S7)', () => {
   });
 });
 
-describe('reviewWeekRange and the status block', () => {
-  test('a Monday start reads "17 Nov – 23 Nov" with the en dash', () => {
+describe('reviewDateLabel and the status block', () => {
+  const NOON = (y, m, d) => new Date(y, m, d, 12).getTime();
+  test('C2: a past week reads the one date its week closed on, "22 Nov", never a range', () => {
     const monday = new Date(2026, 10, 16, 0, 0, 0).getTime();
-    expect(reviewWeekRange(monday)).toBe('16 Nov – 22 Nov');
+    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('22 Nov');
+  });
+  test('the current week is never dated in the future: it reads today', () => {
+    const monday = new Date(2026, 11, 1, 0, 0, 0).getTime();
+    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('5 Dec');
+  });
+  test('a clock change inside the week does not move the date (UK 25 Oct 2026, clocks back)', () => {
+    const monday = new Date(2026, 9, 19, 0, 0, 0).getTime();
+    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('25 Oct');
   });
   test('no usable week gives null', () => {
-    expect(reviewWeekRange(null)).toBeNull();
-    expect(reviewWeekRange(0)).toBeNull();
-    expect(reviewWeekRange('x')).toBeNull();
+    expect(reviewDateLabel(null)).toBeNull();
+    expect(reviewDateLabel(0)).toBeNull();
+    expect(reviewDateLabel('x')).toBeNull();
   });
   const WEEK = new Date(2026, 10, 16).getTime();
-  test('F-069: a clear state reads the approved status: one overline, the verdict, the review it came from', () => {
-    const copy = buildCoachHomeCopy({ weekStart: WEEK }, { suppressed: false });
+  const NOW = NOON(2026, 11, 5);
+  test('F-069, C2: a clear state reads the approved status: one overline, the verdict, "Latest weekly review" and one date', () => {
+    const copy = buildCoachHomeCopy({ weekStart: WEEK }, { suppressed: false, now: NOW });
     expect(copy.eyebrow).toBe('Current training status');
     expect(copy.title).toBe('Training on track');
-    expect(copy.sub).toBe('Latest weekly review · 16 Nov – 22 Nov');
+    expect(copy.sub).toBe('Latest weekly review · 22 Nov');
+    expect(copy.sub).not.toMatch(/–/);
     expect(copy.action).toBe('View coaching review');
   });
   test('F-069: the heading is printed once, never "Coaching review" then "Latest weekly review"', () => {
@@ -103,6 +114,15 @@ describe('reviewWeekRange and the status block', () => {
     expect(checkinDueLine(new Date(2026, 11, 2), now)).toBe('Due tomorrow');
     expect(checkinDueLine(new Date(2026, 11, 1), now)).toBe('Due today');
     expect(checkinDueLine(null, now)).toBeNull();
+  });
+  test('C2 and the decision: the row lines and the history name are the approved words, in one place', () => {
+    const { YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB, COACHING_HISTORY_TITLE } = require('../coachHomeCopy');
+    expect(YOUR_WEEK_ROW_SUB).toBe("Your training, eating, weigh-ins and your coach's decision, in one place.");
+    expect(TARGETS_ROW_SUB).toBe('Your daily calories, protein, carbs and fat, and why they are set where they are.');
+    expect(GOAL_LOCK_ROW_SUB).toBe('Set the conservative limit for cutting goals.');
+    expect(WELLBEING_ROW_SUB).toBe('Update the questions behind your safety checks.');
+    expect(COACHING_HISTORY_TITLE).toBe('Coaching history');
+    for (const t of [YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB]) expect(t).not.toContain('—');
   });
   test('the profile line is neutral (S8)', () => {
     expect(PROFILE_ROW_SUB).toBe('Account, settings and privacy');

@@ -107,8 +107,9 @@ describe('rows that take you somewhere are the shared row', () => {
     const plan = r.slice(r.indexOf('<SectionLabel variant="title" heading>Plan ahead</SectionLabel>'), r.indexOf('title="Done"'));
     expect((plan.match(/<NavRow\b/g) || []).length).toBe(3);
     expect(plan).toMatch(/label="Plan next week's meals"/);
-    expect(plan).toMatch(/label="Past decisions"/);
-    expect(plan).not.toMatch(/Coaching history/);
+    // RE-PINNED (LOC-978, render pass 2): the history row takes its name from the one constant the screen it opens uses.
+    expect(plan).toMatch(/label=\{COACHING_HISTORY_TITLE\}/);
+    expect(plan).not.toMatch(/label="Past decisions"/);
     expect(plan).toMatch(/\{greatWeek \? \(\s*<NavRow/);
     expect(plan).not.toMatch(/SettingRow|icon=/);
     expect(CODE).not.toMatch(/SettingRow/);

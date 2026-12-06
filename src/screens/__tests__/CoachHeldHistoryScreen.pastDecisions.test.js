@@ -3,8 +3,8 @@
  *
  * Pins, against the REAL screen (only the data reads, the native haptics and the
  * header title are mocked):
- *  - F-139: the screen is called "Past decisions" (the Coach home row that opens it),
- *    not "Coaching history";
+ *  - F-139, RE-PINNED (LOC-978, render pass 2): the screen is called "Coaching history", as the approved
+ *    decision frame names the row that opens it (HELD.title); the Coach home row stays "Past decisions";
  *  - F-139: a decision line reads as the Coaching decision screen reads the same
  *    event ("Add 2 sets to each muscle group", "Pull back 1 set per muscle group",
  *    "Take a recovery week", the signed calorie figure), not "More work added this
@@ -88,11 +88,11 @@ beforeEach(() => {
   getOpenEdPatternFlag.mockResolvedValue(false);
 });
 
-describe('Past decisions (F-139)', () => {
-  test('the screen is titled "Past decisions", the name of the Coach home row that opens it', async () => {
+describe('Coaching history (F-139, render pass 2)', () => {
+  test('the screen is titled "Coaching history", the name of the decision\'s Plan ahead row that opens it', async () => {
     const { text } = await mount([]);
-    expect(text).toContain('HEADER:Past decisions');
-    expect(text).not.toContain('Coaching history');
+    expect(text).toContain('HEADER:Coaching history');
+    expect(text).not.toContain('HEADER:Past decisions');
   });
 
   test('a decision line reads as the Coaching decision screen reads the same event', async () => {

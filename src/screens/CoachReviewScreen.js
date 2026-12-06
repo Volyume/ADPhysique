@@ -123,7 +123,12 @@ let _planRoles = {};
 const PROGRESSION_WIN_NOTE = 'Consistent small improvements are the foundation of long-term progress.';
 const S = redesignTokens.space;
 
-/** One muscle's week: its name and set count, the verdict said once above a run of equal verdicts (F-136). */
+/**
+ * One muscle's week, as the approved review draws it (`src/preview/b/coach/Review.js`, tag loc742-samples):
+ * the name and its set count on one line, the band its sets fall in as the muscle's own second line. Every
+ * muscle carries its band; a band is never lifted into a header over a run of muscles (LOC-978, render pass 2,
+ * R1, which reverses LOC-866's F-136 regrouping).
+ */
 function MuscleRow({ muscle, data, verdict, first }) {
   const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
   const sets = Math.round(data.workingSets);
@@ -134,8 +139,11 @@ function MuscleRow({ muscle, data, verdict, first }) {
       accessible
       accessibilityLabel={`${name}, ${setsText}, ${verdict}`}
     >
-      <Type role="label" style={styles.muscleName}>{name}</Type>
-      <Type role="label" tone="muted">{setsText}</Type>
+      <View style={styles.muscleTop}>
+        <Type role="label" style={styles.muscleName}>{name}</Type>
+        <Type role="label" tone="muted">{setsText}</Type>
+      </View>
+      <Type role="detail" tone="muted">{verdict}</Type>
     </View>
   );
 }
@@ -152,6 +160,22 @@ function InsightRow({ icon, text, subtext, first }) {
       </View>
     </View>
   );
+}
+
+/**
+ * The "What went well" rows, the one producer of that list: a muscle range that held and an exercise that moved
+ * up are both a win, so both are a single line behind the same tick, with no line under it (the approved review,
+ * `Review.js`: one mark, one line, the encouragement said once under the heading). The muscle rows name the
+ * muscles that share a band and the band's own words; the exercise rows name the exercise and what moved.
+ * @param {Array<{ label: string, names: string[] }>} groups muscles grouped by the band they share
+ * @param {Array<{ exerciseName: string, detail: string }>} wins exercises that progressed
+ * @returns {Array<{ key: string, text: string }>}
+ */
+export function wentWellRows(groups, wins) {
+  return [
+    ...groups.map((g) => ({ key: `${g.label}-${g.names.join('|')}`, text: `${joinNames(g.names)}${DOT_JOIN}${g.label.toLowerCase()}` })),
+    ...wins.map((win, i) => ({ key: `win-${i}`, text: `${win.exerciseName}${DOT_JOIN}${win.detail}` })),
+  ];
 }
 
 /** "Back, Glutes and Quads": names joined the way a sentence reads. */
@@ -400,25 +424,18 @@ export default function CoachReviewScreen({ route }) {
 
   const hasData = weeklyWorkouts.length > 0;
 
-  // F-136: the verdict is said once above a run of muscles that share it (sets run most first, so equal
-  // verdicts sit together), not once under each of eleven rows.
-  let lastVerdict = null;
-  const volumeRows = trainedMuscles.map(([muscle, data], i) => {
-    const verdict = judgeMuscle(muscle, data).label;
-    const heading = verdict !== lastVerdict ? verdict : null;
-    lastVerdict = verdict;
-    return { muscle, data, verdict, heading, first: heading !== null || i === 0 };
-  });
+  // R1 (render pass 2): one list, each muscle with its own band as its second line, as the approved review draws it.
+  const volumeRows = trainedMuscles.map(([muscle, data]) => ({ muscle, data, verdict: judgeMuscle(muscle, data).label }));
 
-  // What went well: one line per verdict and reason (the muscles that share it), not the same sentence under each muscle.
+  // What went well: one line per band (the muscles that share it), not the same sentence under each muscle.
   const wellGroups = [];
   for (const [muscle, data] of optimalMuscles) {
     const j = judgeMuscle(muscle, data);
     const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
-    const detail = j.reason ?? j.line;
-    const group = wellGroups.find((g) => g.label === j.label && g.detail === detail);
-    if (group) group.names.push(name); else wellGroups.push({ label: j.label, detail, names: [name] });
+    const group = wellGroups.find((g) => g.label === j.label);
+    if (group) group.names.push(name); else wellGroups.push({ label: j.label, names: [name] });
   }
+  const wellRows = wentWellRows(wellGroups, progressionWins);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
@@ -472,13 +489,8 @@ export default function CoachReviewScreen({ route }) {
                   How much training each muscle group received, and whether it falls within a helpful range for growth.
                 </Type>
                 <Card padding="md" style={styles.list}>
-                  {volumeRows.map((row) => (
-                    <View key={row.muscle}>
-                      {row.heading ? (
-                        <Type role="detail" tone="muted" style={row === volumeRows[0] ? styles.bandFirst : styles.band}>{row.heading}</Type>
-                      ) : null}
-                      <MuscleRow muscle={row.muscle} data={row.data} verdict={row.verdict} first={row.first} />
-                    </View>
+                  {volumeRows.map((row, i) => (
+                    <MuscleRow key={row.muscle} muscle={row.muscle} data={row.data} verdict={row.verdict} first={i === 0} />
                   ))}
                 </Card>
               </View>
@@ -487,7 +499,7 @@ export default function CoachReviewScreen({ route }) {
             {/* -- What went well -- */}
             <View style={styles.section}>
               <SectionLabel variant="title" heading>What went well</SectionLabel>
-              {wellGroups.length === 0 && progressionWins.length === 0 ? (
+              {wellRows.length === 0 ? (
                 <Card padding="md" style={styles.list}>
                   <Type role="body" tone="muted">Keep logging sessions and patterns will show up here.</Type>
                 </Card>
@@ -495,22 +507,8 @@ export default function CoachReviewScreen({ route }) {
                 <>
                   {progressionWins.length > 0 ? <Type role="sub" tone="muted">{PROGRESSION_WIN_NOTE}</Type> : null}
                   <Card padding="md" style={styles.list}>
-                    {wellGroups.map((g, i) => (
-                      <InsightRow
-                        key={`${g.label}-${g.detail}`}
-                        first={i === 0}
-                        icon="check"
-                        text={`${joinNames(g.names)}${DOT_JOIN}${g.label.toLowerCase()}`}
-                        subtext={g.detail}
-                      />
-                    ))}
-                    {progressionWins.map((win, i) => (
-                      <InsightRow
-                        key={`win-${i}`}
-                        first={wellGroups.length === 0 && i === 0}
-                        icon="trendUp"
-                        text={`${win.exerciseName}${DOT_JOIN}${win.detail}`}
-                      />
+                    {wellRows.map((row, i) => (
+                      <InsightRow key={row.key} first={i === 0} icon="check" text={row.text} />
                     ))}
                   </Card>
                 </>
@@ -563,18 +561,14 @@ export default function CoachReviewScreen({ route }) {
             opened for, with or without sessions, and opens that week's CoachOutput. CoachOutput is
             registered in the Coach stack only, and this screen is also reached from Recovery (Progress
             stack): opened in place from the Coach stack (Back returns to this review), through the tab from
-            anywhere else. Your week (F-122) is the second way into the weekly story. */}
+            anywhere else. The approved review ends on this one row, so "Your week" is not repeated here: the
+            Coach home carries the way into the weekly story. */}
         {hasRequestedWeek ? (
           <View style={styles.section}>
             <NavRow
               first
               label={reviewDecisionLabel(isCurrentWeek)}
               onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: weekRange.start ? weekRange.start.getTime() : requestedWeekStart })}
-            />
-            <NavRow
-              label="Your week"
-              sub="Training, eating and your coach's decision"
-              onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'WeeklyStory')}
             />
           </View>
         ) : null}
@@ -593,9 +587,8 @@ const styles = StyleSheet.create({
   stat: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'flex-start' },
   section: { marginTop: S.xl },
   list: { marginTop: S.sm },
-  band: { marginTop: S.md },
-  bandFirst: { marginTop: S.xs },
-  muscleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.sm },
+  muscleRow: { paddingVertical: S.sm },
+  muscleTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md },
   muscleName: { flexShrink: 1 },
   insightRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.sm },
   insightCopy: { flex: 1, minWidth: 0 },
