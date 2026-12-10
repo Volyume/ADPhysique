@@ -18,6 +18,7 @@ import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
+import { formatRange } from '../lib/displayFormat';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import { getCurrentWeekPlanSets } from '../lib/sessionAdjustments';
 import {
@@ -1434,13 +1435,13 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 {routineExercise?.groupKind === 'circuit' ? (
                   <>
                     {routineExercise.recommendedSets} round{routineExercise.recommendedSets === 1 ? '' : 's'} ·{' '}
-                    {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
+                    {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                     {routineExercise.roundRestSeconds ? ` · ${routineExercise.roundRestSeconds}s between rounds` : ''}
                   </>
                 ) : (
                   <>
                     {servedSets?.[routineExercise.id] ?? routineExercise.recommendedSets} sets ·{' '}
-                    {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
+                    {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                     {routineExercise.restSeconds ? ` · ${routineExercise.restSeconds}s rest` : ''}
                   </>
                 )}

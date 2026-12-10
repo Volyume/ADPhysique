@@ -1797,8 +1797,8 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12) 
     // It still invites a look rather than prescribing, and carries no
     // guilt language: nothing here says stuck, failing, behind or should.
     message: consecutiveStalls >= 3
-      ? `Your best set here has not moved in about ${durationWeeks} weeks. Worth a look: a different exercise for this muscle for 4-6 weeks is a solid reset.`
-      : `Your best set here has not moved in about ${durationWeeks} weeks. Worth a look: a higher rep range (15-20) for a few weeks can restart progress.`,
+      ? `Your best set here has not moved in about ${durationWeeks} weeks. Worth a look: a different exercise for this muscle for 4–6 weeks is a solid reset.`
+      : `Your best set here has not moved in about ${durationWeeks} weeks. Worth a look: a higher rep range (15–20) for a few weeks can restart progress.`,
   };
 }
 

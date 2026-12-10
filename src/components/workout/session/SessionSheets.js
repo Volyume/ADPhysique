@@ -14,6 +14,7 @@ import DragReorderList from '../../DragReorderList';
 import Button from '../../Button';
 import Card from '../../Card';
 import { SWAP_SCOPE } from '../../../lib/exercise/swapScope';
+import { formatRange } from '../../../lib/displayFormat';
 import { SWAP_SCOPE_OPTIONS, swapScopeHint, slotMuscleChange, swapMuscleNote } from '../../../lib/exercise/swapCarry';
 import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
@@ -1048,7 +1049,7 @@ function SessionSheets({
                 <View style={styles.infoTargetRow}>
                   <Ionicons name="checkmark-circle-outline" size={14} color={t.colors.primary} />
                   <Text style={[styles.infoTarget, live.infoTarget]}>
-                    {adjustedSetCount || routineExercise.recommendedSets} sets of {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
+                    {adjustedSetCount || routineExercise.recommendedSets} sets of {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                   </Text>
                 </View>
               ) : null}

@@ -77,9 +77,13 @@ export function joinSep(...parts) {
   return parts.flat().filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(SEP);
 }
 
-/** A number range such as reps or protein per kilo: "8–10", "2.2–3.0". */
+/**
+ * A number range such as reps or protein per kilo: "8–10", "2.2–3.0". The en
+ * dash, never a hyphen (LOC-872, D7); equal ends collapse to one figure, so a
+ * plan of "8 to 8" reads "8".
+ */
 export function formatRange(a, b) {
-  return `${a}${DASH}${b}`;
+  return String(a) === String(b) ? `${a}` : `${a}${DASH}${b}`;
 }
 
 /** A date range: "Mon 16 Nov – Sun 22 Nov". */

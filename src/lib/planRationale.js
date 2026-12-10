@@ -33,7 +33,7 @@
 import { SELECTION_REASON } from './planEngine';
 import { SLOT_REASON } from './programmeEpoch';
 import { SLOT_OUTCOME } from './exercise/continuity';
-import { plural } from './displayFormat';
+import { plural, formatRange } from './displayFormat';
 
 // ---------------------------------------------------------------------------
 // Why an exercise is in the plan (job 10)
@@ -152,7 +152,7 @@ export function buildChangeReceipt(decisions = []) {
       why: explainReason(d.reason),
       prescriptionChange: d.prescriptionChange ?? null,
       prescriptionCopy: d.prescriptionChange
-        ? `Rep target changes to ${d.prescriptionChange.repMin}-${d.prescriptionChange.repMax}.`
+        ? `Rep target changes to ${formatRange(d.prescriptionChange.repMin, d.prescriptionChange.repMax)}.`
         : null,
     };
     if (d.outcome === SLOT_OUTCOME.RETAINED) {

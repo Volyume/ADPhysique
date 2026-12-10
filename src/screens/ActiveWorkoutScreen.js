@@ -18,7 +18,7 @@ import { PrimaryButton, TextAction } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep, plural } from '../lib/displayFormat';
+import { joinSep, plural, formatRange } from '../lib/displayFormat';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
@@ -6050,7 +6050,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function rangeText(band) {
     if (!band) return null;
-    return band.min === band.max ? `${band.min}` : `${band.min}-${band.max}`;
+    return formatRange(band.min, band.max);
   }
   // Section 2b: previous sessions for the History segment (today's sets are
   // on the table already) and the records over everything on record for the

@@ -97,7 +97,8 @@ describe('the approved logger: one focused exercise', () => {
       expect(text).toMatch(/Exercise 1 of 3/);
       expect(text).toMatch(/\bFinish\b/);
       expect(anyId(tree, 'volyume-workout-finish').props.accessibilityLabel).toBe('Finish workout');
-      expect(text).toMatch(/3\s+sets\s+·\s+8-10\s+reps/);
+      // RE-POINTED (LOC-872, D7): the prescription's rep range uses the en dash.
+      expect(text).toMatch(/3\s+sets\s+·\s+8–10\s+reps/);
       // The other exercises are not cards on this page (they are in the Exercises sheet).
       expect(text).not.toMatch(/Seated Leg Curl/);
       expect(text).not.toMatch(/Hack Squat Machine/);

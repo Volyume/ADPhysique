@@ -270,7 +270,7 @@ export function validateSetEntryValue({
     return {
       ok: false,
       title: looksLikeRange(repsRaw) ? (isTimed ? 'Time needed' : 'Reps needed') : 'Weight needed',
-      message: 'A range such as 6-10 is the plan, not what you lifted. Type the single number you did, then log the set.',
+      message: 'A range such as 6–10 is the plan, not what you lifted. Type the single number you did, then log the set.',
     };
   }
   const actualReps = typeof repsRaw === 'number' ? repsRaw : parseInt(repsRaw, 10);
