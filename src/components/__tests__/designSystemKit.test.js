@@ -462,7 +462,7 @@ describe('one header family (F-128, F-129, F-337)', () => {
     const r = render(<BackHeader title="Plan detail" onBack={() => {}} />);
     expect(byRole(r, 'header')).toHaveLength(1);
     const back = hosts(r, (n) => n.props.accessibilityLabel === 'Go back')[0];
-    expect(flat(back).width).toBe(48);
+    expect(flat(back).minWidth).toBe(48);
     expect(flat(back).minHeight).toBe(48);
     const direct = render(<ScreenHeader variant="stack" title="Plan detail" onBack={() => {}} />);
     expect(JSON.stringify(direct.toJSON())).toBe(JSON.stringify(r.toJSON()));

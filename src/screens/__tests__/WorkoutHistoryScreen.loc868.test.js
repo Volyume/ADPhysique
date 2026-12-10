@@ -115,6 +115,7 @@ import WorkoutHistoryScreen from '../WorkoutHistoryScreen';
 import PressableCard from '../../components/PressableCard';
 import SearchBar from '../../components/SearchBar';
 import Chip from '../../components/Chip';
+import RecentSessionCard from '../../components/RecentSessionCard';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { touchTarget } from '../../styles/layout';
 import {
@@ -159,9 +160,6 @@ async function mount(navigation = { navigate: jest.fn() }) {
 
 const sessionRows = (tree) => tree.root.findAll(
   (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
-);
-const optionsFor = (tree) => tree.root.findAll(
-  (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
 );
 const byLabel = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
 
@@ -210,15 +208,14 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(headings.map((h) => flattenText(h.props.children))).toEqual(expect.arrayContaining(['This month', `June ${new Date().getFullYear() - 1}`]));
   });
 
-  test('F-231: a row has no View summary, Repeat or Delete button; one tap opens the summary and one named control holds the actions', async () => {
+  test('F-231, D9: a row has no View summary, Repeat or Delete button and no control beside its chevron; one tap opens the summary and a hold holds the actions', async () => {
     const tree = await mount();
     const text = textOf(tree);
     expect(text).not.toMatch(/View summary|Repeat|Delete/);
     expect(sessionRows(tree)).toHaveLength(1);
-    const opts = optionsFor(tree);
-    expect(opts).toHaveLength(1);
-    expect(opts[0].props.accessibilityLabel).toMatch(/^Options for Session w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-    await act(async () => { opts[0].props.onPress(); });
+    expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel).startsWith('Options for ') && typeof n.props.onPress === 'function')).toHaveLength(0);
+    expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([{ name: 'options', label: 'Options for Session w1' }]);
+    await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[0][0];
     expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
@@ -246,12 +243,27 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(text).not.toContain('loading row');
   });
 
-  test('F-231: the filter chips wrap three to a line and each grows to fill its line, so none is left alone or cut at the edge', async () => {
+  // LOC-976 D9 (the hairline): the first row under a month heading draws no hairline above it, as the approved frame.
+  test('D9: the first row under a heading has no hairline above it; a later row has one', async () => {
+    getRecentCompletedWorkouts.mockResolvedValue([workout('w1'), workout('w2', { startedAt: Date.now() - 3600000, endedAt: Date.now() - 3500000 })]);
+    const tree = await mount();
+    const roots = tree.root.findAllByType(RecentSessionCard);
+    expect(roots.map((r) => r.props.first)).toEqual([true, false]);
+  });
+
+  // LOC-976 D8: the chips were drawn as 48 dp outlined boxes in a 3 + 2 grid (a local `filterChip` style of flexGrow 1 and
+  // flexBasis 30%), a container the kit does not draw, and their labels stayed under the chrome cap while the page read at 2.0x.
+  test('D8: the filter chips are the shared Chip at its own width, wrapping, with no local container style and a label that scales with the page', async () => {
     const tree = await mount();
     const chips = tree.root.findAllByType(Chip);
     expect(chips).toHaveLength(5);
-    for (const c of chips) expect(StyleSheet.flatten(c.props.style)).toMatchObject({ flexGrow: 1, flexBasis: '30%' });
+    for (const c of chips) {
+      expect(c.props.style).toBeUndefined();
+      // the 2.0x label cap is Chip's own redesign default (components/__tests__/chipContainer.loc976.guard.test.js), not a prop here
+      expect(c.props.maxFontSizeMultiplier).toBeUndefined();
+    }
     expect(SCREEN_SOURCE).toMatch(/filterRow: \{[^}]*flexWrap: 'wrap'/);
+    expect(SCREEN_SOURCE).not.toMatch(/filterChip|flexBasis/);
     // no horizontal scroller is left for the chips (one that scrolls can cut a chip at the page edge)
     expect(tree.root.findAllByType(ScrollView).filter((s) => s.props.horizontal)).toHaveLength(0);
   });
