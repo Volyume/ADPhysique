@@ -7,6 +7,7 @@ import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
@@ -165,7 +166,7 @@ export default function ConsistencyScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Consistency" />
+      <PageHeader><BackHeader title="Consistency" /></PageHeader>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
         refreshControl={

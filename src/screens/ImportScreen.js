@@ -19,6 +19,7 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
@@ -188,7 +189,7 @@ export default function ImportScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Import history" />
+      <PageHeader><BackHeader title="Import history" /></PageHeader>
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
         {/* The BackHeader title already reads "Import history"; the body copy
             below explains the flow rather than repeating a second heading. */}

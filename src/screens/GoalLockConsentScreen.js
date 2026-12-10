@@ -11,6 +11,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { setGoalLockAdvanced, getGoalLockAdvanced, recordEngineTelemetry } from '../lib/database';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 
 /**
@@ -90,7 +91,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Goal lock" />
+      <PageHeader><BackHeader title="Goal lock" /></PageHeader>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
         <Text style={[styles.title, live.title]}>A note on aggressive cuts</Text>
         {/* Voice: Surface 4 register (COACHING_VOICE_SYNTHESIS_LOCKED §5):

@@ -1,6 +1,7 @@
 // D228 item 2, tier c: the line Body metrics prints in the weight's place under
 // an open flag, imported so the two screens can never say it differently.
 import { BODY_METRICS_FLAG_LINE } from '../bodyMetricsPolicy';
+import { ICON_MEANING } from '../iconMeaning';
 import { formatBodyWeightRate } from '../units';
 // LOC-866 (F-135): the decision writes its week the way the weekly check-in does.
 import { formatWeekRange } from '../checkinDerive';
@@ -308,7 +309,7 @@ export function buildWeekRows({
   }
   if (checkin?.jointPain) push('joints', 'medkit-outline', 'Joints', 'Flagged', 'attention');
   if (context?.recovery?.systemic?.signal === 'poor') {
-    push('recovery', 'pulse-outline', 'Recovery', 'Harder than usual', 'attention');
+    push('recovery', ICON_MEANING.recovery, 'Recovery', 'Harder than usual', 'attention');
   }
   return rows;
 }

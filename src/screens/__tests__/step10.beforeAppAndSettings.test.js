@@ -116,7 +116,7 @@ describe('Units labels (items 41 and 44, P1)', () => {
 describe('SettingRow with the redesign on', () => {
   const row = (props) => <SettingRow icon="barbell-outline" label="Coaching" sub="Calmer coaching" onPress={() => {}} {...props} />;
 
-  test('a hairline row: plain muted glyph, label, detail, chevron, 52 dp tall, no coloured chip', () => {
+  test('a hairline row: label, detail, chevron, 52 dp tall, no glyph and no coloured chip', () => {
     mockRedesign = true;
     const r = render(row());
     const btn = r.root.findAll((n) => n.props?.accessibilityRole === 'button')[0];
@@ -127,8 +127,9 @@ describe('SettingRow with the redesign on', () => {
     expect(st.marginTop).toBe(-st.borderTopWidth);
     expect(st.borderBottomWidth).toBeUndefined();
     const icons = r.root.findAll((n) => n.type === 'Icon');
-    // LOC-861: the row glyph is an Ionicons name through the shared Icon; the chevron is the kit's own glyph.
-    expect(icons.map((n) => n.props.name)).toEqual(['barbell-outline']);
+    // LOC-975 (D13): the approved Settings frames draw no leading glyph, so the row ignores `icon`; the only glyph
+    // is the chevron, the kit's own (found by name below, not an Ionicons host).
+    expect(icons.map((n) => n.props.name)).toEqual([]);
     expect(r.root.findAll((n) => typeof n.type !== 'string' && n.props.name === 'chevron')).toHaveLength(1);
     // no tinted icon chip (the old 34 dp rounded square)
     expect(r.root.findAll((n) => flat(n).width === 34 && flat(n).height === 34)).toHaveLength(0);

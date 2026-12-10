@@ -13,6 +13,7 @@ import { designRole } from '../styles/designRole';
 import { colors, fontSize, spacing, radius, type, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import Stepper from '../components/Stepper';
@@ -323,7 +324,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="New workout" />
+      <PageHeader><BackHeader title="New workout" /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): the rep/weight TextFields sit in
           a ScrollView with the "Start training" footer below it in normal

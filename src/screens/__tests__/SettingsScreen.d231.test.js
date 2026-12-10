@@ -119,7 +119,8 @@ describe('D231: the Community row opens Community privacy and sharing', () => {
     // so this one names the first two things the screen holds; blocked and muted
     // people are found by the search field ("Community privacy") and on the
     // screen itself, which the next assertions still read.
-    expect(sub).toBe('Who can follow you and what you share.');
+    // LOC-975 (D13): a Settings row detail has no closing full stop.
+    expect(sub).toBe('Who can follow you and what you share');
     expect(sub).not.toMatch(/—/);
     expect(sub).not.toMatch(/\bhandles?\b/i);
     // Every thing it names is on the destination screen.

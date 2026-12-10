@@ -39,6 +39,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -2324,7 +2325,7 @@ export default function ShareCardScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Share" />
+      <PageHeader><BackHeader title="Share" /></PageHeader>
       <View style={styles.body}>
       <GestureDetector gesture={scrollGesture}>
       <ScrollView

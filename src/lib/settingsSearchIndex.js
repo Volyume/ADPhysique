@@ -29,6 +29,8 @@
  * }} SettingsSearchEntry
  */
 
+import { ICON_MEANING } from './iconMeaning';
+
 /** @type {SettingsSearchEntry[]} */
 export const SETTINGS_SEARCH_INDEX = [
   // Training
@@ -54,9 +56,9 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'quiet-hours', label: 'Quiet hours', words: 'do not disturb night silence sleep', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
   { id: 'meal-reminders', label: 'Meal reminders', words: 'log food diary reminder', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
   { id: 'community-alerts', label: 'Community alerts', words: 'follow likes comments messages', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
-  { id: 'coaching-reminders', label: 'Coaching reminders', words: 'prompts check-in weigh-in', route: 'CoachingReminders', where: 'Settings', icon: 'pulse-outline' },
-  { id: 'weigh-in-reminder', label: 'Morning weigh-in reminder', words: 'weight weigh in scales morning', route: 'CoachingReminders', where: 'Coaching reminders', icon: 'pulse-outline' },
-  { id: 'check-in-reminder', label: 'Weekly check-in reminder', words: 'checkin check in weekly review', route: 'CoachingReminders', where: 'Coaching reminders', icon: 'pulse-outline' },
+  { id: 'coaching-reminders', label: 'Coaching reminders', words: 'prompts check-in weigh-in', route: 'CoachingReminders', where: 'Settings', icon: ICON_MEANING.reminders },
+  { id: 'weigh-in-reminder', label: 'Morning weigh-in reminder', words: 'weight weigh in scales morning', route: 'CoachingReminders', where: 'Coaching reminders', icon: ICON_MEANING.reminders },
+  { id: 'check-in-reminder', label: 'Weekly check-in reminder', words: 'checkin check in weekly review', route: 'CoachingReminders', where: 'Coaching reminders', icon: ICON_MEANING.reminders },
 
   // Display and units
   { id: 'display', label: 'Display', words: 'screen appearance accessibility', route: 'SettingsDisplay', where: 'Settings', icon: 'contrast-outline' },

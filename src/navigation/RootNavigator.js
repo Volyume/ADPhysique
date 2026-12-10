@@ -48,7 +48,8 @@ import {
 } from '../lib/challenges/pending';
 import { initDatabase, cleanupOrphanRoutineExercises } from '../lib/database';
 import { REDESIGN_ENABLED } from '../lib/redesign';
-import { getShellTabs } from './shellTabs';
+import { getShellTabs, getTabIcon } from './shellTabs';
+import Icon from '../components/Icon';
 import { runExerciseSeedChain } from '../lib/seedExercises';
 import { DB_RESET_COPY, shouldOfferDbReset, runDbResetAndReopen } from '../lib/localDbReset';
 import * as haptics from '../lib/haptics';
@@ -852,18 +853,9 @@ function MainTabs() {
       tabBar={(props) => <VolyumeTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarIcon: ({ focused, color }) => {
-          const icons = {
-            HomeTab: focused ? 'today' : 'today-outline',
-            PlansTab: focused ? 'barbell' : 'barbell-outline',
-            DiaryTab: focused ? 'nutrition' : 'nutrition-outline',
-            ProgressTab: focused ? 'stats-chart' : 'stats-chart-outline',
-            ProfileTab: focused ? 'pulse' : 'pulse-outline',
-            CommunityTab: focused ? 'people' : 'people-outline',
-          };
-          // sweep-allow literal-icon-size: tab glyphs are Ionicons at the row role size (22); the kit glyph would change the tab bar look
-          return <Ionicons name={icons[route.name] || 'ellipse'} size={22} color={color} />;
-        },
+        // D1 (LOC-975): the kit's own line glyphs, one outline per tab; the amber marker and the
+        // weight of the label say which tab is focused, as the approved bar does (no filled twin).
+        tabBarIcon: ({ color }) => <Icon name={getTabIcon(route.name) || 'today'} role="row" color={color} />,
       })}
     >
       {/* Internal tab route ids are kept stable for deep links, push routing and

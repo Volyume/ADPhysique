@@ -16,6 +16,7 @@ import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../
 import SettingsChoice from '../components/SettingsChoice';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
+import { ICON_MEANING } from '../lib/iconMeaning';
 import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
@@ -174,7 +175,7 @@ export default function SettingsCoachingScreen() {
           ))}
         </View>
         <SettingRow
-          icon="pulse-outline"
+          icon={ICON_MEANING.readiness}
           label="Questions before a session"
           sub={readinessAsk
             // Volyume is fully free (founder ruling): session adjustment

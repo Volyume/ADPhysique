@@ -58,7 +58,7 @@ describe('Item 9(b): CoachingRemindersScreen carries the reciprocal cross-link t
   // the component instead of by copied style values.
   test('both cross-links are the same shared Settings row, with no copied style trio', () => {
     for (const src of [COACHING_REMINDERS, NOTIF_SETTINGS]) {
-      expect(src).toMatch(/<SettingRow\s+icon="[a-z-]+"\s+label="(Notifications and reminders|Coaching reminders)"\s+onPress=/);
+      expect(src).toMatch(/<SettingRow\s+icon=(?:"[a-z-]+"|\{ICON_MEANING\.\w+\})\s+label="(Notifications and reminders|Coaching reminders)"\s+onPress=/);
       expect(src).not.toMatch(/crossLink/);
     }
     expect(COACHING_REMINDERS).toMatch(/accessibilityLabel="Notifications and reminders"/);

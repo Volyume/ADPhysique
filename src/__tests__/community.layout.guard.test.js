@@ -147,8 +147,10 @@ describe('the Hub on the approved layout (LOC-871; supersedes the founder device
     expect(hub).not.toMatch(/<ScreenHeader\s/);
     const band = code(read('src/components/community/Band.js'));
     expect(band).toMatch(/gap: \{ height: spacing\.lg \}/);
+    // LOC-975 (D3): Community's heading is the shared SectionHeader (the section-role title), through the gutter adapter.
     const header = code(read('src/components/community/SectionHeader.js'));
-    expect(header).toMatch(/role="section"/);
+    expect(header).toMatch(/SharedSectionHeader/);
+    expect(code(read('src/components/SectionHeader.js'))).toMatch(/variant="title" heading/);
     const entry = code(read('src/components/community/EntryRow.js'));
     expect(entry).toMatch(/hairlineWidth/);
     expect(entry).not.toMatch(/const MARK = 36;/);

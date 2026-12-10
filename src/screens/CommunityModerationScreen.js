@@ -32,6 +32,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // only forbids that literal component, not a bounded .map().
 import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
 import PressableCard from '../components/PressableCard';
@@ -263,7 +264,7 @@ export default function CommunityModerationScreen() {
   if (!meLoading && !isModerator) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <BackHeader title="Moderation" />
+        <PageHeader><BackHeader title="Moderation" /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: t.screenPadding }]}>
           <EmptyState
             icon="shield-outline"
@@ -277,7 +278,7 @@ export default function CommunityModerationScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Moderation" />
+      <PageHeader><BackHeader title="Moderation" /></PageHeader>
       <Band style={styles.controls}>
         <View style={styles.chipRow} accessibilityLabel="Queue">
           <Chip label="Open" selected={status === 'open'} onPress={() => setStatus('open')} accessibilityRole="radio" />

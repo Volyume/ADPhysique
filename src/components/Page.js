@@ -37,6 +37,16 @@ export function PageHeader({ children }) {
   return <PageSideContext.Provider value={redesignTokens.space.pageSide(width)}>{children}</PageSideContext.Provider>;
 }
 
+/**
+ * The top inset of a tab root's scroller, from the one token (`space.tabRootTop`), so Today, Train, Nutrition
+ * and Progress, which lay out their own scroller, sit their title where Coach (a `Page` with its header outside
+ * the scroller) does. With the redesign off a root keeps the padding it always had (LOC-975, D2/C1).
+ * @param {{ redesign?: boolean }} theme the live theme (`useTheme()`)
+ */
+export function tabRootContentStyle(theme) {
+  return theme && theme.redesign ? { paddingTop: redesignTokens.space.tabRootTop } : null;
+}
+
 /** The page's side padding at the current width. */
 export function usePageSide() {
   const { width } = useWindowDimensions();

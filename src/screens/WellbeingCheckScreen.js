@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -110,7 +111,7 @@ export default function WellbeingCheckScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Wellbeing check" onBack={() => navigation.goBack()} />
+      <PageHeader><BackHeader title="Wellbeing check" onBack={() => navigation.goBack()} /></PageHeader>
       <ScrollView contentContainerStyle={[styles.content, live.content]} keyboardShouldPersistTaps="handled">
 
         <Text style={[styles.intro, live.intro]}>

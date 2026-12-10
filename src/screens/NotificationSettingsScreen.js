@@ -32,6 +32,7 @@ import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useS
 import { AttentionLine } from '../components/States';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
+import { ICON_MEANING } from '../lib/iconMeaning';
 import { trackNow } from '../lib/telemetry/growth';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -728,7 +729,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           screen now only handles training reminders. */}
       <View style={[styles.section, live.section]}>
         <SettingRow
-          icon="pulse-outline"
+          icon={ICON_MEANING.reminders}
           label="Coaching reminders"
           onPress={() => navigation.navigate('CoachingReminders')}
           accessibilityLabel="Coaching reminders"

@@ -1014,13 +1014,14 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
 
 // ─── S17 — brand-new user, plan not yet generated ──────────────────────────
 describe('State matrix — S17: brand-new user, plan not yet generated', () => {
-  test('the no-plan EmptyState renders; TodayStrip still renders (plan-gated only, not tier-gated)', async () => {
+  test('the no-plan EmptyState renders; the weigh-in strip does not (the empty Today is the approved frame, LOC-975 D11)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.heroNoPlan(tree)).toBe(true);
-    expect(REGION.todayStrip(tree)).toBe(true);
+    // Was: the strip still renders with no plan. The CEO ruled the empty Today shows "Choose your programme" only.
+    expect(REGION.todayStrip(tree)).toBe(false);
   });
 });
 

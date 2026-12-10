@@ -582,12 +582,41 @@ describe('Today, redesigned: the main card in each state', () => {
     // workout" is no longer a second row: a blank workout is a quiet text action.
     expect(text).toContain('Choose your programme');
     expect(text).not.toContain('No active plan yet');
-    expect(byLabel(tree, 'Start a blank workout. You do not need a plan to start.').length).toBeGreaterThan(0);
+    // LOC-975 (D11, CEO ruling): the empty Today is the approved frame, so a blank workout is no longer offered here.
+    expect(byLabel(tree, 'Start a blank workout. You do not need a plan to start.')).toHaveLength(0);
     expect(byLabel(tree, 'Start your first workout')).toHaveLength(0);
     expect(darkButtons(tree)).toHaveLength(1);
   });
 
-  test('no plan (the approved B01 empty frame, TodayScreens.js:131-132): the title, the one sentence and ONE primary, "Choose programme", that opens the library; the other two ways in are text', async () => {
+  // LOC-975 (D11): the CEO ruled the empty Today matches the approved frame, which shows "Choose your programme"
+  // and nothing else. The render check found four blocks production added to it; this fails if any comes back.
+  test('D11: the empty Today draws "Choose your programme" only: no "Build a plan for me", no "Start a blank workout", no weight and nutrition panel, no "Your week"', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).toContain('Choose your programme');
+    // 1 and 2: the two text actions under the primary.
+    expect(text).not.toContain('Build a plan for me');
+    expect(text).not.toContain('Start a blank workout');
+    expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
+    expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
+    // 3: the panel with the weigh-in row (and its hint) and the Nutrition row.
+    expect(byTestID(tree, 'today-panel')).toHaveLength(0);
+    expect(byTestID(tree, 'today-log-food')).toHaveLength(0);
+    expect(text).not.toContain('Log weight');
+    expect(text).not.toContain('Log food');
+    // 4: "Your week", and the Coaching and last-workout blocks that sit under it in the approved non-empty frame.
+    expect(byTestID(tree, 'today-week')).toHaveLength(0);
+    expect(text).not.toContain('Your week');
+    expect(byTestID(tree, 'today-last-workout')).toHaveLength(0);
+    // The one thing it does draw: the primary that opens the library.
+    expect(byTestID(tree, 'today-choose-programme')).toHaveLength(1);
+    expect(darkButtons(tree)).toHaveLength(1);
+  });
+
+  test('no plan (the approved B01 empty frame, TodayScreens.js:131-132): the title, the one sentence and ONE primary, "Choose programme", that opens the library, and nothing else (D11)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const nav = makeNav();
@@ -606,10 +635,9 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(nodeText(primary)).toBe('Choose programme');
     await TestRenderer.act(async () => { primary.props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'PlanLibrary' }));
-    // Each capability the old block had keeps a place, as a quiet text action (not dark, not outlined).
-    expect(byTestID(tree, 'today-start-with-plan')).not.toHaveLength(0);
-    expect(nodeText(byTestID(tree, 'today-start-with-plan')[0])).toBe('Build a plan for me');
-    expect(byTestID(tree, 'today-start-blank')).not.toHaveLength(0);
+    // LOC-975 (D11): the two text actions the block carried are gone; the empty frame has the one primary only.
+    expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
+    expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
   });
 
   test('a finished block: Choose what comes next is the one dark button, with the other choices as text', async () => {
@@ -770,10 +798,9 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
   // ruling for LOC-894 (2 Dec, item 8): the shortcut opens FOOD SEARCH and shows the
   // figure the Nutrition tab shows, or it is not a shortcut.
   const TARGETS = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
-  test('a "Log food" row shows in every state and opens food search for today, not the diary', async () => {
+  test('a "Log food" row shows in every state that has a plan or a session (not the empty Today, D11) and opens food search for today, not the diary', async () => {
     const cases = [
       ['a training day', () => { useAppStore.setState(PRO_USER); trainingFixture(); }],
-      ['no plan', () => { useAppStore.setState(PRO_USER); applyFixture({ db: { getActivePlan: async () => null } }); }],
       ['a workout in progress', () => { useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } }); trainingFixture(); }],
       ['today\'s weight already logged (the weigh-in row stays, with Edit)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
       ['an open ED flag', () => { useAppStore.setState(PRO_USER); trainingFixture({ getOpenEdPatternFlag: async () => true }); }],
@@ -1143,8 +1170,9 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     const scroll = tree.root.findAll((n) => n.props?.contentContainerStyle && n.props?.keyboardShouldPersistTaps === 'handled')[0];
     expect(mergeStyle(scroll.props.contentContainerStyle).paddingHorizontal).toBe(dt.space.pageSide(412));
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'HomeScreen.js'), 'utf8');
-    expect(src).toMatch(/const pageSide = usePageSide\(\);/);
-    expect(src).not.toMatch(/space\.pageSide\(/);
+    // LOC-975 (D12): the page edge has one producer; Today reads it through the theme like every other screen.
+    expect(src).toMatch(/paddingHorizontal: t\.screenPadding/);
+    expect(src).not.toMatch(/usePageSide|space\.pageSide\(/);
   });
 });
 

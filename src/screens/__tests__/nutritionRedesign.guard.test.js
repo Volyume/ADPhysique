@@ -39,8 +39,10 @@ describe('item 22: "Higher-calorie day" has its own icon', () => {
     const row = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Higher-calorie day"/);
     expect(row).not.toBeNull();
     const icon = row[1];
-    const tabIcons = ROOT_NAV.match(/ProfileTab: focused \? '([^']+)' : '([^']+)'/).slice(1);
-    expect(tabIcons).toContain('pulse');
+    // RE-POINTED (LOC-975, D1): the tab glyphs are the kit's, one per tab, named in shellTabs.js; the Coach tab's is `coach`.
+    const { getShellTabs } = require('../../navigation/shellTabs');
+    const tabIcons = getShellTabs(true).map((t) => t.icon);
+    expect(tabIcons).toContain('coach');
     expect(tabIcons).not.toContain(icon);
     // RE-POINTED (LOC-865 piece 8): Trends is a plain hairline row with no glyph (the approved Diary frame), so
     // there is no Trends glyph to borrow; the kit's own `trendUp` is this door's.

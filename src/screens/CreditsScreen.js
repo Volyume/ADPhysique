@@ -26,6 +26,7 @@ import {
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Card from '../components/Card';
 import { touchTarget } from '../styles/layout';
 
@@ -40,7 +41,7 @@ export default function CreditsScreen() {
   const live = buildLiveStyles(t);
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <BackHeader title="Credits" />
+      <PageHeader><BackHeader title="Credits" /></PageHeader>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
 

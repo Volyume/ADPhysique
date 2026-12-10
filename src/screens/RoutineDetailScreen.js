@@ -12,6 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
@@ -1275,7 +1276,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     // branch uses for the equivalent pushed-detail screen.
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Edit workout" />
+        <PageHeader><BackHeader title="Edit workout" /></PageHeader>
         <View style={[styles.list, live.list]}>
           <Skeleton width={'100%'} height={48} radius={radius.md} />
           <Skeleton width={'60%'} height={14} style={{ marginTop: spacing.sm }} />
@@ -1563,7 +1564,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={routine?.name || 'Edit workout'} right={reorderToggle} />
+      <PageHeader><BackHeader title={routine?.name || 'Edit workout'} right={reorderToggle} /></PageHeader>
       {isReordering ? (
         // D32 (2026-07-10): true long-press drag, block-aware (see
         // handleMoveExercise's own comment). FlashList's virtualisation

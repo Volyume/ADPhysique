@@ -20,6 +20,7 @@ import useTheme from '../hooks/useTheme';
 import InfoTooltip from '../components/InfoTooltip';
 import { SkeletonCard } from '../components/Skeleton';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import {
@@ -201,7 +202,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Training blocks" />
+      <PageHeader><BackHeader title="Training blocks" /></PageHeader>
       <FlashList
         // The active block is already shown via ActiveMesoDashboard
         // in the header; "All blocks" is the archive of past blocks.

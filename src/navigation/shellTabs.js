@@ -16,12 +16,14 @@
  * the navigator. RootNavigator maps these entries to its stacks by `stack`.
  */
 
-const TAB_HOME = { name: 'HomeTab', title: 'Today', stack: 'HomeStack' };
-const TAB_PLANS = { name: 'PlansTab', title: 'Train', stack: 'PlansStack' };
-const TAB_DIARY = { name: 'DiaryTab', title: 'Nutrition', stack: 'DiaryStack' };
-const TAB_PROGRESS = { name: 'ProgressTab', title: 'Progress', stack: 'ProgressStack' };
-const TAB_COACH = { name: 'ProfileTab', title: 'Coach', stack: 'ProfileStack' };
-const TAB_COMMUNITY = { name: 'CommunityTab', title: 'Community', stack: 'CommunityStack' };
+// `icon` is the kit glyph the tab draws (components/Icon.js), the approved frames' own: the tab
+// bar is the one place a tab's glyph is chosen (LOC-975, D1).
+const TAB_HOME = { name: 'HomeTab', title: 'Today', stack: 'HomeStack', icon: 'today' };
+const TAB_PLANS = { name: 'PlansTab', title: 'Train', stack: 'PlansStack', icon: 'train' };
+const TAB_DIARY = { name: 'DiaryTab', title: 'Nutrition', stack: 'DiaryStack', icon: 'nutrition' };
+const TAB_PROGRESS = { name: 'ProgressTab', title: 'Progress', stack: 'ProgressStack', icon: 'progress' };
+const TAB_COACH = { name: 'ProfileTab', title: 'Coach', stack: 'ProfileStack', icon: 'coach' };
+const TAB_COMMUNITY = { name: 'CommunityTab', title: 'Community', stack: 'CommunityStack', icon: 'community' };
 
 /** Every tab route the navigator registers, in registration order, for a shell. */
 export function getShellTabs(redesign) {
@@ -41,6 +43,12 @@ export function getShellTabs(redesign) {
       { ...TAB_COACH, inBar: true },
       { ...TAB_COMMUNITY, inBar: true },
     ];
+}
+
+/** The kit glyph name of a tab route, or null for a name that is not a tab. */
+export function getTabIcon(routeName) {
+  const tab = getShellTabs(true).find((t) => t.name === routeName);
+  return tab ? tab.icon : null;
 }
 
 /** The tab names the bar draws, in order. */

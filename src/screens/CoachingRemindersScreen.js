@@ -46,6 +46,7 @@ import { CATEGORY } from '../lib/notifications/categories';
 import { getQuietHours, shiftHourMinuteOutOfQuietHours } from '../lib/notifications/quietHours';
 import useAppStore from '../store/useAppStore';
 import { useToast } from '../components/Toast';
+import { ICON_MEANING } from '../lib/iconMeaning';
 import { computeNextCheckinFireDate } from '../lib/notifications/nextCheckinDate';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -432,7 +433,7 @@ export default function CoachingRemindersScreen({ navigation }) {
       {/* Weekly check-in. F-143: no repeated overline. */}
       <View style={[styles.section, live.section]}>
         <SettingRow
-          icon="pulse-outline"
+          icon={ICON_MEANING.reminders}
           label="Weekly check-in reminder"
           showArrow={false}
           rightElement={(
