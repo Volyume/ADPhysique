@@ -26,10 +26,12 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, fontWeight, spacing, type, letterSpacing, fontFamily } from '../../styles/theme';
+import { colors, fontSize, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import Card from '../Card';
 import SectionLabel from '../SectionLabel';
+import Type from '../Type';
+import LabelValueRow from '../LabelValueRow';
 import { SkeletonRow } from '../Skeleton';
 import { getFoodEntriesForRange } from '../../lib/food/db';
 import { resolveFoodRefs } from '../../lib/food/sources/localCache';
@@ -127,7 +129,7 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
             </Text>
             {includedVitamins.length ? (
               <>
-                <Text style={[styles.groupLabel, live.groupLabel, styles.groupLabelSpacer]}>Vitamins</Text>
+                <SectionLabel inPanel style={styles.groupLabelSpacer}>Vitamins</SectionLabel>
                 {includedVitamins.map((n) => (
                   <WeeklyRow key={n.key} nutrient={n} avg={result.averages[n.key].avgPerDay} />
                 ))}
@@ -135,15 +137,15 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
             ) : null}
             {includedMinerals.length ? (
               <>
-                <Text style={[styles.groupLabel, live.groupLabel, styles.groupLabelSpacer]}>Minerals</Text>
+                <SectionLabel inPanel style={styles.groupLabelSpacer}>Minerals</SectionLabel>
                 {includedMinerals.map((n) => (
                   <WeeklyRow key={n.key} nutrient={n} avg={result.averages[n.key].avgPerDay} />
                 ))}
               </>
             ) : null}
-            <Text style={[styles.cardFootnote, live.cardFootnote]}>
+            <Type role="detailSmall" tone="muted" style={styles.cardFootnote}>
               {`Average over ${result.loggedDays} ${result.loggedDays === 1 ? 'day' : 'days'} logged this week.`}
-            </Text>
+            </Type>
           </>
         )}
       </Card>
@@ -151,19 +153,16 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
   );
 }
 
+// F-011, F-221: the shared label and value row, not a local copy. The label wraps whole
+// words and, at 1.3x text and over, the value drops under it, so the longer
+// names ("Pantothenic acid (B5)") never run past the panel at large text.
 function WeeklyRow({ nutrient, avg }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
-  const t = useTheme();
-  const live = buildLiveStyles(t);
   return (
-    <View
-      style={styles.row}
-      accessible
+    <LabelValueRow
+      label={nutrient.label}
+      value={`${avg} ${nutrient.unit}/day`}
       accessibilityLabel={`${nutrient.label}, ${avg} ${nutrient.unit} a day on average`}
-    >
-      <Text style={[styles.rowLabel, live.rowLabel]}>{nutrient.label}</Text>
-      <Text style={[styles.rowValue, live.rowValue]}>{`${avg} ${nutrient.unit}/day`}</Text>
-    </View>
+    />
   );
 }
 
@@ -175,31 +174,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   introText: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
-  groupLabel: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textMuted,
-    textTransform: 'uppercase', letterSpacing: letterSpacing.overline, marginBottom: spacing.xs,
-  },
-  groupLabelSpacer: { marginTop: spacing.md },
-  row: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  rowLabel: { color: colors.textMuted, fontSize: fontSize.sm },
-  rowValue: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  cardFootnote: { ...type.caption, color: colors.textMuted, marginTop: spacing.md },
+  groupLabelSpacer: { marginTop: spacing.md, marginBottom: spacing.xs },
+  cardFootnote: { marginTop: spacing.md },
 });
 
 // CP-10 theming batch (component sweep, 2026-07-10): live override for the
 // frozen `styles` block above, same "frozen base + live override" pattern as
 // BillingPeriodSelector.js's buildLiveStyles. sectionLabelSpacing/card/
-// groupLabelSpacer/row have no colour tokens.
+// groupLabelSpacer have no colour tokens.
 function buildLiveStyles(t) {
   return {
     emptyText: { color: t.colors.textMuted },
     introText: { color: t.colors.textSecondary },
-    groupLabel: { color: t.colors.textMuted },
-    rowLabel: { color: t.colors.textMuted },
-    rowValue: { color: t.colors.textPrimary },
-    cardFootnote: { color: t.colors.textMuted },
   };
 }

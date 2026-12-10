@@ -19,16 +19,19 @@ import { redesignTokens } from '../styles/theme';
 export const STACK_AT_FONT_SCALE = 1.3;
 
 /**
- * @param {{ label: string, value: string|number, muted?: boolean, testID?: string }} props
+ * `accessibilityLabel` is optional: the default reads "label, value", and a row
+ * whose value needs a fuller spoken form (a unit read as "a day on average")
+ * passes its own.
+ * @param {{ label: string, value: string|number, muted?: boolean, testID?: string, accessibilityLabel?: string }} props
  */
-export default function LabelValueRow({ label, value, muted = false, testID }) {
+export default function LabelValueRow({ label, value, muted = false, testID, accessibilityLabel }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= STACK_AT_FONT_SCALE;
   return (
     <View
       testID={testID}
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={accessibilityLabel || `${label}, ${value}`}
       style={[styles.row, stacked && styles.stacked]}
     >
       <Type role="label" tone={muted ? 'muted' : 'ink'} style={styles.label}>{label}</Type>
