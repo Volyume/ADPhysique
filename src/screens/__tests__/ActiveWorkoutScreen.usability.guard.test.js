@@ -329,8 +329,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     const BUTTON_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/Button.js'), 'utf8');
     expect(BUTTON_SRC).toContain('const shortfall = Math.max(0, touchTarget.minimum - drawnHeight);');
     // The exercise's overflow is the menu control at the end of the name line:
-    // a 48 dp target (24 dp glyph taken to 48 dp by Press), sitting on the page margin.
-    expect(EXERCISE_HEADER).toMatch(/menu: \{ minHeight: 48, minWidth: 48,/);
+    // a 48 dp target (24 dp glyph taken to 48 dp by Press's hitSlop), ending ON the page margin: the row has no
+    // minimum width and no negative margin, which pushed the control past the margin (LOC-976 D5).
+    expect(EXERCISE_HEADER).toMatch(/menu: \{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv\.space\.xs \}/);
+    expect(EXERCISE_HEADER).not.toMatch(/menu: \{[^}]*(minWidth|marginRight)/);
     expect(EXERCISE_HEADER).toMatch(/testID="volyume-section-more"[\s\S]*?visual=\{24\}/);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.swapBtn}');
     expect(ACTIVE_WORKOUT).not.toContain('swapBtnText');
