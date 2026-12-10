@@ -158,6 +158,13 @@ async function mountDiary() {
   return tree;
 }
 
+// LOC-1002: load DiaryScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside a test's budget. Measured cold in its own process:
+// 3.0 s in its first test, against the 5 s default. After every mock and fixture above, so
+// the screen sees the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../DiaryScreen'));
+
 describe('DiaryScreen bankingAvailable (N-BANK-04 ED-safety gate)', () => {
   beforeEach(() => {
     jest.clearAllMocks();

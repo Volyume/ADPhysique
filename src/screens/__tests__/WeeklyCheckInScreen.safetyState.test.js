@@ -161,6 +161,14 @@ afterEach(async () => {
 
 const KEPT_FACTS = ['From your diary: 5 of 7 days logged', 'averaging 2,000 kcal a day', 'days logged'];
 
+// LOC-1002: load WeeklyCheckInScreen and the modules it requires lazily here, while
+// Jest collects the file, not inside a test's budget. Measured cold in its own
+// process, three times: 2.3 to 2.9 s in its first test, against the 5 s default. After every mock
+// and fixture above, so the screen sees the same modules a test would
+// (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
+
 describe('WeeklyCheckInScreen wizard step - calorie note and trend weight (D228 item 2, tier c)', () => {
   test('not calm and not flagged: the note and the trend weight both print, exactly as before', async () => {
     const text = flattenText((await wizardStep1()).toJSON());

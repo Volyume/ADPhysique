@@ -190,6 +190,13 @@ async function mount(navigate = jest.fn()) {
   return tree;
 }
 
+// LOC-1002: load WorkoutHistoryScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside a test's budget. Measured cold in its own process:
+// 5.5 s in its sixth test, which timed out, against the 5 s default. After every mock and fixture above, so
+// the screen sees the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../WorkoutHistoryScreen'));
+
 describe('A3(a): header shows the TRUE completed count', () => {
   afterEach(() => jest.clearAllMocks());
 
