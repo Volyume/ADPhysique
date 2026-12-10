@@ -18,7 +18,6 @@
  *  - The profile line (S8) is neutral: "Account, settings and privacy".
  */
 import { format } from 'date-fns/format';
-import { addDays } from 'date-fns/addDays';
 import { joinSep } from './displayFormat';
 
 export const PROGRESS_ROW_LABEL = 'Progress';
@@ -99,19 +98,20 @@ export function limitationsLine(count) {
 }
 
 /**
- * The date a weekly review is dated, "13 Sep": the day the reviewed week closed (its Sunday), or today when that
- * Sunday is still ahead, because a review of the current week cannot be dated in the future. The approved Coach
- * status shows one date after "Latest weekly review" (`STATUS.sub`, tag loc742-samples), never a range. Local
- * days, so a clock change inside the week cannot move it. Null when there is no usable week.
- * @param {number|null|undefined} weekStartMs the Monday the reviewed week starts on
+ * The date a weekly review is dated, "16 Nov": the day it was made (the stored row's `created_at`, surfaced by
+ * the coach-output readers as `createdAt`), capped at today so a clock set back cannot date it in the future.
+ * The approved Coach status shows one date after "Latest weekly review" (`STATUS.sub` with
+ * `LAST_REVIEW_TEXT`, tag loc742-samples), the day after the reviewed week closed, never a range. A local
+ * day, so a clock change cannot move it. Null when the decision carries no usable time: it is never
+ * approximated from the week it covers.
+ * @param {number|null|undefined} createdAtMs when the review was first saved, epoch ms
  * @param {number} [now] epoch ms, injectable for tests
  */
-export function reviewDateLabel(weekStartMs, now = Date.now()) {
-  const start = Number(weekStartMs);
-  if (!Number.isFinite(start) || start <= 0) return null;
+export function reviewDateLabel(createdAtMs, now = Date.now()) {
+  const made = Number(createdAtMs);
+  if (!Number.isFinite(made) || made <= 0) return null;
   try {
-    const closes = addDays(new Date(start), 6).getTime();
-    return format(new Date(Math.min(closes, now)), 'd MMM');
+    return format(new Date(Math.min(made, now)), 'd MMM');
   } catch (_) {
     return null;
   }
@@ -145,11 +145,11 @@ const VERDICT_TITLE = {
  * verdict the check-in line uses (calm mode, an open ED flag, a positive screening score, a failed or
  * unsettled read): then the block states no judgement about training and says only which review is
  * the latest, as it did before.
- * @param {{ weekStart?: number }|null} decision this week's or the latest earlier decision
+ * @param {{ weekStart?: number, createdAt?: number }|null} decision this week's or the latest earlier decision (createdAt: when it was made)
  * @param {{ suppressed?: boolean, now?: number }} [opts] defaults to suppressed so nothing is judged until the state is known
  */
 export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now() } = {}) {
-  const date = reviewDateLabel(decision?.weekStart, now);
+  const date = reviewDateLabel(decision?.createdAt, now);
   if (!decision) {
     return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
   }

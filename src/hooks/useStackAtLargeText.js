@@ -7,25 +7,38 @@
  * the render check found the same defect wherever a screen kept its own switch: pairs left side by side
  * and wrapped or cut at 2.0x, or stacked on one question and not on the next.
  *
- * The switch is the one `LabelValueRow` and the kit's RowLink already use (`STACK_AT_FONT_SCALE`, 1.3), so
- * a screen reads it here and never types a number of its own. `stackAtFontScale` is the same test without
- * a hook, for a pure layout function.
+ * There are two named switches, each the one its approved frame draws, and a screen reads them here and never
+ * types a number of its own:
+ *   - `STACK_AT_FONT_SCALE` (1.3): a label and its value, the kit's RowLink, Nutrition's paired buttons. The one
+ *     `LabelValueRow` already uses.
+ *   - `STACK_POINT_SCALE_AT_FONT_SCALE` (1.15): a 1 to 5 point scale of compact cells. Approved `ScaleRow`
+ *     (`src/preview/b/coach/common.js`) stacks at 1.15, because five cells at 360 wide are about 62 px each and
+ *     "Below normal" and "Very high" wrap inside them from there.
+ * `stackAtFontScale` is the same test without a hook, for a pure layout function.
  */
 import { useWindowDimensions } from 'react-native';
 import { STACK_AT_FONT_SCALE } from '../components/LabelValueRow';
 
 export { STACK_AT_FONT_SCALE };
 
+/** The text scale at which a 1 to 5 point scale stops being one row of compact cells (approved ScaleRow, S2). */
+export const STACK_POINT_SCALE_AT_FONT_SCALE = 1.15;
+
 /**
  * @param {number} fontScale the phone's text scale (1 is normal)
- * @returns {boolean} true when paired controls should stack
+ * @param {'pair'|'pointScale'} [kind] 'pair' (default) a label and value or paired buttons; 'pointScale' a 1 to 5 scale
+ * @returns {boolean} true when the controls should stack
  */
-export function stackAtFontScale(fontScale) {
-  return Number(fontScale) >= STACK_AT_FONT_SCALE;
+export function stackAtFontScale(fontScale, kind = 'pair') {
+  const at = kind === 'pointScale' ? STACK_POINT_SCALE_AT_FONT_SCALE : STACK_AT_FONT_SCALE;
+  return Number(fontScale) >= at;
 }
 
-/** @returns {boolean} true when paired controls should stack at the phone's current text size */
-export default function useStackAtLargeText() {
+/**
+ * @param {'pair'|'pointScale'} [kind] see stackAtFontScale
+ * @returns {boolean} true when the controls should stack at the phone's current text size
+ */
+export default function useStackAtLargeText(kind = 'pair') {
   const { fontScale } = useWindowDimensions();
-  return stackAtFontScale(fontScale);
+  return stackAtFontScale(fontScale, kind);
 }

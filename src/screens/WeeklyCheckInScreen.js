@@ -43,7 +43,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
   deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
-  trainingSummarySentence, weightSummaryLine, coverageSentence, thinDiaryEatHint,
+  trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, thinDiaryEatHint,
 } from '../lib/checkinDerive';
 // M4: the submit haptic now rides the Button primitive's success beat
 // (audit 03b §3.3b), so this screen no longer calls the vocabulary itself.
@@ -1652,8 +1652,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {
         key: 'training',
         label: 'Training',
-        // F-080: one plain sentence from the same counts the verdict rests on.
-        value: trainingSummarySentence({ completed: meta?.completed, planned: meta?.planned, performance: trainingPerformance }),
+        // F-080: the verdict as one short phrase, one muted line (approved CHECKIN.summary); the
+        // counts it rests on are in the footnote under the panel.
+        value: trainingSummaryPhrase({ completed: meta?.completed, planned: meta?.planned, performance: trainingPerformance }),
         // Item 12: a tick only for a good outcome.
         good: !quiet && (trainingPerformance === 'hit' || trainingPerformance === 'exceeded'),
       },

@@ -14,7 +14,7 @@
  *  F-078  one plain footnote sentence naming its coverage; the eating hint says the
  *         diary's day count as the approved check-in does (LOC-978, K2).
  *  F-080  "Not now" on the scan offer is remembered for the week, no grey dots, weight
- *         on one line, Training a plain sentence. The offer's PLACE moved back to the top
+ *         on one line, Training a short verdict phrase (LOC-978, K2). The offer's PLACE moved back to the top
  *         under the week (LOC-978, K1, as the approved check-in draws it).
  *  LOC-978 (render pass 2, K1 to K3): the scan offer is first under the week; each
  *         summary row is a name and one muted detail line, not bold in a second column; the
@@ -212,9 +212,10 @@ describe('K2: the summary rows are a name and one muted detail line (approved ch
     expect(tree.root.findAll((n) => n.type === require('../../components/Numeral').default)).toHaveLength(0);
   });
 
-  test('the Training row keeps its plain sentence and the Weight row its one line', async () => {
+  test('the Training row is the verdict alone as one short phrase and the Weight row its one line', async () => {
     const text = textOf(await mount());
-    expect(text).toContain('You trained 3 of 3 planned sessions, on track with your plan.');
+    expect(text).toContain('on track with your plan');
+    expect(text).not.toContain('You trained 3 of 3 planned sessions');
     expect(text).toMatch(/\d+ days? logged · trend 80/);
   });
 });
@@ -242,6 +243,18 @@ describe('K3: the scales are one shared layout, five in a row at normal text and
     expect(shape(tree, 'Energy and motivation this week')).toEqual([1, 1, 1, 1, 1]);
     expect(shape(tree, 'Overall muscle soreness this week')).toEqual([1, 1, 1, 1, 1]);
   });
+
+  // The approved ScaleRow stacks at 1.15 (src/preview/b/coach/common.js). Between 1.15 and 1.29 five compact cells at 360
+  // wide are about 62 px each and "Below normal" / "Very high" wrap inside them, so the point scale stacks from 1.15.
+  test.each([[1.14, [5]], [1.15, [1, 1, 1, 1, 1]], [1.2, [1, 1, 1, 1, 1]], [1.29, [1, 1, 1, 1, 1]]])(
+    'at %sx text both point scales are %j, as approved',
+    async (fontScale, expected) => {
+      spyScale(fontScale, 360);
+      const tree = await mount();
+      expect(shape(tree, 'Energy and motivation this week')).toEqual(expected);
+      expect(shape(tree, 'Overall muscle soreness this week')).toEqual(expected);
+    },
+  );
 
   test.each([1, 1.15, 1.3, 1.5, 2])('at %sx text the two questions take the same shape', async (fontScale) => {
     spyScale(fontScale, 360);
@@ -331,10 +344,11 @@ describe('F-080: the scan offer, the dots, the weight line and the Training sent
     expect(text).toMatch(/\d+ days? logged · trend 80/);
   });
 
-  test('Training is a plain sentence from the same counts, not a guess phrase', async () => {
+  test('Training is the verdict as a plain phrase, not a hedged "looks like" guess; the counts are in the footnote', async () => {
     const text = textOf(await mount());
-    expect(text).toContain('You trained 3 of 3 planned sessions, on track with your plan.');
-    expect(text).not.toMatch(/looks like|or last week/);
+    expect(text).toContain('on track with your plan');
+    expect(text).not.toMatch(/looks like/);
+    expect(text).toMatch(/3 of 3 planned sessions/);
   });
 });
 

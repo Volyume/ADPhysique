@@ -84,7 +84,7 @@ export function pointScaleRows(n, stacked) {
  */
 export default function ScalePicker({ options, value, onChange, accessibilityLabel, allowClear = false, showValues = false, testID }) {
   const t = useTheme();
-  const stackedAtLargeText = useStackAtLargeText();
+  const stackedAtLargeText = useStackAtLargeText('pointScale');
   const { fontScale, width: windowWidth } = useWindowDimensions();
   const side = usePageSide();
   const [width, setWidth] = useState(0);

@@ -43,30 +43,36 @@ describe('limitationsLine (S7)', () => {
 
 describe('reviewDateLabel and the status block', () => {
   const NOON = (y, m, d) => new Date(y, m, d, 12).getTime();
-  test('C2: a past week reads the one date its week closed on, "22 Nov", never a range', () => {
-    const monday = new Date(2026, 10, 16, 0, 0, 0).getTime();
-    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('22 Nov');
+  // LOC-978 (render pass 2, C2): approved STATUS.sub reads W.LAST_REVIEW_TEXT, LAST_REVIEW_AT = the day after the
+  // reviewed week closed (the day the review ran): "16 Nov" for the week 9 to 15 Nov. The date is the stored row's
+  // created_at, not a day derived from the week; the earlier version printed the week's Sunday, "15 Nov".
+  test('C2: a review reads the one date it was made on, "16 Nov", never a range and never the week\'s Sunday', () => {
+    expect(reviewDateLabel(NOON(2026, 10, 16), NOON(2026, 11, 5))).toBe('16 Nov');
   });
-  test('the current week is never dated in the future: it reads today', () => {
-    const monday = new Date(2026, 11, 1, 0, 0, 0).getTime();
-    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('5 Dec');
+  test('the date is the stored time, not the week: a review made late in the week reads that day', () => {
+    expect(reviewDateLabel(new Date(2026, 10, 19, 21, 30).getTime(), NOON(2026, 11, 5))).toBe('19 Nov');
   });
-  test('a clock change inside the week does not move the date (UK 25 Oct 2026, clocks back)', () => {
-    const monday = new Date(2026, 9, 19, 0, 0, 0).getTime();
-    expect(reviewDateLabel(monday, NOON(2026, 11, 5))).toBe('25 Oct');
+  test('a review is never dated in the future: a clock set back caps it at today', () => {
+    expect(reviewDateLabel(NOON(2026, 11, 20), NOON(2026, 11, 5))).toBe('5 Dec');
   });
-  test('no usable week gives null', () => {
+  test('a clock change does not move the date (UK 25 Oct 2026, clocks back)', () => {
+    expect(reviewDateLabel(new Date(2026, 9, 26, 0, 30).getTime(), NOON(2026, 11, 5))).toBe('26 Oct');
+  });
+  test('no usable time gives null, and it is not made up from the week', () => {
     expect(reviewDateLabel(null)).toBeNull();
+    expect(reviewDateLabel(undefined)).toBeNull();
     expect(reviewDateLabel(0)).toBeNull();
     expect(reviewDateLabel('x')).toBeNull();
+    expect(buildCoachHomeCopy({ weekStart: new Date(2026, 10, 9).getTime() }, { suppressed: false }).sub).toBe('Latest weekly review');
   });
-  const WEEK = new Date(2026, 10, 16).getTime();
+  const WEEK = new Date(2026, 10, 9).getTime();
+  const MADE = NOON(2026, 10, 16);
   const NOW = NOON(2026, 11, 5);
   test('F-069, C2: a clear state reads the approved status: one overline, the verdict, "Latest weekly review" and one date', () => {
-    const copy = buildCoachHomeCopy({ weekStart: WEEK }, { suppressed: false, now: NOW });
+    const copy = buildCoachHomeCopy({ weekStart: WEEK, createdAt: MADE }, { suppressed: false, now: NOW });
     expect(copy.eyebrow).toBe('Current training status');
     expect(copy.title).toBe('Training on track');
-    expect(copy.sub).toBe('Latest weekly review · 22 Nov');
+    expect(copy.sub).toBe('Latest weekly review · 16 Nov');
     expect(copy.sub).not.toMatch(/–/);
     expect(copy.action).toBe('View coaching review');
   });

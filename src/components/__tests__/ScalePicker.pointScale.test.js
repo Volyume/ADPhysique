@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pointScaleRows, scaleRows } = require('../ScalePicker');
-const { stackAtFontScale, STACK_AT_FONT_SCALE } = require('../../hooks/useStackAtLargeText');
+const { stackAtFontScale, STACK_AT_FONT_SCALE, STACK_POINT_SCALE_AT_FONT_SCALE } = require('../../hooks/useStackAtLargeText');
 const { STACK_AT_FONT_SCALE: LABEL_VALUE_SWITCH } = require('../LabelValueRow');
 
 describe('pointScaleRows: one row of five, or one point to a line at large text', () => {
@@ -30,6 +30,30 @@ describe('pointScaleRows: one row of five, or one point to a line at large text'
     expect(scaleRows(5, 364, 112)).toEqual([3, 2]); // 412 wide, "Below normal" sets the box width
     expect(scaleRows(5, 250, 112)).toEqual([2, 2, 1]);
     expect(pointScaleRows(5, false)).not.toEqual(scaleRows(5, 364, 112));
+  });
+});
+
+describe('the large-text rule has one named switch per approved frame', () => {
+  // Approved ScaleRow (src/preview/b/coach/common.js): `fontScale >= 1.15`. Written to fail while the point scale read the
+  // 1.3 pairing switch: at 1.15 to 1.29 it kept five compact cells that wrapped "Below normal" and "Very high".
+  test('a point scale stacks from 1.15, the approved ScaleRow switch', () => {
+    expect(STACK_POINT_SCALE_AT_FONT_SCALE).toBe(1.15);
+    expect(stackAtFontScale(1.14, 'pointScale')).toBe(false);
+    expect(stackAtFontScale(1.15, 'pointScale')).toBe(true);
+    expect(stackAtFontScale(1.2, 'pointScale')).toBe(true);
+    expect(stackAtFontScale(2, 'pointScale')).toBe(true);
+    expect(stackAtFontScale(undefined, 'pointScale')).toBe(false);
+  });
+
+  test('the label-and-value pairing keeps 1.3, so a pair does not stack at 1.15 or 1.2', () => {
+    expect(stackAtFontScale(1.15)).toBe(false);
+    expect(stackAtFontScale(1.2)).toBe(false);
+    expect(stackAtFontScale(1.15, 'pair')).toBe(false);
+  });
+
+  test('the scale picker asks for the point-scale switch', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../ScalePicker.js'), 'utf8');
+    expect(src).toMatch(/useStackAtLargeText\('pointScale'\)/);
   });
 });
 

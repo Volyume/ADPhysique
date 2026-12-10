@@ -614,6 +614,16 @@ describe('Coach home, redesigned: status block and review button', () => {
     // LOC-858: the button opens the week the block advertises, not the current week.
     expect(nav.navigate).toHaveBeenCalledWith('CoachReview', { weekStart: LAST_WEEK });
   });
+  // LOC-978 (render pass 2, C2): the status date is when the stored review was made (its row's created_at, read as
+  // `createdAt`), as approved STATUS.sub reads LAST_REVIEW_TEXT, the day after the reviewed week closed. Written to
+  // fail while the date was derived from the week: the Sunday of that week, a day early, or none at all here.
+  test('C2: the status line names the day the stored review was made, one date and no range', async () => {
+    const made = new Date(2026, 10, 16, 9, 15).getTime();
+    await arrange({ history: [output(LAST_WEEK, { createdAt: made })], checkins: [checkin(LAST_WEEK)] });
+    const { tree } = await mountCoach();
+    expect(flat(tree)).toContain('Latest weekly review · 16 Nov');
+    expect(flat(tree)).not.toMatch(/Latest weekly review · \d+ \w+ [–-]/);
+  });
   test.each([
     ['calm mode', { wellbeing: 'calm' }],
     ['an open ED flag', { edFlag: { id: 'f1', userId: 'u1' } }],
