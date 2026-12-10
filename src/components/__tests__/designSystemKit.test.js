@@ -495,13 +495,15 @@ describe('one header family (F-128, F-129, F-337)', () => {
     expect([at(412), at(360), at(320)]).toEqual([24, 16, 16]);
   });
 
-  test('outside a Page, BackHeader, ModalHeader and both ScreenHeader members pad 16 at 412, 360 and 320', () => {
-    for (const w of [412, 360, 320]) {
+  test('outside a Page, BackHeader, ModalHeader and both ScreenHeader members pad the page token: 24 at 412, 16 at 360 and 320 (LOC-975, D12)', () => {
+    // One source for the page side: a bare header and the content under it (t.screenPadding or usePageSide())
+    // share the token, so no screen needs a PageHeader wrapper to line up.
+    for (const [w, side] of [[412, 24], [360, 16], [320, 16]]) {
       withWindow(w, 1, () => {
-        expect([w, outerPad(render(<BackHeader title="Plan" onBack={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ModalHeader title="Add food" onClose={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ScreenHeader variant="stack" title="Plan" onBack={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ScreenHeader variant="sheet" title="Add food" onClose={() => {}} />))]).toEqual([w, 16]);
+        expect([w, outerPad(render(<BackHeader title="Plan" onBack={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ModalHeader title="Add food" onClose={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ScreenHeader variant="stack" title="Plan" onBack={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ScreenHeader variant="sheet" title="Add food" onClose={() => {}} />))]).toEqual([w, side]);
       });
     }
   });

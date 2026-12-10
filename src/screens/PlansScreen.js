@@ -1618,6 +1618,15 @@ export default function PlansScreen({ navigation }) {
               ) : null}
               <NavRow first={!activePlan} label="Plan library" sub={activePlan ? 'Ready-made plans to start' : undefined} onPress={() => navigation.navigate('PlanLibrary')} />
               <NavRow label="Create your own" sub="Build a plan from scratch" onPress={() => navigation.navigate('ManualBuilder')} />
+              {/* LOC-975 (D11): the empty Today no longer offers a blank workout, so with no plan Train does (a
+                  person with no plan can still train). With a plan it is on Today's week-complete hero. */}
+              {!activePlan ? (
+                <NavRow
+                  label="Start a blank workout"
+                  sub="Add exercises as you go"
+                  onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
+                />
+              ) : null}
               {!activePlan ? (
                 <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
               ) : null}

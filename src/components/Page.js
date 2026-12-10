@@ -11,7 +11,7 @@
 import { createContext, useContext } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import useTheme from '../hooks/useTheme';
-import { redesignTokens } from '../styles/theme';
+import { redesignTokens, spacing } from '../styles/theme';
 
 /**
  * The side a `Page` gives its content, offered to anything inside it (the header in its `header`
@@ -25,6 +25,18 @@ export const PageSideContext = createContext(null);
 export function useHeaderSide(fallback) {
   const fromPage = useContext(PageSideContext);
   return fromPage != null ? fromPage : fallback;
+}
+
+/**
+ * The side a stack or sheet header pads by (LOC-975, D12). Inside a Page (or a PageHeader) it is that page's side;
+ * outside one, with the redesign on, it is the page token for the live width, the same number `t.screenPadding` and
+ * `usePageSide()` give, so a bare header and the content under it share one edge and no screen needs a wrapper just
+ * to line up. With the redesign off it keeps the fixed 16 the old look always drew.
+ */
+export function useStackHeaderSide() {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  return useHeaderSide(t.redesign ? redesignTokens.space.pageSide(width) : spacing.lg);
 }
 
 /**
