@@ -51,6 +51,7 @@ import {
   Role, SectionHead, AddAction, Stat, Stats, HairlineRow,
 } from '../components/progress/PageParts';
 import Button from '../components/Button';
+import ButtonPair from '../components/ButtonPair';
 import TextField from '../components/TextField';
 import SegmentedControl from '../components/SegmentedControl';
 import PhotoDatePicker from '../components/PhotoDatePicker';
@@ -1234,24 +1235,27 @@ export default function BodyMetricsScreen() {
           </TouchableOpacity>
         )}
 
-        <View style={styles.formButtons}>
-          <Button
-            title={editing ? 'Save changes' : 'Save'}
-            onPress={saveEntry}
-            disabled={saving}
-            loading={saving}
-            style={styles.formBtn}
-            accessibilityLabel={editing ? 'Save changes' : 'Save entry'}
-          />
-          <Button
-            title="Cancel"
-            variant="secondary"
-            onPress={closeForm}
-            disabled={saving}
-            style={styles.formBtn}
-            accessibilityLabel="Cancel"
-          />
-        </View>
+        <ButtonPair
+          equal
+          primary={(
+            <Button
+              title={editing ? 'Save changes' : 'Save'}
+              onPress={saveEntry}
+              disabled={saving}
+              loading={saving}
+              accessibilityLabel={editing ? 'Save changes' : 'Save entry'}
+            />
+          )}
+          secondary={(
+            <Button
+              title="Cancel"
+              variant="secondary"
+              onPress={closeForm}
+              disabled={saving}
+              accessibilityLabel="Cancel"
+            />
+          )}
+        />
         {editing && editingEntry ? (
           <Button
             title="Delete this entry"
@@ -1632,8 +1636,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: spacing.sm, borderTopWidth: 1,
   },
-  formButtons: { flexDirection: 'row', gap: spacing.sm },
-  formBtn: { flex: 1 },
   inlineForm: { paddingVertical: spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

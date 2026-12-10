@@ -39,9 +39,11 @@ export default function GettingStronger({ pass, units, navigation }) {
       <SectionLabel variant="title" heading>Getting stronger</SectionLabel>
       {rows.length > 0 ? (
         <NavGroup>
-          {rows.map((r) => (
+          {rows.map((r, i) => (
             <NavRow
               key={r.key}
+              // The heading above the list is the list's top rule: the first row draws no hairline of its own (LOC-977).
+              first={i === 0}
               icon="trending-up-outline"
               label={r.name}
               sub={r.detail}

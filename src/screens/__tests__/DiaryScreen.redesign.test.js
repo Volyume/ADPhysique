@@ -184,13 +184,13 @@ describe('the compact summary once anything is logged (owner requirement 1)', ()
     const text = textOf(tree);
     // 2,600 - 1,200 = 1,400 kcal; 180 - 80 = 100 g; 300 - 120 = 180 g; 80 - 30 = 50 g.
     expect(heroLabel(tree)).toBe('1,400 kcal');
-    expect(text).toContain('left');
+    expect(text).toContain('remaining');
     expect(text).toContain('Protein');
-    expect(text).toContain('100 g left');
+    expect(text).toContain('100 g to go');
     expect(text).toContain('Carbs');
-    expect(text).toContain('180 g left');
+    expect(text).toContain('180 g to go');
     expect(text).toContain('Fat');
-    expect(text).toContain('50 g left');
+    expect(text).toContain('50 g to go');
     // The legacy rings card is not drawn beside it.
     expect(byId(tree, 'macro-summary')).toHaveLength(0);
   });
@@ -288,7 +288,7 @@ describe('S15 matrix on the redesigned Diary', () => {
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
     expect(bankButtons(tree)).toHaveLength(0);
-    expect(textOf(tree)).toContain('100 g left');
+    expect(textOf(tree)).toContain('100 g to go');
   });
 
   test('a failed flag read fails closed: no higher-calorie door', async () => {

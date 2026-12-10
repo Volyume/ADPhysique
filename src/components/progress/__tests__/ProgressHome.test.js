@@ -18,7 +18,7 @@
  *  - the doors to Consistency, Recaps and Year of lifts the Coach tab had are kept.
  */
 import { create, act } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Dimensions } from 'react-native';
 import fs from 'fs';
 import path from 'path';
 
@@ -380,6 +380,104 @@ describe('source guards', () => {
     expect(read('lib/progress/recapDoor.js')).toContain('export const RECAP_GATE');
     expect(read('components/coach/CoachProgress.js')).toContain("from '../../lib/progress/recapDoor'");
     expect(files[0]).toContain("from '../../lib/progress/recapDoor'");
+  });
+});
+
+
+// LOC-977 (render pass 2 of LOC-881, P1, P2, P4 and the "Looking back" hairline). Each test fails on 05174df25.
+describe('LOC-977: Progress at the page margin, and the approved training figures', () => {
+  const read = (p) => fs.readFileSync(path.join(__dirname, '..', '..', '..', p), 'utf8');
+  // Render the page at 360 wide at the given text scale (the harness's 2.0x frame is 360 at 2.0).
+  function mountAt(fontScale) {
+    const orig = Dimensions.get;
+    Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
+    try { return mount('normal'); } finally { Dimensions.get = orig; }
+  }
+  // The host's drawn style, nested arrays and the pressed-state function of a Pressable included.
+  const flat = (n) => {
+    const st = typeof n.props.style === 'function' ? n.props.style({ pressed: false }) : n.props.style;
+    return [].concat(st).flat(Infinity).filter(Boolean).reduce((a, x) => ({ ...a, ...x }), {});
+  };
+  // The pressable host of a control, by its spoken name (the first host carrying the name and a handler).
+  const pressable = (r, label) => hosts(r, (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+
+  test.each([1, 2])('P1, P2 at %sx: no text action on the page is pulled left of the 16 dp margin', (fontScale) => {
+    const { r } = mountAt(fontScale);
+    for (const label of ['View exercises', 'View trend', 'View volume', 'Log weight']) {
+      const host = pressable(r, label);
+      expect(host).toBeDefined();
+      // A bare text action has no side padding of its own, so any negative margin puts it outside the margin.
+      const st = flat(host);
+      expect(st.marginLeft ?? 0).toBeGreaterThanOrEqual(0);
+      expect(st.paddingLeft ?? st.paddingHorizontal ?? 0).toBe(0);
+      // And no wrapper above it adds one (the section head row, the add action's own box).
+      let up = host.parent;
+      while (up) {
+        if (typeof up.type === 'string') expect(flat(up).marginLeft ?? 0).toBeGreaterThanOrEqual(0);
+        up = up.parent;
+      }
+    }
+  });
+
+  test('P1, P2: the Progress components carry no negative text-action margin of their own', () => {
+    for (const rel of ['components/progress/PageParts.js', 'components/progress/ProgressHome.js']) {
+      const code = read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      expect(code).not.toMatch(/linkAction/);
+      expect(code).not.toMatch(/marginLeft:\s*-/);
+    }
+    // "Log weight" is the shared add action, not a second hand-built copy of it.
+    expect(read('components/progress/ProgressHome.js')).toMatch(/<AddAction label="Log weight"/);
+  });
+
+  const figureText = (r) => hosts(r, (n) => n.type === 'Text' && [].concat(n.props.children).join('') === '2 of 4')[0];
+
+  test('P4: ring, then the figure at title size, then its label', () => {
+    const { r } = mountAt(1);
+    const cell = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
+    expect(cell).toBeDefined();
+    const figure = figureText(r);
+    expect(figure).toBeDefined();
+    // The approved "value" role (17), not the display "stat" role (30) it was drawn in.
+    expect(flat(figure).fontSize).toBe(require('../../../styles/theme').redesignTokens.text.value.fontSize);
+    // Depth-first order inside the cell: the ring's drawing comes before the figure.
+    const order = [];
+    const walk = (n) => { if (typeof n.type === 'string') order.push(n); (n.children || []).forEach((c) => typeof c !== 'string' && walk(c)); };
+    walk(cell);
+    const ringAt = order.findIndex((n) => n.type === 'Svg');
+    expect(ringAt).toBeGreaterThanOrEqual(0);
+    expect(ringAt).toBeLessThan(order.indexOf(figure));
+  });
+
+  test('P4: a divider sits between the two figures, and only the second carries it', () => {
+    const { r } = mountAt(1);
+    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
+    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
+    expect(second).toBeDefined();
+    expect(flat(first).borderLeftWidth ?? 0).toBe(0);
+    expect(flat(second).borderLeftWidth).toBeGreaterThan(0);
+  });
+
+  test('P4 at 2.0x: the figures stack one to a row, so there is no divider to draw', () => {
+    const { r } = mountAt(2);
+    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
+    expect(flat(second).borderLeftWidth ?? 0).toBe(0);
+    expect(flat(second).flexBasis).toBe('100%');
+  });
+
+  test('the Looking back heading is the list\'s top rule: its first row draws no hairline, the next rows do', () => {
+    const { r } = mountAt(1);
+    const topRule = (label) => flat(hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label) && typeof n.props.onPress === 'function')[0]).borderTopWidth;
+    expect(topRule('Consistency')).toBe(0);
+    expect(topRule('Recaps')).toBeGreaterThan(0);
+  });
+
+  test('Getting stronger: the first exercise row draws no hairline under its heading, the next ones do', () => {
+    let r;
+    act(() => { r = create(<GettingStronger pass={computeStrengthLifts(SETS, EX, { windowDays: 30 })} units="kg" navigation={{ navigate: jest.fn() }} />); });
+    const rows = hosts(r, (n) => typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string');
+    expect(rows.length).toBeGreaterThan(1);
+    expect(flat(rows[0]).borderTopWidth).toBe(0);
+    expect(flat(rows[1]).borderTopWidth).toBeGreaterThan(0);
   });
 });
 

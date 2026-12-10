@@ -112,6 +112,7 @@ import { logError } from '../lib/errorLog';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import MacroRings from '../components/food/MacroRings';
+import ButtonPair from '../components/ButtonPair';
 import MacroBreakdownSheet from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
 import EmptyState from '../components/EmptyState';
@@ -1966,30 +1967,31 @@ export default function DiaryScreen({ navigation, route }) {
           // one charcoal "Log food" and an outlined "Scan". They replace the
           // floating scan button (hidden below) so a food and a scan are
           // reached from the same place at every text size.
-          <View style={styles.actionRow}>
-            <View style={styles.actionGrow}>
+          <ButtonPair
+            style={styles.actionRow}
+            primary={(
               <Button
                 title="Log food"
                 icon="add"
                 onPress={() => { lightTap(); addFood(likelyMealSlot); }}
                 accessibilityLabel="Log food"
               />
-            </View>
-            <Button
-              title="Scan"
-              icon="barcode-outline"
-              variant="outline"
-              fullWidth={false}
-              style={styles.actionScan}
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
-              }}
-              accessibilityLabel="Scan barcode"
-              // D230 R16: say what the tap does before it opens the camera.
-              accessibilityHint="Opens the camera to scan a barcode."
-            />
-          </View>
+            )}
+            secondary={(
+              <Button
+                title="Scan"
+                icon="barcode-outline"
+                variant="outline"
+                onPress={() => {
+                  haptics.selection();
+                  navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
+                }}
+                accessibilityLabel="Scan barcode"
+                // D230 R16: say what the tap does before it opens the camera.
+                accessibilityHint="Opens the camera to scan a barcode."
+              />
+            )}
+          />
         ) : null}
 
         {!loaded ? (
@@ -2464,9 +2466,7 @@ const styles = StyleSheet.create({
   offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
   addMealRow: { minHeight: touchTarget.minimum, alignSelf: 'flex-start' },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
-  actionGrow: { flexGrow: 1, flexBasis: 160 },
-  actionScan: { minWidth: 100, flexShrink: 0 },
+  actionRow: { marginBottom: spacing.md },
 });
 
 // CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-

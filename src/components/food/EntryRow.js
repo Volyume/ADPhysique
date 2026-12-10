@@ -10,8 +10,12 @@ import { formatEnergy, energyUnitLabel, toEnergy } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
 import { displayFoodNote } from '../../lib/food/entryNote';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 
 const pv = redesignTokens;
+
+// The drawn row is about 30 dp (a 22 line plus 8 of padding); 9 dp above and below grows its touch area to 48.
+export const ENTRY_ROW_HIT_SLOP = Object.freeze({ top: 9, bottom: 9 });
 
 export function friendlyFoodName(entry) {
   if (entry?._name && typeof entry._name === 'string') return entry._name;
@@ -40,6 +44,8 @@ export function EntryRow({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
+  // N2 (LOC-977): at large text the amount drops under the full name, as the approved meal rows draw it.
+  const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const kcal = Math.round(entry.kcal ?? 0);
   const p = Math.round(entry.protein_g ?? 0);
@@ -96,6 +102,9 @@ export function EntryRow({
   return (
     <Press
       style={[styles.entryRow, { backgroundColor: selected ? t.colors.surface2 : t.colors.background }]}
+      // N4 (LOC-977): the row is drawn at the approved height (about 30), and the touch area is grown to the
+      // 48 dp minimum through hitSlop rather than through the drawn height.
+      hitSlop={ENTRY_ROW_HIT_SLOP}
       // E10 read-only lapse views: a view-only row carries no edit, selection
       // or long-press affordance; it is a plain fact of what was logged.
       // Haptics completion pass (2026-07-10, campaign item 5): a tap either
@@ -133,11 +142,12 @@ export function EntryRow({
         </View>
       ) : null}
       <View style={styles.entryMain}>
-        <View style={styles.line}>
+        <View style={[styles.line, stacked && styles.lineStacked]}>
           {/* Item 13 (food Diary audit 2026-10-16): two lines, so a name is
-              read at the largest text size rather than cut to "Porridge...". */}
-          <Type role="body" numberOfLines={2} style={styles.entryName}>{name}</Type>
-          <Type role="detail" tone="muted" style={styles.figure}>{figure}</Type>
+              read at the largest text size rather than cut to "Porridge...".
+              N2 (LOC-977): stacked, the name is read whole and the amount sits under it. */}
+          <Type role="body" numberOfLines={stacked ? undefined : 2} style={styles.entryName}>{name}</Type>
+          <Type role="detail" tone="muted" style={[styles.figure, stacked && styles.figureStacked]}>{figure}</Type>
         </View>
         {facts ? <Type role="detail" tone="muted" numberOfLines={1} ellipsizeMode="tail" style={styles.facts}>{facts}</Type> : null}
       </View>
@@ -193,10 +203,11 @@ const styles = StyleSheet.create({
   // A flush list row. Its background (the page's own, or the selected tint) is set on the row from the theme,
   // so it is opaque and the swipe-to-delete action behind it is occluded as the row slides. The meal above it
   // draws the one hairline; the foods are not ruled.
+  // N4 (LOC-977): the approved meal row is one body line and 8 dp of air (about 30 dp), not a 48 dp box; the
+  // 48 dp touch target is ENTRY_ROW_HIT_SLOP.
   entryRow: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: pv.space.sm,
-    minHeight: pv.hit.min,
+    paddingVertical: pv.space.xs,
   },
   // sweep-allow container-border: a selection checkbox is a control outline, never a container edge
   checkbox: {
@@ -211,6 +222,8 @@ const styles = StyleSheet.create({
   entryName: { flexShrink: 1 },
   // Tabular figures, so a column of right-aligned kcal figures lines up (D230 4.3, pinned by numerals.p107.guard.test.js).
   figure: { flexShrink: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  lineStacked: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', rowGap: pv.space.hair },
+  figureStacked: { flexShrink: 1, textAlign: 'left' },
   facts: { marginTop: pv.space.xs / 2 },
   swipeDelete: {
     width: 90,

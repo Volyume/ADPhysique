@@ -10,11 +10,11 @@
  * Presentation only. No page decides a safety withhold here: each page passes
  * the line it was given by its own policy.
  */
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Children, cloneElement } from 'react';
+import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
-import DisplayFigure from '../DisplayFigure';
 import { Ring } from '../Indicators';
 import PressableCard from '../PressableCard';
 import Icon from '../Icon';
@@ -22,11 +22,9 @@ import useTheme from '../../hooks/useTheme';
 import { designRole } from '../../styles/designRole';
 import { redesignTokens } from '../../styles/theme';
 import { joinSep } from '../../lib/displayFormat';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 
 const pv = redesignTokens;
-
-// From this text size up, stats stack one to a row.
-const STACK_STATS_FROM_SCALE = 1.5;
 
 /** A Text in one of the approved type roles, with the role's own cap on the phone's text size. */
 export function Role({ role, muted, style, children, ...rest }) {
@@ -50,7 +48,6 @@ export function SectionHead({ title, linkLabel, onLinkPress, linkHint, info }) {
           variant="tertiary"
           size="sm"
           fullWidth={false}
-          style={styles.linkAction}
           onPress={onLinkPress}
           accessibilityLabel={linkHint ? `${linkLabel}. ${linkHint}` : linkLabel}
         />
@@ -69,7 +66,6 @@ export function AddAction({ label, onPress, icon = 'add', accessibilityLabel, st
         variant="tertiary"
         size="sm"
         fullWidth={false}
-        style={styles.linkAction}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel ?? label}
       />
@@ -94,24 +90,38 @@ export function Rule() {
   return <View style={[styles.rule, { backgroundColor: t.colors.borderSubtle }]} />;
 }
 
-/** One figure with its label, and an optional ring (the approved "Workouts done" cell). */
-export function Stat({ value, label, ring }) {
-  // At large text a stat's figure is wider than half the row, so each takes the whole row instead of running over its neighbour.
-  const { fontScale } = useWindowDimensions();
+/**
+ * One figure with its label, and an optional ring: the ring first, then the figure at title size over its label,
+ * as the approved "Workouts done" cell draws it (LOC-977, P4). `ruled` draws the hairline on its leading side that
+ * the approved row puts between two figures; `Stats` sets it on every stat after the first.
+ */
+export function Stat({ value, label, ring, ruled = false }) {
+  // At large text (the one switch, 1.3) a stat's figure is wider than half the row, so each takes the whole row
+  // instead of running over its neighbour, and the divider has nothing to divide.
+  const stacked = useStackAtLargeText();
+  const t = useTheme();
   return (
-    <View style={[styles.stat, fontScale >= STACK_STATS_FROM_SCALE && styles.statStacked]} accessible accessibilityLabel={`${value}. ${label}`}>
-      <View style={styles.statFigure}>
-        <DisplayFigure role="stat" style={styles.figure}>{value}</DisplayFigure>
-        {ring ? <Ring value={ring[0]} max={ring[1]} size={44} /> : null}
+    <View
+      style={[styles.stat, stacked && styles.statStacked, ruled && !stacked && [styles.statRuled, { borderLeftColor: t.colors.borderSubtle }]]}
+      accessible
+      accessibilityLabel={`${value}. ${label}`}
+    >
+      {ring ? <Ring value={ring[0]} max={ring[1]} size={44} /> : null}
+      <View style={styles.statCopy}>
+        <Role role="value">{value}</Role>
+        <Role role="detail" muted>{label}</Role>
       </View>
-      <Role role="detail" muted>{label}</Role>
     </View>
   );
 }
 
-/** A row of stats that wraps under itself at large text instead of cutting. */
+/** A row of stats that wraps under itself at large text instead of cutting, with a divider between figures. */
 export function Stats({ children }) {
-  return <View style={styles.stats}>{children}</View>;
+  return (
+    <View style={styles.stats}>
+      {Children.toArray(children).map((child, i) => cloneElement(child, { ruled: i > 0 }))}
+    </View>
+  );
 }
 
 /**
@@ -187,17 +197,19 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
   sectionTitle: { flexShrink: 1 },
   action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
-  // A text action lines up with the heading above it: its own side padding is pulled back.
-  linkAction: { marginLeft: -pv.space.md },
+  // No side margin of its own (LOC-977, P1, P2). A text action once pulled its 12 dp of side padding back with a
+  // negative margin; a bare text action (tertiary, hugging its label) has no side padding any more (LOC-871), so the
+  // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of
+  // the 16 dp margin and at 2.0x on the screen edge.
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
   rule: { height: StyleSheet.hairlineWidth },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
-  stat: { flexGrow: 1, flexBasis: 140, minWidth: 0, gap: pv.space.hair },
+  stat: { flexGrow: 1, flexBasis: 140, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingRight: pv.space.sm },
   statStacked: { flexBasis: '100%' },
-  // The figure may wrap inside its own cell at large text (its unit drops under it), never run over the next stat.
-  figure: { flexShrink: 1, minWidth: 0 },
-  // The ring drops under the figure when the pair does not fit the cell (large text), never over the next stat.
-  statFigure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.xs },
+  // The approved divider between two figures: a hairline on the second figure's leading side.
+  statRuled: { borderLeftWidth: StyleSheet.hairlineWidth * 2, paddingLeft: pv.space.md },
+  // The figure and its label may wrap inside their own cell at large text, never run over the next stat.
+  statCopy: { flexShrink: 1, minWidth: 0 },
   row: {
     flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, minHeight: pv.hit.min,
     paddingVertical: pv.space.sm, borderTopWidth: StyleSheet.hairlineWidth,

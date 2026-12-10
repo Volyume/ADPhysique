@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { appAlert } from '../components/AppAlert';
 import Button from '../components/Button';
+import ButtonPair from '../components/ButtonPair';
 import EmptyState from '../components/EmptyState';
 import BackHeader from '../components/BackHeader';
 import { SkeletonCard } from '../components/Skeleton';
@@ -1390,31 +1391,32 @@ export default function ProgressPhotosScreen({ navigation }) {
           {renderReceipt(m)}
           {item.note ? <Role role="body" muted>{item.note}</Role> : null}
           {renderMissing(m)}
-          {compareLabel || showShareAction ? (
-            <View style={styles.buttons}>
-              {compareLabel ? (
-                <View style={styles.buttonGrow}>
-                  <Button
-                    title="Compare"
-                    icon="git-compare-outline"
-                    onPress={canCompareScans ? openScanCompare : openCompare}
-                    accessibilityLabel="Compare two photo sets"
-                  />
-                </View>
-              ) : null}
-              {showShareAction ? (
-                <View style={styles.shareCell}>
-                  <Button
-                    title="Share"
-                    variant="secondary"
-                    fullWidth={false}
-                    onPress={openShare}
-                    accessibilityLabel={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
+          {compareLabel || showShareAction ? (() => {
+            const compareButton = (
+              <Button
+                title="Compare"
+                icon="git-compare-outline"
+                onPress={canCompareScans ? openScanCompare : openCompare}
+                accessibilityLabel="Compare two photo sets"
+              />
+            );
+            const shareButton = (
+              <Button
+                title="Share"
+                variant="secondary"
+                fullWidth={false}
+                onPress={openShare}
+                accessibilityLabel={scanShareItems.length >= 2 ? 'Share comparison' : 'Share photos'}
+              />
+            );
+            // Both: the shared pair (side by side, stacked at large text, LOC-977 N3). One alone keeps its own cell.
+            if (compareLabel && showShareAction) return <ButtonPair primary={compareButton} secondary={shareButton} />;
+            return (
+              <View style={styles.buttons}>
+                {compareLabel ? <View style={styles.buttonGrow}>{compareButton}</View> : <View style={styles.shareCell}>{shareButton}</View>}
+              </View>
+            );
+          })() : null}
         </View>
       </View>
     );
@@ -1945,21 +1947,11 @@ export default function ProgressPhotosScreen({ navigation }) {
             <Text style={[styles.scanReviewCopy, live.scanReviewCopy]}>
               Use it if your whole body is visible, the photo is sharp, and the picture is upright.
             </Text>
-            <View style={styles.scanReviewActions}>
-              <Button
-                title="Retake"
-                variant="secondary"
-                onPress={retakeScanReview}
-                fullWidth={false}
-                style={styles.scanReviewButton}
-              />
-              <Button
-                title="Use photo"
-                onPress={approveScanReview}
-                fullWidth={false}
-                style={styles.scanReviewButton}
-              />
-            </View>
+            <ButtonPair
+              equal
+              primary={<Button title="Retake" variant="secondary" onPress={retakeScanReview} />}
+              secondary={<Button title="Use photo" onPress={approveScanReview} />}
+            />
           </View>
         </SafeAreaView>
       </Modal>
@@ -2028,8 +2020,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scanReviewCopy: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  scanReviewActions: { flexDirection: 'row', gap: spacing.sm },
-  scanReviewButton: { flex: 1 },
   timelineList: { flex: 1 },
   grid: { paddingBottom: spacing.xxl },
   loadingSkeletonList: { gap: spacing.md, paddingTop: spacing.md },
