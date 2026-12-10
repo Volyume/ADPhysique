@@ -35,8 +35,8 @@ jest.mock('../../lib/supabase', () => ({
 // props (value/onChangeText/onPress) stay inspectable.
 //
 // A5 (pre-release sweep 2026-07-27): the password field's show/hide toggle
-// is passed as a `trailing` element (real TouchableOpacity/Ionicons, same as
-// EmailPasswordFields.js). Left as a raw, unconsumed prop on this host-tag
+// is passed as a `trailing` element (real TouchableOpacity/Ionicons).
+// Left as a raw, unconsumed prop on this host-tag
 // stub, react-test-renderer's toJSON() serialises it verbatim, including the
 // element's dev-mode `_owner` fiber pointer -- a circular structure that
 // blows up the OAuth tests' `JSON.stringify(tree.toJSON())` assertions
@@ -494,10 +494,9 @@ describe('Sign-in sheet fully-free account step framing', () => {
 });
 
 // A5 (pre-release sweep 2026-07-27): the email field did not advance to
-// password on Return, and the password field had no show/hide toggle, even
-// though EmailPasswordFields.js already implements one (unused here per the
-// fix-in-place ruling -- smaller blast radius on the primary sign-in funnel
-// than swapping the whole form component).
+// password on Return, and the password field had no show/hide toggle. Both were
+// fixed in place on the sheet, per the fix-in-place ruling (smaller blast
+// radius on the primary sign-in funnel than swapping the whole form component).
 describe('Sign-in sheet focus hop + password visibility (A5)', () => {
   test('email is a genuine text keyboard: returnKeyType="next" advances focus to password on submit', async () => {
     let tree;

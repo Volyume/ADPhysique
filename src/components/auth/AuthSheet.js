@@ -70,8 +70,8 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   const [notice, setNotice] = useState(null); // { text } | null
   const [resetSubmitting, setResetSubmitting] = useState(false);
   // A5 (pre-release sweep 2026-07-27): the password field had no show/hide
-  // toggle, though EmailPasswordFields.js (unused here, ruled fix-in-place
-  // per the blast-radius ruling) implements exactly this. Mirrored below.
+  // toggle. The sheet draws it here, fix-in-place per the blast-radius ruling
+  // (the old unused shared email and password fields component was deleted, LOC-874).
   const [showPassword, setShowPassword] = useState(false);
   // F-027: the sheet has two pages. 'policy' shows the privacy policy inside the
   // same sheet, so reading it never closes the sheet or loses what was typed:

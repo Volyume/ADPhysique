@@ -89,7 +89,7 @@ describe('documents of a retired design carry their banner (F-392, F-393)', () =
   });
 });
 
-describe('retired code does not come back (F-042, F-358, F-396)', () => {
+describe('retired code does not come back (F-010, F-011, F-042, F-358, F-396)', () => {
   test('database.js has no partner mirror helpers; the partner tables stay in the wipe lists', () => {
     const db = read('src', 'lib', 'database.js');
     expect(db).not.toMatch(/export (async )?function \w*(Partner|Partnership|PairShared|PairWeek)\w*/);
@@ -100,6 +100,17 @@ describe('retired code does not come back (F-042, F-358, F-396)', () => {
   test('the Login route and its shim are gone', () => {
     expect(exists('src', 'screens', 'LoginScreen.js')).toBe(false);
     expect(read('src', 'navigation', 'RootNavigator.js')).not.toMatch(/name="Login"/);
+  });
+
+  test('the unused email and password fields component is gone, and nothing in src names it', () => {
+    expect(exists('src', 'components', 'auth', 'EmailPasswordFields.js')).toBe(false);
+    const walkSrc = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) return walkSrc(rel);
+      return /\.js$/.test(e.name) ? [rel] : [];
+    });
+    const naming = walkSrc('src').filter(f => f !== 'src/__tests__/docsTruth.guard.test.js' && /EmailPasswordFields/.test(read(...f.split('/'))));
+    expect(naming).toEqual([]);
   });
 
   test('the legacy /partner link still opens Community (old share messages), without a code', () => {
