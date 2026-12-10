@@ -519,6 +519,11 @@ beforeEach(() => {
 // data from today. I don't want it there full stop."): the week's volume was
 // computed only for the coach brief's fatigue rules, which are gone, so Home
 // computes no week stats and the brief is handed none.
+// Load the screen's module graph once, at file load: with a cold transform cache that load took longer
+// than the first test's 20 s budget (QA, LOC-964), so the first mount timed out and the rest followed.
+// Done here it is outside every test's timer; nothing in the tests changes.
+require('../HomeScreen');
+
 describe('D218 (F-8, P21) and D224: Home computes no week stats for the brief', () => {
   test('the brief is handed no weekly volume, fatigue or deload reading', async () => {
     useAppStore.setState(userState());

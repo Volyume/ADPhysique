@@ -525,6 +525,11 @@ const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.t
 
 beforeEach(() => { mockRedesign = true; });
 
+// Load the screen's module graph once, at file load: with a cold transform cache that load took longer
+// than the first test's 20 s budget (QA, LOC-964), so the first mount timed out and the rest followed.
+// Done here it is outside every test's timer; nothing in the tests changes.
+require('../HomeScreen');
+
 describe('Today, redesigned: the main card in each state', () => {
   test('a training day: header, one Start workout, the options icon, the weigh-in row, no legacy chrome', async () => {
     useAppStore.setState(PRO_USER);

@@ -525,6 +525,11 @@ const LEGACY_SWAP_RESULT = {
 // data from today. I don't want it there full stop."): Today no longer reads
 // the recovery loader or shows a recovery line, however much the recovery
 // modules would say; the Recovery screen keeps every estimate.
+// Load the screen's module graph once, at file load: with a cold transform cache that load took longer
+// than the first test's 20 s budget (QA, LOC-964), so the first mount timed out and the rest followed.
+// Done here it is outside every test's timer; nothing in the tests changes.
+require('../HomeScreen');
+
 describe('Today shows no recovery data (D224)', () => {
   test('no recovery line, no link to Recovery, and the recovery loader is never read', async () => {
     useAppStore.setState(PRO_USER);
