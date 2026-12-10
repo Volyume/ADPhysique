@@ -1,4 +1,181 @@
-# LOC-960 piece 1: History & Records panel mockups
+# LOC-960 piece 1, revision 2 (10 Dec 2026): the six core screens, drawn to the owner's PDF
+
+Written by builder-sonnet-3 on LOC-969 against `origin/main` `05174df25`. The owner rejected the revision 1 pictures on 6 Dec and sent `Volyume_LOC-960_Design_Revision.pdf` (seven pages, attachment `4ae1059a` on LOC-960) with a written review (LOC-960 comment 3490518a). This section is revision 2; revision 1 is kept below as history. **Nothing under `src/` changed.** Authority: the PDF, then plan revision 3, then `docs/design/stage2-design-system.md`.
+
+## In plain English
+
+- Every picture is the real app drawn at a real phone size: 360 × 800 dp and 412 × 915 dp, device scale 2 (720 × 1600 and 824 × 1830 pixels). Each shows what is on screen when the page opens, then one frame per scroll position until the content ends. The header, tabs and Return footer stay put in every frame.
+- The Active card and the Workout settings "before" are renders of the production screens. The new parts are built from the app's own components (`Type`, `Icon`, `Press`, `Button`, `ClampedName`, `SegmentedControl`, `Numeral`, `DisplayFigure`, `VolyumeChart`, `Stepper`, the RN `Switch`) and tokens, in a scratch screen that is committed beside this file (`docs/design/loc960-mockup-src/`). They are not drawn pages. The arrangement is new; the pieces are not.
+- Every figure comes from the app's own functions run on placeholder sets: `buildExerciseHistory` (last session, records, volume), `calculate1RM` (91.1 kg), `buildExerciseMetricSeries` (the chart). "+10.6% vs prior session" is 1,720 kg against 1,555 kg. The three-month scope and the "best at 70 kg" card follow `exerciseHistory.js`. The rep-count table uses a small helper (`repRecords` in the source folder) because the function the plan asks for does not exist yet. The persona is placeholder (a harness clock of Thu 17 Sep 2026), not a real person.
+- Each core screen has a picture pairing the owner's PDF page with the production render (`pair with PDF`).
+
+## Round 2 of revision 2 (10 Dec 2026, after the review of `8377a9eab`)
+
+1. **Personal bests rows contradicted each other.** A rep count is now listed only when no set with more reps matched or beat its weight; the exact-count version is kept as a labelled alternative picture, and the owner question is back (deviation 2).
+2. **Settings tab bar.** Restored (S5 revised, all four sets); listed as deviation 14.
+3. **Manage all records.** The all-exercises screen as reached from Settings is drawn (360 and 412) and the entry-point strip uses it.
+4. **Next exercise below the fold.** Listed as deviation 12 with the measured cost and the compaction options.
+5. **Chart scale.** The PDF's 75 to 95 kg scale; the auto-fit cliff is deviation 13.
+6. **Blank band under the card frames.** Explained under "How the frames were made".
+7. **Settings at 2.0x.** Equal widths in rows of three and two; the stepper at full size under its sentence.
+8. **Journey step 5.** The caption no longer claims a timer on the card; the timer runs in the footer of the detail screens.
+Also: the shorter Settings copy drops two facts (deviation 7). Redrawn files carry the suffix `-v2`; the same-named files without it still on the issue are superseded.
+
+## What the pictures found on main that the owner and the plan should know
+
+1. **The card's History shortcut already exists; the premise in revision 1 stands.** Main's logger heading is `ExerciseHeader.js` with a "More" menu and a "Best set | History" row. The revision replaces the menu with three labelled buttons and puts the two figures under them.
+2. **A LAST tap writes into the set today** (`onPressLast`, `applyLastSetToEntry`, `ActiveWorkoutScreen.js` 6252). The owner's design makes the value open History at that session. S3 "opened from a LAST value" shows where the apply action goes (a button on that screen).
+3. **The Session length defect of revision 1's pictures is already fixed on main.** The Settings screens were rebuilt in `1091eae09` (LOC-866). Today's control is five full-width buttons labelled "30 min" to "90 min" in rows of three and two at 360 (S5 before, frame 1), with a tick in the selected one. Nothing clips at 1.0x or 2.0x (clip check, below). What remains against the owner's page 06: the choices wrap to two rows at 360, they carry "min" instead of a "Minutes" caption, the selected one has a tick, and **Default rest timer's stepper drops under its sentence with a 48 dp gap and sits at the left** (S5 before, frame 1). The revised picture fixes those; the rest of the screen (four switch rows) shows no clipping.
+4. **The Records button needs a trophy glyph, and guard tests ban the word "trophy" in the logger sources** (`sessionSheets.guard.test.js`, `loggerVisualArchitecture.guard.test.js`). Plan decision D4 already says those tests change with the build; this is the first place it bites.
+5. **At 2.0x the fixed regions eat the screen.** On a Guide, History or Records page at 2.0x text the name, tabs and footer fill about half of 800 dp, which is why the mock moves the title into the scrolling content from 1.3x. The build should do the same. (Not drawn: the owner asked for 2.0x only on the card and Settings in this round.)
+
+## How the frames were made
+
+- `scripts/paper-render` (`PAPER_RENDER_REDESIGN=1`, light) in a copy of its driver that mounts the scratch screen; Chromium without root (libraries copied from another run's folder, the server's own browser build). The harness's own `clipCheck.js` was run on every frame set. Real screens: `ActiveWorkoutScreen` and `SettingsWorkoutScreen` at 360 and 412, text 1.0 and 2.0.
+- Viewport frames: the screen is rendered at the full phone height; the scroll area is clipped to its own box and shifted by a CSS translate, so the fixed regions are the real fixed regions. Frame count and offsets come from the measured content height (step = viewport height minus 100 dp overlap).
+- The card "after" is the real logger HTML with three pieces swapped by script: the header (real components), the LAST cell styling, and the lower area (real components). The set table, the top bar and the PR line are the production render.
+- The page keeps its own 24 dp status-bar band (blank here; the PDF draws the time and signal). The blank band of about 48 dp under the scroll area of the card frames is the real logger's own bottom inset (an empty 48 dp block under its scroll area, kept in the render), not part of the content.
+
+## Pictures
+
+| Picture (viewport frames, device scale 2) | PDF page | What it shows | Deviations and notes |
+|---|---|---|---|
+| **S1 Active card**, today (real render): [360 1/1](/api/attachments/5acd893a-06a2-4844-ae2c-714cba0a089e/content) · [412 1/1](/api/attachments/6092ecc9-4f15-4368-9625-de3320f4c6e3/content) | 02 | The production logger on main: name with "More", prescription, "Best set" and "History", the set table, "Add set", "Next exercise". Opens at 360 x 800 with everything visible. | None (real render). [pair with PDF](/api/attachments/498a35e5-efbf-4eed-8fd0-c359b055561f/content) |
+| **S1 Active card**, revised: 360 [360 1/2](/api/attachments/49b8601f-d257-492b-a987-142f99d80542/content) · [360 2/2](/api/attachments/c09264af-4922-4e1a-8940-3b691cc2396c/content)<br>412 [412 1/2](/api/attachments/52d63d1e-ab08-4d9a-82e3-c685997f4ceb/content) · [412 2/2](/api/attachments/39e808ba-9ffe-4271-b535-9f8ba1d4c406/content)<br>largest text 360 [360 fs2 1/4](/api/attachments/f745b1d7-fa6d-46d3-b3e8-8841c948dc93/content) · [360 fs2 2/4](/api/attachments/f056d5fb-ecaf-48ad-97e1-210e9d73559a/content) · [360 fs2 3/4](/api/attachments/506110bf-7deb-498b-95f4-8efa3048aaf2/content) · [360 fs2 4/4](/api/attachments/afe1c3cb-7dda-42bb-965d-fbbee2b0006d/content)<br>largest text 412 [412 fs2 1/3](/api/attachments/e9820a26-9171-4705-8aad-ac63dcf0e983/content) · [412 fs2 2/3](/api/attachments/db8c719b-1058-4086-a532-2c674eb6bf01/content) · [412 fs2 3/3](/api/attachments/57ee503e-3e38-4f92-839f-c7042535d00d/content) | 02 | Real logger render with the header replaced by real components: name, an icon-only overflow, "Back · Barbell · 3 × 6–10 reps", three labelled buttons Guide, History, Records, the Estimated 1RM and "Last session · best set" strip (each with a chevron), then the real set table with each LAST value drawn as an underlined tap target, the real PR line, and below it "Add set / Notes / Swap exercise", Plan note, Rest timer, Previous / Next exercise. Frame 2 shows the scrolled part; the top bar stays. At 2.0x text the buttons and the strip stack and nothing is clipped. | D1 to D5, D8, D9, D11 below. LAST cells are drawn only; the production change is the tap target and its destination (S6). |
+| **S2 Guide**: [360 1/1](/api/attachments/b766eaa3-ca20-4bf4-a4d9-6f53024164c7/content) · [412 1/1](/api/attachments/a39ecaa3-97ec-4bbd-99d0-017464ac41cc/content) | 03 | Full-screen route: "< Workout" and the session clock, exercise name, "Back · Barbell", fixed tabs (Guide selected), "3 sets · 6–10 reps" chip, Plan note, Setup, Execution, Watch (the exercise corpus text), fixed footer "Rest remaining 01:24" with "Return to workout". Content ends inside the viewport; nothing to scroll. [pair with PDF](/api/attachments/7923f09a-55d7-4e03-917a-0322738d48c6/content) | None beyond the notes below. |
+| **S3 History**: 360 [360 1/2](/api/attachments/f9afcf9d-eac0-409d-af8b-5f24e3693041/content) · [360 2/2](/api/attachments/4bf81eb0-fff3-4c3f-94d3-980a76998329/content)<br>412 [412 1/2](/api/attachments/53babed1-cace-4862-8dab-fc04ac655fb0/content) · [412 2/2](/api/attachments/b57b7ac2-9be9-4912-b8dd-89e06a6f8598/content) | 04 | Last session first (date, "3 working sets", one cell per set with weight and reps), the note, Session volume with "+10.6% vs prior session", Progress with "Last 3 months" and the metric choice, the app's `VolyumeChart` on a 75 to 95 kg scale as in the PDF (kg, latest point ringed), "Tap a point to view its session", Previous sessions (7 Sept expanded, every set shown), "Load older sessions". Fixed header, tabs and footer in every frame. [pair with PDF](/api/attachments/6964ddb5-7e7b-4922-877e-b1aed772d0e4/content) | D6 to D8, D13. Revision 2b: the scale is padded as the PDF draws it; the auto-fit scale of the first version (81 to 92 kg) made a 7 kg dip read as a cliff. |
+| **S3 History**, insufficient data (360): [360 1/2](/api/attachments/02ea2138-ac81-468a-8841-fea620e6933f/content) · [360 2/2](/api/attachments/607d8759-5c9f-43ab-9c91-aed270591009/content) | 04 (state) | Under three sessions the chart is replaced by "Not enough sessions for a graph yet" and a second line. (This frame reuses the same sample sessions; the line is the state, not the count.) | Wording is mine; the PDF has none. |
+| **S3 History opened from a LAST value** (extra): 360 [360 1/3](/api/attachments/5b7a39c2-9341-4144-aef1-e3ee93b1ef8e/content) · [360 2/3](/api/attachments/1b6bd93a-1bdb-450c-a05b-62d2385c3d65/content) · [360 3/3](/api/attachments/7c3e8e9b-acaa-4c9f-891b-07431a5abefa/content)<br>412 [412 1/2](/api/attachments/55f85f87-a72c-4830-9e16-5b2690d6e0c2/content) · [412 2/2](/api/attachments/ce0e7d96-95ba-4145-b14a-cb2ab081296b/content) | 07 | Where the explicit apply action lives. The History screen opened from LAST on set 2 shows a banner "Your last set 2 was 72.5 kg × 8 / It matches set 2 below" with a button "Use 72.5 kg × 8 for set 2", and set 2 in the last session carries an ink outline whose reason the banner names. Browsing writes nothing into the logger; only that button does. | My addition: the PDF says "no automatic overwrites" but does not show the apply control. |
+| **S4 Records**: 360 [360 1/2](/api/attachments/fdc5f763-ddb4-44ab-9a66-2313705b67ce/content) · [360 2/2](/api/attachments/61bc2f70-ab62-4b1e-8964-494ed0d02cd8/content)<br>412 [412 1/1](/api/attachments/f2b6c417-c172-4d78-a232-7801b67adf83/content) | 05 | Lifetime and 3 months, the 2 × 2 cards (Heaviest lift 75 kg × 5, Best at 70 kg 8 reps, Estimated 1RM 91.1 kg, Best session volume 1,720 kg), "Estimated 1RM is calculated, not a tested maximum.", Personal bests by reps with "All reps" and the caption "Prioritises your current 6–10 rep range", the two rows inside that range (8 and 10 reps) each opening that workout, "Best reps by weight" (collapsed), "Manage records". [pair with PDF](/api/attachments/49cc7df6-cba6-4880-b8bd-83d77fee7d18/content) | D2 and D10. Revision 2b: a rep count is listed only when no set with more reps matched or beat its weight (see deviation 2); the first version showed 65 kg at 7 reps above 72.5 kg at 8. |
+| **S4 Records**, All reps and Best reps by weight open: 360 [360 1/3](/api/attachments/94951a45-412b-491a-9d6c-048198475728/content) · [360 2/3](/api/attachments/ec37636c-f666-476d-9166-f3b6d0fae47d/content) · [360 3/3](/api/attachments/c894c976-66b3-47ae-a597-1d02dd9a0202/content)<br>412 [412 1/2](/api/attachments/d727e0a8-551d-419f-ba46-6208472fa541/content) · [412 2/2](/api/attachments/be287200-a2a6-4821-99d4-4cc765442bb7/content) | 05 | Every rep count that survives the rule above (5, 8, 10, 12), and the weight table, both following the Lifetime choice. | At 2.0x the "N reps" column of the weight table clips (clip check, below); not part of the required set. |
+| **S4 Records**, the exact-count alternative (360): [360 1/2](/api/attachments/6a102967-6dc2-4091-a1ad-5855f1005fab/content) · [360 2/2](/api/attachments/90c5a046-866b-4ca7-a440-812678dd3c77/content) | 05 (alternative) | The same tab with every exact rep count (5, 6, 7, 8, 10, 12). It shows the problem the rule above avoids: 7 reps at 65 kg sits directly above 8 reps at 72.5 kg. | Shown so the owner can choose (question 5). |
+| **S4 Manage records** (state after a reset): 360 [360 1/1](/api/attachments/d2c07939-06c8-41aa-8660-2dd15a08ae97/content)<br>412 [412 1/1](/api/attachments/55bd57c5-8ea5-422c-b3b9-412950fe61cd/content) | 05, 06 | Back control "Records", the baseline line "Records for this exercise start from 17 Sept", and three separate actions each with its own sentence: Reset records, View earlier records (read-only), Undo reset. | Wording is mine; the PDF names only "Manage records". |
+| **S4 Manage all records, reached from Settings** (new): 360 [360 1/1](/api/attachments/bbe04fdf-819f-447e-b296-254c01055edc/content)<br>412 [412 1/1](/api/attachments/c0fc5335-dd58-4076-9f18-a53cb64e61e5/content) | 06 | The all-exercises version: back "Workout settings", title "Manage all records", the baseline line, and three separate actions (Reset all records, View earlier records, Undo reset) with the precedence stated in one sentence each (an exercise reset on its own keeps its own date; a later single reset stays after an undo). No workout footer (the user is not in a workout) and the tab bar stays. | Wording is mine; the PDF names only "Manage all records". |
+| **S4 Records since a reset** (360): [360 1/2](/api/attachments/87c9a867-bee0-41ca-905d-c88aaa50181c/content) · [360 2/2](/api/attachments/b7681c77-3808-4833-a362-032b1cb16673/content) | 05 (state) | The banner "Records since 17 Sept" and, under it, records worked out only from the set logged in today's workout so far (70 kg × 8): the next eligible set is a new record, and the history is untouched. | Derived with `buildExerciseHistory` on that one set. |
+| **S5 Workout settings**, today (real render): [360 1/2](/api/attachments/bbac4a32-92c6-4bbc-bd81-a815a3197c05/content) · [360 2/2](/api/attachments/74ab511b-c716-4a50-9b35-013454c1c5cf/content)<br>412 [412 1/2](/api/attachments/641b7c14-7c8a-4d91-a23c-15f101306855/content) · [412 2/2](/api/attachments/1f3aca10-a717-4e76-b553-dd419fcf0029/content)<br>largest text 360 [360 fs2 1/4](/api/attachments/e65953ec-07bd-407b-87e2-7c446dde436e/content) · [360 fs2 2/4](/api/attachments/f9a99406-535e-4048-901d-25a0e4666d77/content) · [360 fs2 3/4](/api/attachments/b24f8aad-9afa-4aa3-a913-40ea1a907969/content) · [360 fs2 4/4](/api/attachments/21efd1c9-9bb7-4721-94b9-c9a580bf7c8c/content)<br>largest text 412 [412 fs2 1/3](/api/attachments/20d66322-6bdb-4fde-b84c-b305729362b7/content) · [412 fs2 2/3](/api/attachments/5fd4c3a9-dad7-4363-a0c7-ff0bdb00d838/content) · [412 fs2 3/3](/api/attachments/e3c7061b-2733-49e2-9cc9-3774941d4859/content) | 06 | The real `SettingsWorkoutScreen` on main. | See finding 3 below: the clipped chips of revision 1 are no longer on main. [pair with PDF](/api/attachments/3daad681-81c3-4d36-9692-ef8044bf207d/content) |
+| **S5 Workout settings**, revised: 360 [360 1/2](/api/attachments/2b7bb08f-9db1-4984-828d-83f1e471223d/content) · [360 2/2](/api/attachments/aaf06b21-dd58-4bf5-ae71-972122ec585e/content)<br>412 [412 1/1](/api/attachments/66fdc455-99e8-4e69-b9a0-94041e1bf51b/content)<br>largest text 360 [360 fs2 1/3](/api/attachments/e32a23a3-ebde-4440-abb2-93518db9fcf5/content) · [360 fs2 2/3](/api/attachments/228da339-4180-4ea2-96a8-8a7fc56b3427/content) · [360 fs2 3/3](/api/attachments/d8e0b78d-545b-4a77-b859-d635b16eeefa/content)<br>largest text 412 [412 fs2 1/2](/api/attachments/d7ca5fe8-57f5-4ba9-bb31-d99ea0a3cbe0/content) · [412 fs2 2/2](/api/attachments/489f9640-ac6b-4009-adce-ced11c0f1987/content) | 06 | Back "Settings", title, Session length with its sentence and all five choices on one full-width row (selected = amber border and fill, no tick), the caption "Minutes", Default rest timer with the stepper at the right, four switch rows, a "Personal records" section with "Manage all records", and the bottom tab bar (Coach selected) as on the PDF page and on main. At 2.0x the choices are equal widths in rows of three and two and the stepper drops under its sentence at full size. [pair with PDF](/api/attachments/1db55a24-8dc4-49e7-a184-f230f67540fc/content) | D8, D12. Revision 2b: the tab bar was missing from the first version; the "Manage all records" row is now one scroll away at 360. |
+| **S6 Navigation journey** (360): [journey strip](/api/attachments/6221cc5c-b8b2-49e5-afde-b5b1e25c3fb5/content) | 07 | Active workout → Guide → History → Records → Return to workout (the same exercise, inputs and scroll position; the rest timer keeps running in the footer of every detail screen while away). Beside the owner's page 07. | It is a strip of the real frames above, not a recording of taps. |
+| **S6 Entry points** (360): [entry points](/api/attachments/4234369a-5e90-463d-82ad-9e1cdf9275b5/content) | 07 | LAST value → History at that session; Estimated 1RM → Records; PR line → Records at the record just beaten (state drawn after approval); Settings → Manage all records (the all-exercises screen, reached without a workout). | The PR-highlight and empty states are not drawn this round (owner's correction of 10 Dec). |
+
+The current pictures (68 files; the round 2 ones end `-v2`) are also in two zips attached as work products on LOC-969: [S1 to S3](/api/attachments/230ce997-373d-407b-ae8a-744bb5df9ed9/content) and [S4 to S6](/api/attachments/32039b74-0206-4f32-83db-3e190554af90/content). They replace the first zip.
+
+## Deviations from the PDF, each with the reason and where it is shown
+
+1. **A discreet overflow icon at the end of the name row (S1).** The PDF has none. The owner asked for no prominent "More" and for overflow to be kept for rare actions; the logger still has Film it, remove or add a set, exercise rest and skip, which have no labelled home. The alternative, the PDF literal, is the same frames without the three dots; the owner can strike them with no layout change.
+2. **Personal bests by reps: the prescribed range first, and only rep counts that are not beaten at more reps (S4).** The PDF lists 5, 6, 8, 10, 12 on open with the caption "Prioritises your current 6–10 rep range"; showing 5 and 12 first contradicts that caption and the owner's review ("prescribed range first, All reps to expand"), so the opening list is the rows inside the range and "All reps" adds the rest. Exact counts also contradict themselves on this sample (7 reps at 65 kg above 8 reps at 72.5 kg, and 6 reps at 72.5 kg beside 8 reps at 72.5 kg; the PDF's own 6 and 8 rows share 72.5 kg), so a rep count is listed only when no set with more reps matched or beat its weight: 5 (75 kg), 8 (72.5 kg), 10 (65 kg), 12 (60 kg). The alternative, every exact count, is the "exact-count alternative" picture and the plan's D2 as written.
+3. **"Best reps by weight" follows the Lifetime / 3 months choice (S4).** Today it is always the last three months (`exerciseHistory.js` `repsAtWeight`). The PDF asks for consistent filters; this is a change to that function, not a restyle.
+4. **Selected choice drawn as the PDF draws it: amber border and tint, no tick (S3, S4, S5).** The app's current selected grammar is an ink edge, a tick and semibold ink (`styles/selected.js`, design-system rule 8). The PDF is the newer authority and the owner's Settings guidance asks for no tick, so I followed it; every other chip in the app would need the same change to stay consistent.
+5. **LAST values underlined in amber (S1).** The PDF draws them so. Revision 1's review ruled underlined links out of the redesign (`TodayLine.js` 45); the PDF overrides that. The underline is the only thing marking a tap target there, so it carries meaning by shape, not colour.
+6. **"+10.6% vs prior session" is in the success ink (S3).** The PDF is green. `colors.success` (#2E7D32) clears 4.5:1 on the grey panel. The design-system doc has its own rule on status inks under colour-blind vision (rule 10), so the sign and the words carry the meaning as well as the colour.
+7. **Settings rows drawn without icons, with the PDF's shorter sentences (S5).** The production rows have icons and longer copy, and the shorter "Rest finished alert" and "Rest timer sounds" lines drop facts today's copy gives (it works with the phone locked; the timer's vibration keeps working either way). The PDF has neither; kept as drawn. Alternative: keep the icons on the four switch rows (today's render shows them).
+8. **The chart's "View data" text alternative is not drawn, and the newest point is ringed rather than filled amber (S3).** `VolyumeChart` draws a ring for its newest best point; the PDF fills the dot. Production keeps "View data" below the chart for screen readers.
+9. **At 1.3x text and over the screens stack (S1, S5).** The PDF is silent. Buttons, the strip and the settings stepper stack; History cells and Records cards also stack in the source, and the title moves into the scroll.
+10. **"Previous exercise" wraps at 360 (S1).** The Button's `singleLine` prop shrinks a label on a device; the browser render does not, so the frame shows two lines. Not a layout defect.
+11. **Dates read "14 Sept", not "14 Sep".** That is the app's own `formatDateLabel` in this locale.
+12. **The card is taller, and "Next exercise" is below the fold on open (S1).** Today's card fits 360 × 800 with Next exercise visible. The revised card is about 294 dp taller at 360 (about 280 at 412): roughly 150 dp for the buttons, the strip and the meta line, and 144 dp for the labelled row, Plan note, Rest timer and Previous / Next. Next exercise ends about 267 dp below the fold at 360 (about 138 at 412), and the rest timer is cut at the bottom at 412. The PDF page 02 fits all of it because it draws no warm-up row, no "Log remaining 2 sets" line and no PR line, which the logger keeps. The owner accepted more height for discoverability. A compaction would cost one of: the Plan note moved to Guide only (about 70 dp), the rest timer moved into the top bar, or Notes and Swap moved back into a menu (the thing the owner rejected). Not drawn; say which if the owner wants it.
+13. **The chart is given the PDF's 75 to 95 kg scale (S3).** `VolyumeChart` auto-fits its axis, which drew a 7 kg dip as a cliff on the first version. The build should pad the auto-fit scale (for example by at least 20% of the value) so small changes do not look dramatic; the owner has said load is not the only measure of progress.
+14. **The settings tab bar is kept (S5), and "Manage all records" needs one scroll at 360.** The PDF shows the bar and the row in one view; at 360 with the real tab bar the last panel starts under the fold.
+
+## Questions for the owner (not decided by me)
+
+- Is the overflow icon acceptable (deviation 1), or should those actions live elsewhere?
+- Selected choice: follow the PDF's amber fill everywhere (deviation 4), or keep today's ink edge and tick on other screens?
+- Where else should "Use for this set" appear? Drawn only on the History banner; the set-row sheet is the other candidate.
+- **Rep records: which rule?** The plan's D2 reads as exact counts (the best weight at exactly N reps), which on this sample puts 7 reps at 65 kg above 8 reps at 72.5 kg. Drawn instead: a rep count is listed only when no set with more reps matched or beat its weight. A third reading, "N reps or more", repeats the same weight for 6, 7 and 8. All three are drawn or described above; the exact version is the alternative picture. Which does the owner want?
+- On Records, should "Best at <weight>" use the weight in the open set (as drawn) or the last session's top weight when no set is open? (The plan says the former, falling back to the latter.)
+
+## Recommendation for plan D1: a sibling screen, not a variant of `ExerciseDetailScreen`
+
+`ExerciseDetailScreen` is 1,382 lines: goal card, substitutes, its own records query (the second records system) and hero-zoom routing from the Progress tab and the library. A `workoutContext` variant needs a different header (back "Workout", clock), fixed tabs, a footer that shows the rest timer, and no goal card or substitutes, so most of the screen would sit behind conditionals. I recommend a new `WorkoutExerciseDetailScreen`, pushed over `ActiveWorkout` (which stays mounted, so inputs, scroll and timers are untouched), that hosts three body components extracted for sharing: Guide, History and Records. `ExerciseDetailScreen` can then adopt the History and Records bodies later and drop its second records query, which is the one-system outcome the plan wants. The price is two screens to keep in step until that migration; the saving is that the workout route cannot regress the Progress-tab screen.
+
+## How Hevy, JEFIT and Strong present the same journey (public material only)
+
+- **Hevy:** each exercise has a History view listing every workout with sets, reps and weight; tapping a workout opens the whole session. Records (heaviest weight, estimated 1RM, best set and session volume) sit in a table lower on the exercise page. During logging it can pre-show last performance. ([help centre](https://help.hevyapp.com/hc/en-us/articles/35382889578135), [feature page](https://www.hevyapp.com/features/exercise-performance/)). Taken: open the workout from a history row; keep records on the same page as history.
+- **JEFIT:** on the log screen a chart icon opens the exercise's 1RM chart and its History, with a range from 14 days to lifetime; each set shows an estimated 1RM; a record message appears as you beat it. ([log and track](https://www.jefit.com/features/log-track), [one-rep max](https://www.jefit.com/features/one-rep-max)). Taken: a date range on the chart, and estimated 1RM visible on the logging screen.
+- **Strong:** I could not confirm its tab layout from public pages (its newer version is in early access), so I took nothing from it and make no claim. Other trackers' exercise pages (Fitbod, Repster) put charts and records in tabs on one exercise screen, which is the shape the PDF uses.
+- Not copied: any branding or layout. The Volyume white, charcoal and amber look is unchanged.
+
+## Not drawn, not checked
+
+- **Not drawn (owner's correction of 10 Dec):** empty history and empty records (the insufficient-data line is the one exception named in the brief), the PR highlight, assisted and bodyweight cards, the Reset confirm dialogs, the "View earlier records" state, and the Guide, History and Records pages at 2.0x. The Manage records page and the "Records since" banner are the two named reset frames.
+- **Clip check** (`scripts/paper-render/clipCheck.js`, text width only, 13 frames per set): 0 hits at 360 and 412 at 1.0x (all new screens, the real logger and Settings). At 2.0x the real logger and Settings frames have 0 hits; the only hits are the "N reps" column of the "All reps" table (6 runs at each width), a state outside the required set.
+- **Not checked:** any device, TalkBack or VoiceOver reading order, real touch-target measurement (targets are drawn at 48 dp or larger, but the `hitSlop` values were not measured), haptics and motion, the rest timer counting, the back gesture itself (the journey strip is built from frames), dark mode (the app is light-only), the 412 frames beyond a glance at the card and the clip check, and every PDF page beyond comparing its drawing with the render by eye. I compared each of the six PDF pages with its pair picture myself; the CEO and the reviewer check them again.
+- **Other LOC-855 tasks in flight (LOC-975 to 980):** nothing I found changes the four parts' layout. I did not read those branches.
+
+## Picture checksums (first 12 characters of sha256, then the first 8 of the attachment id)
+
+```
+S1-card-after-360-f1of2.png  cbbe303cbf05  49b8601f
+S1-card-after-360-f2of2.png  b8dce5068730  c09264af
+S1-card-after-360-fs2-f1of4.png  8538bf350ceb  f745b1d7
+S1-card-after-360-fs2-f2of4.png  1360ce885f4b  f056d5fb
+S1-card-after-360-fs2-f3of4.png  c1afd39b5fda  506110bf
+S1-card-after-360-fs2-f4of4.png  a275feafcc81  afe1c3cb
+S1-card-after-412-f1of2.png  9003dbbbae64  52d63d1e
+S1-card-after-412-f2of2.png  b044eaebbd69  39e808ba
+S1-card-after-412-fs2-f1of3.png  e6c608859b8b  e9820a26
+S1-card-after-412-fs2-f2of3.png  aa2eda8687df  db8c719b
+S1-card-after-412-fs2-f3of3.png  5517cd6f950c  57ee503e
+S1-card-before-360-f1of1.png  2cda61d9e081  5acd893a
+S1-card-before-412-f1of1.png  50a9d35895ee  6092ecc9
+S1-pair-card-360.png  e2a6e12edcf4  498a35e5
+S2-guide-360-f1of1.png  a5cafa545ed7  b766eaa3
+S2-guide-412-f1of1.png  7def90d4b63f  a39ecaa3
+S2-pair-guide-360.png  d118dff52c9b  7923f09a
+S3-history-360-f1of2-v2.png  8c0635366824  f9afcf9d
+S3-history-360-f2of2-v2.png  c3642e19816f  4bf81eb0
+S3-history-412-f1of2-v2.png  68d19ccf0d48  53babed1
+S3-history-412-f2of2-v2.png  06dbc366d178  b57b7ac2
+S3-history-from-last-360-f1of3-v2.png  e9267277346c  5b7a39c2
+S3-history-from-last-360-f2of3-v2.png  823376b5f314  1b6bd93a
+S3-history-from-last-360-f3of3-v2.png  c3642e19816f  7c3e8e9b
+S3-history-from-last-412-f1of2-v2.png  f1fdc8676c78  55f85f87
+S3-history-from-last-412-f2of2-v2.png  06dbc366d178  ce0e7d96
+S3-history-insufficient-360-f1of2.png  a6b39bbece5d  02ea2138
+S3-history-insufficient-360-f2of2.png  4946d66461e7  607d8759
+S3-pair-history-360-v2.png  27ac54c19b89  6964ddb5
+S4-manage-all-records-360-f1of1-v2.png  a2656e86c559  bbe04fdf
+S4-manage-all-records-412-f1of1-v2.png  484a18fa60c8  c0fc5335
+S4-manage-records-360-f1of1.png  319f38c32bd8  d2c07939
+S4-manage-records-412-f1of1.png  c241fbbd2760  55bd57c5
+S4-pair-records-360-v2.png  1dbf30e8586e  49cc7df6
+S4-records-360-f1of2-v2.png  a56b07f70acd  fdc5f763
+S4-records-360-f2of2-v2.png  fd8921cc783a  61bc2f70
+S4-records-412-f1of1-v2.png  c1c6f9565f28  f2b6c417
+S4-records-all-reps-360-f1of3-v2.png  b429779685bd  94951a45
+S4-records-all-reps-360-f2of3-v2.png  7cafa1f8355e  ec37636c
+S4-records-all-reps-360-f3of3-v2.png  2f9243fd614d  c894c976
+S4-records-all-reps-412-f1of2-v2.png  70fc7d47676d  d727e0a8
+S4-records-all-reps-412-f2of2-v2.png  a3019e7c1dab  be287200
+S4-records-exact-count-alternative-360-f1of2-v2.png  f1f8aed49140  6a102967
+S4-records-exact-count-alternative-360-f2of2-v2.png  89a1aa55438d  90c5a046
+S4-records-since-reset-360-f1of2-v2.png  dcdd1b76878a  87c9a867
+S4-records-since-reset-360-f2of2-v2.png  57e0e06741a9  b7681c77
+S5-pair-settings-360-v2.png  c428ae93e47f  1db55a24
+S5-settings-after-360-f1of2-v2.png  d71d3615dbeb  2b7bb08f
+S5-settings-after-360-f2of2-v2.png  3d98a976681f  aaf06b21
+S5-settings-after-360-fs2-f1of3-v2.png  44d15cdfb412  e32a23a3
+S5-settings-after-360-fs2-f2of3-v2.png  dceac737b526  228da339
+S5-settings-after-360-fs2-f3of3-v2.png  bf815cb0e1dd  d8e0b78d
+S5-settings-after-412-f1of1-v2.png  2168a9886517  66fdc455
+S5-settings-after-412-fs2-f1of2-v2.png  94f4adc33127  d7ca5fe8
+S5-settings-after-412-fs2-f2of2-v2.png  1bd486f8d0de  489f9640
+S5-settings-before-360-f1of2.png  32d4676da21a  bbac4a32
+S5-settings-before-360-f2of2.png  569c1ec7679c  74ab511b
+S5-settings-before-360-fs2-f1of4.png  b9eaad682915  e65953ec
+S5-settings-before-360-fs2-f2of4.png  f697206de109  f9a99406
+S5-settings-before-360-fs2-f3of4.png  bd72468c1158  b24f8aad
+S5-settings-before-360-fs2-f4of4.png  b9fef35bea76  21efd1c9
+S5-settings-before-412-f1of2.png  f7041ee56e52  641b7c14
+S5-settings-before-412-f2of2.png  7449457f6390  1f3aca10
+S5-settings-before-412-fs2-f1of3.png  8b75ba119b1a  20d66322
+S5-settings-before-412-fs2-f2of3.png  1be37f3fa28b  5fd4c3a9
+S5-settings-before-412-fs2-f3of3.png  a0f602eb21b6  e3c7061b
+S6-entry-points-360-v2.png  19c2b0424c5e  4234369a
+S6-journey-360-v2.png  442b1334eb90  6221cc5c
+```
+
+# Revision 1 (rejected on 6 Dec 2026): kept for history
 
 Written 2026-12-05 by builder-sonnet-3 on LOC-969. Authority: the `plan` document on LOC-960 (revision 2, decisions D1 to D8). Method and report shape follow `docs/design/LOC-757-suggestion-renders.md`. **No file under `src/` was changed.** 36 pictures: every group at 360 and 412 dp wide, device scale 2 (720 and 824 px wide); the card also at the phone's largest text size (2.0x).
 

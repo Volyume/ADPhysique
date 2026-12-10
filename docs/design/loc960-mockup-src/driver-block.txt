@@ -1,0 +1,17 @@
+// Add to a COPY of scripts/paper-render/paper-render.test.js: allow 'loc969' in the SET list (line ~168) and paste this block
+// just before `if (SET === 'kit-trial') {` in the first test. Nothing in the repository's harness was edited.
+  if (SET === 'loc969') {
+    // LOC-969 revision 2: the mock screens (scripts/paper-render/loc969/Mock.js), real components, one mount per screen.
+    const SCREENS = (process.env.LOC969_SCREENS || '').split(',').filter(Boolean);
+    const W = Number(process.env.PAPER_RENDER_WIDTH || 360);
+    const Hh = Number(process.env.LOC969_H || (W <= 360 ? 800 : 915)) - 24; // the page keeps its own 24 dp status-bar band above the screen
+    for (const screen of SCREENS) {
+      global.__LOC969__ = { screen, W, H: Hh };
+      // eslint-disable-next-line no-await-in-loop
+      REPORT.screens.push(await processScreen({
+        n: 'm', name: 'Mock', label: `m-${screen}`, group: null, route: null, stacks: [], tabBar: (screen === 'settingsAfter' || screen === 'manageAll') ? planByName('SettingsWorkoutScreen').tabBar : null, params: {},
+        mount: () => require('./loc969/Mock').default, minHeight: 0,
+      }, seed, 'light', { note: screen, suffix: '', skipCommunityMe: true }));
+    }
+  }
+
