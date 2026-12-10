@@ -203,7 +203,9 @@ const styles = StyleSheet.create({
   // the 16 dp margin and at 2.0x on the screen edge.
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
   rule: { height: StyleSheet.hairlineWidth },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
+  // No column gap: the approved row spaces its figures by the first one's 8 dp right padding, the rule, then 14 dp
+  // of left padding, so the divider sits about 8 dp after the first figure (a 24 dp gap pushed it to 32).
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: pv.space.md, marginTop: pv.space.sm },
   stat: { flexGrow: 1, flexBasis: 140, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingRight: pv.space.sm },
   statStacked: { flexBasis: '100%' },
   // The approved divider between two figures: a hairline on the second figure's leading side.

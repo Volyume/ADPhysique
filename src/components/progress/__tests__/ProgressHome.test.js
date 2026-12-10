@@ -457,6 +457,16 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
     expect(flat(second).borderLeftWidth).toBeGreaterThan(0);
   });
 
+  test('P4: no column gap between the figures, so the divider sits where the approved row puts it', () => {
+    const { r } = mountAt(1);
+    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
+    let row = first.parent;
+    while (row && typeof row.type !== 'string') row = row.parent;
+    // The row holding both figures: no columnGap (approved: first stat's 8 dp right padding, the rule, 14 dp left padding).
+    expect(flat(row).columnGap ?? 0).toBe(0);
+    expect(flat(first).paddingRight).toBe(require('../../../styles/theme').redesignTokens.space.sm);
+  });
+
   test('P4 at 2.0x: the figures stack one to a row, so there is no divider to draw', () => {
     const { r } = mountAt(2);
     const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
