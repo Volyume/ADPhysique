@@ -582,6 +582,17 @@ function completedWorkout(id, daysAgo = 1) {
   return { id, isCompleted: true, startedAt: Date.now() - daysAgo * 86400000, endedAt: Date.now() - daysAgo * 86400000 };
 }
 
+// LOC-1002: load HomeScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's budget. mountHome required it
+// lazily, so on a cold transform cache the first test compiled the whole Home
+// graph inside its own 20 s limit (41 s measured, then 17 of 23 failed in
+// sequence); it only passed in a full run because HomeScreen.redesign had
+// warmed the cache first.
+// After every mock and fixture above, so the screen sees the same modules a
+// test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
+
 // ─── S2 — active workout in progress: resume outranks every P1 occupant ───
 describe('State matrix — S2: active workout in progress', () => {
   test('Continue card renders; Today line is silent even with block-complete AND coach-decision eligible', async () => {

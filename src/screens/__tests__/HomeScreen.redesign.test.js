@@ -272,6 +272,7 @@ jest.setTimeout(20_000);
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 
 const origConsoleError = console.error;
 beforeAll(() => {
@@ -524,6 +525,15 @@ const NOT_LOGGED = /Not logged today/;
 const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|').replace(/\u00A0/g, ' ');
 
 beforeEach(() => { mockRedesign = true; });
+
+// LOC-1002: load HomeScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's 20 s budget. mountHome
+// required it lazily, so on a cold transform cache (every integration
+// checkout, every fresh worktree: the cache key includes the absolute path)
+// the first test compiled the whole Home graph inside its own limit, timed
+// out, and 33 more failed after it. After every mock above, so the screen sees
+// the same modules a test would.
+preloadModuleGraph(require.resolve('../HomeScreen'));
 
 describe('Today, redesigned: the main card in each state', () => {
   test('a training day: header, one Start workout, the options icon, the weigh-in row, no legacy chrome', async () => {
