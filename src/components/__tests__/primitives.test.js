@@ -17,7 +17,6 @@ jest.mock('expo-haptics', () => ({
 
 import Button from '../Button';
 import Card from '../Card';
-import GradientCard from '../GradientCard';
 import SectionLabel from '../SectionLabel';
 import { resolveTheme, withAlpha } from '../../styles/theme';
 
@@ -209,23 +208,6 @@ describe('Card', () => {
   test('default card treatment is quiet and tighter than primary controls', () => {
     const tree = create(<Card><Text>x</Text></Card>).toJSON();
     expect(JSON.stringify(tree)).toContain(colors.borderSubtle);
-  });
-});
-
-describe('GradientCard shim', () => {
-  test('forwards to Card and renders its children (no gradient)', () => {
-    const tree = create(<GradientCard tone="primary"><Text>hi</Text></GradientCard>).toJSON();
-    // Renders the Card surface; the redesign Card ignores the tone, so no accent border.
-    expect(JSON.stringify(tree)).not.toContain(withAlpha(colors.primary, 0.33));
-    expect(JSON.stringify(tree)).toContain(colors.surface);
-    expect(JSON.stringify(tree)).toContain('hi');
-  });
-  test('honours an explicit tint as the accent border', () => {
-    const tree = create(<GradientCard tint="#FFD700"><Text>x</Text></GradientCard>).toJSON();
-    expect(JSON.stringify(tree)).toContain(withAlpha('#FFD700', 0.33));
-  });
-  test('the dead intensity prop is accepted without throwing', () => {
-    expect(() => create(<GradientCard intensity={0.28}><Text>x</Text></GradientCard>)).not.toThrow();
   });
 });
 

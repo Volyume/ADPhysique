@@ -30,7 +30,7 @@ jest.mock('../../lib/supabase', () => ({
   resetPassword: jest.fn(),
 }));
 // TextField/Button pull in @gorhom/bottom-sheet and expo-haptics (native
-// Expo modules) at import; this suite tests LoginScreen's handler behaviour,
+// Expo modules) at import; this suite tests the sign-in sheet's handler behaviour,
 // not those components' internals, so stub them to plain host elements whose
 // props (value/onChangeText/onPress) stay inspectable.
 //
@@ -45,7 +45,7 @@ jest.mock('../../lib/supabase', () => ({
 // them into ordinary serialisable host nodes instead.
 jest.mock('../../components/TextField', () => {
   const React = require('react');
-  // forwardRef so LoginScreen's passwordRef (A5's email->password focus hop)
+  // forwardRef so the sheet's passwordRef (A5's email->password focus hop)
   // resolves to a real object with a `.focus()` the test can assert against,
   // exactly like the real TextField forwards its ref to the underlying input.
   const Comp = React.forwardRef((props, ref) => {
@@ -63,7 +63,16 @@ jest.mock('../../components/Button', () => (props) => {
 import {
   signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword,
 } from '../../lib/supabase';
-import LoginScreen from '../LoginScreen';
+import WelcomeScreen from '../WelcomeScreen';
+
+// The sign-in surface is Welcome with its sheet open. The Login route and the
+// 12-line LoginScreen shim that used to open it were removed (F-396, nothing
+// navigated to them), so this suite drives Welcome the way the shim did:
+// `intent: 'pro_signup'` opens create-account, anything else opens sign-in.
+function SignInSheet({ navigation, route }) {
+  const sheet = route?.params?.intent === 'pro_signup' ? 'signup' : 'signin';
+  return <WelcomeScreen navigation={navigation} route={{ params: { sheet } }} />;
+}
 
 function findGoogleButton(tree) {
   return tree.root.findByProps({ accessibilityLabel: 'Continue with Google' });
@@ -77,11 +86,11 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('LoginScreen OAuth feedback (A7)', () => {
+describe('Sign-in sheet OAuth feedback (A7)', () => {
   test('a cancelled sign-in shows a calm info toast (previously silent)', async () => {
     signInWithGoogle.mockResolvedValue({ cancelled: true });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
     await act(async () => { await google.props.onPress(); });
     await flush();
@@ -92,7 +101,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
   test('a provider error shows a calm fallback toast, never the raw SDK message (FR-2)', async () => {
     signInWithGoogle.mockResolvedValue({ error: { message: 'Network down' } });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
     await act(async () => { await google.props.onPress(); });
     await flush();
@@ -103,7 +112,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
   test('a genuine success shows neither toast (still driven by onAuthStateChange)', async () => {
     signInWithGoogle.mockResolvedValue({});
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
     await act(async () => { await google.props.onPress(); });
     await flush();
@@ -114,7 +123,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
   test('a thrown OAuth exception shows the same calm fallback toast, not just a log (EP-18/UI-07)', async () => {
     signInWithGoogle.mockRejectedValue(new Error('native bridge exception'));
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
     await act(async () => { await google.props.onPress(); });
     await flush();
@@ -130,7 +139,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
     let resolveFn;
     signInWithGoogle.mockReturnValue(new Promise((resolve) => { resolveFn = resolve; }));
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
 
     act(() => { google.props.onPress(); });
@@ -151,7 +160,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
     let resolveFn;
     signInWithGoogle.mockReturnValue(new Promise((resolve) => { resolveFn = resolve; }));
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
 
     act(() => { google.props.onPress(); });
@@ -171,7 +180,7 @@ describe('LoginScreen OAuth feedback (A7)', () => {
   });
 });
 
-describe('LoginScreen email + password (founder 2026-07-21)', () => {
+describe('Sign-in sheet email + password (founder 2026-07-21)', () => {
   function typeCreds(tree, e, p) {
     const emailField = tree.root.findByProps({ accessibilityLabel: 'Email address' });
     const pwField = tree.root.findByProps({ accessibilityLabel: 'Password' });
@@ -189,7 +198,7 @@ describe('LoginScreen email + password (founder 2026-07-21)', () => {
   test('sign in calls signInWithEmail and shows no toast on a returned session (onAuthStateChange drives)', async () => {
     signInWithEmail.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     typeCreds(tree, 'test@volyume.app', 'hunter2pw');
     const submit = tree.root.findByProps({ accessibilityLabel: 'Sign in with email' });
     await act(async () => { await submit.props.onPress(); });
@@ -201,7 +210,7 @@ describe('LoginScreen email + password (founder 2026-07-21)', () => {
   test('a wrong password maps to a calm message, never the raw SDK string', async () => {
     signInWithEmail.mockResolvedValue({ data: null, error: { message: 'Invalid login credentials' } });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     typeCreds(tree, 'test@volyume.app', 'wrongpw');
     const submit = tree.root.findByProps({ accessibilityLabel: 'Sign in with email' });
     await act(async () => { await submit.props.onPress(); });
@@ -211,7 +220,7 @@ describe('LoginScreen email + password (founder 2026-07-21)', () => {
 
   test('empty fields are blocked before any network call', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const submit = tree.root.findByProps({ accessibilityLabel: 'Sign in with email' });
     await act(async () => { await submit.props.onPress(); });
     await flush();
@@ -222,7 +231,7 @@ describe('LoginScreen email + password (founder 2026-07-21)', () => {
   test('toggling to sign-up routes the submit to signUpWithEmail', async () => {
     signUpWithEmail.mockResolvedValue({ data: { session: { user: { id: 'u2' } } }, error: null });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const toggle = tree.root.findByProps({ accessibilityLabel: 'Switch to creating an account' });
     act(() => { toggle.props.onPress(); });
     openEmailForm(tree);
@@ -242,7 +251,7 @@ describe('LoginScreen email + password (founder 2026-07-21)', () => {
  * the states the user must leave the app to act on stay on screen (E-8), and
  * the screen carries a visible back control (E-9).
  */
-describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
+describe('Sign-in sheet entry honesty and recovery (Wave B, D96)', () => {
   function typeEmail(tree, e) {
     const emailField = tree.root.findByProps({ accessibilityLabel: 'Email address' });
     act(() => { emailField.props.onChangeText(e); });
@@ -256,7 +265,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-1: the sign-up intent opens the form in create-account mode, fields collapsed behind "Continue with email"', async () => {
     let tree;
     await act(async () => {
-      tree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      tree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     expect(() => tree.root.findByProps({ accessibilityLabel: 'Continue with email' })).not.toThrow();
     expect(() => tree.root.findByProps({ accessibilityLabel: 'Create account with email' })).toThrow();
@@ -268,7 +277,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
 
   test('E-1: arriving without the intent still opens sign-in ("Already have an account?"), fields visible immediately', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen route={{ params: {} }} />); });
+    await act(async () => { tree = create(<SignInSheet route={{ params: {} }} />); });
     expect(() => tree.root.findByProps({ accessibilityLabel: 'Sign in with email' })).not.toThrow();
   });
 
@@ -281,7 +290,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
     });
     let tree;
     await act(async () => {
-      tree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      tree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     openEmailForm(tree);
     typeEmail(tree, 'already@volyume.app');
@@ -304,7 +313,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
     });
     let tree;
     await act(async () => {
-      tree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      tree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     openEmailForm(tree);
     typeEmail(tree, 'new@volyume.app');
@@ -327,7 +336,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-3: forgot password calls the reset helper and states the outcome conditionally', async () => {
     resetPassword.mockResolvedValue({ data: {}, error: null });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     typeEmail(tree, 'forgot@volyume.app');
     const link = tree.root.findByProps({ accessibilityLabel: 'Send a link to get back into your account' });
     await act(async () => { await link.props.onPress(); });
@@ -340,7 +349,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
 
   test('E-3: with no email typed, nothing is requested and the user is told what to do', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const link = tree.root.findByProps({ accessibilityLabel: 'Send a link to get back into your account' });
     await act(async () => { await link.props.onPress(); });
     await flush();
@@ -355,7 +364,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-5: a dead connection names connectivity instead of blaming the credentials', async () => {
     signInWithEmail.mockResolvedValue({ data: null, error: { message: 'Network request failed' } });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     typeEmail(tree, 'test@volyume.app');
     const pw = tree.root.findByProps({ accessibilityLabel: 'Password' });
     act(() => { pw.props.onChangeText('hunter2pw'); });
@@ -375,7 +384,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-5: an OAuth network failure names connectivity too', async () => {
     signInWithGoogle.mockResolvedValue({ error: { message: 'Network request failed' } });
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const google = findGoogleButton(tree);
     await act(async () => { await google.props.onPress(); });
     await flush();
@@ -392,7 +401,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-9: closing the sheet goes back when there is somewhere to go back to', async () => {
     const navigation = { canGoBack: () => true, goBack: jest.fn() };
     let tree;
-    await act(async () => { tree = create(<LoginScreen navigation={navigation} />); });
+    await act(async () => { tree = create(<SignInSheet navigation={navigation} />); });
     const close = tree.root.findByProps({ accessibilityLabel: 'Close' });
     await act(async () => { close.props.onPress(); });
     expect(navigation.goBack).toHaveBeenCalled();
@@ -401,7 +410,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
   test('E-9: and never pops when the screen is the stack root', async () => {
     const navigation = { canGoBack: () => false, goBack: jest.fn() };
     let tree;
-    await act(async () => { tree = create(<LoginScreen navigation={navigation} />); });
+    await act(async () => { tree = create(<SignInSheet navigation={navigation} />); });
     const close = tree.root.findByProps({ accessibilityLabel: 'Close' });
     await act(async () => { close.props.onPress(); });
     expect(navigation.goBack).not.toHaveBeenCalled();
@@ -409,7 +418,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
 
   test('E-9: inside the email form a visible control returns to the sign-up options', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />); });
+    await act(async () => { tree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />); });
     const open = tree.root.findByProps({ accessibilityLabel: 'Continue with email' });
     await act(async () => { open.props.onPress(); });
     const back = tree.root.findByProps({ accessibilityLabel: 'Back to sign-up options' });
@@ -419,7 +428,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
 
   test('no anonymous escape hatch survives anywhere on this screen', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     expect(html(tree)).not.toMatch(/without an account|continue as guest|skip for now/i);
   });
 });
@@ -428,7 +437,7 @@ describe('LoginScreen entry honesty and recovery (Wave B, D96)', () => {
 // upgrade. This pins the account step's tier-free framing: the mode heading,
 // the single why-account line, and the trust line in both modes, plus the
 // absence of any trial/Pro/payment-card copy.
-describe('LoginScreen fully-free account step framing', () => {
+describe('Sign-in sheet fully-free account step framing', () => {
   // The sheet's own subtree: Welcome renders behind it and carries its own
   // copy ("Completely free · No ads"), which is not the account step's.
   const html = (tree) => {
@@ -442,13 +451,13 @@ describe('LoginScreen fully-free account step framing', () => {
   test('heading reads "Create your account" in create-account mode, "Welcome back" in sign-in mode', async () => {
     let signupTree;
     await act(async () => {
-      signupTree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      signupTree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     expect(html(signupTree)).toContain('Create your account');
     expect(html(signupTree)).not.toContain('Welcome back');
 
     let signinTree;
-    await act(async () => { signinTree = create(<LoginScreen route={{ params: {} }} />); });
+    await act(async () => { signinTree = create(<SignInSheet route={{ params: {} }} />); });
     expect(html(signinTree)).toContain('Welcome back');
     expect(html(signinTree)).not.toContain('Create your account');
   });
@@ -457,18 +466,18 @@ describe('LoginScreen fully-free account step framing', () => {
     // D145 (2026-09-04): one short line per mode on what the account is for.
     let signupTree;
     await act(async () => {
-      signupTree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      signupTree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     expect(html(signupTree)).toContain('Keep your training, nutrition and progress synced across devices.');
     let signinTree;
-    await act(async () => { signinTree = create(<LoginScreen />); });
+    await act(async () => { signinTree = create(<SignInSheet />); });
     expect(html(signinTree)).toContain('Sign in to pick up where you left off.');
   });
 
   test('the trust line shows in both modes and names no payment card, no trial, no Pro', async () => {
     let signupTree;
     await act(async () => {
-      signupTree = create(<LoginScreen route={{ params: { intent: 'pro_signup' } }} />);
+      signupTree = create(<SignInSheet route={{ params: { intent: 'pro_signup' } }} />);
     });
     // D145 (second pass): no marketing line on the account step at all;
     // the only foot text is the in-app privacy policy link.
@@ -476,7 +485,7 @@ describe('LoginScreen fully-free account step framing', () => {
     expect(html(signupTree)).toContain('Privacy policy');
 
     let signinTree;
-    await act(async () => { signinTree = create(<LoginScreen route={{ params: {} }} />); });
+    await act(async () => { signinTree = create(<SignInSheet route={{ params: {} }} />); });
     expect(html(signinTree)).not.toMatch(/No ads|Works fully offline|Export your data/);
 
     expect(html(signupTree)).not.toMatch(/trial|\bPro\b|payment card|14 day/i);
@@ -489,10 +498,10 @@ describe('LoginScreen fully-free account step framing', () => {
 // though EmailPasswordFields.js already implements one (unused here per the
 // fix-in-place ruling -- smaller blast radius on the primary sign-in funnel
 // than swapping the whole form component).
-describe('LoginScreen focus hop + password visibility (A5)', () => {
+describe('Sign-in sheet focus hop + password visibility (A5)', () => {
   test('email is a genuine text keyboard: returnKeyType="next" advances focus to password on submit', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const emailField = tree.root.findByProps({ accessibilityLabel: 'Email address' });
     expect(emailField.props.returnKeyType).toBe('next');
     expect(typeof emailField.props.onSubmitEditing).toBe('function');
@@ -504,7 +513,7 @@ describe('LoginScreen focus hop + password visibility (A5)', () => {
 
   test('password starts hidden, and the toggle reveals it and flips its own label', async () => {
     let tree;
-    await act(async () => { tree = create(<LoginScreen />); });
+    await act(async () => { tree = create(<SignInSheet />); });
     const passwordField = () => tree.root.findByProps({ accessibilityLabel: 'Password' });
     expect(passwordField().props.secureTextEntry).toBe(true);
 

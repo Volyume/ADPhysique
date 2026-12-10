@@ -19,8 +19,8 @@
  *
  * The pure composition lives in src/lib/weeklyStory.js (buildWeeklyStory);
  * this screen only fetches the already-existing reads and renders the
- * result. Pro-gated the same way as CoachOutputScreen (withProGuard in
- * RootNavigator), since it narrates nutrition/coaching content.
+ * result. It is registered ungated like every other screen (fully free since
+ * D137; the withProGuard wrapper it once had is gone).
  *
  * ED-safety: mirrors CoachHeldHistoryScreen/CoachOutputScreen's fail-CLOSED
  * suppression contract — an open ED-pattern flag, calm mode, or a failed

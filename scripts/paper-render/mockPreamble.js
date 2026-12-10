@@ -40,8 +40,7 @@
  *      treeToHtml.js): a paper-render harness draws a component's actual
  *      SVG rather than leaving an unknown-type box where a design reviewer
  *      would look.
- *   7. GradientCard renders for real (see its own site below), and the
- *      modules below that changed in the rework are named where they sit:
+ *   7. The modules below that changed in the rework are named where they sit:
  *      react-native (window size, FlatList rows, AccessibilityInfo),
  *      react-native-vision-camera, expo-constants and expo-application (the
  *      real app.json values), react-native-gesture-handler's Gesture builders.
@@ -457,11 +456,8 @@ jest.mock('../../src/components/FeedbackSheet', () => {
 // rendering screens already exercise successfully through this same mock
 // wall.
 
-// GradientCard: NOT stubbed here (departure 7, this file's header).
-// screen-mount.test.js stubs it to a bare string type, but the component is a
-// compatibility shim over Card (a plain View), no gradient and no native
-// module, and the stub drew a grey type label on every card that uses it
-// (the Year of Lifts story cards).
+// GradientCard was removed (F-011): its one call site now uses Card, a plain
+// View, so there is nothing to stub here.
 
 // ADDED BEYOND screen-mount's preamble: the shared react-native mock
 // (__mocks__/react-native.js) is used unchanged except for three things,

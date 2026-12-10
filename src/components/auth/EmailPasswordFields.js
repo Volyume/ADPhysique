@@ -5,8 +5,9 @@ import useTheme from '../../hooks/useTheme';
 import TextField from '../TextField';
 import { touchTarget } from '../../styles/layout';
 
-// The email + password inputs shared by the LoginScreen and the Pro onboarding
-// account step. Presentational only: it owns the focus styling and the
+// The email + password inputs. No screen imports this today: the Welcome
+// sign-in sheet (AuthSheet) draws its own fields, and the Pro onboarding
+// account step is OAuth only. Presentational only: it owns the focus styling and the
 // show/hide toggle; the screen owns the values, the submit, and all auth logic.
 // `mode` is 'signin' or 'signup' and only changes the placeholder and the
 // autofill hints, never behaviour.

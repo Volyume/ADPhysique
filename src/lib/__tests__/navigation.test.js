@@ -118,7 +118,7 @@ describe('navigation integrity', () => {
     const exempt = new Set([
       'HomeTab', 'PlansTab', 'ProgressTab', 'ProfileTab',
       'Home', 'Plans', 'Progress', 'You',
-      'Welcome', 'Login', 'FirstRun',
+      'Welcome', 'FirstRun',
     ]);
     const orphans = [];
     for (const name of registered) {

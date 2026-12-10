@@ -1,5 +1,5 @@
 /**
- * The shared auth UI extracted from LoginScreen and the Pro onboarding account
+ * The shared auth UI extracted from the old sign-in screen and the Pro onboarding account
  * step (H7, shared form UI only). Presentational smoke tests: the controls fire
  * the callbacks the screens depend on. No auth logic lives in these components.
  */

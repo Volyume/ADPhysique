@@ -237,9 +237,7 @@ describe('C14 the live matrix — a new category cannot slip through unclassifie
   const NOT_USER_CONTROLLED = {
     // Mandatory transactional / account integrity. No opt-out by policy.
     [CATEGORY.SUBSCRIPTION_PAYMENT_FAILURE]: 'transactional: a failed charge',
-    [CATEGORY.SUBSCRIPTION_EXPIRING]: 'transactional: the subscription is ending',
     [CATEGORY.CASCADE_GATE]: 'account integrity: entitlement change',
-    [CATEGORY.COACH_TRIAL_ENDING]: 'transactional: the trial is ending',
     [CATEGORY.TRIAL_DAY3]: 'trial lifecycle, single-shot',
     // Safety surfaces. In-app only by policy; a switch would be a way to
     // turn safety off, which is never offered.

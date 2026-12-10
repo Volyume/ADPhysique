@@ -1,6 +1,7 @@
 /**
  * weeklyCoach.js
- * Core algorithm for Volyume Pro weekly coaching output.
+ * Core algorithm for the weekly coaching output (every user: Volyume is fully
+ * free, so there is no Pro tier to scope it to).
  * Pure functions only, no side effects, no DB calls, no I/O.
  *
  * Translates check-in data + weight trend + training data into a

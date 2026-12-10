@@ -1,3 +1,10 @@
+/**
+ * DORMANT SINCE D137 (F-396): Volyume is fully free (CLAUDE.md section 1), so this
+ * file is not registered in any navigator and nothing reaches it at runtime.
+ * It stays on disk on purpose: re-arming monetisation is a deliberate two-step
+ * (flip FULL_ACCESS_FOR_ALL and re-register the billing surfaces). Do not delete
+ * it or design against it.
+ */
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, ScrollView, Platform, KeyboardAvoidingView, Linking } from 'react-native';
 import Text from '../components/Text';
@@ -345,7 +352,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
   // restoreSessionFromCloud which sets tier from the cloud row. New users
   // (no users_profile row yet) need the tier set explicitly though, so
   // we listen briefly for the session and then activate. This mirrors
-  // LoginScreen.handleOAuth + ProOnboardingScreen.handleOAuthOnboarding.
+  // AuthSheet.handleOAuth + ProOnboardingScreen.handleOAuthOnboarding.
   async function handleOAuth(provider) {
     // VOLYUME-2B: under Fabric the native Apple button can fire onPress twice
     // per tap; the duplicate authorization request always died with Apple

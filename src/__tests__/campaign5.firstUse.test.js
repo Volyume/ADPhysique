@@ -102,8 +102,8 @@ describe('QUIZ-FIRST ONBOARDING: removed, and it stays removed (founder 2026-10-
 describe('ACCOUNT: no anonymous flow (identity invariant, standing)', () => {
   test('the account sheet offers no way in without an account', () => {
     // D145 (third pass): the auth surface is components/auth/AuthSheet.js,
-    // a sheet over Welcome; LoginScreen.js is the route that opens it.
-    for (const f of ['components/auth/AuthSheet.js', 'screens/LoginScreen.js']) {
+    // a sheet over Welcome (the Login route that once opened it is gone).
+    for (const f of ['components/auth/AuthSheet.js', 'screens/WelcomeScreen.js']) {
       const src = stripComments(read(f));
       expect(src).not.toMatch(/[Cc]ontinue without an account/);
       expect(src).not.toMatch(/anonymous|isLocal|guest|skip sign|local user/i);
@@ -118,10 +118,11 @@ describe('ACCOUNT: no anonymous flow (identity invariant, standing)', () => {
 });
 
 describe('ACCOUNT: the sign-up CTA opens a sign-up form (E-1, D96)', () => {
-  test('the Login route reads the intent param and Welcome opens the sheet in sign-up mode', () => {
-    const src = read('screens/LoginScreen.js');
-    expect(src).toMatch(/route\?\.params\?\.intent === 'pro_signup' \? 'signup' : 'signin'/);
-    // And Welcome's CTA opens create-account, not sign-in.
+  test('there is no Login route or shim: Welcome opens the sheet in sign-up mode', () => {
+    // F-396: the Login route and LoginScreen shim are gone; nothing navigated to them.
+    expect(fs.existsSync(path.join(__dirname, '..', 'screens', 'LoginScreen.js'))).toBe(false);
+    expect(read('navigation/RootNavigator.js')).not.toMatch(/name="Login"/);
+    // Welcome's CTA opens create-account, not sign-in.
     expect(stripComments(read('screens/WelcomeScreen.js'))).toMatch(/setSheet\('signup'\)/);
   });
 
@@ -2165,9 +2166,9 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
   });
 
   // RA-8 (trial thread on the pro_signup sign-in screen) removed: Volyume
-  // is fully free (founder ruling), so LoginScreen.js carries no trial
+  // is fully free (founder ruling), so the sign-in surface carries no trial
   // copy any more. The pro_signup param still opens create-account mode
-  // (LoginScreen.test.js E-1 pins that behaviour).
+  // (WelcomeSignInSheet.test.js E-1 pins that behaviour).
 });
 
 describe('REVIEW B: the interruption and state findings stay fixed (RB-1..RB-12, D96)', () => {

@@ -1000,10 +1000,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
     : { shifted: false };
   const [checkinDay, setCheckinDay] = useState(0);
 
-  // Step 1, account. OAuth only (Apple/Google), the email + password path was
-  // removed (founder 2026-07-01) because email confirmation was flaky. OAuth
-  // completes the account inside handleOAuthOnboarding, which sets
-  // accountCreated and advances to step 2; there is no signup/signin mode.
+  // Step 1, account. This step offers the Apple/Google buttons only. Email and
+  // password is available (re-added 2026-07-21, founder order) on the Welcome
+  // sign-in sheet (components/auth/AuthSheet.js), not here, and a signed-in
+  // user never sees step 1 at all. OAuth completes the account inside
+  // handleOAuthOnboarding, which sets accountCreated and advances to step 2;
+  // there is no signup/signin mode on this step.
   // RA-3: initialised alongside `step` above, for the same reason - a
   // signed-in user starts at step 2 with the account leg already done.
   const [accountCreated, setAccountCreated] = useState(() => !!(user && !user.isLocal));
@@ -1371,7 +1373,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // launch failure, malformed config) used to leave the wizard silently
       // returning to idle with no explanation. Show the same calm fallback
       // sentence as the resolved-error branch above (same fix pattern as
-      // LoginScreen and ProUpgradeScreen's oauth.threw catches).
+      // AuthSheet's and ProUpgradeScreen's oauth.threw catches).
       appAlert('Sign-in failed', "That did not go through. Please try again.");
     } finally {
       oauthInFlightRef.current = false;
@@ -2696,8 +2698,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
               title="Your account"
               sub="This keeps your plan and coaching history tied to you. The training setup comes next."
             >
-              {/* OAuth only (Apple on iOS, Google on Android). The email +
-                  password path was removed (founder 2026-07-01); OAuth needs no
+              {/* Apple and Google only on this step (email and password lives
+                  on the Welcome sign-in sheet, AuthSheet). OAuth needs no
                   verification round-trip and either creates the account or signs
                   into the existing one. handleOAuthOnboarding advances to step 2
                   on success. */}

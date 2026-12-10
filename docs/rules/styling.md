@@ -215,8 +215,10 @@ are documented inline where they occur; see `docs/DESIGN_SYSTEM.md`'s
 Ruled by the founder 2026-09-14 (**D165**, with **D164** behind it and
 **D166** carrying their ED-safety answers and three corrections to the lead's
 plan). Full plan and evidence:
-`docs/design-redesign-2026-09-14/20-DIRECTION-AND-PLAN.md`. Guarded by
-`src/__tests__/designDirectionD.guard.test.js`.
+`docs/design-redesign-2026-09-14/20-DIRECTION-AND-PLAN.md`. Its guard test
+(`designDirectionD.guard.test.js`) was deleted with the revert of that direction
+(commit `35fbdfeb1`); the live guards are `scripts/redesign-sweep` and the design
+system in `docs/design/stage2-design-system.md`.
 
 The founder's own statement of the direction, recorded verbatim because it
 supersedes any paraphrase: *"Volyume should not look like a fitness app. It
