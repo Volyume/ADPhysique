@@ -30,12 +30,14 @@ import Chip from '../Chip';
 import SectionHeader from './SectionHeader';
 import { useToast } from '../Toast';
 import { spacing, type } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import useTheme from '../../hooks/useTheme';
 import { SESSION_DAYS, SESSION_TIME_BANDS, buildSessionRefPayload } from '../../lib/community';
 
 export default function SessionSheet({
   visible, onClose, myGym = null, otherGym = null, onSend,
 }) {
+  const side = useBodySide();
   const t = useTheme();
   const toast = useToast();
   const [day, setDay] = useState(null);
@@ -73,7 +75,7 @@ export default function SessionSheet({
       onClose={() => { reset(); onClose?.(); }}
       accessibilityLabel="Suggest a training session"
     >
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Suggest a session" onClose={() => { reset(); onClose?.(); }} />
       </View>
       <View style={styles.body}>
@@ -121,7 +123,7 @@ export default function SessionSheet({
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg },
+  headerBleed: {},
   body: { gap: spacing.lg, paddingTop: spacing.md },
   line: { ...type.bodySm },
   field: { gap: spacing.sm },

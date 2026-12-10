@@ -28,15 +28,26 @@ export function useHeaderSide(fallback) {
 }
 
 /**
- * The side a stack or sheet header pads by (LOC-975, D12). Inside a Page (or a PageHeader) it is that page's side;
- * outside one, with the redesign on, it is the page token for the live width, the same number `t.screenPadding` and
- * `usePageSide()` give, so a bare header and the content under it share one edge and no screen needs a wrapper just
- * to line up. With the redesign off it keeps the fixed 16 the old look always drew.
+ * The page token for a body that is not inside a `Page` (LOC-975, D12): a bottom sheet's gutter, the content
+ * under a bare stack header, a row's own gutter. With the redesign on it is the page token for the live width
+ * (24, or 16 at 360 and under), the same number `t.screenPadding` and `usePageSide()` give; with it off it keeps the
+ * fixed 16 (`spacing.lg`) the old look always drew. It reads no `Page` context, so a body and the header over it
+ * never differ.
  */
-export function useStackHeaderSide() {
+export function useBodySide() {
   const t = useTheme();
   const { width } = useWindowDimensions();
-  return useHeaderSide(t.redesign ? redesignTokens.space.pageSide(width) : spacing.lg);
+  return t.redesign ? redesignTokens.space.pageSide(width) : spacing.lg;
+}
+
+/**
+ * The side a stack or sheet header pads by (LOC-975, D12). Inside a Page (or a PageHeader) it is that page's side;
+ * outside one it is `useBodySide()`, so a bare header and the body under it share one edge and no screen needs a
+ * wrapper just to line up.
+ */
+export function useStackHeaderSide() {
+  const bodySide = useBodySide();
+  return useHeaderSide(bodySide);
 }
 
 /**

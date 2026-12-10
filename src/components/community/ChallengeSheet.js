@@ -18,6 +18,7 @@ import Chip from '../Chip';
 import TextField from '../TextField';
 import SectionHeader from './SectionHeader';
 import { spacing } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import {
   CHALLENGE_NAME_MAX, CHALLENGE_TARGET_MAX, CHALLENGE_LENGTH_CHOICES, challengeWindow,
 } from '../../lib/community/challenges';
@@ -29,6 +30,7 @@ const START_CHOICES = Object.freeze([
 const lengthLabel = (days) => `${days / 7} ${days === 7 ? 'week' : 'weeks'}`;
 
 export default function ChallengeSheet({ visible, onClose, onCreate }) {
+  const side = useBodySide();
   const [name, setName] = useState('');
   const [start, setStart] = useState('today');
   const [days, setDays] = useState(7);
@@ -57,7 +59,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Start a challenge">
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Start a challenge" onClose={onClose} />
       </View>
       <View style={styles.body}>
@@ -105,7 +107,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   body: { gap: spacing.sm, paddingBottom: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
 });

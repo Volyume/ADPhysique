@@ -28,6 +28,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, radius, type, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { useBodySide } from './Page';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 import ModalHeader from './ModalHeader';
@@ -63,6 +64,8 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // The page token, so the rows and the header over them share one edge (LOC-975, D12).
+  const side = useBodySide();
   const suppressed = usePhotoSuppression();
   const { points, comparableCount, totalCount } = useMemo(() => buildTrendPoints(scans), [scans]);
   const [expandedId, setExpandedId] = useState(null);
@@ -79,7 +82,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
 
   function renderSubheader() {
     return (
-      <View style={styles.subheaderRow}>
+      <View style={[styles.subheaderRow, { paddingHorizontal: side }]}>
         <Text style={[styles.subtitle, live.subtitle]}>
           Comparable photo sets only. Gaps are shown, never smoothed over.
         </Text>
@@ -122,11 +125,11 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
       {renderHeader()}
       {renderSubheader()}
       {ladderLabel ? (
-        <View style={styles.ladderRow}>
+        <View style={[styles.ladderRow, { paddingHorizontal: side }]}>
           <Text style={[styles.ladderText, live.ladderText]}>{ladderLabel}</Text>
         </View>
       ) : null}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         {points.map((point, index) => {
           const dateLabel = formatProgressPhotoDay(point.capturedAt);
           const expanded = expandedId === point.scanId;
@@ -184,13 +187,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xxs,
-    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
   subtitle: { ...type.caption, color: colors.textMuted, lineHeight: 18, flex: 1 },
-  ladderRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
+  ladderRow: { marginBottom: spacing.sm },
   ladderText: { ...type.bodyStrong, color: colors.textPrimary },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  content: { paddingBottom: spacing.xxl },
   placeholder: { alignItems: 'center', marginTop: spacing.xxxl, gap: spacing.sm, paddingHorizontal: spacing.xl },
   placeholderText: { ...type.bodyStrong, color: colors.textPrimary, textAlign: 'center' },
   row: { gap: 0 },

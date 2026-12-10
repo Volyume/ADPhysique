@@ -711,7 +711,8 @@ const styles = StyleSheet.create({
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   // One app (founder verdict 2026-10-08): a post is a Card, spacing.md apart.
   postCard: { marginBottom: spacing.lg },
-  hero: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  // The Band around it is the one side gutter (`t.screenPadding`, the page token); no padding of its own here (LOC-975, D12).
+  hero: { gap: spacing.md, paddingVertical: spacing.md },
   heroRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   heroBody: { flex: 1, gap: spacing.xxs },
   counts: { flexDirection: 'row', gap: spacing.lg },
@@ -719,7 +720,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
   skeletonHero: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md,
   },
   skeletonHeroLines: { flex: 1, gap: spacing.xxs },
   skeletonHandle: { marginTop: spacing.xs },

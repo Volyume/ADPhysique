@@ -30,7 +30,7 @@ describe('ShareCardScreen EP-11/UI-03 responsive preview width guard', () => {
     // read now takes the height too, for the phone's own shape; the width
     // is still the real window width.
     expect(SRC).toMatch(/const \{ width: windowWidth, height: windowHeight \} = useWindowDimensions\(\);/);
-    expect(SRC).toMatch(/const previewW = Math\.min\(PREVIEW_DISPLAY_W, windowWidth - 2 \* spacing\.lg\);/);
+    expect(SRC).toMatch(/const previewW = Math\.min\(PREVIEW_DISPLAY_W, windowWidth - 2 \* t\.screenPadding\);/);
   });
 
   test('the preview height is derived from the responsive width, not the fixed constant', () => {

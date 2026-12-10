@@ -4,6 +4,7 @@ import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { useBodySide } from './Page';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import ModalHeader from '../components/ModalHeader';
@@ -55,6 +56,8 @@ export default function ExerciseConflictSheet({
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // The page token, so the intro, list and footnote share the header's edge (LOC-975, D12).
+  const side = useBodySide();
   const [pickerFor, setPickerFor] = useState(null);
   const [resolved, setResolved] = useState({});
 
@@ -125,14 +128,14 @@ export default function ExerciseConflictSheet({
                 : 'This plan includes exercises you set aside'}
             onClose={onClose}
           />
-          <Text style={[styles.intro, live.intro]}>
+          <Text style={[styles.intro, live.intro, { paddingHorizontal: side }]}>
             {blocked
               ? 'Everything that would normally fit here is set aside, so Volyume has left these slots empty rather than putting back something you asked it not to suggest.'
               : hasCapability
                 ? 'You chose this plan, and some of it clashes with your injuries or limitations, or is set aside. Both facts stand, so each row below is your call.'
                 : 'You chose this plan, and Volyume also remembers what you asked it to stop suggesting. Both still stand, so this is your call.'}
           </Text>
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView contentContainerStyle={[styles.list, { paddingHorizontal: side }]}>
             {conflicts.map((c) => {
               const state = resolved[c.exerciseId];
               return (
@@ -198,7 +201,7 @@ export default function ExerciseConflictSheet({
             })}
           </ScrollView>
           {!blocked ? (
-            <Text style={[styles.footnote, live.footnote]}>
+            <Text style={[styles.footnote, live.footnote, { paddingHorizontal: side }]}>
               Keeping one here does not change what Volyume suggests elsewhere. It stays out of suggestions until you allow it again under Injuries & limitations.
             </Text>
           ) : null}
@@ -232,8 +235,8 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
     paddingBottom: spacing.lg,
   },
-  intro: { ...type.caption, color: colors.textMuted, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  list: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  intro: { ...type.caption, color: colors.textMuted, paddingBottom: spacing.md },
+  list: { gap: spacing.sm },
   row: { padding: spacing.md, gap: spacing.xs },
   name: { ...type.body, color: colors.textPrimary },
   where: { ...type.captionTight, color: colors.textMuted },
@@ -244,7 +247,7 @@ const styles = StyleSheet.create({
   // conflict surface. The floor rides on the buttons themselves so a
   // wrapped row keeps every control at full height.
   actionBtn: { minHeight: spacing.xxxl },
-  footnote: { ...type.captionTight, color: colors.textMuted, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  footnote: { ...type.captionTight, color: colors.textMuted, paddingTop: spacing.md },
   // Round 18 (J2): the md button is ~46dp effective (12+22+12) with no
   // hitSlop - 2dp under the styling law's 48 minimum, on the very sheet
   // round 17 floored. Same per-call-site floor as the sm actions above.
