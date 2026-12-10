@@ -227,7 +227,6 @@ export default function HomeScreen({ navigation, route }) {
     heroBody: { ...t.type.bodySm, color: t.colors.textSecondary },
     mesoBriefChip: { backgroundColor: t.colors.surface2 },
     mesoBriefText: { ...roleStyle('detailSmall'), color: t.colors.textSecondary },
-    workoutOptionsText: { color: t.colors.textSecondary },
     // Campaign 22 Phase 2 Stage 2 (§7/§17 R5): the "Progress at a glance"
     // card is removed (3-way duplication fix); its live styles go with it.
     coachBriefLineText: { ...t.type.bodySm, color: t.colors.textSecondary },
@@ -2868,7 +2867,6 @@ export default function HomeScreen({ navigation, route }) {
                 onPress={() => setShowChangeWorkout(true)}
                 accessibilityLabel="Workout options"
                 fullWidth={false}
-                textStyle={[styles.workoutOptionsText, live.workoutOptionsText]}
               />
             </View>
             {/* C18 ONE-TIME SKIP moved into the Options sheet (Founder device
@@ -3346,11 +3344,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   startSplit: { flex: 1, marginTop: 0 },
-  // Button adoption: box/fill/radius/padding now come from <Button
-  // variant="secondary">; only the label colour override survives (the
-  // shared secondary variant's default fg is textPrimary, this stays the
-  // slightly quieter textSecondary it always was).
-  workoutOptionsText: { color: colors.textSecondary },
 
   // No plan, plan-first section
   noPlanSection: { gap: spacing.md },

@@ -170,13 +170,22 @@ describe('weight cell', () => {
 describe('R2 radius cohesion (2026-07-11)', () => {
   // Lead-ruled one-liner: the "Logged" pill joins the pill/chip/badge class at
   // radius.full (FOOD-DESIGN-STANDARD.md section 4). The strip's OTHER inner sm
-  // radii (metricIcon/weightField/saveAction) are a recorded density decision and
+  // radii (metricIcon/weightField) are a recorded density decision and
   // deliberately stay radius.sm; pinned here so neither side drifts.
   test('loggedPill is a borderless rounded rectangle, not a pill (F-323); density-exception radii stay sm', () => {
     expect(SOURCE).toMatch(/loggedPill:\s*\{[\s\S]*?borderRadius:\s*radius\.md/);
     expect(SOURCE).toMatch(/metricIcon:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
     expect(SOURCE).toMatch(/weightField:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
-    expect(SOURCE).toMatch(/saveAction:\s*\{[\s\S]*?borderRadius:\s*radius\.sm/);
+    // The Save weight button draws its radius, padding, label and disabled look from the shared Button (no local restyle).
+    expect(SOURCE).not.toMatch(/saveBtn:\s*\{[^}]*(borderRadius|padding|opacity|fontSize)/);
+  });
+});
+
+describe('the weigh-in entry restacks at large text (clip check, 360 wide at 2.0x)', () => {
+  test('the entry row wraps and the field group keeps a minimum width, so the Save action drops under it instead of cutting the figure', () => {
+    expect(SOURCE).toMatch(/inputRow:\s*\{[^}]*flexWrap:\s*'wrap'/);
+    expect(SOURCE).toMatch(/kgField:\s*\{[^}]*minWidth:\s*160/);
+    expect(SOURCE).toMatch(/stFields:\s*\{[^}]*minWidth:\s*160/);
   });
 });
 

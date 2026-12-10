@@ -94,7 +94,6 @@ export default function TodayStrip({
     logPrompt: { ...t.type.label, color: t.colors.textPrimary },
     logWhy: { ...roleStyle('detailSmall'), color: t.colors.textMuted },
     unit: { ...roleStyle('detailSmall'), color: t.colors.textMuted },
-    saveActionText: { ...t.type.label, color: t.colors.textPrimary },
   };
   const [weightInput, setWeightInput] = useState('');
   const [weightInputSt, setWeightInputSt] = useState('');
@@ -245,8 +244,7 @@ export default function TodayStrip({
           // button must not take its haptic away.
           tick
           fullWidth={false}
-          style={[styles.saveAction, (!hasDraft || savingWeight) && styles.saveActionDisabled]}
-          textStyle={[styles.saveActionText, live.saveActionText]}
+          style={styles.saveBtn}
           onPress={submitWeight}
           disabled={!hasDraft || savingWeight}
           // F-448: a disabled primary says why. Only the old look draws this button as a primary; the
@@ -480,7 +478,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xxs,
     // F-323 / F-008: a rounded rectangle with no outline, not a pill. The
-    // strip's OTHER inner sm radii (metricIcon/weightField/saveAction) are a
+    // strip's OTHER inner sm radii (metricIcon/weightField) are a
     // recorded density decision and stay radius.sm.
     borderRadius: radius.md,
     backgroundColor: colors.surface2,
@@ -489,12 +487,8 @@ const styles = StyleSheet.create({
   loggedPillText: { ...roleStyle('detailSmall'), color: colors.textPrimary },
   logPrompt: { ...type.label, color: colors.textPrimary },
   logWhy: { ...roleStyle('detailSmall'), color: colors.textMuted, marginTop: spacing.xxs },
-  // R9/D70: fill/radius/label now come from the shared <Button
-  // variant="primary">; the compact strip keeps its own minHeight/vertical
-  // padding so the pill stays this row's height, not Button's roomier default.
+  // The shared Button draws the whole look and size; only its placement stays local.
   metricAction: {
-    minHeight: 30,
-    paddingVertical: spacing.xs,
     // Founder device screenshot (Today truth repair): the Log button sat
     // ABOVE the row's icon/text instead of level with them. Button applies
     // `alignSelf: fullWidth ? 'stretch' : 'flex-start'`, and this button is
@@ -507,13 +501,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   editHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stFields: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', flex: 1 },
+  // The entry restacks instead of cutting a figure (clip check, 360 wide at 2.0x text): the field group keeps
+  // a minimum width (the figure with its unit) and the Save action wraps under it when they cannot share a line.
+  inputRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  stFields: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', flex: 1, minWidth: 160 },
   // 'center', not 'baseline': the unit label ("kg"/"lbs") sits beside a
   // bordered TextField box, and baseline resolves to the input's text baseline
   // (below the box's optical centre), leaving the unit floating low. Matches
   // the sibling stFields row and HeightFeetInchesField's box+unit pairing.
-  kgField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flex: 1 },
+  kgField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flex: 1, minWidth: 160 },
   weightFieldContainer: {
     flex: 1,
     minWidth: 64,
@@ -532,15 +528,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   unit: { ...roleStyle('detailSmall'), color: colors.textMuted },
-  saveAction: {
-    borderRadius: radius.sm,
+  // The shared Button draws the look (radius, padding, label, disabled). Only its
+  // size beside the field and its placement stay local.
+  // sweep-allow local-button-style: size and placement only, no look. It matches the weight field's 48 height so the pair align (the stones variant stacks two fields).
+  saveBtn: {
     minWidth: 76,
-    // Match the weight input's minHeight (48) so the button and the field it
-    // sits beside are the same height and align in the row, rather than the
-    // button reading short next to the taller box.
     minHeight: spacing.xxxl,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     // Same fullWidth={false} alignSelf override as metricAction above: the
     // shared Button pins itself to flex-start, which beats inputRow's
     // alignItems: 'center'. Matching heights hid it here while the stones
@@ -548,9 +541,4 @@ const styles = StyleSheet.create({
     // button can never drift from the field it sits beside.
     alignSelf: 'center',
   },
-  saveActionDisabled: { opacity: 0.5 },
-  // D153 (founder device report 2026-09-06): this label carried the dark
-  // on-amber colour from before the D148 hierarchy; on the raised charcoal
-  // primary it was dark on dark, so the Log button read as an empty shell.
-  saveActionText: { ...type.label, color: colors.textPrimary },
 });

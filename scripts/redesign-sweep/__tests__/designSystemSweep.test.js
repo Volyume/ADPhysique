@@ -7,6 +7,7 @@
  */
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { sweepSource, stripComments, doorsReport, format, RULES, summarise } = require('../design-system-sweep.js');
 
@@ -150,12 +151,18 @@ describe('the shared kit files this piece adds return zero', () => {
     expect(out).toContain('Not covered:');
   });
 
-  test('--strict exits 1 on a file with violations (a screen known to have them)', () => {
+  test('--strict exits 1 on a file with violations (a fixture this test writes, never a production screen)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-strict-'));
+    const file = path.join(dir, 'Dirty.js');
+    fs.writeFileSync(file, "import { TouchableOpacity } from 'react-native';\nexport const X = () => <TouchableOpacity onPress={() => {}} />;\n");
     let code = 0;
+    let out = '';
     try {
-      execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', 'src/screens/HomeScreen.js'], { cwd: ROOT, encoding: 'utf8' });
-    } catch (e) { code = e.status; }
+      out = execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', file], { cwd: ROOT, encoding: 'utf8' });
+    } catch (e) { code = e.status; out = String(e.stdout); }
+    fs.rmSync(dir, { recursive: true, force: true });
     expect(code).toBe(1);
+    expect(out).toContain('touchable-opacity');
   });
 });
 
