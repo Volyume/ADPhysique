@@ -155,7 +155,7 @@ describe('EntryRow', () => {
       const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} {...props} />);
       const styled = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.style != null);
       const flat = styled.map((n) => [].concat(n.props.style).flat(Infinity).filter(Boolean).reduce((a, x) => ({ ...a, ...x }), {}));
-      // RE-POINTED (LOC-977, N4): the row is no longer found by its 48 dp minHeight (its touch area is hitSlop now).
+      // RE-POINTED (LOC-977, N4): the row is no longer found by its 48 dp minHeight (the approved 30 dp row, LOC-992).
       const row = flat.find((st) => st.flexDirection === 'row' && st.backgroundColor != null);
       return row && row.backgroundColor;
     };

@@ -14,9 +14,6 @@ import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 
 const pv = redesignTokens;
 
-// The drawn row is about 30 dp (a 22 line plus 8 of padding); 9 dp above and below grows its touch area to 48.
-export const ENTRY_ROW_HIT_SLOP = Object.freeze({ top: 9, bottom: 9 });
-
 export function friendlyFoodName(entry) {
   if (entry?._name && typeof entry._name === 'string') return entry._name;
   const ref = entry?.food_ref ?? '';
@@ -102,9 +99,6 @@ export function EntryRow({
   return (
     <Press
       style={[styles.entryRow, { backgroundColor: selected ? t.colors.surface2 : t.colors.background }]}
-      // N4 (LOC-977): the row is drawn at the approved height (about 30), and the touch area is grown to the
-      // 48 dp minimum through hitSlop rather than through the drawn height.
-      hitSlop={ENTRY_ROW_HIT_SLOP}
       // E10 read-only lapse views: a view-only row carries no edit, selection
       // or long-press affordance; it is a plain fact of what was logged.
       // Haptics completion pass (2026-07-10, campaign item 5): a tap either
@@ -203,8 +197,9 @@ const styles = StyleSheet.create({
   // A flush list row. Its background (the page's own, or the selected tint) is set on the row from the theme,
   // so it is opaque and the swipe-to-delete action behind it is occluded as the row slides. The meal above it
   // draws the one hairline; the foods are not ruled.
-  // N4 (LOC-977): the approved meal row is one body line and 8 dp of air (about 30 dp), not a 48 dp box; the
-  // 48 dp touch target is ENTRY_ROW_HIT_SLOP.
+  // N4 (LOC-977): the approved meal row is one body line and 8 dp of air (about 30 dp), not a 48 dp box. CEO ruling
+  // (LOC-992, 10 Dec): keep the approved height; the whole row width stays tappable. No hitSlop: the Swipeable around
+  // each row clips it on Android and the rows sit edge to edge, so it could never reach 48 dp.
   entryRow: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: pv.space.xs,
