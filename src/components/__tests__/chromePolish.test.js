@@ -59,7 +59,7 @@ describe('shared chrome polish', () => {
     // Redesign: the header is quiet by having no bottom border at all.
     expect(flatten(header.props.style).borderBottomColor).toBeUndefined();
     expect(flatten(header.props.style).borderBottomWidth).toBeUndefined();
-    expect(flatten(tree.root.findByProps({ accessibilityLabel: 'Go back' }).props.style).width).toBe(touchTarget.minimum);
+    expect(flatten(tree.root.findByProps({ accessibilityLabel: 'Go back' }).props.style).minWidth).toBe(touchTarget.minimum);
   });
 
   test('ModalHeader uses the same quiet divider language', () => {

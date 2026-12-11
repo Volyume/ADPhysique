@@ -23,12 +23,14 @@ const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'Chip.js'), 'utf8');
 
 describe('Chip meets the 44dp minimum touch target and never reintroduces a default text-scaling cap (AX-05)', () => {
-  test('maxFontSizeMultiplier defaults to the theme table\'s chrome cap, never a numeric literal (D104-1)', () => {
+  test('maxFontSizeMultiplier defaults come from the theme table, never a numeric literal (D104-1, LOC-976 D8)', () => {
     // D104-1 (Campaign 27 phase 2b): chips are chrome; the default comes from
     // theme.js's one table. A numeric default here would be the scattered
-    // policy EP-14 removed coming back.
+    // policy EP-14 removed coming back. LOC-976 (D8): the legacy path keeps the
+    // chrome cap and the redesign path takes the reading cap the approved kit's
+    // `label` role carries, both read from the table.
     expect(src).not.toMatch(/maxFontSizeMultiplier\s*=\s*[\d.]+/);
-    expect(src).toMatch(/^\s*maxFontSizeMultiplier = fontScaleCaps\.chrome,\s*$/m);
+    expect(src).toMatch(/maxFontSizeMultiplier \?\? \(t\.redesign \? fontScaleCaps\.reading : fontScaleCaps\.chrome\)/);
   });
 
   test('no blanket 1.3x JSX-prop cap either (belt and braces alongside the app-wide guard)', () => {

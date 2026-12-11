@@ -170,6 +170,16 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
     expect(r.root.findAll((n) => n.props.name === 'chevron' && typeof n.type !== 'string').length).toBe(1);
   });
 
+  test('a NavRow trailing text action is the approved ink action role, never the muted link role (LOC-976 D4)', () => {
+    const r = render(<NavGroup><NavRow label="Upper A" sub="Yesterday" onPress={() => {}} action="Repeat" onAction={() => {}} /></NavGroup>);
+    const word = textNodes(r).find((n) => [].concat(n.props.children).join('') === 'Repeat');
+    const t = require('../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
+    expect(flat(word).color).toBe(t.colors.textPrimary);
+    expect(flat(word).color).not.toBe(t.colors.textMuted);
+    expect(flat(word).fontSize).toBe(dt.text.action.fontSize);
+    expect(flat(word).fontFamily).toBe(dt.text.action.fontFamily);
+  });
+
   test('the screen header is the screen title role, capped at 1.3x, wraps, and has no brand chip', () => {
     const r = render(<ScreenHeader title="Nutrition" date="Tue, 24 Nov" right={<View testID="entry" />} />);
     const title = textNodes(r).find((n) => [].concat(n.props.children).join('') === 'Nutrition');

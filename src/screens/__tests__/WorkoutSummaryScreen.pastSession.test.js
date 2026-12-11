@@ -22,6 +22,10 @@
  *          and the record, not a milestone card.
  *   F-211  the share offer's accept is the primary, its decline is the tertiary.
  *
+ *   D9     (LOC-976) the All sessions row is two lines and a chevron, so its actions (Repeat as-is, View in Plans,
+ *          Delete) are offered by one visible "Options" action on this summary, from the same hook the History row's
+ *          hold reads; a fresh finish has none.
+ *
  * The rating, notes and save behaviour stay pinned by the allowRating suite.
  */
 import { create, act } from 'react-test-renderer';
@@ -50,6 +54,14 @@ jest.mock('../../components/RollingNumber', () => {
   return ({ value, suffix }) => <Text>{`${Number(value).toLocaleString('en-GB')}${suffix || ''}`}</Text>;
 });
 jest.mock('../../components/BlockShapeCard', () => () => null);
+const mockPeekOpen = jest.fn();
+jest.mock('../../components/PeekMenu', () => {
+  const { forwardRef, useImperativeHandle } = require('react');
+  return forwardRef(function MockPeek(_props, ref) { useImperativeHandle(ref, () => ({ open: mockPeekOpen, close: jest.fn() })); return null; });
+});
+const mockAppAlert = jest.fn();
+jest.mock('../../components/AppAlert', () => ({ appAlert: (...a) => mockAppAlert(...a) }));
+jest.mock('../../lib/syncQueue', () => ({ enqueueSyncOp: jest.fn() }));
 jest.mock('../../components/BottomSheet', () => () => null);
 jest.mock('../../components/TextField', () => () => null);
 jest.mock('../../components/PRCelebration', () => ({ MilestoneBurst: () => null }));
@@ -86,6 +98,10 @@ jest.mock('../../lib/database', () => ({
   getWorkoutSetsForWorkout: jest.fn(),
   getAllCompletedSetsForExercise: jest.fn(),
   getCompletedWorkoutCount: jest.fn(),
+  createWorkout: jest.fn(),
+  getRoutineExercisesWithDetails: jest.fn(),
+  deleteWorkoutAndSets: jest.fn(),
+  uid: jest.fn(() => 'uid'),
 }));
 jest.mock('../../lib/wellbeing', () => ({ isCalm: jest.fn((m) => m === 'calm'), WELLBEING_KEY: '@volyume_wellbeing_mode' }));
 jest.mock('../../lib/milestones', () => ({ claimMilestones: jest.fn() }));
@@ -95,7 +111,7 @@ jest.mock('../../lib/effectiveLandmarks', () => ({
   getEffectiveLandmarks: jest.fn().mockResolvedValue(null),
   getPlanRoles: jest.fn().mockResolvedValue({}),
 }));
-jest.mock('../../lib/sync', () => ({ syncWorkout: jest.fn() }));
+jest.mock('../../lib/sync', () => ({ syncWorkout: jest.fn(), deleteWorkoutFromCloud: jest.fn().mockResolvedValue(true) }));
 jest.mock('../../lib/storeReview', () => ({
   incrementSessionCount: jest.fn().mockResolvedValue(undefined),
   shouldPromptReview: jest.fn().mockResolvedValue(false),
@@ -418,7 +434,9 @@ describe('F-224: the summary opens from a workout id alone', () => {
 describe('F-212: the volume card prints the status once and repeats no word', () => {
   test('no two adjacent words repeat on the past summary, and the card has one explanation disclosure', async () => {
     const { tree } = await renderScreen(pastParams());
-    expect(text(tree)).not.toMatch(/\b(\w+)\s+\1\b/i);
+    // The header's back control now names where it goes ("Back" with no navigator, LOC-976 D10); it is chrome, and beside a
+    // session called "Back Width A" it would read as a repeated word that no one sees on screen.
+    expect(text(tree).replace(/^Back\n/, '')).not.toMatch(/\b(\w+)\s+\1\b/i);
     expect(byLabel(tree, 'Why this status?')).toHaveLength(1);
   });
 
@@ -588,5 +606,76 @@ describe('the fresh finish', () => {
     const { tree } = await renderScreen(fresh({ setCount: 0, workingSetCount: 0, exerciseCount: 0, tonnage: 0, exerciseData: [], detectedPRs: [] }));
     expect(byLabel(tree, 'Share workout')).toHaveLength(0);
     expect(text(tree)).toMatch(/Share is for a workout with sets logged|Nothing to share/);
+  });
+});
+
+describe('D9 (LOC-976): a past session offers its actions on the summary, where they are visible', () => {
+  const options = (tree) => byLabel(tree, 'Options for Back Width A');
+
+  test('a past session has one visible Options action, in the header, carrying the session name', async () => {
+    const { tree } = await renderScreen(pastParams());
+    expect(options(tree)).toHaveLength(1);
+    expect(text(tree)).toContain('Options');
+  });
+
+  test('a fresh finish (not read-only) has no Options action', async () => {
+    const { tree } = await renderScreen(pastParams({ readOnly: false }));
+    expect(tree.root.findAll((n) => n.props?.testID === 'summary-options')).toHaveLength(0);
+  });
+
+  test('it opens the three actions: Repeat as-is, View in Plans and Delete (destructive)', async () => {
+    const { tree } = await renderScreen(pastParams());
+    await act(async () => { options(tree)[0].props.onPress(); });
+    expect(mockPeekOpen).toHaveBeenCalledTimes(1);
+    const menu = mockPeekOpen.mock.calls[0][0];
+    expect(menu.title).toBe('Back Width A');
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
+    expect(menu.items[2].destructive).toBe(true);
+  });
+
+  test('View in Plans goes to the Plans tab', async () => {
+    const { tree } = await renderScreen(pastParams());
+    await act(async () => { options(tree)[0].props.onPress(); });
+    const item = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'View in Plans');
+    await act(async () => { item.onPress(); });
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab');
+  });
+
+  test('Delete asks first, removes the session, and goes back to the list', async () => {
+    database.deleteWorkoutAndSets.mockResolvedValue(true);
+    const { tree, navigation } = await renderScreen(pastParams());
+    await act(async () => { options(tree)[0].props.onPress(); });
+    const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
+    await act(async () => { del.onPress(); });
+    expect(mockAppAlert).toHaveBeenCalledTimes(1);
+    expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
+    const [title, , buttons] = mockAppAlert.mock.calls[0];
+    expect(title).toBe('Delete this workout?');
+    await act(async () => { await buttons.find((b) => b.text === 'Delete').onPress(); });
+    expect(database.deleteWorkoutAndSets).toHaveBeenCalledWith('u1', 'w1');
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('a delete that fails says so and stays on the session', async () => {
+    database.deleteWorkoutAndSets.mockResolvedValue(false);
+    const { tree, navigation } = await renderScreen(pastParams());
+    await act(async () => { options(tree)[0].props.onPress(); });
+    const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
+    await act(async () => { del.onPress(); });
+    await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not delete that workout. Please try again.', { variant: 'error' });
+    expect(navigation.goBack).not.toHaveBeenCalled();
+  });
+
+  test('History and the summary read ONE producer: the hook holds the three actions and neither screen re-declares them', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
+    const hook = read('hooks', 'useSessionOptions.js');
+    for (const label of ['Repeat as-is', 'View in Plans', 'Delete']) expect(hook).toContain(`label: '${label}'`);
+    for (const screen of [read('screens', 'WorkoutHistoryScreen.js'), read('screens', 'WorkoutSummaryScreen.js')]) {
+      expect(screen).toContain("from '../hooks/useSessionOptions'");
+      expect(screen).not.toMatch(/label: 'Repeat as-is'|deleteWorkoutAndSets\(/);
+    }
   });
 });

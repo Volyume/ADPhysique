@@ -394,11 +394,11 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
     // never fire themselves -- the confirm action is invoked directly, the
     // same way handleDeleteWorkout's appAlert(...) call wires it).
     monthHasTheSession = false;
-    // The row has no Delete button (D2): its options menu holds it.
+    // The row has no Delete button (D2) and no options control beside its chevron (LOC-976 D9): a hold on the row opens the menu that holds it.
     const options = tree.root.find(
-      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
     );
-    await act(async () => { options.props.onPress(); });
+    await act(async () => { options.props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
     const deleteItem = menu.items.find((i) => i.label === 'Delete');
     expect(deleteItem.destructive).toBe(true);

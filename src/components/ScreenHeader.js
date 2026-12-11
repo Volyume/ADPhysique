@@ -39,7 +39,34 @@ import { useHeaderSide, useStackHeaderSide } from './Page';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from './BrandMark';
+import Svg, { Path } from 'react-native-svg';
 import { designRole } from '../styles/designRole';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { backLabelFor } from '../navigation/backLabel';
+
+// The approved BackBar draws its own left chevron at 20 (the kit's `chevron` points right and its icon roles are
+// 16/22/24/32), muted, stroke 1.7, beside the muted `link` label (loc742-samples parts.js BackChevron/BackBar).
+const BACK_CHEVRON_SIZE = 20;
+const BACK_CHEVRON_STROKE = 1.7;
+
+function BackChevron({ color }) {
+  return (
+    <Svg
+      width={BACK_CHEVRON_SIZE}
+      height={BACK_CHEVRON_SIZE}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={BACK_CHEVRON_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Path d="m15 6-6 6 6 6" />
+    </Svg>
+  );
+}
 
 const BRAND_BOX = 34;
 const BRAND_ICON_HEIGHT = 19;
@@ -71,15 +98,33 @@ function HeaderBrandMark({ backgroundColor }) {
  * settings gear or other trailing control of its own (F-337): Settings has the
  * one door, a row on Coach.
  */
-export function StackHeader({ title, onBack, right }) {
+/**
+ * The words beside the back chevron: the previous route's screen name, from the navigator the screen sits in
+ * (LOC-976, D10). Outside a navigator (an isolated mount) there is nothing to read and the label is "Back".
+ */
+function useBackLabel() {
+  let navigation = null;
+  let route = null;
+  // Deliberate single-hook guard, as BackHeader's: the call order is the same for any one mount, and the hooks
+  // throw outside a navigation container.
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  try { navigation = useNavigation(); route = useRoute(); } catch (_) { navigation = null; route = null; }
+  try { return backLabelFor(navigation?.getState?.(), route?.key); } catch (_) { return 'Back'; }
+}
+
+export function StackHeader({ title, onBack, right, backLabel }) {
   const t = useTheme();
   const side = useStackHeaderSide();
   const title_ = designRole('pageTitle', t.colors.textPrimary);
+  const derived = useBackLabel();
+  const label = backLabel || derived;
+  const link_ = designRole('link', t.colors.textMuted);
   return (
     <View style={[styles.stackHeader, { paddingHorizontal: side }]}>
       <View style={styles.stackRow}>
-        <Press label="Go back" onPress={onBack} hitSlop={hitSlop} style={styles.backTarget}>
-          <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
+        <Press label={label === 'Back' ? 'Go back' : `Back to ${label}`} onPress={onBack} hitSlop={hitSlop} style={styles.backTarget}>
+          <BackChevron color={t.colors.textMuted} />
+          <Text maxFontSizeMultiplier={link_.maxFontSizeMultiplier} style={link_.style}>{label}</Text>
         </Press>
         <View style={styles.stackRight}>{right ?? null}</View>
       </View>
@@ -117,14 +162,14 @@ export function SheetHeader({ title, onClose, closePosition = 'right', rightAcce
   );
 }
 
-export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory }) {
+export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory, backLabel }) {
   // A tab header inside a Page pads its sides by the page token, so the title and the content under it
   // share one edge (LOC-866); outside a Page it has no side padding, as it always drew.
   const pageSide = useHeaderSide(0);
   // CP-10 stage 1: live theme instead of the static colors/type imports, so
   // this shared tab-screen header re-renders correctly on a theme change.
   const t = useTheme();
-  if (variant === 'stack') return <StackHeader title={title} onBack={onBack} right={right} />;
+  if (variant === 'stack') return <StackHeader title={title} onBack={onBack} right={right} backLabel={backLabel} />;
   if (variant === 'sheet') return <SheetHeader title={title} onClose={onClose} closePosition={closePosition} rightAccessory={rightAccessory} />;
   if (t.redesign) {
     // LOC-742 Step 2 (kit ScreenHeader): the screen title in its own role
@@ -215,7 +260,7 @@ const styles = StyleSheet.create({
   stackRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touchTarget.minimum },
   stackTitle: { marginTop: 2 },
   stackRight: { minWidth: touchTarget.minimum, alignItems: 'flex-end', justifyContent: 'center' },
-  backTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'flex-start', justifyContent: 'center' },
+  backTarget: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: spacing.xxs, flexShrink: 1 },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',

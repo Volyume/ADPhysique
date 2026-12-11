@@ -19,7 +19,6 @@
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,10 +43,9 @@ import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
 import RecentSessionCard from '../components/RecentSessionCard';
-import { getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween, getWorkoutSetsForWorkoutIds, getExerciseLookup, createWorkout, getWorkoutSetsForWorkout, getRoutineExercisesWithDetails, deleteWorkoutAndSets, uid } from '../lib/database';
-import { enqueueSyncOp } from '../lib/syncQueue';
+import { getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween, getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../lib/database';
 import { logError } from '../lib/errorLog';
-import { buildSessionReport, groupSessionExercises, sessionSummaryParams } from '../lib/sessionReport';
+import { buildSessionReport, sessionSummaryParams } from '../lib/sessionReport';
 import { workoutDayMs, workoutDayKey } from '../lib/workoutDate';
 import {
   groupRowsByMonth, flattenMonthSections, plainRowEntries, dayOutcome,
@@ -56,7 +54,7 @@ import {
 import useAppStore from '../store/useAppStore';
 import { SkeletonRow } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import PeekMenu from '../components/PeekMenu';
+import useSessionOptions from '../hooks/useSessionOptions';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -140,12 +138,11 @@ const DAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const S = redesignTokens.space;
 
 export default function WorkoutHistoryScreen({ navigation }) {
-  const { user, startWorkout, session, units = 'kg' } = useAppStore(useShallow(s => ({ user: s.user, startWorkout: s.startWorkout, session: s.session, units: s.units })));
+  const { user, units = 'kg' } = useAppStore(useShallow(s => ({ user: s.user, units: s.units })));
   const t = useTheme();
   const side = usePageSide();
   const { width: windowWidth } = useWindowDimensions();
   const toast = useToast();
-  const peekRef = useRef(null);
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -176,6 +173,12 @@ export default function WorkoutHistoryScreen({ navigation }) {
   // (viewMode/month/user.id) -- specifically after a delete, so a session
   // removed while its month is open drops both its dot and its row.
   const [monthReloadKey, setMonthReloadKey] = useState(0);
+  // Repeat as-is, View in Plans and Delete, from a hold on a row (and the screen reader's Options action) and from the
+  // summary a row opens: one producer (LOC-976 D9). After a delete the list and the open calendar month are reloaded.
+  const sessionOptions = useSessionOptions({
+    navigation,
+    onDeleted: () => { loadWorkouts(); setMonthReloadKey(k => k + 1); },
+  });
   // L07-F11: find a past workout by workout name, routine name, or exercise
   // name. Filters the list already loaded by loadWorkouts, no extra query -
   // routineName already comes back on each row from the getRecentCompletedWorkouts
@@ -355,159 +358,6 @@ export default function WorkoutHistoryScreen({ navigation }) {
     })();
     return () => { cancelled = true; };
   }, [viewMode, calendarYear, calendarMonth, user?.id, monthReloadKey]);
-
-  async function handleRepeatAsIs(workout) {
-    try {
-      const newWorkout = await createWorkout(user.id, workout.routineId || null);
-      // Repeat-as-is should open with the same exercises as the original
-      // session, not a blank workout. Pull them from the routine if linked;
-      // otherwise pull from the session's logged sets so the user still
-      // sees the exercises they actually did.
-      let initialExercises = [];
-      if (workout.routineId) {
-        const withExercises = await getRoutineExercisesWithDetails(workout.routineId);
-        initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
-          exercise, routineExercise, sets: [],
-          supersetGroupId: routineExercise?.supersetGroupId ?? null,
-          // EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
-          // hydrate the circuit stamp + round rest alongside the superset id.
-          groupKind: routineExercise?.groupKind ?? null,
-          roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
-        }));
-      } else {
-        // T3 (comprehension-trust-audit-2026-08-06): no routine to read a
-        // plan from, so rebuild the exercise list from the ORIGINAL
-        // session's logged sets instead. Each entry matches the shape
-        // startWorkout/withSetsArrays consumes
-        // ({ exercise, routineExercise, sets: [] }, the same contract the
-        // routine branch above produces and mid-workout "Add exercise"
-        // already uses with routineExercise: null elsewhere) - here
-        // routineExercise carries a synthetic recommendedSets so
-        // ActiveWorkoutScreen's "Target: N sets" line still reflects what
-        // was actually done last time, per routineExercise.recommendedSets
-        // (ActiveWorkoutScreen.js targetSets chain).
-        //
-        // D218 (founder order 2026-10-03, audit F-2): each exercise is
-        // resolved through the shared lookup (unfiltered and survivor-aware,
-        // with the set's own name snapshot as the fallback), the same one
-        // the row and the summary read, so a soft-deleted custom exercise,
-        // a retired id and a snapshot match all repeat, and sets on a
-        // retired id and on its survivor are one exercise. This path used
-        // to read the filtered library and drop all three without a word.
-        const [originalSets, lookup] = await Promise.all([
-          getWorkoutSetsForWorkout(workout.id),
-          getExerciseLookup(),
-        ]);
-        // A lookup that could not be read is a failed repeat (the catch
-        // below says so), never "every exercise is missing".
-        if (!lookup) throw new Error('exercise lookup unavailable');
-        let leftOut = 0;
-        initialExercises = groupSessionExercises(originalSets, lookup)
-          .map((g) => {
-            const exercise = lookup.resolve(g.rows[0]);
-            // Nothing resolves it (an id this device has no row for and no
-            // name snapshot to match): a set-logging row needs an exercise
-            // row to open against, so it cannot be repeated. It is counted
-            // and said below instead of being dropped without a word.
-            if (!exercise) { leftOut += 1; return null; }
-            return {
-              exercise,
-              // Round 11 (R11-2): id minted at construction - the effects
-              // record keys per slot, and this repeat-as-is literal
-              // carried none, so duplicate slots collapsed in the record.
-              routineExercise: { id: uid(), recommendedSets: g.workingSetCount || g.rows.length || 3 },
-              sets: [],
-            };
-          })
-          .filter(Boolean);
-        if (leftOut > 0) {
-          toast.show(
-            leftOut === 1
-              ? 'One exercise from that session is not on this device, so it was left out.'
-              : `${leftOut} exercises from that session are not on this device, so they were left out.`,
-            { variant: 'info' },
-          );
-        }
-      }
-      startWorkout(newWorkout, initialExercises);
-      navigateCrossTab(navigation, 'HomeTab', 'ActiveWorkout');
-    } catch (e) {
-      logError('WorkoutHistoryScreen.handleRepeatAsIs', e, {
-        userId: user?.id, workoutId: workout?.id, routineId: workout?.routineId,
-      });
-      toast.show('Could not repeat that workout. Please try again.', { variant: 'error' });
-    }
-  }
-
-  // Founder request 2026-06-12: delete a workout from history (a half-logged
-  // session restarted, or a fresh start). Local rows go immediately and every
-  // derived stat recomputes from local data; the cloud copy is removed too so
-  // a restore cannot resurrect it (failure path: queued 'workout_delete' op,
-  // retried with backoff on app foreground).
-  function handleDeleteWorkout(workout) {
-    appAlert(
-      'Delete this workout?',
-      'The workout and all its sets are removed from your history, and your stats recalculate. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const ok = await deleteWorkoutAndSets(user.id, workout.id);
-              if (!ok) { toast.show('Could not delete that workout. Please try again.', { variant: 'error' }); return; }
-              const supabaseUserId = session?.user?.id;
-              if (supabaseUserId) {
-                // eslint-disable-next-line global-require
-                const { deleteWorkoutFromCloud } = require('../lib/sync');
-                deleteWorkoutFromCloud(supabaseUserId, workout.id)
-                  .then((cloudOk) => { if (!cloudOk) return enqueueSyncOp('workout_delete', workout.id, supabaseUserId); })
-                  .catch(() => enqueueSyncOp('workout_delete', workout.id, supabaseUserId));
-              }
-              // X7/X13 (cross-surface consistency audit 2026-07-30): the
-              // home-screen widget was only ever refreshed on workout FINISH
-              // (ActiveWorkoutScreen), never on delete, so deleting a
-              // duplicate left it reading a stale, too-high count. Same
-              // fire-and-forget, best-effort pattern as the finish path: it
-              // can never break a delete.
-              try {
-                // eslint-disable-next-line global-require
-                require('../lib/widgets/writer').writeWidgetSnapshot(user.id).catch(() => {});
-              } catch (_) { /* best-effort, never blocks the delete */ }
-              toast.show('Workout deleted.', { variant: 'success' });
-              loadWorkouts();
-              // A3(c): the visible calendar month's own deps (viewMode,
-              // month, user.id) do not change on a delete, so without this
-              // an open month would keep showing the deleted session's dot
-              // and row until the month or view changed again.
-              setMonthReloadKey(k => k + 1);
-            } catch (e) {
-              logError('WorkoutHistory.delete', e, { workoutId: workout.id });
-              toast.show('Could not delete that workout. Please try again.', { variant: 'error' });
-            }
-          },
-        },
-      ],
-    );
-  }
-
-  // R9 (D70): a native alert as a choose-an-action menu diverged from the
-  // house options idiom - PlansScreen answers the identical "choose an
-  // action" moment on this same tab with PeekMenu, so this does too.
-  // Swipe/backdrop/back dismiss replaces the Cancel row.
-  // LOC-868 (D2): the row carries no buttons; this menu, opened by the row's one
-  // named options control, holds all three actions. Their logic is unchanged.
-  function openOptions(workout) {
-    peekRef.current?.open({
-      title: workout.routineName || workout.name || 'Session',
-      items: [
-        { icon: 'repeat-outline', label: 'Repeat as-is', onPress: () => handleRepeatAsIs(workout) },
-        { icon: 'albums-outline', label: 'View in Plans', onPress: () => navigateCrossTab(navigation, 'PlansTab') },
-        { icon: 'trash-outline', label: 'Delete', destructive: true, onPress: () => handleDeleteWorkout(workout) },
-      ],
-    });
-  }
 
   // F-224: History opens the summary with the payload Train sends
   // (`sessionSummaryParams`, plus the routine), read-only.
@@ -812,7 +662,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
     </View>
   ) : null;
 
-  function renderEntry({ item: entry }) {
+  function renderEntry({ item: entry, index }) {
     if (entry.type === 'header') {
       return (
         <View style={styles.sectionHead}>
@@ -827,9 +677,10 @@ export default function WorkoutHistoryScreen({ navigation }) {
         atMs={workoutDayMs(item.workout)}
         stats={{ setCount: item.setCount, workingSetCount: item.workingSetCount, tonnage: item.tonnage }}
         units={units}
-        exerciseNames={item.exerciseNames}
+        // The first row under a month heading (or the first of the list) draws no hairline above it, as the approved frame.
+        first={index === 0 || entries[index - 1]?.type === 'header'}
         onPress={() => openSummary(item)}
-        onOptions={() => openOptions(item.workout)}
+        onOptions={() => sessionOptions.openOptions(item.workout)}
       />
     );
   }
@@ -890,16 +741,17 @@ export default function WorkoutHistoryScreen({ navigation }) {
             </View>
           ) : null}
 
-          {/* Filter chips: they wrap and each one grows to fill its line, so no
-              chip is left alone at the end of a short line and none is cut at
-              the page edge at the largest text size. */}
+          {/* Filter chips: the shared Chip as it is, at its own width, wrapping to a new line
+              when a line is full, so none is cut at the page edge. The label scales at
+              the kit's 2.0x because Chip itself caps at the reading value under the redesign, as
+              the placeholder beside it does (LOC-976 D8). No local chip container style: a chip that
+              grows to a third of the row is a box the kit does not draw. */}
           <View style={[styles.filterRow, { paddingHorizontal: side }]}>
             {FILTERS.map(f => (
               <Chip
                 key={f.key}
                 label={f.label}
                 selected={filter === f.key}
-                style={styles.filterChip}
                 onPress={() => {
                   setFilter(f.key);
                   setSelectedDay(null);
@@ -979,7 +831,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
           }
         />
       </PageSideContext.Provider>
-      <PeekMenu ref={peekRef} />
+      {sessionOptions.menu}
     </SafeAreaView>
   );
 }
@@ -995,7 +847,6 @@ const styles = StyleSheet.create({
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
-  filterChip: { flexGrow: 1, flexBasis: '30%' },
 
   sectionHead: { paddingTop: S.lg, paddingBottom: S.xs },
   skeletons: { gap: S.md },
