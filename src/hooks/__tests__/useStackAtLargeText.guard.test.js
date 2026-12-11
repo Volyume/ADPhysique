@@ -8,7 +8,7 @@
  * The one switch is `hooks/useStackAtLargeText.js` (and the layout primitive `components/TextBesideAction.js`).
  *
  * This guard fails when a source file outside that module declares its own stacking threshold: a constant named
- * STACK_AT* or LARGE_TEXT* given a number, or a `fontScale` compared with `>=`, `>`, `<=` or `<`. A file that has
+ * STACK_AT* or LARGE_TEXT* given a number, or a `fontScale` (however wrapped) compared with a number or an UPPER_CASE constant. A file that has
  * a reason for its own value is listed below WITH the reason; a listing that no longer matches anything fails too,
  * so the list cannot go stale.
  */
@@ -27,9 +27,21 @@ const OWN_VALUE = {
   'styles/theme.js': 'a colour switch for text-scaled users (`fontScale > 1.05`), not a layout stacking rule',
 };
 
+// What counts as a threshold of its own (widened after review, LOC-1017):
+//  - a constant whose name says it is a text-size or stacking switch (FONT_SCALE, LARGE_TEXT, STACK_AT, ONE_COLUMN)
+//    given a number, whatever the rest of the name is (`ONE_COLUMN_FONT_SCALE`, `STACK_AT`, `LARGE_TEXT`). A constant
+//    BUILT from a table (`KCAL_MAX_FONT_SCALE = fontScaleCaps.chrome`, a text cap) has no number and is not one;
+//    `STACK_SIZE` and `STACK_MAX` (an avatar stack's size) do not name a text-size switch and are not matched;
+//  - any line that compares an expression containing `fontScale` with a number or an UPPER_CASE_NAME constant, in either
+//    order and through any wrapper: `fontScale >= 1.3`, `(Number(fontScale) || 1) >= 1.3`, `(fontScale || 1) >= LIMIT`,
+//    `1.5 <= fontScale`. Arrow functions (`=>`) are not comparisons.
+// An UPPER_CASE_WITH_UNDERSCORES name (a bare `REC` in JSX text is not a constant).
+const CONST = '[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\\b';
+const COMPARE = '(?<![=\\-<>])(?:>=|<=|>|<)(?![=>])';
 const DECLARES = [
-  { name: 'constant', re: /\b(STACK_AT\w*|LARGE_TEXT\w*)\s*=\s*\d/ },
-  { name: 'fontScale comparison', re: /\bfontScale\)?\s*(>=|>|<=|<)(?!=)/ },
+  { name: 'constant', re: /\b\w*(?:FONT_SCALE|LARGE_TEXT|STACK_AT|ONE_COLUMN)\w*\s*=\s*\d/ },
+  { name: 'fontScale comparison', re: new RegExp(`fontScale[^;\\n]*?${COMPARE}\\s*(?:\\d|${CONST})`) },
+  { name: 'fontScale comparison (number first)', re: new RegExp(`(?:\\d|\\b${CONST})\\s*${COMPARE}[^;\\n]*?fontScale`) },
 ];
 
 function sources(dir, out = []) {
@@ -70,8 +82,29 @@ test('the one module declares the switch and the producers read it', () => {
     'components/LabelValueRow.js', 'components/NextInPlanCard.js', 'components/HintCaption.js', 'components/NavRow.js',
     'components/SearchBar.js', 'components/ScalePicker.js', 'components/TextBesideAction.js', 'components/SettingsPrimitives.js',
     'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/home/TodayWeek.js',
-    'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'screens/DiaryScreen.js',
+    'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'screens/DiaryScreen.js', 'components/ArchetypePicker.js', 'screens/ShareCardScreen.js',
   ]) {
     expect(fs.readFileSync(path.join(SRC, rel), 'utf8')).toMatch(/useStackAtLargeText/);
   }
+});
+
+describe('the patterns see the forms the first version missed, and not the look-alikes', () => {
+  const caught = (code) => DECLARES.some((d) => d.re.test(code));
+  test.each([
+    'const ONE_COLUMN_FONT_SCALE = 1.3;',
+    'const STACK_AT = 1.3;',
+    'export const LARGE_TEXT = 1.3;',
+    'const stacked = fontScale >= 1.3;',
+    'const bgStacked = (Number(fontScale) || 1) >= 1.3;',
+    'const oneColumn = (fontScale || 1) >= ONE_COLUMN_FONT_SCALE || titleCut;',
+    'const big = 1.5 <= fontScale;',
+    'if (fontScale > 1.05) {',
+  ])('flags: %s', (code) => expect(caught(code)).toBe(true));
+  test.each([
+    'const KCAL_MAX_FONT_SCALE = fontScaleCaps.chrome;',
+    'maxFontSizeMultiplier={fontScaleCaps.chrome} testID="x">REC</Text>',
+    'const f = (fontScale) => fontScale * 2;',
+    'const STACK_SIZE = 24;',
+    'const size = titleSize * Math.max(1, fontScale || 1);',
+  ])('does not flag: %s', (code) => expect(caught(code)).toBe(false));
 });
