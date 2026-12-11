@@ -95,7 +95,7 @@ function pad(i, width) { return String(i).padStart(width, '0'); }
  * @param {object} ctx.seed        seedPersona() result
  * @param {object} ctx.ids         { workoutId, olderWorkoutId, mesocycleId, todayKey, thisWeekMonday }
  * @param {object} ctx.summaryParams  workoutSummaryParams(seed)
- * @param {object} ctx.sessionData the share card's session data
+ * @param {object} ctx.shareParams the share card's route params (fixtures.shareCardParams)
  * @param {string} ctx.mockChallengeId
  * @param {object} ctx.monthRecapParams the monthly recap's route params
  * @param {object} ctx.historyParams the summary params History opens a finished session with
@@ -142,9 +142,7 @@ function buildPlan(ctx) {
   const PARAMS = {
     // Today
     WorkoutSummaryScreen: ctx.summaryParams,
-    ShareCardScreen: { sessionData: ctx.sessionData, workoutId: ids.workoutId, prData: ctx.summaryParams.detectedPRs[0] ? {
-      exerciseName: ctx.summaryParams.detectedPRs[0].exerciseName, kind: 'weight', value: ctx.summaryParams.detectedPRs[0].value,
-    } : null },
+    ShareCardScreen: { ...ctx.shareParams, workoutId: ids.workoutId },
     ClipCameraScreen: { workoutId: ids.workoutId, exerciseId: bench.id, exerciseName: bench.name, setNumber: 2 },
     CommunityComposeScreen: { kind: 'session', workoutId: ids.workoutId },
     CommunityPostScreen: { id: 'paper-render-post' },
@@ -214,6 +212,12 @@ function buildPlan(ctx) {
 
   // Extra states of a screen, rendered as `NN-ScreenName-variant`.
   const VARIANTS = {
+    // LOC-980 (H2): the logger with a personal best just earned: the set is logged through the screen's own
+    // Log set button (`interactKey`), the record line shows under the set table and the app's own toast says
+    // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).
+    ActiveWorkoutScreen: [
+      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the record line and the "New personal best" toast' },
+    ],
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },
         note: 'a finished session reopened from history (readOnly)' },

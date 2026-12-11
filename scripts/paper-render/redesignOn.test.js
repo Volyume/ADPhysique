@@ -3,13 +3,17 @@
  * PAPER_RENDER_REDESIGN=1 jest.config.js maps the imports of `lib/redesign` to
  * redesignOn.js (the flag on) for that run only. Pins that the mapping exists
  * only for that variable, catches exactly the imports the app makes, and that
- * the real flag in src stays off and is never edited by the harness.
+ * the harness never edits the real flag in src (whatever value it has: it was
+ * false while the redesign was built and is true since 4.0.0, LOC-852, so no
+ * test here pins a value of the app's flag; the harness's own reader,
+ * registry.readRedesignFlag(), is the one thing that must read it).
  * Run with the harness config (scripts/paper-render/jest.config.js).
  */
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { readRedesignFlag } = require('./registry');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const configWith = (value) => {
@@ -55,9 +59,18 @@ describe('PAPER_RENDER_REDESIGN', () => {
     expect(seen).toBeGreaterThan(8);
   });
 
-  test('the stand-in is the flag on; the shipped flag in src is still off and is not touched by the harness', () => {
+  test('the stand-in is the flag on; the harness reads the shipped flag whatever its value and never edits it', () => {
     expect(require('./redesignOn.js').REDESIGN_ENABLED).toBe(true);
-    expect(fs.readFileSync(path.join(ROOT, 'src/lib/redesign.js'), 'utf8')).toMatch(/export const REDESIGN_ENABLED = false;/);
+    // The harness's own reader parses the real declaration to a boolean (its unset-variable branch), whichever value src has.
+    const saved = process.env.PAPER_RENDER_REDESIGN;
+    delete process.env.PAPER_RENDER_REDESIGN;
+    try {
+      const declared = /export const REDESIGN_ENABLED = (true|false);/.exec(fs.readFileSync(path.join(ROOT, 'src/lib/redesign.js'), 'utf8'));
+      expect(declared).not.toBeNull();
+      expect(readRedesignFlag()).toBe(declared[1] === 'true');
+    } finally {
+      if (saved !== undefined) process.env.PAPER_RENDER_REDESIGN = saved;
+    }
     for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js') && n !== 'redesignOn.test.js')) {
       expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).not.toMatch(/writeFileSync\([^)]*redesign\.js/);
     }

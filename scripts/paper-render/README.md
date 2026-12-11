@@ -74,6 +74,17 @@ passes each fix their own theme). Files carry the variant in their name:
 `-light`, `-hc`, `-cvd`, `-fs2`. `a11yParams.js` reads the variables;
 `a11yParams.test.js` pins them (below).
 
+## The logger's personal-best state
+
+`NNN-ActiveWorkoutScreen-pr` is the logger the moment a personal best is logged: the "Personal best" record line
+under the set table and the app's own "New personal best: ..." toast. The variant presses the screen's own Log
+set button (`interactKey: 'logPersonalBest'` in `screenPlan.js`, the step in `paper-render.test.js`), twice,
+because the first tap on suggested numbers only confirms them, and mounts the app's real `ToastProvider`
+(`realToast: true`; `mockPreamble.js` keeps the no-op provider for every other render). The step throws if the
+record line or the toast is missing, so the render shows as FAIL instead of a picture of a state not reached.
+`loggerPrState.test.js` pins the wiring. The weight in the toast is the seeded persona's, not the approved frame's
+sample figure.
+
 ## The kit trial
 
 `PAPER_RENDER_SET=kit-trial` renders three surfaces and nothing else, so the

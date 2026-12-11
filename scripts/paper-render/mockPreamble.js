@@ -425,12 +425,21 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
-// Toast hook used by some screens. Returns a no-op show fn.
+// Toast. Outside a ToastProvider the real useToast() answers a no-op `show`, so
+// every screen's toasts are dropped and every render is as it always was. A
+// variant that needs the toast drawn (the logger's personal-best moment,
+// LOC-980 H2) sets global.__PAPER_RENDER_REAL_TOAST__ for its mount, and the
+// provider becomes the app's own: the same pill, the same message from the
+// screen's own toast.show(), nothing drawn by hand. (It was a no-op mock whose
+// `show` was a fresh jest.fn() on every call, so no state could ever show one.)
 jest.mock('../../src/components/Toast', () => {
   const React = require('react');
+  const actual = jest.requireActual('../../src/components/Toast');
   return {
-    useToast: () => ({ show: jest.fn(), hide: jest.fn() }),
-    ToastProvider: ({ children }) => children,
+    ...actual,
+    ToastProvider: props => (global.__PAPER_RENDER_REAL_TOAST__
+      ? React.createElement(actual.ToastProvider, props)
+      : props.children),
     default: props => React.createElement('Toast', props),
   };
 });

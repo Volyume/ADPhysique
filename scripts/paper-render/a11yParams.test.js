@@ -65,27 +65,43 @@ describe('the palette goes through the app\'s own applyAccessibility()', () => {
     hc: { PAPER_RENDER_HIGHER_CONTRAST: '1' },
     cvd: { PAPER_RENDER_COLOR_BLIND_SAFE: '1' },
   };
+  // With the redesign flag on (4.0.0) the app resolves ONE light palette whatever the saved choices are
+  // (theme.js resolveTheme, owner ruling D1), so the dark, higher-contrast and colour-blind palettes the
+  // variables name are the app's retired tables, which stay on disk. The harness still hands the
+  // preferences over unchanged; these tests read the retired tables through resolveTheme's own explicit
+  // `redesign: false` override, and pin the flag-on behaviour separately, so neither depends on which
+  // value src/lib/redesign.js holds.
+  const legacy = (prefs) => ({ ...prefs, redesign: false });
   test.each(Object.keys(VARIANTS))('%s: the singleton the screens read becomes the resolved palette', (name) => {
     jest.isolateModules(() => {
       const theme = require('../../src/styles/theme');
-      const dark = { ...theme.colors };
       const { prefs } = readA11yParams(VARIANTS[name]);
+      const dark = theme.resolveTheme(legacy({ theme: 'dark' })).colors;
       theme.applyAccessibility(prefs);
       const resolved = theme.resolveTheme(prefs).colors;
       expect({ ...theme.colors }).toEqual(resolved);
-      // and it is a different palette from dark in at least one value
-      expect(Object.keys(resolved).some((k) => resolved[k] !== dark[k])).toBe(true);
+      // The same preferences through the retired tables give a palette that differs from dark in at least one value.
+      const retired = theme.resolveTheme(legacy(prefs)).colors;
+      expect(Object.keys(retired).some((k) => retired[k] !== dark[k])).toBe(true);
     });
   });
   test('higher contrast and colour-blind safe change the values theme.js documents', () => {
     jest.isolateModules(() => {
       const theme = require('../../src/styles/theme');
-      const dark = theme.resolveTheme({ theme: 'dark' }).colors;
-      const hc = theme.resolveTheme(readA11yParams({ PAPER_RENDER_HIGHER_CONTRAST: '1' }).prefs).colors;
-      const cvd = theme.resolveTheme(readA11yParams({ PAPER_RENDER_COLOR_BLIND_SAFE: '1' }).prefs).colors;
+      const dark = theme.resolveTheme(legacy({ theme: 'dark' })).colors;
+      const hc = theme.resolveTheme(legacy(readA11yParams({ PAPER_RENDER_HIGHER_CONTRAST: '1' }).prefs)).colors;
+      const cvd = theme.resolveTheme(legacy(readA11yParams({ PAPER_RENDER_COLOR_BLIND_SAFE: '1' }).prefs)).colors;
       expect(hc.textSecondary).not.toBe(dark.textSecondary);
       expect(cvd.success.toUpperCase()).toBe('#56B4E9');
       expect(cvd.error.toUpperCase()).toBe('#CC79A7');
+    });
+  });
+  test('flag on: every variable resolves the one palette, so a variant render differs only in text size and width', () => {
+    jest.isolateModules(() => {
+      const theme = require('../../src/styles/theme');
+      const on = (prefs) => theme.resolveTheme({ ...prefs, redesign: true }).colors;
+      const base = on(readA11yParams({}).prefs);
+      for (const name of Object.keys(VARIANTS)) expect(on(readA11yParams(VARIANTS[name]).prefs)).toEqual(base);
     });
   });
 });

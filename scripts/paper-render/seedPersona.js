@@ -110,8 +110,6 @@ async function seedHistoryBeforeBlock({
     jest.setSystemTime(session.startedAt);
     // eslint-disable-next-line no-await-in-loop
     const workout = await database.createWorkout(userId, session.routine.id, {});
-    let setCount = 0;
-    let totalVolume = 0;
     for (const ex of session.list) {
       const ability = (blockMax.get(ex.id) ?? 40) * Math.exp(-0.008 * weeksBeforeBlock);
       // A deterministic wobble of up to half a percent, so the log is not
@@ -122,8 +120,6 @@ async function seedHistoryBeforeBlock({
       const load = Math.max(step(ex.id), Math.round(ability / (1 + (targetReps + RIR) / 30) / step(ex.id)) * step(ex.id));
       const reps = Math.min(20, Math.max(1, Math.round(30 * (today / load - 1) - RIR)));
       for (let n = 1; n <= SETS; n += 1) {
-        setCount += 1;
-        totalVolume += reps * load;
         // eslint-disable-next-line no-await-in-loop
         await database.createWorkoutSet({
           userId, workoutId: workout.id, exerciseId: ex.id, setNumber: n, setType: 'straight', actualReps: reps, weight: load, rir: RIR,
@@ -132,56 +128,23 @@ async function seedHistoryBeforeBlock({
     }
     // eslint-disable-next-line no-await-in-loop
     await database.updateWorkout(workout.id, {
-      isCompleted: true, endedAt: session.endedAt, durationMinutes: 55, setCount, totalVolume,
+      isCompleted: true, endedAt: session.endedAt, durationMinutes: 55, ...(await storedSessionTotals(database, workout.id)),
     });
   }
   jest.setSystemTime(NOW_MS);
 }
 
 /**
- * The authored coach decision the persona carries (see the bypassedWrites
- * note at its call site): written through the real saveCoachOutput() writer,
- * with content authored for realism rather than engine-derived.
+ * The coach decision the persona carries (see the bypassedWrites note at its
+ * call site): the engine's own record for the week (decisionFixture.js),
+ * written through the real saveCoachOutput() writer. The week's review is run
+ * on the Wednesday evening, as seedThisWeekDecision's check-in is saved.
  */
-function authoredDecision(weekStart) {
-  return {
-    weekStart,
-    hasEnoughData: true,
-    dataNote: null,
-    goalPhase: 'mild_bulk',
-    trainingGoal: 'lean_gain',
-    volumeSignal: 'push',
-    loadSignal: 'increase',
-    recoveryFlag: 'normal',
-    deloadSuggested: false,
-    dietBreakSuggested: false,
-    returningAfterDecline: false,
-    autoApplyHoldActive: false,
-    heldDecisions: [],
-    holdReinforcement: null,
-    confidence: 'high',
-    evidenceSignature: 'paper-render-seed-v1',
-    whyThisWeek: 'Weight is trending up in line with the lean-gain target and training sessions landed on plan, so calories and training volume both hold their current course this week.',
-    primary: {
-      domain: 'training',
-      reasonKey: 'stabilise_sessions',
-      headline: 'Steady progress, hold the course',
-      body: 'Bodyweight is tracking up gently, sessions landed on plan, and both lifts you pushed this week hit a new best. Nothing to change; keep training the plan as written.',
-    },
-    context: {
-      weight: { trend: { value: 0.1, unit: 'kg/week' } },
-      recovery: { systemic: { value: 'normal' } },
-      training: { sessionsCompleted: 3, sessionsPlanned: 4 },
-    },
-    limiters: { nutrition: { because: null }, training: { because: null } },
-    claims: {},
-    appliedAdjustments: {},
-    adjustments: {
-      calories: { change: 0 },
-      steps: { target: 8000 },
-    },
-    generatedAt: Date.now(),
-  };
+function personaDecision(weekStart) {
+  const { engineDecision } = require('./decisionFixture');
+  const wednesday = new Date(weekStart + 2 * DAY_MS);
+  const decidedAtMs = at(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 20, 15);
+  return engineDecision({ weekStart, decidedAtMs, personaNowMs: NOW_MS });
 }
 
 /**
@@ -229,8 +192,8 @@ async function seedClientState(userId) {
 /**
  * This week's weekly check-in plus a completed coach decision for the same
  * week, so Today's coaching-decision line and Coach's "This week's decision"
- * card have something to show. The same authored decision the persona carries
- * for last week (authoredDecision), written through the same real writers
+ * card have something to show. The same engine-built decision the persona carries
+ * for last week (personaDecision), written through the same real writers
  * (saveWeeklyCheckin, saveCoachOutput); the caller must have jest fake timers
  * running, and the clock is left at NOW_MS on return.
  */
@@ -257,9 +220,24 @@ async function seedThisWeekDecision(userId, jest) {
     soreMuscles: null,
     sleepQuality: 4,
   });
-  await database.saveCoachOutput(userId, authoredDecision(thisWeekMonday));
+  await database.saveCoachOutput(userId, personaDecision(thisWeekMonday));
   jest.setSystemTime(NOW_MS);
   return { thisWeekMonday };
+}
+
+/**
+ * What the finish flow stores on a finished workout (ActiveWorkoutScreen's
+ * workoutUpdate: `setCount: workingSetCount, totalVolume: tonnage`): the working
+ * sets, warm-ups not counted, and the report's tonnage.
+ */
+function storedTotalsFromReport(report) {
+  return { setCount: report.workingSetCount, totalVolume: report.tonnage };
+}
+
+/** The totals a finished workout stores, from the app's own report over the rows just written (not summed here). */
+async function storedSessionTotals(database, workoutId) {
+  const { buildSessionReport } = require('../../src/lib/sessionReport');
+  return storedTotalsFromReport(buildSessionReport(await database.getWorkoutSetsForWorkout(workoutId), await database.getExerciseLookup()));
 }
 
 async function seedPersona() {
@@ -472,14 +450,10 @@ async function seedPersona() {
     // eslint-disable-next-line no-await-in-loop
     const workout = await database.createWorkout(userId, session.routine.id, {});
     let setNumber;
-    let totalVolume = 0;
-    let setCount = 0;
     for (const { ex, sets } of session.exercises) {
       setNumber = 0;
       for (const [reps, weight, rir] of sets) {
         setNumber += 1;
-        setCount += 1;
-        totalVolume += reps * weight;
         // eslint-disable-next-line no-await-in-loop
         await database.createWorkoutSet({
           userId,
@@ -497,7 +471,7 @@ async function seedPersona() {
     const endedAt = startMs + durationMinutes * 60 * 1000;
     // eslint-disable-next-line no-await-in-loop
     await database.updateWorkout(workout.id, {
-      isCompleted: true, endedAt, durationMinutes, setCount, totalVolume, ...RATINGS[sessionIndex % RATINGS.length],
+      isCompleted: true, endedAt, durationMinutes, ...(await storedSessionTotals(database, workout.id)), ...RATINGS[sessionIndex % RATINGS.length],
     });
   }
   jest.setSystemTime(NOW_MS);
@@ -584,26 +558,12 @@ async function seedPersona() {
     sleepQuality: 4,
   });
 
-  // A decided week: constructed directly against saveCoachOutput's own
-  // shape (goalPhase/volumeSignal/loadSignal/recoveryFlag/adjustments/
-  // whyThisWeek are the fields it maps to columns; hasEnoughData/context/
-  // limiters/claims/weekStart/generatedAt are read back verbatim by
-  // CoachOutputScreen from output_json). NOT run through the live
-  // runWeeklyCoach() engine: that pure function takes ~20 interdependent
-  // inputs (capability constraints, consecutive-week counters, block e1RM
-  // slope, calm mode...) whose correct wiring is a research task on its
-  // own, and getting one wrong risks a subtly-invalid decision object
-  // rather than a visibly-broken one. saveCoachOutput is a genuine write
-  // function (used here, not bypassed); the DECISION content is authored
-  // for realism rather than engine-computed. Recorded here, not silently.
-  report.bypassedWrites.push(
-    'Coach decision content (goalPhase/volumeSignal/adjustments/context/...) '
-    + 'is an authored object passed to the real saveCoachOutput() writer, not '
-    + 'the output of running the live runWeeklyCoach() engine -- that engine '
-    + 'takes ~20 interdependent inputs or none. The write path is real; the '
-    + 'decision content is realistic but not engine-derived.',
-  );
-  await database.saveCoachOutput(userId, authoredDecision(lastWeekMonday));
+  // A decided week: the engine's own record (decisionFixture.js: runWeeklyCoach() on
+  // the persona's week, stored the way CoachOutputScreen stores one) written through
+  // the real saveCoachOutput() writer. Not a bypass: nothing about the decision is
+  // authored, so a field the engine emits cannot be missing (LOC-980, H3).
+  report.notes.push('Coach decision: runWeeklyCoach() on the persona\'s week (decisionFixture.js), saved through saveCoachOutput().');
+  await database.saveCoachOutput(userId, personaDecision(lastWeekMonday));
   jest.setSystemTime(NOW_MS);
 
   // 9. Community profile: display name + two follows. Community's own
@@ -658,6 +618,8 @@ async function seedPersona() {
   report.exercises = {
     bench, squat, row, ohp, deadlift, curl, tricepFiller, rearDeltFiller, calfFiller, gluteFiller,
   };
+  // The routine rows the seed wrote (with their rep ranges), read back for the summary fixture's planned reps.
+  report.routineExercises = { upperB: (await database.getRoutineExercisesWithDetails(upperB.id)).map((r) => r.routineExercise) };
   report.upperExercises = UPPER_EXERCISES;
   report.lowerExercises = LOWER_EXERCISES;
   report.lastWeekMonday = lastWeekMonday;
@@ -711,4 +673,4 @@ async function seedDayZeroPersona() {
   return { userId, firstName: 'Sam', sex: 'female' };
 }
 
-module.exports = { seedPersona, seedDayZeroPersona, seedClientState, seedThisWeekDecision, NOW_MS, DAY_MS };
+module.exports = { storedTotalsFromReport, seedPersona, seedDayZeroPersona, seedClientState, seedThisWeekDecision, NOW_MS, DAY_MS };
