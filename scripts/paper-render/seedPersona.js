@@ -176,6 +176,13 @@ async function seedClientState(userId) {
   };
   await AsyncStorage.setItem(communityProfile.meCacheKey(userId), JSON.stringify(me));
 
+  // The once-ever coach note on the Coaching decision (D15, CoachOutputScreen's adherence-why line)
+  // is said on a person's FIRST real weekly output and never again. The persona is in week 6 of
+  // a phase with an earlier week's decision on file, so they have long seen it; without this flag
+  // the harness drew the first-run note above every decision it rendered, a state the approved
+  // "seen" Decision frame does not have (LOC-1018, DC3). The screen itself is untouched.
+  await AsyncStorage.setItem('@volyume_seen_coach_adherence_why', 'true');
+
   const todayWeekday = new Date(NOW_MS).getDay(); // 0=Sun .. 6=Sat; Thu 17 Sep 2026 = 4
   await AsyncStorage.setItem('@volyume_notification_prefs', JSON.stringify({
     checkinEnabled: true,

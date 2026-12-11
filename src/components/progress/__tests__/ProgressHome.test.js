@@ -294,6 +294,27 @@ describe('Strength, Personal best and the doors', () => {
     expect(navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'e2' });
   });
 
+  // LOC-1018 (P5): the approved frame sets the best set under the lift as a muted, regular detail line
+  // (a RowLink's `detail`), not as a semibold value.
+  test('LOC-1018 (P5): the personal-best set is muted regular detail, not a semibold value', () => {
+    const { r } = mount('normal');
+    const theme = require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
+    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens the exercise' && n.props.onPress)[0];
+    const flatStyle = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
+    const texts = card.findAll((n) => n.type === 'Text');
+    const detail = texts.find((n) => /×\s*\d+\s*reps?/.test([].concat(n.props.children).join('')));
+    expect(detail).toBeTruthy();
+    const detailStyle = flatStyle(detail);
+    expect(detailStyle.color).toBe(theme.colors.textMuted);
+    const regular = flatStyle(texts.find((n) => [].concat(n.props.children).join('') === PERSONAL_BEST_LABEL));
+    // The same face and size as the card's own "Personal best" detail line; never the semibold value face.
+    expect(detailStyle.fontFamily).toBe(regular.fontFamily);
+    expect(detailStyle.fontSize).toBe(regular.fontSize);
+    expect(detailStyle.fontWeight ?? '400').toBe(regular.fontWeight ?? '400');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'ProgressHome.js'), 'utf8');
+    expect(src).not.toMatch(/role="valueSmall"/);
+  });
+
   test('LOC-867: the Recovery and Progress photos rows draw the producers\' one-line `row`', () => {
     useWeightTrend.mockReturnValue(deriveWeightTrend({ ...trendBase, nowMs: NOW }));
     useVisualPillar.mockReturnValue({ suppressed: false, loading: false, hasScan: false, hasNote: false, packet: null, capturedAt: null });

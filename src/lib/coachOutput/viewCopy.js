@@ -45,29 +45,6 @@ export function decisionWeekRange(weekStartMs) {
   return formatWeekRange(new Date(startMs));
 }
 
-/**
- * LOC-866 (F-135): "the same reason stated twice". When the engine's top decision
- * is the training step-up (`primary.reasonKey` 'push_volume'), the change line already
- * carries its reason right under it (the training note: "Your recovery is solid, so there
- * is room for a small step up in volume."), and the engine's "why this week" line is a second,
- * differently worded statement of that same reason that even says "this week" for a change
- * that goes into next week. The screen draws the reason that sits under the change and
- * leaves the engine's second sentence out. Nothing is rewritten: it only chooses which
- * stored sentence to draw. Every other reason key (a safety hold, a lagging recovery, the
- * D15 escalation receipt, a calorie reason, a diet break) says something the change line
- * does not, so it always shows.
- *
- * @param {{ primary?: ({ reasonKey?: string|null }|null), adjustments?: ({ training?: ({ note?: string|null }|null) }|null) }|null} output
- * @param {string|null} heroKind selectCoachOutputZones().heroKind
- * @returns {boolean}
- */
-export function whyRepeatsChangeReason(output, heroKind) {
-  if (heroKind !== 'training') return false;
-  if (output?.primary?.reasonKey !== 'push_volume') return false;
-  const note = output?.adjustments?.training?.note;
-  return typeof note === 'string' && note.trim().length > 0;
-}
-
 // C6 RB6-9 (D97-25): the Monday redirect opens the LATEST completed
 // decision at any age, and while auto-apply refuses anything past a week
 // (D97-10) the manual Apply buttons stay live - deliberately, resuming
@@ -304,8 +281,8 @@ export function buildWeekRows({
   }
   const sleep = finite(checkin?.sleepHours);
   if (sleep != null) {
-    // LOC-866 (F-135): written out ('7.5 hours a night'), one style for a time beside 'a week' and '7 days'.
-    push('sleep', 'moon-outline', 'Sleep', `${sleep.toFixed(1)} hours a night`, sleep < 6.5 ? 'attention' : null);
+    // LOC-1018 (DC4): the approved frame writes the hours as '7.5 h a night'.
+    push('sleep', 'moon-outline', 'Sleep', `${sleep.toFixed(1)} h a night`, sleep < 6.5 ? 'attention' : null);
   }
   if (checkin?.jointPain) push('joints', 'medkit-outline', 'Joints', 'Flagged', 'attention');
   if (context?.recovery?.systemic?.signal === 'poor') {

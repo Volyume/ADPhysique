@@ -97,8 +97,8 @@ describe('marks are sparse, and never on body weight or food', () => {
     expect(k({ energyScore: 3 }).energy.mark).toBeNull();
     expect(k({ sorenessScore: 4 }).soreness.mark).toBe('attention');
     expect(k({ sorenessScore: 3 }).soreness.mark).toBeNull();
-    // RE-PINNED (LOC-866, F-135): the time is written out ('6.2 hours a night'), one unit style in 'Your week'.
-    expect(k({ sleepHours: 6.2 }).sleep).toEqual(expect.objectContaining({ value: '6.2 hours a night', mark: 'attention' }));
+    // RE-PINNED (LOC-1018, DC4): the approved frame writes the time '6.2 h a night'.
+    expect(k({ sleepHours: 6.2 }).sleep).toEqual(expect.objectContaining({ value: '6.2 h a night', mark: 'attention' }));
     expect(k({ sleepHours: 7.5 }).sleep.mark).toBeNull();
     expect(k({ jointPain: true }).joints).toEqual(expect.objectContaining({ value: 'Flagged', mark: 'attention' }));
   });

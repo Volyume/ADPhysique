@@ -168,7 +168,6 @@ import {
   buildWeekRows,
   splitLead,
   decisionWeekRange,
-  whyRepeatsChangeReason,
   decisionAgeNote,
 } from '../lib/coachOutput/viewCopy';
 import {
@@ -610,71 +609,40 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
 // trains whenever life allows, so a target that depends on knowing which
 // calendar day they train is a guess. There is ONE base daily target.
 
-// Lead review 2026-09-26 (plain-English sweep, accuracy): this section also
-// carries the safety blocks. A rapid-loss correction RAISES calories and a
-// lifted pause is not a hold, so "What stays the same" alone was untrue
-// whenever one of them showed. The heading now names what is actually there;
-// the ED-pattern and rapid-loss blocks themselves are untouched.
+// LOC-1018 (DC1): the approved Decision frame has no "What stays the same" panel. A held
+// calorie target or volume is already said in the Nutrition and training panels (and the
+// decision's reason), so a panel repeating it is not drawn. What this section still carries
+// is the safety blocks, which are never left out: the ED-pattern lockout and its clearing,
+// and the rapid-loss correction (a correction RAISES calories, so it is not a hold). The
+// blocks themselves, their copy and their announcements are untouched.
 const SAFETY_DECISION_TYPES = ['ed_pattern_lockout', 'ed_pattern_cleared', 'rapid_loss_corrected'];
-export function heldSectionLabel(decisions) {
+export function hasSafetyDecision(decisions) {
   const list = Array.isArray(decisions) ? decisions : [];
-  const safety = list.some((d) => SAFETY_DECISION_TYPES.includes(d?.type));
-  const holds = list.some((d) => !SAFETY_DECISION_TYPES.includes(d?.type));
-  if (safety && holds) return 'Safety checks, and what stays the same';
-  if (safety) return 'Safety checks';
-  return 'What stays the same';
+  return list.some((d) => SAFETY_DECISION_TYPES.includes(d?.type));
 }
 
-function HeldDecisionsCard({ decisions, energyUnit }) {
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // No haptics in this card: it is a held-decision surface (hard exclusion,
-  // campaign item 1 authority doc).
+export function HeldDecisionsCard({ decisions, energyUnit }) {
+  // No haptics in this card: it is a safety surface (hard exclusion, campaign
+  // item 1 authority doc).
   //
-  // D206 redesign (founder order 2026-09-26): the card sits under the
-  // screen's "What we held" section label, so it carries no title of its
-  // own. The structured safety blocks (ED pattern, rapid-loss compression)
-  // render first, exactly as before, inside the card's own padding. Each
-  // standard hold is one row: what was held, then why, split at the
-  // engine sentence's first full stop (the words are untouched). The
-  // previous-weeks shelf and its "See all weeks" button duplicated the
-  // Past decisions screen, and the "See how Precision Coaching decides"
-  // button duplicated the decision card's own link, so both now live once:
-  // Past decisions under "Plan ahead", the method link on the decision.
+  // LOC-1018 (DC1): only the structured safety blocks (ED pattern, rapid-loss
+  // compression) are drawn, exactly as before. The standard hold rows ("Calorie
+  // target stays the same. ...") are not: the Nutrition panel and the decision's
+  // reason already say it, and the approved Decision frame has no panel for them.
   // LOC-866 (F-135): the safety blocks are plain ink text on this one grey panel (no
   // warning-coloured bordered box, no capitals); every sentence and link is unchanged.
   if (!decisions || decisions.length === 0) return null;
   const edLockout = decisions.find(d => d.type === 'ed_pattern_lockout');
   const edCleared = decisions.find(d => d.type === 'ed_pattern_cleared');
   const rapidLossCorrected = decisions.find(d => d.type === 'rapid_loss_corrected');
-  const hasSafetyBlocks = !!(edLockout || edCleared || rapidLossCorrected);
-  // Other decisions render as plain-reason rows; the structured variants
-  // (ED-pattern, rapid-loss compression) render in their own rich blocks.
-  const standardDecisions = decisions.filter(
-    d => d.type !== 'ed_pattern_lockout' &&
-         d.type !== 'ed_pattern_cleared' &&
-         d.type !== 'rapid_loss_corrected',
-  );
+  if (!(edLockout || edCleared || rapidLossCorrected)) return null;
   return (
     <Card padding="none">
-      {hasSafetyBlocks ? (
-        <View style={styles.heldSafety}>
-          {edLockout ? <EdPatternLockoutBlock decision={edLockout} /> : null}
-          {edCleared ? <EdPatternClearedBlock /> : null}
-          {rapidLossCorrected ? <RapidLossCorrectedBlock decision={rapidLossCorrected} energyUnit={energyUnit} /> : null}
-        </View>
-      ) : null}
-      {standardDecisions.map((d, i) => {
-        const { title, sub } = splitLead(d.reason);
-        return (
-          <TextRow
-            key={i}
-            first={i === 0 && !hasSafetyBlocks}
-            icon="pause-circle-outline"
-            title={title}
-            sub={sub}
-          />
-        );
-      })}
+      <View style={styles.heldSafety}>
+        {edLockout ? <EdPatternLockoutBlock decision={edLockout} /> : null}
+        {edCleared ? <EdPatternClearedBlock /> : null}
+        {rapidLossCorrected ? <RapidLossCorrectedBlock decision={rapidLossCorrected} energyUnit={energyUnit} /> : null}
+      </View>
     </Card>
   );
 }
@@ -3030,10 +2998,9 @@ export default function CoachOutputScreen({ navigation, route }) {
     || (!!output?.deloadSuggested && !isApplied(output, 'deload'))
     || (!!output?.dietBreakSuggested && !isApplied(output, 'dietBreak'));
   const timingLine = buildTimingLine({ checkinDayName, pending: !!hasPendingChange && !applyDisabled });
-  // LOC-866 (F-135): the reason is said ONCE. On a training step-up the line under the change
-  // is the reason; the engine's "why this week" is a second, differently worded statement of it
-  // (and says "this week" for a change that goes into next week), so it is left out then.
-  const whyIsRepeat = whyRepeatsChangeReason(output, zones.heroKind);
+  // LOC-1018 (DC4): the engine's "why this week" is always drawn, on a training step-up too. The
+  // approved Decision frame carries both the line under the change and this reason (bold, in the
+  // panel's foot); LOC-866 had left it out when the two were worded alike.
   const decisionFooter = (
     <DecisionFooter onWhy={() => navigation.navigate('Methodology', { source: 'why_block' })}>
       {/* D93 / D-2: Manual mode strips the Apply buttons; one line says who
@@ -3043,7 +3010,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           Manual mode: these are suggestions. Your coach doesn't apply anything itself; any change is yours to make. Change modes in Settings, under Coaching.
         </Type>
       ) : null}
-      {whyThisWeek && !whyIsRepeat ? <Type role="body">{whyThisWeek}</Type> : null}
+      {whyThisWeek ? <Type role="body">{whyThisWeek}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (
@@ -3304,9 +3271,9 @@ export default function CoachOutputScreen({ navigation, route }) {
             (with their ED-pattern and rapid-loss blocks, untouched). */}
         {rapidWeightLossFlag && <RapidLossAlert />}
         {zones.dietBreakInSafety ? dietBreakCardEl : null}
-        {heldDecisions && heldDecisions.length > 0 ? (
+        {hasSafetyDecision(heldDecisions) ? (
           <View style={styles.section}>
-            <SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>
+            <SectionLabel variant="title" heading>Safety checks</SectionLabel>
             <HeldDecisionsCard decisions={heldDecisions} energyUnit={energyUnit} />
           </View>
         ) : null}

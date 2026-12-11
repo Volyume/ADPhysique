@@ -8,7 +8,9 @@
  * 1.3x text and over (the same switch the kit's RowLink uses) the value drops
  * under the label instead of squeezing it. No `numberOfLines` anywhere: a row
  * grows, it does not truncate. A value that is a figure with a unit is drawn as
- * the numeral lockup.
+ * the numeral lockup, unless the row is `plain` (LOC-1018, DC2): then the value is
+ * the row's own words in one size and one weight, with its unit set as written
+ * ("+0.12 kg a week"), as the approved Decision frame draws "Your week".
  */
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from './Type';
@@ -19,21 +21,24 @@ import { redesignTokens } from '../styles/theme';
 export const STACK_AT_FONT_SCALE = 1.3;
 
 /**
- * @param {{ label: string, value: string|number, muted?: boolean, testID?: string }} props
+ * @param {{ label: string, value: string|number, muted?: boolean, plain?: boolean, note?: string|null, testID?: string }} props
+ *   `note` is read after the value by a screen reader and never drawn (a row's status word).
  */
-export default function LabelValueRow({ label, value, muted = false, testID }) {
+export default function LabelValueRow({ label, value, muted = false, plain = false, note = null, testID }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= STACK_AT_FONT_SCALE;
   return (
     <View
       testID={testID}
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={note ? `${label}, ${value}, ${note}` : `${label}, ${value}`}
       style={[styles.row, stacked && styles.stacked]}
     >
       <Type role="label" tone={muted ? 'muted' : 'ink'} style={styles.label}>{label}</Type>
       <View style={stacked ? styles.valueStacked : styles.value}>
-        <Numeral compact tone={muted ? 'muted' : 'ink'}>{String(value)}</Numeral>
+        {plain
+          ? <Type role="label" tone={muted ? 'muted' : 'ink'} style={styles.plainValue}>{String(value)}</Type>
+          : <Numeral compact tone={muted ? 'muted' : 'ink'}>{String(value)}</Numeral>}
       </View>
     </View>
   );
@@ -45,4 +50,6 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, flexGrow: 1 },
   value: { flexShrink: 0, maxWidth: '60%', alignItems: 'flex-end' },
   valueStacked: { alignItems: 'flex-start' },
+  // Plain words in the row's one value size, with tabular digits so a column of figures keeps its edge (AC-3, P-107).
+  plainValue: { textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

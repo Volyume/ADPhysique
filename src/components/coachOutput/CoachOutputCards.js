@@ -21,10 +21,8 @@ import { redesignTokens } from '../../styles/theme';
 //   PanelRule          the hairline between a panel's decision and its notes.
 //   WeekRow            one fact of the week through LabelValueRow: the label and
 //                      the value never cut a word, the value wraps and right-aligns,
-//                      and at 1.3x text the value drops under its label. A row's own
-//                      mark (a tick or a "worth a look" glyph) or its own (i) sits in
-//                      one narrow column at the end, one glyph per row, so the values
-//                      stay in one straight column.
+//                      and at 1.3x text the value drops under its label. No glyph
+//                      follows the value (LOC-1018, DC2): the values are plain words.
 //   TextRow            a statement with its reason under it.
 //
 // Rows share one rule: a hairline between them, never around them; the panel
@@ -99,35 +97,23 @@ export function DecisionFooter({ children, onWhy, hasNotes = true }) {
 const MARK_WORD = Object.freeze({ good: 'on plan', attention: 'worth a look' });
 
 /**
- * One fact of the week. `mark` is 'good' | 'attention' | null; the rows
- * builder (viewCopy.buildWeekRows) never marks a body-weight or a food row.
- * `icon` and `wrap` are accepted and ignored: the rows carry no leading glyph, and a
- * value is never cut, so a long sentence needs no flag to run to the lines it needs.
+ * One fact of the week, through LabelValueRow: the label, and the value as plain words in one size.
+ * LOC-1018 (DC2): the approved Decision frame draws the values with no glyph after them and no
+ * smaller unit ("+0.12 kg a week" is one run), so a row's tick, its "worth a look" glyph and its
+ * (i) are not drawn. The mark's word still reaches a screen reader, after the value
+ * (the row builder, viewCopy.buildWeekRows, still names the mark; it never marks a body-weight or
+ * a food row). `icon`, `wrap`, `tooltip` and `reserve` are accepted and ignored: the rows carry no
+ * glyph at all, and a value is never cut, so a long sentence needs no flag to run to the lines it needs.
  */
-export function WeekRow({ label, value, mark = null, tooltip = null, first = false, reserve }) {
-  const t = useTheme();
-  const hasGlyph = !!mark || !!tooltip;
-  const showColumn = reserve === undefined ? hasGlyph : reserve;
+export function WeekRow({ label, value, mark = null, first = false }) {
   return (
     <View
       style={[styles.weekRow, !first && { borderTopColor: redesignTokens.color.lineInPanel, borderTopWidth: StyleSheet.hairlineWidth * 2 }]}
       testID={`week-row-${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
     >
       <View style={styles.weekMain}>
-        <LabelValueRow label={label} value={value} />
+        <LabelValueRow label={label} value={value} plain note={mark ? MARK_WORD[mark] : null} />
       </View>
-      {showColumn ? (
-        <View style={styles.weekGlyph}>
-          {mark ? (
-            <Icon
-              name={mark === 'good' ? 'check' : 'alert-circle-outline'}
-              role="inline"
-              color={mark === 'good' ? t.colors.textMuted : t.colors.textPrimary}
-              label={MARK_WORD[mark]}
-            />
-          ) : tooltip ? <InfoTooltip text={tooltip} /> : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -135,11 +121,10 @@ export function WeekRow({ label, value, mark = null, tooltip = null, first = fal
 /** The week's facts as one panel of rows. Renders nothing for no rows. */
 export function WeekRowsCard({ rows }) {
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  const reserve = rows.some((r) => !!r.mark || !!r.tooltip);
   return (
     <Card padding="md" style={styles.weekCard}>
       {rows.map(({ key, ...row }, i) => (
-        <WeekRow key={key} first={i === 0} reserve={reserve} {...row} />
+        <WeekRow key={key} first={i === 0} {...row} />
       ))}
     </Card>
   );
@@ -189,11 +174,8 @@ const styles = StyleSheet.create({
   footerNotes: { paddingHorizontal: S.lg, paddingBottom: S.md, gap: S.sm },
   footerRow: { paddingHorizontal: S.lg },
   weekCard: { paddingVertical: S.xs },
-  // The (i) or mark stays beside the row's FIRST line (its label) at any text size: when the value drops under
-  // the label at large text the glyph does not drift to the middle of the two lines (LOC-978, render pass 2).
-  weekRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm },
+  weekRow: { flexDirection: 'row', alignItems: 'flex-start' },
   weekMain: { flex: 1, minWidth: 0 },
-  weekGlyph: { width: S.lg + S.sm, alignItems: 'center', justifyContent: 'center', paddingTop: S.sm },
   textRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.md, paddingHorizontal: S.lg, paddingVertical: S.md },
   textRowBody: { flex: 1, minWidth: 0, gap: S.xs },
   rapidLoss: { gap: S.sm },

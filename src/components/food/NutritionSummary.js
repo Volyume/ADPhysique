@@ -76,8 +76,9 @@ export function kcalRemaining(eaten, target, unit = 'kcal') {
   return {
     over,
     figure: `${formatEnergy(Math.abs(left), unit)} ${energyUnitLabel(unit)}`,
-    // The number alone and its unit, for the full panel, which draws the number large and the unit with
-    // the word beneath it ("2,100" over "kcal remaining"), as the approved Diary does.
+    // The number alone and its unit, drawn by BOTH panels: the number large and bold, the unit with the word
+    // beside or beneath it in the regular label ("2,100" then "kcal remaining"), as the approved Diary does
+    // (LOC-1018, N6: the compact panel had set the unit in the bold figure, "1,025 kcal").
     value: formatEnergy(Math.abs(left), unit),
     unit: energyUnitLabel(unit),
     word: over ? 'over' : 'remaining',
@@ -254,8 +255,8 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         <View style={styles.compactTop}>
           <Ring value={kcal} max={kcalTarget} size={32} />
           <View style={styles.compactHero}>
-            <DisplayFigure role="bigCompact" testID="summary-hero">{hero.figure}</DisplayFigure>
-            <Label role="label" muted style={styles.heroWord}>{hero.word}</Label>
+            <DisplayFigure role="bigCompact" testID="summary-hero">{hero.value}</DisplayFigure>
+            <Label role="label" muted style={styles.heroWord}>{`${hero.unit} ${hero.word}`}</Label>
           </View>
           <Icon name="chevron" role="inline" color={pv.color.muted} />
         </View>
