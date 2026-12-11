@@ -9390,6 +9390,17 @@ export async function getMorningWeights(userId, limit = 90) {
   return rows.map(rowToCamel).reverse();
 }
 
+// F-005: every logged morning weight, oldest first, for the full export.
+// Skips soft-deleted rows (unlike getAllMorningWeightsForUser, the sync reader).
+export async function getAllMorningWeightsForExport(userId) {
+  const d = await db();
+  const rows = await d.getAllAsync(
+    'SELECT * FROM morning_weights WHERE user_id = ? AND deleted_at IS NULL ORDER BY logged_at ASC',
+    [userId],
+  );
+  return rows.map(rowToCamel);
+}
+
 export async function getMorningWeightToday(userId) {
   const d = await db();
   // Local-time midnight. See note in logMorningWeight above.

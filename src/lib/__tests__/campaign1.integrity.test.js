@@ -65,12 +65,13 @@ describe('P0-2: the analytics opt-out is device-local and fails privacy-closed',
     jest.resetModules();
     jest.doMock('@react-native-async-storage/async-storage', () => ({
       __esModule: true,
-      default: { getItem: jest.fn().mockResolvedValue('{"analyticsOptOut":true}') },
+      default: { getItem: jest.fn().mockResolvedValue('{"granted":true}') },
     }));
     // eslint-disable-next-line global-require
     const { loadPrivacyPrefs: loadStored } = require('../privacyPrefs');
     const stored = await loadStored();
-    expect(stored).toEqual({ prefs: { analyticsOptOut: true }, readFailed: false });
+    // F-006 (11 Dec 2026): opt-in; the stored shape is { granted } and reads as analyticsConsent.
+    expect(stored).toEqual({ prefs: { analyticsConsent: true }, readFailed: false });
     jest.dontMock('@react-native-async-storage/async-storage');
   });
 

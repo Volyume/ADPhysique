@@ -24,7 +24,7 @@ const CSV_HEADERS = [
   'note',
 ];
 
-function csvEscape(value) {
+export function csvEscape(value) {
   if (value == null) return '';
   let s = String(value);
   // Neutralise spreadsheet formula injection: a cell that begins with =, +, -,

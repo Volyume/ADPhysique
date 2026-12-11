@@ -1869,6 +1869,10 @@ const PREF_EXCLUDE_PATTERNS = [
 const SYNCED_PREF_PATTERNS = [
   // Core account-level choices.
   /^@volyume_units$/,
+  // F-006 (owner decision 11 Dec 2026): the usage-data choice is opt-in and
+  // follows the signed-in account. This is the NEW key; the legacy
+  // @volyume_privacy_prefs stays excluded above so old cloud rows stay inert.
+  /^@volyume_usage_data_consent$/,
   /^@volyume_a11y_prefs$/,
   /^@volyume_workout_prefs$/,
   /^@volyume_schedule_v1$/,
@@ -2040,6 +2044,9 @@ const GUARDED_PREF_PATTERNS = [
   // belongs here for the same reason.
   /^@volyume_intent_prompt_off$/,
   /^@volyume_scan_skip_name$/,
+  // F-006: a stale device must never turn usage-data sharing back ON over a
+  // newer "no". Every writer stamps (setAnalyticsConsent -> setUserPref).
+  /^@volyume_usage_data_consent$/,
 ];
 
 export function isGuardedPref(key) {
@@ -3023,6 +3030,15 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     if (!entries.length && !tombstoned.length) return 0;
     if (entries.length) { try { await AsyncStorage.multiSet(entries); } catch (_) {} }
     if (tombstoned.length) { try { await AsyncStorage.multiRemove(tombstoned); } catch (_) {} }
+    // F-006: the consent choice lives in the store and the telemetry
+    // transport as well as AsyncStorage, so an applied cloud value is read
+    // back into both. Best-effort: the next launch reads it anyway.
+    if (kept.some(r => r.key === '@volyume_usage_data_consent')) {
+      try {
+        // eslint-disable-next-line global-require
+        await require('../store/useAppStore').default.getState().loadPrivacyPrefs();
+      } catch (_) { /* tolerate */ }
+    }
     // Finding 5: an applied guarded value carries its cloud edit time into
     // THIS device's stamp, so when this device later bulk-pushes the value
     // it ships the honest provenance rather than re-laundering it as new.

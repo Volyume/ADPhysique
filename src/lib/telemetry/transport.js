@@ -89,12 +89,12 @@ const isMissingFunction = (error) => error?.code === 'PGRST202' || error?.code =
 export function __resetBatchProbe() { _batchMissing = false; }
 let _flushTimer = null;
 
-// LB-9: product telemetry runs under legitimate interest with a user
-// opt-out. Default enabled (opt-out, not opt-in); the store flips this
-// from the saved privacy pref at boot and whenever the toggle changes.
-// When disabled, nothing is persisted and nothing is pushed, so an
-// opted-out user generates no analytics at all.
-let _enabled = true;
+// LB-9 / F-006: product telemetry is OPT-IN (owner decision 11 Dec 2026).
+// Default disabled; the store turns this on only from a stored "yes" at
+// boot or when the person switches it on. When disabled, nothing is
+// persisted and nothing is pushed, so a person who has not chosen generates
+// no analytics at all.
+let _enabled = false;
 
 export function setTelemetryEnabled(value) {
   _enabled = value !== false;

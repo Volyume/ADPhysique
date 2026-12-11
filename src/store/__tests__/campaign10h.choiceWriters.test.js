@@ -39,7 +39,7 @@ jest.mock('../../lib/telemetry/transport', () => ({
 const AsyncStorage = require('@react-native-async-storage/async-storage').default
   ?? require('@react-native-async-storage/async-storage');
 const useAppStore = require('../useAppStore').default;
-const { PRIVACY_PREFS_KEY } = require('../../lib/privacyPrefs');
+const { USAGE_DATA_CONSENT_KEY } = require('../../lib/privacyPrefs');
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -48,7 +48,7 @@ beforeEach(async () => {
     user: { id: 'user-1' },
     userProfile: { firstName: 'Sam', mealPlanExcludeTags: [], mealPlanExcludeFoods: [] },
     userProfileFieldUpdatedAt: {},
-    privacy: { analyticsOptOut: false },
+    privacy: { analyticsConsent: false },
   });
 });
 
@@ -120,32 +120,42 @@ describe('F-4: setAllergenExcludes stamps the field it claims to stamp', () => {
   });
 });
 
-describe('F-3: the Share usage data toggle still controls telemetry on this device', () => {
-  test('opting out disables telemetry immediately and persists locally', async () => {
-    await useAppStore.getState().setAnalyticsOptOut(true);
-    expect(useAppStore.getState().privacy.analyticsOptOut).toBe(true);
-    expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(false);
-    const raw = await AsyncStorage.getItem(PRIVACY_PREFS_KEY);
-    expect(JSON.parse(raw).analyticsOptOut).toBe(true);
+describe('F-3 / F-006: the Share usage data toggle is opt-in and drives telemetry on this device', () => {
+  test('opting in enables telemetry immediately, persists locally and stamps the synced pref', async () => {
+    await useAppStore.getState().setAnalyticsConsent(true);
+    expect(useAppStore.getState().privacy.analyticsConsent).toBe(true);
+    expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(true);
+    const raw = await AsyncStorage.getItem(USAGE_DATA_CONSENT_KEY);
+    expect(JSON.parse(raw)).toEqual({ granted: true });
+    expect(mockNotePrefWrite).toHaveBeenCalledWith(USAGE_DATA_CONSENT_KEY);
   });
 
-  test('opting back in re-enables it', async () => {
-    await useAppStore.getState().setAnalyticsOptOut(true);
-    await useAppStore.getState().setAnalyticsOptOut(false);
+  test('opting back out disables it and pushes the choice to the account', async () => {
+    const { syncUserPref } = require('../../lib/sync');
+    await useAppStore.getState().setAnalyticsConsent(true);
+    await useAppStore.getState().setAnalyticsConsent(false);
+    expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(false);
+    expect(syncUserPref).toHaveBeenLastCalledWith('user-1', USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: false }));
+  });
+
+  test('a stored yes is honoured on load', async () => {
+    await AsyncStorage.setItem(USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: true }));
+    await useAppStore.getState().loadPrivacyPrefs();
+    expect(useAppStore.getState().privacy.analyticsConsent).toBe(true);
     expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(true);
   });
 
-  test('a stored opt-out is honoured on load', async () => {
-    await AsyncStorage.setItem(PRIVACY_PREFS_KEY, JSON.stringify({ analyticsOptOut: true }));
+  test('the default is OFF: nothing stored reads as no consent', async () => {
     await useAppStore.getState().loadPrivacyPrefs();
-    expect(useAppStore.getState().privacy.analyticsOptOut).toBe(true);
+    expect(useAppStore.getState().privacy.analyticsConsent).toBe(false);
     expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(false);
   });
 
-  test('the default is opted IN, unchanged by this campaign', async () => {
+  test('the legacy opt-out key is never read as consent', async () => {
+    await AsyncStorage.setItem('@volyume_privacy_prefs', JSON.stringify({ analyticsOptOut: false }));
     await useAppStore.getState().loadPrivacyPrefs();
-    expect(useAppStore.getState().privacy.analyticsOptOut).toBe(false);
-    expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(true);
+    expect(useAppStore.getState().privacy.analyticsConsent).toBe(false);
+    expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(false);
   });
 });
 

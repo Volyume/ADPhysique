@@ -35,7 +35,7 @@ describe('privacy, consent, export and store-copy truth', () => {
     // workout), so the date moved with it.
     // RE-ANCHORED 2026-10-17 (member email, founder decision the same day):
     // the policy gained its News emails section, so the date moved with it.
-    expect(privacy).toContain("LAST_UPDATED = '17 October 2026'");
+    expect(privacy).toContain("LAST_UPDATED = '11 December 2026'");
     expect(privacy).toMatch(/Volyume Score is a simple\s+progress read/);
     expect(privacy).toContain('not a DEXA scan, diagnosis, medical assessment, or medical advice');
     expect(privacy).toContain('progress photo metadata and Volyume Score analysis metadata');
@@ -44,7 +44,7 @@ describe('privacy, consent, export and store-copy truth', () => {
     // your data to a file"; the sub line below it is unchanged.
     expect(data).toContain('Back up your data to a file');
     expect(data).toContain('photo image files stay on this device');
-    expect(data).toContain('Workout sets only');
+    expect(data).toContain('Workouts, food and weight in one file');
   });
 
   // Member email (founder decision 2026-10-17): members get news, short surveys and

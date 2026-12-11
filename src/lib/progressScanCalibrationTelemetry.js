@@ -160,6 +160,29 @@ export function withFounderVisionDebug(row) {
 }
 
 /**
+ * F-255 (owner decision 11 Dec 2026): the anonymous calibration upload runs
+ * ONLY when the person has switched usage-data sharing on, and never while
+ * calm mode is on or an ED-pattern flag is open. Fails CLOSED: a failed
+ * consent or safety read means no upload. Two independent gates, both must
+ * pass; neither consults tier.
+ *
+ * @param {string} userId
+ * @returns {Promise<boolean>}
+ */
+export async function isCalibrationUploadAllowed(userId) {
+  try {
+    // eslint-disable-next-line global-require
+    const { isTelemetryEnabled } = require('./telemetry/transport');
+    if (!isTelemetryEnabled()) return false;
+    // eslint-disable-next-line global-require
+    const { readEdOrCalmSuppressed } = require('../hooks/usePhotoSuppression');
+    return (await readEdOrCalmSuppressed(userId)) === false;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
  * Fire-and-forget send. Missing client, missing table, offline, RLS refusal:
  * all silently dropped -- calibration telemetry must never affect the scan
  * experience or surface an error.
