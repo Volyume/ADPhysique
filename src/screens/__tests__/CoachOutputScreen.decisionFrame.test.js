@@ -12,8 +12,10 @@
  *      the week line is the check-in's own "Mon 7 Sep – Sun 13 Sep", no year, no capitals;
  *   3. a title crushed by the Apply pill: the Apply is a full-width button UNDER the change and its
  *      reason, and it is the screen's one solid button; Keep as is is quiet, Done is outlined;
- *   4. the same reason said twice with a contradiction ("Your recovery is solid..." then
- *      "Recovery is good and your lifts are going up ... this week"): one of the two is drawn;
+ *   4. the same reason said twice ("Your recovery is solid..." then
+ *      "Recovery is good and your lifts are going up ... this week"). LOC-866 drew one of the two;
+ *      LOC-1018 (DC4) draws both, as the approved Decision frame does: the change's own note under
+ *      the change and the engine's reason, in the foot of the panel;
  *   5. "Training next week" against "this week": the training panel says next week and nothing
  *      under it says this week for the same change;
  *   6. "PLAN AHEAD" rows on amber tiles: hairline rows, the history row named "Past decisions".
@@ -218,7 +220,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     for (const o of saved) {
       expect(o.primary).toEqual({ domain: 'training', reasonKey: 'push_volume' });
       expect(o.adjustments.training.note).toBe(NOTE);
-      // The engine's second, differently worded statement of the same reason, which the screen no longer draws.
+      // The engine's reason, which the screen draws in the foot of the panel (LOC-1018, DC4).
       expect(o.whyThisWeek).toBe('Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.');
     }
   });
@@ -274,26 +276,81 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     expect(styleOf(drawnButton(tree, 'Done')).borderWidth).toBe(1);
   });
 
-  test('the same reason is said once, and nothing says "this week" for a change that goes into next week', async () => {
+  // LOC-1018 (DC4): the approved Decision frame draws the engine's reason (the bold line under the notes of
+  // the panel) as well as the change's own note. LOC-866 had left it out on a training step-up.
+  test('the engine\'s reason is drawn on a training step-up, after the change\'s own note, in the panel', async () => {
     await arrange();
     const { tree } = await mount();
     const text = flat(tree);
+    const WHY = 'Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.';
     expect(text).toContain(NOTE);
-    expect(text).not.toContain('Recovery is good and your lifts are going up');
-    expect(text).not.toContain('a bit more work in the plan this week');
+    expect(text).toContain(WHY);
+    const all = textsOf(tree);
+    expect(all.indexOf(WHY)).toBeGreaterThan(all.indexOf(NOTE));
+    expect(all.indexOf(WHY)).toBeLessThan(all.indexOf('How this decision was made'));
     expect(text).toContain('Training next week');
     expect(text).toContain("These are next week's planned sets.");
-    // The engine value itself is untouched: it still saved its own why-line.
-    expect(savedOutputs().some((o) => /Recovery is good and your lifts are going up/.test(o.whyThisWeek))).toBe(true);
+    // The line is the body role, like the panel's other statements.
+    const line = tree.root.findAllByType(Text).find((n) => [].concat(n.props.children).join('') === WHY);
+    expect(styleOf(line).fontSize).toBeGreaterThanOrEqual(15);
   });
 
-  test('"Your week" reads one unit style, and no label or value is cut', async () => {
+  // LOC-1018 (DC1): the approved frame has no "What stays the same" panel; the Nutrition panel carries the message.
+  // The held-decisions card is mounted directly with the persona's own hold ("Calorie target stays the same. Your
+  // weight trend is on target.") and draws nothing; with a safety block beside it, the block alone.
+  test('a plain hold draws no "What stays the same" rows; a safety block beside it is drawn, the hold is not', () => {
+    const { HeldDecisionsCard } = require('../CoachOutputScreen');
+    const hold = { type: 'calorie_hold', reason: 'Calorie target stays the same. Your weight trend is on target.' };
+    let tree;
+    TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: [hold], energyUnit: 'kcal' })); });
+    expect(tree.toJSON()).toBeNull();
+    TestRenderer.act(() => { tree.unmount(); });
+    TestRenderer.act(() => {
+      tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: [hold, { type: 'ed_pattern_cleared' }], energyUnit: 'kcal' }));
+    });
+    const text = flat(tree);
+    const { ED_PATTERN_CLEARED_COPY } = require('../../lib/whyThisTemplates');
+    expect(text).toContain(ED_PATTERN_CLEARED_COPY.title);
+    expect(text).not.toContain('Calorie target stays the same');
+    expect(text).not.toContain('Your weight trend is on target');
+    TestRenderer.act(() => { tree.unmount(); });
+  });
+
+  test('(LOC-1018, DC1) hasSafetyDecision is true for each safety decision and false for a plain hold', () => {
+    const { hasSafetyDecision } = require('../CoachOutputScreen');
+    expect(hasSafetyDecision([{ type: 'ed_pattern_lockout' }])).toBe(true);
+    expect(hasSafetyDecision([{ type: 'ed_pattern_cleared' }])).toBe(true);
+    expect(hasSafetyDecision([{ type: 'rapid_loss_corrected' }, { type: 'calorie_hold' }])).toBe(true);
+    expect(hasSafetyDecision([{ type: 'calorie_hold' }, { type: 'volume_hold' }])).toBe(false);
+    expect(hasSafetyDecision([])).toBe(false);
+    expect(hasSafetyDecision(null)).toBe(false);
+    expect(hasSafetyDecision(undefined)).toBe(false);
+  });
+
+  // LOC-1018 (DC2): plain values, no glyph after them, no smaller unit.
+  test('"Your week" values are plain: no tick, no (i) after them, "kg" in the same run as the figure', async () => {
+    await arrange();
+    const { tree } = await mount();
+    const week = tree.root.findAll((n) => typeof n.props?.testID === 'string' && n.props.testID.startsWith('week-row-'));
+    expect(week.length).toBeGreaterThan(0);
+    for (const row of week) {
+      expect(row.findAll((n) => n.props?.accessibilityLabel === 'More information')).toHaveLength(0);
+      expect(row.findAll((n) => /^(on plan|worth a look)$/.test(n.props?.accessibilityLabel || ''))).toHaveLength(0);
+    }
+    const trend = tree.root.find((n) => n.props?.testID === 'week-row-coaching-trend');
+    const runs = trend.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/\s/g, ' '));
+    expect(runs.filter((r) => /kg a week$/.test(r) || /lbs? a week$/.test(r)).length).toBeLessThanOrEqual(1);
+    expect(runs).not.toContain('kg');
+  });
+
+  test('"Your week" reads as the approved frame does, and no label or value is cut', async () => {
     await arrange();
     const { tree } = await mount();
     const text = flat(tree);
     expect(text).toContain('Sleep');
-    expect(text).toContain('7.5 hours a night');
-    expect(text).not.toMatch(/\bh a night\b/);
+    // LOC-1018 (DC4): the approved frame's "7.5 h a night".
+    expect(text).toContain('7.5 h a night');
+    expect(text).not.toContain('hours a night');
     expect(text).toMatch(/Sessions\n4 of 4/);
     // No text node anywhere on the screen clamps its lines, so nothing can end in an ellipsis.
     const clamped = tree.root.findAllByType(Text).filter((n) => n.props.numberOfLines != null);
@@ -313,7 +370,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     // No two glyphs share one row: the nearest View above each glyph holds that one glyph only.
     const InfoTooltip = require('../../components/InfoTooltip').default;
     const tooltips = tree.root.findAllByType(InfoTooltip);
-    expect(tooltips.length).toBeGreaterThanOrEqual(2); // the volume title, and the coaching-trend row
+    expect(tooltips.length).toBeGreaterThanOrEqual(1); // the volume title (the rows draw none since LOC-1018, DC2)
     for (const t of tooltips) {
       let up = t.parent;
       while (up && up.type !== 'View') up = up.parent;

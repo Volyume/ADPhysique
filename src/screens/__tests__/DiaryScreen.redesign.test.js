@@ -183,8 +183,9 @@ describe('the compact summary once anything is logged (owner requirement 1)', ()
     expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
     const text = textOf(tree);
     // 2,600 - 1,200 = 1,400 kcal; 180 - 80 = 100 g; 300 - 120 = 180 g; 80 - 30 = 50 g.
-    expect(heroLabel(tree)).toBe('1,400 kcal');
-    expect(text).toContain('remaining');
+    // LOC-1018 (N6): the bold figure is the number alone; the unit is in the regular "kcal remaining" label.
+    expect(heroLabel(tree)).toBe('1,400');
+    expect(text).toContain('kcal remaining');
     expect(text).toContain('Protein');
     expect(text).toContain('100 g to go');
     expect(text).toContain('Carbs');
@@ -199,8 +200,8 @@ describe('the compact summary once anything is logged (owner requirement 1)', ()
     getRollupForDay.mockResolvedValue({ kcal_total: 2700, protein_g: 190, carbs_g: 300, fat_g: 80 });
     const tree = await mountDiary();
     const text = textOf(tree);
-    expect(heroLabel(tree)).toBe('100 kcal');
-    expect(text).toContain('over');
+    expect(heroLabel(tree)).toBe('100');
+    expect(text).toContain('kcal over');
     expect(text).toContain('10 g over');
     expect(text).not.toMatch(/exceed|limit|too much|failed|warning/i);
   });

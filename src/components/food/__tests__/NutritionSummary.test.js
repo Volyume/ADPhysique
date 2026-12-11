@@ -55,7 +55,8 @@ describe('compact, once anything is logged', () => {
   test('all four remaining figures are numbers, each macro labelled, with a bar per macro', () => {
     const r = render({ rollup: LOGGED });
     expect(byId(r, 'nutrition-summary-compact').length).toBeGreaterThan(0);
-    expect(byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean)).toBe('1,400 kcal');
+    // LOC-1018 (N6): the bold figure is the number alone; "kcal remaining" is the regular label beside it.
+    expect(byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean)).toBe('1,400');
     expect(cellLabels(r)).toEqual(['Protein, 100 g to go', 'Carbs, 180 g to go', 'Fat, 50 g to go']);
     expect(byId(r, 'summary-macros-cells').length).toBeGreaterThan(0);
     // One thin bar per macro: the cell holds a track and a fill.
@@ -116,6 +117,33 @@ describe('the empty day hero: the number, then its unit with the word', () => {
   });
 });
 
+// LOC-1018 (N6): "1,025 kcal" was bold whole on the Nutrition tab; the approved frame bolds only the figure and
+// sets the unit in the regular label that carries the word ("1,025" then "kcal remaining").
+describe('the compact hero bolds the figure only, the unit is regular (N6)', () => {
+  const styleOf = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
+  const hostTexts = (r) => (r.root || r).findAll((n) => typeof n.type === 'string' && n.type === 'Text');
+  const textNode = (r, content) => hostTexts(r).find((n) => [].concat(n.props.children).join('').replace(/\u00a0/g, ' ') === content);
+
+  test('the number is semibold and alone; "kcal remaining" is a separate regular, muted label', () => {
+    const r = render({ rollup: LOGGED });
+    expect(text(r)).toContain('1,400 | kcal remaining');
+    expect(text(r)).not.toMatch(/1,400 \| kcal \| remaining/);
+    const figure = textNode(r, '1,400');
+    const unit = textNode(r, 'kcal remaining');
+    expect(figure).toBeTruthy();
+    expect(unit).toBeTruthy();
+    expect(styleOf(figure).fontFamily).toMatch(/SemiBold/);
+    expect(styleOf(unit).fontFamily).not.toMatch(/SemiBold|Bold/);
+    // No piece of the hero figure carries the unit.
+    expect(hostTexts(byId(r, 'summary-hero').find((n) => typeof n.type === 'string')).map((n) => [].concat(n.props.children).join(''))).toEqual(['1,400']);
+  });
+
+  test('the same on the full panel: the number alone, then the unit with the word', () => {
+    const r = render({ rollup: null });
+    expect(text(r)).toContain('2,600 | kcal remaining');
+  });
+});
+
 describe('the figures', () => {
   test('macroRemainingText: left, exactly on target, and over', () => {
     expect(macroRemainingText(80, 180)).toBe('100 g to go');
@@ -133,8 +161,8 @@ describe('the figures', () => {
     useAppStore.setState({ accessibility: { energyUnit: 'kj' } });
     const r = render({ rollup: LOGGED });
     const hero = byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean);
-    expect(hero).toMatch(/kJ$/);
-    expect(hero).toBe('5,858 kJ');
+    expect(hero).toBe('5,858');
+    expect(text(r)).toContain('5,858 | kJ remaining');
   });
 
   test('the footer chip and the targets door are passed through', () => {

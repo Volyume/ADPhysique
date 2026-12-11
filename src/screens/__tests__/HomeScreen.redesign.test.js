@@ -650,6 +650,29 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
   });
 
+  // LOC-1018 (render pass 3): the empty Today's heading sat about 12 px closer to the page title than the approved
+  // frame, whose empty block opens with a 13 inset (EmptyBlock paddingTop, tag loc742-samples). The inset belongs to
+  // the empty block, so the populated blocks (name 2 under its eyebrow) are not moved.
+  test('LOC-1018: the no-programme heading has the approved empty block\'s 13 inset; the populated block\'s name keeps its own', async () => {
+    useAppStore.setState(PRO_USER);
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    const block = byTestID(tree, 'today-empty-block')[0];
+    const flatStyle = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
+    const heading = block.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && nodeText(n) === 'Choose your programme')[0];
+    expect(heading).toBeTruthy();
+    expect(flatStyle(heading).marginTop).toBe(13);
+    // The producer's own constant, and the populated name is left at 2.
+    const { EMPTY_NAME_TOP } = require('../../components/home/TodayHero');
+    expect(EMPTY_NAME_TOP).toBe(13);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'components', 'home', 'TodayHero.js'), 'utf8');
+    expect(src).toMatch(/name: \{ marginTop: pv\.space\.hair \* 2 \}/);
+    const redesign = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'components', 'home', 'TodayRedesign.js'), 'utf8');
+    // Only the no-programme hero asks for the empty inset.
+    expect((redesign.match(/^\s+empty$/gm) || [])).toHaveLength(1);
+  });
+
   test('a finished block: Choose what comes next is the one dark button, with the other choices as text', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({

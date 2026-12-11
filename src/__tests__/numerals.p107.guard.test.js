@@ -132,8 +132,12 @@ describe('AC-3: the numeral roles', () => {
 
   // RE-POINTED (LOC-866, F-135): the Coach "Your week" rows are LabelValueRow now (the Numeral lockup:
   // tabular `valueSmall` figure, smaller unit), so the proof moves from a local value style to the shared row.
-  test('the Coach "Your week" rows draw their figures through the tabular numeral lockup', () => {
-    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/<LabelValueRow label=\{label\} value=\{value\} \/>/);
+  // RE-POINTED AGAIN (LOC-1018, DC2): the approved Decision frame draws "Your week" values as plain words in one size
+  // (no smaller unit), so these rows ask LabelValueRow for its `plain` value, which keeps tabular digits; the Numeral
+  // lockup stays the shared row's default for every other reader.
+  test('the Coach "Your week" rows draw their figures as plain tabular values through the shared row', () => {
+    expect(read('src/components/coachOutput/CoachOutputCards.js')).toMatch(/<LabelValueRow label=\{label\} value=\{value\} plain /);
+    expect(read('src/components/LabelValueRow.js')).toMatch(/plainValue: \{[^}]*fontVariant: \['tabular-nums'\]/);
     expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
     expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
   });

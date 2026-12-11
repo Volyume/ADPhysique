@@ -44,9 +44,8 @@ describe('the order of the screen', () => {
     };
     const order = [
       at('{heroCardEl ?? ('),
-      // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md;
-      // lead review: the heading names safety blocks when they show).
-      at('<SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'),
+      // RE-ANCHORED (LOC-1018, DC1): the section is the safety blocks only; "What stays the same" is gone.
+      at('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'),
       at('<SectionLabel variant="title" heading>Your week</SectionLabel>'),
       at('<SectionLabel variant="title" heading>Next</SectionLabel>'),
       at('<SectionLabel variant="title" heading>Plan ahead</SectionLabel>'),
@@ -57,18 +56,26 @@ describe('the order of the screen', () => {
 
   test('the safety blocks stay directly under the decision, never collapsed', () => {
     const r = renderBlock();
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(r.indexOf('<RapidLossAlert />')).toBeLessThan(r.indexOf('<SectionLabel variant="title" heading>{heldSectionLabel(heldDecisions)}</SectionLabel>'));
+    // RE-ANCHORED (LOC-1018, DC1)
+    expect(r.indexOf('<RapidLossAlert />')).toBeLessThan(r.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'));
     expect(r.indexOf('zones.dietBreakInSafety ? dietBreakCardEl : null')).toBeLessThan(r.indexOf('<SectionLabel variant="title" heading>Your week</SectionLabel>'));
   });
 
-  test('the held section heading says what is actually in it', () => {
+  // LOC-1018 (DC1): the approved Decision frame has no "What stays the same" panel (a held calorie target is
+  // already said by the Nutrition panel). The section is drawn for the safety blocks alone, and they are never dropped.
+  test('the held section is the safety blocks only: no "What stays the same" heading or hold rows', () => {
     const SRC = require('fs').readFileSync(require('path').resolve(__dirname, '../CoachOutputScreen.js'), 'utf8');
-    const fn = SRC.slice(SRC.indexOf('export function heldSectionLabel('), SRC.indexOf('function HeldDecisionsCard('));
-    expect(fn).toContain("if (safety && holds) return 'Safety checks, and what stays the same';");
-    expect(fn).toContain("if (safety) return 'Safety checks';");
-    expect(fn).toContain("return 'What stays the same';");
-    expect(SRC).toContain("const SAFETY_DECISION_TYPES = ['ed_pattern_lockout', 'ed_pattern_cleared', 'rapid_loss_corrected'];");
+    const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toContain('What stays the same');
+    expect(code).not.toContain('heldSectionLabel');
+    expect(code).not.toContain('standardDecisions');
+    expect(code).toContain("const SAFETY_DECISION_TYPES = ['ed_pattern_lockout', 'ed_pattern_cleared', 'rapid_loss_corrected'];");
+    // The section is drawn exactly when a safety block exists, and each of the three blocks is still drawn.
+    expect(code).toContain('{hasSafetyDecision(heldDecisions) ? (');
+    const card = code.slice(code.indexOf('function HeldDecisionsCard('), code.indexOf('function EdPatternLockoutBlock('));
+    for (const block of ['<EdPatternLockoutBlock decision={edLockout} />', '<EdPatternClearedBlock />', '<RapidLossCorrectedBlock decision={rapidLossCorrected} energyUnit={energyUnit} />']) {
+      expect(card).toContain(block);
+    }
   });
 });
 

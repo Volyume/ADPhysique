@@ -12,8 +12,11 @@
  *   - while results show, the six sections are hidden (no duplicate rows);
  *   - every index entry opens a screen the Coach stack really registers, so a
  *     result can never navigate to nowhere;
- *   - the row sub lines are one short sentence each with no comma list, and no
- *     facet is named in two sub lines (exclusive subtitles).
+ *   - the row sub lines are the approved wording (LOC-1018, S1; the exact strings
+ *     are pinned in SettingsScreen.rowCopy.test.js): no em dash and no closing full
+ *     stop. LOC-870's "one short sentence, no facet in two lines" rule is retired by
+ *     the CEO's ruling to restore the approved copy; the search index still carries
+ *     the deeper tasks.
  */
 import fs from 'fs';
 import path from 'path';
@@ -175,7 +178,7 @@ describe('searchSettings, the index behind the field', () => {
   });
 });
 
-describe('the row sub lines (exclusive, short)', () => {
+describe('the row sub lines (the approved wording, LOC-1018 S1)', () => {
   const src = read('screens/SettingsScreen.js').replace(/\/\*[\s\S]*?\*\//g, '');
   // The fixed sub lines, plus the two strings the Display row picks between.
   const subs = [
@@ -183,24 +186,11 @@ describe('the row sub lines (exclusive, short)', () => {
     ...(src.match(/const displaySub = [\s\S]*?;/)?.[0] ?? '').matchAll(/'([^']+)'/g),
   ].map((m) => m[1]);
 
-  test('every fixed sub line is one short sentence with no comma list', () => {
+  test('every fixed sub line is plain: no em dash, no closing full stop (D13)', () => {
     expect(subs.length).toBeGreaterThanOrEqual(11);
     for (const s of subs) {
-      expect(s).not.toContain(',');
-      expect(s.split(/\s+/).length).toBeLessThanOrEqual(8);
       expect(s).not.toMatch(/—/);
-    }
-  });
-
-  test('no two sub lines share a content word, so each facet sits in exactly one row', () => {
-    const stop = new Set(['and', 'the', 'of', 'to', 'your', 'you', 'a', 'on', 'for', 'how', 'what', 'who', 'can', 'in', 'with', 'is']);
-    const seen = new Map();
-    for (const s of subs) {
-      for (const w of new Set(s.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/))) {
-        if (!w || stop.has(w)) continue;
-        expect([w, seen.get(w) ?? s]).toEqual([w, s]);
-        seen.set(w, s);
-      }
+      expect(s).not.toMatch(/[.]$/);
     }
   });
 });

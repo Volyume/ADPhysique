@@ -340,7 +340,8 @@ describe('the calorie card: its target is a button of its own', () => {
     const text = textOf(tree);
     // Eaten: 1,625 kcal, 128 g protein, 186 g carbs, 46 g fat. Remaining = target less eaten, with its label.
     const T = targets;
-    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal', 'remaining']));
+    // LOC-1018 (N6): the number alone, then the unit with its word as one regular label.
+    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal remaining']));
     expect(text).toContain(`Protein`);
     expect(text).toContain(`${Math.round(T.proteinG - 128)} g to go`);
     expect(text).toContain(`${Math.round(T.carbsG - 186)} g to go`);
