@@ -20,8 +20,8 @@ import { formatRestSeconds } from '../lib/restDuration';
 // The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
 // the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
 const SESSION_LENGTHS = [30, 45, 60, 75, 90];
-// One row of five at normal text; three then two at large text (the app's own pairing switch, 1.3).
-const LARGE_TEXT_ROW = 3;
+// One row of five at normal text; three then two at large text (the app's one pairing switch, useStackAtLargeText).
+const STACKED_PER_ROW = 3;
 const R = redesignTokens;
 
 // The five equal choices. Equal widths come from every box being flex 1 in its row, and the short second row at
@@ -30,7 +30,7 @@ const R = redesignTokens;
 function SessionLengthChoices({ value, onChange }) {
   const t = useTheme();
   const large = useStackAtLargeText();
-  const perRow = large ? LARGE_TEXT_ROW : SESSION_LENGTHS.length;
+  const perRow = large ? STACKED_PER_ROW : SESSION_LENGTHS.length;
   const rows = [];
   for (let i = 0; i < SESSION_LENGTHS.length; i += perRow) rows.push(SESSION_LENGTHS.slice(i, i + perRow));
   const quiet = t.redesign ? R.color.outlineQuiet : t.colors.border;

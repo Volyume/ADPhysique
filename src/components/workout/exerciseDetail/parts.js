@@ -5,20 +5,20 @@
  * the app's own component (Type, Icon, Press, DisplayFigure, Numeral) set in the
  * redesign tokens; only the arrangement belongs to this feature.
  */
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import Numeral from '../../Numeral';
 import DisplayFigure from '../../DisplayFigure';
 import useTheme from '../../../hooks/useTheme';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { kg, kgByReps, weightFigure } from '../../../lib/format';
 
-/** From 1.3x text the layouts stack (the app's own switch point, LabelValueRow STACK_AT_FONT_SCALE). */
+/** The layouts stack at the app's one large-text switch (hooks/useStackAtLargeText). */
 export function useLargeText() {
-  const { fontScale } = useWindowDimensions();
-  return fontScale >= 1.3;
+  return useStackAtLargeText();
 }
 
 export function Panel({ children, style, tint = false, ...rest }) {

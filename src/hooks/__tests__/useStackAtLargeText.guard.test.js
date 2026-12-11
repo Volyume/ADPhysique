@@ -83,6 +83,7 @@ test('the one module declares the switch and the producers read it', () => {
     'components/SearchBar.js', 'components/ScalePicker.js', 'components/TextBesideAction.js', 'components/SettingsPrimitives.js',
     'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/home/TodayWeek.js',
     'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'screens/DiaryScreen.js', 'components/ArchetypePicker.js', 'screens/ShareCardScreen.js',
+    'components/workout/exerciseDetail/parts.js', 'components/workout/session/ExerciseHeader.js', 'screens/SettingsWorkoutScreen.js',
   ]) {
     expect(fs.readFileSync(path.join(SRC, rel), 'utf8')).toMatch(/useStackAtLargeText/);
   }

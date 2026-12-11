@@ -95,6 +95,10 @@ jest.mock('../../lib/engineTelemetry', () => ({ track: jest.fn() }));
 jest.mock('../../lib/swapEngine', () => ({ rankSwaps: jest.fn(() => []) }));
 
 import ExerciseDetailScreen from '../ExerciseDetailScreen';
+// Load the screen's lazily required modules at file load, outside any test's 5 s clock: a cold Jest cache otherwise compiles them inside the first mounting test. preloadModuleGraph reads the screen's own source, so a new lazy require is covered; assertPreloaded fails a mount that skipped it.
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../ExerciseDetailScreen'));
+assertPreloaded(ExerciseDetailScreen, 'ExerciseDetailScreen');
 import {
   getExerciseById, getCompletedSetHistoryForExercise, getExerciseGoal, getAllExercises,
   getExerciseLookup, markGoalAchieved,

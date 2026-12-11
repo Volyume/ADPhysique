@@ -38,18 +38,17 @@
  *                logging help has never been opened
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import Button from '../../Button';
 import ClampedName from '../../ClampedName';
 import useTheme from '../../../hooks/useTheme';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
 
 const pv = redesignTokens;
-// From 1.3x text the buttons and the strip stack (the app's own switch point, LabelValueRow STACK_AT_FONT_SCALE).
-const STACK_AT_FONT_SCALE = 1.3;
 
 function StripCell({ label, value, onPress, testID, accessibilityLabel, stacked }) {
   return (
@@ -72,8 +71,8 @@ export default function ExerciseHeader({
   name, groupLabel = null, prescription = null, strip = null, onGuide, onHistory, onRecords, onPressName, onMenu, menuHint = null, skipped = false,
 }) {
   const t = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_AT_FONT_SCALE;
+  // The buttons and the strip stack at the app's one large-text switch.
+  const stacked = useStackAtLargeText();
   const hasButtons = !!(onGuide || onHistory || onRecords);
   const hasBoth = !!(strip && strip.estimateText && strip.bestText);
   return (
