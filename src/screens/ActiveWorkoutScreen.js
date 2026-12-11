@@ -82,6 +82,7 @@ import {
 } from '../lib/exercise/intent';
 import { familyLabel } from '../lib/exercise/movementFamily';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
 import { SWAP_BLOCKED } from '../lib/structure/messages';
 import { enqueueSyncOp } from '../lib/syncQueue';
@@ -6646,7 +6647,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         {/* One focused exercise (the approved layout): the heading, the notes,
             the set table, the actions under it and Next exercise. Every other
             exercise is one tap away in the Exercises sheet (the position in
-            the top bar), never a card on this page. */}
+            the top bar), never a card on this page. LOC-1016 (L1): the toast is drawn
+            in the slot at the foot of this scroll area (ToastSlot), directly above
+            the rest bar and number bar docked below, so it never covers them at any
+            text size. */}
+        <View style={styles.scrollHost}>
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -7098,6 +7103,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           ) : null}
           </View>
         </ScrollView>
+        <ToastSlot navigation={navigation} />
+        </View>
 
         {/* A2 (audit CL-4): the rest strip docks HERE, under the sets and
             outside the workspace scroll, at a stable position, so rest state is
@@ -7373,6 +7380,8 @@ const styles = StyleSheet.create({
   omittedSessionNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
   sideCarveNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
   scroll: { flex: 1 },
+  // Holds the scroll and the toast slot at its foot (LOC-1016, L1); the same flex the scroll had.
+  scrollHost: { flex: 1 },
   // The page: one focused exercise on the page padding the token gives (set
   // inline from usePageSide), at the logger's own vertical rhythm.
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },

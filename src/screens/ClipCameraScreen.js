@@ -98,6 +98,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import ClipsSheet from '../components/clips/ClipsSheet';
 import RecordingProgress from '../components/clips/RecordingProgress';
 import CameraGuides from '../components/clips/CameraGuides';
@@ -1092,6 +1093,9 @@ export default function ClipCameraScreen({ navigation, route }) {
       ) : null}
 
       <View style={[styles.bottomBar, { bottom: insets.bottom + spacing.lg }]}>
+        {/* LOC-1016 (L1): a toast (save failed, no space) sits in the flow of this bottom column, directly above
+            the controls, never on the record button. */}
+        <ToastSlot inline navigation={navigation} />
         {/* One action per line, on a pill above the button. */}
         <View style={styles.pill}>
           <Text

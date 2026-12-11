@@ -46,6 +46,7 @@ import TextField from '../components/TextField';
 import PressableCard from '../components/PressableCard';
 import Chip from '../components/Chip';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import { appAlert } from '../components/AppAlert';
 import { SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import * as haptics from '../lib/haptics';
@@ -578,6 +579,8 @@ export default function HowYouTrainAddScreen() {
         </Text>
       </View>
 
+      {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the footer below, never on it. */}
+      <View style={styles.scroll}>
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} keyboardShouldPersistTaps="handled">
         {draft.from && step === planSteps(draft, ctx)[0] ? (
           <View style={[styles.fromRow, { backgroundColor: t.colors.primaryBg }]}>
@@ -791,6 +794,8 @@ export default function HowYouTrainAddScreen() {
           </>
         ) : null}
       </ScrollView>
+      <ToastSlot navigation={navigation} />
+      </View>
 
       {/* The footer: one primary action, always in the thumb zone. */}
       <View style={[styles.footer, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background }]}>

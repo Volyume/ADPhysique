@@ -71,6 +71,7 @@ import { resolveBarcode } from '../lib/food/waterfall';
 import { logError, logInfo } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import ModalHeader from '../components/ModalHeader';
 import Button, { TextAction } from '../components/Button';
 import BottomSheet from '../components/BottomSheet';
@@ -398,6 +399,8 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             equivalent capture-row links (scrim text over the live preview). */}
         {!resolving ? (
           <View style={styles.manualLinkWrap} pointerEvents="box-none">
+            {/* LOC-1016 (L1): a toast sits in the flow of this bottom column, directly above the two links. */}
+            <ToastSlot inline navigation={navigation} />
             <Press
               label="Enter barcode number"
               onPress={openManual}

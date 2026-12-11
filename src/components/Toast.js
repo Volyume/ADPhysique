@@ -34,6 +34,7 @@ import { spacing, radius, motion, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
+import { ToastSlotContext } from './toastSlot';
 
 // D2 (pre-release sweep 2026-07-27, LANE D): the real tab bar is a 49pt
 // content zone plus the safe-area bottom inset (VolyumeTabBar.js:127,
@@ -75,6 +76,19 @@ export function ToastProvider({ children }) {
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   const insets = useSafeAreaInsets();
   const t = useTheme();
+  // LOC-1016 (L1): a screen with docked bottom controls mounts a <ToastSlot /> directly above them (toastSlot.js);
+  // while one is mounted and focused the toast is drawn there, laid out against those controls, and not in the
+  // root layer below. Owners attach by token so each slot detaches only itself.
+  const slotOwnersRef = useRef(new Set());
+  const [hasSlot, setHasSlot] = useState(false);
+  const attachSlot = useCallback((owner) => {
+    slotOwnersRef.current.add(owner);
+    setHasSlot(true);
+    return () => {
+      slotOwnersRef.current.delete(owner);
+      setHasSlot(slotOwnersRef.current.size > 0);
+    };
+  }, []);
   // Memoized on t.colors (itself stable across unrelated re-renders — see
   // useTheme.js) so `show`'s useCallback dep below stays stable too, and F7's
   // "one show() for the app's life" optimisation only breaks (deliberately)
@@ -178,8 +192,11 @@ export function ToastProvider({ children }) {
     ]).start();
 
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    const holdUndoForScreenReader = screenReaderEnabled && current.variant === 'undo' && current.action;
-    if (!holdUndoForScreenReader) {
+    // A toast that carries an action is held open for a screen reader until it is dismissed: a timer would close
+    // it before the action could be reached (the undo toast's rule, D229 addendum 9 landing note (a), for every
+    // toast with an action; LOC-1016: the personal-best toast's Share is the second one).
+    const holdForScreenReader = screenReaderEnabled && !!current.action;
+    if (!holdForScreenReader) {
       dismissTimer.current = setTimeout(() => dismiss(), current.duration);
     }
     // A fresh toast supersedes any pending fallback from the previous one.
@@ -262,19 +279,11 @@ export function ToastProvider({ children }) {
   const msg_ = designRole('sub', redesignTokens.color.onInk);
   const act_ = designRole('action', redesignTokens.color.onInk);
 
-  return (
-    <ToastContext.Provider value={contextValue}>
-      {children}
-      {current && (
+  // The toast itself, drawn in the root layer or in a screen's slot (hostStyle places it).
+  const renderToast = (hostStyle) => (
         <Animated.View
           pointerEvents="box-none"
-          style={[
-            styles.host,
-            // D2: clear the real tab bar plus a small visible gap, rather
-            // than the fixed `bottom: 80` that used to sit inside it.
-            { bottom: TAB_BAR_CONTENT_HEIGHT + insets.bottom + spacing.sm },
-            { opacity, transform: [{ translateY }] },
-          ]}
+          style={[hostStyle, { opacity, transform: [{ translateY }] }]}
         >
           <View
             style={[
@@ -336,7 +345,7 @@ export function ToastProvider({ children }) {
             )}
             {current.action && (
               <Press
-                label={current.action.label}
+                label={current.action.a11y || current.action.label}
                 onPress={() => {
                   try { current.action.onPress?.(); } catch (_) {}
                   // Action-tap dismisses without firing onTimeout, the
@@ -359,7 +368,23 @@ export function ToastProvider({ children }) {
             </View>
           </View>
         </Animated.View>
-      )}
+  );
+
+  // Rebuilt each render on purpose: the element closes over the live toast, theme and animated values, and its
+  // only consumers are the mounted slots.
+  const slotValue = { attach: attachSlot, element: current ? renderToast(styles.slotHost) : null };
+
+  return (
+    <ToastContext.Provider value={contextValue}>
+      <ToastSlotContext.Provider value={slotValue}>
+        {children}
+      </ToastSlotContext.Provider>
+      {current && !hasSlot ? renderToast([
+        styles.host,
+        // D2: clear the real tab bar plus a small visible gap, rather
+        // than the fixed `bottom: 80` that used to sit inside it.
+        { bottom: TAB_BAR_CONTENT_HEIGHT + insets.bottom + spacing.sm },
+      ]) : null}
     </ToastContext.Provider>
   );
 }
@@ -379,6 +404,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     zIndex: 9999,
+  },
+  // In a screen's slot (LOC-1016): the same centred, padded row as the root host, minus its absolute pin, with
+  // the gap above the controls the slot sits on.
+  slotHost: {
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   toast: {
     flexDirection: 'row',

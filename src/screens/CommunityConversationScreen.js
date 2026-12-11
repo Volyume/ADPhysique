@@ -48,6 +48,7 @@ import { Skeleton } from '../components/Skeleton';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import MessageBubble from '../components/community/MessageBubble';
 import MessageComposer from '../components/community/MessageComposer';
 import HeaderGlyph from '../components/community/HeaderGlyph';
@@ -559,6 +560,8 @@ export default function CommunityConversationScreen({ navigation, route }) {
               }}
             />
           )}
+          {/* LOC-1016 (L1): a send failure is said over the foot of the thread, directly above the notice and the composer. */}
+          <ToastSlot navigation={navigation} />
         </View>
 
         {notice}
