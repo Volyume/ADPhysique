@@ -33,13 +33,10 @@
  * At a text size of 1.3x and over the Last column label goes (each row carries
  * its own "Last" line under it), the same rule as SetRow.
  *
- * The fold (3 or more logged rows fold behind one line inside the table): with
- * three or more logged rows only the most recent logged row stays visible,
- * behind a one-line toggle reading "{n} earlier sets logged" and, once opened,
- * "Hide earlier sets". Rows that are not logged are never folded, and a row
- * being edited is never hidden. The open or closed state lives here.
+ * Every row stays visible (LOC-1016, L2): the approved frame keeps each logged
+ * set on the page and marks a record only with the row's own "Personal best"
+ * marker, so no fold hides logged rows behind a count line.
  */
-import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
@@ -48,33 +45,6 @@ import { redesignTokens } from '../../../styles/theme';
 import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
 
 const pv = redesignTokens;
-// Three logged rows are the point at which the fold appears.
-const FOLD_AT = 3;
-
-function plural(count, one, many) {
-  return count === 1 ? one : many;
-}
-
-function FoldLine({ collapsed, hiddenCount, onPress }) {
-  const label = collapsed
-    ? `${hiddenCount} earlier ${plural(hiddenCount, 'set', 'sets')} logged`
-    : 'Hide earlier sets';
-  const spoken = collapsed
-    ? `Show ${hiddenCount} earlier logged ${plural(hiddenCount, 'set', 'sets')}`
-    : 'Hide earlier logged sets';
-  return (
-    <Press
-      style={styles.fold}
-      onPress={onPress}
-      visual={32}
-      label={spoken}
-      accessibilityState={{ expanded: !collapsed }}
-    >
-      <Icon name="chevron" role="inline" color={pv.color.muted} />
-      <Type role="detail" tone="muted">{label}</Type>
-    </Press>
-  );
-}
 
 export default function SetTable({
   rows,
@@ -89,25 +59,7 @@ export default function SetTable({
 }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= LARGE_TEXT;
-  const [expanded, setExpanded] = useState(false);
-
   const list = Array.isArray(rows) ? rows : [];
-  const loggedAt = [];
-  list.forEach((row, i) => {
-    if (row && row.check === 'logged') loggedAt.push(i);
-  });
-  const foldable = loggedAt.length >= FOLD_AT;
-  const collapsed = foldable && !expanded;
-  const lastLogged = loggedAt[loggedAt.length - 1];
-  const visible = [];
-  list.forEach((row, i) => {
-    const hidden = collapsed
-      && row && row.check === 'logged'
-      && i !== lastLogged
-      && !(row.wells && row.wells.state === 'editing');
-    if (!hidden) visible.push({ row, i });
-  });
-  const hiddenCount = list.length - visible.length;
 
   // One label over each field, on the row's own grid.
   const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
@@ -130,11 +82,7 @@ export default function SetTable({
         <View style={styles.colCheck} />
       </View>
 
-      {foldable ? (
-        <FoldLine collapsed={collapsed} hiddenCount={hiddenCount} onPress={() => setExpanded((open) => !open)} />
-      ) : null}
-
-      {visible.map(({ row, i }) => (
+      {list.map((row, i) => (
         <SetRow
           key={row.id ?? `row-${i}`}
           {...row}
@@ -179,13 +127,6 @@ const styles = StyleSheet.create({
   colWell: { flex: 1, minWidth: 0, paddingHorizontal: pv.space.md },
   colWellTight: { paddingHorizontal: pv.space.sm },
   colCheck: { width: SET_COLUMNS.check },
-  fold: {
-    minHeight: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: pv.space.xs,
-    paddingHorizontal: pv.space.xs,
-  },
   remaining: { borderTopWidth: 1, borderTopColor: pv.color.line, paddingTop: pv.space.xs },
   remainingPress: {
     minHeight: 48,

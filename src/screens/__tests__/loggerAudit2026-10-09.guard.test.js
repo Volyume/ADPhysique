@@ -116,15 +116,12 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).toMatch(/function handleRevertTimeCrunch\(\) \{[\s\S]{0,300}?if \(preCrunchRestOverrides\) setRestOverrides\(preCrunchRestOverrides\);/);
   });
 
-  test('the record feedback fires at the log, the animation on the exercise that earned it', () => {
+  test('the record feedback fires at the log, whichever exercise is on screen after it', () => {
     // A superset's log jumps to the partner in the same batch; the haptic
     // and the announcement must not wait for the return (pre-build review).
-    expect(SRC).toMatch(/celebrateRef\.current = \{ exerciseId, key: `\$\{record\.type\}\|\$\{recordText\(record\)\}` \};\s*setExerciseRecords[^\n]*\n\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
-    expect(SRC).toMatch(/celebrateRef\.current\?\.exerciseId === exercise\?\.id/);
-    expect(SRC).toContain('useEffect(() => { if (animateRecord) celebrateRef.current = null; }, [animateRecord]);');
-    // An edit that takes the record set below record clears the line; a
-    // first lift's line follows the edit.
-    expect(SRC).toMatch(/if \(cur\.type === 'first_lift'\) return \{ \.\.\.prev, \[exercise\.id\]: \{ \.\.\.cur, weight, reps: actualReps \} \};/);
+    // LOC-1016 (L2): there is no line to animate or to correct on an edit any more.
+    expect(SRC).toMatch(/const noteRecord = useCallback\(\(record\) => \{\s*if \(!record\) return;\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
+    expect(SRC).not.toMatch(/celebrateRef|setExerciseRecords/);
   });
 
   test('D14, P8: Use arms the extra set past the target and never invents a weight', () => {

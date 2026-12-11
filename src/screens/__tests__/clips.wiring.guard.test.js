@@ -80,8 +80,8 @@ describe('RootNavigator: the ClipCamera route', () => {
 // RE-PINNED (LOC-863, piece 6): the exercise card and its footer actions are
 // gone (the logger is one focused exercise). "Film a set" is now a row of the
 // exercise menu (exerciseMenuRows in ActiveWorkoutScreen), built only when
-// clipsSuppressed === false, and the PR offer (recordOffer, drawn by RecordLine)
-// carries the same gate. The fail-closed rule is unchanged.
+// clipsSuppressed === false, and the PR offer's wording rides that same row
+// (LOC-1016: the record line that carried the offer is gone). The fail-closed rule is unchanged.
 describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every set (addendum 11)', () => {
   const SHEETS = read('components/workout/session/SessionSheets.js');
   const LOGGER_SHEETS = read('components/workout/session/LoggerSheets.js');
@@ -106,9 +106,9 @@ describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every s
     expect(LOGGER_SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
   });
 
-  test('the PR offer (record line) is gated by the same explicit false, and needs room for another video', () => {
-    expect(ACTIVE).toMatch(/const recordOffer = \(nextSetWouldBePR && clipsSuppressed === false && !isFull\(clipFlow\.count\)\)\s*\?\s*\{[^}]*onAction: handleRecordClip \}\s*:\s*null;/);
-    expect(ACTIVE).toMatch(/<RecordLine[^>]*offer=\{recordOffer\}/);
+  test('the PR offer is the Film row\'s wording (LOC-1016, L2): the one explicit-false gate, room for another video, nothing under the table', () => {
+    expect(MENU_ROWS).toContain("detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.'");
+    expect(ACTIVE).not.toMatch(/recordOffer\b|<RecordLine\b/);
   });
 
   // RE-PINNED (LOC-863, piece 6): the one quiet place to film is now the exercise menu, not a footer.

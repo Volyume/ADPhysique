@@ -117,12 +117,11 @@ export const CLIP_STRINGS = Object.freeze({
   rowLabel: 'Record a video of this set',
   rowA11y: 'Film this set',
 
-  // D229 addendum 9 (words corrected in addendum 10): the PR moment, on the
-  // exercise card's record row before the set (the action opens the primer
-  // or the camera for that set).
+  // D229 addendum 9 (words corrected in addendum 10): the PR moment. Before the
+  // set, the exercise menu's Film row says the numbers in the box would be a
+  // record; after it, the personal-best toast carries Share when a video of
+  // that set is saved (LOC-1016, L2: they no longer ride a line under the table).
   prOfferText: 'This set would be a new PR',
-  prOfferAction: 'Film it',
-  // After the set, on the record row, when a video of that set is saved.
   prShareAction: 'Share',
   prShareA11y: 'Share this PR with its video',
 

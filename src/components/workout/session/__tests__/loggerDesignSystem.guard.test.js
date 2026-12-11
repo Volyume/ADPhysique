@@ -26,7 +26,6 @@ const FILES = [
   'src/components/workout/session/KeyboardBar.js',
   'src/components/workout/session/SetRow.js',
   'src/components/workout/session/SetTable.js',
-  'src/components/workout/session/RecordLine.js',
   'src/components/workout/session/SessionClock.js',
   'src/components/workout/session/LoggerTopBar.js',
   'src/components/workout/session/ExerciseHeader.js',

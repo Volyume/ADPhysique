@@ -358,12 +358,14 @@ describe('the ruled words', () => {
   });
 
   test('the PR moment, as the founder ruled it (addendum 9)', () => {
+    // LOC-1016: the offer is the exercise menu's Film row wording and Share is the personal-best toast's action;
+    // the "Film it" button and the Share row's spoken label went with the line under the table.
     expect(CLIP_STRINGS.prOfferText).toBe('This set would be a new PR');
-    expect(CLIP_STRINGS.prOfferAction).toBe('Film it');
     expect(CLIP_STRINGS.prShareAction).toBe('Share');
+    expect(CLIP_STRINGS.prOfferAction).toBeUndefined();
     expect(CLIP_STRINGS.prShareA11y).toBe('Share this PR with its video');
     expect(CLIP_STRINGS.summaryLabelPR).toBe('Use your PR video on the share');
-    // The offer's action films this set: the Film action's spoken label.
+    // The exercise menu's Film row films this set: the Film action's spoken label.
     expect(CLIP_STRINGS.rowA11y).toBe('Film this set');
   });
 

@@ -447,8 +447,8 @@ const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset:
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
-// screen logs the set against the seeded history, works out the record, draws the record line under the set
-// table and says "New personal best: ..." through the app's own toast (the real ToastProvider, `realToast`).
+// screen logs the set against the seeded history, works out the record, marks the row "Personal best"
+// and says "New personal best: ..." through the app's own toast (the real ToastProvider, `realToast`).
 // The step fails loudly if the button is missing or the screen shows no record, so a state that cannot be
 // reached is never rendered as if it had been.
 const pressAll = (tree, testID) => tree.root.findAll((n) => n.props && n.props.testID === testID && typeof n.props.onPress === 'function');
@@ -483,7 +483,7 @@ async function logPersonalBest(tree) {
   }
   const texts = JSON.stringify(tree.toJSON());
   for (const want of ['Personal best', 'New personal best']) {
-    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the record line and the toast are the state this variant renders)`);
+    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker and the toast are the state this variant renders)`);
   }
 }
 const VARIANT_INTERACT = { logPersonalBest };
