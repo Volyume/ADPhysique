@@ -136,13 +136,20 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                         {opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
                       </View>
                     </>
+                  ) : pointScale ? (
+                    // One point to a line at large text: "Low 1" on ONE line, the word then its figure (the approved
+                    // frame; LOC-1017 K4). Label and number used to take two lines, so the list stood twice as tall.
+                    <View style={styles.inner}>
+                      {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
+                      <Type role={s.labelRole} style={styles.word}>{word}</Type>
+                      {opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                    </View>
                   ) : (
                     <>
                       <View style={styles.inner}>
                         {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
                         <Type role={s.labelRole} style={styles.word}>{word}</Type>
                       </View>
-                      {showValues && opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
                     </>
                   )}
                 </PressableCard>

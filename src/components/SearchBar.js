@@ -17,6 +17,7 @@ import Press from './Press';
 import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 export default function SearchBar({
   value,
@@ -41,10 +42,27 @@ export default function SearchBar({
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const stacked = useStackAtLargeText();
   const handleClear = () => (onClear ? onClear() : onChangeText?.(''));
+  const trailing = loading ? (
+    <ActivityIndicator size="small" color={t.colors.textMuted} />
+  ) : value ? (
+    // LOC-865 (F-283): the clear cross is drawn small (the inline icon role) and
+    // sits in a full 48 dp target of its own, so a thumb finds it. Press names it.
+    <Press
+      label="Clear search"
+      onPress={handleClear}
+      style={styles.clear}
+    >
+      <Icon name="close" role="inline" color={t.colors.textMuted} />
+    </Press>
+  ) : null;
+  const glyph = <Icon name="search" role="inline" color={t.colors.textMuted} />;
   return (
-    <View style={[styles.bar, live.bar, style]}>
-      <Icon name="search" role="inline" color={t.colors.textMuted} />
+    <View style={[styles.bar, live.bar, stacked && styles.barStacked, style]}>
+      {/* LOC-1017 (H4): at large text the glyph (and the clear cross) take a line of their own and the field takes
+          the bar's full width, instead of the words wrapping to 3 lines beside them (hooks/useStackAtLargeText.js). */}
+      {stacked ? <View style={styles.stackedTop}>{glyph}{trailing}</View> : glyph}
       <TextInput
         style={[styles.input, live.input]}
         value={value}
@@ -59,19 +77,7 @@ export default function SearchBar({
         accessibilityLabel={accessibilityLabel || placeholder}
         testID={testID}
       />
-      {loading ? (
-        <ActivityIndicator size="small" color={t.colors.textMuted} />
-      ) : value ? (
-        // LOC-865 (F-283): the clear cross is drawn small (the inline icon role) and
-        // sits in a full 48 dp target of its own, so a thumb finds it. Press names it.
-        <Press
-          label="Clear search"
-          onPress={handleClear}
-          style={styles.clear}
-        >
-          <Icon name="close" role="inline" color={t.colors.textMuted} />
-        </Press>
-      ) : null}
+      {stacked ? null : trailing}
     </View>
   );
 }
@@ -91,6 +97,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     minHeight: touchTarget.minimum,
   },
+  barStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: spacing.sm, paddingRight: spacing.md },
+  stackedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   clear: {
     width: touchTarget.minimum,
     height: touchTarget.minimum,

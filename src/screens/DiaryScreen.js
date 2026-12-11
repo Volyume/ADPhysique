@@ -56,7 +56,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -65,6 +65,7 @@ import * as haptics from '../lib/haptics';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import Card from '../components/Card';
 import {
@@ -124,7 +125,7 @@ import { tabRootContentStyle } from '../components/Page';
 import Button, { TextAction, SecondaryButton } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
-import Icon from '../components/Icon';
+import Icon, { textIconScale } from '../components/Icon';
 import { NavRow } from '../components/NavRow';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
@@ -263,6 +264,9 @@ export default function DiaryScreen({ navigation, route }) {
   // FlatList/FlashList/SectionList), so an unmemoised call matches
   // AddCustomFoodScreen's/FoodInsightsScreen's own precedent (batch D/E).
   const t = useTheme();
+  // N7 (LOC-1017): at large text the date takes the pager's full width (see the day pager below).
+  const stackDayPager = useStackAtLargeText();
+  const { fontScale: pagerFontScale } = useWindowDimensions();
   const live = useMemo(() => buildLiveStyles(t), [t]);
 
   // COMP-004's "Your trend" card was removed from the Diary (founder decision
@@ -1859,36 +1863,57 @@ export default function DiaryScreen({ navigation, route }) {
             ScreenHeader so the Nutrition tab now matches Today, Train,
             Progress and You at the top, with day navigation as a
             secondary row rather than the whole header bar. */}
-        <View style={styles.dayPagerCard}>
-          <Press label="Previous day" onPress={gotoYesterday} style={styles.dayPagerNav}>
-            <Icon name="chevron-back" role="control" color={t.colors.textMuted} />
-          </Press>
-          {/* NAV-3: the date itself is the jump-to-date affordance, opening
-              the native date picker so any day is reachable directly. Item 21
-              (the approved frame): a plain row, one line, "Today, Tue 24 Nov". */}
-          <Press
-            label={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
-            onPress={openDatePicker}
-            style={styles.dateRow}
-          >
-            <Icon name="calendar" role="inline" color={t.colors.textMuted} />
-            <Type role="label" style={styles.dateLabel}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Type>
-          </Press>
-          <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
-            <Icon name="chevron" role="control" color={t.colors.textMuted} />
-          </Press>
-          {!isViewingToday ? (
+        {(() => {
+          // N7 (LOC-1017): the date, its calendar glyph and the pager's controls share one row at normal text. At large
+          // text (hooks/useStackAtLargeText.js, the one switch) the date takes the row to itself and the controls sit
+          // on a row under it, so "Today, Thu 17 Sep" is not squeezed to 2 lines between three 48 dp targets, and the
+          // glyph beside it grows with the words.
+          const prevDay = (
+            <Press label="Previous day" onPress={gotoYesterday} style={styles.dayPagerNav}>
+              <Icon name="chevron-back" role="control" color={t.colors.textMuted} />
+            </Press>
+          );
+          // NAV-3: the date itself is the jump-to-date affordance, opening the native date picker so any day is
+          // reachable directly. Item 21 (the approved frame): a plain row, one line, "Today, Tue 24 Nov".
+          const dateButton = (
+            <Press
+              label={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
+              onPress={openDatePicker}
+              style={styles.dateRow}
+            >
+              <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />
+              <Type role="label" style={styles.dateLabel}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Type>
+            </Press>
+          );
+          const nextDay = (
+            <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
+              <Icon name="chevron" role="control" color={t.colors.textMuted} />
+            </Press>
+          );
+          const jumpToToday = !isViewingToday ? (
             <Press label="Jump to today" onPress={() => { haptics.selection(); gotoToday(); }} style={styles.dayPagerNav}>
               <Type role="detail">Today</Type>
             </Press>
-          ) : null}
-          {/* Day tools (Copy from another day, Meals): the approved frame has
-              no entry for them, so the control stays as the one glyph at the
-              end of the date row. */}
-          <Press label="Open diary tools" onPress={() => { haptics.selection(); openDiaryActions(); }} style={styles.dayPagerNav}>
-            <Icon name="settings" role="row" color={t.colors.textMuted} />
-          </Press>
-        </View>
+          ) : null;
+          // Day tools (Copy from another day, Meals): the approved frame has no entry for them, so the control
+          // stays as the one glyph at the end of the date row.
+          const dayTools = (
+            <Press label="Open diary tools" onPress={() => { haptics.selection(); openDiaryActions(); }} style={styles.dayPagerNav}>
+              <Icon name="settings" role="row" color={t.colors.textMuted} />
+            </Press>
+          );
+          if (stackDayPager) {
+            return (
+              <View style={styles.dayPagerStack} testID="diary-day-pager-stacked">
+                {dateButton}
+                <View style={styles.dayPagerControls}>{prevDay}{jumpToToday}{dayTools}{nextDay}</View>
+              </View>
+            );
+          }
+          return (
+            <View style={styles.dayPagerCard}>{prevDay}{dateButton}{nextDay}{jumpToToday}{dayTools}</View>
+          );
+        })()}
 
         <View style={styles.macroRingsWrap}>
           {/* MacroRings renders unconditionally, first day included (founder
@@ -2417,6 +2442,8 @@ const styles = StyleSheet.create({
   // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
   // plain (no boxes), each a 48 dp target.
   dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg, marginBottom: spacing.sm },
+  dayPagerControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dayPagerStack: { marginTop: spacing.lg, marginBottom: spacing.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   dateLabel: { flexShrink: 1, textAlign: 'center' },

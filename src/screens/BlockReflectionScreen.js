@@ -12,9 +12,10 @@
  * format.
  */
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
@@ -40,7 +41,6 @@ import { redesignTokens } from '../styles/theme';
 
 const S = redesignTokens.space;
 const NBSP = '\u00a0';
-const STACK_AT_FONT_SCALE = 1.3;
 
 // The app's one date format ("1 Jun 2026"). A malformed/legacy ms value (bad
 // restore/sync, EP-23/UI-11) is guarded to an omitted date, never "NaN".
@@ -84,8 +84,7 @@ export function buildNarrative(data) {
 
 // Figures side by side; stacked one per row from 1.3x text so labels never collide.
 function StatGrid({ items }) {
-  const { fontScale } = useWindowDimensions();
-  const stacked = (Number(fontScale) || 1) >= STACK_AT_FONT_SCALE;
+  const stacked = useStackAtLargeText();
   return (
     <View style={[styles.statGrid, stacked && styles.statGridStacked]}>
       {items.map((item) => (

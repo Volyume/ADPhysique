@@ -1,0 +1,259 @@
+/**
+ * N7 (LOC-855 corrective, LOC-1017, render pass 3): the Nutrition date row at large text.
+ *
+ * At 360 wide and 2.0x text the date "Today, Thu 17 Sep" sat on one row between three 48 dp targets (the previous
+ * and next day and the day tools), so it wrapped to 2 lines, and the calendar glyph beside it stayed 16 dp while
+ * the words grew. From the one large-text switch (hooks/useStackAtLargeText.js) the date takes the pager's full
+ * width, the controls sit on a row under it, and the glyph grows with the text. At normal text the row is the one
+ * it always was. Written to fail on `38b3f9cb1`: the date shared a row with the tools control at 2.0x and the
+ * glyph was 16 at every scale.
+ *
+ * Harness (native mocks, whole-module DB mocks) is DiaryScreen.foodLevelUp.test.js's.
+ */
+import { create, act } from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+jest.mock('@react-navigation/native', () => {
+  const React = require('react');
+  return {
+    useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+    useFocusEffect: (cb) => React.useEffect(cb, [cb]),
+  };
+});
+
+jest.mock('react-native-gesture-handler/Swipeable', () => {
+  const React = require('react');
+  return { __esModule: true, default: props => React.createElement('Swipeable', props, props.children) };
+});
+
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+  useFont: () => null, useImage: () => null,
+}));
+
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => ({
+  useToast: () => ({ show: mockToastShow }),
+  ToastProvider: ({ children }) => children,
+}));
+
+const mockAppAlert = jest.fn();
+jest.mock('../../components/AppAlert', () => ({
+  appAlert: (...a) => mockAppAlert(...a),
+  AppAlertHost: () => null,
+}));
+
+const mockGetFoodEntriesForDay = jest.fn(() => Promise.resolve([]));
+const mockGetSlotRecents = jest.fn(() => Promise.resolve([]));
+const mockLogFoodEntry = jest.fn(() => Promise.resolve('entry-new'));
+// D230 R10: the copy paths write through the ONE batched call; it returns the new ids in order.
+const mockLogFoodEntries = jest.fn(async (userId, entries) => entries.map((_, i) => `copied-${i + 1}`));
+const mockDeleteFoodEntries = jest.fn(() => Promise.resolve(2));
+// The copy pre-screens its source rows with the write's own validator; a row of 6000 g stands in for a legacy row that can never be logged.
+const mockIsLoggableFoodEntry = jest.fn((payload) => payload.quantityG <= 5000);
+const mockAdjustWaterMl = jest.fn(() => Promise.resolve(0));
+const mockGetWater = jest.fn(() => Promise.resolve(0));
+const mockGetRecentLoggedDays = jest.fn(() => Promise.resolve([]));
+
+jest.mock('../../lib/food/db', () => ({
+  getFoodEntriesForDay: (...a) => mockGetFoodEntriesForDay(...a),
+  getRecentLoggedDays: (...a) => mockGetRecentLoggedDays(...a),
+  deleteFoodEntry: jest.fn(() => Promise.resolve(true)),
+  restoreFoodEntry: jest.fn(() => Promise.resolve()),
+  updateFoodEntry: jest.fn(() => Promise.resolve()),
+  getRollupForDay: jest.fn(() => Promise.resolve(null)),
+  applyCuratedMealToDiary: jest.fn(() => Promise.resolve()),
+  setWater: jest.fn(() => Promise.resolve()),
+  adjustWaterMl: (...a) => mockAdjustWaterMl(...a),
+  getWater: (...a) => mockGetWater(...a),
+  createSavedMeal: jest.fn(() => Promise.resolve()),
+  confirmPlannedDay: jest.fn(() => Promise.resolve(0)),
+  clearPlannedDay: jest.fn(() => Promise.resolve()),
+  getSlotRecents: (...a) => mockGetSlotRecents(...a),
+  logFoodEntry: (...a) => mockLogFoodEntry(...a),
+  logFoodEntries: (...a) => mockLogFoodEntries(...a),
+  deleteFoodEntries: (...a) => mockDeleteFoodEntries(...a),
+  isLoggableFoodEntry: (...a) => mockIsLoggableFoodEntry(...a),
+  upsertSlotRecent: jest.fn(() => Promise.resolve()),
+}));
+
+const OATS = {
+  food_ref: 'global:oats', source: 'off', name: 'Porridge oats', brand: null,
+  serving_g: null, serving_label: null,
+  kcal_100g: 379, protein_100g: 13, carbs_100g: 60, fat_100g: 8, fibre_100g: 10,
+};
+
+jest.mock('../../lib/food/sources/localCache', () => ({
+  resolveFoodRef: jest.fn(() => Promise.resolve(null)),
+  resolveFoodRefs: jest.fn(async (userId, refs) => {
+    const map = new Map();
+    (refs ?? []).forEach((ref) => { if (ref === 'global:oats') map.set(ref, OATS); });
+    return map;
+  }),
+}));
+
+const mockGetNutritionTargets = jest.fn(() => Promise.resolve(null));
+const mockGetOpenEdPatternFlag = jest.fn(() => Promise.resolve(false));
+jest.mock('../../lib/database', () => ({
+  getNutritionTargets: (...a) => mockGetNutritionTargets(...a),
+  getOpenEdPatternFlag: (...a) => mockGetOpenEdPatternFlag(...a),
+  getLatestBodyWeight: jest.fn(() => Promise.resolve(null)),
+  getLatestBodyComposition: jest.fn(() => Promise.resolve(null)),
+  getLatestCoachOutput: jest.fn(() => Promise.resolve(null)),
+}));
+
+import DiaryScreen from '../DiaryScreen';
+import MacroRings from '../../components/food/MacroRings';
+import Chip from '../../components/Chip';
+import PressableCard from '../../components/PressableCard';
+import useAppStore from '../../store/useAppStore';
+import { isoDate, shiftDate } from '../../lib/food/diaryDates';
+import { resolveTheme } from '../../styles/theme';
+
+// Flag on (LOC-852): the redesign's one amber is the `marker` token; `primary` is the ink.
+const colors = resolveTheme({}).colors;
+import { touchTarget } from '../../styles/layout';
+import { setMealLabelOverrides } from '../../lib/food/mealSlots';
+
+const TODAY = isoDate(new Date());
+const YESTERDAY = shiftDate(TODAY, -1);
+
+const targets = {
+  id: 'nt1', userId: 'u1', bmr: 1700, tdee: 2600, targetKcal: 2600,
+  proteinG: 180, carbsG: 300, fatG: 80, phase: 'maintain',
+  floorApplied: false, warnings: [],
+};
+
+const entry = (over = {}) => ({
+  id: 'e1', user_id: 'u1', entry_date: TODAY, meal_slot: 'meal_1',
+  food_ref: 'global:oats', quantity_g: 60, kcal: 227, protein_g: 8,
+  carbs_g: 36, fat_g: 5, fibre_g: 6, is_planned: 0, weight_state: 'as_weighed',
+  ...over,
+});
+
+function dayWith({ today = [], yesterday = [] } = {}) {
+  mockGetFoodEntriesForDay.mockImplementation((userId, date) => Promise.resolve(
+    date === TODAY ? today : (date === YESTERDAY ? yesterday : []),
+  ));
+}
+
+const mockParentNavigate = jest.fn();
+function makeNav() {
+  return {
+    navigate: jest.fn(),
+    setParams: jest.fn(),
+    getParent: () => ({ navigate: mockParentNavigate, addListener: () => () => {} }),
+  };
+}
+
+async function flush() {
+  await act(async () => {
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+    await new Promise(r => setImmediate(r));
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+  });
+}
+
+async function mountDiary(nav = makeNav()) {
+  let tree;
+  await act(async () => {
+    tree = create(<DiaryScreen navigation={nav} route={{ params: {} }} />);
+  });
+  await flush();
+  return tree;
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await AsyncStorage.clear();
+  setMealLabelOverrides({});
+  mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
+  mockGetSlotRecents.mockImplementation(() => Promise.resolve([]));
+  mockGetNutritionTargets.mockResolvedValue(targets);
+  mockGetOpenEdPatternFlag.mockResolvedValue(false);
+  mockAdjustWaterMl.mockImplementation(() => Promise.resolve(0));
+  mockGetWater.mockImplementation(() => Promise.resolve(0));
+  mockGetRecentLoggedDays.mockImplementation(() => Promise.resolve([]));
+  useAppStore.setState({
+    user: { id: 'u1', email: 't@e.com', isLocal: false },
+    session: { user: { id: 'u1' } },
+    tier: 'pro',
+    firstRunComplete: true,
+    userProfile: { firstName: 'Test', goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'metric', sex: 'female' },
+  });
+});
+
+// LOC-1002: load DiaryScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's budget. The first mount took 4.1 s cold against the 5 s default.
+// After every mock and fixture above, so the screen sees the same modules a
+// test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../DiaryScreen'));
+
+
+const byLabel = (tree, label) => tree.root.findAll(
+  (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
+  { deep: false },
+);
+const byLabelStart = (tree, start) => tree.root.findAll(
+  (n) => typeof n.props?.accessibilityLabel === 'string'
+    && n.props.accessibilityLabel.startsWith(start)
+    && typeof n.props?.onPress === 'function',
+  { deep: false },
+);
+// Deep style flatten (the RN test mock's own flatten is one level only).
+function flattenStyle(style) {
+  if (!style) return {};
+  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  return typeof style === 'object' ? style : {};
+}
+
+const { Dimensions } = require('react-native');
+
+async function mountDiaryAt(fontScale) {
+  const orig = Dimensions.get;
+  Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
+  try {
+    return await mountDiary();
+  } finally { Dimensions.get = orig; }
+}
+
+const chain = (n) => { const out = []; for (let p = n; p; p = p.parent) out.push(p); return out; };
+const lcaDirection = (a, b) => {
+  const up = new Set(chain(b));
+  const lca = chain(a).find((n) => up.has(n) && typeof n.type === 'string');
+  return flattenStyle(lca.props.style).flexDirection || 'column';
+};
+const hostByLabelStart = (tree, start) => tree.root.find(
+  (n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(start),
+);
+const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
+
+describe('N7: the date row at large text', () => {
+  test.each([[1.0, 'row', 16], [1.29, 'row', 21], [2.0, 'column', 32]])(
+    'at %fx the date and the day tools lay out as a %s, and the calendar glyph is %i dp',
+    async (scale, direction, glyph) => {
+      dayWith({ today: [] });
+      const tree = await mountDiaryAt(scale);
+      const date = hostByLabelStart(tree, 'Today');
+      const tools = hostByLabelStart(tree, 'Open diary tools');
+      expect(lcaDirection(date, tools)).toBe(direction);
+      expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
+    },
+  );
+
+  test('every pager control is still there at 2.0x: previous, next, tools and the date', async () => {
+    dayWith({ today: [] });
+    const tree = await mountDiaryAt(2.0);
+    ['Previous day', 'Next day', 'Open diary tools'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
+    expect(byLabelStart(tree, 'Today')).toHaveLength(1);
+  });
+});

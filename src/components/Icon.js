@@ -49,14 +49,27 @@ export { ICON_MEANING } from '../lib/iconMeaning';
 /** The role names and their sizes (a copy of the token, for call sites and tests). */
 export const ICON_ROLES = redesignTokens.iconRole;
 
+/**
+ * The `scale` a glyph that sits beside text takes so it grows with the words (LOC-1017, N7): 1 at normal text and
+ * below, the phone's text scale above it, capped at the kit's 2.0x.
+ * @param {number} fontScale the phone's text scale
+ * @returns {number}
+ */
+export function textIconScale(fontScale) {
+  const f = Number(fontScale);
+  return Number.isFinite(f) ? Math.min(Math.max(f, 1), 2) : 1;
+}
+
 const PRIMITIVES = { path: Path, rect: Rect, circle: Circle };
 
 /**
- * @param {{ name: string, role?: 'inline'|'row'|'control'|'feature', color?: string, label?: string }} props
+ * `scale` multiplies the role size (default 1) for a glyph that sits beside text and must grow with it
+ * (`textIconScale(fontScale)`); no caller that omits it changes.
+ * @param {{ name: string, role?: 'inline'|'row'|'control'|'feature', color?: string, label?: string, scale?: number }} props
  */
-export default function Icon({ name, role = 'row', color, label }) {
+export default function Icon({ name, role = 'row', color, label, scale = 1 }) {
   const t = useTheme();
-  const size = ICON_ROLES[role] || ICON_ROLES.row;
+  const size = Math.round((ICON_ROLES[role] || ICON_ROLES.row) * (scale > 0 ? scale : 1));
   const ink = color || t.colors.textPrimary;
   const a11y = label
     ? { accessible: true, accessibilityLabel: label, accessibilityRole: 'image' }

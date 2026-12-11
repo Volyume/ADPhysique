@@ -30,7 +30,7 @@
  * is honoured as `MacroRings` honours it.
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Icon from '../Icon';
 import Text from '../Text';
 import DisplayFigure from '../DisplayFigure';
@@ -38,6 +38,7 @@ import Button from '../Button';
 import { Ring, MacroBar } from '../Indicators';
 import useAppStore from '../../store/useAppStore';
 import { designRole } from '../../styles/designRole';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
 import { energyUnitLabel, formatEnergy, spokenEnergy, toEnergy } from '../../lib/format';
 import { formatCount, formatGrams, joinSep } from '../../lib/displayFormat';
@@ -135,7 +136,7 @@ export function macroSplit({ protein, carbs, fat }) {
  */
 export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null }) {
   const [open, setOpen] = useState(false);
-  const { fontScale } = useWindowDimensions();
+  const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
 
   const kcal = Math.round(rollup?.kcal_total ?? 0);
@@ -154,7 +155,6 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   const goals = { protein: targets?.proteinG ?? 0, carbs: targets?.carbsG ?? 0, fat: targets?.fatG ?? 0 };
   const loggedAnything = kcal > 0 || eaten.protein > 0 || eaten.carbs > 0 || eaten.fat > 0;
   const compact = loggedAnything && !open;
-  const stacked = fontScale >= 1.3;
 
   const hero = kcalRemaining(kcal, kcalTarget, energyUnit);
   const macros = [

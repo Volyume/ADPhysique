@@ -11,7 +11,7 @@
  * the retired TouchableOpacity.
  */
 import { create, act } from 'react-test-renderer';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { touchTarget } from '../../styles/layout';
 import HintCaption from '../HintCaption';
 
@@ -37,8 +37,10 @@ test('renders a "Got it" dismiss link that calls onDismiss', () => {
 });
 
 // F-283 (LOC-865 piece 8): "Got it" was a 20 dp word with a thin hit slop. It is a 48 dp target now (a 24 dp drawn
-// control grown by its hit slop, so the row stays compact), and the row wraps with the caption at large text.
-test('the dismiss control is a full touch target and the row wraps at large text', () => {
+// control grown by its hit slop, so the row stays compact). RE-POINTED (LOC-1017, render pass 3, L3 and N7): the row no
+// longer wraps the caption beside the action at large text; the action drops under the words (TextBesideAction, pinned
+// at 1.0x and 2.0x in largeTextTextBesideAction.test.js).
+test('the dismiss control is a full touch target', () => {
   const root = create(<HintCaption text="Hold to add 500 ml." onDismiss={() => {}} />).root;
   const btn = root.findAll(
     (n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Got it, dismiss this hint' && typeof n.props.onPress === 'function',
@@ -46,6 +48,4 @@ test('the dismiss control is a full touch target and the row wraps at large text
   const drawn = Math.max(...[btn.props.style].flat(3).filter(Boolean).map((x) => x.minHeight || 0));
   const slop = btn.props.hitSlop;
   expect(drawn + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
-  const rowStyle = [root.findAllByType(View)[0].props.style].flat(3).filter(Boolean).reduce((a, b) => ({ ...a, ...b }), {});
-  expect(rowStyle.flexWrap).toBe('wrap');
 });

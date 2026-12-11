@@ -1,11 +1,12 @@
 import { cloneElement, isValidElement } from 'react';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import PressableCard from './PressableCard';
 import BackHeader from './BackHeader';
 import { PageHeader } from './Page';
@@ -21,15 +22,13 @@ import { touchTarget } from '../styles/layout';
 // RowLink is 52 dp), written from the token so the 48 dp guard reads it.
 const DESIGN_ROW_MIN_HEIGHT = touchTarget.minimum + 4;
 
-// The text size from which a redesign row restacks its control under its words.
-const STACK_AT_FONT_SCALE = 1.3;
-
 export function SettingRow({ icon, label, sub, value, onPress, destructive, rightElement, showArrow = true, accessibilityLabel }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
   // colors/type imports, so a settings row re-renders correctly on a theme
   // change.
   const t = useTheme();
-  const { fontScale } = useWindowDimensions();
+  // The text size from which a redesign row restacks its control under its words is the shared one.
+  const stackAtLargeText = useStackAtLargeText();
   // One press feel app-wide: tappable rows use the PressableCard spring.
   // Rows that are just a label + a Switch (rightElement, no onPress) render
   // as a static View so the row itself isn't "pressable", the Switch is.
@@ -48,7 +47,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
     const label_ = designRole('label', t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
     const value_ = designRole('detail', t.colors.textMuted);
-    const stacked = fontScale >= STACK_AT_FONT_SCALE && !!(value || rightElement);
+    const stacked = stackAtLargeText && !!(value || rightElement);
     return (
       <Wrapper
         style={[styles.designRow, stacked && styles.designRowStacked, { borderTopColor: redesignTokens.color.lineInPanel }]}

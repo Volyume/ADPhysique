@@ -26,6 +26,8 @@ import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import PressableCard from './PressableCard';
 import Press from './Press';
+import TextBesideAction from './TextBesideAction';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 // CP-10 batch G (2026-07-11): sibling function-component scope (not
 // prop-drilled `live`/`t` from YouScreen, matching NutritionTargetsScreen's
@@ -46,6 +48,7 @@ export function NavRow({
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const stacked = useStackAtLargeText();
   // R9 (D70): the house selection() beat on every nav-row tap, added once
   // here so all consumers gain it together (haptics vocabulary rule;
   // navigation taps are never the ED diary-marking exception).
@@ -78,8 +81,17 @@ export function NavRow({
     const rowStyle = [styles.designRow, first ? styles.designRowFirst : { borderTopColor: ruleColour }];
     if (action) {
       // The action is the row's own sibling control: the body opens the row, the action does the one thing named.
+      // LOC-1017 (T1): at large text it drops under the body, at its full width (TextBesideAction, the one switch).
       return (
-        <View style={rowStyle}>
+        <TextBesideAction
+          style={[styles.designRowAction, first ? styles.designRowFirst : { borderTopColor: ruleColour }]}
+          gap={redesignTokens.space.md - 1}
+          action={(
+            <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={[styles.designAction, stacked && styles.designActionStacked]}>
+              <Text maxFontSizeMultiplier={action_.maxFontSizeMultiplier} style={action_.style}>{action}</Text>
+            </Press>
+          )}
+        >
           <PressableCard
             style={styles.designBody}
             onPress={handlePress}
@@ -88,10 +100,7 @@ export function NavRow({
           >
             {body}
           </PressableCard>
-          <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={styles.designAction}>
-            <Text maxFontSizeMultiplier={action_.maxFontSizeMultiplier} style={action_.style}>{action}</Text>
-          </Press>
-        </View>
+        </TextBesideAction>
       );
     }
     return (
@@ -186,8 +195,13 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth * 2,
   },
   designRowFirst: { borderTopWidth: 0 },
-  designBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
+  // The row of a body and its own action: the container is TextBesideAction's (row at rest, column at large text),
+  // so it carries only the row's rule and height.
+  designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  designBody: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
   designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
+  // Under the body the action starts at the body's left edge.
+  designActionStacked: { alignItems: 'flex-start', paddingLeft: 0 },
   designDetail: { marginTop: 2 },
   navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   navRowLabel: { ...type.bodyStrong, color: colors.textPrimary },
