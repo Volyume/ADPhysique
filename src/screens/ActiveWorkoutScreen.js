@@ -1610,6 +1610,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       focus,
     });
   }
+  // The "Personal best" row's tap (LOC-960 D4, ruled onto the row in LOC-1070): Records, with the record this set
+  // earned highlighted and named. Only plain fields travel in the route params. A first lift is not a record.
+  function openRecordRow(r) {
+    openExerciseDetail('records', {
+      record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', label: r.label ?? null },
+    });
+  }
   // A LAST value opens the previous session at the matching set. It NEVER writes into the set: applying last
   // values is the explicit "Use ... for set N" control on that screen (or "Same as last" / "Use last session").
   function openLast(workingIndex) {
@@ -6227,6 +6234,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const progressNum = countProgressSets(loggedSets.slice(0, i + 1));
     const warmNum = loggedSets.slice(0, i + 1).filter((x) => !isWorkingSetRow(x)).length;
     const editingThis = editingSet != null && editingSet.id === s.id;
+    const rowRecord = detectedPRs.find((pr) => pr.setId === s.id && pr.type !== 'first_lift') ?? null;
     const openLoggedRowSheet = () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
     const values = editingThis && editValue ? editValue : { weight: s.weight, reps: s.actualReps ?? s.reps };
     const lc = warm ? lastWarmupCellFor(warmNum - 1) : lastCellFor(progressNum - 1);
@@ -6242,6 +6250,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       },
       check: 'logged',
       record: detectedPRs.some((pr) => pr.setId === s.id),
+      onPressRecord: rowRecord ? () => openRecordRow(rowRecord) : undefined,
       inputField: editingThis ? activeInputField : null,
       onPressLast: lc ? () => openLast(warm ? null : progressNum - 1) : undefined,
       onPressWell: (field) => openWell(field, s),
