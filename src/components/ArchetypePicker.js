@@ -14,11 +14,10 @@ import PressableCard from './PressableCard';
 import BodyDiagramHeatmap from './BodyDiagramHeatmap';
 import { spacing, radius, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { ARCHETYPE_OPTIONS, archetypeEmphasis, archetypeEmphasisLabel } from '../lib/trainingArchetypes';
 import { textWidth } from '../lib/textWidth';
 
-// The text size at which the cards stack to one column.
-const ONE_COLUMN_FONT_SCALE = 1.3;
 // Redesigned path (LOC-742 Step 8, review item 62): the half-width card's own
 // padding and border, in dp, taken off its width to find the room a title has.
 const HALF_CARD_SHARE = 0.48;
@@ -48,7 +47,8 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
   const titleCut = t.redesign
     ? titlesNeedOneColumn(gridWidth ?? (windowWidth - 2 * (t.screenPadding ?? spacing.lg)), t.type.bodyStrong.fontSize, fontScale)
     : false;
-  const oneColumn = (fontScale || 1) >= ONE_COLUMN_FONT_SCALE || titleCut;
+  // At large text (the one switch, hooks/useStackAtLargeText.js) the cards stack to one column.
+  const oneColumn = stackAtFontScale(fontScale) || titleCut;
 
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup">

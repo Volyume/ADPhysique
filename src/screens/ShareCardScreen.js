@@ -38,6 +38,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
@@ -673,7 +674,7 @@ export default function ShareCardScreen({ navigation, route }) {
   const isSticker = format === 'sticker';
   // The largest text sizes: the Background row's four segments stack, icon
   // over word, as the Format row's always do (U10).
-  const bgStacked = (Number(fontScale) || 1) >= 1.3;
+  const bgStacked = stackAtFontScale(fontScale);
   // The share's window in milliseconds, as the video is made (1 ms to the
   // longest share), said in "Using: ..." and in the saved toast.
   const shareWindowMs = Math.min(MAX_VIDEO_MS, Math.max(1, Math.round(clipEndMs - clipStartMs)));
