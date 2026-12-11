@@ -255,6 +255,7 @@ export default function TodayRedesign({ v }) {
       <TodayHero
         name="Choose your programme"
         plainName
+        empty
         sub="Build a plan or pick one from the library, and your next workout appears here."
         testID="today-empty-block"
         primary={{

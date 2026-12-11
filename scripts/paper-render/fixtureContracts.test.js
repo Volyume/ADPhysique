@@ -389,3 +389,19 @@ describe('the seeded sessions store what the finish flow stores (seedPersona.js)
     expect(storedTotalsFromReport(report)).toEqual({ setCount: 2, totalVolume: 1280 });
   });
 });
+
+// LOC-1018 (DC3): the once-ever coach note on Coaching decision is said on a person's first real weekly
+// output only. The persona is in week 6, so the seeded client state carries the screen's own seen flag;
+// otherwise every render drew the first-run note, a state the approved "seen" Decision frame lacks.
+describe('the persona has already seen the once-ever coach note on Coaching decision', () => {
+  test('seedClientState writes the very key the screen reads, as "true"', async () => {
+    const screen = source('CoachOutputScreen');
+    const key = (screen.match(/const ADHERENCE_WHY_SEEN_KEY = '([^']+)';/) || [])[1];
+    expect(key).toBe('@volyume_seen_coach_adherence_why');
+    const { seedClientState } = require('./seedPersona');
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    await AsyncStorage.removeItem(key);
+    await seedClientState('persona-user');
+    await expect(AsyncStorage.getItem(key)).resolves.toBe('true');
+  });
+});

@@ -6,9 +6,10 @@
  *
  *  - A WeekRow is a LabelValueRow: the label and the value are never cut (no line clamp anywhere),
  *    a long value wraps, and the row speaks its name and value together. It has no leading glyph
- *    (the old 18 dp tile column that squeezed "Coaching trend" to "Coachin..." is gone). A row's own
- *    mark (a tick, or a "worth a look" glyph) or its own (i) sits in ONE narrow column at the end;
- *    every row of a card reserves that column when any row uses it, so the values keep one straight edge.
+ *    (the old 18 dp tile column that squeezed "Coaching trend" to "Coachin..." is gone). LOC-1018 (DC2):
+ *    nor does it draw any glyph after the value (no tick, no "worth a look" mark, no (i)), and the value is
+ *    plain words in one size, its unit not set smaller ("+0.12 kg a week"), as the approved frame draws it.
+ *    A row's mark is still spoken, after the value.
  *  - A TextRow speaks its title and reason as one sentence.
  *  - The hairline row "How this decision was made" is a button with a spoken name and a 48 dp floor,
  *    drawn by the shared NavRow (the old LinkRow was a TouchableOpacity).
@@ -64,18 +65,24 @@ describe('WeekRow', () => {
     expect(JSON.stringify(tree.toJSON())).not.toMatch(/barbell/);
   });
 
-  test('a mark is a glyph with its own spoken word: a tick is "on plan", the other "worth a look"; none draws no glyph', () => {
+  test('LOC-1018 (DC2): a mark draws no glyph, and its word is spoken after the value; a tooltip draws no (i)', () => {
     const good = render(<WeekRow label="PRs" value="7" mark="good" first />);
-    expect(good.root.findAll((n) => n.props?.accessibilityLabel === 'on plan').length).toBeGreaterThan(0);
+    expect(good.root.findAll((n) => n.props?.accessibilityLabel === 'PRs, 7, on plan').length).toBeGreaterThan(0);
     const attention = render(<WeekRow label="Sessions" value="2 of 4" mark="attention" first />);
-    expect(attention.root.findAll((n) => n.props?.accessibilityLabel === 'worth a look').length).toBeGreaterThan(0);
+    expect(attention.root.findAll((n) => n.props?.accessibilityLabel === 'Sessions, 2 of 4, worth a look').length).toBeGreaterThan(0);
     const none = render(<WeekRow label="Food logged" value="5 of 7 days" first />);
-    expect(none.root.findAll((n) => n.props?.accessibilityLabel === 'on plan' || n.props?.accessibilityLabel === 'worth a look')).toHaveLength(0);
+    expect(none.root.findAll((n) => /on plan|worth a look/.test(n.props?.accessibilityLabel || ''))).toHaveLength(0);
+    // Nothing is drawn after the value: no icon element, no (i), in any of the three.
+    for (const tree of [good, attention, none]) expect(JSON.stringify(tree.toJSON())).not.toMatch(/"check"|alert-circle/);
+    const tip = render(<WeekRow label="Coaching trend" value="Steady" tooltip="The rate this decision was made from." first />);
+    expect(glyphs(tip)).toHaveLength(0);
   });
 
-  test('a row with a tooltip carries its own (i) in the end column, one per row', () => {
-    const tree = render(<WeekRow label="Coaching trend" value="Steady" tooltip="The rate this decision was made from." first />);
-    expect(glyphs(tree)).toHaveLength(1);
+  test('LOC-1018 (DC2): the value is one plain run, its unit not set smaller than the figure', () => {
+    const tree = render(<WeekRow label="Coaching trend" value="+0.12 kg a week" first />);
+    expect(texts(tree).filter((t) => /^\+0\.12\s?kg\s?a\s?week$/.test(t) || t.replace(/\s/g, ' ') === '+0.12 kg a week')).toHaveLength(1);
+    // No separate unit run beside the figure.
+    expect(texts(tree).filter((t) => t === 'kg' || t === '+0.12')).toHaveLength(0);
   });
 
   test('a long value wraps: no line clamp on any text in the row, at any text size', () => {
@@ -118,19 +125,15 @@ describe('WeekRowsCard', () => {
     expect(all.indexOf('Sessions')).toBeLessThan(all.indexOf('PRs'));
   });
 
-  test('when any row has a glyph every row reserves the end column, so the values share one edge', () => {
+  test('LOC-1018 (DC2): no row draws a glyph after its value, whatever its mark or tooltip', () => {
     const tree = render(<WeekRowsCard rows={[
       { key: 'sessions', label: 'Sessions', value: '2 of 4', mark: 'attention', tooltip: null },
-      { key: 'food', label: 'Food logged', value: '5 of 7 days', mark: null, tooltip: null },
+      { key: 'rate', label: 'Coaching trend', value: '+0.12 kg a week', mark: null, tooltip: 'The rate.' },
+      { key: 'prs', label: 'PRs', value: '2', mark: 'good', tooltip: null },
     ]} />);
-    const columns = tree.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24 && styleOf(n).alignItems === 'center');
-    expect(columns).toHaveLength(2);
-    // And with no glyph anywhere there is no empty column at all.
-    const plain = render(<WeekRowsCard rows={[
-      { key: 'a', label: 'Sessions', value: '2 of 4', mark: null, tooltip: null },
-      { key: 'b', label: 'Food logged', value: '5 of 7 days', mark: null, tooltip: null },
-    ]} />);
-    expect(plain.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24)).toHaveLength(0);
+    expect(glyphs(tree)).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24)).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/"check"|alert-circle/);
   });
 });
 
@@ -217,18 +220,6 @@ describe('the (i) stays beside its title and its row at 2.0x text (render pass 2
       expect(styleOf(row).flexWrap).toBeUndefined();
       const title = tree.root.findAllByType(Text).find((n) => n.props.accessibilityRole === 'header');
       expect(styleOf(title).flexShrink).toBe(1);
-    } finally { spy.mockRestore(); }
-  });
-
-  test('WeekRow: at 2.0x the (i) is beside the row\'s first line (its label), not centred between label and value', () => {
-    const spy = at2x();
-    try {
-      const tree = render(<WeekRow label="7-day trend" value="-0.3 kg" tooltip="The scale reading." first />);
-      expect(glyphs(tree)).toHaveLength(1);
-      const row = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'row' && styleOf(n).columnGap != null && styleOf(n).alignItems === 'flex-start')[0];
-      expect(row).toBeTruthy();
-      const column = tree.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24)[0];
-      expect(styleOf(column).paddingTop).toBeGreaterThan(0);
     } finally { spy.mockRestore(); }
   });
 

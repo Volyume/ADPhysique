@@ -78,7 +78,7 @@ function PersonalBest({ card, onPress }) {
       <View style={styles.pbText}>
         <Role role="detail" muted>{card.label}</Role>
         <Role role="label">{card.name}</Role>
-        <Role role="valueSmall" muted>{card.detail}</Role>
+        <Role role="detail" muted>{card.detail}</Role>
       </View>
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>

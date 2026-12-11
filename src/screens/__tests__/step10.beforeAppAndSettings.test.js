@@ -213,17 +213,17 @@ describe('Settings landing and the retired palette options (D1)', () => {
     expect(label).toBe('Display');
     const r = render(<SettingsScreen navigation={{ navigate: jest.fn() }} />);
     const all = textsOf(r).join(' | ');
-    // RE-ANCHORED (LOC-870, F-037): one short sentence, no comma list; haptics and
-    // the rest are found by the Settings search field.
-    expect(all).toContain('Text size and motion');
+    // LOC-1018 (S1): the approved wording, less the retired parts (appearance,
+    // contrast, colour-blind palette); text size, motion and haptics are still on the screen.
+    expect(all).toContain('Text size, motion and haptics');
     expect(all).not.toMatch(/Appearance|contrast|colour-blind/i);
   });
 
   test('flag off: the Display row reads as it always did', () => {
     mockRedesignFlag = false;
     const r = render(<SettingsScreen navigation={{ navigate: jest.fn() }} />);
-    // RE-ANCHORED (LOC-870, F-037): the old comma list is shortened in both branches.
-    expect(textsOf(r)).toContain('Appearance and contrast');
+    // LOC-1018 (S1): flag off, the approved wording in full (every part is on the screen).
+    expect(textsOf(r)).toContain('Appearance, text size, contrast, colour-blind palette, motion and haptics');
   });
 
   test('the Display screen hides Appearance, Higher contrast and the colour-blind palette while the flag is on (source)', () => {

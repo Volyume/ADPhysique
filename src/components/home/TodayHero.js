@@ -13,6 +13,9 @@ import { DesignText, TodayTextAction } from './TodayDesign';
 
 const pv = redesignTokens;
 
+/** The no-programme heading's top inset: the approved empty block's 13 (a 12 and a hairline of the page's own space tokens). */
+export const EMPTY_NAME_TOP = pv.space.md + pv.space.hair;
+
 /** What the options button holds, said to a screen reader (the icon alone says nothing of it). */
 export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one or pick a different session';
 
@@ -26,14 +29,14 @@ export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one 
  * button.
  *
  * @param {{ eyebrow?: string, onOptions?: (() => void)|null, optionsLabel?: string,
- *   name: string, siblings?: string[], plainName?: boolean, sub?: string|null, detail?: string|null,
+ *   name: string, siblings?: string[], plainName?: boolean, empty?: boolean, sub?: string|null, detail?: string|null,
  *   children?: any, primary?: { title: string, icon?: string, onPress: Function,
  *   disabled?: boolean, accessibilityLabel?: string, testID?: string }|null,
  *   actions?: { label: string, icon?: string|null, onPress: Function, accessibilityLabel?: string, testID?: string }[],
  *   testID?: string }} props
  */
 export default function TodayHero({
-  eyebrow, onOptions, optionsLabel = 'Workout options', name, siblings, plainName, sub, detail, children, primary, actions = [], testID,
+  eyebrow, onOptions, optionsLabel = 'Workout options', name, siblings, plainName, empty = false, sub, detail, children, primary, actions = [], testID,
 }) {
   return (
     <View style={styles.hero} testID={testID}>
@@ -54,7 +57,7 @@ export default function TodayHero({
         ) : null}
       </View> : null}
       {plainName
-        ? <DesignText role="subject" style={styles.name}>{name}</DesignText>
+        ? <DesignText role="subject" style={[styles.name, empty && styles.nameEmpty]}>{name}</DesignText>
         : <View style={styles.name}><ClampedName name={name} siblings={siblings} role="subject" lines={2} /></View>}
       {sub ? <DesignText role="sub" muted style={styles.sub}>{sub}</DesignText> : null}
       {detail ? <DesignText role="detail" muted style={styles.detail}>{detail}</DesignText> : null}
@@ -86,6 +89,9 @@ const styles = StyleSheet.create({
   eyebrow: { flexShrink: 1 },
   more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -pv.space.md },
   name: { marginTop: pv.space.hair * 2 },
+  // The approved empty block (EmptyBlock, tag loc742-samples) opens with a 13 dp inset under the page title;
+  // the populated block's name sits 2 dp under its eyebrow row. LOC-1018: the heading was 12 px too close.
+  nameEmpty: { marginTop: EMPTY_NAME_TOP },
   sub: { marginTop: pv.space.xs },
   detail: { marginTop: pv.space.xs },
   primary: { marginTop: pv.space.lg },
