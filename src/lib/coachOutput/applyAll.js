@@ -18,7 +18,7 @@
  *  - the decision is older than the current cycle (an old decision is never
  *    resurrected into today's block, C6 Phases 16 and 26).
  */
-import { isApplied } from '../coachApply';
+import { isApplied, isDeclined } from '../coachApply';
 
 const WEEK_MS = 7 * 86400000;
 
@@ -44,16 +44,42 @@ export function pendingApplyKeys(output, {
   // Deload supersedes the incremental push for the week, and the old walk
   // stopped there: the calorie and diet-break rows waited for their own tap.
   if (output.deloadSuggested) {
-    return !isApplied(output, 'deload') && nextTrainingWeekId ? ['deload'] : [];
+    return !isApplied(output, 'deload') && !isDeclined(output, 'deload') && nextTrainingWeekId ? ['deload'] : [];
   }
+  // A change the person turned down ("Keep as is") is never in the combined
+  // Apply: one tap must not apply a change they refused.
+  const open = (key) => !isApplied(output, key) && !isDeclined(output, key);
   const keys = [];
-  if (output.volumeSignal && !isApplied(output, 'training') && nextTrainingWeekId
+  if (output.volumeSignal && open('training') && nextTrainingWeekId
     && !(output.volumeSignal > 0 && nextWeekIsDeload)) {
     keys.push('training');
   }
-  if (output.adjustments?.calories && output.adjustments.calories.change !== 0 && !isApplied(output, 'calories')) {
+  if (output.adjustments?.calories && output.adjustments.calories.change !== 0 && open('calories')) {
     keys.push('calories');
   }
-  if (output.dietBreakSuggested && !isApplied(output, 'dietBreak')) keys.push('dietBreak');
+  if (output.dietBreakSuggested && open('dietBreak')) keys.push('dietBreak');
   return keys;
+}
+
+// The row each key's Apply sits on (the deload Apply is on the training card).
+const ROW_OF_KEY = { deload: 'training', training: 'training', calories: 'calories', dietBreak: 'dietBreak' };
+const ROW_OF_HERO = { training: 'training', nutrition: 'calories', dietBreak: 'dietBreak' };
+
+/**
+ * Which row carries the combined Apply. The hero card when its own change is
+ * pending (the approved Decision frame puts the one Apply under the hero);
+ * otherwise the row of the first pending change, so whenever anything is
+ * pending exactly one row carries the Apply and no change is left with none
+ * (the hero comes from output.primary.domain, not from what is pending).
+ *
+ * @param {Array<'deload'|'training'|'calories'|'dietBreak'>} keys pendingApplyKeys
+ * @param {string|null} heroKind selectCoachOutputZones(...).heroKind
+ * @returns {'training'|'calories'|'dietBreak'|null}
+ */
+export function combinedApplyRow(keys, heroKind) {
+  if (!Array.isArray(keys) || keys.length === 0) return null;
+  const rows = keys.map((k) => ROW_OF_KEY[k]).filter(Boolean);
+  const hero = ROW_OF_HERO[heroKind] ?? null;
+  if (hero && rows.includes(hero)) return hero;
+  return rows[0] ?? null;
 }

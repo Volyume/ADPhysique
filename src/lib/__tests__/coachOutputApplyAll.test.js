@@ -14,7 +14,8 @@
  * The screen side (nothing applies without the tap) is pinned in
  * CoachOutputScreen.d16Autonomy.guard.test.js.
  */
-import { pendingApplyKeys } from '../coachOutput/applyAll';
+import { pendingApplyKeys, combinedApplyRow } from '../coachOutput/applyAll';
+import { selectCoachOutputZones } from '../coachOutputZones';
 
 const LIVE = Date.UTC(2026, 11, 7);
 const base = (over = {}) => ({
@@ -70,5 +71,42 @@ describe('pendingApplyKeys: what one Apply tap applies', () => {
 
   test('nothing without an output', () => {
     expect(pendingApplyKeys(null, ctx())).toEqual([]);
+  });
+});
+
+// Review of e7a764e71 (reviewer-opus-1, 11 Dec): a declined change was
+// applied by the combined Apply, and a pending change could be left with no
+// Apply anywhere when the hero card's own change was not pending.
+describe('the combined Apply never applies a refused change', () => {
+  test('calories declined ("Keep as is") leave only training', () => {
+    const out = base({ declinedAdjustments: { calories: { declinedAtMs: 1 } } });
+    expect(pendingApplyKeys(out, ctx())).toEqual(['training']);
+  });
+  test('the only pending change declined gives no combined Apply', () => {
+    const out = base({ volumeSignal: 0, declinedAdjustments: { calories: { declinedAtMs: 1 } } });
+    expect(pendingApplyKeys(out, ctx())).toEqual([]);
+  });
+});
+
+describe('combinedApplyRow: a pending change always has an Apply', () => {
+  const rowFor = (out, c) => combinedApplyRow(pendingApplyKeys(out, c), selectCoachOutputZones(out).heroKind);
+  test('case A: no hero change (hold domain), calories pending: the calorie row carries it', () => {
+    const out = base({ volumeSignal: 0, primary: { domain: 'hold' } });
+    expect(rowFor(out, ctx())).toBe('calories');
+  });
+  test('case B: training hero with no next week, calories pending: the calorie row carries it', () => {
+    const out = base({ primary: { domain: 'training' } });
+    expect(rowFor(out, ctx({ nextTrainingWeekId: null }))).toBe('calories');
+  });
+  test('nutrition hero with no calorie change, training pending: the training card carries it', () => {
+    const out = base({ primary: { domain: 'calories' }, adjustments: { calories: { change: 0 } } });
+    expect(rowFor(out, ctx())).toBe('training');
+  });
+  test('the hero carries it when its own change is pending', () => {
+    expect(combinedApplyRow(['training', 'calories'], 'nutrition')).toBe('calories');
+    expect(combinedApplyRow(['deload'], 'training')).toBe('training');
+  });
+  test('nothing pending: no row', () => {
+    expect(combinedApplyRow([], 'training')).toBe(null);
   });
 });

@@ -135,7 +135,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 // idle → loading → success morph; the settle wrappers below animate the
 // swap into the settled row state (Applied chip, or the NU-3 hold line).
 import Button from '../components/Button';
-import { pendingApplyKeys } from '../lib/coachOutput/applyAll';
+import { pendingApplyKeys, combinedApplyRow } from '../lib/coachOutput/applyAll';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import SectionLabel from '../components/SectionLabel';
@@ -3014,9 +3014,11 @@ export default function CoachOutputScreen({ navigation, route }) {
     liveWeekStartMs: localWeekStartMs(), fallbackWeekStart: weekStart,
   });
   const combinedApply = applyAllKeys.length > 0 || applyAllRequested;
-  // The hero card's Apply becomes the combined Apply (the approved Decision
-  // frame has exactly one, under the hero change); the other rows lose theirs.
-  const heroApplyKind = { training: 'training', nutrition: 'calories', dietBreak: 'dietBreak' }[zones.heroKind] ?? null;
+  // One row carries the combined Apply: the hero card when its change is
+  // pending (the approved Decision frame has one Apply, under the hero),
+  // otherwise the first pending change's row, so a pending change is never
+  // left with no Apply (combinedApplyRow, lib/coachOutput/applyAll.js).
+  const heroApplyKind = combinedApplyRow(applyAllKeys, zones.heroKind);
   const rowApply = (handler, kind) => {
     if (applyDisabled) return undefined;
     if (!combinedApply) return handler;
