@@ -32,6 +32,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { designRole, designRoleSize } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 import { textWidth } from '../lib/textWidth';
@@ -44,8 +45,6 @@ import { textWidth } from '../lib/textWidth';
 const LOOK_ALIKE_MIN_NAME = 30;
 const LOOK_ALIKE_MIN_HEAD_WORDS = 3;
 const LOOK_ALIKE_MIN_HEAD_CHARS = 15;
-/** From this text scale up the clamp allows two more lines. */
-const LARGE_TEXT = 1.3;
 
 /**
  * How many lines `name` takes at `fontSize` in a box `width` wide: words fill a
@@ -138,7 +137,7 @@ export function useNameCut(name, { role = 'subject', lines = 2, expandable, rese
   // The box's own width once the phone has laid it out; until then the window less the page's side margins.
   const [boxWidth, setBoxWidth] = useState(null);
   const full = String(name);
-  const allowed = fontScale >= LARGE_TEXT ? lines + 2 : lines;
+  const allowed = stackAtFontScale(fontScale) ? lines + 2 : lines;
   const { fontSize, cap } = designRoleSize(role);
   const drawnSize = fontSize * Math.min(Math.max(fontScale, 0.5), cap);
   // The line count the phone really gives the whole name in this box, once it has laid the measuring copy out;

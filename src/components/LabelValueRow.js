@@ -10,20 +10,20 @@
  * grows, it does not truncate. A value that is a figure with a unit is drawn as
  * the numeral lockup.
  */
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Type from './Type';
 import Numeral from './Numeral';
+import useStackAtLargeText, { STACK_AT_FONT_SCALE } from '../hooks/useStackAtLargeText';
 import { redesignTokens } from '../styles/theme';
 
-/** The text size at which the value moves under its label. */
-export const STACK_AT_FONT_SCALE = 1.3;
+// The text size at which the value moves under its label is the shared one (hooks/useStackAtLargeText.js).
+export { STACK_AT_FONT_SCALE };
 
 /**
  * @param {{ label: string, value: string|number, muted?: boolean, testID?: string }} props
  */
 export default function LabelValueRow({ label, value, muted = false, testID }) {
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_AT_FONT_SCALE;
+  const stacked = useStackAtLargeText();
   return (
     <View
       testID={testID}

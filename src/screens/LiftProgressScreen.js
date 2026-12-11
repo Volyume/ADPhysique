@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import Press from '../components/Press';
@@ -146,9 +147,8 @@ const METRIC_HEADLINE = {
 // F-243 at 200% text): the pieces are joined with a no-break space.
 const noBreak = (text) => String(text).replace(/ /g, ' ');
 
-// At this text scale and over, two lines hold only a few words, so a lift name
-// may take two more (the same rule ClampedName applies to a name).
-const LARGE_TEXT = 1.3;
+// At the shared large-text scale and over (hooks/useStackAtLargeText.js), two lines hold only a few words, so a
+// lift name may take two more (the same rule ClampedName applies to a name).
 
 function trendColor(t, deltaPct) {
   if (deltaPct == null) return t.colors.textMuted;
@@ -646,7 +646,7 @@ function LiftRow({
     `${item.sessions} ${item.sessions === 1 ? 'session' : 'sessions'}`,
     safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null,
   );
-  const nameLines = fontScale >= LARGE_TEXT ? 4 : 2;
+  const nameLines = stackAtFontScale(fontScale) ? 4 : 2;
   const deltaColor = trendColor(t, badgeDeltaPct);
 
   return (

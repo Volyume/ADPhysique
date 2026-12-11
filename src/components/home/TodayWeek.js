@@ -11,8 +11,9 @@
  * facts yet), so the weigh-ins ring is never drawn there. "Latest review" is
  * the title and a date, never a figure or the coach's words, in every state.
  */
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import SectionHeader from '../SectionHeader';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
 import { joinSep } from '../../lib/displayFormat';
 import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
@@ -25,8 +26,7 @@ const pv = redesignTokens;
 export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
   // Required here so the pane's svg ring loads only on the redesigned path.
   const { Ring } = require('../Indicators'); // eslint-disable-line global-require
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.3;
+  const stacked = useStackAtLargeText();
   const items = [
     sessions && sessions.of > 0 ? { key: 'sessions', value: `${sessions.done} of ${sessions.of}`, label: 'Workouts done', ring: sessions } : null,
     weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins logged', ring: weighIns } : null,

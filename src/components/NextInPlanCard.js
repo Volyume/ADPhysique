@@ -40,12 +40,13 @@
  *                 name main and helper sets as the list's do (D223)
  */
 import { useState } from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Card from './Card';
 import Type from './Type';
 import Icon from './Icon';
 import Press from './Press';
-import LabelValueRow, { STACK_AT_FONT_SCALE } from './LabelValueRow';
+import LabelValueRow from './LabelValueRow';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { MuscleDetail } from './MuscleRecoveryList';
@@ -56,8 +57,7 @@ export default function NextInPlanCard({
   card, nowMs, weekByMuscle = null, learnedSpeed = false, sessionSplits = null,
 }) {
   const t = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_AT_FONT_SCALE;
+  const stacked = useStackAtLargeText();
   const [openMuscle, setOpenMuscle] = useState(null);
   if (!card) return null;
 

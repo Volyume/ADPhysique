@@ -16,11 +16,12 @@
  * Presentation only: every handler and every gate reaches these parts as a
  * prop from the code that already owned it.
  */
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Icon from '../Icon';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
 import { designRole } from '../../styles/designRole';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
 
 const pv = redesignTokens;
@@ -83,8 +84,8 @@ export function TodayTextAction({ label, icon = 'add', onPress, accessibilityLab
 export function TodayRow({
   label, detail, leadingIcon, leading, trailing, chevron = true, onPress, onLongPress, delayLongPress, first, inPanel, accessibilityLabel, accessibilityState, accessibilityActions, onAccessibilityAction, testID,
 }) {
-  const { fontScale } = useWindowDimensions();
-  const stacked = Boolean(trailing) && fontScale >= 1.3;
+  const stackAtLargeText = useStackAtLargeText();
+  const stacked = Boolean(trailing) && stackAtLargeText;
   const Wrap = onPress ? PressableCard : View;
   const wrapProps = onPress
     ? {

@@ -7,11 +7,12 @@
  * The label and the detail wrap whole (no `numberOfLines`), so a long exercise
  * name restacks at the largest text size instead of clipping.
  */
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import useTheme from '../../../hooks/useTheme';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 
@@ -24,8 +25,8 @@ export default function SummaryRow({
   const t = useTheme();
   // From 1.3x text a trailing status restacks under the copy, so a long word in
   // the label is never squeezed by it (the same rule LabelValueRow follows).
-  const { fontScale } = useWindowDimensions();
-  const stackTrailing = !!trailing && fontScale >= 1.3;
+  const stackAtLargeText = useStackAtLargeText();
+  const stackTrailing = !!trailing && stackAtLargeText;
   const rule = first ? null : { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 };
   const body = (
     <>

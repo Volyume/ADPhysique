@@ -1,7 +1,9 @@
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Type from './Type';
 import Press from './Press';
+import TextBesideAction from './TextBesideAction';
 import { usePageSide } from './Page';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { redesignTokens } from '../styles/theme';
 
 const pv = redesignTokens;
@@ -22,32 +24,34 @@ const pv = redesignTokens;
  * that carry a hint do not grow), the side padding from the page token like every
  * row above and below it.
  *
- * LOC-865 piece 8 (F-283, F-268): the caption and the action share a row and wrap together at large
- * text (the row wraps, the caption may shrink below its content width), so neither is cut.
+ * LOC-1017 (render pass 3, L3 and N7): the caption and the action share a row at normal text, and at large text
+ * "Got it" drops under the words at its full width (`TextBesideAction`, the one switch), instead of staying beside
+ * a caption that shrinks to a sliver and wraps to 6 lines. Neither is cut.
  */
 export default function HintCaption({ text, onDismiss, style }) {
   const side = usePageSide();
+  const stacked = useStackAtLargeText();
   return (
-    <View style={[styles.row, { paddingHorizontal: side }, style]}>
-      <Type role="sub" tone="muted" style={styles.text}>{text}</Type>
-      <Press onPress={onDismiss} visual={24} label="Got it, dismiss this hint" style={styles.dismiss}>
-        <Type role="action">Got it</Type>
-      </Press>
-    </View>
+    <TextBesideAction
+      style={[styles.row, { paddingHorizontal: side }, style]}
+      action={(
+        <Press onPress={onDismiss} visual={24} label="Got it, dismiss this hint" style={[styles.dismiss, stacked && styles.dismissStacked]}>
+          <Type role="action">Got it</Type>
+        </Press>
+      )}
+    >
+      <Type role="sub" tone="muted">{text}</Type>
+    </TextBesideAction>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
     paddingTop: pv.space.xs,
     paddingBottom: pv.space.sm,
-    columnGap: pv.space.sm,
   },
-  text: { flex: 1, minWidth: 0 },
   // The drawn control is 24 tall; Press grows its target to 48 through the hit slop, so the row does not grow.
   dismiss: { minHeight: 24, paddingHorizontal: pv.space.sm, alignItems: 'center', justifyContent: 'center' },
+  // Under the words the action starts at the text's own left edge.
+  dismissStacked: { paddingHorizontal: 0 },
 });
