@@ -43,19 +43,19 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
   deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
-  trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT,
+  trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, thinDiaryEatHint,
 } from '../lib/checkinDerive';
 // M4: the submit haptic now rides the Button primitive's success beat
 // (audit 03b §3.3b), so this screen no longer calls the vocabulary itself.
 import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
 import Card from '../components/Card';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
-import LabelValueRow from '../components/LabelValueRow';
 import ScalePicker from '../components/ScalePicker';
 import Chip from '../components/Chip';
 import TextField from '../components/TextField';
@@ -130,6 +130,31 @@ function Question({ label, hint, children }) {
       <Type role="label">{label}</Type>
       {hint ? <Type role="sub" tone="muted" style={styles.hint}>{hint}</Type> : null}
       <View style={styles.questionBody}>{children}</View>
+    </View>
+  );
+}
+
+/**
+ * One line of the quick check-in's summary, as the approved check-in draws it (`src/preview/b/coach/CheckIn.js`):
+ * the name in the label type, its value one muted line in the detail type beside it, never bold and never in a
+ * second column of its own. At large text the value drops under its name (hooks/useStackAtLargeText.js, the one
+ * pairing rule). A tick, when the row is a good outcome, follows the value (item 12).
+ */
+function SummaryLine({ label, value, good }) {
+  const t = useTheme();
+  const stacked = useStackAtLargeText();
+  return (
+    <View
+      style={[styles.summaryRow, stacked && styles.summaryRowStacked]}
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+    >
+      <Type role="label" style={styles.summaryKey}>{label}</Type>
+      <View style={[styles.summaryValueWrap, stacked && styles.summaryValueStacked]}>
+        <Type role="detail" tone="muted" style={[styles.summaryValue, stacked && styles.summaryValueTextStacked]}>{value}</Type>
+        {/* Item 12: a tick means a good outcome, and only that. */}
+        {good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
+      </View>
     </View>
   );
 }
@@ -1627,8 +1652,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {
         key: 'training',
         label: 'Training',
-        // F-080: one plain sentence from the same counts the verdict rests on.
-        value: trainingSummarySentence({ completed: meta?.completed, planned: meta?.planned, performance: trainingPerformance }),
+        // F-080: the verdict as one short phrase, one muted line (approved CHECKIN.summary); the
+        // counts it rests on are in the footnote under the panel.
+        value: trainingSummaryPhrase({ completed: meta?.completed, planned: meta?.planned, performance: trainingPerformance }),
         // Item 12: a tick only for a good outcome.
         good: !quiet && (trainingPerformance === 'hit' || trainingPerformance === 'exceeded'),
       },
@@ -1670,13 +1696,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
         <Card padding="md" style={styles.summary}>
           {summaryRows.map(row => (
-            <View key={row.key} style={styles.summaryRow}>
-              <View style={styles.summaryBody}>
-                <LabelValueRow label={row.label} value={row.value} />
-              </View>
-              {/* Item 12: a tick means a good outcome, and only that. */}
-              {row.good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
-            </View>
+            <SummaryLine key={row.key} label={row.label} value={row.value} good={row.good} />
           ))}
           {/* Wave A B6, F-078: the fastest path was the least transparent. One
               plain sentence says what the figures above cover. */}
@@ -1702,7 +1722,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             is not derived at all and cannot be, so it is asked here too rather
             than being dropped. Same single row, same wording as the wizard. */}
         {calsAsk && (
-          <Question label="Did you mostly eat to your target this week?" hint={THIN_DIARY_EAT_HINT}>
+          <Question label="Did you mostly eat to your target this week?" hint={thinDiaryEatHint(autoDerived.calsMeta?.daysLogged)}>
             <Choices
               options={EAT_OPTIONS}
               value={calsAdherence}
@@ -1945,6 +1965,17 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {/* Week label */}
       <Type role="label" tone="muted">{weekLabel}</Type>
 
+      {/* Optional scan offer (integration-plan.md §5). K1 (render pass 2): first on the page under the week,
+          where the approved check-in draws it (`CheckIn.js`: week, scan offer, then the heading), not below
+          the answers as LOC-866 (F-080) had it. Still quiet, dismissible, never blocking, not shown again
+          for this week after "Not now", and never rendered on later wizard steps. */}
+      {showScanPrompt && (fastEligible || step === 0) && (
+        <ScanPromptCard
+          onScan={() => navigation.navigate('ProgressPhotos')}
+          onDismiss={dismissScanOffer}
+        />
+      )}
+
       {alreadyCheckedIn && (fastEligible || step === 0) && (
         <Card padding="md" style={styles.panel}>
           <View style={styles.tickRow}>
@@ -1964,16 +1995,6 @@ export default function WeeklyCheckInScreen({ navigation }) {
           {step === 2 && renderStep2()}
           {step === 3 && renderStep3()}
         </>
-      )}
-
-      {/* Optional scan offer (integration-plan.md §5), F-080: below the week's
-          summary and answers, never first on the page, and not shown again for
-          this week after "Not now". Never rendered on later wizard steps. */}
-      {showScanPrompt && (fastEligible || step === 0) && (
-        <ScanPromptCard
-          onScan={() => navigation.navigate('ProgressPhotos')}
-          onDismiss={dismissScanOffer}
-        />
       )}
 
       {/* F-068: the daily weight reminder ask, once, in context, after the answers. */}
@@ -2048,8 +2069,14 @@ const styles = StyleSheet.create({
   flexText: { flex: 1 },
 
   summary: { marginTop: spacing.lg },
-  summaryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  summaryBody: { flex: 1 },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md, paddingVertical: spacing.xs },
+  summaryRowStacked: { flexDirection: 'column', alignItems: 'flex-start', rowGap: spacing.xs },
+  summaryKey: { flexShrink: 0 },
+  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', columnGap: spacing.xs },
+  summaryValueStacked: { alignSelf: 'stretch' },
+  // Figures in the value keep their width from row to row (P107: a value column draws its figures tabular).
+  summaryValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  summaryValueTextStacked: { textAlign: 'left' },
   provenance: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
 
   backstopAction: { alignSelf: 'flex-start', marginTop: spacing.sm },

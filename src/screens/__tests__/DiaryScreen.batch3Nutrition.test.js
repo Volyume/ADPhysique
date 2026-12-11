@@ -340,11 +340,11 @@ describe('the calorie card: its target is a button of its own', () => {
     const text = textOf(tree);
     // Eaten: 1,625 kcal, 128 g protein, 186 g carbs, 46 g fat. Remaining = target less eaten, with its label.
     const T = targets;
-    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal', 'left']));
+    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal', 'remaining']));
     expect(text).toContain(`Protein`);
-    expect(text).toContain(`${Math.round(T.proteinG - 128)} g left`);
-    expect(text).toContain(`${Math.round(T.carbsG - 186)} g left`);
-    expect(text).toContain(`${Math.round(T.fatG - 46)} g left`);
+    expect(text).toContain(`${Math.round(T.proteinG - 128)} g to go`);
+    expect(text).toContain(`${Math.round(T.carbsG - 186)} g to go`);
+    expect(text).toContain(`${Math.round(T.fatG - 46)} g to go`);
     // The meals are rows, not cards: "Add food" is the quiet text action once per meal, and a food is one line.
     expect(byLabel(tree, 'Add food to Meal 1')).toHaveLength(1);
     expect(byLabel(tree, 'Add food to Meal 3')).toHaveLength(1);
@@ -600,6 +600,25 @@ describe('ONE offer at a time, below the tools', () => {
   test('an open ED flag hides the reminder offer, exactly as before', async () => {
     mockGetOpenEdPatternFlag.mockResolvedValue(true);
     dayWith({ [TODAY]: [entry()] });
+    expect(textOf(await mountDiary())).not.toContain(REMINDER);
+  });
+
+  // LOC-977 (N5, render pass 2). The approved empty-day frame draws "Want a nudge to log?" under the tools. The
+  // Diary already draws it on an empty today whenever the offer's own rule holds (D141: food on at least one of
+  // the last seven days, at least two without), so the empty persona the render check used (a day-zero account
+  // with no food on any day) correctly drew none. These two tests pin both halves on the real screen.
+  test('N5: an empty today after logged days shows the nudge, last, under the tools', async () => {
+    dayWith({ [TODAY]: [], [shiftDate(TODAY, -1)]: [entry({ id: 'y1', entry_date: shiftDate(TODAY, -1) })] });
+    const text = textOf(await mountDiary());
+    expect(text).toContain(REMINDER);
+    expect(text).toContain('Add food');
+    expect(text.indexOf('Meal builder')).toBeLessThan(text.indexOf(REMINDER));
+    expect(text.indexOf('Nutrition targets')).toBeLessThan(text.indexOf(REMINDER));
+  });
+
+  test('N5: a day-zero account (no food logged on any of the seven days) is not nudged', async () => {
+    mockGetRecentIntakeSummary.mockResolvedValue({ daysLogged: 0 });
+    dayWith({ [TODAY]: [] });
     expect(textOf(await mountDiary())).not.toContain(REMINDER);
   });
 

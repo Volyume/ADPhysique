@@ -56,7 +56,7 @@ describe('compact, once anything is logged', () => {
     const r = render({ rollup: LOGGED });
     expect(byId(r, 'nutrition-summary-compact').length).toBeGreaterThan(0);
     expect(byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean)).toBe('1,400 kcal');
-    expect(cellLabels(r)).toEqual(['Protein, 100 g left', 'Carbs, 180 g left', 'Fat, 50 g left']);
+    expect(cellLabels(r)).toEqual(['Protein, 100 g to go', 'Carbs, 180 g to go', 'Fat, 50 g to go']);
     expect(byId(r, 'summary-macros-cells').length).toBeGreaterThan(0);
     // One thin bar per macro: the cell holds a track and a fill.
     const cells = r.root.findAll((n) => typeof n.type === 'string' && /^(Protein|Carbs|Fat), /.test(n.props.accessibilityLabel || ''));
@@ -66,7 +66,7 @@ describe('compact, once anything is logged', () => {
   test('the whole panel is one button with a spoken summary, and a tap opens the full panel', () => {
     const r = render({ rollup: LOGGED });
     const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
-    expect(press.props.accessibilityLabel).toMatch(/Daily nutrition\. .*1,400 calories left\. Protein 100 g left\. Carbs 180 g left\. Fat 50 g left/);
+    expect(press.props.accessibilityLabel).toMatch(/Daily nutrition\. .*1,400 calories remaining\. Protein 100 g to go\. Carbs 180 g to go\. Fat 50 g to go/);
     act(() => { press.props.onPress(); });
     expect(byId(r, 'nutrition-summary-full').length).toBeGreaterThan(0);
     expect(text(r)).toContain('Show less');
@@ -79,11 +79,11 @@ describe('compact, once anything is logged', () => {
     expect(byId(r, 'summary-macros-cells')).toHaveLength(0);
     const t = text(r);
     expect(t).toContain('Protein');
-    expect(t).toContain('100 g left');
+    expect(t).toContain('100 g to go');
     expect(t).toContain('Carbs');
-    expect(t).toContain('180 g left');
+    expect(t).toContain('180 g to go');
     expect(t).toContain('Fat');
-    expect(t).toContain('50 g left');
+    expect(t).toContain('50 g to go');
   });
 });
 
@@ -100,10 +100,10 @@ describe('the empty day', () => {
 // Review round 1 (LOC-865 piece 8): on the empty day the hero read "2,600 kcal" with "left" alone on the line
 // below. As the approved Diary draws it, the big figure is the number, and its unit travels with the word beneath.
 describe('the empty day hero: the number, then its unit with the word', () => {
-  test('the big figure is the number alone and the line under it is "kcal left"', () => {
+  test('the big figure is the number alone and the line under it is "kcal remaining"', () => {
     const r = render({ rollup: null });
-    // The texts are joined by " | " in reading order: the number alone, then "kcal left" (not "2,600 kcal | left").
-    expect(text(r)).toContain('2,600 | kcal left');
+    // The texts are joined by " | " in reading order: the number alone, then "kcal remaining" (not "2,600 kcal | left").
+    expect(text(r)).toContain('2,600 | kcal remaining');
     expect(text(r)).not.toMatch(/2,600 kcal \| left/);
   });
 
@@ -112,20 +112,20 @@ describe('the empty day hero: the number, then its unit with the word', () => {
     expect(k.figure).toBe('1,400 kcal');
     expect(k.value).toBe('1,400');
     expect(k.unit).toBe('kcal');
-    expect(k.word).toBe('left');
+    expect(k.word).toBe('remaining');
   });
 });
 
 describe('the figures', () => {
   test('macroRemainingText: left, exactly on target, and over', () => {
-    expect(macroRemainingText(80, 180)).toBe('100 g left');
-    expect(macroRemainingText(180, 180)).toBe('0 g left');
+    expect(macroRemainingText(80, 180)).toBe('100 g to go');
+    expect(macroRemainingText(180, 180)).toBe('0 g to go');
     expect(macroRemainingText(190, 180)).toBe('10 g over');
-    expect(macroRemainingText(0, 1500)).toBe('1,500 g left');
+    expect(macroRemainingText(0, 1500)).toBe('1,500 g to go');
   });
 
   test('kcalRemaining: the amount left, or the amount over, in the same plain words', () => {
-    expect(kcalRemaining(1200, 2600)).toMatchObject({ over: false, figure: '1,400 kcal', word: 'left' });
+    expect(kcalRemaining(1200, 2600)).toMatchObject({ over: false, figure: '1,400 kcal', word: 'remaining' });
     expect(kcalRemaining(2700, 2600)).toMatchObject({ over: true, figure: '100 kcal', word: 'over' });
   });
 
@@ -174,7 +174,7 @@ describe('nothing the live card shows is dropped from the full panel (review of 
     expect(text(r)).toContain('+300 kcal planned');
     const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
     // Each clause ends in a full stop, so a screen reader pauses before "300".
-    expect(press.props.accessibilityLabel).toMatch(/Fat 50 g left\. 300 calories planned but not yet confirmed eaten\./);
+    expect(press.props.accessibilityLabel).toMatch(/Fat 50 g to go\. 300 calories planned but not yet confirmed eaten\./);
     const none = render({ rollup: LOGGED });
     expect(none.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function').props.accessibilityLabel).not.toMatch(/planned/);
   });

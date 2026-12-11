@@ -128,6 +128,7 @@ import EmptyState from '../components/EmptyState';
 // founder-signed-off glossary) already ships on 26 other files; this screen
 // carries the coach's own vocabulary (deload, training volume, the smoothed
 // weight trend) and had none of it wired in.
+import { COACHING_HISTORY_TITLE } from '../lib/coachHomeCopy';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 // M4 (audit 03b §3.3b): the Apply rows ride the Button primitive's
@@ -3427,12 +3428,15 @@ export default function CoachOutputScreen({ navigation, route }) {
                 accessibilityLabel="Create share image"
               />
             ) : null}
+            {/* LOC-978 (render pass 2): the approved decision frame names this row "Coaching history", the name of
+                the screen it opens (src/preview/b/coach/data.js HELD.title). "Past decisions" stays the Coach
+                home's own row, as the approved Coach frame has it. */}
             <NavRow
-              label="Past decisions"
+              label={COACHING_HISTORY_TITLE}
               sub="Every week's decision and what stayed the same."
               onPress={() => navigation.navigate('CoachHeldHistory')}
               haptic={false}
-              accessibilityLabel="Past decisions"
+              accessibilityLabel={COACHING_HISTORY_TITLE}
             />
           </View>
         </View>
@@ -3477,7 +3481,8 @@ const styles = StyleSheet.create({
   decisionOutcomeText: { flex: 1, minWidth: 0 },
   // An adjustment: the change as the value line, its reason, then the full-width Apply under the text.
   adjustment: { gap: S.xs },
-  adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.sm },
+  // No wrap: the label gives way and wraps its own words beside its (i), so the glyph never sits alone at 2.0x.
+  adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   adjustmentLabel: { flexShrink: 1 },
   applySlot: { alignSelf: 'stretch', gap: S.sm, marginTop: S.sm },
   keepAsIs: { alignSelf: 'center' },

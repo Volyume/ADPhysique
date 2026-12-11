@@ -428,28 +428,71 @@ async function arrange({
 
 const flat = (tree) => flattenText(tree);
 
-// ─── 1. No Progress statistics or shortcut on Coach ───────────────────────
-describe('Coach home: no Progress figures and no Progress shortcut (owner brief section 7, item 26)', () => {
-  test('the Progress sections and the Progress row are all gone', async () => {
+// ─── 1. One Progress row on Coach, none of Progress's figures ─────────────
+// RE-PINNED (LOC-978, render pass 2, C2): the approved Coach frame keeps the Progress row beside the Progress
+// tab (src/preview/b/coach/Home.js: "Progress / Training, body, photos and recovery"). LOC-866 had removed it
+// and pinned its absence; the render check found the row missing. The row holds NONE of Progress's figures and
+// its line fails closed (item 26, S15).
+describe('Coach home: one Progress row, no Progress figures (owner brief section 7, item 26; render pass 2, C2)', () => {
+  test('the Progress sections are gone and the one Progress row is there, with the approved line', async () => {
     await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], daysPerWeek: 4 } });
     const { tree } = await mountCoach();
     const text = flat(tree);
-    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery', 'Training, body, photos']) {
+    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery']) {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
-    expect(byLabel(tree, /^Progress/)).toHaveLength(0);
+    expect(byLabel(tree, 'Progress. Training, body, photos and recovery')).toHaveLength(1);
+    expect(byLabel(tree, /^Progress/)).toHaveLength(1);
+  });
+
+  test('the row opens the Progress tab at its root screen, and sits after Your week', async () => {
+    await arrange({});
+    const { tree, nav } = await mountCoach();
+    const text = flat(tree);
+    expect(text.indexOf('Your week')).toBeLessThan(text.indexOf('Training, body, photos and recovery'));
+    expect(text.indexOf('Training, body, photos and recovery')).toBeLessThan(text.indexOf('Your coaching setup'));
+    press(tree, /^Progress\./);
+    expect(nav.navigate).toHaveBeenCalledWith(PROGRESS_TARGET.tab, { screen: PROGRESS_TARGET.screen, initial: false });
   });
 
   test.each([
     ['calm mode', { wellbeing: 'calm' }],
     ['an open ED flag', { edFlag: { id: 'f1', userId: 'u1' } }],
     ['a positive screening score', { profile: { scoffScore: 3 } }],
-  ])('%s: no body figure and no photos word anywhere on Coach', async (_name, opts) => {
+  ])('%s: the row says only "Training and recovery", and no body figure or photos word is anywhere on Coach', async (_name, opts) => {
     await arrange(opts);
     const { tree } = await mountCoach();
     const text = flat(tree);
+    expect(byLabel(tree, 'Progress. Training and recovery')).toHaveLength(1);
     expect(text).not.toMatch(/\bkg\b|\bst\b|\blb\b/);
     expect(text).not.toMatch(/photos/i);
+    expect(text).not.toMatch(/\bbody\b/i);
+  });
+
+  test('a failed read fails closed: the quiet line, never the open one', async () => {
+    await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], readFails: true });
+    const { tree } = await mountCoach();
+    expect(flat(tree)).toContain('Could not refresh Coach');
+    expect(byLabel(tree, 'Progress. Training and recovery')).toHaveLength(1);
+    expect(flat(tree)).not.toMatch(/photos/i);
+  });
+});
+
+// ─── 1b. The row lines the approved frame words (render pass 2, C2) ───────
+describe('Coach home: the row lines are the approved wording, from one place', () => {
+  test('Your week, Nutrition targets, Goal lock and Wellbeing check carry the approved sentences', async () => {
+    await arrange({});
+    const { tree } = await mountCoach();
+    const text = flat(tree);
+    for (const line of [
+      "Your training, eating, weigh-ins and your coach's decision, in one place.",
+      'Your daily calories, protein, carbs and fat, and why they are set where they are.',
+      'Set the conservative limit for cutting goals.',
+      'Update the questions behind your safety checks.',
+    ]) expect({ line, present: text.includes(line) }).toEqual({ line, present: true });
+    for (const short of ['The limit for cutting goals', 'Update your answers']) {
+      expect({ short, present: text.includes(short) }).toEqual({ short, present: false });
+    }
   });
 });
 
@@ -570,6 +613,16 @@ describe('Coach home, redesigned: status block and review button', () => {
     TestRenderer.act(() => { btn.props.onPress(); });
     // LOC-858: the button opens the week the block advertises, not the current week.
     expect(nav.navigate).toHaveBeenCalledWith('CoachReview', { weekStart: LAST_WEEK });
+  });
+  // LOC-978 (render pass 2, C2): the status date is when the stored review was made (its row's created_at, read as
+  // `createdAt`), as approved STATUS.sub reads LAST_REVIEW_TEXT, the day after the reviewed week closed. Written to
+  // fail while the date was derived from the week: the Sunday of that week, a day early, or none at all here.
+  test('C2: the status line names the day the stored review was made, one date and no range', async () => {
+    const made = new Date(2026, 10, 16, 9, 15).getTime();
+    await arrange({ history: [output(LAST_WEEK, { createdAt: made })], checkins: [checkin(LAST_WEEK)] });
+    const { tree } = await mountCoach();
+    expect(flat(tree)).toContain('Latest weekly review · 16 Nov');
+    expect(flat(tree)).not.toMatch(/Latest weekly review · \d+ \w+ [–-]/);
   });
   test.each([
     ['calm mode', { wellbeing: 'calm' }],

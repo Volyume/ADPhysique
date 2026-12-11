@@ -458,21 +458,21 @@ describe('Coach: top to bottom', () => {
     const { tree } = await mountCoach();
     const text = flattenText(tree);
     const order = [
-      'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week',
+      'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week', 'Past decisions', 'Progress',
       'Your coaching setup', 'Goal and phase', 'Nutrition targets',
       'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and profile', 'Community', 'Your profile',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
     const positions = order.map(([, at]) => at);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    // The Progress tab's rows are not repeated on Coach, and the old section
-    // labels are gone.
+    // RE-PINNED (LOC-978, render pass 2, C2): the one Progress row is back, as the approved Coach frame has it. The
+    // Progress tab's own rows are still not repeated on Coach, and the old section labels are gone.
     for (const gone of [
-      'This week', 'Your progress', 'Looking back', 'Progress photos', 'Recovery', 'Consistency', 'Recaps', 'Progress',
+      'This week', 'Your progress', 'Looking back', 'Progress photos', 'Recovery', 'Consistency', 'Recaps',
     ]) {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
-    expect(byLabel(tree, /^Progress/)).toHaveLength(0);
+    expect(byLabel(tree, /^Progress\./)).toHaveLength(1);
     expect(byLabel(tree, /^Training\b|^Body\b/)).toHaveLength(0);
   });
 
@@ -805,7 +805,9 @@ describe('Coach: arriving with focusWeightTrend', () => {
   test('Coach draws no Progress section and still scrolls to the top on a re-tap of its tab', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'YouScreen.js'), 'utf8');
     expect(src).not.toMatch(/CoachProgress/);
-    expect(src).not.toMatch(/focusBody|PROGRESS_TARGET/);
+    expect(src).not.toMatch(/focusBody/);
+    // The one Progress row opens the Progress tab at its root (LOC-978, C2).
+    expect(src).toMatch(/navigateCrossTab\(navigation, PROGRESS_TARGET\.tab, PROGRESS_TARGET\.screen\)/);
     expect(src).toMatch(/useScrollToTop\(scrollRef\)/);
   });
 });

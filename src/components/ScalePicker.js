@@ -14,6 +14,12 @@
  * clear it (the check-in's optional questions). `showValues` draws the stored
  * number under each word (1 to 5 scales). The stored value, and what the screen
  * does with it, stay the caller's: this component only reports the choice.
+ *
+ * A 1 to 5 point scale (`showValues`) has its own layout, because the approved check-in draws it that way
+ * (`src/preview/b/coach/common.js` ScaleRow; LOC-978, render pass 2, K3): all the points in ONE row of compact
+ * cells at normal text, and, once the phone's text is large (hooks/useStackAtLargeText.js, the one pairing
+ * rule), one point to a line. It never takes the balanced 3 and 2 wrap, and every scale on a screen takes the
+ * same layout, so two questions on one screen can no longer disagree.
  */
 import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
@@ -21,12 +27,14 @@ import PressableCard from './PressableCard';
 import Type from './Type';
 import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { selectedChoice } from '../styles/selected';
 import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { usePageSide } from './Page';
 
 const GAP = spacing.sm;
+const GAP_COMPACT = spacing.xs;
 const CHAR_WIDTH = 8; // average label glyph at the 15 role, before the text scale
 
 /**
@@ -53,6 +61,17 @@ export function scaleRows(n, width, minBox) {
 }
 
 /**
+ * The rows of a 1 to 5 point scale: every point in one row, or one point to a row when the text is large.
+ * @param {number} n
+ * @param {boolean} stacked true at large text (hooks/useStackAtLargeText.js)
+ * @returns {number[]}
+ */
+export function pointScaleRows(n, stacked) {
+  if (n <= 0) return [];
+  return stacked ? Array.from({ length: n }, () => 1) : [n];
+}
+
+/**
  * @param {{
  *   options: Array<{ value: string|number, label?: string, accessibilityLabel?: string }>,
  *   value: string|number|null|undefined,
@@ -65,6 +84,7 @@ export function scaleRows(n, width, minBox) {
  */
 export default function ScalePicker({ options, value, onChange, accessibilityLabel, allowClear = false, showValues = false, testID }) {
   const t = useTheme();
+  const stackedAtLargeText = useStackAtLargeText('pointScale');
   const { fontScale, width: windowWidth } = useWindowDimensions();
   const side = usePageSide();
   const [width, setWidth] = useState(0);
@@ -75,7 +95,10 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
   const scale = Math.min(Math.max(fontScale, 1), 2);
   const longest = options.reduce((m, o) => Math.max(m, String(o.label ?? o.value).length), 1);
   const minBox = Math.max(touchTarget.minimum, Math.ceil(longest * CHAR_WIDTH * scale) + 2 * spacing.sm);
-  const rows = scaleRows(options.length, room, minBox);
+  // A point scale (numbers under the words) is one row of compact cells, or one point to a line at large text.
+  const pointScale = showValues;
+  const compact = pointScale && !stackedAtLargeText;
+  const rows = pointScale ? pointScaleRows(options.length, stackedAtLargeText) : scaleRows(options.length, room, minBox);
   let at = 0;
   return (
     <View
@@ -83,16 +106,16 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
-      style={styles.wrap}
+      style={[styles.wrap, compact && styles.wrapCompact]}
     >
       {rows.map((count, ri) => {
         const slice = options.slice(at, at + count);
         at += count;
         return (
-          <View key={ri} style={styles.row}>
+          <View key={ri} style={[styles.row, compact && styles.rowCompact]}>
             {slice.map((opt) => {
               const chosen = opt.value === value;
-              const s = selectedChoice(t, chosen, { horizontal: spacing.sm, vertical: 0 });
+              const s = selectedChoice(t, chosen, { horizontal: compact ? GAP_COMPACT : spacing.sm, vertical: 0 });
               const word = opt.label != null ? String(opt.label) : String(opt.value);
               return (
                 <PressableCard
@@ -103,11 +126,25 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                   accessibilityState={{ checked: chosen }}
                   style={[styles.box, s.box]}
                 >
-                  <View style={styles.inner}>
-                    {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
-                    <Type role={s.labelRole} style={styles.word}>{word}</Type>
-                  </View>
-                  {showValues && opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                  {compact ? (
+                    <>
+                      <Type role="detailSmall" style={styles.word}>{word}</Type>
+                      {/* The tick that marks the chosen point rides on the figure's own line, so choosing never
+                          changes a cell's height or squeezes its word. */}
+                      <View style={styles.inner}>
+                        {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
+                        {opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <View style={styles.inner}>
+                        {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
+                        <Type role={s.labelRole} style={styles.word}>{word}</Type>
+                      </View>
+                      {showValues && opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                    </>
+                  )}
                 </PressableCard>
               );
             })}
@@ -120,7 +157,9 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
 
 const styles = StyleSheet.create({
   wrap: { gap: GAP },
+  wrapCompact: { gap: GAP_COMPACT },
   row: { flexDirection: 'row', gap: GAP },
+  rowCompact: { gap: GAP_COMPACT },
   box: {
     flex: 1,
     minHeight: touchTarget.minimum,

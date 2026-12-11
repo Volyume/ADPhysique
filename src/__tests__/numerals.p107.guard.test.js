@@ -142,7 +142,10 @@ describe('AC-3: the numeral roles', () => {
     // RE-POINTED (LOC-866, F-075): the check-in summary rows are LabelValueRow now,
     // whose value is the Numeral lockup (tabular `valueSmall`, the figure in its own
     // role, the unit smaller), so the screen no longer carries its own value style.
-    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/<LabelValueRow label=\{row\.label\} value=\{row\.value\}/);
+    // RE-POINTED AGAIN (LOC-978, render pass 2, K2): the approved check-in draws each summary value as one muted detail
+    // line (src/preview/b/coach/CheckIn.js), so the screen's own SummaryLine carries it, and its figures stay tabular.
+    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/<SummaryLine key=\{row\.key\} label=\{row\.label\} value=\{row\.value\}/);
+    expect(read('src/screens/WeeklyCheckInScreen.js')).toMatch(/summaryValue: \{[^}]*fontVariant: \['tabular-nums'\]/);
     expect(read('src/components/LabelValueRow.js')).toMatch(/<Numeral compact/);
     expect(read('src/components/Numeral.js')).toMatch(/'valueSmall'/);
     expect(read('src/screens/ChallengeScreen.js')).toMatch(/t\.type\.numHero/);

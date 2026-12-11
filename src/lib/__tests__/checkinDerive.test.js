@@ -125,7 +125,7 @@ describe('stripAutoNotes', () => {
 // of 7 days logged"), and the weight row built its own string.
 describe('quick check-in sentences (F-078, F-080)', () => {
   const {
-    trainingSummarySentence, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT,
+    trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, THIN_DIARY_EAT_HINT, thinDiaryEatHint,
   } = require('../checkinDerive');
 
   test('Training says what was trained against what was planned, then the verdict in plain words', () => {
@@ -153,6 +153,36 @@ describe('quick check-in sentences (F-078, F-080)', () => {
     expect(trainingSummarySentence({})).toBeNull();
   });
 
+  // LOC-978 (render pass 2, K2): the summary row's value is one short muted line. The approved check-in
+  // (src/preview/b/coach/data.js CHECKIN.summary) says ['Training', 'a lighter week than planned or last week'].
+  // The 66-character sentence wrapped to two lines at 412 wide. Written to fail on the sentence: the phrase
+  // function did not exist, and the row value was trainingSummarySentence.
+  test('the Training row value is the verdict alone, one short phrase, as approved', () => {
+    expect(trainingSummaryPhrase({ completed: 2, planned: 4, performance: 'struggled' }))
+      .toBe('a lighter week than planned or last week');
+    expect(trainingSummaryPhrase({ completed: 4, planned: 4, performance: 'exceeded' })).toBe('ahead of your targets');
+    expect(trainingSummaryPhrase({ completed: 1, planned: 1, performance: 'hit' })).toBe('on track with your plan');
+    expect(trainingSummaryPhrase({ completed: 1, planned: 4, performance: 'dropped' })).toBe('well under what you planned');
+  });
+
+  test('the phrase never repeats the counts (the footnote carries them) and fits one line at 412 wide', () => {
+    // About 270 px of value room at 412 wide; the approved phrase is the longest and must stay under the sentence.
+    for (const performance of ['exceeded', 'hit', 'struggled', 'dropped']) {
+      const s = trainingSummaryPhrase({ completed: 3, planned: 4, performance });
+      expect(s).not.toMatch(/\d/);
+      expect(s).not.toMatch(/—/);
+      expect(s.length).toBeLessThanOrEqual(41);
+      expect(s.length).toBeLessThan(trainingSummarySentence({ completed: 3, planned: 4, performance }).length);
+    }
+  });
+
+  test('with no verdict it names the logged count in a few words, and with nothing it is null', () => {
+    expect(trainingSummaryPhrase({ completed: 3, planned: 4, performance: null })).toBe('3 of 4 planned sessions');
+    expect(trainingSummaryPhrase({ completed: 3, planned: 0, performance: null })).toBe('3 sessions this week');
+    expect(trainingSummaryPhrase({ completed: 0, planned: 4, performance: null })).toBeNull();
+    expect(trainingSummaryPhrase({})).toBeNull();
+  });
+
   test('Weight is one line: days logged and the trend once, the trend dropped when withheld', () => {
     expect(weightSummaryLine({ days: 5, trendText: '80 kg' })).toBe('5 days logged · trend 80 kg');
     expect(weightSummaryLine({ days: 1, trendText: null })).toBe('1 day logged');
@@ -172,8 +202,18 @@ describe('quick check-in sentences (F-078, F-080)', () => {
     }
   });
 
-  test('the eating question hint gives the reason and does not repeat the diary count', () => {
+  test('the eating question hint with no known day count gives the reason and no figure', () => {
     expect(THIN_DIARY_EAT_HINT).not.toMatch(/\d/);
     expect(THIN_DIARY_EAT_HINT).toMatch(/your answer is what your coach reads/);
+    expect(thinDiaryEatHint(null)).toBe(THIN_DIARY_EAT_HINT);
+    expect(thinDiaryEatHint(undefined)).toBe(THIN_DIARY_EAT_HINT);
+  });
+
+  // LOC-978 (render pass 2, K2): the approved check-in keeps the diary's figure in the hint.
+  test('K2: the eating hint says the diary count as the approved check-in does, "1 of the last 7 days"', () => {
+    expect(thinDiaryEatHint(1)).toBe('Your diary has 1 of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.');
+    expect(thinDiaryEatHint(0)).toMatch(/^Your diary has 0 of the last 7 days, /);
+    expect(thinDiaryEatHint(4)).toMatch(/^Your diary has 4 of the last 7 days, /);
+    expect(thinDiaryEatHint(1)).not.toMatch(/—/);
   });
 });

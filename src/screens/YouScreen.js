@@ -14,10 +14,12 @@
  *     screening score and a failed read);
  *   - one grey panel row: the weekly check-in with its real status or due day, or this
  *     week's decision once it exists, with whether the plan changed;
- *   - Your week and Past decisions;
+ *   - Your week, Past decisions and the one Progress row (LOC-978, render pass 2, C2: the approved
+ *     frame keeps the row that opens the Progress tab as well as the tab itself; it holds none of
+ *     Progress's figures and its line fails closed, lib/coachHomeCopy.js `progressRowDetail`);
  *   - Your coaching setup, Safety checks, Community and profile (compact hairline rows).
- * Progress is its own tab, so Coach holds no Progress row; the Today weigh-in trend door
- * (`focusWeightTrend`) is routed to the Progress tab by navigation/shellRouting.js.
+ * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
+ * navigation/shellRouting.js, so Coach never receives it.
  */
 import { useState, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -56,8 +58,9 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
-  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine,
-  COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine, progressRowDetail,
+  COMMUNITY_TARGET, PROGRESS_TARGET, PROGRESS_ROW_LABEL, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+  YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
 } from '../lib/coachHomeCopy';
 
 // D231: how many of the latest coach outputs are read to find this week's
@@ -433,13 +436,24 @@ export default function YouScreen({ navigation }) {
           <NavRow
             first
             label="Your week"
-            sub="Training, eating and your coach's decision"
+            sub={YOUR_WEEK_ROW_SUB}
             onPress={() => navigation.navigate('WeeklyStory')}
           />
           {pastDecision ? (
             <NavRow
               label="Past decisions"
               onPress={() => navigation.navigate('CoachHeldHistory')}
+            />
+          ) : null}
+          {/* C2 (render pass 2): the approved Coach frame keeps this row beside the Progress tab. Its line
+              names only what the tab shows and fails closed (S15): the quiet words until the state is
+              known and clear, so "body" and "photos" are never said under calm mode, an open ED flag, a
+              positive screening score or a failed read. */}
+          {coachingSetUp ? (
+            <NavRow
+              label={PROGRESS_ROW_LABEL}
+              sub={progressRowDetail({ known: !!coachReadiness && !loadError, suppressed })}
+              onPress={() => navigateCrossTab(navigation, PROGRESS_TARGET.tab, PROGRESS_TARGET.screen)}
             />
           ) : null}
         </View>
@@ -458,7 +472,7 @@ export default function YouScreen({ navigation }) {
             />
             <NavRow
               label="Nutrition targets"
-              sub="Calories, protein, carbs and fat"
+              sub={TARGETS_ROW_SUB}
               onPress={() => navigation.navigate('NutritionTargets')}
             />
             {limitationsLine(limitationCount) ? (
@@ -481,12 +495,12 @@ export default function YouScreen({ navigation }) {
           <NavRow
             first
             label="Goal lock"
-            sub="The limit for cutting goals"
+            sub={GOAL_LOCK_ROW_SUB}
             onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
           />
           <NavRow
             label="Wellbeing check"
-            sub="Update your answers"
+            sub={WELLBEING_ROW_SUB}
             onPress={() => navigation.navigate('WellbeingCheck')}
           />
         </View>

@@ -199,6 +199,35 @@ export function trainingSummarySentence({ completed, planned, performance } = {}
   return TRAINING_ALONE[performance] ?? null;
 }
 
+// The Training row's value on the quick card: the verdict alone, a short phrase that sits on one muted line
+// under the row name (approved `CHECKIN.summary`, tag loc742-samples: ['Training', 'a lighter week than
+// planned or last week']). The session counts are not repeated here: the footnote under the panel
+// (coverageSentence) carries them. "or last week" is true of the verdict itself: `deriveTrainingPerformance`
+// reads 'struggled' from the share of planned sessions or from working volume falling on last week.
+const TRAINING_PHRASE = {
+  exceeded: 'ahead of your targets',
+  hit: 'on track with your plan',
+  struggled: 'a lighter week than planned or last week',
+  dropped: 'well under what you planned',
+};
+
+/**
+ * The Training row's value: the verdict as one short phrase ("a lighter week than planned or last week").
+ * With no verdict yet it names the count read from the log in the same few words; null when there is
+ * nothing to say. Pure display text, like trainingSummarySentence.
+ * @param {{ completed?: number|null, planned?: number|null, performance?: string|null }} args
+ * @returns {string|null}
+ */
+export function trainingSummaryPhrase({ completed, planned, performance } = {}) {
+  if (TRAINING_PHRASE[performance]) return TRAINING_PHRASE[performance];
+  if (Number.isFinite(completed) && completed > 0) {
+    return Number.isFinite(planned) && planned > 0
+      ? `${completed} of ${planned} planned ${sessionsWord(planned)}`
+      : `${completed} ${sessionsWord(completed)} this week`;
+  }
+  return null;
+}
+
 /**
  * The Weight row, one line: "5 days logged · trend 80 kg". `trendText` is the
  * already formatted trend (the caller passes null to withhold it, as under an
@@ -232,6 +261,22 @@ export function coverageSentence({ completed, planned, diaryDays } = {}) {
 }
 
 // The hint under the eating question when the diary is too thin to judge the
-// week. It says why the answer matters and does not repeat the diary count: the
-// footnote above already states it (F-078).
+// week. It says how many days the diary holds and why the answer matters, as the
+// approved check-in words it ("Your diary has 1 of the last 7 days, which is too
+// few to judge your week. Your answer is what your coach reads."). LOC-866 (F-078)
+// dropped the count because the footnote above states it; the approved frame keeps
+// it in the hint too (LOC-978, render pass 2, K2), so the figure is said here.
+const THIN_DIARY_REASON = 'which is too few to judge your week. Your answer is what your coach reads.';
+// The line when the diary's day count is not known: the reason alone, no figure.
 export const THIN_DIARY_EAT_HINT = 'Your diary has too few days to judge this week, so your answer is what your coach reads.';
+
+/**
+ * The hint under the eating question, with the diary's day count.
+ * @param {number|null|undefined} diaryDays days with food logged in the last 7
+ * @returns {string}
+ */
+export function thinDiaryEatHint(diaryDays) {
+  return Number.isFinite(diaryDays) && diaryDays >= 0
+    ? `Your diary has ${diaryDays} of the last 7 days, ${THIN_DIARY_REASON}`
+    : THIN_DIARY_EAT_HINT;
+}

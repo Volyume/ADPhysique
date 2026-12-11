@@ -24,6 +24,7 @@ import { isApplied } from '../lib/coachApply';
 import { signedEnergyChange } from '../lib/coachApplyView';
 import { formatWeekRange } from '../lib/checkinDerive';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { COACHING_HISTORY_TITLE } from '../lib/coachHomeCopy';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -202,7 +203,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
-      <Page header={<BackHeader title="Past decisions" />}>
+      <Page header={<BackHeader title={COACHING_HISTORY_TITLE} />}>
         <Type role="sub" tone="muted">
           Every weekly coaching decision, what changed, what stayed the same, and why.
         </Type>
