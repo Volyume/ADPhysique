@@ -33,6 +33,7 @@ import { readQuickKit, writeQuickKit } from '../lib/quickSessionKit';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { touchTarget } from '../styles/layout';
@@ -332,6 +333,8 @@ export default function BuildWorkoutScreen({ navigation }) {
           standard KeyboardAvoidingView (same behavior prop as PlansScreen /
           ManualBuilderScreen) keeps the footer above the keyboard. */}
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the footer below, never on it. */}
+      <View style={styles.scroll}>
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
         {exercises.length === 0 ? (
           // F-427: an empty workout used to be a subtitle and a long empty middle. It says what to do next, once.
@@ -483,6 +486,8 @@ export default function BuildWorkoutScreen({ navigation }) {
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
+      <ToastSlot navigation={navigation} />
+      </View>
 
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
         {exercises.length === 0 ? (

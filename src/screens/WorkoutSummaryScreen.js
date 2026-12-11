@@ -70,6 +70,7 @@ import {
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import useSessionOptions from '../hooks/useSessionOptions';
 import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
@@ -2533,6 +2534,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         )}
       </KeyboardAwareScrollView>
+      {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the Done footer below, never on it. */}
+      <ToastSlot navigation={navigation} />
       </KeyboardGestureArea>
 
       {/* Sticky footer, a NORMAL-FLOW sibling below the scroll (not an overlay).

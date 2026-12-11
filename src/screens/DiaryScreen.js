@@ -137,6 +137,7 @@ import PlannedMealsLine from '../components/food/PlannedMealsLine';
 import CopyFromDaySheet from '../components/food/CopyFromDaySheet';
 import MealsSheet from '../components/food/MealsSheet';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch } from '../lib/food/bulkEntryOps';
@@ -2287,7 +2288,11 @@ export default function DiaryScreen({ navigation, route }) {
       {/* The floating scan button of the old layout is gone: "Scan" is the outlined
           button beside "Log food" under the summary (the approved frame, S9). */}
 
+      {/* LOC-1016 (L1): the selection bar and the toast slot above it share one bottom-pinned column, so a
+          failed delete, copy or move says so above the bar's actions, never on them. */}
       {selectionMode ? (
+        <View style={styles.selectionDock} pointerEvents="box-none">
+        <ToastSlot inline navigation={navigation} />
         <View style={selectionBarStyle}>
           <View style={styles.selTopRow}>
             <Press onPress={() => { haptics.selection(); exitSelection(); }} style={styles.selCancel} label="Cancel selection">
@@ -2317,6 +2322,7 @@ export default function DiaryScreen({ navigation, route }) {
               <Type role="detail">Delete</Type>
             </Press>
           </View>
+        </View>
         </View>
       ) : null}
 
@@ -2428,8 +2434,8 @@ const styles = StyleSheet.create({
   // Two rows so a wide selection ("5 selected") and four labelled actions never
   // collide on a narrow screen the way a single row did: count + cancel on top,
   // the action set spread evenly beneath.
+  selectionDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   selectionBar: {
-    position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
