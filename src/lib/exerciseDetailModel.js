@@ -18,6 +18,7 @@
  * to the logger through workoutDetailBridge.
  */
 import { buildExerciseMetricSeries } from './liftProgress';
+import { formatDate } from './displayFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -78,11 +79,8 @@ export function chartSessions(sets) {
 
 /** "9 Dec" for the chart's x labels. */
 function shortDate(ms) {
-  try {
-    return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  } catch (_) {
-    return '';
-  }
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? '' : formatDate(d, 'short');
 }
 
 /**
@@ -242,4 +240,27 @@ export function exerciseKindOf(exercise) {
 export function restSecondsLeft(active, endsAt, now = Date.now()) {
   if (!active || !Number.isFinite(endsAt)) return 0;
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+/**
+ * What the Records tab highlights for a record the logger just earned (the record line's tap, LOC-960 D4):
+ * the card that holds that figure and, where the record is a set at a rep count, the rep row for it. A record
+ * type with no card here (a first lift is not a record) highlights nothing, so the tab never points at a figure
+ * it does not draw. `record` is detectPR's own record ({ type, weight, reps }).
+ * @param {{type?: string, weight?: number|null, reps?: number|null}|null|undefined} record
+ * @returns {{cardKey: string|null, reps: number|null, weight: number|null}}
+ */
+export function recordHighlight(record) {
+  const none = { cardKey: null, reps: null, weight: null };
+  if (!record || typeof record.type !== 'string') return none;
+  const cardKey = {
+    heaviest_weight: 'heaviest',
+    '1rm_estimate': 'bestEstimatedMax',
+    most_reps_at_weight: 'mostRepsAtWeight',
+    least_assistance: 'leastAssistance',
+  }[record.type] || null;
+  if (!cardKey) return none;
+  const reps = record.reps != null && Number.isFinite(Number(record.reps)) && Number(record.reps) > 0 ? Number(record.reps) : null;
+  const weight = record.weight != null && Number.isFinite(Number(record.weight)) ? Number(record.weight) : null;
+  return { cardKey, reps, weight };
 }

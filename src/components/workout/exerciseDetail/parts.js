@@ -13,6 +13,7 @@ import Numeral from '../../Numeral';
 import DisplayFigure from '../../DisplayFigure';
 import useTheme from '../../../hooks/useTheme';
 import { redesignTokens as pv } from '../../../styles/theme';
+import { kg, kgByReps, weightFigure } from '../../../lib/format';
 
 /** From 1.3x text the layouts stack (the app's own switch point, LabelValueRow STACK_AT_FONT_SCALE). */
 export function useLargeText() {
@@ -49,12 +50,15 @@ export function trim(n) {
   return Number.isFinite(v) ? v.toLocaleString('en-GB') : '';
 }
 
+// A lifted weight is written by the ONE producer (lib/format kg / kgByReps: no-break space between figure and
+// unit, grouped thousands, a 1.25 kg plate keeps its second decimal), never by hand here. The guard in
+// SetLockup.test.js pins that no screen or component joins a figure and its units label itself.
 export function weightText(weight, units = 'kg') {
-  return `${trim(weight)} ${units}`;
+  return kg(weight, { units });
 }
 
 export function setText(weight, reps, units = 'kg') {
-  return `${trim(weight)} ${units} × ${reps}`;
+  return kgByReps(weight, reps, { units });
 }
 
 /**
@@ -132,7 +136,7 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
           {/* The number at figure size and the unit beside it small, so a three-digit weight stays on one line in a third of a 360 wide screen. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Figure text={trim(set.weight)} role="bigCompact" />
+            <Figure text={weightFigure(set.weight)} role="bigCompact" />
             <Type role="detailSmall" tone="muted">{` ${units}`}</Type>
           </View>
           <Type role="detailSmall" tone="muted">{`${set.reps}\u00A0${set.reps === 1 ? 'rep' : 'reps'}${rirText}${failedText}`}</Type>

@@ -51,10 +51,14 @@
  *              nothing.
  *   action     the earned record's action, { label, a11y, onPress }: shown
  *              only with a real record, never with the first lift.
+ *   onOpen     opens the Records tab at this record (LOC-960 D4: the record
+ *              line's tap). The fact becomes one 48 dp button; only for a
+ *              real record, never the first lift or the pre-set offer.
  */
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, AccessibilityInfo, View } from 'react-native';
 import Type from '../../Type';
+import Press from '../../Press';
 import { TextAction } from '../../Button';
 import { motion, redesignTokens } from '../../../styles/theme';
 import * as haptics from '../../../lib/haptics';
@@ -169,7 +173,7 @@ export function celebrateRecord(record, { reduceMotion = false } = {}) {
 const EASE_DECELERATE = Easing.bezier(...motion.easeDecelerate);
 
 export default function RecordLine({
-  record, celebrate = false, reduceMotion = false, offer = null, action = null,
+  record, celebrate = false, reduceMotion = false, offer = null, action = null, onOpen = null,
 }) {
   const isFirstLift = record?.type === 'first_lift';
   // The pre-set form needs its words and a way to take it; it never stands
@@ -220,6 +224,7 @@ export default function RecordLine({
   const quiet = isFirstLift || !record;
   const label = record && !isFirstLift ? `Personal record. ${text}` : text;
   const hasAction = !!rowAction;
+  const opens = !!record && !isFirstLift && typeof onOpen === 'function';
 
   return (
     <Animated.View
@@ -229,15 +234,27 @@ export default function RecordLine({
       accessibilityLabel={hasAction ? undefined : label}
       testID="volyume-record-line"
     >
-      <View
-        style={styles.fact}
-        accessible={hasAction}
-        accessibilityRole={hasAction ? 'text' : undefined}
-        accessibilityLabel={hasAction ? label : undefined}
-      >
-        {quiet ? null : <View style={styles.dot} />}
-        <Type role="sub" tone={quiet ? 'muted' : 'ink'} style={styles.text}>{text}</Type>
-      </View>
+      {opens ? (
+        <Press
+          label={`${label}. Open records`}
+          onPress={onOpen}
+          style={[styles.fact, styles.factPress]}
+          testID="volyume-record-line-open"
+        >
+          <View style={styles.dot} />
+          <Type role="sub" tone="ink" style={styles.text}>{text}</Type>
+        </Press>
+      ) : (
+        <View
+          style={styles.fact}
+          accessible={hasAction}
+          accessibilityRole={hasAction ? 'text' : undefined}
+          accessibilityLabel={hasAction ? label : undefined}
+        >
+          {quiet ? null : <View style={styles.dot} />}
+          <Type role="sub" tone={quiet ? 'muted' : 'ink'} style={styles.text}>{text}</Type>
+        </View>
+      )}
       {hasAction ? (
         <TextAction
           label={rowAction.label}
@@ -257,5 +274,6 @@ const styles = StyleSheet.create({
   band: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: pv.space.md, paddingVertical: pv.space.xs },
   fact: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
+  factPress: { minHeight: 48 },
   text: { flexShrink: 1 },
 });

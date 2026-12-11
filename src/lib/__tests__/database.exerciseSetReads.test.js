@@ -69,7 +69,42 @@ beforeAll(async () => {
   await setRow('s-current', 'w-cur', { weight: 95, createdAt: 9100 });
 });
 
+// Root-cause rule (LOC-970 review): the scoping lives in the reads, so no caller (the logger's card strip and PR
+// check, the summary, the detail's Records) can forget it. A signed-in user is read from the store, as
+// getRecordsResets does; the unscoped tests below run with none.
+describe('the by-exercise reads scope themselves to the signed-in user', () => {
+  const { default: useAppStore } = require('../../store/useAppStore');
+  const { getPreviousWorkoutSets } = require('../database');
+  const before = useAppStore.getState();
+  beforeAll(() => { useAppStore.setState({ session: { user: { id: 'u1' } }, user: { id: 'u1' } }); });
+  afterAll(() => { useAppStore.setState({ session: before.session, user: before.user }); });
+
+  test('getAllCompletedSetsForExercise with no user argument leaves out the other account', async () => {
+    const ids = (await getAllCompletedSetsForExercise(EX, 'w-cur')).map((r) => r.id).sort();
+    expect(ids).toEqual(['s-live', 's-mine-b']);
+  });
+
+  test('getLastNWorkoutSets and getPreviousWorkoutSets leave out the other account', async () => {
+    const flat = (await getLastNWorkoutSets(EX, 'w-cur', 5)).flat().map((r) => r.id).sort();
+    expect(flat).toEqual(['s-live', 's-mine-b']);
+    const prev = (await getPreviousWorkoutSets(EX, 'w-cur')).map((r) => r.id);
+    expect(prev).not.toContain('s-other');
+  });
+
+  test('another signed-in account sees only its own set', async () => {
+    useAppStore.setState({ session: { user: { id: 'u2' } }, user: { id: 'u2' } });
+    try {
+      const ids = (await getAllCompletedSetsForExercise(EX, 'w-cur')).map((r) => r.id);
+      expect(ids).toEqual(['s-other']);
+    } finally {
+      useAppStore.setState({ session: { user: { id: 'u1' } }, user: { id: 'u1' } });
+    }
+  });
+});
+
 describe('getAllCompletedSetsForExercise', () => {
+  // No signed-in user here: the read is unscoped, as before.
+  beforeAll(() => { require('../../store/useAppStore').default.setState({ session: null, user: null }); });
   test('leaves out a tombstoned set and the sets of a deleted workout', async () => {
     const ids = (await getAllCompletedSetsForExercise(EX, 'w-cur')).map((r) => r.id).sort();
     expect(ids).toEqual(['s-live', 's-mine-b', 's-other']);

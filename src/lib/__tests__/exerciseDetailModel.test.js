@@ -196,3 +196,26 @@ describe('entry point focus: a rep record', () => {
     expect(f.setIndex).toBeNull();
   });
 });
+
+describe('recordHighlight (LOC-970: the record line opens Records with the broken record highlighted)', () => {
+  const { recordHighlight } = require('../exerciseDetailModel');
+
+  test.each([
+    ['heaviest_weight', 'heaviest'],
+    ['1rm_estimate', 'bestEstimatedMax'],
+    ['most_reps_at_weight', 'mostRepsAtWeight'],
+    ['least_assistance', 'leastAssistance'],
+  ])('%s highlights the %s card and its rep row', (type, cardKey) => {
+    expect(recordHighlight({ type, weight: 82.5, reps: 6 })).toEqual({ cardKey, reps: 6, weight: 82.5 });
+  });
+
+  test('a first lift is not a record: nothing is highlighted', () => {
+    expect(recordHighlight({ type: 'first_lift', weight: 60, reps: 8 })).toEqual({ cardKey: null, reps: null, weight: null });
+  });
+
+  test('no record, an unknown type and missing figures never throw and never invent a row', () => {
+    expect(recordHighlight(null).cardKey).toBeNull();
+    expect(recordHighlight({ type: 'mystery', weight: 1, reps: 1 }).cardKey).toBeNull();
+    expect(recordHighlight({ type: '1rm_estimate', value: 100 })).toEqual({ cardKey: 'bestEstimatedMax', reps: null, weight: null });
+  });
+});

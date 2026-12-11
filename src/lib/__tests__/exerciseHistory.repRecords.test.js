@@ -152,6 +152,35 @@ describe('repRecords: scope and reset floor', () => {
   });
 });
 
+// LOC-970 review: ONE rule for a set with no usable time once a reset is in force. The PR check (setsSince) kept
+// it while the Records tab dropped it, so the two could disagree. Both now use countsAfterFloor: such a set cannot
+// be shown to be older than the reset, so it counts; it never falls inside a dated window (3 months).
+describe('a set with no usable time and a reset floor: the PR check and the Records tab agree', () => {
+  const { setsSince, countsAfterFloor } = require('../recordsResets');
+  const undated = set('wU', 120, 3, undefined);
+  const dated = set('wD', 80, 5, ago(10));
+  const sets = [undated, dated];
+
+  test('countsAfterFloor: no floor counts everything, an undated set counts, an older set does not', () => {
+    expect(countsAfterFloor(ago(500), 0)).toBe(true);
+    expect(countsAfterFloor(undefined, ago(100))).toBe(true);
+    expect(countsAfterFloor(0, ago(100))).toBe(true);
+    expect(countsAfterFloor(ago(200), ago(100))).toBe(false);
+    expect(countsAfterFloor(ago(50), ago(100))).toBe(true);
+  });
+
+  test('the PR check keeps the undated set and so does the Records tab (rep records and the heaviest card)', () => {
+    expect(setsSince(sets, ago(100)).map((r) => r.workoutId)).toContain('wU');
+    expect(rr(sets, { floorMs: ago(100) }).map((r) => r.workoutId)).toContain('wU');
+    const built = buildExerciseHistory({ sets, now: NOW, floorMs: ago(100) });
+    expect(built.records.lifetime.heaviest.weight).toBe(120);
+  });
+
+  test('the same undated set is not inside a dated window: the 3 months rep records leave it out', () => {
+    expect(rr(sets, { sinceMs: NOW - 90 * DAY }).map((r) => r.workoutId)).not.toContain('wU');
+  });
+});
+
 describe('buildExerciseHistory: sessions the detail screen can open', () => {
   const sets = [
     set('w2', 70, 8, ago(3), { rir: 2, notes: 'Felt strong' }),

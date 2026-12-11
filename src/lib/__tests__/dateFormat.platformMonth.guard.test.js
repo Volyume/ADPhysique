@@ -10,6 +10,9 @@
  * test, and fixing one means deleting it from the list. They belong to other screens' pieces and are handed to the
  * copy and number-formatting sweep (piece 15) and the guards piece (piece 16) with this list.
  *
+ * The exercise history's label (lib/exerciseHistory.js) and the exercise detail's chart ticks (lib/exerciseDetailModel.js)
+ * use the shared producer too (LOC-970), so exerciseHistory.js left this list.
+ *
  * The Diary's two sites (lib/food/diaryDates.js, screens/DiaryScreen.js) are gone: the Diary rebuild (LOC-865, piece 8)
  * writes its dates through the shared producer, so they were deleted from the list, as this test prescribes.
  */
@@ -22,7 +25,6 @@ const SRC = path.join(__dirname, '..', '..');
 const KNOWN_DEBT = {
   'lib/dbSnapshot.js': 1,
   'lib/coachReport.js': 1,
-  'lib/exerciseHistory.js': 1,
   'lib/payments/cascade.js': 1,
   'screens/ActiveWorkoutScreen.js': 1,
   'screens/FoodInsightsScreen.js': 1,

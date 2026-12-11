@@ -223,7 +223,7 @@ function buildPlan(ctx) {
       { suffix: 'guide', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'guide' }, note: 'the Guide tab' },
       { suffix: 'history-last', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'history', focus: { session: 'latest', source: 'best' } }, note: 'History opened on the last session, best set captioned (the card strip tap)' },
       { suffix: 'records', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records' }, note: 'the Records tab' },
-      { suffix: 'records-new', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', focus: { session: 'latest', match: { weight: 82.5, reps: 6 } } }, note: 'Records with the record that was just broken highlighted' },
+      { suffix: 'records-new', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', focus: { record: { type: 'heaviest_weight', weight: 82.5, reps: 6, value: 82.5, units: 'kg' } } }, note: 'Records opened from the record line: the record just broken is named and outlined' },
       { suffix: 'records-reset', prepareKey: 'recordsReset', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records' }, note: 'Records after a reset: only sessions since the marker count' },
       { suffix: 'records-before-reset', prepareKey: 'recordsReset', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', viewBefore: true }, note: 'Records from before the reset (view-before-reset)' },
       { suffix: 'empty', params: { exerciseId: 'paper-render-no-history', exerciseName: 'Cable Crossover', tab: 'history' }, note: 'an exercise with no sessions yet' },

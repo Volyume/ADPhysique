@@ -313,13 +313,15 @@ describe('date labels', () => {
     expect(o.history.map((h) => h.dateLabel)).toEqual(['1 Jan', '30 Dec 2026']);
   });
 
-  test('falls back to d/m when the locale API throws', () => {
+  // LOC-970: the label is written by the shared producer (displayFormat.formatDate), not the platform's locale
+  // data, which spells September "Sept" beside "Aug" and cannot throw into the logger.
+  test('writes the month with the shared producer: September is "Sep" on every device', () => {
     const spy = jest.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(() => {
       throw new RangeError('no locale');
     });
     try {
-      const o = build([set('a', 60, 5, Date.UTC(2026, 9, 6, 12)), set('b', 60, 5, Date.UTC(2025, 2, 4, 12))]);
-      expect(o.history.map((h) => h.dateLabel)).toEqual(['6/10', '4/3/2025']);
+      const o = build([set('a', 60, 5, Date.UTC(2026, 8, 14, 12)), set('b', 60, 5, Date.UTC(2025, 2, 4, 12))]);
+      expect(o.history.map((h) => h.dateLabel)).toEqual(['14 Sep', '4 Mar 2025']);
     } finally {
       spy.mockRestore();
     }

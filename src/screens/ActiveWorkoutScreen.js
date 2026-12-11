@@ -1591,6 +1591,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       focus,
     });
   }
+  // The record line's tap (D4): Records, with the record just earned highlighted and named. Only plain fields
+  // travel in the route params.
+  function openRecordLine() {
+    const r = exerciseRecord;
+    if (!r) return;
+    openExerciseDetail('records', {
+      record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', label: r.label ?? null },
+    });
+  }
   // A LAST value opens the previous session at the matching set. It NEVER writes into the set: applying last
   // values is the explicit "Use ... for set N" control on that screen (or "Same as last" / "Use last session").
   function openLast(workingIndex) {
@@ -6982,7 +6991,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               actions ("A PR if you hit it" with Record it before the set,
               Share after it), hidden under calm mode or an open ED flag. */}
           {exerciseRecord || recordOffer ? (
-            <RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />
+            <RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} onOpen={exerciseRecord && exerciseRecord.type !== 'first_lift' ? openRecordLine : null} />
           ) : null}
 
           {/* Add set is the one under-table verb the loop uses often; Remove

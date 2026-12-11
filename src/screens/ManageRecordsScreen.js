@@ -42,13 +42,12 @@ import {
   EMPTY_RECORDS_RESETS, recordsFloor, withExerciseReset, withoutExerciseReset, withAllReset, withoutAllReset,
 } from '../lib/recordsResets';
 import { Panel, Hairline } from '../components/workout/exerciseDetail/parts';
+import { formatDate } from '../lib/displayFormat';
 
 export function resetDateLabel(ms) {
-  try {
-    return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  } catch (_) {
-    return '';
-  }
+  // The month is spelled by the shared producer (one spelling on every device, LOC-867).
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? '' : formatDate(d, 'short-year');
 }
 
 function Action({ title, text, button, onPress, disabled, testID }) {

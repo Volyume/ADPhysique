@@ -300,3 +300,39 @@ describe('the personal-best toast', () => {
     expect(SRC).toContain('toastRecord(record, (message) => toast.show(message));');
   });
 });
+
+// LOC-970 (plan D4): the record line's tap opens Records at the record just earned. Only a real record is a
+// button: a first lift is not a record, and the pre-set offer is not one either.
+describe('the record line opens Records (LOC-960 D4)', () => {
+  const opener = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-line-open');
+
+  test('a real record is one button that calls onOpen and names the record', async () => {
+    const onOpen = jest.fn();
+    let tree;
+    await act(async () => { tree = create(<RecordLine record={RECORD} onOpen={onOpen} />); });
+    const nodes = opener(tree);
+    expect(nodes.length).toBeGreaterThan(0);
+    expect(nodes[0].props.accessibilityLabel).toContain('Open records');
+    await act(async () => { nodes[0].props.onPress(); });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  test('without onOpen the record stays plain text (no button)', async () => {
+    let tree;
+    await act(async () => { tree = create(<RecordLine record={RECORD} />); });
+    expect(opener(tree)).toHaveLength(0);
+  });
+
+  test('a first lift is never a button, even with onOpen', async () => {
+    let tree;
+    await act(async () => { tree = create(<RecordLine record={FIRST} onOpen={jest.fn()} />); });
+    expect(opener(tree)).toHaveLength(0);
+  });
+
+  test('the pre-set offer is never the record button', async () => {
+    let tree;
+    const offer = { text: 'A PR if you hit it', actionLabel: 'Record it', a11y: 'Record it', onAction: jest.fn() };
+    await act(async () => { tree = create(<RecordLine record={null} offer={offer} onOpen={jest.fn()} />); });
+    expect(opener(tree)).toHaveLength(0);
+  });
+});

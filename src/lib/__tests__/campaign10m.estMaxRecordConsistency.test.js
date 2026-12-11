@@ -68,8 +68,12 @@ describe('C10M: no persisted numeric Est. max exists anywhere in the client', ()
 
   test('Exercise Detail computes its PRs from working sets, not a stored row', () => {
     const SRC = read('screens/ExerciseDetailScreen.js');
-    expect(SRC).toMatch(/const est = calculate1RM\(s\.weight, s\.actualReps\)/);
-    expect(SRC).toMatch(/record_type: '1rm_estimate', value: best1RMVal/);
+    // RE-POINTED (LOC-970, plan D2: no third records system): the screen no longer computes its own estimate; it
+    // reads the records from buildExerciseHistory, the one function whose best estimated max is calculate1RM over
+    // the working sets (pinned just below), and still never reads a stored row.
+    expect(SRC).toMatch(/import \{ buildExerciseHistory \} from '\.\.\/lib\/exerciseHistory'/);
+    expect(SRC).toMatch(/record_type: '1rm_estimate', value: life\.bestEstimatedMax\.value/);
+    expect(stripComments(read('lib/exerciseHistory.js'))).toMatch(/calculate1RM\(/);
     expect(stripComments(SRC)).not.toMatch(/personal_records/);
   });
 

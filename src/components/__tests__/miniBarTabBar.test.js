@@ -186,6 +186,37 @@ describe('VolyumeTabBar', () => {
     expect(tree.toJSON()).toBeNull();
   });
 
+  // LOC-970 (plan D1, PDF pages 03 to 05): the exercise detail pushed over a running workout is full screen with its
+  // own "Return to workout" footer, so the tab row and the mini-bar must not draw under it (two ways back, and a tab
+  // tap would leave the workout from a screen that should only pop back to it). Outside a workout (opened from
+  // Settings > Manage all records) there is nothing to return to, so the tab row stays, as on the Settings page.
+  describe.each(['WorkoutExerciseDetail', 'ManageRecords'])('LOC-970: %s over a live workout', (screenName) => {
+    const focusedOn = (name) => ({
+      key: 'home-1', name: 'HomeTab',
+      state: { index: 1, routes: [{ name: 'Home' }, { name }] },
+    });
+    const render = () => create(
+      <VolyumeTabBar
+        state={{ index: 0, routes: [focusedOn(screenName), routes[1], routes[2]] }}
+        descriptors={descriptors}
+        navigation={makeNav()}
+      />
+    );
+
+    test('the whole band (tab row and mini-bar) hides while a workout is live', () => {
+      setStore(); // live session
+      expect(render().toJSON()).toBeNull();
+    });
+
+    test('with no workout running the tab row stays and there is no mini-bar', () => {
+      setStore({ activeWorkout: null });
+      const tree = render();
+      expect(tree.toJSON()).not.toBeNull();
+      expect(tabNodes(tree)).toHaveLength(3);
+      expect(texts(tree)).not.toContain('Bench Press');
+    });
+  });
+
   test('mid-session on another tab, the mini-bar docks above the tab row', () => {
     setStore(); // live session, Nutrition focused
     const tree = create(

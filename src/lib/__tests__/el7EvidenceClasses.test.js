@@ -236,19 +236,58 @@ describe('EL-7: ExerciseDetailScreen inline e1RM sites honour evidence classes',
   const path = require('path');
   const src = fs.readFileSync(path.resolve(__dirname, '../../screens/ExerciseDetailScreen.js'), 'utf8');
   test('imports the shared predicates', () => {
-    expect(src).toMatch(/isBallisticEvidenceRow, isTrendEligibleRow \} from '\.\.\/lib\/algorithms'/);
+    // RE-POINTED (LOC-970): the PR list no longer filters rows inline (no isBallisticEvidenceRow here); it reads the one
+    // records function, whose eligibility is isE1rmEligibleRow (pinned below). The screen keeps the trend and
+    // estimated-max predicates for its chart.
+    expect(src).toMatch(/isEstimatedMaxRow, isTrendEligibleRow \} from '\.\.\/lib\/algorithms'/);
   });
   test('the chart series and the working-set dates use the trend predicate', () => {
     expect(src).toMatch(/if \(!isTrendEligibleRow\(s\)\) continue;/);
     expect(src).toMatch(/&& isTrendEligibleRow\(s\)\s*\n\s*&& \(s\.exerciseId \?\? s\.exercise_id\) === exerciseId/);
   });
   test('the PR list and the session e1RM exclude ballistic rows', () => {
-    expect(src).toMatch(/!== 'warmup' && !isBallisticEvidenceRow\(s\) && \(s\.weight \|\| 0\) > 0/);
+    // RE-POINTED (LOC-970): the PR list is buildExerciseHistory's records (the one function, no inline filter), and
+    // that function leaves a ballistic row out of every record. Behavioural, against the real function.
+    expect(src).toMatch(/buildExerciseHistory\(\{ sets: mySets/);
+    const { buildExerciseHistory } = require('../exerciseHistory');
+    const ballistic = { id: 'b1', workoutId: 'w1', exerciseId: 'kb', setType: 'straight', evidenceClass: 'ballistic', weight: 24, actualReps: 20, createdAt: Date.UTC(2026, 8, 1) };
+    const strength = { id: 's1', workoutId: 'w2', exerciseId: 'kb', setType: 'straight', weight: 20, actualReps: 5, createdAt: Date.UTC(2026, 8, 2) };
+    const built = buildExerciseHistory({ sets: [ballistic, strength], now: Date.UTC(2026, 8, 10) });
+    expect(built.records.lifetime.heaviest).toMatchObject({ weight: 20, reps: 5 });
+    expect(built.records.lifetime.bestEstimatedMax.weight).toBe(20);
     // RE-POINTED (LOC-868, F-236): the per-session "Est. max" line is gone (the estimated max is said
     // once, under the best set, from rows isEstimatedMaxRow accepts), so there is no per-session
     // e1RM left to exclude ballistic rows from. A History row prints its sets by name instead
     // ("Ballistic", "Circuit"), pinned in sessionSetFormat.test.js.
     expect(src).not.toMatch(/sessionEst1RM|e1rmSets/);
     expect(src).toMatch(/if \(!isEstimatedMaxRow\(s, detailType, detailSemantics\)\) return best;/);
+  });
+});
+
+// LOC-970 sweep: the Records tab and the logger's PR check judge the same history, and a ballistic set sets no bar.
+describe('EL-7: a past ballistic set never sets the bar for a heaviest weight or a rep count', () => {
+  const { detectPR } = require('../algorithms');
+  const kb = { id: 'kb', name: 'Kettlebell swing', exerciseType: 'weight_reps' };
+  const ballisticPast = { id: 'b1', weight: 24, actualReps: 20, setType: 'straight', evidenceClass: 'ballistic', createdAt: 1000 };
+  const strengthPast = { id: 's1', weight: 20, actualReps: 5, setType: 'straight', createdAt: 2000 };
+
+  test('a heavier strength set than every strength set is a heaviest-weight record even though a lighter-effort ballistic set was heavier', () => {
+    const prs = detectPR({ weight: 22, actualReps: 5, setType: 'straight' }, [ballisticPast, strengthPast], kb, 'kg');
+    expect(prs.map((p) => p.type)).toContain('heaviest_weight');
+  });
+
+  test('a ballistic rep count is not the rep bar at that weight', () => {
+    const prs = detectPR({ weight: 24, actualReps: 6, setType: 'straight' }, [ballisticPast, strengthPast], kb, 'kg');
+    // 24 kg was only ever lifted ballistically (20 reps): no strength set at 24, so there is no rep bar to beat there.
+    expect(prs.map((p) => p.type)).not.toContain('most_reps_at_weight');
+  });
+
+  test('the Records tab agrees: its heaviest lift is the strength set', () => {
+    const { buildExerciseHistory } = require('../exerciseHistory');
+    const built = buildExerciseHistory({
+      sets: [{ ...ballisticPast, workoutId: 'w1', exerciseId: 'kb', createdAt: Date.UTC(2026, 8, 1) }, { ...strengthPast, workoutId: 'w2', exerciseId: 'kb', createdAt: Date.UTC(2026, 8, 2) }],
+      now: Date.UTC(2026, 8, 10),
+    });
+    expect(built.records.lifetime.heaviest).toMatchObject({ weight: 20, reps: 5 });
   });
 });

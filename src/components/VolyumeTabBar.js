@@ -134,6 +134,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // T2: unseen weekly coach review, mirrored into the store by HomeScreen and
   // cleared by CoachOutputScreen (see the header comment above).
   const hasUnseenCoachChange = useAppStore((s) => !!s.hasUnseenCoachChange);
+  const hasLiveWorkout = useAppStore((s) => !!s.activeWorkout);
   // D221 (spec 2.1/2.5): the Community tab carries the same dot when
   // `community.unseen` is true. A dot only, never a count.
   const hasUnseenCommunity = useAppStore((s) => !!s.community?.unseen);
@@ -168,6 +169,10 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // F-244: the Year of lifts / recap story is a full-screen deck with its own close control.
   // The camera is a full-screen surface too (F-428): the tab bar over the viewfinder was in the way of the record button.
   if (nested === 'ActiveWorkout' || nested === 'YearOfLifts' || nested === 'RecapStory' || nested === 'ClipCamera') return null;
+  // LOC-970 (plan D1): the exercise detail and Manage records, pushed over a running workout, are full screen with
+  // their own "Return to workout" way back. Opened with no workout (Settings > Manage all records) there is nothing
+  // to return to, so the tab row stays there.
+  if (hasLiveWorkout && (nested === 'WorkoutExerciseDetail' || nested === 'ManageRecords')) return null;
 
   return (
     <View>

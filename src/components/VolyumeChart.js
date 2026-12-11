@@ -360,9 +360,14 @@ export default function VolyumeChart({
       .onUpdate((e) => { runOnJS(onScrub)(e.x); })
       .onFinalize(() => { runOnJS(onEnd)(); });
   }, []);
-  const tapGesture = useMemo(() => Gesture.Tap()
-    .maxDuration(250)
-    .onEnd((e, success) => { if (success) runOnJS((x) => handlersRef.current.tap?.(x))(e.x); }), []);
+  // Built only for a chart whose host listens (the exercise detail's progress chart); every other chart keeps
+  // exactly the one gesture it had.
+  const hasPointPress = !!onPointPress;
+  const tapGesture = useMemo(() => (hasPointPress
+    ? Gesture.Tap()
+      .maxDuration(250)
+      .onEnd((e, success) => { if (success) runOnJS((x) => handlersRef.current.tap?.(x))(e.x); })
+    : null), [hasPointPress]);
 
   if (values.length < 2) return null;
 
@@ -572,7 +577,7 @@ export default function VolyumeChart({
   );
 
   const gestureWrapped = interactive
-    ? <GestureDetector gesture={onPointPress ? Gesture.Exclusive(pan, tapGesture) : pan}>{chart}</GestureDetector>
+    ? <GestureDetector gesture={tapGesture ? Gesture.Exclusive(pan, tapGesture) : pan}>{chart}</GestureDetector>
     : chart;
 
   // AX-02: the required text alternative for every line chart, collapsed by

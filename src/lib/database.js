@@ -4666,16 +4666,19 @@ export async function getWorkoutSetsForExercise(exerciseId, userId, limit = 100)
   return rows.map(rowToCamel);
 }
 
-export async function getPreviousWorkoutSets(exerciseId, currentWorkoutId) {
+// The by-exercise reads below (previous, last N, all completed) scope themselves to the signed-in user, so a
+// device that held another account's rows never shows or counts them (LOC-970, root-cause rule).
+export async function getPreviousWorkoutSets(exerciseId, currentWorkoutId, userId = null) {
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
+  userId = userId ?? _signedInUserId();
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
      WHERE ${_idClause('ws.exercise_id', ids)} AND ws.workout_id != ? AND w.is_completed = 1
-       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL
+       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL${userId ? ' AND ws.user_id = ?' : ''}
      ORDER BY ws.created_at DESC`,
-    [...ids, currentWorkoutId],
+    [...ids, currentWorkoutId, ...(userId ? [userId] : [])],
   );
   if (rows.length === 0) return [];
   const mapped = rows.map(rowToCamel);
@@ -4685,16 +4688,17 @@ export async function getPreviousWorkoutSets(exerciseId, currentWorkoutId) {
 
 // Returns sets from the last n completed workouts for an exercise,
 // grouped as an array of arrays: [mostRecentSets, previousSets, ...].
-export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2) {
+export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2, userId = null) {
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
+  userId = userId ?? _signedInUserId();
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
      WHERE ${_idClause('ws.exercise_id', ids)} AND ws.workout_id != ? AND w.is_completed = 1
-       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL
+       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL${userId ? ' AND ws.user_id = ?' : ''}
      ORDER BY w.started_at DESC, ws.set_number ASC`,
-    [...ids, currentWorkoutId],
+    [...ids, currentWorkoutId, ...(userId ? [userId] : [])],
   );
   if (rows.length === 0) return [];
   const mapped = rows.map(rowToCamel);
@@ -4728,11 +4732,15 @@ export async function getLoggedExerciseIds(userId, limit = 60) {
 
 // Every completed set of one exercise outside the current workout, newest first.
 // LOC-960: a set deleted on another device (a deleted_at tombstone) never
-// appears, and `userId`, when given, keeps another account's rows out (the read
-// had no user filter; every caller that can name the user now does).
+// appears, and another account's rows never do: the read scopes itself to `userId`
+// or, when none is passed, the signed-in user (as getRecordsResets does), so every
+// caller (the logger's card strip, its PR check, the summary and the detail's
+// Records tab) reads the same sets and none can forget the filter. With no
+// signed-in user the read is unscoped, as before.
 export async function getAllCompletedSetsForExercise(exerciseId, currentWorkoutId, userId = null) {
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
+  userId = userId ?? _signedInUserId();
   const owner = userId ? ' AND ws.user_id = ?' : '';
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws

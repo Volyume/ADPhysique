@@ -150,8 +150,8 @@ describe('extra sets beyond the plan stay loggable as an explicit SECONDARY acti
     expect(el).toContain('icon="add"');
     expect(el).toContain('onPress={armExtraSet}');
     expect(SRC.slice(SRC.lastIndexOf('<View style={styles.underTable}>', i), i)).not.toContain('<PrimaryButton');
-    // The menu's Add set row arms the same way.
-    expect(SRC).toContain("label: 'Add set', icon: 'add', onPress: armExtraSet, testID: 'volyume-menu-add-set'");
+    // RE-POINTED (LOC-970, plan D4): Add set lives only on this row now; the exercise menu no longer holds it.
+    expect(SRC).not.toContain("onPress: armExtraSet, testID: 'volyume-menu-add-set'");
   });
 
   test('arming cancels the countdown (prepare-not-commit, CL-6.1)', () => {

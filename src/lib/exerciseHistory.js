@@ -23,7 +23,9 @@
  * recordsResets.js) that only the records and bests honour: history, the
  * chart and liftProgress are never filtered by it, and no set is deleted.
  */
-import { calculate1RM, isE1rmEligibleRow } from './algorithms';
+import { calculate1RM, isE1rmEligibleRow, isBallisticEvidenceRow } from './algorithms';
+import { countsAfterFloor } from './recordsResets';
+import { formatDate } from './displayFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const THREE_MONTHS_MS = 90 * DAY_MS;
@@ -38,24 +40,14 @@ function isPositive(n) {
   return Number.isFinite(n) && n > 0;
 }
 
-/** "6 Oct", with the year appended when it is not `now`'s year. */
+/** "6 Oct", with the year appended when it is not `now`'s year. The month is spelled by the shared producer
+ *  (displayFormat.formatDate: one spelling on every device, "Sep" not the platform's "Sept"). */
 function formatDateLabel(ms, now) {
   if (!Number.isFinite(ms) || ms <= 0) return '';
   const d = new Date(ms);
   if (Number.isNaN(d.getTime())) return '';
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
-  try {
-    return d.toLocaleDateString(
-      'en-GB',
-      sameYear
-        ? { day: 'numeric', month: 'short' }
-        : { day: 'numeric', month: 'short', year: 'numeric' },
-    );
-  } catch (_) {
-    // A missing locale must never throw into the logger.
-    const base = `${d.getDate()}/${d.getMonth() + 1}`;
-    return sameYear ? base : `${base}/${d.getFullYear()}`;
-  }
+  return formatDate(d, sameYear ? 'short' : 'short-year');
 }
 
 /** Normalise one stored row, or null for a warm-up or a non-object. */
@@ -102,6 +94,9 @@ function normaliseRow(row, index, kind = 'weight_reps') {
     // strength effort: neither may feed an estimated max (the same rule the
     // record system applies, algorithms.isE1rmEligibleRow).
     e1rmEligible: isE1rmEligibleRow(row),
+    // EL-7: a ballistic set (light load, high reps, non-maximal effort) is shown in History but is never a
+    // record of any kind, as on the Progress-tab exercise page before it read from here.
+    ballistic: isBallisticEvidenceRow(row),
     createdAt: Number.isFinite(createdAtRaw) ? createdAtRaw : 0,
   };
 }
@@ -304,13 +299,16 @@ export function repRecords(sets, opts = {}) {
 
 function repRecordsFromRows(rows, loadSemantics, floorMs, sinceMs, nowMs) {
   const assisted = loadSemantics === 'assisted';
-  const lower = Math.max(Number(floorMs) || 0, Number(sinceMs) || 0);
+  const since = Number(sinceMs) || 0;
   const better = (a, b) => (assisted ? a < b : a > b);
   const byReps = new Map();
   for (const s of rows) {
     if (!s.valid || !s.e1rmEligible) continue;
     if (!Number.isInteger(s.reps)) continue;
-    if (lower > 0 && s.createdAt < lower) continue;
+    // The reset floor and the date window are different rules: a set with no time counts after a reset
+    // (recordsResets.countsAfterFloor, the PR check's rule) but never falls inside a dated window.
+    if (!countsAfterFloor(s.createdAt, floorMs)) continue;
+    if (since > 0 && s.createdAt < since) continue;
     const cur = byReps.get(s.reps);
     if (!cur || better(s.weight, cur.weight) || (s.weight === cur.weight && s.createdAt < cur.createdAt)) {
       byReps.set(s.reps, s);
@@ -454,7 +452,7 @@ export function buildExerciseHistory({
   }
 
   // Records and bests honour the reset floor and nothing else does.
-  const recordRows = floor > 0 ? rows.filter((r) => r.createdAt >= floor) : rows;
+  const recordRows = rows.filter((r) => !r.ballistic && (floor <= 0 || countsAfterFloor(r.createdAt, floor)));
   const cutoff = nowMs - THREE_MONTHS_MS;
   const recent = recordRows.filter((r) => r.createdAt >= cutoff);
   if (!weightKind) {

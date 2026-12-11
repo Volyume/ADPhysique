@@ -194,3 +194,30 @@ describe('what the logger publishes for the detail screen, and its one write', (
     expect(getWorkoutDetailContext()).toBeNull();
   });
 });
+
+// LOC-960 D4 (review of LOC-970): the record line's tap opens Records with the record just earned highlighted and
+// named. A real heavier set is typed and logged through the screen's own keyboard and Log set control.
+describe('the record line opens Records at the record just earned', () => {
+  const pressable = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  const textInput = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onChangeText === 'function')[0];
+  async function type(tree, field, value) {
+    const inputId = `volyume-${field}-input`;
+    if (!textInput(tree, inputId)) await actFlush(() => pressable(tree, `volyume-well-${field}`).props.onPress());
+    await actFlush(() => textInput(tree, inputId).props.onChangeText(String(value)));
+    if (field === 'weight') await actFlush(() => pressable(tree, 'volyume-bar-next').props.onPress());
+  }
+
+  test('a heavier set than any before shows the record line, whose tap pushes Records with that record', async () => {
+    await withLogger(async ({ tree, navigation }) => {
+      await type(tree, 'weight', 95);
+      await type(tree, 'reps', 5);
+      await actFlush(() => pressable(tree, 'volyume-btn-complete-set').props.onPress());
+      const open = byId(tree, 'volyume-record-line-open');
+      expect(open).toBeTruthy();
+      await actFlush(() => open.props.onPress());
+      const call = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail').pop();
+      expect(call[1]).toEqual(expect.objectContaining({ tab: 'records', exerciseId: 'exDetail' }));
+      expect(call[1].focus.record).toEqual(expect.objectContaining({ type: '1rm_estimate', weight: 95, reps: 5, units: 'kg' }));
+    });
+  });
+});

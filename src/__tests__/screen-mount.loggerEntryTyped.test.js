@@ -247,8 +247,10 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-line').length).toBeGreaterThan(0);
       // The most significant record of the set is the line (here the estimated max); the best set follows the set.
       expect(text()).toMatch(/New (heaviest weight|estimated max)/);
-      // RE-POINTED (LOC-863, piece 6): the best set is written by the one producer (kgByReps), thin spaces round the cross.
-      expect(text()).toMatch(/Best set\s+90\s*kg\s*\u00D7\s*13/);
+      // RE-POINTED (LOC-970, plan D4, the owner's design page 02): the card's strip names the LAST SESSION's best set
+      // ("Last session · best set 80 kg × 12" from the seeded history) and opens that session; today's new best is
+      // carried by the record line and the Personal best row, and opens Records.
+      expect(text()).toMatch(/Last session · best set\s+80\s*kg\s*\u00D7\s*12/);
       expect(text()).not.toMatch(/would be a new PR/);
     }, { allTime: true });
   });

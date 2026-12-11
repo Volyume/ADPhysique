@@ -153,7 +153,8 @@ describe('change a logged set\'s type (item 4) and renumber (item 5)', () => {
     const fn = between('async function handleChangeLoggedSetType(target, newType)', '// ─── Cluster sets');
     expect(fn).toContain('if (isWeightReps && isWorkingSetRow({ setType: newType })) {');
     expect(fn).toContain('...loggedSets.filter((x) => x.id !== target.id && isWorkingSetRow(x)),');
-    expect(fn).toContain('detectPR({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units)');
+    // RE-POINTED (LOC-970): the same call, handed the reset floor so a reset record is not the bar.
+    expect(fn).toContain('detectPR({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units, { floorMs: recordsFloorRef.current })');
     expect(fn).toContain('const without = prev.filter((r) => r.setId !== target.id);');
     expect(fn).toContain('if (!cur || cur.setId !== target.id) return prev;');
   });

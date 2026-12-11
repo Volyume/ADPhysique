@@ -115,7 +115,9 @@ describe('SetLockup draws exactly what kgByReps writes', () => {
     const files = [
       // RE-POINTED (LOC-868, piece 11): the summary's exercise rows moved to SummaryExerciseRows.
       'components/workout/summary/SummaryExerciseRows.js', 'screens/LiftProgressScreen.js',
-      'components/workout/session/HistorySheet.js', 'components/workout/session/SessionSheets.js',
+      // RE-POINTED (LOC-970): HistorySheet is retired; the exercise detail's History tab draws its sets through the
+      // kit's numeral lockup (SetCell in exerciseDetail/parts.js: the figure at display size, the unit smaller beside it).
+      'components/workout/session/SessionSheets.js',
     ];
     for (const f of files) {
       const src = read(f);
@@ -189,8 +191,10 @@ describe('the sites that write or draw a set use the one helper and the one comp
   });
 
   test('weight-only strings in History, the exercise page, block review, Year of Lifts and the logger go through kg()', () => {
-    expect(read('components/workout/session/HistorySheet.js')).not.toMatch(/\$\{figure\(r\.value\)\} \$\{units\}/);
-    expect(read('components/workout/session/HistorySheet.js')).toContain("kg(r.value, { units, maxDp: 1 })");
+    // RE-POINTED (LOC-970): HistorySheet is retired. The exercise detail (History and Records tabs) writes every
+    // weight and set through its one local producer, which is lib/format's kg and kgByReps.
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return kg(weight, { units });');
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return kgByReps(weight, reps, { units });');
     expect(read('screens/ExerciseDetailScreen.js')).toContain('kg(Math.round(raw), { units })');
     // RE-POINTED (LOC-868, F-245): the narrative's own `kg(tonnage, { units })` sentence is gone (it
     // restated the stat); the "Total weight lifted" stat is the one tonnage figure.
@@ -244,7 +248,7 @@ describe('the sites that write or draw a set use the one helper and the one comp
   test('weight-only strings in Community and History go through kg()', () => {
     expect(read('components/community/PostCard.js')).toContain('kg(p.previousBest');
     expect(read('components/community/PostRow.js')).toContain('kg(p.previousBest');
-    expect(read('components/workout/session/HistorySheet.js')).toContain('kg(row.weight');
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('kg(weight, { units })');
   });
 
   test('no screen or component glues the units label straight onto a figure ("33.3kg")', () => {
@@ -264,7 +268,7 @@ describe('the sites that write or draw a set use the one helper and the one comp
     'components/workout/summary/SummaryExerciseRows.js',
     // RE-POINTED (LOC-868, F-236): ExerciseDetailScreen left this list, see the note above.
     'components/workout/session/SessionSheets.js',
-    'components/workout/session/HistorySheet.js',
+    // RE-POINTED (LOC-970): HistorySheet left this list (retired); the detail's sets are drawn by SetCell.
   ])('%s draws a set with SetLockup', (file) => {
     expect(read(file)).toMatch(/<SetLockup\b/);
   });

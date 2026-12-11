@@ -550,7 +550,11 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
     });
   }
 
-  const heaviestEver = historicalSets.reduce(
+  // EL-7 (LOC-970 sweep): a ballistic set is not a strength effort, so a past one never sets the bar for a heaviest
+  // weight or a rep count either (it already could not feed an estimated max above). The Records tab leaves
+  // ballistic rows out of every record, so the banner and the tab judge the same history.
+  const strengthSets = historicalSets.filter((s) => !isBallisticEvidenceRow(s));
+  const heaviestEver = strengthSets.reduce(
     (best, s) => ((s.weight || 0) > best ? s.weight || 0 : best),
     0,
   );
@@ -562,7 +566,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
   // With no history there is no previous heaviest set, so nothing to match
   // (the logger routes the first set on record to the quiet "first lift").
   const repsAtHeaviest = heaviestEver > 0
-    ? historicalSets
+    ? strengthSets
       .filter(s => Math.abs((s.weight || 0) - heaviestEver) < 0.1)
       .reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0)
     : 0;
@@ -577,7 +581,7 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
     });
   }
 
-  const maxRepsAtWeight = historicalSets
+  const maxRepsAtWeight = strengthSets
     .filter(s => Math.abs((s.weight || 0) - weight) < 0.1)
     .reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0);
   if (reps > maxRepsAtWeight && maxRepsAtWeight > 0) {

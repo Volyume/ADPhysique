@@ -50,6 +50,7 @@ import {
 } from '../lib/database';
 import { recordsFloor } from '../lib/recordsResets';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
+import { formatDate } from '../lib/displayFormat';
 import {
   buildChartModel, resolveFocus, exerciseKindOf, restSecondsLeft,
 } from '../lib/exerciseDetailModel';
@@ -243,7 +244,7 @@ export default function WorkoutExerciseDetailScreen() {
   }
 
   const sinceLabel = !viewBefore && floorMs > 0
-    ? new Date(floorMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    ? formatDate(new Date(floorMs), 'short')
     : null;
 
   const header = (
@@ -315,6 +316,7 @@ export default function WorkoutExerciseDetailScreen() {
         onWeightsOpen={setWeightsOpen}
         sinceLabel={sinceLabel}
         viewingBefore={viewBefore}
+        recordFocus={focus?.record ?? null}
         units={unit}
         onOpenRecord={openRecord}
         onManage={openManage}

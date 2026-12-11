@@ -193,3 +193,23 @@ export const GROWTH_TELEMETRY = true;
  * production 202". Pinned by src/lib/telemetry/__tests__/transport.test.js.
  */
 export const TELEMETRY_202_EVENTS = false;
+
+/**
+ * RECORDS_RESETS_PUSH (LOC-970, LOC-960 piece 2; the EL-9 pattern above): gates
+ * whether user_body_profile.records_resets, the personal-record reset markers,
+ * goes in the profile upsert.
+ *
+ * The local column exists (SCHEMA_MIGRATIONS in database.js). Its cloud
+ * counterpart, supabase/migrate_205_profile_records_resets.sql, is WRITTEN and
+ * NOT APPLIED: PostgREST refuses a whole upsert that names one unknown column,
+ * which would stop every profile field syncing (sex, goal lock, SCOFF), so the
+ * column must stay out of the payload until the cloud has it. A reset made
+ * before then is kept on the device and reaches the cloud on the first profile
+ * push after the flag is on. The pull already reads the row with select('*')
+ * and ignores a missing key, so it needs no flag.
+ *
+ * OFF. Turn on only after migrate_205 is APPLIED under the founder's exact
+ * phrase "run against production 205" and the column verified (supabase/README
+ * status block updated to APPLIED).
+ */
+export const RECORDS_RESETS_PUSH = false;

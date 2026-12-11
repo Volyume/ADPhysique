@@ -18,22 +18,32 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
-import { repRecordRows } from '../../../lib/exerciseDetailModel';
+import { repRecordRows, recordHighlight } from '../../../lib/exerciseDetailModel';
+import { recordText } from '../session/RecordLine';
 import {
   Panel, Hairline, Section, Choice, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
 
 export const NO_RECORDS_TEXT = 'No records yet for this exercise';
 
-function RecordCard({ label, value, date, testID }) {
+// The record the logger just earned is outlined in ink, as a focused set is in History: a border, never a
+// colour alone, and a spoken "New record" so a screen reader says it too.
+const HIGHLIGHT_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: pv.color.ink };
+// A highlighted rep row keeps its figures in their columns: the outline sits outside them, in the page margin.
+const HIGHLIGHT_ROW = { ...HIGHLIGHT_BORDER, marginHorizontal: -(2 + pv.space.sm), paddingHorizontal: pv.space.sm };
+const NO_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: 'transparent' };
+
+function RecordCard({ label, value, date, testID, highlighted = false }) {
   return (
-    <Panel style={{ flexGrow: 1, flexBasis: 0, paddingVertical: pv.space.sm }} testID={testID} accessible accessibilityLabel={`${label}. ${value.spoken}${date ? `. ${date}` : ''}`}>
-      <Type role="detailSmall" tone="muted">{label}</Type>
-      <View style={{ marginTop: 2 }}>
-        {value.node}
-      </View>
-      {date ? <Type role="detailSmall" tone="muted" style={{ marginTop: 2 }}>{date}</Type> : null}
-    </Panel>
+    <View style={[{ flexGrow: 1, flexBasis: 0 }, highlighted ? HIGHLIGHT_BORDER : NO_BORDER]} testID={testID} accessible accessibilityLabel={`${highlighted ? 'New record. ' : ''}${label}. ${value.spoken}${date ? `. ${date}` : ''}`}>
+      <Panel style={{ paddingVertical: pv.space.sm }}>
+        <Type role="detailSmall" tone="muted">{label}</Type>
+        <View style={{ marginTop: 2 }}>
+          {value.node}
+        </View>
+        {date ? <Type role="detailSmall" tone="muted" style={{ marginTop: 2 }}>{date}</Type> : null}
+      </Panel>
+    </View>
   );
 }
 
@@ -98,6 +108,7 @@ export default function RecordsBody({
   onWeightsOpen,
   sinceLabel = null,
   viewingBefore = false,
+  recordFocus = null,
   units = 'kg',
   onOpenRecord,
   onManage,
@@ -115,6 +126,10 @@ export default function RecordsBody({
   const byWeight = scopeKey === 'lifetime' ? model.repsAtWeightLifetime : model.repsAtWeight;
   const empty = !hasAnyRecord(model.records.lifetime) && !hasAnyRecord(model.records.threeMonths);
 
+  // The record line's tap (D4): name the record and outline the card and rep row that hold it.
+  const hl = recordHighlight(recordFocus);
+  const recordNamed = hl.cardKey ? recordText(recordFocus) : '';
+  const isHighlightedRow = (r) => !!hl.cardKey && hl.reps === r.reps && (hl.weight == null || hl.weight === Number(r.weight));
   const pairs = [];
   for (let i = 0; i < cards.length; i += 2) pairs.push(cards.slice(i, i + 2));
 
@@ -132,6 +147,13 @@ export default function RecordsBody({
         </Panel>
       ) : null}
 
+      {recordNamed ? (
+        <Panel tint style={{ marginBottom: pv.space.md }} testID="volyume-records-new-record">
+          <Type role="labelStrong">New record</Type>
+          <Type role="detail" style={{ marginTop: 2 }}>{recordNamed}</Type>
+        </Panel>
+      ) : null}
+
       <View style={{ flexDirection: 'row', gap: pv.space.sm }} accessibilityRole="radiogroup">
         <Choice label="Lifetime" selected={scopeKey === 'lifetime'} flex onPress={() => onScope('lifetime')} testID="volyume-records-scope-lifetime" />
         <Choice label="3 months" selected={scopeKey === 'threeMonths'} flex onPress={() => onScope('threeMonths')} testID="volyume-records-scope-threeMonths" />
@@ -146,7 +168,7 @@ export default function RecordsBody({
 
       {pairs.map((pair, i) => (
         <View key={`pair-${i}`} style={{ flexDirection: large ? 'column' : 'row', gap: pv.space.sm, marginTop: i === 0 ? pv.space.md : pv.space.sm }}>
-          {pair.map((c) => <RecordCard key={c.key} label={c.label} value={c.value} date={c.date} testID={`volyume-records-card-${c.key}`} />)}
+          {pair.map((c) => <RecordCard key={c.key} label={c.label} value={c.value} date={c.date} highlighted={c.key === hl.cardKey} testID={`volyume-records-card-${c.key}`} />)}
         </View>
       ))}
       {kind === 'weight_reps' && !assisted ? (
@@ -191,17 +213,19 @@ export default function RecordsBody({
               <Hairline />
               {repRows.rows.map((r) => (
                 <View key={r.reps}>
-                  <Press
-                    label={`${r.reps} ${r.reps === 1 ? 'rep' : 'reps'}, ${weightText(r.weight, units)}${assisted ? ' assistance' : ''}, ${r.dateLabel}. Open that workout`}
-                    onPress={() => onOpenRecord(r)}
-                    style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}
-                    testID={`volyume-records-reps-${r.reps}`}
-                  >
-                    <Type role="value" style={{ width: repsW }}>{String(r.reps)}</Type>
-                    <View style={{ flex: 1 }}><Figure text={weightText(r.weight, units)} role="valueSmall" /></View>
-                    <Type role="detail" tone="muted" style={{ width: dateW, textAlign: 'right' }}>{r.dateLabel}</Type>
-                    <View style={{ width: 28, alignItems: 'flex-end' }}><Icon name="chevron" role="inline" /></View>
-                  </Press>
+                  <View style={isHighlightedRow(r) ? HIGHLIGHT_ROW : undefined} testID={isHighlightedRow(r) ? 'volyume-records-reps-highlight' : undefined}>
+                    <Press
+                      label={`${r.reps} ${r.reps === 1 ? 'rep' : 'reps'}, ${weightText(r.weight, units)}${assisted ? ' assistance' : ''}, ${r.dateLabel}. Open that workout`}
+                      onPress={() => onOpenRecord(r)}
+                      style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}
+                      testID={`volyume-records-reps-${r.reps}`}
+                    >
+                      <Type role="value" style={{ width: repsW }}>{String(r.reps)}</Type>
+                      <View style={{ flex: 1 }}><Figure text={weightText(r.weight, units)} role="valueSmall" /></View>
+                      <Type role="detail" tone="muted" style={{ width: dateW, textAlign: 'right' }}>{r.dateLabel}</Type>
+                      <View style={{ width: 28, alignItems: 'flex-end' }}><Icon name="chevron" role="inline" /></View>
+                    </Press>
+                  </View>
                   <Hairline />
                 </View>
               ))}

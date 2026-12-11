@@ -450,7 +450,8 @@ describe('D13 the goal lock is actually pushed (source guard)', () => {
 
   test('D14 _pushUserBodyProfile ships the row\'s own updated_at, never now()', () => {
     const start = SYNC.indexOf('async function _pushUserBodyProfile');
-    const body = SYNC.slice(start, start + 1600);
+    // 1600 -> 2600 (LOC-970): the records_resets push-flag comment sits ahead of the payload.
+    const body = SYNC.slice(start, start + 2600);
     expect(body).not.toMatch(/updated_at:\s*new Date\(\)\.toISOString\(\)/);
     expect(body).toMatch(/updated_at:\s*new Date\(p\.updatedAt/);
   });

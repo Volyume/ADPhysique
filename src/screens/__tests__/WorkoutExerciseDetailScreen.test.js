@@ -233,7 +233,8 @@ describe('opened from a Last value: the highlighted set is captioned and Use is 
     const text = textOf(tree.toJSON());
     expect(text).toContain('Matches set 2 in your workout');
     expect(byId(tree, 'volyume-history-focus')).toBeTruthy();
-    expect(press(tree, 'volyume-history-use-set').props.accessibilityLabel).toBe('Use 72.5 kg for 8 reps in set 2');
+    // The figure and its unit are written by the one producer (kg), with a no-break space.
+    expect(press(tree, 'volyume-history-use-set').props.accessibilityLabel.replace(/[\u00a0\u2009\u202f]/g, ' ')).toBe('Use 72.5 kg for 8 reps in set 2');
   });
 
   test('opening it writes nothing: applySet has not been called and the store was not set', async () => {
@@ -287,6 +288,26 @@ describe('Records', () => {
     const tree2 = await mount({ tab: 'records' }, { sets: [...SESSIONS, ...old] });
     await act(async () => { press(tree2, 'volyume-records-scope-threeMonths').props.onPress(); });
     expect(textOf(tree2.toJSON())).not.toContain('100 kg × 3');
+  });
+
+  // LOC-970 (plan D4): the record line's tap opens Records with the broken record named and outlined.
+  test('a record from the record line is named in a banner and outlined on its card and rep row', async () => {
+    setLogger();
+    const record = { type: 'most_reps_at_weight', weight: 65, reps: 10, units: 'kg' };
+    const tree = await mount({ tab: 'records', focus: { record } });
+    expect(textOf(tree.toJSON())).toContain('New record');
+    expect(textOf(tree.toJSON())).toContain('Most reps at 65 kg');
+    expect(byId(tree, 'volyume-records-new-record')).toBeTruthy();
+    expect(byId(tree, 'volyume-records-card-mostRepsAtWeight').props.accessibilityLabel).toMatch(/^New record\. /);
+    expect(byId(tree, 'volyume-records-card-heaviest').props.accessibilityLabel).not.toMatch(/^New record/);
+    expect(byId(tree, 'volyume-records-reps-highlight')).toBeTruthy();
+  });
+
+  test('without a record focus nothing is named or outlined', async () => {
+    setLogger();
+    const tree = await mount({ tab: 'records' });
+    expect(byId(tree, 'volyume-records-new-record')).toBeUndefined();
+    expect(byId(tree, 'volyume-records-reps-highlight')).toBeUndefined();
   });
 
   test('rep-count rows: the prescribed range first, All reps for the rest, a row opens the workout that set it', async () => {

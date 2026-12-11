@@ -1,24 +1,33 @@
 /**
  * sync.recordsResetsPush.test.js - LOC-970 (LOC-960 piece 2): the record-reset
- * markers ride the body profile push, tolerant of the cloud column being
- * absent (supabase/migrate_205 is written, not applied).
+ * markers ride the body profile push behind RECORDS_RESETS_PUSH, which is OFF
+ * until supabase/migrate_205 is applied (written, not applied).
  *
  * What this suite pins and why:
- *  - the profile push includes `records_resets` (the object, or null when the
- *    user has no markers, so clearing the last marker reaches the cloud);
- *  - when the cloud refuses the full payload because the column does not
- *    exist, the push is retried WITHOUT the column and every other profile
- *    field still goes up (the push reports success, nothing is dropped);
- *  - once the absence is proven the rest of the session stops sending the
- *    column (no rejected request per sync), while an unrelated refusal is NOT
- *    remembered as "column missing";
- *  - a genuine failure (the core payload refused too) is still a failure;
+ *  - the flag is OFF in the repo, and with it off the profile upsert never
+ *    names `records_resets`: PostgREST refuses a whole upsert for one unknown
+ *    column, which would stop sex, the goal lock and the SCOFF score syncing.
+ *    Exactly ONE request goes up per push (the earlier design sent a certain-to-
+ *    be-refused upsert first and retried, every sync, until the founder applied
+ *    the migration; the repo's convention for an unapplied column is a push
+ *    flag: PLAN_FACTS_PUSH, ENTRY_TYPED_PUSH, RECIPE_COOKED_WEIGHT_PUSH);
+ *  - with the flag on the push includes `records_resets` (the object, or null
+ *    when the user has no markers, so clearing the last marker reaches the
+ *    cloud);
+ *  - a genuine failure is still a failure;
  *  - the pull reads the row with select('*'), so a schema without the column
  *    cannot make the pull fail or drop other profile fields (source guard; the
  *    applier's handling of a missing key is pinned in
  *    database.recordsResets.test.js).
  */
 
+const mockFlags = { recordsResetsPush: false };
+jest.mock('../sync/featureFlags', () => ({
+  get CIRCUIT_SYNC_COLUMNS_ENABLED() { return true; },
+  get PLAN_FACTS_PUSH() { return true; },
+  get ENTRY_TYPED_PUSH() { return true; },
+  get RECORDS_RESETS_PUSH() { return mockFlags.recordsResetsPush; },
+}));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
   setItem: jest.fn(async () => {}),
@@ -60,17 +69,40 @@ function makeClient(script) {
   };
   return { client, payloads };
 }
-const columnMissing = (payload) => (Object.prototype.hasOwnProperty.call(payload, 'records_resets')
-  ? { error: { code: 'PGRST204', message: "Could not find the 'records_resets' column of 'user_body_profile' in the schema cache" } }
-  : { error: null });
-
 beforeEach(() => {
   jest.clearAllMocks();
-  sync.__resetRecordsResetsColumnMemoForTest();
+  mockFlags.recordsResetsPush = false;
   database.getUserBodyProfile.mockResolvedValue({ ...PROFILE, recordsResets: JSON.stringify(MARKS) });
 });
 
-describe('the profile push carries records_resets', () => {
+describe('RECORDS_RESETS_PUSH is off until migrate_205 is applied', () => {
+  test('the repo flag is false', () => {
+    expect(fs.readFileSync(path.join(__dirname, '..', 'sync', 'featureFlags.js'), 'utf8')).toMatch(/export const RECORDS_RESETS_PUSH = false;/);
+  });
+
+  test('flag off: one request, the markers are not in the payload, every other field is, and the push succeeds', async () => {
+    const { client, payloads } = makeClient(() => ({ error: null }));
+    getSupabaseClient.mockReturnValue(client);
+
+    await expect(sync.pushUserBodyProfileNow('u1', 'u1')).resolves.toBe(true);
+
+    expect(payloads).toHaveLength(1);
+    expect(Object.prototype.hasOwnProperty.call(payloads[0], 'records_resets')).toBe(false);
+    expect(payloads[0]).toMatchObject({ user_id: 'u1', sex: 'female', height_cm: 170, scoff_score: 1, gdpr_consented: true, goal_lock_advanced: false });
+  });
+
+  test('flag off, many pushes: never a refused request (one payload each, none naming the column)', async () => {
+    const { client, payloads } = makeClient(() => ({ error: null }));
+    getSupabaseClient.mockReturnValue(client);
+    for (let i = 0; i < 3; i++) await sync.pushUserBodyProfileNow('u1', 'u1');
+    expect(payloads).toHaveLength(3);
+    expect(payloads.every((p) => !Object.prototype.hasOwnProperty.call(p, 'records_resets'))).toBe(true);
+  });
+});
+
+describe('flag on: the profile push carries records_resets', () => {
+  beforeEach(() => { mockFlags.recordsResetsPush = true; });
+
   test('sends the markers as an object beside the existing profile fields', async () => {
     const { client, payloads } = makeClient(() => ({ error: null }));
     getSupabaseClient.mockReturnValue(client);
@@ -92,56 +124,13 @@ describe('the profile push carries records_resets', () => {
     expect(Object.prototype.hasOwnProperty.call(payloads[0], 'records_resets')).toBe(true);
     expect(payloads[0].records_resets).toBeNull();
   });
-});
 
-describe('an absent cloud column does not break the push', () => {
-  test('is retried without the column; every other field still goes up and the push succeeds', async () => {
-    const { client, payloads } = makeClient(columnMissing);
-    getSupabaseClient.mockReturnValue(client);
-
-    await expect(sync.pushUserBodyProfileNow('u1', 'u1')).resolves.toBe(true);
-
-    expect(payloads).toHaveLength(2);
-    expect(Object.prototype.hasOwnProperty.call(payloads[0], 'records_resets')).toBe(true);
-    expect(Object.prototype.hasOwnProperty.call(payloads[1], 'records_resets')).toBe(false);
-    const { records_resets: _dropped, ...withoutColumn } = payloads[0]; // eslint-disable-line no-unused-vars
-    expect(payloads[1]).toEqual(withoutColumn);
-    expect(payloads[1]).toMatchObject({ sex: 'female', scoff_score: 1, goal_lock_advanced: false });
-  });
-
-  test('the absence is remembered for the session: the next push sends one request, without the column', async () => {
-    const { client, payloads } = makeClient(columnMissing);
-    getSupabaseClient.mockReturnValue(client);
-    await sync.pushUserBodyProfileNow('u1', 'u1');
-    payloads.length = 0;
-
-    await expect(sync.pushUserBodyProfileNow('u1', 'u1')).resolves.toBe(true);
-
-    expect(payloads).toHaveLength(1);
-    expect(Object.prototype.hasOwnProperty.call(payloads[0], 'records_resets')).toBe(false);
-  });
-
-  test('an unrelated refusal that the fallback survives is not remembered as a missing column', async () => {
-    let first = true;
-    const { client, payloads } = makeClient(() => {
-      if (first) { first = false; return { error: { code: '57014', message: 'canceling statement due to statement timeout' } }; }
-      return { error: null };
-    });
-    getSupabaseClient.mockReturnValue(client);
-    await expect(sync.pushUserBodyProfileNow('u1', 'u1')).resolves.toBe(true);
-    payloads.length = 0;
-
-    await sync.pushUserBodyProfileNow('u1', 'u1');
-
-    expect(payloads).toHaveLength(1);
-    expect(payloads[0].records_resets).toEqual(MARKS);
-  });
-
-  test('a real failure (the core payload refused too) is still a failure', async () => {
-    const { client } = makeClient(() => ({ error: { code: '42501', message: 'permission denied' } }));
+  test('a real failure is a failure, and is not retried without the column', async () => {
+    const { client, payloads } = makeClient(() => ({ error: { code: '42501', message: 'permission denied' } }));
     getSupabaseClient.mockReturnValue(client);
 
     await expect(sync.pushUserBodyProfileNow('u1', 'u1')).resolves.toBe(false);
+    expect(payloads).toHaveLength(1);
   });
 });
 

@@ -44,7 +44,7 @@ function block(startMarker, endMarker) {
   return SRC.slice(start, end + endMarker.length);
 }
 
-const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, exerciseRecord, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory]);');
+const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, exerciseRecord, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory, recordsFloorMs]);');
 
 describe('the threshold line stays gone (D220 addendum 9)', () => {
   test('workoutRecordLine is never imported, buildRecordLine never called', () => {
@@ -56,7 +56,7 @@ describe('the threshold line stays gone (D220 addendum 9)', () => {
   test("the offer's only maths is ONE detectPR call over the mirrored history", () => {
     const offer = OFFER();
     expect(offer.split('detectPR(').length - 1).toBe(1);
-    expect(offer).toContain('return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units).length > 0;');
+    expect(offer).toContain('return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units, { floorMs: recordsFloorMs }).length > 0;');
     expect(offer).not.toMatch(/calculate1RM|Math\.|previousValue|\.value\b/);
     // The screen as a whole: the log, the edit, the offer and (2026-10-17) the
     // re-check after a logged set's type changes, nothing more.
@@ -72,10 +72,12 @@ describe('the threshold line stays gone (D220 addendum 9)', () => {
 
 describe('the offer judges the box exactly as the log will', () => {
   test('the history is the log\'s own: all-time sets plus this session\'s, working sets only', () => {
-    expect(SRC).toMatch(/const recordOfferHistory = useMemo\(\(\) => \[\s*\.\.\.allTimeSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\], \[allTimeSets, loggedSets\]\);/);
+    // RE-POINTED (LOC-970): the same history, minus anything before the person's reset floor (setsSince), so the
+    // offer and the log judge the same bar.
+    expect(SRC).toMatch(/const recordOfferHistory = useMemo\(\(\) => setsSince\(\[\s*\.\.\.allTimeSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\], recordsFloorMs\), \[allTimeSets, loggedSets, recordsFloorMs\]\);/);
     // The log path it mirrors.
-    expect(SRC).toMatch(/const prHistory = \[\s*\.\.\.priorSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\];/);
-    expect(SRC).toContain('? detectPR(setData, prHistory, exercise, units) : [];');
+    expect(SRC).toMatch(/const prHistory = \[\s*\.\.\.priorSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\]\.filter\(\(row\) => setsSince\(\[row\], recordsFloorRef\.current\)\.length > 0\);/);
+    expect(SRC).toContain('? detectPR(setData, prHistory, exercise, units, { floorMs: recordsFloorRef.current }) : [];');
   });
 
   test('the numbers through the log\'s own validation, the dialled set\'s type and evidence class, the same exercise argument', () => {
@@ -124,7 +126,7 @@ describe('both video actions are hidden under calm mode or an open ED flag, fail
     // TextAction (amber dot and ink words), but the screen still hands them in
     // as the same two props, each already gated on clipsSuppressed === false.
     expect(SRC).toContain('{exerciseRecord || recordOffer ? (');
-    expect(SRC).toContain('<RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />');
+    expect(SRC).toContain('<RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} onOpen={exerciseRecord && exerciseRecord.type !== \'first_lift\' ? openRecordLine : null} />');
     expect(SRC.split('<RecordLine ').length - 1).toBe(1);
   });
 
