@@ -206,14 +206,16 @@ describe('Chip', () => {
     expect(flat.minHeight).toBeGreaterThanOrEqual(44);
   });
 
-  test('label carries the chrome cap from the theme table (D104-1), and still wraps at a long label', () => {
+  test('label carries the reading cap from the theme table under the redesign (D104-1, LOC-976 D8), and still wraps at a long label', () => {
     let tree;
     const longLabel = 'A longer chip label than usual, the kind Dynamic Type at 200% produces';
     act(() => { tree = create(<Chip label={longLabel} onPress={() => {}} />); });
     const label = tree.root.findByProps({ children: longLabel });
-    // D104-1 (Campaign 27 phase 2b): a chip is chrome, capped at the table's
-    // chrome value, never an inline literal; a caller may pass its own.
-    expect(label.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
+    // D104-1 (Campaign 27 phase 2b): the cap is read from the table, never an
+    // inline literal; a caller may pass its own. LOC-976 (D8): the redesign chip
+    // draws the kit's `label` role, capped at the reading value (the legacy path
+    // keeps the chrome value; chipContainer.loc976.guard.test.js pins both).
+    expect(label.props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
     // No forced numberOfLines either: the label is free to wrap/grow at a
     // large multiplier instead of being clipped/truncated.
     expect(label.props.numberOfLines).toBeUndefined();

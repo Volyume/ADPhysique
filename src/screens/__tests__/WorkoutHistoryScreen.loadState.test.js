@@ -117,10 +117,12 @@ import { getRecentCompletedWorkouts, getWorkoutSetsForWorkoutIds, getAllExercise
 import { logError } from '../../lib/errorLog';
 import SearchBar from '../../components/SearchBar';
 
-const WORKOUT_HISTORY_SOURCE = require('fs').readFileSync(
-  require('path').resolve(__dirname, '../WorkoutHistoryScreen.js'),
+// The screen plus the hook that holds its row actions (LOC-976 D9: Repeat as-is, View in Plans and Delete are one
+// producer read by the History row and by the summary), so the copy guards below still read the strings the person sees.
+const WORKOUT_HISTORY_SOURCE = ['../WorkoutHistoryScreen.js', '../../hooks/useSessionOptions.js'].map((f) => require('fs').readFileSync(
+  require('path').resolve(__dirname, f),
   'utf8',
-);
+)).join('\n');
 
 function flattenText(node) {
   if (node == null) return '';
@@ -461,7 +463,7 @@ describe('WorkoutHistoryScreen summary polish', () => {
     expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/expandedId|expandedSets|handleToggleExpand|accessibilityState=\{\{ expanded/);
     expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/TouchableOpacity|PressableCard from/);
     expect(WORKOUT_HISTORY_SOURCE).toContain('<RecentSessionCard');
-    expect(WORKOUT_HISTORY_SOURCE).toContain('onOptions={() => openOptions(item.workout)}');
+    expect(WORKOUT_HISTORY_SOURCE).toContain('onOptions={() => sessionOptions.openOptions(item.workout)}');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('View Details');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('View full summary');
   });

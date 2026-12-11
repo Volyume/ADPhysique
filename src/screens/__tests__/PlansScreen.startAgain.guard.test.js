@@ -45,8 +45,9 @@ test('authored block 1 restarts from the authored week 1 (raises cleared)', () =
 test('progress is derived from workouts; history delete has no plan guard', () => {
   const pos = read('lib', 'programmePosition.js');
   expect(pos).toMatch(/getBlockTrainingData\(userId, block\.id\)/);
-  const hist = read('screens', 'WorkoutHistoryScreen.js');
-  const at = hist.indexOf('function handleDeleteWorkout');
+  // LOC-976 D9: the delete lives in the one hook History's row and the summary both read.
+  const hist = read('hooks', 'useSessionOptions.js');
+  const at = hist.indexOf('function deleteSession');
   expect(hist.slice(at, at + 600)).toMatch(/deleteWorkoutAndSets\(user\.id, workout\.id\)/);
   expect(hist.slice(at, at + 400)).not.toMatch(/plan|mesocycle|authored/i);
 });

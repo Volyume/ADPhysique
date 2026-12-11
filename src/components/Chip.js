@@ -40,7 +40,12 @@ export default function Chip({
   // (phase 2b) then put a cap back by design: a chip is chrome, so it defaults
   // to the table's chrome value (fontScaleCaps.chrome, 1.3), and a caller may
   // pass its own. The label otherwise scales with the system like any Text.
-  maxFontSizeMultiplier = fontScaleCaps.chrome,
+  // LOC-976 (D8): under the redesign the approved kit chip draws its label in
+  // the `label` type role, which the kit caps at the reading value
+  // (fontScaleCaps.reading, 2.0), so the redesign default is that value and a
+  // chip label scales with the page at 2.0x. Left unset here so the live theme
+  // picks the default; the legacy path keeps the chrome cap.
+  maxFontSizeMultiplier,
   testID,
 }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
@@ -63,6 +68,7 @@ export default function Chip({
   // (the 10 button radius, not a pill) and "selected" is the one shared
   // grammar: SemiBold ink label, a tick that is not a colour, an ink edge
   // (`styles/selected.js`). The legacy look below stays as it was.
+  const labelCap = maxFontSizeMultiplier ?? (t.redesign ? fontScaleCaps.reading : fontScaleCaps.chrome);
   const choice = t.redesign ? selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.sm }) : null;
 
   return (
@@ -100,7 +106,7 @@ export default function Chip({
           selected && selectedLabelStyle,
         ]}
         numberOfLines={numberOfLines}
-        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        maxFontSizeMultiplier={labelCap}
       >
         {label}
       </Text>

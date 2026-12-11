@@ -226,9 +226,9 @@ const MIXED_SETS_LOGGED_ORDER = [
 // getWorkoutSetsForWorkoutIds returns newest first (ORDER BY created_at DESC).
 const MIXED_SETS_DB_ORDER = [...MIXED_SETS_LOGGED_ORDER].reverse();
 
-async function mount() {
+async function mount(navigate = jest.fn()) {
   let tree;
-  await act(async () => { tree = create(<WorkoutHistoryScreen navigation={{ navigate: jest.fn() }} />); });
+  await act(async () => { tree = create(<WorkoutHistoryScreen navigation={{ navigate }} />); });
   await flush();
   return tree;
 }
@@ -240,6 +240,14 @@ function sessionRows(tree) {
       && typeof n.props.accessibilityLabel === 'string'
       && n.props.accessibilityLabel.startsWith('View summary for '),
   );
+}
+
+// LOC-976 (D9): the row is two lines and a chevron, so it no longer prints the exercise names. The names the
+// report resolved ride in the payload the row opens the summary with; this reads them from there.
+async function namesOnRow(tree, navigate, row) {
+  navigate.mockClear();
+  await act(async () => { row.props.onPress(); });
+  return navigate.mock.calls[0][1].exerciseNames;
 }
 
 beforeEach(() => {
@@ -260,13 +268,16 @@ test('fixture sanity: the retired id really resolves to its survivor', () => {
   expect(RETIRED_ID).not.toBe(SURVIVOR_ID);
 });
 
-describe('F-2: the row names every exercise that has a logged set', () => {
+describe('F-2: the session names every exercise that has a logged set (in the summary payload, not on the row: LOC-976 D9)', () => {
   test('a deleted custom exercise, a retired id and a snapshot-only exercise are all named, in first-logged order', async () => {
-    const tree = await mount();
-    const text = flattenText(tree.toJSON());
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
+    const names = await namesOnRow(tree, navigate, sessionRows(tree)[0]);
     // First four, first-logged order (the DB list arrives newest first).
-    expect(text).toContain('Bench Press, Cable Crunch Pro, Machine Lateral Raise, Landmine Press');
-    expect(text).not.toContain('Unknown');
+    expect(names).toEqual(['Bench Press', 'Cable Crunch Pro', 'Machine Lateral Raise', 'Landmine Press']);
+    expect(flattenText(tree.toJSON())).not.toContain('Unknown');
+    // The row itself is two lines and a chevron: it does not list the exercises.
+    expect(flattenText(tree.toJSON())).not.toContain('Cable Crunch Pro');
     // The page was read through the lookup, never the filtered library.
     expect(getExerciseLookup).toHaveBeenCalled();
     expect(getAllExercises).not.toHaveBeenCalled();
@@ -281,11 +292,12 @@ describe('F-2: the row names every exercise that has a logged set', () => {
     expect(text).not.toMatch(/\b0 sets?\b/);
   });
 
-  test('an exercise nothing resolves is "Exercise" on the row, never blank or "Unknown"', async () => {
+  test('an exercise nothing resolves is "Exercise" in the payload, never blank or "Unknown"', async () => {
     getWorkoutSetsForWorkoutIds.mockResolvedValue([setRow('g1', 'w1', 'ex-ghost', 1000)]);
-    const tree = await mount();
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
+    expect(await namesOnRow(tree, navigate, sessionRows(tree)[0])).toEqual(['Exercise']);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Exercise');
     expect(text).not.toContain('No sets logged');
     expect(text).not.toContain('Unknown');
   });
@@ -398,12 +410,15 @@ describe('F-2: every row builder reads the lookup ("Show more" and the calendar 
     getWorkoutSetsForWorkoutIds
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([setRow('o1', 'w-older', 'ex-custom-gone', 1000)]);
-    const tree = await mount();
-    expect(flattenText(tree.toJSON())).not.toContain('Cable Crunch Pro');
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
+    expect(sessionRows(tree)).toHaveLength(50);
 
     await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Show more sessions' }).props.onPress(); });
     await flush();
-    expect(flattenText(tree.toJSON())).toContain('Cable Crunch Pro');
+    const rows = sessionRows(tree);
+    expect(rows).toHaveLength(51);
+    expect(await namesOnRow(tree, navigate, rows[rows.length - 1])).toEqual(['Cable Crunch Pro']);
     expect(getAllExercises).not.toHaveBeenCalled();
   });
 
@@ -417,23 +432,21 @@ describe('F-2: every row builder reads the lookup ("Show more" and the calendar 
       d.setDate(5);
       return [workout('w-month', { startedAt: d.getTime(), endedAt: d.getTime(), durationMinutes: 77 })];
     });
-    const tree = await mount();
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
     await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Switch to calendar view' }).props.onPress(); });
     await flush();
     await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Previous month' }).props.onPress(); });
     await flush();
-    expect(flattenText(tree.toJSON())).toContain('Cable Crunch Pro');
+    expect(await namesOnRow(tree, navigate, sessionRows(tree)[0])).toEqual(['Cable Crunch Pro']);
     expect(getAllExercises).not.toHaveBeenCalled();
   });
 });
 
 describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what it left out', () => {
   async function openRepeatAsIs(tree) {
-    // The row has no Repeat button (D2): its options control opens the menu.
-    const options = tree.root.find(
-      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
-    );
-    await act(async () => { options.props.onPress(); });
+    // The row has no Repeat button (D2) and no options control beside its chevron (LOC-976 D9): a hold on the row opens the menu.
+    await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const config = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
     const item = config.items.find((i) => i.label === 'Repeat as-is');
     await act(async () => { await item.onPress(); });

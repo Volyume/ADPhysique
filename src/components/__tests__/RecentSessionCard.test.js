@@ -4,9 +4,10 @@
  * palette. Pins:
  *   F-231  title (routine, else name, else "Session"), one facts line joined with
  *          the one separator, a note icon only when the session has notes, a
- *          chevron, hairline row (no card), no per-row buttons: the only control
- *          besides the row is ONE named 48 dp options control, never nested in
- *          the row's tap
+ *          chevron, hairline row (no card), no per-row buttons. The options are
+ *          a hold on the row and a screen-reader action, not a control beside
+ *          the chevron (LOC-976 D9: the approved row is two lines and a chevron,
+ *          the first row of a list has no hairline above it)
  *   F-212  a fact is printed once (no minutes or sets repeated, no repeated word)
  *          at the normal and at the largest text size
  *   F-234  a session with no sets says "No sets logged", never "0 sets"
@@ -96,22 +97,38 @@ describe('F-231: the session row', () => {
     expect(byLabel(tree, /^(Repeat|Delete)/)).toHaveLength(0);
   });
 
-  test('one named options control, at least 48 dp, a sibling of the row tap and never inside it', () => {
+  // LOC-976 D9: the approved row is two lines and a chevron. It never carries the chevron AND a second trailing
+  // control (the kit's rule, item 7), so the options are a hold on the row and the screen reader's "Options" action.
+  test('D9: the options are a hold on the row and a screen-reader action, never a control beside the chevron', () => {
     const onOptions = jest.fn();
     const onPress = jest.fn();
     const tree = render(<RecentSessionCard workout={WORKOUT} stats={STATS} onOptions={onOptions} onPress={onPress} />);
-    const options = byLabel(tree, /^Options for Back Width A, Tue 24 Nov$/).filter((n) => typeof n.props.onPress === 'function');
-    expect(options.length).toBeGreaterThan(0);
-    const style = flat(options[0].props.style);
-    expect(style.width).toBeGreaterThanOrEqual(touchTarget.minimum);
-    expect(style.minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
-    act(() => { options[0].props.onPress(); });
-    expect(onOptions).toHaveBeenCalledTimes(1);
-    expect(onPress).not.toHaveBeenCalled();
+    expect(byLabel(tree, /^Options for /).filter((n) => typeof n.props.onPress === 'function')).toHaveLength(0);
     const row = byLabel(tree, /^View summary for Back Width A/).find((n) => typeof n.props.onPress === 'function');
-    expect(row.findAll((n) => /^Options for /.test(n.props.accessibilityLabel || ''))).toHaveLength(0);
-    // No options control unless asked for.
-    expect(byLabel(render(<RecentSessionCard workout={WORKOUT} onPress={() => {}} />), /^Options for /)).toHaveLength(0);
+    expect(row.props.accessibilityActions).toEqual([{ name: 'options', label: 'Options for Back Width A' }]);
+    act(() => { row.props.onLongPress(); });
+    expect(onOptions).toHaveBeenCalledTimes(1);
+    act(() => { row.props.onAccessibilityAction({ nativeEvent: { actionName: 'options' } }); });
+    expect(onOptions).toHaveBeenCalledTimes(2);
+    expect(onPress).not.toHaveBeenCalled();
+    // Without the prop the row answers no hold.
+    const bare = byLabel(render(<RecentSessionCard workout={WORKOUT} onPress={() => {}} />), /^View summary for /).find((n) => typeof n.props.onPress === 'function');
+    expect(bare.props.onLongPress).toBeUndefined();
+    expect(bare.props.accessibilityActions).toBeUndefined();
+  });
+
+  test('D9: a row carries a chevron and no "more" glyph, and no third line listing the exercises', () => {
+    const tree = render(<RecentSessionCard workout={WORKOUT} stats={STATS} onOptions={() => {}} onPress={() => {}} exerciseNames={['Bench Press', 'Barbell Row']} />);
+    const names = tree.root.findAll((n) => typeof n.type !== 'string' && n.props && n.props.name).map((n) => n.props.name);
+    expect(names).toContain('chevron');
+    expect(names).not.toContain('more');
+    expect(text(tree)).not.toMatch(/Bench Press|Barbell Row/);
+  });
+
+  test('D9: the first row of a list draws no hairline above it, the others do', () => {
+    const top = (el) => flat(render(el).root.findAll((n) => n.type === 'View')[0].props.style).borderTopWidth;
+    expect(top(<RecentSessionCard workout={WORKOUT} onPress={() => {}} first />)).toBe(0);
+    expect(top(<RecentSessionCard workout={WORKOUT} onPress={() => {}} />)).toBeGreaterThan(0);
   });
 
   test('the row names itself for a screen reader: the title, the facts and the notes', () => {
@@ -143,7 +160,6 @@ describe('F-212: a fact is printed once', () => {
       <RecentSessionCard
         workout={{ ...WORKOUT, notes: 'felt strong' }}
         stats={STATS}
-        exerciseNames={['Bench Press', 'Barbell Row', 'Cable Fly']}
         onOptions={() => {}}
         onPress={() => {}}
       />,
@@ -153,19 +169,6 @@ describe('F-212: a fact is printed once', () => {
     expect((t.match(/\bmin\b/g) || [])).toHaveLength(1);
     expect((t.match(/\bsets?\b/g) || [])).toHaveLength(1);
     expect((t.match(/kg lifted/g) || [])).toHaveLength(1);
-  });
-
-  test('the exercise names are left out when the title already is those names', () => {
-    const tree = render(
-      <RecentSessionCard
-        workout={{ ...WORKOUT, routineName: null, name: 'Bench Press, Barbell Row' }}
-        stats={STATS}
-        exerciseNames={['Bench Press', 'Barbell Row']}
-        onPress={() => {}}
-      />,
-    );
-    expect((text(tree).match(/Bench Press/g) || [])).toHaveLength(1);
-    expect(text(tree).replace(/ \| /g, ' ')).not.toMatch(REPEATED_WORD);
   });
 });
 
@@ -189,14 +192,11 @@ describe('robustness at the largest text size', () => {
       <RecentSessionCard
         workout={{ ...WORKOUT, routineName: long }}
         stats={STATS}
-        exerciseNames={['Incline Dumbbell Press', 'Chest-supported Row', 'Lateral Raise', 'Cable Curl']}
         onPress={() => {}}
       />,
     ));
     const titleNode = tree.root.findAll((n) => n.type === 'Text' && [].concat(n.props.children).join('').includes('Upper Body Strength A'))[0];
     expect(titleNode.props.numberOfLines).toBe(2);
-    const names = tree.root.findAll((n) => n.type === 'Text' && [].concat(n.props.children).join('').includes('Incline Dumbbell Press'))[0];
-    expect(names.props.numberOfLines).toBe(2);
     const texts = tree.root.findAll((n) => n.type === 'Text');
     for (const n of texts) {
       const s = flat(n.props.style);
