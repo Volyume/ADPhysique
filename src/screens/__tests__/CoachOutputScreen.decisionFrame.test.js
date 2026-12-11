@@ -295,36 +295,71 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     expect(styleOf(line).fontSize).toBeGreaterThanOrEqual(15);
   });
 
-  // LOC-1018 (DC1): the approved frame has no "What stays the same" panel; the Nutrition panel carries the message.
-  // The held-decisions card is mounted directly with the persona's own hold ("Calorie target stays the same. Your
-  // weight trend is on target.") and draws nothing; with a safety block beside it, the block alone.
-  test('a plain hold draws no "What stays the same" rows; a safety block beside it is drawn, the hold is not', () => {
-    const { HeldDecisionsCard } = require('../CoachOutputScreen');
-    const hold = { type: 'calorie_hold', reason: 'Calorie target stays the same. Your weight trend is on target.' };
+  // LOC-1018 (DC1): the approved frame has no panel repeating "Calorie target stays the same", because the
+  // Nutrition panel says it. Only the ON-TARGET hold is that sentence and nothing else; every other hold the engine
+  // writes (weeklyCoach.js, "HELD DECISIONS") says something the Nutrition panel's fixed line does not, and a safety
+  // hold must always stay on screen. These are the engine's real hold types and reasons.
+  const REAL_HOLDS = [
+    { type: 'ffm_floor', reason: 'Calorie target held. Your seven-day average intake of 1450 kcal is at or below your safety floor of 1500 kcal. Eating below this level for long stretches can compromise recovery and lean mass.' },
+    { type: 'intake_read_failed', reason: 'Calorie target held. Your food diary could not be read this run, so the safety floor check could not confirm a reduction is safe. Nothing changes until the next successful check.' },
+    { type: 'calories', reason: 'Calories held. Wellbeing screen flagged restriction concerns.' },
+    { type: 'calories', reason: 'Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide.' },
+    { type: 'calories', reason: 'Calorie target stays the same. Early in a building phase, fast gain is mostly water and stored carbohydrate, so your coach waits for it to settle.' },
+    { type: 'calories', reason: 'Calorie target stays the same. Your gain is above the usual rate but still inside the range your coach allows for this phase.' },
+    { type: 'calories', reason: 'Calorie target stays the same. The last change needs more weeks to show up in your weight trend.' },
+    { type: 'calories', reason: 'Your calories stay where they are. Food was not tracked this week, so any change would be a guess.' },
+    { type: 'target_not_tested', reason: 'Calorie target stays the same. What you said in your check-in about your eating does not match the target you were given, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.' },
+    { type: 'awaiting_last_change', reason: 'Calorie target stays the same. It was raised recently and it has not had long enough to show in your weight trend. Changing it back now would tell your coach nothing.' },
+    { type: 'volume_outcome_memory', reason: 'Training volume stays the same. The last time more work was added, your recovery and your lifts went the other way, so your coach is not adding more this week.' },
+    { type: 'one_change_at_a_time', reason: 'Calorie target stays the same. Your training volume is changing this week, and changing both at once would make it impossible to tell which change made the difference.' },
+  ];
+  const ON_TARGET = { type: 'calories', reason: 'Calorie target stays the same. Your weight trend is on target.' };
+
+  test('the reasons used here are the engine\'s own, and the on-target one is the engine\'s sentence', () => {
+    const engine = require('fs').readFileSync(require('path').resolve(__dirname, '../../lib/weeklyCoach.js'), 'utf8');
+    const { ON_TARGET_HOLD_REASON } = require('../CoachOutputScreen');
+    expect(ON_TARGET_HOLD_REASON).toBe(ON_TARGET.reason);
+    expect(engine).toContain(`"${ON_TARGET.reason}"`);
+    for (const h of REAL_HOLDS) {
+      // each reason is written in the engine (the numbers and the raised/lowered word are its template slots)
+      const lead = h.reason.split(/\d+|raised/)[0].slice(0, 60);
+      expect(engine).toContain(lead);
+    }
+  });
+
+  test('only the on-target hold is left out; every real engine hold, safety holds included, is still drawn', () => {
+    const { HeldDecisionsCard, visibleHeldDecisions } = require('../CoachOutputScreen');
+    expect(visibleHeldDecisions([ON_TARGET])).toEqual([]);
+    expect(visibleHeldDecisions([ON_TARGET, ...REAL_HOLDS])).toEqual(REAL_HOLDS);
+    for (const hold of REAL_HOLDS) {
+      const shown = visibleHeldDecisions([ON_TARGET, hold]);
+      expect(shown).toEqual([hold]);
+      let tree;
+      TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: shown, energyUnit: 'kcal' })); });
+      const text = flat(tree);
+      // the card splits the reason at its first full stop, so each sentence is on screen
+      for (const sentence of hold.reason.split(/(?<=\.) /)) expect(text).toContain(sentence.replace(/\.$/, ''));
+      TestRenderer.act(() => { tree.unmount(); });
+    }
+  });
+
+  test('a safety block beside the on-target hold draws the block and not the repeated sentence', () => {
+    const { HeldDecisionsCard, visibleHeldDecisions, heldSectionLabel } = require('../CoachOutputScreen');
+    const shown = visibleHeldDecisions([ON_TARGET, { type: 'ed_pattern_cleared' }]);
+    expect(heldSectionLabel(shown)).toBe('Safety checks');
     let tree;
-    TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: [hold], energyUnit: 'kcal' })); });
-    expect(tree.toJSON()).toBeNull();
-    TestRenderer.act(() => { tree.unmount(); });
-    TestRenderer.act(() => {
-      tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: [hold, { type: 'ed_pattern_cleared' }], energyUnit: 'kcal' }));
-    });
+    TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: shown, energyUnit: 'kcal' })); });
     const text = flat(tree);
     const { ED_PATTERN_CLEARED_COPY } = require('../../lib/whyThisTemplates');
     expect(text).toContain(ED_PATTERN_CLEARED_COPY.title);
-    expect(text).not.toContain('Calorie target stays the same');
     expect(text).not.toContain('Your weight trend is on target');
     TestRenderer.act(() => { tree.unmount(); });
   });
 
-  test('(LOC-1018, DC1) hasSafetyDecision is true for each safety decision and false for a plain hold', () => {
-    const { hasSafetyDecision } = require('../CoachOutputScreen');
-    expect(hasSafetyDecision([{ type: 'ed_pattern_lockout' }])).toBe(true);
-    expect(hasSafetyDecision([{ type: 'ed_pattern_cleared' }])).toBe(true);
-    expect(hasSafetyDecision([{ type: 'rapid_loss_corrected' }, { type: 'calorie_hold' }])).toBe(true);
-    expect(hasSafetyDecision([{ type: 'calorie_hold' }, { type: 'volume_hold' }])).toBe(false);
-    expect(hasSafetyDecision([])).toBe(false);
-    expect(hasSafetyDecision(null)).toBe(false);
-    expect(hasSafetyDecision(undefined)).toBe(false);
+  test('the section is drawn only when a hold other than the on-target one is on file', () => {
+    const SRC = require('fs').readFileSync(require('path').resolve(__dirname, '../CoachOutputScreen.js'), 'utf8');
+    expect(SRC).toContain('const shownHeldDecisions = visibleHeldDecisions(heldDecisions);');
+    expect(SRC).toContain('{shownHeldDecisions.length > 0 ? (');
   });
 
   // LOC-1018 (DC2): plain values, no glyph after them, no smaller unit.
