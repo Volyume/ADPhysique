@@ -213,10 +213,10 @@ function buildPlan(ctx) {
   // Extra states of a screen, rendered as `NN-ScreenName-variant`.
   const VARIANTS = {
     // LOC-980 (H2): the logger with a personal best just earned: the set is logged through the screen's own
-    // Log set button (`interactKey`), the record line shows under the set table and the app's own toast says
+    // Log set button (`interactKey`), the earning row shows "Personal best" and the app's own toast says
     // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).
     ActiveWorkoutScreen: [
-      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the record line and the "New personal best" toast' },
+      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker and the "New personal best" toast' },
     ],
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },

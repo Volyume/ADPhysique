@@ -54,7 +54,7 @@ import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';
 import SetRowSheet from '../components/workout/session/SetRowSheet';
 import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import HistorySheet from '../components/workout/session/HistorySheet';
-import RecordLine, { recordText, celebrateRecord, toastRecord } from '../components/workout/session/RecordLine';
+import { celebrateRecord, toastRecord } from '../components/workout/session/recordFeedback';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
@@ -518,26 +518,43 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [entryField, setEntryField] = useState(null);
   const [editField, setEditField] = useState(null);
   const [rowSheet, setRowSheet] = useState(null);
-  // D220 addendum 36: the in-session record is a LINE OF THE CARD, under the
-  // set table (RecordLine), never a floating surface. Per exercise id, the
-  // latest record earned this session (or the honest first-lift line); the
-  // set that earned it must still be logged for the line to show, so a
-  // delete clears it by itself. The haptic and the announcement fire HERE,
-  // the moment the record is earned, whatever exercise the next render
-  // shows (a superset's log jumps to the partner; the feedback must not
-  // wait for the return). celebrateRef holds the exercise and the key of
-  // the record whose line still has its enter animation to play, consumed
-  // by the first render that shows that line on its own exercise, so a jump
-  // back or a remount never animates it twice.
-  const [exerciseRecords, setExerciseRecords] = useState({});
-  const celebrateRef = useRef(null);
-  const noteRecord = useCallback((exerciseId, record) => {
-    if (!exerciseId || !record) return;
-    celebrateRef.current = { exerciseId, key: `${record.type}|${recordText(record)}` };
-    setExerciseRecords((prev) => ({ ...prev, [exerciseId]: record }));
+  // The in-session record is feedback, not a line of the page (LOC-1016, L2:
+  // the approved frame draws nothing under the set table; the earning row
+  // carries its own "Personal best" marker and the toast names the set). The
+  // haptic, the announcement and the toast fire HERE, the moment the record is
+  // earned, whatever exercise the next render shows (a superset's log jumps to
+  // the partner; the feedback must not wait for the return).
+  // D229 addendum 9, item 2 (Share): the toast carries the "Share" action when
+  // a video of that set is saved, paired by the one rule (prVideoFor), and the
+  // action opens the PR card with that video in place. Hidden under calm mode
+  // or an open ED flag (only an explicit false from usePhotoSuppression shows
+  // it, fail closed). The screen's current exercise, clips and verdict are read
+  // from shareCtxRef, which every render refreshes (it is set below, once the
+  // exercise is known), so the callback reads them as they are when it fires.
+  const shareCtxRef = useRef(null);
+  const noteRecord = useCallback((record) => {
+    if (!record) return;
     celebrateRecord(record, { reduceMotion: !!reduceMotion });
+    const ctx = shareCtxRef.current;
+    const ex = ctx?.exercise;
+    const clip = ctx && ctx.suppressed === false && record.type !== 'first_lift' && ex?.id
+      ? (prVideoFor(ctx.clips, [{ ...record, exerciseId: ex.id, exerciseName: ex.name }])?.clip ?? null)
+      : null;
+    // Opens the share screen on the PR card for this record with its video in
+    // place. No sessionData (the session is not finished), so the PR card is
+    // the card; nothing is posted anywhere by this. The session list keeps one
+    // PR per exercise, the most significant, so this exercise's entry in the
+    // list handed over is this record: the share screen's own pairing
+    // (clipMatchesPR over prList) then lands on the record the video is of.
+    const share = clip ? () => {
+      const live = shareCtxRef.current;
+      if (!live?.workoutId) return;
+      const prData = { ...record, exerciseId: ex.id, exerciseName: ex.name, units: live.units, setId: record.setId, setNumber: record.setNumber };
+      const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];
+      live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });
+    } : null;
     // The approved personal-best moment: "New personal best: 34 kg × 9" (not for a first lift, not under calm mode).
-    toastRecord(record, (message) => toast.show(message));
+    toastRecord(record, (message, options) => toast.show(message, options), share ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share } : null);
   }, [reduceMotion, toast]);
   // Stage D (D220): the rest length behind a section header's timer well.
   // `restOverrides` is this session's chosen length per exercise id (so a
@@ -923,6 +940,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   const currentEntry = workoutExercises[currentExerciseIndex];
   const exercise = currentEntry?.exercise;
+  shareCtxRef.current = { exercise, clips: clipFlow.clips, suppressed: clipsSuppressed, workoutId: activeWorkout?.id, units, detectedPRs, navigation };
   const routineExercise = currentEntry?.routineExercise;
   // EL-7/EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
   // circuit membership is a property of the ROUTINE's stored prescription
@@ -3740,7 +3758,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // (PRCelebration renders its calm first-lift toast), and it never
         // joins the session's PR list. From set two onwards there is a bar,
         // so from set two onwards a record is possible.
-        noteRecord(exercise.id, {
+        noteRecord({
           type: 'first_lift',
           weight: setData.weight,
           reps: setData.actualReps,
@@ -3748,7 +3766,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setId: setData.id,
         });
       } else if (prs.length > 0) {
-        noteRecord(exercise.id, { ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });
+        noteRecord({ ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });
         // Keep one PR per exercise (the most significant), so a multi-set,
         // multi-exercise session reports a handful of PRs, not dozens. The
         // per-set celebration above still fires each time a new best lands.
@@ -4209,19 +4227,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);
         const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;
         if (editedPrs.length > 0 && editPrHistory.length > 0) {
-          noteRecord(exercise.id, { ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });
-        } else {
-          // The edited set earned the line and is no longer a record (pre-
-          // build review 2026-10-09): a record's line goes; a first lift's
-          // line follows the edited numbers, quietly.
-          setExerciseRecords((prev) => {
-            const cur = prev[exercise.id];
-            if (!cur || cur.setId !== editingSet.id) return prev;
-            if (cur.type === 'first_lift') return { ...prev, [exercise.id]: { ...cur, weight, reps: actualReps } };
-            const next = { ...prev };
-            delete next[exercise.id];
-            return next;
-          });
+          noteRecord({ ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });
         }
         setDetectedPRs(prev => {
           const withoutThisSet = prev.filter(p => p.setId !== editingSet.id);
@@ -4465,15 +4471,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const at = loggedSets.findIndex((x) => x.id === target.id);
       const shownNumber = at >= 0 ? countProgressSets(loggedSets.slice(0, at)) + 1 : undefined;
       if (prs.length > 0 && prHistoryLength > 0) {
-        noteRecord(exercise.id, { ...prs[0], units, setId: target.id, setNumber: shownNumber });
-      } else {
-        setExerciseRecords((prev) => {
-          const cur = prev[exercise.id];
-          if (!cur || cur.setId !== target.id) return prev;
-          const next = { ...prev };
-          delete next[exercise.id];
-          return next;
-        });
+        noteRecord({ ...prs[0], units, setId: target.id, setNumber: shownNumber });
       }
       setDetectedPRs((prev) => {
         const without = prev.filter((r) => r.setId !== target.id);
@@ -6294,84 +6292,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       testIDs: { row: `volyume-pending-row-${n}` },
     });
   }
-  // D220 addendum 36: the record line under the table. The latest record
-  // earned on this exercise this session, shown only while the set that
-  // earned it is still logged; celebrated on the render that follows the
-  // log that earned it (celebrateRef) and never again.
-  const exerciseRecord = (() => {
-    const r = exercise?.id ? exerciseRecords[exercise.id] : null;
-    if (!r) return null;
-    if (r.setId && !loggedSets.some((row) => row.id === r.setId)) return null;
-    return r;
-  })();
-  const recordKey = exerciseRecord ? `${exerciseRecord.type}|${recordText(exerciseRecord)}` : null;
-  const animateRecord = recordKey != null
-    && celebrateRef.current?.exerciseId === exercise?.id
-    && celebrateRef.current?.key === recordKey;
-  // Consumed only once that line has rendered (RecordLine's own effect runs
-  // first, as a child's does), never by a render of another exercise.
-  useEffect(() => { if (animateRecord) celebrateRef.current = null; }, [animateRecord]);
-  // D229 addendum 9, item 1: "A PR if you hit it", before the set. Only when
-  // the numbers ALREADY in the next row's box would be a record, judged as
-  // handleCompleteSet will judge them on log: the same validation (its
-  // parsing and its weight-and-reps gate), the same history (all-time sets
-  // plus this session's, working sets only), detectPR with the same exercise
-  // argument (load semantics), and the dialled set's own type and evidence
-  // class. No history read yet, a failed read, or a read for another
-  // exercise means no offer: never a guess. It names no number of its own
-  // and never says what would make a record. The row must be free (the
-  // row's own record, which is null once the set that earned it is deleted).
-  const recordOfferHistory = useMemo(() => [
-    ...allTimeSets.filter(isWorkingSetRow),
-    ...loggedSets.filter(isWorkingSetRow),
-  ], [allTimeSets, loggedSets]);
-  // Memoised: detectPR over the whole history is not re-run on renders that
-  // change none of its inputs (the refs it reads only change alongside
-  // allTimeSets, which recordOfferHistory already keys on).
-  const nextSetWouldBePR = useMemo(() => {
-    if (!exercise?.id || exerciseRecord) return false;
-    if (!historyLoadedRef.current || historyExerciseRef.current !== exercise.id) return false;
-    if (!nextRowShown || isWarmupEntry || cluster || perSide) return false;
-    const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass };
-    if (!isE1rmEligibleRow(offerSet)) return false;
-    const entry = validateSetEntryValue({ value: currentSet, exercise, units });
-    if (!entry.ok || !entry.isWeightReps || recordOfferHistory.length === 0) return false;
-    return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units).length > 0;
-  }, [exercise, exerciseRecord, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory]);
-  // The row's two video actions. HIDDEN under calm mode or an open ED flag,
-  // FAIL CLOSED: only an explicit false from usePhotoSuppression shows
-  // either. The offer also needs room for another video.
-  const recordOffer = (nextSetWouldBePR && clipsSuppressed === false && !isFull(clipFlow.count))
-    ? { text: CLIP_STRINGS.prOfferText, actionLabel: CLIP_STRINGS.prOfferAction, a11y: CLIP_STRINGS.rowA11y, onAction: handleRecordClip }
-    : null;
-  // D229 addendum 9, item 2: "Share", after the set. An earned record (never
-  // the first lift) whose set has a saved video, paired by the one rule.
-  const recordShareClip = (clipsSuppressed === false && exerciseRecord && exerciseRecord.type !== 'first_lift' && exercise?.id)
-    ? (prVideoFor(clipFlow.clips, [{ ...exerciseRecord, exerciseId: exercise.id, exerciseName: exercise.name }])?.clip ?? null)
-    : null;
-  // Opens the share screen on the PR card for this record with its video in
-  // place. No sessionData (the session is not finished), so the PR card is
-  // the card; nothing is posted anywhere by this. The session list keeps one
-  // PR per exercise, the most significant, which can be an earlier set of
-  // this exercise than the one this row names, so this exercise's entry in
-  // the list handed over is this record: the share screen's own pairing
-  // (clipMatchesPR over prList) then lands on the record the video is of.
-  function handleShareRecord() {
-    if (!recordShareClip || !exerciseRecord || !activeWorkout?.id || !exercise?.id) return;
-    const prData = {
-      ...exerciseRecord,
-      exerciseId: exercise.id,
-      exerciseName: exercise.name,
-      units,
-      setId: exerciseRecord.setId,
-      setNumber: exerciseRecord.setNumber,
-    };
-    const prList = [prData, ...detectedPRs.filter((p) => p?.exerciseId !== exercise.id)];
-    navigation.navigate('ShareCard', { workoutId: activeWorkout.id, prData, prList, clipId: recordShareClip.id, units });
-  }
-  const recordShareAction = recordShareClip
-    ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: handleShareRecord }
-    : null;
   function rowSheetTitleFor(set, warm, progressNum) {
     if (warm) return 'Warm-up';
     const type = set.setType ?? set.set_type ?? 'straight';
@@ -6481,11 +6401,37 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   let nextExerciseIndex = currentExerciseIndex + 1;
   while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
   const nextExerciseName = nextExerciseIndex < workoutExercises.length ? (workoutExercises[nextExerciseIndex]?.exercise?.name ?? null) : null;
+  // D229 addendum 9, item 1: "This set would be a new PR", before the set, said
+  // on the exercise menu's Film row (LOC-1016, L2: no line under the set table
+  // draws it any more). Only when the numbers ALREADY in the next row's box
+  // would be a record, judged as handleCompleteSet will judge them on log: the
+  // same validation, the same history (all-time sets plus this session's,
+  // working sets only), detectPR with the same exercise argument (load
+  // semantics), and the dialled set's own type and evidence class. No history
+  // read yet, a failed read, or a read for another exercise means no wording:
+  // never a guess. It names no number of its own.
+  const recordOfferHistory = useMemo(() => [
+    ...allTimeSets.filter(isWorkingSetRow),
+    ...loggedSets.filter(isWorkingSetRow),
+  ], [allTimeSets, loggedSets]);
+  // Memoised: detectPR over the whole history is not re-run on renders that
+  // change none of its inputs (the refs it reads only change alongside
+  // allTimeSets, which recordOfferHistory already keys on).
+  const nextSetWouldBePR = useMemo(() => {
+    if (!exercise?.id) return false;
+    if (!historyLoadedRef.current || historyExerciseRef.current !== exercise.id) return false;
+    if (!nextRowShown || isWarmupEntry || cluster || perSide) return false;
+    const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass };
+    if (!isE1rmEligibleRow(offerSet)) return false;
+    const entry = validateSetEntryValue({ value: currentSet, exercise, units });
+    if (!entry.ok || !entry.isWeightReps || recordOfferHistory.length === 0) return false;
+    return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units).length > 0;
+  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory]);
   // The exercise menu: only what can act on this exercise right now.
   const exerciseMenuRows = [
     { key: 'swap', label: 'Swap exercise', icon: 'swap-horizontal', onPress: handleOpenSwap, testID: 'volyume-menu-swap' },
     clipsSuppressed === false
-      ? { key: 'film', label: 'Film a set', detail: 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
+      ? { key: 'film', label: 'Film a set', detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
       : null,
     { key: 'add-set', label: 'Add set', icon: 'add', onPress: armExtraSet, testID: 'volyume-menu-add-set' },
     canRemovePendingSet(targetSets, workingLogged)
@@ -6902,15 +6848,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           </View>
-          {/* D220 addendum 36: the record, as a row under the rows it belongs
-              to, left aligned. No floating surface; nothing is covered. */}
-          {/* D229 addendum 9: the same row carries the PR moment's video
-              actions ("A PR if you hit it" with Record it before the set,
-              Share after it), hidden under calm mode or an open ED flag. */}
-          {exerciseRecord || recordOffer ? (
-            <RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />
-          ) : null}
-
           {/* Add set is the one under-table verb the loop uses often; Remove
               set, Swap and Film live in the exercise menu, so the four are no
               longer drawn with the same weight. */}

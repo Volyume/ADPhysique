@@ -8,7 +8,7 @@
  *
  * Pins, each written to fail if broken:
  *   1. the plan names a logger variant that presses a step (`interactKey`) and asks for the real toast;
- *   2. the driver defines that step, and the step fails the render when the record line or the toast is
+ *   2. the driver defines that step, and the step fails the render when the row marker or the toast is
  *      missing, so a state that was not reached is never reported as rendered;
  *   3. the Toast mock hands the real provider and the real hook to a mount that asks for it, and keeps the
  *      no-op for every other screen, so no other render changes.

@@ -1,30 +1,28 @@
 /**
- * The logger's PR moment with a video (D229 addendum 9, items 1 and 2, under
- * the lead's rulings of 2026-10-15). Source guards (fs + regex): the screen is
- * impractical to mount whole, so the wiring is pinned where it lives; the row
- * itself is pinned in RecordLine.prMoment.test.js and the words in the clips
- * rules suites. Written to fail if:
- *   - the threshold line comes back: workoutRecordLine stays banned from the
- *     screen (D220 addendum 9, founder render verdict), the offer names no
- *     number of its own, and its ONLY maths is one detectPR call;
- *   - the offer stops judging the box as the log will: the history it reads
- *     must be the log's own (all-time sets plus this session's, working sets
- *     only), the numbers the log's own validation, the exercise argument the
+ * The logger's PR moment with a video (D229 addendum 9, items 1 and 2, under the lead's rulings of 2026-10-15),
+ * after LOC-1016 (L2). The approved frame draws nothing under the set table, so the row that carried both video
+ * actions is gone, and the two actions moved to places the approved layout already has (CEO ruling pending on
+ * the move; the reviewer's fallback, built so no founder-ordered feature is dropped unruled):
+ *   - item 1, the offer: "This set would be a new PR" is the exercise menu's Film row wording;
+ *   - item 2, Share: the personal-best toast's action.
+ * Source guards (fs + regex; the screen is impractical to mount whole, so the wiring is pinned where it lives).
+ * Written to fail if:
+ *   - the threshold line comes back: workoutRecordLine stays banned from the screen (D220 addendum 9, founder
+ *     render verdict), the offer names no number of its own, and its ONLY maths is one detectPR call;
+ *   - the offer stops judging the box as the log will: the history it reads must be the log's own (all-time sets
+ *     plus this session's, working sets only), the numbers the log's own validation, the exercise argument the
  *     log's (load semantics), the dialled set's own type and evidence class;
- *   - it can speak without that history: not loaded, a failed read, or a
- *     history read for another exercise (the one render after an exercise
- *     change, before the reset runs) all mean no offer;
- *   - it shows over an earned record, on a warm-up, mid-cluster or mid-pair;
- *   - either video action (the PR offer, Share, or the exercise menu's Film row)
- *     shows under calm mode or an open ED flag (only an
- *     explicit false from usePhotoSuppression), or the offer shows with no
+ *   - it can speak without that history: not loaded, a failed read, or a history read for another exercise;
+ *   - it shows on a warm-up, mid-cluster or mid-pair, or on the Film row when the row is withheld, or with no
  *     room for another video;
- *   - a PR the logger makes loses its set number (all three writes), or the
- *     number stops being the one the rows and the Now card show;
- *   - Share stops opening the PR card with its video, or sends sessionData.
- * The behaviour block at the end runs the REAL validation and detectPR on the
- * synthetic set the offer builds, so the explicit eligibility gate and
- * detectPR's own cannot disagree.
+ *   - either video action (the offer's wording, Share, or the Film row) shows under calm mode or an open ED flag
+ *     (only an explicit false from usePhotoSuppression), or the toast speaks under calm mode;
+ *   - a PR the logger makes loses its set number (all three writes), or the number stops being the one the rows
+ *     show;
+ *   - Share stops opening the PR card with its video, or sends sessionData;
+ *   - a record line, per-exercise record state or RecordLine component comes back under the table.
+ * The behaviour block at the end runs the REAL validation and detectPR on the synthetic set the offer builds, so
+ * the explicit eligibility gate and detectPR's own cannot disagree.
  */
 import fs from 'fs';
 import path from 'path';
@@ -44,7 +42,7 @@ function block(startMarker, endMarker) {
   return SRC.slice(start, end + endMarker.length);
 }
 
-const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, exerciseRecord, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory]);');
+const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory]);');
 
 describe('the threshold line stays gone (D220 addendum 9)', () => {
   test('workoutRecordLine is never imported, buildRecordLine never called', () => {
@@ -58,19 +56,31 @@ describe('the threshold line stays gone (D220 addendum 9)', () => {
     expect(offer.split('detectPR(').length - 1).toBe(1);
     expect(offer).toContain('return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units).length > 0;');
     expect(offer).not.toMatch(/calculate1RM|Math\.|previousValue|\.value\b/);
-    // The screen as a whole: the log, the edit, the offer and (2026-10-17) the
-    // re-check after a logged set's type changes, nothing more.
+    // The screen as a whole: the log, the edit, the offer and the re-check after a logged set's type changes.
     expect(SRC.split('detectPR(').length - 1).toBe(4);
-  });
-
-  test('the offer renders no number of its own: its words are the rule\'s, nothing computed', () => {
-    expect(SRC).toContain('? { text: CLIP_STRINGS.prOfferText, actionLabel: CLIP_STRINGS.prOfferAction, a11y: CLIP_STRINGS.rowA11y, onAction: handleRecordClip }');
-    const offerObject = block('const recordOffer = (', '\n    : null;');
-    expect(offerObject).not.toMatch(/weight|reps|\$\{|units/);
   });
 });
 
-describe('the offer judges the box exactly as the log will', () => {
+describe('nothing is drawn under the set table for a record (LOC-1016, L2)', () => {
+  test('no record line: the component, its props and its per-exercise state are gone', () => {
+    expect(SRC).not.toMatch(/<RecordLine\b|RecordLine'/);
+    expect(SRC).not.toMatch(/exerciseRecords?\b|animateRecord|celebrateRef|recordOffer\b|recordShareClip|recordShareAction|handleShareRecord/);
+    expect(SRC).not.toContain('volyume-record-line');
+  });
+
+  test('the feedback is still raised where a record is earned: noteRecord announces, buzzes and toasts', () => {
+    expect(SRC).toContain("import { celebrateRecord, toastRecord } from '../components/workout/session/recordFeedback';");
+    expect(SRC).toMatch(/const noteRecord = useCallback\(\(record\) => \{\s*if \(!record\) return;\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
+    expect(SRC).toContain('toastRecord(record, (message, options) => toast.show(message, options), share ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share } : null);');
+  });
+});
+
+describe('item 1: "This set would be a new PR" is the Film row\'s wording, judged as the log will judge it', () => {
+  test('the words are the rule\'s, nothing computed, and only when there is room for another video', () => {
+    expect(SRC).toContain("detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.'");
+    expect(SRC).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
+  });
+
   test('the history is the log\'s own: all-time sets plus this session\'s, working sets only', () => {
     expect(SRC).toMatch(/const recordOfferHistory = useMemo\(\(\) => \[\s*\.\.\.allTimeSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\], \[allTimeSets, loggedSets\]\);/);
     // The log path it mirrors.
@@ -87,48 +97,43 @@ describe('the offer judges the box exactly as the log will', () => {
     expect(SRC).toMatch(/import \{\s*detectPR,\s*bestPRPerExercise,\s*generateDeloadPrescription,\s*isE1rmEligibleRow,\s*\} from '\.\.\/lib\/algorithms';/);
   });
 
-  test('no history, a failed read, or another exercise\'s history means no offer', () => {
+  test('no history, a failed read, or another exercise\'s history means no wording', () => {
     const offer = OFFER();
     expect(offer).toContain('if (!historyLoadedRef.current || historyExerciseRef.current !== exercise.id) return false;');
     expect(SRC).toContain('const historyExerciseRef = useRef(null);');
-    // Cleared with the reset, set only where the read lands (after the pinned
-    // lines the race guard reads, never between them).
     expect(SRC).toMatch(/setAllTimeSets\(\[\]\);\s*\n\s*historyLoadedRef\.current = false;\s*\n\s*historyExerciseRef\.current = null;/);
     expect(SRC).toMatch(/setAllTimeSets\(allTime\);\s*\n\s*historyLoadedRef\.current = true;\s*\n\s*historyExerciseRef\.current = exercise\.id;/);
     expect(SRC.split('historyExerciseRef.current = ').length - 1).toBe(2);
   });
 
-  test('never over the row\'s own record, a warm-up, a cluster or a per-side pair in progress, or a hidden next row', () => {
-    const offer = OFFER();
-    expect(offer).toContain('if (!exercise?.id || exerciseRecord) return false;');
-    expect(offer).toContain('if (!nextRowShown || isWarmupEntry || cluster || perSide) return false;');
-    // The row's own record (null once the set that earned it is deleted).
-    expect(offer).not.toContain('exerciseRecords[');
+  test('never on a warm-up, a cluster or a per-side pair in progress, or a hidden next row', () => {
+    expect(OFFER()).toContain('if (!nextRowShown || isWarmupEntry || cluster || perSide) return false;');
   });
 });
 
-describe('both video actions are hidden under calm mode or an open ED flag, fail closed', () => {
-  test('the offer: an explicit false, and room for another video', () => {
-    expect(SRC).toContain('const recordOffer = (nextSetWouldBePR && clipsSuppressed === false && !isFull(clipFlow.count))');
+describe('item 2: Share is the personal-best toast\'s action, and opens the PR card with its video, and nothing else', () => {
+  const NOTE = () => block('const noteRecord = useCallback((record) => {', '\n  }, [reduceMotion, toast]);');
+
+  test('only on an explicit false, for a real record (never the first lift), with a video of that set by the one rule', () => {
+    const note = NOTE();
+    expect(note).toContain("const clip = ctx && ctx.suppressed === false && record.type !== 'first_lift' && ex?.id");
+    expect(note).toContain('? (prVideoFor(ctx.clips, [{ ...record, exerciseId: ex.id, exerciseName: ex.name }])?.clip ?? null)');
+    expect(SRC).toContain('shareCtxRef.current = { exercise, clips: clipFlow.clips, suppressed: clipsSuppressed,');
   });
 
-  test('Share: an explicit false, a real record (never the first lift), and a video of that set by the one rule', () => {
-    expect(SRC).toContain("const recordShareClip = (clipsSuppressed === false && exerciseRecord && exerciseRecord.type !== 'first_lift' && exercise?.id)");
-    expect(SRC).toContain('? (prVideoFor(clipFlow.clips, [{ ...exerciseRecord, exerciseId: exercise.id, exerciseName: exercise.name }])?.clip ?? null)');
-    expect(SRC).toContain('const recordShareAction = recordShareClip');
-    expect(SRC).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
+  test('the hand-off: this record with its exercise and set, the session list led by it, the video, no sessionData', () => {
+    const note = NOTE();
+    expect(note).toMatch(/const prData = \{ \.\.\.record, exerciseId: ex\.id, exerciseName: ex\.name, units: live\.units, setId: record\.setId, setNumber: record\.setNumber \};/);
+    expect(note).toContain('const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];');
+    expect(note).toContain("live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });");
+    const code = note.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+    expect(code).not.toContain('sessionData');
+    expect(code).not.toMatch(/post|community|upload/i);
   });
+});
 
-  test('the row renders for a record or an offer, with both actions handed in', () => {
-    // RE-PINNED (LOC-863, piece 6): RecordLine now draws both actions as a
-    // TextAction (amber dot and ink words), but the screen still hands them in
-    // as the same two props, each already gated on clipsSuppressed === false.
-    expect(SRC).toContain('{exerciseRecord || recordOffer ? (');
-    expect(SRC).toContain('<RecordLine record={exerciseRecord} celebrate={animateRecord} reduceMotion={!!reduceMotion} offer={recordOffer} action={recordShareAction} />');
-    expect(SRC.split('<RecordLine ').length - 1).toBe(1);
-  });
-
-  test('the menu\'s Film hears the same verdict: the row exists only on an explicit false, and neither sheet file carries a clip prop', () => {
+describe('the Film row (which carries the offer\'s wording) is hidden under calm mode or an open ED flag, fail closed', () => {
+  test('the menu\'s Film hears the verdict: the row exists only on an explicit false, and neither sheet file carries a clip prop', () => {
     // RE-PINNED (LOC-863, piece 6): the set card and its footer (onFilm) are
     // gone. Film is now a row of the exercise menu, built in the screen's
     // exerciseMenuRows, and the row is present only when clipsSuppressed is an
@@ -138,25 +143,25 @@ describe('both video actions are hidden under calm mode or an open ED flag, fail
     expect(SRC).toContain("clipsSuppressed === false\n      ? { key: 'film', label: 'Film a set',");
     expect(SRC).toContain("onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }\n      : null,");
     expect(SRC).not.toContain('onFilm=');
-    expect(SHEETS).not.toMatch(/nextSetWouldBePR|clipsSuppressed|handleRecordClip/);
-    expect(LOGGER_SHEETS).not.toMatch(/nextSetWouldBePR|clipsSuppressed|handleRecordClip/);
+    expect(SHEETS).not.toMatch(/clipsSuppressed|handleRecordClip/);
+    expect(LOGGER_SHEETS).not.toMatch(/clipsSuppressed|handleRecordClip/);
   });
 });
 
 describe('every PR the logger makes carries the set number the rows show', () => {
-  test('the log path: the number before the set joins loggedSets, on the line and in the session list', () => {
+  test('the log path: the number before the set joins loggedSets, in the record and in the session list', () => {
     const complete = block('async function handleCompleteSet(', '\n  }\n');
     expect(complete).toContain('const shownSetNumber = countProgressSets(loggedSets) + 1;');
     expect(complete.indexOf('const shownSetNumber')).toBeLessThan(complete.indexOf('setLoggedSets(newLoggedSets);'));
-    expect(complete).toContain('noteRecord(exercise.id, { ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });');
+    expect(complete).toContain('noteRecord({ ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });');
     expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber })),');
   });
 
-  test('the edit path: the edited set\'s own number, on the line and in the session list', () => {
+  test('the edit path: the edited set\'s own number, in the record and in the session list', () => {
     const edit = block('async function handleSaveEditedSet()', '\n  }\n');
     expect(edit).toContain('const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);');
     expect(edit).toContain('const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;');
-    expect(edit).toContain('noteRecord(exercise.id, { ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });');
+    expect(edit).toContain('noteRecord({ ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });');
     expect(edit).toContain('...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber })),');
   });
 
@@ -169,18 +174,6 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     const sets = [{ setType: 'warmup' }, { setType: 'straight' }, { setType: 'dropset' }, { setType: 'straight' }];
     expect(countProgressSets(sets.slice(0, 1)) + 1).toBe(1);
     expect(countProgressSets(sets) + 1).toBe(3);
-  });
-});
-
-describe('Share opens the PR card with its video, and nothing else', () => {
-  test('the hand-off: this record with its exercise and set, the session list led by it, the video, no sessionData', () => {
-    const share = block('function handleShareRecord() {', '\n  }\n');
-    expect(share).toMatch(/const prData = \{\s*\.\.\.exerciseRecord,\s*exerciseId: exercise\.id,\s*exerciseName: exercise\.name,\s*units,\s*setId: exerciseRecord\.setId,\s*setNumber: exerciseRecord\.setNumber,\s*\};/);
-    expect(share).toContain('const prList = [prData, ...detectedPRs.filter((p) => p?.exerciseId !== exercise.id)];');
-    expect(share).toContain("navigation.navigate('ShareCard', { workoutId: activeWorkout.id, prData, prList, clipId: recordShareClip.id, units });");
-    expect(share).not.toContain('sessionData');
-    expect(share).not.toMatch(/post|community|upload/i);
-    expect(SRC).toContain('? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: handleShareRecord }');
   });
 });
 

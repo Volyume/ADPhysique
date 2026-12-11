@@ -37,7 +37,7 @@ import { formatLoggedSet } from '../workoutHelpers';
 import { buildRecordLine } from '../workoutRecordLine';
 import { setString, prHeroRuns, weightString } from '../shareCard/drawShareCard';
 import { buildWeeklyRecapParams } from '../shareCard/greatWeek';
-import { recordText } from '../../components/workout/session/RecordLine';
+import { recordText } from '../../components/workout/session/recordFeedback';
 import { bodyForKind } from '../../components/community/PostCard';
 import { postRowLines } from '../../components/community/PostRow';
 

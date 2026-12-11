@@ -226,30 +226,48 @@ describe('D219 learner data path: the logger records whether an entry was typed 
     });
   });
 
-  // LOC-863 (review of piece 6): the personal-best state rendered from the REAL flow, not a seeded one. A set
-  // heavier than anything on record is logged through the screen, so `exerciseRecord` is earned, the set's
-  // row carries the amber dot and the words "Personal best", the record line under the table says it in
-  // words, and the pre-set "would be a new PR" offer is gone (it never shows beside an earned record).
-  test('a set that beats the record: the row says "Personal best", the record line carries the words, the offer is gone', async () => {
+  // LOC-863 (review of piece 6) and LOC-1016 (L2): the personal-best state rendered from the REAL flow, not a
+  // seeded one. A set heavier than anything on record is logged through the screen: the set's row carries the amber
+  // dot and the words "Personal best", and that is all the table says. The approved frame draws no record line
+  // under the table (no "New heaviest weight" / "Most reps at" words); the offer's words live on the exercise menu's Film row.
+  const collect = (node, out = []) => {
+    if (node == null) return out;
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+    if (Array.isArray(node)) { node.forEach((n) => collect(n, out)); return out; }
+    if (node.children) collect(node.children, out);
+    return out;
+  };
+  const screenText = (tree) => collect(tree.toJSON()).join('  ').replace(/\u00a0/g, ' ');
+  const hostsWith = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
+
+  test('a set that beats the record: the row says "Personal best" and nothing is drawn under the table for it', async () => {
     await withMountedLogger('exET6', async ({ tree }) => {
-      const collect = (node, out = []) => {
-        if (node == null) return out;
-        if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
-        if (Array.isArray(node)) { node.forEach((n) => collect(n, out)); return out; }
-        if (node.children) collect(node.children, out);
-        return out;
-      };
-      const text = () => collect(tree.toJSON()).join('  ').replace(/\u00a0/g, ' ');
       await typeWeight(tree, 90);
       await tapLog(tree);
-      expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-flag').length).toBeGreaterThan(0);
-      expect(text()).toMatch(/Personal best/);
-      expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-line').length).toBeGreaterThan(0);
-      // The most significant record of the set is the line (here the estimated max); the best set follows the set.
-      expect(text()).toMatch(/New (heaviest weight|estimated max)/);
+      expect(hostsWith(tree, 'volyume-record-flag').length).toBeGreaterThan(0);
+      expect(screenText(tree)).toMatch(/Personal best/);
+      expect(hostsWith(tree, 'volyume-record-line')).toHaveLength(0);
+      expect(screenText(tree)).not.toMatch(/New (heaviest weight|estimated max)|Most reps at/);
       // RE-POINTED (LOC-863, piece 6): the best set is written by the one producer (kgByReps), thin spaces round the cross.
-      expect(text()).toMatch(/Best set\s+90\s*kg\s*\u00D7\s*13/);
-      expect(text()).not.toMatch(/would be a new PR/);
+      expect(screenText(tree)).toMatch(/Best set\s+90\s*kg\s*\u00D7\s*13/);
+    }, { allTime: true });
+  });
+
+  // LOC-1016 (L2): three logged sets all stay on the page. Production folded them behind "2 earlier sets
+  // logged" and drew a "Most reps at ..." line under the table; the approved frame keeps every row.
+  test('three logged sets: every row is drawn, no fold line, no record line under the table', async () => {
+    await withMountedLogger('exET7', async ({ tree, calls }) => {
+      await typeWeight(tree, 90);
+      await tapLog(tree); // set 1: a record
+      await tapLog(tree); // set 2
+      await tapLog(tree); // set 3
+      expect(calls).toHaveLength(3);
+      for (const i of [0, 1, 2]) expect(hostsWith(tree, `volyume-set-row-${i}`).length).toBeGreaterThan(0);
+      expect(screenText(tree)).not.toMatch(/earlier sets? logged/i);
+      expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /earlier logged sets?/i.test(n.props.accessibilityLabel))).toHaveLength(0);
+      expect(hostsWith(tree, 'volyume-record-line')).toHaveLength(0);
+      expect(screenText(tree)).not.toMatch(/Most reps at|New heaviest weight|New estimated max/);
+      expect(hostsWith(tree, 'volyume-record-flag').length).toBeGreaterThan(0);
     }, { allTime: true });
   });
 });

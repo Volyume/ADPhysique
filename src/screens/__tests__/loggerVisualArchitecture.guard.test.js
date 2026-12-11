@@ -82,16 +82,9 @@ describe('the focused exercise: one table, and only the active exercise mounts r
 });
 
 describe('active-set stability: completing work never pushes the input away (hard law)', () => {
-  test('3+ logged rows fold behind one constant-height line inside the table; only the last stays expanded', () => {
-    expect(SET_TABLE).toContain('const FOLD_AT = 3;');
-    expect(SET_TABLE).toContain('const foldable = loggedAt.length >= FOLD_AT;');
-    expect(SET_TABLE).toMatch(/const hidden = collapsed\s*&& row && row\.check === 'logged'\s*&& i !== lastLogged/);
-    // The fold is a toggle the athlete controls, spoken to screen readers.
-    expect(SET_TABLE).toContain("? `Show ${hiddenCount} earlier logged ${plural(hiddenCount, 'set', 'sets')}`");
-    expect(SET_TABLE).toContain("'Hide earlier logged sets'");
-    // The screen keeps no fold state of its own: the table remounts with the
-    // active section, so a long session's history never greets the next
-    // exercise pre-expanded.
+  test('every logged row stays in the table: no fold (LOC-1016, L2, the approved frame keeps each set on the page)', () => {
+    expect(SET_TABLE).not.toMatch(/FOLD_AT|foldable|FoldLine|earlier logged sets/);
+    // The screen keeps no fold state of its own either.
     expect(SRC).not.toContain('historyExpanded');
   });
 
@@ -244,11 +237,11 @@ describe('estimated-max/PR split (failure 7): record system intact, routine copy
     expect(SRC).toContain("record: detectedPRs.some((pr) => pr.setId === s.id),");
     expect(SRC).not.toMatch(/primaryIcon=\{[^}]*trophy/);
     expect(strip(SET_ROW)).not.toMatch(/trophy/);
-    // D220 addendum 36 (founder device verdict 2026-10-09): the record
-    // EARNED is a line of the card under the table (RecordLine), never a
-    // floating surface; the threshold line above stays banned.
-    expect(SRC).toContain('noteRecord(exercise.id');
-    expect(SRC).toContain('<RecordLine record={exerciseRecord} celebrate={animateRecord}');
+    // LOC-1016 (L2): the record EARNED is feedback (the row's own "Personal best" marker, the toast, the
+    // announcement and the haptic through noteRecord), never a line under the table; the threshold line above
+    // stays banned.
+    expect(SRC).toContain('noteRecord({');
+    expect(SRC).not.toMatch(/<RecordLine\b/);
     expect(SRC).not.toContain('showPRCelebration');
     expect(SRC).not.toContain('loggerNoticeTop');
     expect(SRC).not.toContain('loggerBottomInset');

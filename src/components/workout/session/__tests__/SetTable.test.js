@@ -14,8 +14,9 @@
  *     and is drawn only when the screen gives it a handler;
  *   - the table-level callbacks and their arguments, and that they win over a
  *     row's own, with a row's own used when the table gives none;
- *   - the fold of three or more logged rows behind "{n} earlier sets logged"
- *     (and "Hide earlier sets"), a row being edited never hidden;
+ *   - every logged row stays visible (LOC-1016, L2): the approved frame has no
+ *     fold behind "{n} earlier sets logged", at any count and at any text size,
+ *     and the row being edited stays with its callbacks;
  *   - onRowLayout, and kind and units reaching every row.
  *
  * The old uppercase overline labels, the "ALL" label and the pixel assertions of
@@ -338,72 +339,55 @@ describe('SetTable rows and callbacks', () => {
   });
 });
 
-describe('SetTable fold', () => {
-  test('under three logged rows nothing folds', () => {
-    const tree = render({ rows: [row('a', 'W', 'logged'), row('b', 1, 'logged'), row('c', 2, 'next')] });
-    expect(markersShown(tree)).toEqual(['W', 1, 2]);
-    expect(words(tree.toJSON()).join(' ')).not.toMatch(/earlier/);
-  });
+describe('SetTable shows every row (LOC-1016, L2: the approved frame has no fold)', () => {
+  const ROWS_SIX = [
+    row('a', 'W', 'logged'), row('b', 1, 'logged'), row('c', 2, 'logged'), row('d', 3, 'logged'),
+    row('e', 4, 'next'), row('f', 5, 'pending'),
+  ];
 
-  test('three logged rows fold behind one line; the latest logged row and the unlogged rows stay', () => {
-    const tree = render({ rows: THREE_LOGGED });
-    expect(markersShown(tree)).toEqual([2, 3, 4]);
-    expect(words(tree.toJSON())).toContain('2 earlier sets logged');
-    const toggle = one(byLabel(tree, 'Show 2 earlier logged sets'));
-    expect(toggle.props.accessibilityRole).toBe('button');
-    expect(toggle.props.accessibilityState).toEqual({ expanded: false });
-    const text = one(textsIn(toggle));
-    expect(words(text).join('')).toBe('2 earlier sets logged');
-    expect(flat(text.props.style).color).toBe(pv.color.muted);
-  });
-
-  test('the toggle opens and closes the fold', () => {
-    const tree = render({ rows: THREE_LOGGED });
-    press(one(pressOf(tree, 'Show 2 earlier logged sets')));
+  test.each([
+    ['390 at normal text', 390, 1],
+    ['360 at 2.0x text', 360, 2],
+  ])('three or more logged rows are all drawn, with no fold line (%s)', (_name, width, fontScale) => {
+    const tree = render({ rows: THREE_LOGGED }, { width, fontScale });
     expect(markersShown(tree)).toEqual(['W', 1, 2, 3, 4]);
-    expect(words(tree.toJSON())).toContain('Hide earlier sets');
-    const open = one(byLabel(tree, 'Hide earlier logged sets'));
-    expect(open.props.accessibilityState).toEqual({ expanded: true });
-    press(one(pressOf(tree, 'Hide earlier logged sets')));
-    expect(markersShown(tree)).toEqual([2, 3, 4]);
+    expect(words(tree.toJSON()).join(' ')).not.toMatch(/earlier/i);
+    expect(hosts(tree, (p) => /earlier/i.test(p.accessibilityLabel || ''))).toHaveLength(0);
   });
 
-  test('the fold line has a 48 dp reach: 32 dp tall plus a slop top and bottom', () => {
-    const toggle = one(byLabel(render({ rows: THREE_LOGGED }), 'Show 2 earlier logged sets'));
-    expect(flat(toggle.props.style).minHeight).toBe(32);
-    expect(toggle.props.hitSlop).toEqual(hitSlopFor(32));
-    expect(32 + toggle.props.hitSlop.top + toggle.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+  test('more logged rows are all drawn too, in display order', () => {
+    const tree = render({ rows: ROWS_SIX });
+    expect(markersShown(tree)).toEqual(['W', 1, 2, 3, 4, 5]);
+    expect(words(tree.toJSON()).join(' ')).not.toMatch(/earlier/i);
   });
 
-  test('a row being edited is never hidden, and the count is singular when one hides', () => {
+  test('the row being edited is drawn, and reaches its well callback through the table', () => {
+    const onPressWell = jest.fn();
     const rows = [
       row('a', 'W', 'logged'),
       row('b', 1, 'logged', { wells: { weight: 70, reps: 8, state: 'editing', editingField: 'weight' } }),
       row('c', 2, 'logged'),
       row('d', 3, 'next'),
     ];
-    const tree = render({ rows });
-    expect(markersShown(tree)).toEqual([1, 2, 3]);
-    expect(words(tree.toJSON())).toContain('1 earlier set logged');
-    expect(byLabel(tree, 'Show 1 earlier logged set')).toHaveLength(1);
+    const tree = render({ rows, onPressWell });
+    expect(markersShown(tree)).toEqual(['W', 1, 2, 3]);
+    rowsShown(tree)[1].props.onPressWell('reps');
+    expect(onPressWell).toHaveBeenCalledWith('b', 'reps');
   });
 
-  test('rows that are not logged are never folded', () => {
-    const tree = render({ rows: [row('a', 1, 'logged'), row('b', 2, 'logged'), row('c', 3, 'logged'), row('d', 4, 'next'), row('e', 5, 'pending'), row('f', 6, 'pending')] });
-    expect(markersShown(tree)).toEqual([3, 4, 5, 6]);
+  test('every row reports its y for the scroll to the row being typed into', () => {
+    const onRowLayout = jest.fn();
+    const rows = THREE_LOGGED.map((r) => ({ ...r, testIDs: { row: `row-${r.id}` } }));
+    const tree = render({ rows, onRowLayout });
+    rows.forEach((r, i) => {
+      act(() => { one(byId(tree, `row-${r.id}`)).props.onLayout({ nativeEvent: { layout: { y: 40 * i } } }); });
+    });
+    expect(onRowLayout.mock.calls).toEqual(THREE_LOGGED.map((r, i) => [r.id, 40 * i]));
   });
 
-  test('the fold appears as the third set is logged, and an opened fold stays open as more are logged', () => {
-    const props = { columnsLabel: { weight: 'kg' } };
-    let tree;
-    withWindow(390, 1, () => { act(() => { tree = create(<SetTable {...props} rows={THREE_LOGGED.slice(0, 2)} />); }); });
-    expect(markersShown(tree)).toEqual(['W', 1]);
-    withWindow(390, 1, () => { act(() => { tree.update(<SetTable {...props} rows={THREE_LOGGED} />); }); });
-    expect(markersShown(tree)).toEqual([2, 3, 4]);
-    press(one(pressOf(tree, 'Show 2 earlier logged sets')));
-    const more = [...THREE_LOGGED.slice(0, 3), row('d', 3, 'logged'), row('e', 4, 'next')];
-    withWindow(390, 1, () => { act(() => { tree.update(<SetTable {...props} rows={more} />); }); });
-    expect(markersShown(tree)).toEqual(['W', 1, 2, 3, 4]);
+  test('the source keeps no fold state, constant or toggle', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'SetTable.js'), 'utf8');
+    expect(src).not.toMatch(/FOLD_AT|foldable|FoldLine|setExpanded|earlier sets/);
   });
 });
 

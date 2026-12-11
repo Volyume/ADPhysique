@@ -76,9 +76,9 @@ const UNNAMED_PR_VIDEO = { exerciseId: 'e1', exerciseName: null, setNumber: 2, s
 const UNNAMED_PR = { exerciseId: 'e1', exerciseName: null, setNumber: 2, type: '1rm_estimate' };
 
 // D229 addendum 9 (lead ruling 2026-10-15): the words the founder ruled for the
-// PR moment ("This set would be a new PR", "This set would be a new PR.", "Share this PR
-// with its video", "Use your PR video on the share", "..., a new PR"). Their "PR"
-// is the set's own record, never a claim about the video, so these keys, and
+// PR moment ("Use your PR video on the share", "..., a new PR"; the logger's own
+// offer is the Film row's wording and Share the toast's action, LOC-1016).
+// Their "PR" is the set's own record, never a claim about the video, so these keys, and
 // only these, are exempt from the PR ban. Every other check scans them.
 const PR_MOMENT_KEYS = Object.freeze([
   'prOfferText',
@@ -255,8 +255,7 @@ describe('a video belongs to the set, not to a record', () => {
   test('the scan still sees the usual forms (a broken filter must not pass as clean)', () => {
     expect(NOT_PR_MOMENT).toContain(CLIP_STRINGS.rowLabel);
     expect(NOT_PR_MOMENT).toContain('Your video of Bench press, set 3');
-    expect(NOT_PR_MOMENT).toContain(CLIP_STRINGS.prOfferAction);
-    expect(NOT_PR_MOMENT).toContain(CLIP_STRINGS.prShareAction);
+    expect(NOT_PR_MOMENT).toContain(CLIP_STRINGS.rowA11y);
   });
 });
 

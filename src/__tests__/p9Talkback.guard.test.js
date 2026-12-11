@@ -69,8 +69,8 @@ describe('P9: logging a set is spoken', () => {
 
 describe('P9/E11: the PR celebration is announced, not just shown', () => {
   test('announceForAccessibility fires on mount, before the subdued branch', () => {
-    // D220 addendum 36: the record is a line of the card (RecordLine).
-    const src = read('src/components/workout/session/RecordLine.js');
+    // The record's announcement is recordFeedback.celebrateRecord (LOC-1016, L2: no line of the card draws it).
+    const src = read('src/components/workout/session/recordFeedback.js');
     expect(src).toMatch(/announceForAccessibility\([\s\S]{0,160}`Personal record\./);
   });
 });
