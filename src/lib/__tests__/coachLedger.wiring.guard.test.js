@@ -139,14 +139,11 @@ describe('S3 RETIRED: the Today runway is removed (founder Ruling 2)', () => {
   });
 });
 
-describe('A3: wizard step 4 shows the provisional energy target', () => {
-  test('read-only canonical authority preview, no revalidation-marker persistence', () => {
-    expect(ONBOARD).toMatch(/const \[provisionalKcal, setProvisionalKcal\] = useState\(null\);/);
-    expect(ONBOARD).toMatch(/await resolveEffectiveMaintenanceForUser\(user\.id,[\s\S]*?persistRevalidationMarker: false/);
-    expect(ONBOARD).toMatch(/effectiveMaintenanceResidualKcal: authority\?\.resolved\?\.appliedResidualKcal \?\? 0/);
-    expect(ONBOARD).toMatch(/setProvisionalKcal\(targets\?\.targetKcal \?\? null\);/);
-  });
-  test('renders as a provisional line under the focus dropdown', () => {
-    expect(ONBOARD).toMatch(/Provisionally about \{provisionalKcal\.toLocaleString\('en-GB'\)\} kcal a day/);
+// REWRITTEN (LOC-876 s8 / F-372, owner answer 11 Dec 2026): the provisional
+// energy line on the focus step is removed. It used to be pinned present here.
+describe('A3 retired: the focus step shows no provisional energy target (F-372)', () => {
+  test('no provisional kcal state, effect or line', () => {
+    expect(ONBOARD).not.toMatch(/provisionalKcal/);
+    expect(ONBOARD).not.toMatch(/Provisionally about/);
   });
 });

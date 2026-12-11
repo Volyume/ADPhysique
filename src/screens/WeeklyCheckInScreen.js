@@ -463,6 +463,17 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
   // Step 4, Training
   const [trainingPerformance, setTrainingPerformance] = useState(null); // 'exceeded'|'hit'|'struggled'|'dropped'
+  // s7 / F-082 (owner answer 11 Dec 2026, register plan decision A): the
+  // verdict the screen derives from the session count is a pre-selection for
+  // the person to confirm, never their answer. Only a verdict they picked (or
+  // one already stored on this week's row) is saved; otherwise null is saved
+  // and the coach scores training from session adherence, as it does for
+  // any check-in without a verdict. Nothing in the engine changes.
+  const [trainingPerfChosen, setTrainingPerfChosen] = useState(false);
+  const chooseTrainingPerformance = useCallback((v) => {
+    setTrainingPerformance(v);
+    setTrainingPerfChosen(true);
+  }, []);
 
   const showCycle = shouldShowCycleQuestion(bioSex, cycleEnabled);
   const hasNutritionTarget = Boolean(nutritionTargets?.targetKcal);
@@ -765,6 +776,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             // resubmits an invalid value to the coach.
             setTrainingPerformance(VALID_PERF.includes(existingCheckin.trainingPerformance)
               ? existingCheckin.trainingPerformance : (trainingPerf ?? null));
+            setTrainingPerfChosen(VALID_PERF.includes(existingCheckin.trainingPerformance));
             // Restore the user's free-text note, stripping the auto-appended
             // joint/sore lines so resubmitting can't duplicate them.
             setNotes(stripAutoNotes(existingCheckin.notes));
@@ -1088,7 +1100,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         // treats false, so nothing about the coaching changes for a user who
         // genuinely answered. The question's wording is untouched.
         cycleOverride: !showCycle || cycle == null ? null : cycle === 'yes',
-        trainingPerformance: trainingPerformance ?? null,
+        trainingPerformance: trainingPerfChosen ? (trainingPerformance ?? null) : null,
         // Campaign 1 P0-4 tri-state: unanswered persists as null, never as
         // an explicit "no" the user did not give.
         // CC31 (section 19): when hasActiveEpisode, joint-pain question is
@@ -1235,7 +1247,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
-    calsAdherence, stepsAdherence, trainingPerformance, jointPain, notes, weekStart, navigation,
+    calsAdherence, stepsAdherence, trainingPerformance, trainingPerfChosen, jointPain, notes, weekStart, navigation,
     hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview,
   ]);
 
@@ -1414,8 +1426,12 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Question>
         )}
 
-        {/* Nutrition adherence */}
-        {hasNutritionTarget ? (
+        {/* Nutrition adherence. s2 / F-085 (owner answer 11 Dec 2026): the full
+            form follows the quick card. An open flag, a failed read or the
+            unknown state (withholdWeight, never calm alone) asks nothing
+            food-adjacent and shows no calorie average; the answer stays as
+            the screen derived it, exactly as on the quick card. */}
+        {hasNutritionTarget && withholdWeight ? null : hasNutritionTarget ? (
           <Question label="Calorie target: how did you get on?">
             {autoDerived.calsMeta ? (
               autoDerived.calsMeta.daysLogged > 0 ? (
@@ -1630,7 +1646,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               { value: 'dropped', label: 'Performance dropped' },
             ]}
             value={trainingPerformance}
-            onChange={setTrainingPerformance}
+            onChange={chooseTrainingPerformance}
             label="This week's training felt like"
           />
         </Question>
@@ -1716,6 +1732,25 @@ export default function WeeklyCheckInScreen({ navigation }) {
         <Question label="Overall muscle soreness this week">
           <Choices options={SORENESS_OPTIONS} value={sorenessScore} onChange={setSorenessScore} label="Overall muscle soreness this week" />
         </Question>
+
+        {/* s7 / F-083 (owner answer 11 Dec 2026): the quick card asks the
+            joint-pain question too, so the coach's joint-pain safety hold can
+            fire from it. Same wording and the same optional answer as the
+            full form; skipped during an active injury episode, exactly as
+            the full form replaces it there. */}
+        {!hasActiveEpisode && (
+          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness">
+            <Choices
+              options={[
+                { value: 'no', label: 'No' },
+                { value: 'yes', label: 'Yes' },
+              ]}
+              value={jointPain}
+              onChange={setJointPain}
+              label="Any joint or tendon pain?"
+            />
+          </Question>
+        )}
 
         {/* C5-P20-01 (D96): the fast path's own contract is that it condenses
             fields that are ALREADY confidently auto-derived. The cycle answer

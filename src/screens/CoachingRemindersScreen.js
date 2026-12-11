@@ -11,8 +11,9 @@
 // no way to stop.
 //
 // This screen exposes day + hour pickers AND a real on/off switch per
-// reminder (`morningEnabled`/`checkinEnabled`, default on so nothing
-// changes for an existing user who never touches the switch). Lives in
+// reminder (`morningEnabled`/`checkinEnabled`, off until
+// the person has said yes, F-144; the scheduler already read an unset value
+// as off, so the switch now shows what is actually laid). Lives in
 // Settings > Coaching reminders (Pro-only row).
 
 import { useState, useEffect, useRef } from 'react';
@@ -78,8 +79,8 @@ async function applyScheduled(prefs, permissionStatus, { userInitiated = false }
   // the historic wipe-bug class NotificationSettingsScreen already fixed.
   // Each schedule* helper self-cancels its own ID too, so the explicit
   // cancels here only matter for the permission-not-granted case.
-  const morningOn = prefs.morningEnabled !== false;
-  const checkinOn = prefs.checkinEnabled !== false;
+  const morningOn = prefs.morningEnabled === true;
+  const checkinOn = prefs.checkinEnabled === true;
   await cancelMorningNotification();
   await cancelCheckinNotification();
   if (permissionStatus === 'granted') {
@@ -220,10 +221,10 @@ export default function CoachingRemindersScreen({ navigation }) {
             setPlannedConfirmEnabled(prefs.plannedMealConfirmEnabled !== false);
           }
           if (prefs.morningEnabled !== undefined) {
-            setMorningEnabled(prefs.morningEnabled !== false);
+            setMorningEnabled(prefs.morningEnabled === true);
           }
           if (prefs.checkinEnabled !== undefined) {
-            setCheckinEnabled(prefs.checkinEnabled !== false);
+            setCheckinEnabled(prefs.checkinEnabled === true);
           }
         }
       } catch (_) {}

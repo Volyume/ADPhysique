@@ -17,7 +17,7 @@ import SettingsChoice from '../components/SettingsChoice';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
 import { ICON_MEANING } from '../lib/iconMeaning';
-import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub } from '../lib/coachingSettingsCopy';
+import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub, autonomyChoiceKey } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
 // The menstrual cycle row (cycle tracking) shows for users whose body profile
@@ -90,7 +90,7 @@ export default function SettingsCoachingScreen() {
     // so the change takes them down (on) or re-lays them (off) at once.
     // Writes nothing; best effort, the next launch re-lays the same way.
     // eslint-disable-next-line global-require
-    try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) {}
+    try { require('../lib/notifications/scheduler').relayCalmGatedReminders().catch(() => {}); } catch (_) {}
   }
 
   async function toggleCycleTracking(value) {
@@ -221,13 +221,13 @@ export default function SettingsCoachingScreen() {
             shows the same decision and reason; only who confirms it
             differs. A safety hold (deload, poor recovery, safety hold,
             FFM floor, ED flag, rapid loss, calm mode) always forces
-            confirm-first, whatever mode is chosen (D16), so Coached is
-            never a promise to bypass a hold. */}
-        <SettingsChoice label="Who applies changes" sub={optionSub(COACH_AUTONOMY_OPTIONS, coachAutonomy)}>
+            confirm-first, whatever mode is chosen (D16). LOC-876 F-121:
+            nothing applies without a tap, so the choices are two. */}
+        <SettingsChoice label="Who applies changes" sub={optionSub(COACH_AUTONOMY_OPTIONS, autonomyChoiceKey(coachAutonomy))}>
           <ScalePicker
             accessibilityLabel="Who applies changes"
             options={COACH_AUTONOMY_OPTIONS.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Autonomy ${label}` }))}
-            value={coachAutonomy}
+            value={autonomyChoiceKey(coachAutonomy)}
             onChange={setAutonomy}
           />
         </SettingsChoice>

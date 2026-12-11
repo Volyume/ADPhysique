@@ -132,11 +132,11 @@ export function buildScanCalibrationRow({
 }
 
 /**
- * FOUNDER ACCOUNTS ONLY (D83, founder order "put it all" 2026-07-13): attach
- * the in-memory model input + mask from the most recent analysis run to the
- * telemetry row, so cross-device divergences can be diagnosed straight from
- * the cloud table without an export tap. The gate is the same email
- * allow-list as the calibration export. For every other account the row is
+ * DEVELOPMENT BUILDS ONLY (D83, narrowed by LOC-876 / F-115 on the owner's
+ * answer of 11 Dec 2026): attach the in-memory model input + mask from the
+ * most recent analysis run to the telemetry row, so cross-device divergences
+ * can be diagnosed from the cloud table. The gate is the calibration
+ * export's, which no release build passes. For every other account the row is
  * returned untouched: user photo-derived pixels NEVER leave the device (the
  * consent copy promises exactly that).
  */

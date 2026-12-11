@@ -232,9 +232,11 @@ describe('RECOVERY comprehension', () => {
 describe('AUTOMATION comprehension', () => {
   test('Coached mode discloses that safety waits for confirmation (D16 made user-visible)', () => {
     // RE-POINTED (LOC-866, F-087): the three autonomy sentences moved from the screen to
-    // lib/coachingSettingsCopy.js with the plain option names; the sentence is unchanged.
+    // lib/coachingSettingsCopy.js with the plain option names.
+    // RE-POINTED (LOC-876, owner s5 11 Dec 2026): "Apply for me" is retired, nothing
+    // applies without a tap, and the disclosure sits on "Ask me first".
     expect(read('lib/coachingSettingsCopy.js'))
-      .toMatch(/Anything safety-related still waits for your confirmation/);
+      .toMatch(/Anything safety-related waits for you to confirm each change/);
   });
 
   test('holds are stated as the coach WORKING, not asleep (not-changing is a decision)', () => {

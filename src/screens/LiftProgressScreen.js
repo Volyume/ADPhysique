@@ -169,6 +169,11 @@ export default function LiftProgressScreen({ navigation }) {
   // level word and drops its "N x your body weight" line.
   const safety = useSafetyState(user?.id);
   const withholdWeight = withholdsWeightFigures(safety);
+  // s4 / F-119 (owner answer 11 Dec 2026): the strength standing is a verdict
+  // built on a body-weight ratio, so calm mode softens it too. Calm joins the
+  // tier above for this card only: no body-weight figure, no ratio; the level
+  // word and the distance in the lift's own unit stay.
+  const withholdStanding = withholdWeight || !!safety?.calm;
   const [rows, setRows] = useState([]);
   const [bodyWeight, setBodyWeight] = useState(null);
   const [strengthLevels, setStrengthLevels] = useState({});
@@ -462,7 +467,7 @@ export default function LiftProgressScreen({ navigation }) {
         standing={standing}
         strengthLevels={strengthLevels}
         bodyWeight={bodyWeight}
-        withheld={withholdWeight}
+        withheld={withholdStanding}
         units={units}
         hasStanding={!!hasStanding}
         noMatchingStandard={!!noMatchingStandard}

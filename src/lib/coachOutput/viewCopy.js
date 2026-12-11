@@ -206,8 +206,13 @@ export const ENERGY_LABELS = Object.freeze({ 1: 'Low', 2: 'Below normal', 3: 'No
 export const SORENESS_LABELS = Object.freeze({ 1: 'None', 2: 'Mild', 3: 'Moderate', 4: 'High', 5: 'Very high' });
 
 /** The check-in's calorie answer, as a value (never a mark). */
+// s7 / F-081 (owner answer 11 Dec 2026): CoachOutputScreen stores the
+// coach's mapped answer (weeklyCoach.mapCalsAdherence turns 'yes' into 'hit'),
+// and 'hit' had no entry here, so a person who hit their target lost the
+// Calories line altogether. Both the raw and the mapped words are listed.
 const CALORIE_VALUES = Object.freeze({
   yes: 'Hit your target',
+  hit: 'Hit your target',
   no: 'Off target',
   under: 'Under target',
   over: 'Over target',

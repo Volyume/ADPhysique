@@ -10,7 +10,9 @@
  *   delivery handler (morning + evening)    -> weightRemindersAllowedNow
  *   first-time set-up offer, write and lay  -> mayPromptWeightReminders /
  *                                              weightReminderPromptAllowed
- *   calm switch, wellbeing check            -> relayWeighInFromPrefs
+ *   calm switch                             -> relayCalmGatedReminders (LOC-876 F-001,
+ *                                              which runs the weigh-in re-lay first)
+ *   wellbeing check                         -> relayWeighInFromPrefs
  *
  * The behaviour is pinned by weightReminders.calmAndScreening.test.js; this
  * file pins the wiring so a future edit cannot quietly fork the rule.
@@ -127,7 +129,11 @@ describe('ProOnboardingScreen.js: the set-up offer', () => {
 
   test('the morning reminder row, its saved setting and its lay all follow the verdict', () => {
     expect(ONBOARDING).toMatch(/\{weightOfferAllowed \? \(\s*<View style=\{\[styles\.notifSection, live\.notifSection\]\}>/);
-    expect(ONBOARDING).toMatch(/\.\.\.\(offerWeight \? \{ morningEnabled: true, morningHour, morningMinute: 0 \} : \{\}\),/);
+    // LOC-876 F-144: the reminder is asked, not defaulted on, so the saved setting is the
+    // lifter's answer; it is still written only when the shared verdict allows the offer,
+    // and the lay needs both the verdict and a yes.
+    expect(ONBOARDING).toMatch(/\.\.\.\(offerWeight \? \{ morningEnabled: wanted, morningHour, morningMinute: 0 \} : \{\}\),/);
+    expect(ONBOARDING).toMatch(/weightOfferedRef\.current = offerWeight && wanted;/);
     expect(ONBOARDING).toMatch(/if \(offerWeight\) await setPrefRow\(user\.id, 'morning_weight'/);
     expect(ONBOARDING).toMatch(/if \(weightOfferedRef\.current\) \{\s*await scheduleMorningWeightNotification\(morningHour, 0\);\s*await scheduleEveningWeightReminder\(\);/);
     expect(ONBOARDING).toMatch(/const weightOfferedRef = useRef\(false\);/);
@@ -147,8 +153,12 @@ describe('ProOnboardingScreen.js: the set-up offer', () => {
 describe('the two moments the verdict changes without a launch', () => {
   test('calm switched on or off re-lays or takes down the reminders', () => {
     const body = fnBody(COACHING_SETTINGS, 'async function toggleCalmMode(value)');
-    expect(body).toMatch(/require\('\.\.\/lib\/notifications\/scheduler'\)\.relayWeighInFromPrefs\(\)\.catch\(\(\) => \{\}\)/);
-    expect(body.indexOf('await setWellbeingMode(mode)')).toBeLessThan(body.indexOf('relayWeighInFromPrefs'));
+    // LOC-876 F-001: calm now also holds back meal and check-in reminders, so
+    // the switch calls the wider re-lay, which still runs the weigh-in one.
+    expect(body).toMatch(/require\('\.\.\/lib\/notifications\/scheduler'\)\.relayCalmGatedReminders\(\)\.catch\(\(\) => \{\}\)/);
+    expect(body.indexOf('await setWellbeingMode(mode)')).toBeLessThan(body.indexOf('relayCalmGatedReminders'));
+    const calmRelay = SCHEDULER.slice(SCHEDULER.indexOf('export async function relayCalmGatedReminders'));
+    expect(calmRelay.slice(0, 400)).toMatch(/await relayWeighInAfterTrainingReturn\(\)/);
   });
 
   test('a new screening score re-lays or takes down the reminders, after the profile it reads is saved', () => {

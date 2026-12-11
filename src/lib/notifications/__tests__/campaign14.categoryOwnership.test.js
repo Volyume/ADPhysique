@@ -140,8 +140,10 @@ describe('C14-4 a real off switch exists for every optional category (12, 13, 14
     const src = SRC('../../../screens/CoachingRemindersScreen.js');
     // They used to schedule unconditionally and write enabled: true.
     expect(src).not.toMatch(/morningEnabled: true,\s*\n\s*checkinEnabled: true,/);
-    expect(src).toMatch(/const morningOn = prefs\.morningEnabled !== false;/);
-    expect(src).toMatch(/const checkinOn = prefs\.checkinEnabled !== false;/);
+    // REWRITTEN (LOC-876, F-144): an unset value now reads as off, matching
+    // the scheduler, which only lays these on an explicit true.
+    expect(src).toMatch(/const morningOn = prefs\.morningEnabled === true;/);
+    expect(src).toMatch(/const checkinOn = prefs\.checkinEnabled === true;/);
     expect(src).toContain('accessibilityLabel="Morning weight reminder toggle"');
     expect(src).toContain('accessibilityLabel="Weekly check-in reminder toggle"');
   });

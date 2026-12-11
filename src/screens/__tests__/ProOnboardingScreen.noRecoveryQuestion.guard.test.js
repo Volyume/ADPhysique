@@ -72,7 +72,9 @@ describe('Q5-A: no step of the wizard asks for a recovery level', () => {
     expect(SRC).toContain('Weekly check-in reminder');
     expect(SRC).toContain('accessibilityRole="radiogroup" accessibilityLabel="Morning weight reminder time"');
     expect(SRC).toContain('accessibilityRole="radiogroup" accessibilityLabel="Weekly check-in day"');
-    expect(SRC).toContain('<Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>');
+    // REWRITTEN (LOC-876, F-144, owner s9 11 Dec 2026): reminders are asked for,
+    // not part of the coaching by default, so the "Part of your coaching" line is gone.
+    expect(SRC).not.toContain('Part of your coaching</Text>');
   });
 });
 
