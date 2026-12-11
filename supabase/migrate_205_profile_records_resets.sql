@@ -1,0 +1,41 @@
+-- migrate_205_profile_records_resets.sql
+--
+-- Purpose:           Personal-record reset markers (LOC-970, LOC-960 piece 2).
+--                    One nullable jsonb column on user_body_profile,
+--                    records_resets, shaped
+--                      { "all": <epoch ms or null>,
+--                        "byExercise": { "<exercise id>": <epoch ms> } }
+--                    The Records card counts personal records only from a
+--                    marker's moment onward, so a user can start their
+--                    records afresh. A reset NEVER deletes or edits a
+--                    workout_sets row; the marker is only a floor in time
+--                    the app applies when it reads records. NULL means no
+--                    markers (every existing row reads NULL, today's
+--                    behaviour).
+--
+--                    The column rides the body profile row the app already
+--                    pushes and pulls (src/lib/sync.js _pushUserBodyProfile /
+--                    _pullUserBodyProfile), so last write wins on the row's
+--                    updated_at exactly as for the rest of the profile. The
+--                    existing own-row RLS policies on user_body_profile cover
+--                    the new column; no policy, function or index is added.
+--
+-- Applied locally:   n/a (cloud only). The local counterpart is
+--                    database.js SCHEMA_MIGRATIONS (user_body_profile.
+--                    records_resets TEXT).
+-- Applied remotely:  NO. Written, not applied. Founder-run only, with the exact
+--                    phrase "run against production 205" (CLAUDE.md section 2).
+-- Safe to re-run:    YES. ADD COLUMN IF NOT EXISTS; nothing else is touched.
+-- Rollback:          ALTER TABLE user_body_profile DROP COLUMN IF EXISTS records_resets;
+--                    (drops only the synced copy of the markers; each device
+--                    keeps its own local column, and no workout data is
+--                    involved).
+-- App dependency:    none blocking. Until this is applied the app's profile
+--                    push is refused for the column and is retried WITHOUT it
+--                    (every other profile field still syncs), and the pull
+--                    reads the row with select('*'), so a schema without the
+--                    column neither fails nor drops any profile field. Reset
+--                    markers then live on the device that set them.
+
+ALTER TABLE user_body_profile
+  ADD COLUMN IF NOT EXISTS records_resets jsonb;

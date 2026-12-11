@@ -1,0 +1,245 @@
+/**
+ * The view model behind the full-screen exercise detail (LOC-960 piece 2, plan
+ * revision 3 D3, D4, D9, D10). Pure: no I/O, no React, no store.
+ *
+ * Three small jobs the screen should not do inline:
+ *  - the progress chart: which metrics the exercise offers, the date range, and
+ *    which logged session each plotted point is (so a tap on a point can open
+ *    that session). The series themselves come from the ONE chart engine's
+ *    series builder, `buildExerciseMetricSeries` (liftProgress.js), never a
+ *    second calculation; this module only aligns its points to sessions;
+ *  - the rep-count rows of the Records tab: the rows inside the prescribed rep
+ *    range first, the rest behind "All reps";
+ *  - the focus an entry point asks for: which session History opens at, and
+ *    which of its sets is captioned and why (a LAST value, the best-set strip).
+ *
+ * A tap on a LAST value opens the session; it never writes a value into a set.
+ * The only thing that does is the explicit "Use" control, which the screen wires
+ * to the logger through workoutDetailBridge.
+ */
+import { buildExerciseMetricSeries } from './liftProgress';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Date ranges for the chart (D3). `ms: null` is everything on record. */
+export const CHART_RANGES = Object.freeze([
+  { key: '3m', label: 'Last 3 months', ms: 90 * DAY_MS },
+  { key: '6m', label: 'Last 6 months', ms: 180 * DAY_MS },
+  { key: '1y', label: 'Last year', ms: 365 * DAY_MS },
+  { key: 'all', label: 'All time', ms: null },
+]);
+
+/** Sessions needed before the progress chart (and its metric choice) appears. */
+export const MIN_SESSIONS_FOR_CHART = 3;
+
+const METRIC_LABELS = Object.freeze({
+  e1rm: 'Estimated 1RM',
+  heaviest: 'Heaviest',
+  volume: 'Volume',
+  reps: 'Reps',
+});
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function isLoggableRow(row) {
+  if (!row) return false;
+  const setType = row.setType ?? row.set_type ?? 'straight';
+  if (setType === 'warmup') return false;
+  if (row.deletedAt != null || row.deleted_at != null) return false;
+  const failed = row.failed ?? row.isFailed ?? row.is_failed;
+  if (failed === true || Number(failed) === 1) return false;
+  return true;
+}
+
+/**
+ * The sessions the chart plots, in the order `buildExerciseMetricSeries` emits
+ * them (oldest first), with the key each point belongs to. A session is one
+ * workout id (or the set's own time when it has none), exactly as the series
+ * builder groups them.
+ * @returns {Array<{ key: string, at: number }>}
+ */
+export function chartSessions(sets) {
+  const sessions = new Map();
+  for (const s of sets || []) {
+    if (!isLoggableRow(s)) continue;
+    const weight = num(s.weight);
+    const reps = num(s.actualReps ?? s.actual_reps);
+    if (weight <= 0 || reps <= 0) continue;
+    const at = num(s.createdAt ?? s.created_at);
+    const key = String(s.workoutId ?? s.workout_id ?? `t:${at}`);
+    const cur = sessions.get(key);
+    sessions.set(key, { key, at: Math.max(cur?.at ?? 0, at) });
+  }
+  return Array.from(sessions.values()).sort((a, b) => a.at - b.at);
+}
+
+/** "9 Dec" for the chart's x labels. */
+function shortDate(ms) {
+  try {
+    return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
+ * What the progress chart shows for one exercise.
+ *
+ * @param {object} args
+ * @param {Array<object>} args.sets      every logged set of the exercise (raw rows)
+ * @param {string} [args.exerciseId]     the series key (any stable string)
+ * @param {string} [args.loadSemantics]  'assisted' has no estimated max or heaviest
+ * @param {string} [args.exerciseType]   'duration' | 'distance' are not charted
+ * @param {string} [args.metric]         wanted metric; falls back to the first on offer
+ * @param {string} [args.rangeKey]       a CHART_RANGES key (default '3m')
+ * @param {number} [args.now]
+ * @returns {{
+ *   sessionCount: number, enough: boolean, metrics: Array<{ key: string, label: string }>,
+ *   metric: string|null, rangeKey: string, points: Array<{ value: number, label: string, sessionKey: string, at: number }>,
+ *   latestIndex: number, unit: 'kg'|'reps' }}
+ */
+export function buildChartModel({
+  sets, exerciseId = 'x', loadSemantics = 'total', exerciseType = 'weight_reps', metric = null, rangeKey = '3m', now = Date.now(),
+} = {}) {
+  const empty = {
+    sessionCount: 0, enough: false, metrics: [], metric: null, rangeKey, points: [], latestIndex: -1, unit: 'kg',
+  };
+  if (exerciseType === 'duration' || exerciseType === 'distance') return empty;
+  const rows = (sets || []).filter(isLoggableRow).map((s) => ({ ...s, exerciseId }));
+  const sessions = chartSessions(rows);
+  if (sessions.length === 0) return empty;
+  const series = buildExerciseMetricSeries(rows, null, { [exerciseId]: loadSemantics }).get(exerciseId);
+  if (!series) return empty;
+  // The series builder and `chartSessions` apply the same rule; if they ever
+  // disagree in length the points cannot be named, so no chart rather than a
+  // wrong session behind a tap.
+  const assisted = loadSemantics === 'assisted';
+  const offered = assisted ? ['reps'] : ['e1rm', 'heaviest', 'volume'];
+  const metrics = offered
+    .filter((key) => Array.isArray(series[key]) && series[key].length === sessions.length && series[key].length > 0)
+    .map((key) => ({ key, label: METRIC_LABELS[key] }));
+  const sessionCount = sessions.length;
+  const enough = sessionCount >= MIN_SESSIONS_FOR_CHART && metrics.length > 0;
+  const chosen = metrics.find((m) => m.key === metric)?.key ?? metrics[0]?.key ?? null;
+  const range = CHART_RANGES.find((r) => r.key === rangeKey) ?? CHART_RANGES[0];
+  if (!enough || !chosen) return { ...empty, sessionCount, metrics, metric: chosen, rangeKey: range.key };
+  const cutoff = range.ms == null ? 0 : now - range.ms;
+  const points = [];
+  sessions.forEach((session, i) => {
+    if (session.at < cutoff) return;
+    points.push({ value: series[chosen][i], label: shortDate(session.at), sessionKey: session.key, at: session.at });
+  });
+  return {
+    sessionCount,
+    enough,
+    metrics,
+    metric: chosen,
+    rangeKey: range.key,
+    points,
+    latestIndex: points.length - 1,
+    unit: chosen === 'reps' ? 'reps' : 'kg',
+  };
+}
+
+/**
+ * The y scale for the chart: the data's own range padded by a fifth of the top
+ * value (at least 1), so a small change does not draw as a cliff (the approved
+ * pictures, deviation 13). Never below zero.
+ * @param {number[]} values
+ * @returns {{ min: number, max: number }}
+ */
+export function paddedScale(values) {
+  const list = (values || []).filter((v) => Number.isFinite(v));
+  if (list.length === 0) return { min: 0, max: 1 };
+  const lo = Math.min(...list);
+  const hi = Math.max(...list);
+  const pad = Math.max(1, hi * 0.2, (hi - lo) * 0.25);
+  return { min: Math.max(0, Math.floor(lo - pad)), max: Math.ceil(hi + pad) };
+}
+
+/**
+ * Chart x labels: the first, middle and last point carry a date, the rest none.
+ */
+export function withEdgeLabels(points) {
+  const last = points.length - 1;
+  const mid = Math.floor(last / 2);
+  return points.map((p, i) => ({ value: p.value, label: (i === 0 || i === last || i === mid) ? p.label : '' }));
+}
+
+/**
+ * The rep-count rows of the Records tab (D10).
+ *
+ * Only rows no set with more reps matched or beat (`dominated` false) are
+ * listed, so no row reads lower than the one below it. When the exercise has a
+ * prescribed rep range the rows inside it come first and the rest sit behind
+ * "All reps"; with no range every row is shown and there is nothing to expand.
+ *
+ * @param {Array<{ reps: number, dominated: boolean }>} records `repRecords` output
+ * @param {{ min: number, max: number }|null} band the prescribed rep range
+ * @param {boolean} showAll
+ * @returns {{ rows: Array<object>, hasMore: boolean, inRangeCount: number, rangeLabel: string|null }}
+ */
+export function repRecordRows(records, band, showAll) {
+  const listed = (records || []).filter((r) => !r.dominated);
+  const hasBand = !!band && Number.isFinite(band.min) && Number.isFinite(band.max) && band.max >= band.min;
+  if (!hasBand) return { rows: listed, hasMore: false, inRangeCount: listed.length, rangeLabel: null };
+  const inRange = listed.filter((r) => r.reps >= band.min && r.reps <= band.max);
+  const rangeLabel = band.min === band.max ? `${band.min}` : `${band.min}–${band.max}`;
+  return {
+    rows: showAll ? listed : inRange,
+    hasMore: listed.length > inRange.length,
+    inRangeCount: inRange.length,
+    rangeLabel,
+  };
+}
+
+/**
+ * Which session History opens at, and which set it captions, for an entry
+ * point. Every entry point names a session by its key (the workout id, or
+ * 'latest' for the newest). A LAST value names the working set it sits on, so
+ * the matching set of that session is outlined with a caption that says why.
+ *
+ * @param {Array<object>} history `buildExerciseHistory().history` (newest first)
+ * @param {{ session?: string, workingIndex?: number|null, source?: string, match?: { weight: number, reps: number } }|null} focus
+ * @returns {null | { session: object, sessionIndex: number, setIndex: number|null, caption: string|null }}
+ */
+export function resolveFocus(history, focus) {
+  if (!Array.isArray(history) || history.length === 0 || !focus) return null;
+  const wanted = focus.session ?? 'latest';
+  const sessionIndex = wanted === 'latest' ? 0 : history.findIndex((h) => h.sessionKey === wanted || h.workoutId === wanted);
+  if (sessionIndex < 0) return null;
+  const session = history[sessionIndex];
+  const working = session.sets.map((s, i) => ({ s, i })).filter(({ s }) => !s.failed);
+  let setIndex = null;
+  let caption = null;
+  if (focus.source === 'best') {
+    const best = session.sets.findIndex((s) => s.isBest);
+    if (best >= 0) { setIndex = best; caption = 'Best set of this session'; }
+  } else if (focus.match && Number.isFinite(Number(focus.match.weight)) && Number.isFinite(Number(focus.match.reps))) {
+    // A rep record opens the workout that set it, with that set outlined.
+    const hit = session.sets.findIndex((s) => !s.failed && Number(s.weight) === Number(focus.match.weight) && Number(s.reps) === Number(focus.match.reps));
+    if (hit >= 0) { setIndex = hit; caption = `Your ${focus.match.reps}-rep record`; }
+  } else if (Number.isInteger(focus.workingIndex) && focus.workingIndex >= 0 && working.length > 0) {
+    // A LAST cell past the last set it had carries the final set forward (the
+    // logger's "stale" cell); the caption says which set it matches.
+    const hit = working[Math.min(focus.workingIndex, working.length - 1)];
+    setIndex = hit.i;
+    caption = `Matches set ${focus.workingIndex + 1} in your workout`;
+  }
+  return { session, sessionIndex, setIndex, caption };
+}
+
+/** 'weight_reps' | 'reps_only' | 'duration' | 'distance', as the logger's set table reads an exercise. */
+export function exerciseKindOf(exercise) {
+  const type = exercise?.exerciseType ?? exercise?.exercise_type ?? 'weight_reps';
+  return ['reps_only', 'duration', 'distance'].includes(type) ? type : 'weight_reps';
+}
+
+/** The seconds left on a rest timer from its end timestamp: 0 when none or already over. */
+export function restSecondsLeft(active, endsAt, now = Date.now()) {
+  if (!active || !Number.isFinite(endsAt)) return 0;
+  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}

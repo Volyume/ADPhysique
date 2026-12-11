@@ -1,0 +1,348 @@
+/**
+ * WorkoutExerciseDetailScreen: the full-screen exercise detail with Guide |
+ * History | Records (LOC-960 piece 2, plan D1, the owner's design pages 02 to 05).
+ *
+ * Pushed on the stack OVER ActiveWorkout, which stays mounted: the entered
+ * values, scroll position, completed sets and the rest timer's end timestamp
+ * are exactly where the person left them, and the back gesture, system back
+ * and "Return to workout" all pop to it. Nothing here writes into the workout
+ * except the explicit "Use ... for set N" control (workoutDetailBridge).
+ *
+ * Layout (fixed, scrolling, fixed): a header with the "Workout" back control
+ * and the session clock, the exercise name and "group · equipment", the three
+ * tabs; an independently scrolling body; and a footer with the rest countdown
+ * and "Return to workout". From 1.3x text the name moves into the scrolling
+ * body so the fixed parts never eat the screen.
+ *
+ * It also opens outside a workout (from Manage all records): no clock, no rest
+ * footer, the back control names wherever it came from.
+ *
+ * Every figure comes from `buildExerciseHistory` (exerciseHistory.js), the one
+ * records function, so the card, the PR check and this screen cannot disagree.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useShallow } from 'zustand/react/shallow';
+import useAppStore from '../store/useAppStore';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
+import Button from '../components/Button';
+import ClampedName from '../components/ClampedName';
+import SegmentedControl from '../components/SegmentedControl';
+import useTheme from '../hooks/useTheme';
+import { redesignTokens as pv } from '../styles/theme';
+import SessionClock from '../components/workout/session/SessionClock';
+import GuideBody from '../components/workout/exerciseDetail/GuideBody';
+import HistoryBody from '../components/workout/exerciseDetail/HistoryBody';
+import RecordsBody from '../components/workout/exerciseDetail/RecordsBody';
+import { useLargeText } from '../components/workout/exerciseDetail/parts';
+import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
+import { backLabelFor } from '../navigation/backLabel';
+import { logError } from '../lib/errorLog';
+import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { equipmentDisplayLabel } from '../lib/exerciseDisplay';
+import { formatSeconds } from '../lib/workoutHelpers';
+import {
+  getAllCompletedSetsForExercise, getWorkoutSetsForWorkout, getExerciseById, getRecordsResets, exerciseIdsFor,
+} from '../lib/database';
+import { recordsFloor } from '../lib/recordsResets';
+import { buildExerciseHistory } from '../lib/exerciseHistory';
+import {
+  buildChartModel, resolveFocus, exerciseKindOf, restSecondsLeft,
+} from '../lib/exerciseDetailModel';
+
+const TABS = [
+  { label: 'Guide', value: 'guide' },
+  { label: 'History', value: 'history' },
+  { label: 'Records', value: 'records' },
+];
+
+function intervalsDisabled() {
+  return typeof process !== 'undefined' && !!process.env && !!process.env.JEST_WORKER_ID;
+}
+
+// The rest countdown, read from the store's end timestamp (a wall-clock anchor, so this screen
+// can never disturb the timer: it only reads it). Re-derived each second while one is running.
+function useRestRemaining() {
+  const { active, endsAt } = useAppStore(useShallow((s) => ({ active: s.restTimerActive, endsAt: s.restTimerEndsAt })));
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
+    if (intervalsDisabled()) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active, endsAt]);
+  return restSecondsLeft(active, endsAt, now);
+}
+
+function RestFooter({ onReturn }) {
+  const t = useTheme();
+  const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const left = useRestRemaining();
+  const clock = formatSeconds(left);
+  return (
+    <View
+      style={{
+        borderTopWidth: 1,
+        borderTopColor: t.colors.borderSubtle,
+        paddingHorizontal: pv.space.pageSide(width),
+        paddingVertical: pv.space.sm,
+        flexDirection: large ? 'column' : 'row',
+        alignItems: large ? 'stretch' : 'center',
+        justifyContent: 'space-between',
+        gap: pv.space.sm,
+        backgroundColor: t.colors.background,
+      }}
+      testID="volyume-detail-footer"
+    >
+      <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.md }} accessible accessibilityLabel={left > 0 ? `Rest remaining ${clock}` : 'No rest timer running'}>
+        <Icon name="time-outline" role="row" />
+        <View style={{ flexShrink: 1, minWidth: 0, flexDirection: large ? 'row' : 'column', alignItems: large ? 'baseline' : 'flex-start', columnGap: pv.space.sm, flexWrap: 'wrap' }}>
+          <Type role="detailSmall" tone="muted">{left > 0 ? 'Rest remaining' : 'Rest timer'}</Type>
+          <Type role="value" testID="volyume-detail-rest">{left > 0 ? clock : 'Not running'}</Type>
+        </View>
+      </View>
+      <Button variant="primary" size="md" title="Return to workout" fullWidth={large} onPress={onReturn} testID="volyume-detail-return" />
+    </View>
+  );
+}
+
+export default function WorkoutExerciseDetailScreen() {
+  const navigation = useNavigation();
+  const route = useRoute();
+  const t = useTheme();
+  const large = useLargeText();
+  const { width } = useWindowDimensions();
+  const side = pv.space.pageSide(width);
+  const params = route.params || {};
+  const exerciseId = params.exerciseId ?? null;
+  const { user, units, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
+    user: s.user, units: s.units, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
+  })));
+  const userId = user?.id ?? null;
+  const ctx = useWorkoutDetailContext();
+  // In a workout only when the logger is mounted for this very exercise.
+  const inWorkout = !!ctx && !!activeWorkout && ctx.exercise?.id === exerciseId;
+  const unit = units === 'lb' || units === 'lbs' ? 'lb' : 'kg';
+
+  const [exercise, setExercise] = useState(inWorkout ? ctx.exercise : null);
+  useEffect(() => {
+    if (inWorkout) { setExercise(ctx.exercise); return undefined; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const row = exerciseId ? await getExerciseById(exerciseId) : null;
+        if (!cancelled) setExercise(row ?? null);
+      } catch (e) { logError('WorkoutExerciseDetail.exercise', e, { exerciseId }); }
+    })();
+    return () => { cancelled = true; };
+  }, [inWorkout, ctx?.exercise, exerciseId]);
+
+  const [tab, setTab] = useState(params.tab || 'history');
+  const [focus, setFocus] = useState(params.focus || null);
+  const [viewBefore, setViewBefore] = useState(!!params.viewBefore);
+  // A param change (an entry point re-opening this screen, Manage records returning with `viewBefore`).
+  useEffect(() => {
+    if (params.tab) setTab(params.tab);
+    setFocus(params.focus || null);
+    setViewBefore(!!params.viewBefore);
+  }, [params.tab, params.focus, params.viewBefore]);
+
+  // Data: every earlier completed set, plus (in a workout) today's, which the records include.
+  const [priorSets, setPriorSets] = useState(null);
+  const [todaySets, setTodaySets] = useState([]);
+  const [floorMs, setFloorMs] = useState(0);
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    (async () => {
+      if (!exerciseId) return;
+      try {
+        const [prior, resets, today] = await Promise.all([
+          getAllCompletedSetsForExercise(exerciseId, activeWorkout?.id ?? '', userId),
+          getRecordsResets(userId),
+          activeWorkout?.id ? getWorkoutSetsForWorkout(activeWorkout.id) : Promise.resolve([]),
+        ]);
+        if (cancelled) return;
+        const ids = exerciseIdsFor(exerciseId);
+        setPriorSets(prior);
+        setTodaySets((today || []).filter((s) => ids.includes(s.exerciseId ?? s.exercise_id)));
+        setFloorMs(recordsFloor(resets, ids));
+      } catch (e) {
+        logError('WorkoutExerciseDetail.load', e, { exerciseId });
+        if (!cancelled) setPriorSets((p) => p ?? []);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [exerciseId, activeWorkout?.id, userId]));
+
+  const kind = ctx?.setTableKind && inWorkout ? ctx.setTableKind : exerciseKindOf(exercise);
+  const loadSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
+  const todayWeight = inWorkout ? ctx.todayWeight : null;
+  const band = inWorkout ? ctx.prescribedBand : null;
+
+  const historyModel = useMemo(() => (
+    buildExerciseHistory({ sets: priorSets || [], units: unit, kind, loadSemantics })
+  ), [priorSets, unit, kind, loadSemantics]);
+  const recordsModel = useMemo(() => (
+    buildExerciseHistory({
+      sets: [...todaySets.map((x) => ({ ...x, workoutId: x.workoutId ?? activeWorkout?.id })), ...(priorSets || [])],
+      units: unit,
+      kind,
+      loadSemantics,
+      todayWeight,
+      floorMs: viewBefore ? 0 : floorMs,
+      fallbackToLastWeight: true,
+    })
+  ), [priorSets, todaySets, unit, kind, loadSemantics, todayWeight, floorMs, viewBefore, activeWorkout?.id]);
+
+  const [metric, setMetric] = useState(null);
+  const [rangeKey, setRangeKey] = useState('3m');
+  const chart = useMemo(() => buildChartModel({
+    sets: priorSets || [], exerciseId: exerciseId || 'x', loadSemantics, exerciseType: kind === 'weight_reps' ? 'weight_reps' : kind, metric, rangeKey,
+  }), [priorSets, exerciseId, loadSemantics, kind, metric, rangeKey]);
+
+  const resolvedFocus = useMemo(() => resolveFocus(historyModel.history, focus), [historyModel, focus]);
+
+  const [scope, setScope] = useState('lifetime');
+  const [showAllReps, setShowAllReps] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
+
+  const scrollRef = useRef(null);
+  const scrollToY = useCallback((y) => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, y + pv.space.lg + 160), animated: true });
+  }, []);
+  // A different tab starts at its top.
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
+
+  const name = exercise?.name ?? params.exerciseName ?? '';
+  const meta = [
+    exercise?.primaryMuscle
+      ? (MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')))
+      : null,
+    exercise ? equipmentDisplayLabel(exercise) : null,
+  ].filter(Boolean).join(' · ');
+
+  const backLabel = backLabelFor(navigation.getState?.(), route.key);
+  const goBack = useCallback(() => { navigation.goBack(); }, [navigation]);
+
+  function applySet(set) {
+    ctx?.applySet?.(set);
+    navigation.goBack();
+  }
+  function openRecord(row) {
+    setFocus({ session: row.workoutId ?? 'latest', match: { weight: row.weight, reps: row.reps }, source: 'record' });
+    setTab('history');
+  }
+  function openManage() {
+    navigation.navigate('ManageRecords', { exerciseId, exerciseName: name });
+  }
+
+  const sinceLabel = !viewBefore && floorMs > 0
+    ? new Date(floorMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    : null;
+
+  const header = (
+    <View style={{ paddingHorizontal: side }}>
+      <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Press
+          label={`Back to ${backLabel.toLowerCase()}`}
+          onPress={goBack}
+          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, marginLeft: -pv.space.sm, paddingRight: pv.space.md }}
+          testID="volyume-detail-back"
+        >
+          <Icon name="chevron-back" role="control" />
+          <Type role="label">{backLabel}</Type>
+        </Press>
+        {inWorkout && workoutStartTime ? <SessionClock startTime={workoutStartTime} /> : null}
+      </View>
+      {large ? null : <ClampedName name={name} role="pageTitle" lines={2} />}
+      {large || !meta ? null : <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs, marginBottom: pv.space.xs }}>{meta}</Type>}
+    </View>
+  );
+
+  let body;
+  if (tab === 'guide') {
+    body = (
+      <GuideBody
+        exercise={exercise}
+        routineExercise={inWorkout ? ctx.routineExercise : null}
+        adjustedSetCount={inWorkout ? ctx.adjustedSetCount : null}
+        sessionAdjustment={inWorkout ? ctx.sessionAdjustment : null}
+        readinessReduces={inWorkout ? !!ctx.readinessReduces : false}
+        readinessTweak={inWorkout ? ctx.readinessTweak : null}
+        readinessRestoreLabel={inWorkout ? ctx.readinessRestoreLabel : ''}
+        prescriptionReason={inWorkout ? ctx.prescriptionReason : null}
+        onRevertAdjustment={inWorkout ? () => { ctx.revertSessionAdjustment?.(exerciseId); goBack(); } : null}
+        onDismissReadiness={inWorkout ? () => { ctx.dismissReadinessTweak?.(); goBack(); } : null}
+      />
+    );
+  } else if (priorSets === null) {
+    body = <Type role="detail" tone="muted" testID="volyume-detail-loading">Loading</Type>;
+  } else if (tab === 'history') {
+    body = (
+      <HistoryBody
+        history={historyModel.history}
+        volumeChange={historyModel.volumeChange}
+        chart={chart}
+        onMetric={setMetric}
+        rangeKey={rangeKey}
+        onRange={setRangeKey}
+        units={unit}
+        focus={resolvedFocus}
+        focusSource={focus?.source ?? null}
+        onUseSet={inWorkout && ctx.applySet ? applySet : null}
+        useSetNumber={inWorkout ? ctx.setNumber : null}
+        onScrollToY={scrollToY}
+      />
+    );
+  } else {
+    body = (
+      <RecordsBody
+        model={recordsModel}
+        kind={kind}
+        loadSemantics={loadSemantics}
+        scope={scope}
+        onScope={setScope}
+        band={band}
+        showAllReps={showAllReps}
+        onShowAllReps={setShowAllReps}
+        weightsOpen={weightsOpen}
+        onWeightsOpen={setWeightsOpen}
+        sinceLabel={sinceLabel}
+        viewingBefore={viewBefore}
+        units={unit}
+        onOpenRecord={openRecord}
+        onManage={openManage}
+      />
+    );
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={['top', 'bottom']} testID="volyume-exercise-detail">
+      {header}
+      <View style={{ paddingHorizontal: side }}>
+        <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" />
+      </View>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: side, paddingTop: pv.space.lg, paddingBottom: pv.space.lg }}
+        testID="volyume-detail-scroll"
+      >
+        {large ? (
+          <View style={{ marginBottom: pv.space.md }}>
+            <ClampedName name={name} role="pageTitle" lines={4} />
+            {meta ? <Type role="eyebrow" tone="muted">{meta}</Type> : null}
+          </View>
+        ) : null}
+        {body}
+      </ScrollView>
+      {inWorkout ? <RestFooter onReturn={goBack} /> : null}
+    </SafeAreaView>
+  );
+}

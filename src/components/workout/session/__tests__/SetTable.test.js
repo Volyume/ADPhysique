@@ -299,7 +299,7 @@ describe('SetTable rows and callbacks', () => {
     const tree = render({ rows: [row('r2', 2, 'next', { onCheck: rowCheck, onPressWell: rowWell, onPressLast })] });
     press(one(pressOf(tree, 'Log set 2')));
     press(one(pressOf(tree, 'Set 2 weight')));
-    press(one(pressOf(tree, "Use last session's set")));
+    press(one(pressOf(tree, "Open last session")));
     expect(rowCheck).toHaveBeenCalledTimes(1);
     expect(rowCheck).toHaveBeenCalledWith();
     expect(rowWell).toHaveBeenCalledWith('weight');

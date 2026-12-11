@@ -146,11 +146,19 @@ describe('the approved logger: the progress bar reports real progress', () => {
 });
 
 describe('the approved logger: secondary actions are organised, not crowded', () => {
-  test('the exercise menu offers Swap, Add set, Exercise info, Rest timer, Session note and More options; Previous only after the first exercise', async () => {
+  // RE-PINNED (LOC-970, LOC-960 plan D4): Swap exercise, Add set and Notes sit on the labelled row under the table and
+  // the Guide is a card button, so the menu keeps only what has no labelled home.
+  test('the exercise menu keeps Rest timer and More options; Previous only after the first exercise; Swap, Notes and the Guide are on the card', async () => {
     await withScreen({}, async (tree) => {
-      await flush(() => byId(tree, 'volyume-section-more').props.onPress());
-      for (const id of ['volyume-menu-swap', 'volyume-menu-add-set', 'volyume-menu-info', 'volyume-tool-rest', 'volyume-tool-notes', 'volyume-menu-more']) {
+      for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records']) {
         expect(anyId(tree, id)).toBeTruthy();
+      }
+      await flush(() => byId(tree, 'volyume-section-more').props.onPress());
+      for (const id of ['volyume-tool-rest', 'volyume-menu-more']) {
+        expect(anyId(tree, id)).toBeTruthy();
+      }
+      for (const id of ['volyume-menu-add-set', 'volyume-menu-info']) {
+        expect(anyId(tree, id)).toBeUndefined();
       }
       expect(anyId(tree, 'volyume-menu-previous')).toBeUndefined();
     });

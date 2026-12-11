@@ -14,8 +14,8 @@
  *     string, and every fact the old paragraph held is still there (safety copy);
  *   - plain option names, with the stored keys unchanged;
  *   - no "On." / "Off." prefix on the two switch descriptions;
- *   - the session-length and rest-timer controls are on their own row (SettingsChoice),
- *     with "45 min" wording and one m:ss duration format.
+ *   - the session-length control is on its own row (SettingsChoice) and the rest timer is a
+ *     row with its stepper (LOC-970 reshaped both: bare numbers under one "Minutes" caption), with one m:ss duration format.
  * It fails on the code before this change (the lib files did not exist and the screens
  * carried the old strings).
  */
@@ -102,12 +102,19 @@ describe('F-087 plain option names, stored keys unchanged', () => {
 });
 
 describe('F-087 Workout settings: controls on their own row, one duration format', () => {
-  test('session length and rest timer use SettingsChoice, not a chip box beside the text', () => {
+  test('session length keeps its own row (SettingsChoice) and the rest timer is a row with its stepper, not a chip box beside the text', () => {
     expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Session length"/);
-    expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Default rest timer"/);
+    // LOC-970 (D12, owner page 06): the rest timer is a SettingRow, the stepper at its right at normal text and
+    // under its sentence at large text (SettingRow restacks a control at the pairing switch), so it is no longer a
+    // SettingsChoice block. What F-087 guarded stays: no 180 dp cap on the words, and the stepper is the row's
+    // rightElement (SettingRow stacks it under the words at large text), so the words keep the width.
+    expect(WORKOUT).toMatch(/rightElement=\{\s*<NumericStepper/);
+    expect(WORKOUT).toMatch(/<SettingRow\s+icon="time-outline"\s+label="Default rest timer"/);
+    expect(WORKOUT).not.toMatch(/<SettingsChoice\s+label="Default rest timer"/);
     expect(WORKOUT).not.toMatch(/maxWidth:\s*180/);
-    expect(WORKOUT).not.toMatch(/rightElement=\{\(\s*<NumericStepper/);
-    expect(WORKOUT).toMatch(/label: `\$\{min\} min`/);
+    // LOC-970: the buttons show the bare number and one "Minutes" caption names the unit (was `${min} min` on each).
+    expect(WORKOUT).not.toMatch(/label: `\$\{min\} min`/);
+    expect(WORKOUT).toMatch(/>Minutes</);
   });
 
   test('the rest duration is always minutes and seconds', () => {

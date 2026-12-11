@@ -1,0 +1,170 @@
+/**
+ * exerciseDetailScreens.guard.test.js - LOC-970 (LOC-960 piece 2).
+ *
+ * Source-level guard for the full-screen exercise detail and the records
+ * management view, so a later edit cannot loosen the rules the owner and the plan
+ * set (LOC-960 plan revision 3, D1 to D13):
+ *  - the detail and the management screens are registered where they are reached
+ *    (the workout's stack and every stack that has Settings > Workout), each with a
+ *    back label;
+ *  - the old sheets are gone from the logger: no HistorySheet, no inline guide
+ *    sheet, no `showExecution`; the card's Last value never calls the apply
+ *    function (applying is the explicit control);
+ *  - the detail screen is read-only toward the workout: it reaches the logger only
+ *    through the bridge's applySet, never writes the store or the rest timer, and
+ *    uses `goBack` (the workout stays mounted underneath);
+ *  - one records system: the bodies read exerciseHistory, the Progress-tab screen
+ *    reads it too, the reset only ever writes the markers (no workout_sets write);
+ *  - light only (no dark mode), no new dependency, the cloud migration is written
+ *    and NOT applied, British English, no em dash in what a person reads.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+describe('routes', () => {
+  const nav = read('src/navigation/RootNavigator.js');
+
+  test('the detail and the management screens are registered next to Settings > Workout and in the workout stack', () => {
+    const settingsStacks = (nav.match(/name="SettingsWorkout"/g) || []).length;
+    expect(settingsStacks).toBeGreaterThanOrEqual(5);
+    expect((nav.match(/name="WorkoutExerciseDetail"/g) || []).length).toBe(settingsStacks);
+    expect((nav.match(/name="ManageRecords"/g) || []).length).toBe(settingsStacks);
+    // The workout's own stack (the one that registers ActiveWorkout) has them.
+    const home = nav.slice(nav.indexOf('function HomeStack'), nav.indexOf('function CommunityStack'));
+    expect(home).toContain('name="ActiveWorkout"');
+    expect(home).toContain('name="WorkoutExerciseDetail"');
+    expect(home).toContain('name="ManageRecords"');
+  });
+
+  test('both have a back label, so the back control names where it leads', () => {
+    const labels = read('src/navigation/backLabel.js');
+    expect(labels).toMatch(/WorkoutExerciseDetail: 'Exercise'/);
+    expect(labels).toMatch(/ManageRecords: 'Manage records'/);
+  });
+});
+
+describe('the logger', () => {
+  const aw = read('src/screens/ActiveWorkoutScreen.js');
+  const sheets = read('src/components/workout/session/SessionSheets.js');
+
+  test('the history sheet and the inline guide sheet are retired', () => {
+    expect(fs.existsSync(path.join(ROOT, 'src/components/workout/session/HistorySheet.js'))).toBe(false);
+    expect(aw).not.toMatch(/HistorySheet|showExecution|setShowHistory|historySegment/);
+    expect(sheets).not.toMatch(/showExecution|Info \/ Form Bottom Sheet|instructionsFor/);
+  });
+
+  test('a Last value opens the session and never applies: it only reaches openLast', () => {
+    const opens = aw.match(/onPressLast: [^\n]*/g) || [];
+    expect(opens.length).toBeGreaterThanOrEqual(3);
+    for (const line of opens) {
+      expect(line).toContain('openLast(');
+      expect(line).not.toMatch(/applyLastSet/);
+    }
+    const openLast = aw.slice(aw.indexOf('function openLast('), aw.indexOf('function openLast(') + 400);
+    expect(openLast).not.toMatch(/setCurrentSet|applyLastSetToEntry/);
+  });
+
+  test('every entry point goes through openExerciseDetail with its own tab', () => {
+    expect(aw).toContain("navigation.navigate('WorkoutExerciseDetail'");
+    expect(aw).toContain("onGuide={() => openExerciseDetail('guide')}");
+    expect(aw).toContain("onHistory={() => openExerciseDetail('history')}");
+    expect(aw).toContain("onRecords={() => openExerciseDetail('records')}");
+    expect(aw).toContain("openExerciseDetail('history', { session: 'latest', source: 'best' })");
+  });
+
+  test('the PR check reads the reset floor in every path that compares against history', () => {
+    expect((aw.match(/floorMs: recordsFloorRef\.current/g) || []).length).toBe(3);
+    expect(aw).toContain('{ floorMs: recordsFloorMs }');
+  });
+
+  test('the header cites the plan for the two earlier rulings it reverses', () => {
+    const header = read('src/components/workout/session/ExerciseHeader.js');
+    expect(header).toMatch(/LOC-960/);
+    expect(header).toMatch(/8 Oct 2026 toolbar ruling/);
+    expect(header).toMatch(/plan D4, D5|\(D4, D5\)/);
+  });
+});
+
+describe('the detail screen', () => {
+  const screen = strip(read('src/screens/WorkoutExerciseDetailScreen.js'));
+
+  test('returns by popping, never by pushing a second workout screen, and never touches the store or the rest timer', () => {
+    expect(screen).toContain('navigation.goBack()');
+    expect(screen).not.toMatch(/navigation\.(reset|replace|push)\(/);
+    expect(screen).not.toMatch(/ActiveWorkoutScreen/);
+    expect(screen).not.toMatch(/useAppStore\.(setState|getState)/);
+    expect(screen).not.toMatch(/startRestTimer|stopRestTimer|restTimerEndsAt\s*=/);
+  });
+
+  test('its only write toward the workout is the bridge\'s applySet, behind the explicit Use control', () => {
+    expect(screen.match(/ctx\??\.applySet/g).length).toBeGreaterThanOrEqual(1);
+    const bodies = strip(read('src/components/workout/exerciseDetail/HistoryBody.js'));
+    expect(bodies).toContain('onUseSet(');
+    expect(bodies).toContain('volyume-history-use-set');
+  });
+
+  test('reads records from the one function', () => {
+    expect(screen).toContain("from '../lib/exerciseHistory'");
+    for (const body of ['HistoryBody', 'RecordsBody', 'GuideBody']) {
+      const src = strip(read(`src/components/workout/exerciseDetail/${body}.js`));
+      expect(src).not.toMatch(/calculate1RM|database|AsyncStorage|supabase/);
+    }
+  });
+});
+
+describe('records resets', () => {
+  const manage = strip(read('src/screens/ManageRecordsScreen.js'));
+
+  test('the management view can only write the two marker functions (no workout_sets write, no delete)', () => {
+    expect(manage).toContain('saveRecordsResets');
+    expect(manage).not.toMatch(/deleteWorkoutSet|workout_sets|DELETE FROM|runAsync|clearWorkoutHistory/);
+  });
+
+  test('the reset asks first, in words that say history is kept and the reset can be undone', () => {
+    const raw = read('src/screens/ManageRecordsScreen.js');
+    expect(raw).toMatch(/Your workout history, graphs and sets are kept, and you can undo this at any time/);
+  });
+
+  test('migrate_205 is written, additive, idempotent and marked not applied; nothing in the app runs it', () => {
+    const sql = read('supabase/migrate_205_profile_records_resets.sql');
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS records_resets/i);
+    expect(sql).not.toMatch(/DROP TABLE|DELETE FROM|TRUNCATE/i);
+    expect(sql).toMatch(/NOT applied|not applied/i);
+  });
+});
+
+describe('scope', () => {
+  test('light only: nothing here reads a colour scheme or offers a dark mode', () => {
+    for (const rel of ['src/screens/WorkoutExerciseDetailScreen.js', 'src/screens/ManageRecordsScreen.js']) {
+      expect(read(rel)).not.toMatch(/useColorScheme|darkMode|isDark/);
+    }
+  });
+
+  test('no new dependency: the package manifest still names only what it did', () => {
+    const pkg = JSON.parse(read('package.json'));
+    for (const name of ['react-native-svg', 'react-native-gesture-handler', 'zustand']) {
+      expect(pkg.dependencies[name]).toBeTruthy();
+    }
+    // The new files import only React, React Native, React Navigation, zustand and the app's own files.
+    const files = [
+      'src/screens/WorkoutExerciseDetailScreen.js', 'src/screens/ManageRecordsScreen.js',
+      'src/components/workout/exerciseDetail/parts.js', 'src/components/workout/exerciseDetail/GuideBody.js',
+      'src/components/workout/exerciseDetail/HistoryBody.js', 'src/components/workout/exerciseDetail/RecordsBody.js',
+      'src/lib/exerciseDetailModel.js', 'src/lib/workoutDetailBridge.js', 'src/lib/recordsResets.js',
+    ];
+    const allowed = /^(react|react-native|react-native-safe-area-context|@react-navigation\/native|zustand\/react\/shallow|\.{1,2}\/)/;
+    for (const rel of files) {
+      for (const m of read(rel).matchAll(/from '([^']+)'/g)) expect(m[1]).toMatch(allowed);
+    }
+  });
+
+  test('no em dash in anything a person reads on the new screens', () => {
+    for (const rel of ['src/screens/WorkoutExerciseDetailScreen.js', 'src/screens/ManageRecordsScreen.js', 'src/components/workout/exerciseDetail/HistoryBody.js', 'src/components/workout/exerciseDetail/RecordsBody.js', 'src/components/workout/exerciseDetail/GuideBody.js']) {
+      expect(strip(read(rel))).not.toContain('—');
+    }
+  });
+});

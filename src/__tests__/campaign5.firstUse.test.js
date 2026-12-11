@@ -1448,7 +1448,8 @@ describe('LOGGER: the first session states its effort target and its own words (
     // component shows the word beside the glyph and names what is behind it.
     expect(src).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
     const header = read('components/workout/session/ExerciseHeader.js');
-    expect(header).toContain("label={menuHint ? 'Exercise menu, including how logging works' : 'Exercise menu'}");
+    // RE-PINNED (LOC-970, LOC-960 plan D4): the overflow is icon-only and named for what it holds now.
+    expect(header).toContain("label={menuHint ? 'More exercise options, including how logging works' : 'More exercise options'}");
     expect(header).toMatch(/\{menuHint \? <Type role="link" tone="muted">\{menuHint\}<\/Type> : null\}/);
   });
 
@@ -2318,6 +2319,7 @@ describe('REVIEW C: the experienced-user findings stay fixed (RC-1..RC-9, D96)',
     expect(retire).toMatch(/@volyume_seen_workout_info/);
     const tap = src.match(/function handleOpenExerciseDetails\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(tap).toMatch(/retireInfoTipPulse\(\);/);
-    expect(tap).toMatch(/setShowExecution\(true\)/);
+    // RE-PINNED (LOC-970, LOC-960 plan D1): the details are the full-screen exercise detail on its Guide tab.
+    expect(tap).toMatch(/openExerciseDetail\('guide'\)/);
   });
 });

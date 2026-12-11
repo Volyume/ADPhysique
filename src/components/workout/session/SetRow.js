@@ -47,7 +47,7 @@
  *              amber dot and the words "Personal best" (the words carry it)
  *   clip       true marks a set with a filmed clip: a camera glyph on the row
  *   markerLabel a string that replaces the marker button's spoken name
- *   onPressLast    makes the Last cell a 48 dp button, "Use last session's set"
+ *   onPressLast    makes the Last cell a 48 dp button, "Open last session" (it shows that session; it never writes into the set)
  *   onPressMarker  makes the set number a button (the set type, or a logged
  *                  set's options, F-181)
  *   onPressWell    called with 'weight' or 'reps'
@@ -229,8 +229,10 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
   }
   const text = last.stale ? `${MIDDLE_DOT} ${last.text}` : last.text;
   const spoken = spokenLast(last.text, kind, units);
+  // A pressable value is drawn underlined (the owner's design, page 02): the underline is the only mark that says it
+  // can be tapped, and it opens that session; it never writes into the set (LOC-960, D4).
   const content = (
-    <Type role="detail" tone="muted" numberOfLines={2}>
+    <Type role="detail" tone="muted" numberOfLines={2} style={onPress ? styles.lastLink : undefined}>
       {text}
     </Type>
   );
@@ -243,7 +245,8 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
       testID={testID}
       style={[box, styles.lastPress]}
       onPress={onPress}
-      label="Use last session's set"
+      label="Open last session"
+      accessibilityHint="Shows that session. It does not change this set."
       accessibilityValue={{ text: last.stale ? `${spoken}, from an earlier session` : spoken }}
     >
       {content}
@@ -479,6 +482,7 @@ const styles = StyleSheet.create({
   lastLineWrap: { flexDirection: 'row', alignItems: 'baseline', gap: pv.space.sm, flexWrap: 'wrap', paddingBottom: pv.space.sm },
   lastLine: { flexShrink: 1 },
   lastPress: { minHeight: 48 },
+  lastLink: { textDecorationLine: 'underline', textDecorationColor: redesignTokens.color.amber },
   wells: { flex: 1, minWidth: 0, flexDirection: 'row', gap: pv.space.sm },
   // An editable cell: an outlined field, the control outline that clears 3:1.
   // sweep-allow container-border: a number field's outline is the control outline (3:1), design system rule 9

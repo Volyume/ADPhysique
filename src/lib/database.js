@@ -18,6 +18,7 @@ import { resolveRecoveryState } from './recoveryState';
 import { compareSessionResolutionVersions } from './blockProgression';
 import { compareEffectiveMaintenanceVersions, isValidEffectiveMaintenanceMemo } from './effectiveMaintenance';
 import { normaliseEntryTyped, renumberSetsByKind } from './workoutHelpers';
+import { normaliseRecordsResets, serialiseRecordsResets } from './recordsResets';
 
 export function weekWindowsEndingAt(anchorMs, weeksBack = 4) {
   return buildWeekWindowsEndingAt(anchorMs, weeksBack);
@@ -3080,6 +3081,32 @@ const SCHEMA_MIGRATIONS = [
   [
     'ALTER TABLE recipes ADD COLUMN cooked_weight_g REAL',
   ],
+  // LOC-970 (LOC-960 piece 2): personal-record reset markers.
+  //   Purpose:  one nullable TEXT column on `user_body_profile`,
+  //             `records_resets`: a JSON string
+  //             { all: <epochMs|null>, byExercise: { [exerciseId]: <epochMs> } }
+  //             that tells the Records card to count personal records only
+  //             from a chosen moment onward (src/lib/recordsResets.js owns the
+  //             shape; getRecordsResets / saveRecordsResets are the only
+  //             readers and writers). A reset never deletes or edits a
+  //             workout_sets row. NULL means no markers.
+  //   Applied locally: yes, on every device that reaches this migration index;
+  //             ADD COLUMN only, no default and no backfill, so every existing
+  //             profile row reads NULL (no resets, today's behaviour).
+  //   Applied remotely: NO. The cloud counterpart,
+  //             supabase/migrate_205_profile_records_resets.sql, is written and
+  //             NOT applied (founder-run: "run against production 205"). Until
+  //             it is, the profile push retries without the column
+  //             (src/lib/sync.js _pushUserBodyProfile) and the pull reads the
+  //             row with select('*'), so nothing fails and no other profile
+  //             field is dropped; markers stay on the device.
+  //   Safe to re-run: yes. The benign-duplicate-column skip
+  //             (isProvenBenignMigrationError) covers a second run.
+  //   Rollback: leave the column in place and ignore it; every reader treats
+  //             NULL as no markers, which is the pre-migration behaviour.
+  [
+    'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT',
+  ],
 ];
 
 // Tests and diagnostics may compare a database's durable marker with the
@@ -3636,6 +3663,13 @@ function _exerciseIdsFor(exerciseId) {
   const { survivorExerciseId } = require('./exercise/retiredIds');
   const survivor = survivorExerciseId(exerciseId);
   return survivor && survivor !== exerciseId ? [exerciseId, survivor] : [exerciseId];
+}
+
+// LOC-960: the equivalent ids of one exercise (itself and, for a retired id,
+// its survivor), for a caller that has to match a per-exercise reset marker
+// or a logged set to the same exercise the by-exercise reads answer for.
+export function exerciseIdsFor(exerciseId) {
+  return _exerciseIdsFor(exerciseId);
 }
 
 function _idClause(column, ids) {
@@ -4639,6 +4673,7 @@ export async function getPreviousWorkoutSets(exerciseId, currentWorkoutId) {
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
      WHERE ${_idClause('ws.exercise_id', ids)} AND ws.workout_id != ? AND w.is_completed = 1
+       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL
      ORDER BY ws.created_at DESC`,
     [...ids, currentWorkoutId],
   );
@@ -4657,6 +4692,7 @@ export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2) {
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
      WHERE ${_idClause('ws.exercise_id', ids)} AND ws.workout_id != ? AND w.is_completed = 1
+       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL
      ORDER BY w.started_at DESC, ws.set_number ASC`,
     [...ids, currentWorkoutId],
   );
@@ -4671,15 +4707,40 @@ export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2) {
   return order.slice(0, n).map(wId => byWorkout[wId]);
 }
 
-export async function getAllCompletedSetsForExercise(exerciseId, currentWorkoutId) {
+// LOC-960: the exercises the person has logged sets for, most recently trained
+// first, for the all-records management screen's "View earlier records" list.
+// A deleted set (tombstone) does not count; a set from an unfinished workout
+// does (it is on record). Returns [{ exerciseId, setCount, lastAt }].
+export async function getLoggedExerciseIds(userId, limit = 60) {
+  if (!userId) return [];
+  const d = await db();
+  const rows = await d.getAllAsync(
+    `SELECT exercise_id AS exerciseId, COUNT(*) AS setCount, MAX(created_at) AS lastAt
+       FROM workout_sets
+      WHERE user_id = ? AND deleted_at IS NULL AND (set_type IS NULL OR set_type != 'warmup')
+      GROUP BY exercise_id
+      ORDER BY lastAt DESC
+      LIMIT ?`,
+    [userId, Math.max(1, Math.min(200, Number(limit) || 60))],
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
+// Every completed set of one exercise outside the current workout, newest first.
+// LOC-960: a set deleted on another device (a deleted_at tombstone) never
+// appears, and `userId`, when given, keeps another account's rows out (the read
+// had no user filter; every caller that can name the user now does).
+export async function getAllCompletedSetsForExercise(exerciseId, currentWorkoutId, userId = null) {
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
+  const owner = userId ? ' AND ws.user_id = ?' : '';
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
      WHERE ${_idClause('ws.exercise_id', ids)} AND ws.workout_id != ? AND w.is_completed = 1
+       AND ws.deleted_at IS NULL AND w.deleted_at IS NULL${owner}
      ORDER BY ws.created_at DESC`,
-    [...ids, currentWorkoutId],
+    [...ids, currentWorkoutId, ...(userId ? [userId] : [])],
   );
   return rows.map(rowToCamel);
 }
@@ -8176,6 +8237,77 @@ export async function getUserBodyProfile(userId) {
     [userId],
   );
   return rowToCamel(row);
+}
+
+// ─── Personal-record reset markers (LOC-970) ─────────────────────────
+// Stored as one JSON text column on the user's body profile row, so the marker
+// rides the profile's own push/pull and last-write-wins. A reset NEVER touches
+// workout_sets: the Records reads apply the marker as a floor in time.
+
+function _signedInUserId() {
+  try {
+    // eslint-disable-next-line global-require
+    const s = require('../store/useAppStore').default.getState();
+    return s?.session?.user?.id ?? s?.user?.id ?? null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * The saved record-reset markers, normalised. EMPTY on any failure (no
+ * signed-in user, no profile row, unreadable column): a failed read must read
+ * as "no resets", never throw into a screen.
+ * @param {string} [userId] defaults to the signed-in user
+ * @returns {Promise<import('./recordsResets').RecordsResets>}
+ */
+export async function getRecordsResets(userId) {
+  try {
+    const uid_ = userId ?? _signedInUserId();
+    if (!uid_) return normaliseRecordsResets(null);
+    const d = await db();
+    const row = await d.getFirstAsync(
+      'SELECT records_resets FROM user_body_profile WHERE user_id = ? LIMIT 1',
+      [uid_],
+    );
+    return normaliseRecordsResets(row?.records_resets);
+  } catch (e) {
+    logWarn('database.getRecordsResets', e?.message);
+    return normaliseRecordsResets(null);
+  }
+}
+
+/**
+ * Save the record-reset markers on the user's body profile row and bump the
+ * row's updated_at so the profile pushes (last write wins). Only
+ * `records_resets` and `updated_at` are written; every other profile field and
+ * every workout row is left exactly as it was. Returns the value now stored.
+ * If the user has no profile row yet (onboarding creates it), nothing is
+ * written and the stored value (EMPTY) is returned: inserting a bare row would
+ * carry a fresh updated_at that outranks, and so blocks, the real profile on a
+ * later pull.
+ * @param {unknown} resets
+ * @param {string} [userId] defaults to the signed-in user
+ * @returns {Promise<import('./recordsResets').RecordsResets>}
+ */
+export async function saveRecordsResets(resets, userId) {
+  const next = normaliseRecordsResets(resets);
+  const uid_ = userId ?? _signedInUserId();
+  if (!uid_) {
+    logWarn('database.saveRecordsResets', 'no signed-in user');
+    return normaliseRecordsResets(null);
+  }
+  const d = await db();
+  const res = await d.runAsync(
+    'UPDATE user_body_profile SET records_resets = ?, updated_at = ? WHERE user_id = ?',
+    [serialiseRecordsResets(next), Date.now(), uid_],
+  );
+  if (!res || Number(res.changes ?? 0) < 1) {
+    logWarn('database.saveRecordsResets', 'no profile row for the user; nothing saved');
+    return getRecordsResets(uid_);
+  }
+  _scheduleSync();
+  return next;
 }
 
 export async function clearWorkoutHistory(userId) {
@@ -12479,6 +12611,13 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
   const goalLock = p.goal_lock_advanced == null
     ? null : (p.goal_lock_advanced ? 1 : 0);
   const goalLockSetAt = p.goal_lock_set_at == null ? null : _tsToMs(p.goal_lock_set_at);
+  // LOC-970: record-reset markers ride the same last-write-wins row. The cloud
+  // sends jsonb (an object) or null. A row from a project where migrate_205
+  // has not landed has NO such key, and must never clear a marker set on this
+  // device; a present key (including null) is the cloud's state at its
+  // updated_at and, the row being newer than the local one here, replaces it.
+  const hasRecordsResets = Object.prototype.hasOwnProperty.call(p, 'records_resets');
+  const recordsResetsText = hasRecordsResets ? serialiseRecordsResets(p.records_resets) : null;
   if (existing?.id) {
     if (cloudUpdated == null) return;
     if (Number(existing.updated_at ?? 0) >= cloudUpdated) return;
@@ -12489,7 +12628,8 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
         gdpr_consented = ?,
         goal_lock_advanced = COALESCE(?, goal_lock_advanced),
         goal_lock_set_at = COALESCE(?, goal_lock_set_at),
-        updated_at = ?
+        updated_at = ?,
+        records_resets = CASE WHEN ? = 1 THEN ? ELSE records_resets END
        WHERE user_id = ?`,
       [
         p.sex ?? null, p.date_of_birth ?? null, p.height_cm ?? null,
@@ -12497,7 +12637,7 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
         p.primary_goal ?? null, p.scoff_score ?? null,
         p.gdpr_consented ? 1 : 0,
         goalLock, goalLockSetAt,
-        cloudUpdated, userId,
+        cloudUpdated, hasRecordsResets ? 1 : 0, recordsResetsText, userId,
       ],
     );
     return;
@@ -12513,9 +12653,9 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
     `INSERT INTO user_body_profile
       (id, user_id, sex, date_of_birth, height_cm, experience_level,
        training_age_years, primary_goal, scoff_score, gdpr_consented,
-       goal_lock_advanced, goal_lock_set_at,
+       goal_lock_advanced, goal_lock_set_at, records_resets,
        created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        sex=excluded.sex, date_of_birth=excluded.date_of_birth,
        height_cm=excluded.height_cm, experience_level=excluded.experience_level,
@@ -12524,6 +12664,7 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
        gdpr_consented=excluded.gdpr_consented,
        goal_lock_advanced=COALESCE(excluded.goal_lock_advanced, user_body_profile.goal_lock_advanced),
        goal_lock_set_at=COALESCE(excluded.goal_lock_set_at, user_body_profile.goal_lock_set_at),
+       records_resets=COALESCE(excluded.records_resets, user_body_profile.records_resets),
        updated_at=excluded.updated_at`,
     [
       uid(), userId,
@@ -12531,7 +12672,7 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
       p.experience_level ?? null, p.training_age_years ?? null,
       p.primary_goal ?? null, p.scoff_score ?? null,
       p.gdpr_consented ? 1 : 0,
-      goalLock ?? 0, goalLockSetAt,
+      goalLock ?? 0, goalLockSetAt, recordsResetsText,
       _tsToMs(p.created_at) ?? now,
       cloudUpdated ?? now,
     ],

@@ -97,7 +97,7 @@ describe('history grouping and ordering', () => {
       { workout_id: 'w', weight: 75, reps: 6, created_at: ago(1, -1000) },
     ]);
     expect(out2.history).toHaveLength(1);
-    expect(out2.history[0].sets).toEqual([
+    expect(out2.history[0].sets.map(({ weight, reps, isBest }) => ({ weight, reps, isBest }))).toEqual([
       { weight: 75, reps: 6, isBest: false },
       { weight: 80, reps: 5, isBest: true },
     ]);
@@ -110,7 +110,7 @@ describe('warm-ups and invalid sets', () => {
       [set('a', 100, 1, ago(1, 2000), { setType: 'warmup' }), set('a', 60, 8, ago(1, 1000))],
       60,
     );
-    expect(out.history[0].sets).toEqual([{ weight: 60, reps: 8, isBest: true }]);
+    expect(out.history[0].sets.map(({ weight, reps, isBest }) => ({ weight, reps, isBest }))).toEqual([{ weight: 60, reps: 8, isBest: true }]);
     expect(out.records.lifetime.heaviest).toMatchObject({ weight: 60, reps: 8 });
     expect(out.bests.heaviest).toEqual({ weight: 60, reps: 8 });
   });
@@ -153,7 +153,7 @@ describe('records', () => {
   const life = out.records.lifetime;
 
   test('heaviest: weight, its reps and date', () => {
-    expect(life.heaviest).toEqual({ weight: 90, reps: 2, dateLabel: '21 Mar' });
+    expect(life.heaviest).toMatchObject({ weight: 90, reps: 2, dateLabel: '21 Mar' });
   });
 
   test('heaviest ties go to most reps, then the most recent', () => {
@@ -162,7 +162,7 @@ describe('records', () => {
       set('b', 60, 8, ago(20)),
       set('c', 60, 8, ago(5)),
     ]);
-    expect(t.records.lifetime.heaviest).toEqual({ weight: 60, reps: 8, dateLabel: '2 Oct' });
+    expect(t.records.lifetime.heaviest).toMatchObject({ weight: 60, reps: 8, dateLabel: '2 Oct' });
   });
 
   test('mostRepsAtWeight uses todayWeight, most recent on a rep tie', () => {

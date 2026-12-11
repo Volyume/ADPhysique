@@ -150,6 +150,10 @@ function buildPlan(ctx) {
     PlanDetailScreen: { planId: seed.programmeId, isLibrary: false },
     RoutineDetailScreen: { routineId: R.upperA },
     ExerciseDetailScreen: { exerciseId: bench.id },
+    // LOC-970: the full-screen exercise detail pushed over the logger (route params read at
+    // WorkoutExerciseDetailScreen.js `params`), and the Manage records screen it opens.
+    WorkoutExerciseDetailScreen: { exerciseId: bench.id, exerciseName: bench.name, tab: 'history' },
+    ManageRecordsScreen: { exerciseId: bench.id, exerciseName: bench.name },
     // Nutrition
     MealPlanScreen: { entryDate: ids.todayKey },
     FoodSearchScreen: { ...defaultSlots },
@@ -212,6 +216,22 @@ function buildPlan(ctx) {
 
   // Extra states of a screen, rendered as `NN-ScreenName-variant`.
   const VARIANTS = {
+    // LOC-970 (plan D1 to D13): each tab and entry-point focus of the exercise detail, the reset states, and an
+    // exercise with no history. `prepareKey` names the render test's own step (a reset marker written through
+    // the app's saveRecordsResets); the logger's published context is set in the screen's own prepare hook.
+    WorkoutExerciseDetailScreen: [
+      { suffix: 'guide', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'guide' }, note: 'the Guide tab' },
+      { suffix: 'history-last', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'history', focus: { session: 'latest', source: 'best' } }, note: 'History opened on the last session, best set captioned (the card strip tap)' },
+      { suffix: 'records', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records' }, note: 'the Records tab' },
+      { suffix: 'records-new', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', focus: { session: 'latest', match: { weight: 82.5, reps: 6 } } }, note: 'Records with the record that was just broken highlighted' },
+      { suffix: 'records-reset', prepareKey: 'recordsReset', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records' }, note: 'Records after a reset: only sessions since the marker count' },
+      { suffix: 'records-before-reset', prepareKey: 'recordsReset', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', viewBefore: true }, note: 'Records from before the reset (view-before-reset)' },
+      { suffix: 'empty', params: { exerciseId: 'paper-render-no-history', exerciseName: 'Cable Crossover', tab: 'history' }, note: 'an exercise with no sessions yet' },
+      { suffix: 'empty-records', params: { exerciseId: 'paper-render-no-history', exerciseName: 'Cable Crossover', tab: 'records' }, note: 'Records for an exercise with no sessions yet' },
+    ],
+    ManageRecordsScreen: [
+      { suffix: 'reset', prepareKey: 'recordsReset', note: 'Manage records after a reset: view earlier records and undo' },
+    ],
     // LOC-980 (H2): the logger with a personal best just earned: the set is logged through the screen's own
     // Log set button (`interactKey`), the record line shows under the set table and the app's own toast says
     // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).

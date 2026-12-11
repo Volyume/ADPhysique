@@ -137,7 +137,9 @@ describe('the logger\'s mount suites load their screens before their tests and g
   test('the single 604-test file is split into one file per group', () => {
     expect(mountSuites).not.toContain('screen-mount.test.js');
     // 27: LOC-860 added screen-mount.loggerWarmupsLoc860 (the warm-up ramp and the swap carry, mounted).
-    expect(mountSuites.length).toBe(27);
+    // 30: main already carried 29 (the pin read 27, so this test was failing on main); LOC-970 added
+    // screen-mount.exerciseDetailEntryPoints (the card's entry points to the full-screen exercise detail).
+    expect(mountSuites.length).toBe(30);
   });
 
   test.each(mountSuites)('%s requires the shared harness first and preloads its screens', (file) => {

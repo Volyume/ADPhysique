@@ -14,6 +14,7 @@ import { localDaysElapsed } from './mesocycle';
 // D219 (design 5.3, lane A5): the deload check's over pass reads the ONE band
 // function. plan/bands.js imports only plan/science.js, so there is no cycle.
 import { BAND, ROLE, bandFor } from './plan/bands';
+import { setsSince } from './recordsResets';
 
 // Weekly set landmarks per muscle group. Single source of truth, imported by planEngine too.
 //
@@ -468,8 +469,14 @@ export function isBallisticEvidenceRow(row) {
   return typeof ec === 'string' && ec.includes('ballistic');
 }
 
-export function detectPR(newSet, historicalSets, exercise, units = 'kg') {
+// LOC-960 (D11): `opts.floorMs` is the personal-record reset floor
+// (recordsResets.recordsFloor). Sets logged before it are not compared
+// against, so the next eligible set after a reset is judged on its own. Only
+// the comparison set changes: the maths, the eligibility and the three record
+// types are untouched, and no stored set is read, edited or deleted.
+export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = null) {
   const prs = [];
+  historicalSets = setsSince(historicalSets, opts?.floorMs);
   const weight = newSet.weight || 0;
   const reps = newSet.actualReps || newSet.actual_reps || 0;
 

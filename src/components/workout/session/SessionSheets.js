@@ -18,9 +18,6 @@ import { SWAP_SCOPE_OPTIONS, swapScopeHint, slotMuscleChange, swapMuscleNote } f
 import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
-import { MUSCLE_DISPLAY_NAMES } from '../../../lib/algorithms';
-import { instructionsFor } from '../../../lib/exerciseInstructions';
-import { equipmentDisplayLabel } from '../../../lib/exerciseDisplay';
 import { GLOSSARY } from '../../../lib/coachGlossary';
 import { DEFAULT_BAR_KG } from '../../../lib/warmupRamp';
 import { warmupRamp } from '../../../lib/warmupRamp';
@@ -143,17 +140,6 @@ function SessionSheets({
   keyForWorkoutExercise,
   handleReorderWorkoutExercises,
   handleSheetMoveExercise,
-  showExecution,
-  setShowExecution,
-  routineExercise,
-  adjustedSetCount,
-  sessionAdjustment,
-  revertSessionAdjustment,
-  readinessReduces,
-  readinessTweak,
-  prescriptionReason,
-  dismissReadinessTweak,
-  readinessRestoreLabel,
   showSwapModal,
   setSwapStylePoolKey,
   setSwapStyleShowAll,
@@ -1025,151 +1011,9 @@ function SessionSheets({
           ) : null}
         </WorkoutBottomSheet>
 
-        {/* Info / Form Bottom Sheet */}
-        <WorkoutBottomSheet
-          visible={showExecution}
-          onClose={() => setShowExecution(false)}
-          accessibilityLabel="Exercise info"
-        >
-          {showExecution ? (
-            <>
-              <Text style={[styles.sheetTitle, live.sheetTitle]}>{exercise?.name}</Text>
-              {/* D151: metadata as "Back · Cable" (display names, middle
-                  dot), never the raw enum with a hyphen. */}
-              {exercise?.primaryMuscle ? (
-                <Text style={[styles.infoMuscle, live.infoMuscle]}>
-                  {[
-                    MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')),
-                    equipmentDisplayLabel(exercise),
-                  ].filter(Boolean).join(' · ')}
-                </Text>
-              ) : null}
-              {routineExercise?.recommendedSets ? (
-                <View style={styles.infoTargetRow}>
-                  <Ionicons name="checkmark-circle-outline" size={14} color={t.colors.primary} />
-                  <Text style={[styles.infoTarget, live.infoTarget]}>
-                    {adjustedSetCount || routineExercise.recommendedSets} sets of {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
-                  </Text>
-                </View>
-              ) : null}
-
-              {/* COMP-015: Adjusted today, the reason, the plain-words signals,
-                  and the one-tap revert. Shown for any visible adjustment; the
-                  revert button only when there's a real set change to undo. */}
-              {sessionAdjustment?.show ? (
-                <View style={[styles.adjustedSection, live.adjustedSection]}>
-                  <View style={styles.adjustedHeader}>
-                    <Ionicons name="pulse-outline" size={14} color={t.colors.primary} />
-                    <Text style={[styles.adjustedTitle, live.adjustedTitle]}>Adjusted today</Text>
-                  </View>
-                  <Text style={[styles.adjustedReason, live.adjustedReason]}>{sessionAdjustment.reasonText}</Text>
-                  {sessionAdjustment.signals?.lastTrainedAt ? (
-                    <Text style={[styles.adjustedSignal, live.adjustedSignal]}>
-                      Last trained {new Date(sessionAdjustment.signals.lastTrainedAt).toLocaleDateString(undefined, { weekday: 'long' })}.
-                    </Text>
-                  ) : null}
-                  {sessionAdjustment.setDelta !== 0 ? (
-                    <TouchableOpacity
-                      style={styles.adjustedRevertBtn}
-                      onPress={() => { revertSessionAdjustment(exercise.id); setShowExecution(false); }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Use planned sets instead. ${routineExercise?.recommendedSets ?? ''} sets as written.`}
-                    >
-                      <Ionicons name="arrow-undo-outline" size={15} color={t.colors.primary} />
-                      <Text style={[styles.adjustedRevertText, live.adjustedRevertText]}>Use planned sets instead</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {/* B2: Eased for today, the intent-sheet answer's downward-only
-                  tweak, both written whys, and a one-tap session-wide dismiss.
-                  Suggestions on the targets display only; the plan and logged
-                  sets are never changed. */}
-              {readinessReduces ? (
-                <View style={[styles.adjustedSection, live.adjustedSection]}>
-                  <View style={styles.adjustedHeader}>
-                    <Ionicons name="pulse-outline" size={14} color={t.colors.primary} />
-                    <Text style={[styles.adjustedTitle, live.adjustedTitle]}>Eased for today</Text>
-                  </View>
-                  <Text style={[styles.adjustedReason, live.adjustedReason]}>{readinessTweak.whySets}</Text>
-                  {readinessTweak.whyLoad ? (
-                    <Text style={[styles.adjustedSignal, live.adjustedSignal]}>{readinessTweak.whyLoad}</Text>
-                  ) : null}
-                  <TouchableOpacity
-                    style={styles.adjustedRevertBtn}
-                    onPress={() => { dismissReadinessTweak(); setShowExecution(false); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${readinessRestoreLabel}. Applies to the whole session.`}
-                  >
-                    <Ionicons name="arrow-undo-outline" size={15} color={t.colors.primary} />
-                    <Text style={[styles.adjustedRevertText, live.adjustedRevertText]}>{readinessRestoreLabel}</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-
-              {/* G2 / item 17: why the opening suggestion is lower than last
-                  time (a break, or two sessions below the rep range). Same
-                  style as "Eased for today", on demand only, nothing on the
-                  set card (founder order 2026-08-17). */}
-              {prescriptionReason ? (
-                <View style={[styles.adjustedSection, live.adjustedSection]}>
-                  <View style={styles.adjustedHeader}>
-                    <Ionicons name="pulse-outline" size={14} color={t.colors.primary} />
-                    <Text style={[styles.adjustedTitle, live.adjustedTitle]}>{prescriptionReason.title}</Text>
-                  </View>
-                  <Text style={[styles.adjustedReason, live.adjustedReason]}>{prescriptionReason.reason}</Text>
-                  <Text style={[styles.adjustedSignal, live.adjustedSignal]}>{prescriptionReason.signal}</Text>
-                </View>
-              ) : null}
-
-              {/* D151: structured instructions from the corpus (Setup /
-                  Execution / Watch), the first layer readable in seconds.
-                  A routine's own notes for this exercise render above them
-                  when present; a custom exercise falls back to its notes or
-                  one calm line. */}
-              {(() => {
-                const instructions = instructionsFor(exercise);
-                const routineNotes = routineExercise?.notes || null;
-                return (
-                  <View style={styles.infoInstructions}>
-                    {routineNotes ? (
-                      <View style={styles.infoInstruction}>
-                        <Text style={[styles.infoNotesLabel, live.infoNotesLabel]}>Plan note</Text>
-                        <Text style={[styles.infoNotes, live.infoNotes]}>{routineNotes}</Text>
-                      </View>
-                    ) : null}
-                    {instructions ? (
-                      <>
-                        <View style={styles.infoInstruction}>
-                          <Text style={[styles.infoNotesLabel, live.infoNotesLabel]}>Setup</Text>
-                          <Text style={[styles.infoNotes, live.infoNotes]}>{instructions.setup}</Text>
-                        </View>
-                        <View style={styles.infoInstruction}>
-                          <Text style={[styles.infoNotesLabel, live.infoNotesLabel]}>Execution</Text>
-                          <Text style={[styles.infoNotes, live.infoNotes]}>{instructions.execution}</Text>
-                        </View>
-                        {instructions.watch ? (
-                          <View style={styles.infoInstruction}>
-                            <Text style={[styles.infoNotesLabel, live.infoNotesLabel]}>Watch</Text>
-                            <Text style={[styles.infoNotes, live.infoNotes]}>{instructions.watch}</Text>
-                          </View>
-                        ) : null}
-                      </>
-                    ) : (
-                      <View style={styles.infoInstruction}>
-                        <Text style={[styles.infoNotesLabel, live.infoNotesLabel]}>How to do it</Text>
-                        <Text style={[styles.infoNotes, live.infoNotes]}>
-                          {exercise?.notes || 'No instructions for this exercise yet. Start light, move with control and stop a couple of reps before you truly cannot do any more.'}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                );
-              })()}
-            </>
-          ) : null}
-        </WorkoutBottomSheet>
+        {/* The exercise info sheet (the Guide) is retired from the logger: Guide, History and Records are the full-screen
+            exercise detail (LOC-960 piece 2, plan D1; src/screens/WorkoutExerciseDetailScreen.js, with the Guide content in
+            components/workout/exerciseDetail/GuideBody.js). */}
 
         {/* Exercise Swap Modal */}
         <Modal visible={showSwapModal} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => { workAroundSwapRef.current = false; setSwapStylePoolKey(null); setSwapStyleShowAll(false); setShowSwapModal(false); }}>

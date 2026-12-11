@@ -39,11 +39,14 @@ import {
   getExerciseById, getCompletedSetHistoryForExercise, getAllExercises, getExerciseLookup,
   getExerciseGoal, saveExerciseGoal, markGoalAchieved, deleteExerciseGoal,
   deleteExercise, getRoutinesReferencingExercise, getActivePlan, getProgrammePlanFacts,
+  getRecordsResets, exerciseIdsFor,
 } from '../lib/database';
+import { recordsFloor } from '../lib/recordsResets';
+import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { authoredSwapOptions, authoredPlanState } from '../lib/library/authored';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
-import { calculate1RM, MUSCLE_DISPLAY_NAMES, detectPlateau, detectPR, loadMultiplierFor, isE1rmEligibleRow, isEstimatedMaxRow, isBallisticEvidenceRow, isTrendEligibleRow } from '../lib/algorithms';
+import { calculate1RM, MUSCLE_DISPLAY_NAMES, detectPlateau, detectPR, loadMultiplierFor, isEstimatedMaxRow, isTrendEligibleRow } from '../lib/algorithms';
 import { survivorExerciseId } from '../lib/exercise/retiredIds';
 import { exerciseNameFor, exerciseTypeOf, loadSemanticsOf } from '../lib/exercise/lookup';
 import { buildExerciseMetricSeries } from '../lib/liftProgress';
@@ -445,56 +448,41 @@ export default function ExerciseDetailScreen({ navigation, route }) {
       if (authoredStall !== undefined) setPlateau(authoredStall ? { message: authoredStall.message } : null);
       else setPlateau(plateauResult.plateau ? plateauResult : null);
 
-      // Compute local PRs from working sets.
-      // D218 (founder order 2026-10-03, audit F-14): the records read ONLY rows
-      // isEstimatedMaxRow accepts (algorithms.js, the one gate every
-      // estimated-max and record read shares with the live detector): no
-      // warm-up, myo-reps, rest-pause or explosive row (their reps are summed
-      // efforts or not maximal; EL-7 kept a PR a PR for a circuit set), no
-      // distance or duration set (metres and seconds in the weight and reps
-      // columns), no assistance machine, and a real load and real reps. Est.
-      // max, Heaviest weight and Most reps all come from those rows, so a
-      // myo-reps set can no longer inflate "Most reps" or mark the person's
-      // own goal achieved.
+      // Personal records: ONE records system (LOC-960 piece 2, plan D2/D10). The figures come from
+      // buildExerciseHistory (exerciseHistory.js), the same function the workout's exercise detail, the
+      // card's Estimated 1RM and the PR check read, so this card can never disagree with them. Its
+      // eligibility is the record system's own (D218 F-14, kept): no warm-up, myo-rep, rest-pause or
+      // explosive row, no failed or deleted set, no distance or duration set, no assistance machine's
+      // estimated max, a real load and real reps. A records reset (recordsResets.js) moves the floor:
+      // only sets since it count; the history and the chart are not filtered.
       const exType = ex.exerciseType ?? ex.exercise_type ?? 'weight_reps';
       const exSemantics = ex.loadSemantics ?? ex.load_semantics ?? 'total';
       const repsAndWeight = exType === 'weight_reps' || exType === 'weighted_bodyweight';
-      // EL-7's own pre-filter stays as it was (pinned by
-      // el7EvidenceClasses.test.js: warm-ups and ballistic rows out, a real
-      // load and real reps); isEstimatedMaxRow then adds the e1RM-eligibility,
-      // exercise-type and load-semantics rules on top of it.
-      const workingSets = mySets.filter(
-        s => (s.setType ?? s.set_type) !== 'warmup' && !isBallisticEvidenceRow(s) && (s.weight || 0) > 0 && (s.actualReps || 0) > 0,
-      );
-      const estimatedRows = workingSets.filter((s) => isEstimatedMaxRow(s, exType, exSemantics));
       let computedBest1RM = 0;
       const computedPRs = [];
-      if (estimatedRows.length > 0) {
-        let best1RMVal = 0, best1RMSet = null, heaviest = null, mostReps = null;
-        for (const s of estimatedRows) {
-          const est = calculate1RM(s.weight, s.actualReps);
-          if (est > best1RMVal) { best1RMVal = est; best1RMSet = s; }
-          if (!heaviest || s.weight > heaviest.weight) heaviest = s;
-          if (!mostReps || s.actualReps > mostReps.actualReps) mostReps = s;
+      if (repsAndWeight) {
+        let floorMs = 0;
+        try {
+          floorMs = recordsFloor(await getRecordsResets(user.id), exerciseIdsFor(exerciseId));
+        } catch (e) { logError('ExerciseDetail.recordsFloor', e, { exerciseId }); }
+        const built = buildExerciseHistory({ sets: mySets, kind: 'weight_reps', loadSemantics: exSemantics, floorMs });
+        const life = built.records.lifetime;
+        const topReps = built.repRecords.lifetime[built.repRecords.lifetime.length - 1] ?? null;
+        if (exSemantics === 'assisted') {
+          // An assistance machine (D107-2): the number entered is the help, so less is stronger and there
+          // is no estimated max or heaviest weight. The card shows the LEAST assistance and the most reps.
+          if (life.leastAssistance) computedPRs.push({ id: 'pr_assist', record_type: 'least_assistance', value: life.leastAssistance.weight, reps: life.leastAssistance.reps, achieved_date: life.leastAssistance.at });
+          if (life.mostRepsInSet) computedPRs.push({ id: 'pr_reps', record_type: 'most_reps', value: life.mostRepsInSet.weight, reps: life.mostRepsInSet.reps, achieved_date: life.mostRepsInSet.at });
+        } else {
+          if (life.bestEstimatedMax) {
+            computedBest1RM = life.bestEstimatedMax.value;
+            computedPRs.push({ id: 'pr_1rm', record_type: '1rm_estimate', value: life.bestEstimatedMax.value, reps: life.bestEstimatedMax.reps, achieved_date: life.bestEstimatedMax.at, weight: life.bestEstimatedMax.weight });
+          }
+          if (life.heaviest) computedPRs.push({ id: 'pr_heavy', record_type: 'heaviest_weight', value: life.heaviest.weight, reps: life.heaviest.reps, achieved_date: life.heaviest.at });
+          if (topReps && !(life.heaviest && topReps.weight === life.heaviest.weight && topReps.reps === life.heaviest.reps)) {
+            computedPRs.push({ id: 'pr_reps', record_type: 'most_reps', value: topReps.weight, reps: topReps.reps, achieved_date: topReps.createdAt });
+          }
         }
-        computedBest1RM = best1RMVal;
-        if (best1RMSet) computedPRs.push({ id: 'pr_1rm', record_type: '1rm_estimate', value: best1RMVal, reps: best1RMSet.actualReps, achieved_date: best1RMSet.createdAt, weight: best1RMSet.weight });
-        if (heaviest)   computedPRs.push({ id: 'pr_heavy', record_type: 'heaviest_weight', value: heaviest.weight, reps: heaviest.actualReps, achieved_date: heaviest.createdAt });
-        if (mostReps && mostReps !== heaviest) computedPRs.push({ id: 'pr_reps', record_type: 'most_reps', value: mostReps.weight, reps: mostReps.actualReps, achieved_date: mostReps.createdAt });
-      } else if (exSemantics === 'assisted' && repsAndWeight) {
-        // An assistance machine (D107-2): the number entered is the help, so
-        // less is stronger and there is no estimated max or heaviest weight.
-        // The card shows the LEAST assistance (ties to more reps) and the most
-        // reps at any assistance, from the same e1RM-eligible rows with a real
-        // load and real reps.
-        let least = null, mostReps = null;
-        for (const s of workingSets) {
-          if (!isE1rmEligibleRow(s)) continue;
-          if (!least || s.weight < least.weight || (s.weight === least.weight && s.actualReps > least.actualReps)) least = s;
-          if (!mostReps || s.actualReps > mostReps.actualReps) mostReps = s;
-        }
-        if (least) computedPRs.push({ id: 'pr_assist', record_type: 'least_assistance', value: least.weight, reps: least.actualReps, achieved_date: least.createdAt });
-        if (mostReps) computedPRs.push({ id: 'pr_reps', record_type: 'most_reps', value: mostReps.weight, reps: mostReps.actualReps, achieved_date: mostReps.createdAt });
       }
       setPRs(computedPRs);
 

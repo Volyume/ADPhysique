@@ -3,7 +3,8 @@
  * sections 2, 3 and 6, register D220).
  *
  * Source-level guard for the four session sheets: RestSheet,
- * SessionNotesSheet, ExerciseRestSheet and HistorySheet. It pins the rules the brief gives
+ * SessionNotesSheet and ExerciseRestSheet (HistorySheet was retired by LOC-970, LOC-960 plan D1: History and Records are the
+ * full-screen exercise detail now, guarded by exerciseDetailScreens.guard.test.js). It pins the rules the brief gives
  * every new logger component, so a later edit cannot loosen them quietly:
  *   - tokens only: no hex or rgb literal, no fontSize, fontWeight or
  *     letterSpacing property at all (type roles carry them), no em dash;
@@ -24,7 +25,7 @@ const path = require('path');
 
 const SESSION_DIR = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(SESSION_DIR, file), 'utf8');
-const FILES = ['RestSheet.js', 'SessionNotesSheet.js', 'ExerciseRestSheet.js', 'HistorySheet.js'];
+const FILES = ['RestSheet.js', 'SessionNotesSheet.js', 'ExerciseRestSheet.js'];
 const SOURCES = FILES.map((file) => [file, read(file)]);
 const STRIP = fs.readFileSync(path.join(SESSION_DIR, '..', '..', 'RestTimer.js'), 'utf8');
 
@@ -144,14 +145,6 @@ describe('RestSheet is the strip twin, not a second clock', () => {
 });
 
 describe('the other sheets', () => {
-  test('HistorySheet is built from the house SegmentedControl and Chip, and owns no store', () => {
-    const src = read('HistorySheet.js');
-    expect(src).toMatch(/from '\.\.\/\.\.\/SegmentedControl'/);
-    expect(src).toMatch(/from '\.\.\/\.\.\/Chip'/);
-    expect(src).not.toMatch(/store\/useAppStore/);
-    expect(src).not.toMatch(/%/);
-  });
-
   test('SessionNotesSheet uses the house multiline TextField and house Buttons', () => {
     const src = read('SessionNotesSheet.js');
     expect(src).toMatch(/from '\.\.\/\.\.\/TextField'/);

@@ -1,21 +1,75 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Switch, Platform } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { View, Switch, Platform, StyleSheet } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { canScheduleExactAlarms, requestExactAlarmAccess } from '../lib/notifications/restForeground';
-import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
-import ScalePicker from '../components/ScalePicker';
+import Press from '../components/Press';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
 import NumericStepper from '../components/Stepper';
-import { withAlpha, alpha } from '../styles/theme';
+import { withAlpha, alpha, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { formatRestSeconds } from '../lib/restDuration';
 
-// F-087: the session-length options, written as the Plan update screen writes
-// them ("45 min"), so the same setting reads the same on both screens.
+// The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
+// the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
 const SESSION_LENGTHS = [30, 45, 60, 75, 90];
+// One row of five at normal text; three then two at large text (the app's own pairing switch, 1.3).
+const LARGE_TEXT_ROW = 3;
+const R = redesignTokens;
+
+// The five equal choices. Equal widths come from every box being flex 1 in its row, and the short second row at
+// large text carries a hidden spacer so its two boxes are as wide as the three above. Selected is a border and a
+// fill (no tick), the label turns semibold; the box keeps its size either way.
+function SessionLengthChoices({ value, onChange }) {
+  const t = useTheme();
+  const large = useStackAtLargeText();
+  const perRow = large ? LARGE_TEXT_ROW : SESSION_LENGTHS.length;
+  const rows = [];
+  for (let i = 0; i < SESSION_LENGTHS.length; i += perRow) rows.push(SESSION_LENGTHS.slice(i, i + perRow));
+  const quiet = t.redesign ? R.color.outlineQuiet : t.colors.border;
+  const fillOn = t.colors.markerTint || t.colors.primaryBg;
+  const edgeOn = t.colors.marker || t.colors.primary;
+  return (
+    <View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Session length" testID="volyume-session-length" style={local.group}>
+        {rows.map((row, ri) => (
+          <View key={ri} style={local.row}>
+            {row.map((min) => {
+              const chosen = min === value;
+              return (
+                <Press
+                  key={min}
+                  label={`Session length ${min} minutes`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: chosen }}
+                  testID={`volyume-session-length-${min}`}
+                  onPress={() => onChange(min)}
+                  style={[
+                    local.box,
+                    { borderWidth: chosen ? 2 : 1, borderColor: chosen ? edgeOn : quiet, backgroundColor: chosen ? fillOn : t.colors.background },
+                  ]}
+                >
+                  <Type role={chosen ? 'labelStrong' : 'label'} tone={chosen ? 'ink' : 'muted'} style={local.word}>{String(min)}</Type>
+                </Press>
+              );
+            })}
+            {Array.from({ length: perRow - row.length }, (_, k) => (
+              <View key={`spacer-${k}`} style={local.box} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" testID="volyume-session-length-spacer" />
+            ))}
+          </View>
+        ))}
+      </View>
+      <Type role="detailSmall" tone="muted" style={local.caption}>Minutes</Type>
+    </View>
+  );
+}
 
 // CP-6 (2026-07-09 UX audit): this block used to render inline on the
 // Settings root, breaking that screen's own "tap for a sub-page" contract.
@@ -80,6 +134,8 @@ export default function SettingsWorkoutScreen() {
   // settingsStyles override (SettingsPrimitives.js); 
   const t = useTheme();
   const live = useSettingsStyles();
+  const stackedText = useStackAtLargeText();
+  const navigation = useNavigation();
 
   return (
     <SettingsPage title="Workout">
@@ -90,9 +146,7 @@ export default function SettingsWorkoutScreen() {
           label="Session length"
           sub="How long your sessions usually run. If your energy varies or you keep sessions short, set the length that actually fits. Plans and suggestions size to it."
         >
-          <ScalePicker
-            accessibilityLabel="Session length"
-            options={SESSION_LENGTHS.map(min => ({ value: min, label: `${min} min`, accessibilityLabel: `Session length ${min} minutes` }))}
+          <SessionLengthChoices
             value={userProfile?.sessionLengthMinutes ?? 60}
             onChange={async (min) => {
               if ((userProfile?.sessionLengthMinutes ?? 60) === min || !user?.id) return;
@@ -104,26 +158,29 @@ export default function SettingsWorkoutScreen() {
           />
         </SettingsChoice>
 
-        {/* F-087: the stepper goes under the label and sentence instead of
-            squeezing them beside it, at every text size. */}
-        <SettingsChoice
+        {/* LOC-970 (D12): the stepper sits at the right of its row at normal text and drops under its sentence, full
+            size, at large text. SettingRow already restacks a control under its words at the pairing switch. */}
+        <SettingRow
+          icon="time-outline"
           label="Default rest timer"
           sub="Used for new exercises and any set with no per-exercise rest set."
-        >
-          <NumericStepper
-            value={restSeconds}
-            onChange={setDefaultRestSeconds}
-            min={30}
-            max={600}
-            step={15}
-            size="compact"
-            label="default rest timer"
-            decreaseLabel="Decrease Default rest timer"
-            increaseLabel="Increase Default rest timer"
-            valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
-            formatValue={formatRestSeconds}
-          />
-        </SettingsChoice>
+          showArrow={false}
+          rightElement={
+            <NumericStepper
+              value={restSeconds}
+              onChange={setDefaultRestSeconds}
+              min={30}
+              max={600}
+              step={15}
+              size={stackedText ? 'md' : 'compact'}
+              label="default rest timer"
+              decreaseLabel="Decrease Default rest timer"
+              increaseLabel="Increase Default rest timer"
+              valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
+              formatValue={formatRestSeconds}
+            />
+          }
+        />
 
         <SettingRow
           icon="play-outline"
@@ -207,6 +264,36 @@ export default function SettingsWorkoutScreen() {
           />
         ) : null}
       </View>
+
+      {/* LOC-970 (D12): the one door to the records management screen, which owns every reset. */}
+      <SectionHeader title="Personal records" />
+      <View style={[styles.section, live.section]}>
+        <Press
+          label={`Manage all records. ${MANAGE_RECORDS_SUB}`}
+          testID="volyume-settings-manage-records"
+          onPress={() => { haptics.selection(); navigation.navigate('ManageRecords'); }}
+          style={local.manageRow}
+        >
+          <View style={local.manageText}>
+            <Type role="label">Manage all records</Type>
+            <Type role="detail" tone="muted" style={local.manageSub}>{MANAGE_RECORDS_SUB}</Type>
+          </View>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </Press>
+      </View>
     </SettingsPage>
   );
 }
+
+const MANAGE_RECORDS_SUB = 'Reset or review your personal records for every exercise. Your logged workouts are never deleted.';
+
+const local = StyleSheet.create({
+  group: { gap: R.space.sm },
+  row: { flexDirection: 'row', gap: R.space.sm },
+  box: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: R.space.sm, borderRadius: R.round.button },
+  word: { textAlign: 'center' },
+  caption: { textAlign: 'right', marginTop: R.space.xs },
+  manageRow: { flexDirection: 'row', alignItems: 'center', gap: R.space.md, minHeight: touchTarget.minimum + 8, paddingVertical: R.space.md, paddingHorizontal: R.space.lg },
+  manageText: { flex: 1, minWidth: 0 },
+  manageSub: { marginTop: 2 },
+});

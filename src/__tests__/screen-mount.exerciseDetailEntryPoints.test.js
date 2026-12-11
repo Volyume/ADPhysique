@@ -1,0 +1,196 @@
+/**
+ * Screen mount harness: the card's entry points to the full-screen exercise detail
+ * (LOC-970, LOC-960 piece 2, plan D1 and D4, the owner's design page 02).
+ *
+ * On the REAL ActiveWorkoutScreen with a prior session of 3 x 80 x 10:
+ *   - Guide, History and Records are three labelled buttons that each push
+ *     WorkoutExerciseDetail for this exercise on that tab; the name tap opens the
+ *     Guide; the "More" menu no longer holds Exercise info, Swap, Add set or the
+ *     note (they are on the card);
+ *   - the strip shows "Estimated 1RM" (opens Records) and "Last session · best
+ *     set" (opens that exact session in History with the best set captioned);
+ *   - every Last value (the set you are on and a set still to come) opens the
+ *     previous session at the matching working set, and NEVER writes into the set:
+ *     the wells and what is logged are unchanged by the tap;
+ *   - Notes and Swap exercise sit on the "+ Add set" row;
+ *   - the logger publishes the context the detail screen reads (the weight in the
+ *     open set, the set number, the prescribed range) and its one write, applySet,
+ *     is what puts a value in the open set.
+ * Each is written to fail against the code it replaces (a Last tap applied the
+ * set; there was no detail route; the info row and the More menu held the verbs).
+ */
+const {
+  TestRenderer,
+  useAppStore,
+  mountScreen,
+  unmountTree,
+  preloadScreens,
+} = require('./screenMountHarness');
+
+preloadScreens(['ActiveWorkoutScreen']);
+
+async function actFlush(fn) {
+  await TestRenderer.act(async () => {
+    if (fn) await fn();
+    for (let i = 0; i < 15; i++) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+}
+const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
+const byId = (tree, id) => hosts(tree, (p) => p.testID === id && typeof p.onPress === 'function')[0];
+const anyId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
+const allText = (node, out = []) => {
+  if (node == null) return out;
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { node.forEach((n) => allText(n, out)); return out; }
+  if (node.children) allText(node.children, out);
+  return out;
+};
+
+async function withLogger(run) {
+  const database = require('../lib/database');
+  const orig = { ...database };
+  const at = Date.now() - 3 * 86400000;
+  const hist = [
+    { w: 80, r: 10 }, { w: 82.5, r: 9 }, { w: 85, r: 8 },
+  ].map((x, i) => ({
+    id: `h${i + 1}`, exerciseId: 'exDetail', workoutId: 'histW1', setNumber: i + 1, setType: 'straight',
+    actualReps: x.r, weight: x.w, createdAt: at + i * 1000, targetRepsMin: 8, targetRepsMax: 12,
+  }));
+  database.getLastNWorkoutSets = async () => [hist];
+  database.getWorkoutById = async (id) => ({ id, startedAt: at, sessionDifficulty: 2 });
+  database.getAllCompletedSetsForExercise = async () => hist;
+  database.getCurrentMesocycleWeek = async () => null;
+  database.getRecordsResets = async () => ({ all: null, byExercise: {} });
+  const created = [];
+  database.createWorkoutSet = jest.fn(async (data) => {
+    created.push(data);
+    return { id: `set-ed-${created.length}`, ...data, createdAt: Date.now(), updatedAt: Date.now() };
+  });
+  const navigation = {
+    navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), push: jest.fn(), setOptions: jest.fn(), dispatch: jest.fn(),
+    addListener: () => () => {}, getParent: () => ({ addListener: () => () => {} }), getState: () => ({ routes: [] }), canGoBack: () => true,
+  };
+  let tree = null;
+  try {
+    useAppStore.setState({
+      user: { id: 'u-ed', isLocal: false },
+      session: { user: { id: 'u-ed' } },
+      tier: 'pro',
+      firstRunComplete: true,
+      userProfile: { firstName: 'D', goal: 'lean_gain', units: 'metric' },
+      activeWorkout: { id: 'w-ed', userId: 'u-ed', routineId: 'r-ed', startedAt: Date.now(), isCompleted: false },
+      workoutStartTime: Date.now(),
+      workoutExercises: [{
+        exercise: { id: 'exDetail', name: 'Bench Press', equipment: 'Barbell', primaryMuscle: 'chest', exerciseType: 'weight_reps' },
+        routineExercise: { id: 're-exDetail', recommendedSets: 3, recommendedRepsMin: 8, recommendedRepsMax: 12 },
+        sets: [],
+      }],
+      currentExerciseIndex: 0,
+      restTimerActive: false,
+      accessibility: { reduceMotion: true },
+    });
+    const Screen = require('../screens/ActiveWorkoutScreen').default;
+    const result = await mountScreen(Screen, { navigation });
+    tree = result.tree;
+    expect(tree).not.toBeNull();
+    await actFlush();
+    await run({ tree, navigation, created });
+  } finally {
+    unmountTree(tree);
+    Object.assign(database, orig);
+  }
+}
+
+describe('the three labelled buttons and the name', () => {
+  test('Guide, History and Records each push the exercise detail on their tab; the name opens the Guide', async () => {
+    await withLogger(async ({ tree, navigation }) => {
+      await actFlush(() => byId(tree, 'volyume-tool-guide').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-tool-history').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-tool-records').props.onPress());
+      const calls = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail');
+      expect(calls.map((c) => c[1].tab)).toEqual(['guide', 'history', 'records']);
+      for (const c of calls) expect(c[1]).toMatchObject({ exerciseId: 'exDetail', exerciseName: 'Bench Press' });
+      navigation.navigate.mockClear();
+      const nameTap = hosts(tree, (p) => p.accessibilityLabel === 'Bench Press. Exercise guide' && typeof p.onPress === 'function')[0];
+      await actFlush(() => nameTap.props.onPress());
+      expect(navigation.navigate).toHaveBeenCalledWith('WorkoutExerciseDetail', expect.objectContaining({ tab: 'guide', exerciseId: 'exDetail' }));
+    });
+  });
+
+  test('the menu no longer holds Exercise info, Swap, Add set or the note: they are on the card', async () => {
+    await withLogger(async ({ tree }) => {
+      await actFlush(() => byId(tree, 'volyume-section-more').props.onPress());
+      for (const id of ['volyume-menu-info', 'volyume-menu-add-set']) expect(anyId(tree, id)).toBeUndefined();
+      // On the "+ Add set" row: Add set, Notes, Swap exercise.
+      for (const id of ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap']) expect(byId(tree, id)).toBeTruthy();
+    });
+  });
+});
+
+describe('the strip: Estimated 1RM and Last session · best set', () => {
+  test('shows both, each a button; Estimated 1RM opens Records and the best set opens that session captioned', async () => {
+    await withLogger(async ({ tree, navigation }) => {
+      const text = allText(tree.toJSON()).join(' ');
+      expect(text).toContain('Estimated 1RM');
+      expect(text).toContain('Last session · best set');
+      await actFlush(() => byId(tree, 'volyume-strip-estimate').props.onPress());
+      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({ tab: 'records', exerciseId: 'exDetail' }));
+      await actFlush(() => byId(tree, 'volyume-strip-best').props.onPress());
+      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
+        tab: 'history', focus: { session: 'latest', source: 'best' },
+      }));
+    });
+  });
+});
+
+describe('a Last value opens the previous session and never writes into the set', () => {
+  test('the set you are on: the tap navigates to History at set 1 of the last session and the wells are unchanged', async () => {
+    await withLogger(async ({ tree, navigation, created }) => {
+      const wellsBefore = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
+      const last = byId(tree, 'volyume-last-cell');
+      expect(last).toBeTruthy();
+      expect(last.props.accessibilityLabel).toBe('Open last session');
+      await actFlush(() => last.props.onPress());
+      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
+        tab: 'history', focus: { session: 'latest', workingIndex: 0, source: 'last' },
+      }));
+      const wellsAfter = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
+      expect(wellsAfter).toEqual(wellsBefore);
+      expect(created).toHaveLength(0);
+    });
+  });
+
+  test('a set still to come opens the session at its own working set', async () => {
+    await withLogger(async ({ tree, navigation }) => {
+      const pending = byId(tree, 'volyume-pending-row-3') || hosts(tree, (p) => p.testID === 'volyume-pending-row-3')[0];
+      expect(pending).toBeTruthy();
+      const lastCells = hosts(tree, (p) => p.accessibilityLabel === 'Open last session' && typeof p.onPress === 'function');
+      // The next row's cell plus the pending rows' cells: each its own working index.
+      expect(lastCells.length).toBeGreaterThanOrEqual(3);
+      await actFlush(() => lastCells[lastCells.length - 1].props.onPress());
+      const focus = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail').pop()[1].focus;
+      expect(focus).toEqual({ session: 'latest', workingIndex: 2, source: 'last' });
+    });
+  });
+});
+
+describe('what the logger publishes for the detail screen, and its one write', () => {
+  test('the context carries the open set, its number, the prescribed range, and applySet is the only writer', async () => {
+    const { getWorkoutDetailContext } = require('../lib/workoutDetailBridge');
+    await withLogger(async ({ tree }) => {
+      const ctx = getWorkoutDetailContext();
+      expect(ctx).toBeTruthy();
+      expect(ctx.exercise.id).toBe('exDetail');
+      expect(ctx.setNumber).toBe(1);
+      expect(ctx.setTableKind).toBe('weight_reps');
+      expect(ctx.prescribedBand).toMatchObject({ min: 8, max: 12 });
+      await actFlush(() => ctx.applySet({ weight: 85, reps: 8 }));
+      const weightWell = allText(anyId(tree, 'volyume-well-weight')).join('');
+      expect(weightWell).toContain('85');
+    });
+    // Unmounting the logger clears it: a stale context never outlives the workout screen.
+    expect(getWorkoutDetailContext()).toBeNull();
+  });
+});

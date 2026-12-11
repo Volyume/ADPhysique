@@ -105,9 +105,11 @@ describe('Same as last leaves the open well showing what it will save', () => {
     expect(calls).toHaveLength(1);
   }
 
+  // RE-PINNED (LOC-970, LOC-960 plan D4, owner's design page 02): a tap on a Last value opens that session and never
+  // writes into the set (pinned in screen-mount.exerciseDetailEntryPoints.test.js), so the explicit appliers left
+  // are the key bar's "Same as last" (here) and the "Use ... for set N" button on the exercise detail.
   describe.each([
     ['the key bar', (tree) => pressable(tree, 'volyume-bar-same-as-last')],
-    ['the Last cell', (tree) => pressable(tree, 'volyume-last-cell')],
   ])('timed exercise: type 45 then apply last session\'s 60 s with %s', (_name, applier) => {
     test('the input shows 1:00 and 60 is what is saved', async () => {
       await withLogger('exSAL1', 'duration', async ({ tree, calls }) => {

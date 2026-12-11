@@ -241,12 +241,12 @@ describe('set row: the Last figure by text size (item 42)', () => {
     expect(plain(wordsOf(cell))).toContain(`137.5 ${TIMES} 15`);
   });
 
-  test('stacked or not, the Last cell is the "Use last session\'s set" button and speaks the figure in words', () => {
+  test('stacked or not, the Last cell is the "Open last session" button and speaks the figure in words', () => {
     [[360, 1.0], [360, 2.0]].forEach(([width, scale]) => {
       const tree = draw(width, scale);
       const cell = one(byId(tree, 'last'));
-      expect(cell.props.accessibilityLabel).toBe("Use last session's set");
-      expect(one(pressOf(tree, "Use last session's set")).props.accessibilityValue.text)
+      expect(cell.props.accessibilityLabel).toBe("Open last session");
+      expect(one(pressOf(tree, "Open last session")).props.accessibilityValue.text)
         .toBe('137.5 kilograms for 15 reps, from an earlier session');
     });
   });

@@ -12,6 +12,16 @@
  * Warm-ups are left out of everything. A set without a finite positive weight
  * and finite positive reps is shown in history but kept out of the records
  * and the bests.
+ *
+ * LOC-960 (plan revision 3, D2, D9, D10, D11): a deleted set is left out of
+ * everything; a failed set is shown in history but never counts toward a
+ * record; every history session carries its workout id, volume, notes and
+ * best estimated max so the exercise detail screen can open "that exact
+ * session"; `repRecords` is the best weight at every rep count actually
+ * achieved (the one rep-record function, so the card, the detail screen and
+ * the records tab cannot disagree); and `floorMs` is a reset floor (see
+ * recordsResets.js) that only the records and bests honour: history, the
+ * chart and liftProgress are never filtered by it, and no set is deleted.
  */
 import { calculate1RM, isE1rmEligibleRow } from './algorithms';
 
@@ -66,13 +76,28 @@ function normaliseRow(row, index, kind = 'weight_reps') {
   const weight = toNumber(row.weight);
   const reps = toNumber(row.actualReps ?? row.actual_reps ?? row.reps);
   const createdAtRaw = toNumber(row.createdAt ?? row.created_at);
+  // A set deleted on another device arrives as a tombstone row (deleted_at
+  // set): it never shows and never counts.
+  if (row.deletedAt != null || row.deleted_at != null) return null;
   const workoutId = row.workoutId ?? row.workout_id;
+  const failedRaw = row.failed ?? row.isFailed ?? row.is_failed;
+  const failed = failedRaw === true || Number(failedRaw) === 1;
+  const rirRaw = toNumber(row.rir);
+  const noteRaw = row.notes ?? row.note;
   return {
     index,
+    id: row.id ?? null,
     sessionKey: workoutId === undefined || workoutId === null ? '__none__' : String(workoutId),
+    workoutId: workoutId === undefined || workoutId === null ? null : String(workoutId),
     weight: Number.isFinite(weight) ? weight : 0,
     reps: Number.isFinite(reps) ? reps : 0,
-    valid: isValidForKind(kind, weight, reps),
+    failed,
+    rir: Number.isFinite(rirRaw) && rirRaw >= 0 ? rirRaw : null,
+    note: typeof noteRaw === 'string' && noteRaw.trim() !== '' ? noteRaw.trim() : null,
+    setNumber: Number.isFinite(toNumber(row.setNumber ?? row.set_number)) ? toNumber(row.setNumber ?? row.set_number) : null,
+    // A failed set is shown in history but is never a record (D220: a miss is
+    // not an effort the record system counts).
+    valid: !failed && isValidForKind(kind, weight, reps),
     // A cluster row's reps are a summed total and a ballistic row is not a
     // strength effort: neither may feed an estimated max (the same rule the
     // record system applies, algorithms.isE1rmEligibleRow).
@@ -121,7 +146,7 @@ function computeRecords(rows, todayWeight, now) {
   }
 
   const h = pickHeaviest(valid);
-  const heaviest = { weight: h.weight, reps: h.reps, dateLabel: formatDateLabel(h.createdAt, now) };
+  const heaviest = { weight: h.weight, reps: h.reps, dateLabel: formatDateLabel(h.createdAt, now), at: h.createdAt, workoutId: h.workoutId };
 
   let mostRepsAtWeight = null;
   if (isPositive(todayWeight)) {
@@ -131,7 +156,7 @@ function computeRecords(rows, todayWeight, now) {
       if (!m || s.reps > m.reps || (s.reps === m.reps && s.createdAt > m.createdAt)) m = s;
     }
     if (m) {
-      mostRepsAtWeight = { weight: todayWeight, reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now) };
+      mostRepsAtWeight = { weight: todayWeight, reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now), at: m.createdAt, workoutId: m.workoutId };
     }
   }
 
@@ -147,7 +172,7 @@ function computeRecords(rows, todayWeight, now) {
     }
   }
   const bestEstimatedMax = e
-    ? { value: Math.round(eValue * 10) / 10, dateLabel: formatDateLabel(e.createdAt, now) }
+    ? { value: Math.round(eValue * 10) / 10, dateLabel: formatDateLabel(e.createdAt, now), at: e.createdAt, weight: e.weight, reps: e.reps, workoutId: e.workoutId }
     : null;
 
   let v = null;
@@ -158,7 +183,7 @@ function computeRecords(rows, todayWeight, now) {
     }
   }
   const bestSessionVolume = v
-    ? { value: Math.round(v.volume), dateLabel: formatDateLabel(v.latest, now) }
+    ? { value: Math.round(v.volume), dateLabel: formatDateLabel(v.latest, now), at: v.latest }
     : null;
 
   return { heaviest, mostRepsAtWeight, bestEstimatedMax, bestSessionVolume };
@@ -239,20 +264,142 @@ function pickBestOfSessionForKind(kind, ordered) {
   return best;
 }
 
-export function buildExerciseHistory({ sets, todayWeight, now, units = 'kg', kind = 'weight_reps' } = {}) {
+/**
+ * Best weight at every rep count actually achieved (LOC-960 D2, D10).
+ *
+ * Eligibility is the record system's own (`detectPR`): not a warm-up, not
+ * deleted, not failed, a finite positive weight and reps, and an
+ * estimated-max-eligible row (no cluster, myo-rep, rest-pause or ballistic
+ * set). A rep count nobody achieved has no row; there is no fixed list.
+ *
+ * Per rep count the best is the heaviest weight (the LEAST assistance on an
+ * assistance machine, where less help is stronger, D107-2). A tie on weight
+ * goes to the EARLIEST set: the record was first set then, and a later equal
+ * set does not move it.
+ *
+ * Each row carries `dominated`: true when a set with more reps matched or
+ * beat its weight (on the assistance machine: matched or beat it with less
+ * help). The Records tab lists the rows that are not dominated, so no row
+ * ever reads lower than the row below it (the approved pictures, LOC-969
+ * revision 2 deviation 2); the dominated rows are still returned so no
+ * achievement is hidden from a caller that wants them.
+ *
+ * @param {Array<object>} sets raw or normalised stored rows (newest first or not)
+ * @param {{ kind?: string, loadSemantics?: string, floorMs?: number, sinceMs?: number, now?: number }} [opts]
+ *   floorMs: a reset floor; sets before it do not count. sinceMs: a further
+ *   lower bound (the 3 months scope). Both apply to records only.
+ * @returns {Array<{ reps: number, weight: number, createdAt: number, dateLabel: string, workoutId: string|null, dominated: boolean }>} ascending by reps
+ */
+export function repRecords(sets, opts = {}) {
+  const { kind = 'weight_reps', loadSemantics = 'total', floorMs = 0, sinceMs = 0 } = opts;
+  if (kind === 'reps_only' || kind === 'duration' || kind === 'distance') return [];
+  const nowMs = Number.isFinite(opts.now) ? opts.now : Date.now();
+  const rows = [];
+  (Array.isArray(sets) ? sets : []).forEach((raw, i) => {
+    const r = normaliseRow(raw, i, 'weight_reps');
+    if (r) rows.push(r);
+  });
+  return repRecordsFromRows(rows, loadSemantics, floorMs, sinceMs, nowMs);
+}
+
+function repRecordsFromRows(rows, loadSemantics, floorMs, sinceMs, nowMs) {
+  const assisted = loadSemantics === 'assisted';
+  const lower = Math.max(Number(floorMs) || 0, Number(sinceMs) || 0);
+  const better = (a, b) => (assisted ? a < b : a > b);
+  const byReps = new Map();
+  for (const s of rows) {
+    if (!s.valid || !s.e1rmEligible) continue;
+    if (!Number.isInteger(s.reps)) continue;
+    if (lower > 0 && s.createdAt < lower) continue;
+    const cur = byReps.get(s.reps);
+    if (!cur || better(s.weight, cur.weight) || (s.weight === cur.weight && s.createdAt < cur.createdAt)) {
+      byReps.set(s.reps, s);
+    }
+  }
+  const out = Array.from(byReps.values())
+    .sort((a, b) => a.reps - b.reps)
+    .map((s) => ({
+      reps: s.reps,
+      weight: s.weight,
+      createdAt: s.createdAt,
+      dateLabel: formatDateLabel(s.createdAt, nowMs),
+      workoutId: s.workoutId,
+      dominated: false,
+    }));
+  for (const r of out) {
+    r.dominated = out.some((o) => o.reps > r.reps && (assisted ? o.weight <= r.weight : o.weight >= r.weight));
+  }
+  return out;
+}
+
+/** An assistance machine's records: less help is stronger (D107-2); no estimated max. */
+function computeAssistedRecords(rows, todayWeight, now) {
+  const valid = rows.filter((r) => r.valid);
+  if (valid.length === 0) {
+    return { leastAssistance: null, mostRepsAtWeight: null, mostRepsInSet: null, bestSessionReps: null };
+  }
+  let least = null;
+  for (const s of valid) {
+    if (!least || s.weight < least.weight || (s.weight === least.weight && (s.reps > least.reps || (s.reps === least.reps && s.createdAt > least.createdAt)))) least = s;
+  }
+  let atWeight = null;
+  if (isPositive(todayWeight)) {
+    for (const s of valid) {
+      if (s.weight !== todayWeight) continue;
+      if (!atWeight || s.reps > atWeight.reps || (s.reps === atWeight.reps && s.createdAt > atWeight.createdAt)) atWeight = s;
+    }
+  }
+  let mostReps = null;
+  for (const s of valid) if (!mostReps || s.reps > mostReps.reps || (s.reps === mostReps.reps && s.createdAt > mostReps.createdAt)) mostReps = s;
+  let bestSession = null;
+  for (const g of groupBySession(valid)) {
+    const reps = g.rows.reduce((sum, s) => sum + s.reps, 0);
+    if (!bestSession || reps > bestSession.reps || (reps === bestSession.reps && g.latest > bestSession.latest)) bestSession = { reps, latest: g.latest };
+  }
+  return {
+    leastAssistance: { weight: least.weight, reps: least.reps, dateLabel: formatDateLabel(least.createdAt, now), at: least.createdAt, workoutId: least.workoutId },
+    mostRepsAtWeight: atWeight ? { weight: todayWeight, reps: atWeight.reps, dateLabel: formatDateLabel(atWeight.createdAt, now), workoutId: atWeight.workoutId } : null,
+    mostRepsInSet: { reps: mostReps.reps, weight: mostReps.weight, dateLabel: formatDateLabel(mostReps.createdAt, now), at: mostReps.createdAt, workoutId: mostReps.workoutId },
+    bestSessionReps: { value: bestSession.reps, dateLabel: formatDateLabel(bestSession.latest, now) },
+  };
+}
+
+function sessionVolume(rows) {
+  return rows.reduce((sum, s) => (s.valid ? sum + s.weight * s.reps : sum), 0);
+}
+
+/** The session's heaviest estimated max, from its eligible sets (null when none). */
+function sessionE1rm(rows) {
+  let best = 0;
+  for (const s of rows) {
+    if (!s.valid || !s.e1rmEligible) continue;
+    const est = calculate1RM(s.weight, s.reps);
+    if (Number.isFinite(est) && est > best) best = est;
+  }
+  return best > 0 ? Math.round(best * 10) / 10 : null;
+}
+
+export function buildExerciseHistory({
+  sets, todayWeight, now, units = 'kg', kind = 'weight_reps', floorMs = 0, loadSemantics = 'total', fallbackToLastWeight = false,
+} = {}) {
   void units; // kept for the signature; the numbers are unit-free
   const nowMs = Number.isFinite(now) ? now : Date.now();
+  const floor = Number.isFinite(floorMs) && floorMs > 0 ? floorMs : 0;
   const weightKind = kind !== 'reps_only' && kind !== 'duration' && kind !== 'distance';
-  const emptyRecords = () => (weightKind ? {
-    heaviest: null,
-    mostRepsAtWeight: null,
-    bestEstimatedMax: null,
-    bestSessionVolume: null,
-  } : emptyKindRecords(kind));
+  const assisted = weightKind && loadSemantics === 'assisted';
+  const emptyRecords = () => {
+    if (!weightKind) return emptyKindRecords(kind);
+    if (assisted) return { leastAssistance: null, mostRepsAtWeight: null, mostRepsInSet: null, bestSessionReps: null };
+    return { heaviest: null, mostRepsAtWeight: null, bestEstimatedMax: null, bestSessionVolume: null };
+  };
   const empty = {
     history: [],
     records: { lifetime: emptyRecords(), threeMonths: emptyRecords() },
     repsAtWeight: [],
+    repsAtWeightLifetime: [],
+    repRecords: { lifetime: [], threeMonths: [] },
+    volumeChange: null,
+    weightForBest: null,
     bests: null,
   };
   if (!Array.isArray(sets) || sets.length === 0) return empty;
@@ -268,44 +415,107 @@ export function buildExerciseHistory({ sets, todayWeight, now, units = 'kg', kin
     ? toNumber(todayWeight)
     : NaN;
 
-  // History: one entry per session, newest first by latest createdAt.
+  // History: one entry per session, newest first by latest createdAt. It is
+  // never filtered by a reset floor: a reset moves the records, not the log.
   const sessions = groupBySession(rows).sort((a, b) => b.latest - a.latest);
   const history = sessions.map((g) => {
     const ordered = loggedOrder(g.rows);
     const best = weightKind ? pickBestOfSession(ordered) : pickBestOfSessionForKind(kind, ordered);
+    const notes = [];
+    for (const s of ordered) if (s.note && !notes.includes(s.note)) notes.push(s.note);
     return {
+      sessionKey: g.key,
+      workoutId: ordered[0]?.workoutId ?? null,
+      startedAt: g.latest,
       dateLabel: formatDateLabel(g.latest, nowMs),
-      sets: ordered.map((s) => ({ weight: s.weight, reps: s.reps, isBest: s === best })),
+      volume: weightKind && !assisted ? Math.round(sessionVolume(ordered)) : null,
+      workingSetCount: ordered.filter((s) => s.valid).length,
+      bestEstimatedMax: weightKind && !assisted ? sessionE1rm(ordered) : null,
+      notes,
+      sets: ordered.map((s, j) => ({
+        id: s.id, index: j, setNumber: s.setNumber, weight: s.weight, reps: s.reps, rir: s.rir, failed: s.failed, isBest: s === best,
+      })),
     };
   });
 
+  // The change in volume against the session before it: only when both are
+  // weight sessions with at least one working set (the PDF's "% vs prior").
+  let volumeChange = null;
+  if (weightKind && !assisted && history.length >= 2) {
+    const cur = history[0];
+    const prev = history[1];
+    if (cur.workingSetCount > 0 && prev.workingSetCount > 0 && cur.volume > 0 && prev.volume > 0) {
+      volumeChange = {
+        current: cur.volume,
+        previous: prev.volume,
+        percent: Math.round(((cur.volume - prev.volume) / prev.volume) * 1000) / 10,
+      };
+    }
+  }
+
+  // Records and bests honour the reset floor and nothing else does.
+  const recordRows = floor > 0 ? rows.filter((r) => r.createdAt >= floor) : rows;
   const cutoff = nowMs - THREE_MONTHS_MS;
-  const recent = rows.filter((r) => r.createdAt >= cutoff);
+  const recent = recordRows.filter((r) => r.createdAt >= cutoff);
   if (!weightKind) {
     // No weight: no reps-at-weight table and no bests line; the records are
     // the kind's own (D220 addendum 34).
     return {
+      ...empty,
       history,
-      records: { lifetime: computeKindRecords(kind, rows, nowMs), threeMonths: computeKindRecords(kind, recent, nowMs) },
-      repsAtWeight: [],
-      bests: null,
+      records: { lifetime: computeKindRecords(kind, recordRows, nowMs), threeMonths: computeKindRecords(kind, recent, nowMs) },
     };
   }
-  const lifetime = computeRecords(rows, today, nowMs);
-  const threeMonths = computeRecords(recent, today, nowMs);
 
-  // Best reps at each distinct weight over the last 90 days, heaviest first.
-  const perWeight = new Map();
-  for (const s of recent) {
-    if (!s.valid) continue;
-    const cur = perWeight.get(s.weight);
-    if (!cur || s.reps > cur.reps || (s.reps === cur.reps && s.createdAt > cur.createdAt)) {
-      perWeight.set(s.weight, s);
-    }
+  // The weight the "Best at" card speaks of: the weight in the open set, else
+  // (when asked) the top weight of the last session (D10).
+  let weightForBest = isPositive(today) ? today : null;
+  if (weightForBest === null && fallbackToLastWeight) {
+    const top = pickBestOfSession(loggedOrder(sessions[0].rows));
+    if (top) weightForBest = top.weight;
   }
-  const repsAtWeight = Array.from(perWeight.values())
-    .sort((a, b) => b.weight - a.weight)
-    .map((s) => ({ weight: s.weight, reps: s.reps, dateLabel: formatDateLabel(s.createdAt, nowMs) }));
+  const atWeight = weightForBest ?? NaN;
+
+  if (assisted) {
+    const lifetime = computeAssistedRecords(recordRows, atWeight, nowMs);
+    const threeMonths = computeAssistedRecords(recent, atWeight, nowMs);
+    return {
+      ...empty,
+      history,
+      volumeChange,
+      weightForBest,
+      records: { lifetime, threeMonths },
+      repRecords: {
+        lifetime: repRecordsFromRows(recordRows, 'assisted', 0, 0, nowMs),
+        threeMonths: repRecordsFromRows(recent, 'assisted', 0, 0, nowMs),
+      },
+      bests: {
+        lastDateLabel: history[0].dateLabel,
+        heaviest: lifetime.leastAssistance ? { weight: lifetime.leastAssistance.weight, reps: lifetime.leastAssistance.reps } : null,
+        atWeight: lifetime.mostRepsAtWeight ? { weight: lifetime.mostRepsAtWeight.weight, reps: lifetime.mostRepsAtWeight.reps } : null,
+      },
+    };
+  }
+
+  const lifetime = computeRecords(recordRows, atWeight, nowMs);
+  const threeMonths = computeRecords(recent, atWeight, nowMs);
+
+  // Best reps at each distinct weight, heaviest first: the last 90 days
+  // (`repsAtWeight`, as before) and everything since the floor (the Records tab
+  // follows its Lifetime | 3 months choice, D10).
+  const repsPerWeight = (list) => {
+    const perWeight = new Map();
+    for (const s of list) {
+      if (!s.valid) continue;
+      const cur = perWeight.get(s.weight);
+      if (!cur || s.reps > cur.reps || (s.reps === cur.reps && s.createdAt > cur.createdAt)) {
+        perWeight.set(s.weight, s);
+      }
+    }
+    return Array.from(perWeight.values())
+      .sort((a, b) => b.weight - a.weight)
+      .map((s) => ({ weight: s.weight, reps: s.reps, dateLabel: formatDateLabel(s.createdAt, nowMs), workoutId: s.workoutId }));
+  };
 
   const bests = {
     lastDateLabel: history[0].dateLabel,
@@ -317,7 +527,19 @@ export function buildExerciseHistory({ sets, todayWeight, now, units = 'kg', kin
       : null,
   };
 
-  return { history, records: { lifetime, threeMonths }, repsAtWeight, bests };
+  return {
+    history,
+    records: { lifetime, threeMonths },
+    repsAtWeight: repsPerWeight(recent),
+    repsAtWeightLifetime: repsPerWeight(recordRows),
+    repRecords: {
+      lifetime: repRecordsFromRows(recordRows, 'total', 0, 0, nowMs),
+      threeMonths: repRecordsFromRows(recent, 'total', 0, 0, nowMs),
+    },
+    volumeChange,
+    weightForBest,
+    bests,
+  };
 }
 
 /** The session's best valid set: heaviest, ties by most reps, then first logged. */

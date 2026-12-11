@@ -106,6 +106,8 @@ const ExerciseDetailScreen = lazyScreen(() => require('../screens/ExerciseDetail
 const VolumeHeatmapScreen = lazyScreen(() => require('../screens/VolumeHeatmapScreen').default);
 const SettingsScreen = lazyScreen(() => require('../screens/SettingsScreen').default);
 const SettingsWorkoutScreen = lazyScreen(() => require('../screens/SettingsWorkoutScreen').default);
+const WorkoutExerciseDetailScreen = lazyScreen(() => require('../screens/WorkoutExerciseDetailScreen').default);
+const ManageRecordsScreen = lazyScreen(() => require('../screens/ManageRecordsScreen').default);
 const SettingsAccountScreen = lazyScreen(() => require('../screens/SettingsAccountScreen').default);
 const SettingsSignInMethodsScreen = lazyScreen(() => require('../screens/SettingsSignInMethodsScreen').default);
 const SetNewPasswordScreen = lazyScreen(() => require('../screens/SetNewPasswordScreen').default);
@@ -519,6 +521,10 @@ function HomeStack({ navigation }) {
       <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
       <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
+          records management view Settings > Workout and the detail's Records tab both open. */}
+      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
@@ -642,6 +648,10 @@ function PlansStack({ navigation }) {
           only moves the dead tap one screen along. See the sweep in
           navigation/__tests__/capabilityRoutesReachable.test.js. */}
       <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
+          records management view Settings > Workout and the detail's Records tab both open. */}
+      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
       {/* ProUpgrade and FreeStarter removed -- see the dormant-screens
           comment near the lazyScreen declarations above. */}
     </Stack.Navigator>
@@ -693,6 +703,10 @@ function ProgressStack({ navigation }) {
       <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
+          records management view Settings > Workout and the detail's Records tab both open. */}
+      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }
@@ -716,6 +730,10 @@ function ProfileStack({ navigation }) {
           in CommunityStack. A deliberate duplicate registration. */}
       <Stack.Screen name="CommunityPrivacy" component={CommunityPrivacyScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
+          records management view Settings > Workout and the detail's Records tab both open. */}
+      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
       {/* SettingsScreen's "Injuries & limitations" row links here, and the 1.3.0
           release note sends users to it by name, so this stack has to carry the
           route rather than rely on PlansStack having it. TrainingConsiderations
@@ -983,6 +1001,10 @@ function ProOnboardingStack() {
       <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
       <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
+          records management view Settings > Workout and the detail's Records tab both open. */}
+      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
       {/* CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 9): the
           "Your gym" step's finder offers "Can't find your gym? Add it" and
           the profile block links the Community rules. Same fault, same fix

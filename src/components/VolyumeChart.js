@@ -160,6 +160,11 @@ export default function VolyumeChart({
   showViewData = true,
   yTicks = null,
   yAxisWidth = 34,
+  // LOC-960 (D3): a quick tap on the plot (line variant, `interactive`) names
+  // the nearest point to the host, `(index) => void`, which opens that point's
+  // session. The hold-and-drag scrub keeps working: a tap is shorter than the
+  // 300 ms hold, so the two gestures never both fire.
+  onPointPress = null,
 }) {
   const t = useTheme();
   // CP-10 stage 4: an explicit prop always wins; an omitted prop falls back
@@ -338,6 +343,11 @@ export default function VolyumeChart({
   const handlersRef = useRef({ scrub: scrubTo, end: endScrub });
   handlersRef.current.scrub = scrubTo;
   handlersRef.current.end = endScrub;
+  handlersRef.current.tap = (touchX) => {
+    if (!onPointPress || !points.length) return;
+    const idx = nearestPointIndex(points, touchX);
+    if (idx >= 0 && idx < data.length) onPointPress(idx);
+  };
 
   // Long-press-then-drag so a quick swipe still scrolls the page; only a
   // deliberate hold begins a scrub. Stable (deps []), freshness via the ref.
@@ -350,6 +360,9 @@ export default function VolyumeChart({
       .onUpdate((e) => { runOnJS(onScrub)(e.x); })
       .onFinalize(() => { runOnJS(onEnd)(); });
   }, []);
+  const tapGesture = useMemo(() => Gesture.Tap()
+    .maxDuration(250)
+    .onEnd((e, success) => { if (success) runOnJS((x) => handlersRef.current.tap?.(x))(e.x); }), []);
 
   if (values.length < 2) return null;
 
@@ -558,7 +571,9 @@ export default function VolyumeChart({
     </View>
   );
 
-  const gestureWrapped = interactive ? <GestureDetector gesture={pan}>{chart}</GestureDetector> : chart;
+  const gestureWrapped = interactive
+    ? <GestureDetector gesture={onPointPress ? Gesture.Exclusive(pan, tapGesture) : pan}>{chart}</GestureDetector>
+    : chart;
 
   // AX-02: the required text alternative for every line chart, collapsed by
   // default so it stays visually unobtrusive. Rows read the same

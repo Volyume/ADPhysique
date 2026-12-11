@@ -131,26 +131,60 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
   });
 });
 
-describe('ExerciseHeader: name, prescription, best set, history', () => {
-  const base = () => ({ name: 'Incline dumbbell press', prescription: '3 sets · 8-10 reps', bestText: '34 kg × 8', onHistory: jest.fn(), onMenu: jest.fn(), onPressName: jest.fn() });
+describe('ExerciseHeader: name, prescription, Guide | History | Records, the two figures', () => {
+  // RE-PINNED (LOC-970, LOC-960 plan D4, the owner's design page 02): the card's "More" menu and the "Best set | History"
+  // row are replaced by three labelled buttons and a two-cell strip (Estimated 1RM, Last session best set).
+  const base = () => ({
+    name: 'Incline dumbbell press',
+    prescription: '3 sets · 8-10 reps',
+    strip: { estimateText: '91.1 kg', bestText: '34 kg × 8', onEstimate: jest.fn(), onBest: jest.fn() },
+    onGuide: jest.fn(),
+    onHistory: jest.fn(),
+    onRecords: jest.fn(),
+    onMenu: jest.fn(),
+    onPressName: jest.fn(),
+  });
 
-  test('draws the prescription and the best set, and History opens the history sheet', () => {
+  test('draws the prescription, and Guide, History and Records are three labelled buttons that each open their tab', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const text = allText(tree);
     expect(text).toContain('3 sets · 8-10 reps');
-    expect(text).toContain('Best set');
-    expect(text).toContain('34 kg × 8');
-    expect(byId(tree, 'volyume-best-set').props.accessibilityLabel).toBe('Best set, 34 kg × 8');
+    for (const word of ['Guide', 'History', 'Records']) expect(text).toContain(word);
+    act(() => byId(tree, 'volyume-tool-guide').props.onPress());
     act(() => byId(tree, 'volyume-tool-history').props.onPress());
+    act(() => byId(tree, 'volyume-tool-records').props.onPress());
+    expect(p.onGuide).toHaveBeenCalledTimes(1);
     expect(p.onHistory).toHaveBeenCalledTimes(1);
+    expect(p.onRecords).toHaveBeenCalledTimes(1);
   });
 
-  test('with no best set on record only History shows; with no prescription no eyebrow shows', () => {
-    const tree = render(<ExerciseHeader {...base()} bestText={null} prescription={null} />);
-    expect(byId(tree, 'volyume-best-set')).toBeUndefined();
-    expect(byId(tree, 'volyume-prescription')).toBeUndefined();
-    expect(byId(tree, 'volyume-tool-history')).toBeTruthy();
+  test('the Estimated 1RM cell opens Records and the best-set cell opens that session; each is named for a screen reader', () => {
+    const p = base();
+    const tree = render(<ExerciseHeader {...p} />);
+    const text = allText(tree);
+    expect(text).toContain('Estimated 1RM');
+    expect(text).toContain('91.1 kg');
+    expect(text).toContain('Last session · best set');
+    expect(text).toContain('34 kg × 8');
+    const estimate = byId(tree, 'volyume-strip-estimate');
+    const best = byId(tree, 'volyume-strip-best');
+    expect(estimate.props.accessibilityLabel).toBe('Estimated 1RM 91.1 kg. Open records');
+    expect(best.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Open that session');
+    act(() => estimate.props.onPress());
+    act(() => best.props.onPress());
+    expect(p.strip.onEstimate).toHaveBeenCalledTimes(1);
+    expect(p.strip.onBest).toHaveBeenCalledTimes(1);
+  });
+
+  test('a cell with nothing true to show is left out; no strip at all shows nothing; the buttons stay', () => {
+    const noEstimate = render(<ExerciseHeader {...base()} strip={{ estimateText: null, bestText: '34 kg × 8', onBest: jest.fn() }} />);
+    expect(byId(noEstimate, 'volyume-strip-estimate')).toBeUndefined();
+    expect(byId(noEstimate, 'volyume-strip-best')).toBeTruthy();
+    const none = render(<ExerciseHeader {...base()} strip={null} prescription={null} />);
+    expect(byId(none, 'volyume-record-strip')).toBeUndefined();
+    expect(byId(none, 'volyume-prescription')).toBeUndefined();
+    expect(byId(none, 'volyume-tool-records')).toBeTruthy();
   });
 
   test('the name wraps in two lines and is never fit-scaled (F-198)', () => {
@@ -160,22 +194,22 @@ describe('ExerciseHeader: name, prescription, best set, history', () => {
     expect(heading.props.numberOfLines).toBeGreaterThanOrEqual(2);
   });
 
-  test('the menu control is named, 48 dp, and opens the exercise menu; the name opens the guide', () => {
+  test('the overflow control is named, 48 dp, and opens the exercise menu; the name opens the guide', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const menu = byId(tree, 'volyume-section-more');
-    expect(menu.props.accessibilityLabel).toBe('Exercise menu');
+    expect(menu.props.accessibilityLabel).toBe('More exercise options');
     expect(flat(menu.props.style).minHeight).toBeGreaterThanOrEqual(48);
     act(() => menu.props.onPress());
     expect(p.onMenu).toHaveBeenCalledTimes(1);
-    const name = hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise info')[0];
+    const name = hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise guide')[0];
     act(() => name.props.onPress());
     expect(p.onPressName).toHaveBeenCalledTimes(1);
   });
 
   test('the first-use cue names what is behind the menu', () => {
     const tree = render(<ExerciseHeader {...base()} menuHint="More" />);
-    expect(byId(tree, 'volyume-section-more').props.accessibilityLabel).toBe('Exercise menu, including how logging works');
+    expect(byId(tree, 'volyume-section-more').props.accessibilityLabel).toBe('More exercise options, including how logging works');
     expect(allText(tree)).toContain('More');
   });
 

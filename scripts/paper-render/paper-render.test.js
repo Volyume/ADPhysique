@@ -413,7 +413,37 @@ async function prepareHubSegment(seed) {
 // (mockPreamble.js); this is the prompt a person sees before granting it.
 async function prepareCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = 'not-determined'; }
 async function clearCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = undefined; }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission };
+// LOC-970: the logger publishes the open exercise's facts for the full-screen detail (workoutDetailBridge.js);
+// the harness mounts the detail alone, so it publishes the same shape the logger does (bench, the third set open,
+// 80 kg in the set, 6 to 10 prescribed). The cleanup clears it so no later screen sees a stale logger.
+async function prepareWorkoutDetailContext(seed) {
+  const { publishWorkoutDetailContext } = require('../../src/lib/workoutDetailBridge');
+  const bench = seed.upperExercises[0];
+  publishWorkoutDetailContext({
+    exercise: { id: bench.id, name: bench.name, equipment: bench.equipment || 'Barbell', primaryMuscle: bench.primaryMuscle },
+    routineExercise: { id: `re-${bench.id}`, recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 10 },
+    todayWeight: 80, prescribedBand: { min: 6, max: 10 }, setNumber: 3,
+    applySet: () => {}, revertSessionAdjustment: () => {}, dismissReadinessTweak: () => {},
+  });
+}
+async function clearWorkoutDetailContext() {
+  require('../../src/lib/workoutDetailBridge').publishWorkoutDetailContext(null);
+}
+// A reset marker for bench through the app's own save, dated between the persona's older and latest sessions.
+async function prepareRecordsReset(seed) {
+  const { saveRecordsResets } = require('../../src/lib/database');
+  const { withExerciseReset, EMPTY_RECORDS_RESETS } = require('../../src/lib/recordsResets');
+  await prepareWorkoutDetailContext(seed);
+  await saveRecordsResets(withExerciseReset(EMPTY_RECORDS_RESETS, seed.upperExercises[0].id, Date.now() - 20 * 24 * 60 * 60 * 1000), seed.userId);
+}
+async function clearRecordsReset(seed) {
+  const { saveRecordsResets } = require('../../src/lib/database');
+  const { EMPTY_RECORDS_RESETS } = require('../../src/lib/recordsResets');
+  await saveRecordsResets(EMPTY_RECORDS_RESETS, seed.userId);
+  await clearWorkoutDetailContext();
+}
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset };
+const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -745,6 +775,9 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     seed, ids, summaryParams, historyParams, shareParams, monthRecapParams, mockChallengeId: MOCK_CHALLENGE_ID,
     hooks: {
       ActiveWorkoutScreen: { storeOverride: activeWorkoutOverride(seed) },
+      // LOC-970: the detail is pushed over a running workout, so the footer's session clock and return control read it.
+      WorkoutExerciseDetailScreen: { storeOverride: activeWorkoutOverride(seed), prepare: prepareWorkoutDetailContext, cleanup: clearWorkoutDetailContext },
+      ManageRecordsScreen: { storeOverride: activeWorkoutOverride(seed) },
       MealPlanScreen: { prepare: prepareDayMealPlan, cleanup: clearDayMealPlan },
       // The wizard's saved draft would make StartChoice skip itself.
       ProOnboardingScreen: { prepare: prepareOnboardingStep7, cleanup: clearOnboardingDraft },
@@ -837,7 +870,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       const prepare = VARIANT_PREPARE[v.prepareKey] || config.prepare;
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(
-        { ...config, route: v.route || config.route, cleanup: v.prepareKey === 'cameraPermission' ? clearCameraPermission : config.cleanup },
+        { ...config, route: v.route || config.route, cleanup: VARIANT_CLEANUP[v.prepareKey] || config.cleanup },
         seed, A11Y.prefs.theme,
         {
           suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note,

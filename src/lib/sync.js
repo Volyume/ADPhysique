@@ -17,6 +17,7 @@ import { getSupabaseClient } from './supabase';
 import { isNetworkNoise } from './observability/networkNoise';
 import { CIRCUIT_SYNC_COLUMNS_ENABLED, PLAN_FACTS_PUSH, ENTRY_TYPED_PUSH } from './sync/featureFlags';
 import { normaliseEntryTyped } from './workoutHelpers';
+import { normaliseRecordsResets, hasAnyReset } from './recordsResets';
 import {
   getAllWorkouts,
   getWorkoutById,
@@ -1552,11 +1553,21 @@ async function _pushExerciseSlotDefaults(sb, supabaseUserId, localUserId) {
   } catch (e) { logBulkWarn('sync._pushExerciseSlotDefaults', e?.message); }
 }
 
+// LOC-970: set once a push proves the cloud has no user_body_profile.records_resets
+// column (migrate_205 not applied yet), so the rest of this app session sends the
+// profile without it instead of paying a rejected request on every sync.
+let _recordsResetsColumnMissing = false;
+
+/** Test hook: forget what a previous push learned about the cloud column. */
+export function __resetRecordsResetsColumnMemoForTest() { _recordsResetsColumnMissing = false; }
+
 async function _pushUserBodyProfile(sb, supabaseUserId, localUserId) {
   try {
     const p = await getUserBodyProfile(localUserId);
     if (!p) return false; // nothing pushed is not a success (D159 contract below)
-    const { error } = await sb.from('user_body_profile').upsert({
+    // `extra` is the optional-column slot (LOC-970 records_resets, below): the
+    // same core payload goes up with or without it.
+    const upsertProfile = (extra) => sb.from('user_body_profile').upsert({
       user_id: supabaseUserId,
       sex: p.sex ?? null,
       date_of_birth: p.dateOfBirth ?? null,
@@ -1576,8 +1587,28 @@ async function _pushUserBodyProfile(sb, supabaseUserId, localUserId) {
       // copy carrying the freshest timestamp in the account, which then
       // beat every LWW gate. scoff_score is ED-screening data.
       updated_at: new Date(p.updatedAt ?? p.createdAt ?? Date.now()).toISOString(),
+      ...extra,
     }, { onConflict: 'user_id' });
-    if (error) { logPgErr('sync._pushUserBodyProfile', error); return false; }
+    // LOC-970 (migrate_205): the record-reset markers as jsonb, null when none
+    // (so clearing the last marker reaches the cloud too). Column tolerance:
+    // PostgREST rejects a whole upsert for one unknown column, so when the
+    // full payload is refused it is retried WITHOUT this column and every
+    // other profile field still syncs until the founder applies the migration.
+    const resets = normaliseRecordsResets(p.recordsResets);
+    let error = null;
+    if (!_recordsResetsColumnMissing) {
+      ({ error } = await upsertProfile({ records_resets: hasAnyReset(resets) ? resets : null }));
+      if (!error) return true;
+    }
+    const fallback = await upsertProfile({});
+    if (fallback.error) { logPgErr('sync._pushUserBodyProfile', fallback.error); return false; }
+    // The core profile went through without the column. Remember the absence
+    // for the session only when the refusal names the column (PostgREST
+    // PGRST204 / Postgres 42703); any other refusal is retried next sync.
+    if (error && (error.code === 'PGRST204' || error.code === '42703'
+      || /records_resets/.test(String(error.message ?? '')))) {
+      _recordsResetsColumnMissing = true;
+    }
     return true;
   } catch (e) { logBulkWarn('sync._pushUserBodyProfile', e?.message); return false; }
 }

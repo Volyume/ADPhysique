@@ -164,7 +164,11 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // control wears a one-word cue until the first-use help has been opened.
     expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenExerciseMenu}');
     expect(ACTIVE_WORKOUT).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
-    expect(ACTIVE_WORKOUT).toMatch(/\{ key: 'info', label: 'Exercise info'[^}]*onPress: handleOpenExerciseDetails/);
+    // RE-PINNED (LOC-970, LOC-960 plan D4): the "Exercise info" menu row is gone. The Guide is a labelled button on the
+    // card and the name tap opens it too; both go through handleOpenExerciseDetails to the full-screen exercise detail.
+    expect(ACTIVE_WORKOUT).not.toMatch(/\{ key: 'info', label: 'Exercise info'/);
+    expect(ACTIVE_WORKOUT).toContain("onGuide={() => openExerciseDetail('guide')}");
+    expect(ACTIVE_WORKOUT).toContain('onPressName={handleOpenExerciseDetails}');
     expect(SHEETS).not.toContain('accessibilityLabel="More options for this exercise"');
     expect(ACTIVE_WORKOUT).not.toContain('accessibilityLabel="More options for this exercise"');
     // The hint's RENDER is gone (its frozen style entries await the queued
@@ -192,8 +196,11 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // cell itself is the control (a labelled Press), never inline link copy.
     const SET_ROW_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SetRow.js'), 'utf8');
     expect(SET_ROW_SRC).not.toContain('Tap to use');
-    expect(SET_ROW_SRC).toContain('label="Use last session\'s set"');
-    expect(SET_ROW_SRC).toMatch(/<Type role="detail" tone="muted" numberOfLines=\{2\}>\s*\{text\}/);
+    // RE-PINNED (LOC-970, LOC-960 plan D4): the cell is still the control, now named for what it does ("Open last
+    // session": it shows that session and never writes into the set) and drawn underlined as the owner's design draws it.
+    expect(SET_ROW_SRC).toContain('label="Open last session"');
+    expect(SET_ROW_SRC).not.toContain('label="Use last session\'s set"');
+    expect(SET_ROW_SRC).toMatch(/<Type role="detail" tone="muted" numberOfLines=\{2\} style=\{onPress \? styles\.lastLink : undefined\}>\s*\{text\}/);
     expect(ACTIVE_WORKOUT).not.toContain('beatLineCue');
   });
 
