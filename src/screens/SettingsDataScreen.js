@@ -356,9 +356,15 @@ export default function SettingsDataScreen({ navigation }) {
       const { bytes } = await exportBackup(user.id);
       appAlert(
         'Backup created',
-        `Your Volyume app-data backup (${(bytes / 1024).toFixed(0)} KB) was exported. It includes your workouts, food logs, body measurements, and the details and analysis of your progress photos. Your private photo image files are not included. Save it to Files, email it to yourself, or move it to your new device. Then use "Restore from backup" there.`,
+        `Your backup was saved to the folder you chose. It holds your workouts, food logs and body measurements (${(bytes / 1024).toFixed(0)} KB of app data), your progress photos and scan scores, and your workout videos. The photos and videos are saved as ordinary files, so keep the folder somewhere private. To use it on a new phone, copy the whole folder across, then use "Restore from backup" there.`,
       );
     } catch (e) {
+      // Choosing no folder is the person's own choice, not a fault: say so
+      // calmly and do not log it as an error.
+      if (e?.code === 'cancelled') {
+        appAlert('Backup cancelled', 'Nothing was saved.');
+        return;
+      }
       logError('SettingsScreen.handleFullBackup', e);
       appAlert('Backup failed', 'Could not create a backup. Please try again.');
     }
@@ -367,11 +373,11 @@ export default function SettingsDataScreen({ navigation }) {
   function handleRestoreBackup() {
     appAlert(
       'Restore from backup?',
-      'This replaces everything in the app: workouts, routines, plans, food logs, body measurements, progress photo details and settings. What is on this phone is replaced with the contents of the backup file you choose, and this cannot be undone. Your private photo image files are not restored from this file.',
+      'This replaces everything in the app: workouts, routines, plans, food logs, body measurements, scan scores and settings. What is on this phone is replaced with the contents of the backup you choose, and this cannot be undone. First you choose the backup data file. If the backup includes photos and videos, you then choose the backup folder they were saved in. Photos and videos already on this phone are kept, never overwritten.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Choose file',
+          text: 'Choose backup',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -379,12 +385,33 @@ export default function SettingsDataScreen({ navigation }) {
               const res = await importBackup(user.id);
               if (res?.cancelled) return;
               const total = Object.values(res.counts || {}).reduce((a, b) => a + b, 0);
+              const missedPhotos = Number(res.media?.photos?.failed) || 0;
+              const missedVideos = Number(res.media?.videos?.failed) || 0;
+              const droppedScans = Number(res.missingFiles?.progress_scan_assets) || 0;
+              let mediaNote = '';
+              if (missedPhotos > 0 || missedVideos > 0) {
+                const parts = [];
+                if (missedPhotos > 0) parts.push(`${missedPhotos} ${missedPhotos === 1 ? 'photo' : 'photos'}`);
+                if (missedVideos > 0) parts.push(`${missedVideos} ${missedVideos === 1 ? 'video' : 'videos'}`);
+                mediaNote = ` ${parts.join(' and ')} in the backup could not be restored. Keep your backup folder.`;
+                if (droppedScans > 0) {
+                  mediaNote += ` ${droppedScans} ${droppedScans === 1 ? 'scan score' : 'scan scores'} that belonged to missing photos could not be restored either.`;
+                }
+              }
               appAlert(
                 'Restore complete',
-                `${total} records restored. Please fully close and reopen Volyume so every screen reloads from the restored data.`,
+                `${total} records restored.${mediaNote} Please fully close and reopen Volyume so every screen reloads from the restored data.`,
               );
             } catch (e) {
-              logError('SettingsScreen.handleRestoreBackup', e);
+              if (e?.code !== 'wrong_folder') logError('SettingsScreen.handleRestoreBackup', e);
+              if (e?.code === 'wrong_folder') {
+                appAlert('Wrong folder', 'That is not the folder this backup was saved in. Nothing was changed. Choose the backup again and pick the folder you saved it to.');
+                return;
+              }
+              if (e?.code === 'media_failed') {
+                appAlert('Restore failed', 'The photos and videos in that backup could not be restored. Anything already added to this phone was kept. Please try again.');
+                return;
+              }
               appAlert('Restore failed', 'Could not read that backup file.');
             }
           },
@@ -515,7 +542,7 @@ export default function SettingsDataScreen({ navigation }) {
         <SettingRow
           icon="save-outline"
           label="Back up your data to a file"
-          sub="Database records; photo image files stay on this device"
+          sub="Your data, progress photos, scan scores and workout videos, saved to a folder you choose"
           onPress={handleFullBackup}
         />
         <SettingRow
@@ -618,7 +645,7 @@ export default function SettingsDataScreen({ navigation }) {
         />
       ) : null}
       <Text style={[styles.dataPrivacyNote, live.dataPrivacyNote]}>
-        Export workout sets, create a JSON database backup, or restore a safety snapshot any time. Photo image files stay on this device unless you share or export them yourself.
+        Export workout sets, back up your data with your photos and videos to a folder you choose, or restore a safety snapshot any time. Photo image files stay on this device unless you share or export them yourself.
       </Text>
     </SettingsPage>
   );

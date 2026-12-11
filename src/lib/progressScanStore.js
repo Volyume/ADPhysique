@@ -24,7 +24,7 @@ import {
 // see that module's header and progressScanChain.js for why.
 import { resolveComparablePrevious, comparableChainCount } from './progressScanChain';
 import { getPhotoMetaMap, deletePhotoMeta } from './progressPhotoMeta';
-import { deleteProgressPhoto } from './progressPhotos';
+import { deleteProgressPhoto, canonicalPhotoUri, viewUriForStored } from './progressPhotos';
 import { buildProgressScanCalibrationJson } from './progressScanCalibrationExport';
 
 function nowMs() {
@@ -95,6 +95,20 @@ function rowToAsset(row) {
     signalsJson: row.signals_json ?? null,
     createdAt: row.created_at,
   };
+}
+
+// The DB holds the stored (encrypted) path. Everything that shows or reads an
+// asset gets the plain view copy from the photo producer instead (F-057).
+async function withViewUri(userId, asset) {
+  if (!asset?.uri) return asset;
+  const stored = canonicalPhotoUri(userId, asset.uri);
+  if (!stored) return asset;
+  try {
+    return { ...asset, uri: await viewUriForStored(userId, stored) };
+  } catch (e) {
+    logError('progressScanStore.viewUri', e);
+    return asset;
+  }
 }
 
 function finiteNumber(v) {
@@ -193,10 +207,14 @@ export async function getProgressScanSession(userId, scanId) {
 // bytes encode to an identical base64 string). Best-effort: a read/hash failure leaves the hash
 // null, which never matches another null, so a failure only ever narrows detection and never
 // produces a false positive or blocks the save.
-async function contentHashForAssetUri(uri) {
+async function contentHashForAssetUri(uri, userId) {
   if (!uri) return null;
   try {
-    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+    // An encrypted photo is hashed through its plain view copy, so the same
+    // photo still hashes the same (F-057).
+    const stored = canonicalPhotoUri(userId, uri);
+    const readable = stored ? await viewUriForStored(userId, stored) : uri;
+    const base64 = await FileSystem.readAsStringAsync(readable, { encoding: FileSystem.EncodingType.Base64 });
     if (!base64) return null;
     return await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, base64);
   } catch (e) {
@@ -210,7 +228,7 @@ export async function addProgressScanAsset(userId, scanId, asset = {}) {
   const d = await db();
   const id = generateUUID();
   const t = nowMs();
-  const contentHash = await contentHashForAssetUri(asset.uri);
+  const contentHash = await contentHashForAssetUri(asset.uri, userId);
   const signals = { ...(asset.signals ?? null), contentHash };
   await d.runAsync(
     `INSERT INTO progress_scan_assets
@@ -219,7 +237,8 @@ export async function addProgressScanAsset(userId, scanId, asset = {}) {
        framing_score, camera_tilt_degrees, signals_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      id, scanId, userId, asset.pose, asset.photoName, asset.uri,
+      // The row keeps the stored path, never a cache path (F-057).
+      id, scanId, userId, asset.pose, asset.photoName, canonicalPhotoUri(userId, asset.uri) ?? asset.uri,
       asset.takenAt ?? t, asset.qualityScore ?? null, asset.landmarkConfidence ?? null,
       asset.segmentationConfidence ?? null, asset.blurScore ?? null,
       asset.lightingScore ?? null, asset.framingScore ?? null,
@@ -236,7 +255,7 @@ export async function getProgressScanAsset(userId, assetId) {
     'SELECT * FROM progress_scan_assets WHERE user_id = ? AND id = ? LIMIT 1',
     [userId, assetId],
   ).catch(() => null);
-  return rowToAsset(row);
+  return withViewUri(userId, rowToAsset(row));
 }
 
 export async function getProgressScanAssets(userId, scanId) {
@@ -246,7 +265,7 @@ export async function getProgressScanAssets(userId, scanId) {
     'SELECT * FROM progress_scan_assets WHERE user_id = ? AND scan_id = ? ORDER BY created_at ASC',
     [userId, scanId],
   ).catch(() => []);
-  return (rows || []).map(rowToAsset).filter(Boolean);
+  return Promise.all((rows || []).map(rowToAsset).filter(Boolean).map((a) => withViewUri(userId, a)));
 }
 
 export async function listProgressScans(userId, limit = 20) {

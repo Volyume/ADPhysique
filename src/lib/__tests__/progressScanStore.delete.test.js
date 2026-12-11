@@ -24,6 +24,11 @@ jest.mock('../database', () => ({
 
 jest.mock('../progressPhotos', () => ({
   deleteProgressPhoto: jest.fn(async () => true),
+  // F-057 (LOC-1035): the store now asks the photo producer for the stored
+  // path and the plain view copy. A uri that is not a stored photo path comes
+  // back unchanged, which is all these tests exercise.
+  canonicalPhotoUri: jest.fn(() => null),
+  viewUriForStored: jest.fn(async (_userId, stored) => stored),
 }));
 
 jest.mock('../progressPhotoMeta', () => ({

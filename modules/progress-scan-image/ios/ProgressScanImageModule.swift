@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import CryptoKit
 import Foundation
 import ImageIO
 import UIKit
@@ -179,6 +180,46 @@ public class ProgressScanImageModule: Module {
       values.isExcludedFromBackup = true
       do {
         try url.setResourceValues(values)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    // F-057: progress photos are encrypted at rest with CryptoKit AES-256-GCM
+    // (platform crypto, no third-party library). The 32-byte key is generated
+    // on the device by JavaScript and held in expo-secure-store (Keychain,
+    // AFTER_FIRST_UNLOCK, the same home as the database key); it is passed here
+    // per call, never logged and never written to a file.
+    // Envelope: "VPE1" | 12-byte nonce | ciphertext | 16-byte tag (CryptoKit's
+    // `combined` form is nonce | ciphertext | tag). Written atomically.
+    AsyncFunction("encryptFile") { (src: String, dest: String, keyBase64: String) -> Bool in
+      guard let keyData = Data(base64Encoded: keyBase64), keyData.count == 32,
+            let srcUrl = imageUrl(from: src), let destUrl = imageUrl(from: dest),
+            let plain = try? Data(contentsOf: srcUrl) else { return false }
+      do {
+        let sealed = try AES.GCM.seal(plain, using: SymmetricKey(data: keyData))
+        guard let combined = sealed.combined else { return false }
+        var out = Data("VPE1".utf8)
+        out.append(combined)
+        try out.write(to: destUrl, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    AsyncFunction("decryptFile") { (src: String, dest: String, keyBase64: String) -> Bool in
+      guard let keyData = Data(base64Encoded: keyBase64), keyData.count == 32,
+            let srcUrl = imageUrl(from: src), let destUrl = imageUrl(from: dest),
+            let all = try? Data(contentsOf: srcUrl),
+            all.count >= 4 + 12 + 16,
+            all.prefix(4) == Data("VPE1".utf8) else { return false }
+      do {
+        let box = try AES.GCM.SealedBox(combined: all.dropFirst(4))
+        // A wrong key or a changed byte fails the tag check and throws here.
+        let plain = try AES.GCM.open(box, using: SymmetricKey(data: keyData))
+        try plain.write(to: destUrl, options: [.atomic])
         return true
       } catch {
         return false

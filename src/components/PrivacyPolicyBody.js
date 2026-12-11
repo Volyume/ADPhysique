@@ -8,7 +8,7 @@ import useTheme from '../hooks/useTheme';
 // page (F-027), which has to show the policy without leaving the sheet. The
 // words are exactly what PrivacyPolicyScreen held; only where they live moved.
 // The caller supplies the scroll area and the header.
-const LAST_UPDATED = '17 October 2026';
+const LAST_UPDATED = '12 December 2026';
 
 export default function PrivacyPolicyBody() {
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
@@ -242,8 +242,9 @@ export default function PrivacyPolicyBody() {
         <Body>
           You can export your workout sets as CSV from Settings &gt; Your data &gt; Export workout log.
           You can also create a JSON backup of app database records, including workout, nutrition, body
-          metric, progress photo metadata and Volyume Score analysis metadata. The JSON backup does not bundle
-          private photo image files.
+          metric, progress photo metadata and Volyume Score analysis metadata. The same Back up action also
+          copies your progress photos and workout videos into the folder you choose, so you can restore them. Those
+          copies are ordinary files in that folder, so keep it somewhere private.
         </Body>
         <Body>
           You can permanently delete your account from Settings &gt; Account &gt; Delete account. Cloud removal

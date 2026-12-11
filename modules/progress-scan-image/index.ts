@@ -38,6 +38,8 @@ type NativeShape = {
   resolveBundledModel?(fileName: string): Promise<string | null>;
   diagnoseBundledModel?(fileName: string): Promise<BundledModelDiagnostic | null>;
   setExcludedFromBackup?(path: string): Promise<boolean>;
+  encryptFile?(src: string, dest: string, keyBase64: string): Promise<boolean>;
+  decryptFile?(src: string, dest: string, keyBase64: string): Promise<boolean>;
 };
 
 let nativeModule: NativeShape | null = null;
@@ -85,7 +87,37 @@ export async function setExcludedFromBackup(path: string): Promise<boolean> {
   }
 }
 
+// F-057: progress photo encryption at rest. AES-256-GCM with the platform's own
+// crypto (javax.crypto on Android, CryptoKit on iOS), no third-party library.
+// The key is generated and held by the JavaScript side (expo-secure-store) and
+// is only ever passed as an argument. Both resolve true only when the output
+// file is complete; a wrong key or a changed byte makes decryptFile resolve
+// false and write nothing. isEncryptionAvailable() is false on a build whose
+// native module predates these functions, and the caller then keeps today's
+// behaviour (photos stay as they are, nothing is deleted or hidden).
+export function isEncryptionAvailable(): boolean {
+  return !!(nativeModule?.encryptFile && nativeModule?.decryptFile);
+}
+
+export async function encryptFile(src: string, dest: string, keyBase64: string): Promise<boolean> {
+  if (!nativeModule?.encryptFile || !src || !dest || !keyBase64) return false;
+  try {
+    return (await nativeModule.encryptFile(src, dest, keyBase64)) === true;
+  } catch (_e) {
+    return false;
+  }
+}
+
+export async function decryptFile(src: string, dest: string, keyBase64: string): Promise<boolean> {
+  if (!nativeModule?.decryptFile || !src || !dest || !keyBase64) return false;
+  try {
+    return (await nativeModule.decryptFile(src, dest, keyBase64)) === true;
+  } catch (_e) {
+    return false;
+  }
+}
+
 export default {
   isAvailable, extractRgb, segmentPersonMask, resolveBundledModel, diagnoseBundledModel,
-  setExcludedFromBackup,
+  setExcludedFromBackup, isEncryptionAvailable, encryptFile, decryptFile,
 };

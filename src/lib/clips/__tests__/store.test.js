@@ -87,6 +87,7 @@ const {
 const {
   CLIPS_DIR, saveClip, listClipsForWorkout, countClipsForWorkout, getClip, deleteClip,
   deleteClipsForWorkout, deleteAllClipsForUser,
+  listClipRowsForUser, insertRestoredClip, clipRowExists, clipDestinationFor, isSafeClipFileName,
 } = require('../store');
 
 const U = 'user-clips-1';
@@ -642,5 +643,63 @@ describe('keeping and clearing (addendum 15)', () => {
     const one = await getClipsStorage(U, 'w-other');
     expect(one.count).toBe(1);
     expect(await getClipsStorage(null)).toEqual({ count: 0, bytes: 0 });
+  });
+});
+
+describe('clip rows in the combined backup (LOC-1035, F-056)', () => {
+  test('listClipRowsForUser names each clip by file, not by device path, and only for that account', async () => {
+    await addWorkout('w-bk');
+    const a = (await save('w-bk', { exerciseName: 'Bench press', setNumber: 2 })).clip;
+    await addWorkout('w-bk2', U2);
+    await saveClip({
+      userId: U2, workoutId: 'w-bk2', cacheUri: cacheFile(), durationMs: 5000, source: 'workout',
+    });
+    const rows = await listClipRowsForUser(U);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: a.id, workout_id: 'w-bk', exercise_name: 'Bench press', set_number: 2, source: 'workout', duration_ms: 12000,
+    });
+    expect(rows[0].file).toBe(a.uri.slice(a.uri.lastIndexOf('/') + 1));
+    expect(JSON.stringify(rows)).not.toContain('/doc/');
+    expect(rows[0]).not.toHaveProperty('user_id');
+    expect(rows[0]).not.toHaveProperty('uri');
+    expect(await listClipRowsForUser(null)).toEqual([]);
+  });
+
+  test('a restored row lands on the current clips folder, once, and never replaces an existing row', async () => {
+    await addWorkout('w-bk');
+    const entry = {
+      id: 'c-restored-1', workout_id: 'w-bk', exercise_id: null, exercise_name: 'Squat', set_number: 1,
+      file: 'c-restored-1.mp4', duration_ms: 9000, width: 1080, height: 1920, created_at: 1700000000001,
+      source: 'workout', kept_at: 1700000000999, kept_reason: 'person',
+    };
+    expect(await clipRowExists(U, entry.id)).toBe(false);
+    expect(await insertRestoredClip(U, entry)).toBe(true);
+    expect(await clipRowExists(U, entry.id)).toBe(true);
+    const row = await conn.getFirstAsync('SELECT * FROM workout_clips WHERE id = ?', [entry.id]);
+    expect(row).toMatchObject({
+      user_id: U, uri: `${CLIPS_DIR}c-restored-1.mp4`, duration_ms: 9000, kept_reason: 'person', source: 'workout',
+    });
+    // a second restore of the same clip changes nothing
+    expect(await insertRestoredClip(U, { ...entry, duration_ms: 1 })).toBe(false);
+    expect((await conn.getFirstAsync('SELECT duration_ms FROM workout_clips WHERE id = ?', [entry.id])).duration_ms).toBe(9000);
+  });
+
+  test('an entry that would not pass a fresh save is refused: path-like file names, bad ids, bad source', async () => {
+    const base = {
+      id: 'c-x', workout_id: 'w-bk', file: 'c-x.mp4', duration_ms: 1000, created_at: 1700000000000, source: 'workout',
+    };
+    for (const bad of [
+      { file: '../../SQLite/volyume.db' }, { file: 'a/b.mp4' }, { file: 'c-x.exe' }, { file: null },
+      { id: "x'; DROP TABLE workouts;--" }, { id: '' }, { workout_id: '../w' }, { source: 'upload' }, { created_at: 'soon' },
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      expect(await insertRestoredClip(U, { ...base, ...bad })).toBe(false);
+    }
+    expect(await insertRestoredClip(null, base)).toBe(false);
+    expect((await conn.getAllAsync('SELECT id FROM workout_clips')).length).toBe(0);
+    expect(clipDestinationFor('../x.mp4')).toBeNull();
+    expect(isSafeClipFileName('ok-1_a.mov')).toBe(true);
+    expect(clipDestinationFor('ok-1_a.mov')).toBe(`${CLIPS_DIR}ok-1_a.mov`);
   });
 });

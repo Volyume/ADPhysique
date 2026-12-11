@@ -35,15 +35,20 @@ describe('privacy, consent, export and store-copy truth', () => {
     // workout), so the date moved with it.
     // RE-ANCHORED 2026-10-17 (member email, founder decision the same day):
     // the policy gained its News emails section, so the date moved with it.
-    expect(privacy).toContain("LAST_UPDATED = '17 October 2026'");
+    expect(privacy).toContain("LAST_UPDATED = '12 December 2026'");
     expect(privacy).toMatch(/Volyume Score is a simple\s+progress read/);
     expect(privacy).toContain('not a DEXA scan, diagnosis, medical assessment, or medical advice');
     expect(privacy).toContain('progress photo metadata and Volyume Score analysis metadata');
-    expect(privacy).toContain('private photo image files');
+    // RE-ANCHORED (LOC-1035, F-056): the policy no longer says the backup
+    // leaves photo files out; it says the Back up action copies them.
+    expect(privacy).toContain('copies your progress photos and workout videos into the folder you choose');
     // RE-ANCHORED (LOC-870, F-037): the row is named in plain words, "Back up
     // your data to a file"; the sub line below it is unchanged.
     expect(data).toContain('Back up your data to a file');
-    expect(data).toContain('photo image files stay on this device');
+    // RE-ANCHORED (LOC-1035, F-056): the sub line now says the backup carries
+    // photos and videos; the footer keeps the device-local sentence.
+    expect(data).toContain('Your data, progress photos, scan scores and workout videos, saved to a folder you choose');
+    expect(data).toContain('Photo image files stay on this device unless you share or export them yourself');
     expect(data).toContain('Workout sets only');
   });
 

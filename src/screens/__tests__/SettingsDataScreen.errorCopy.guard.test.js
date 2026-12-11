@@ -33,7 +33,7 @@ describe('SettingsDataScreen never shows a raw exception message to the user', (
 
   test('handleRestoreBackup logs the cause and shows calm, stable copy', () => {
     expect(src).toMatch(
-      /logError\('SettingsScreen\.handleRestoreBackup', e\);\s*\n\s*appAlert\('Restore failed', 'Could not read that backup file\.'\);/,
+      /logError\('SettingsScreen\.handleRestoreBackup', e\);(?:[\s\S]*?\n\s*return;\s*\n\s*\})*\s*\n\s*appAlert\('Restore failed', 'Could not read that backup file\.'\);/,
     );
   });
 

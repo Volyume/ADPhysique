@@ -48,7 +48,7 @@ test('the in-app privacy paragraph has no contraction or em dash and says member
 });
 
 test('the privacy policy date moved with the new section', () => {
-  expect(read('src', 'components', 'PrivacyPolicyBody.js')).toContain("LAST_UPDATED = '17 October 2026'");
+  expect(read('src', 'components', 'PrivacyPolicyBody.js')).toContain("LAST_UPDATED = '12 December 2026'");
 });
 
 test('the sign-up notice is shown in create-account mode only and is not a checkbox', () => {
