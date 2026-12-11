@@ -19,7 +19,7 @@ import Press from '../../Press';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { repRecordRows, recordHighlight } from '../../../lib/exerciseDetailModel';
-import { recordText } from '../session/RecordLine';
+import { recordText } from '../session/recordFeedback';
 import {
   Panel, Hairline, Section, Choice, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
