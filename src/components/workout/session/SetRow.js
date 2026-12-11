@@ -45,6 +45,9 @@
  *   check      'logged' | 'next' | 'pending'
  *   record     true marks the row a personal best: a line under the row with an
  *              amber dot and the words "Personal best" (the words carry it)
+ *   onPressRecord  makes the "Personal best" marker a button that opens Records at
+ *              the record this row earned (LOC-960 D4, ruled onto the row in
+ *              LOC-1070). Only a marked row takes it; other rows get no affordance
  *   clip       true marks a set with a filmed clip: a camera glyph on the row
  *   markerLabel a string that replaces the marker button's spoken name
  *   onPressLast    makes the Last cell a 48 dp button, "Open last session" (it shows that session; it never writes into the set)
@@ -348,6 +351,7 @@ export default function SetRow({
   wells,
   check = 'pending',
   record = false,
+  onPressRecord,
   clip = false,
   onPressLast,
   onPressMarker,
@@ -428,7 +432,18 @@ export default function SetRow({
           <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked />
         </View>
       ) : null}
-      {record ? (
+      {record && onPressRecord ? (
+        <Press
+          testID="volyume-record-flag"
+          style={[styles.pbRow, styles.pbPress]}
+          onPress={onPressRecord}
+          visual={44}
+          label={`${name}, personal best, open records`}
+        >
+          <View style={styles.pbDot} />
+          <Type role="detail">Personal best</Type>
+        </Press>
+      ) : record ? (
         <View style={styles.pbRow} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
           <View style={styles.pbDot} />
           <Type role="detail">Personal best</Type>
@@ -523,5 +538,6 @@ const styles = StyleSheet.create({
   checkCol: { width: SET_COLUMNS.check, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   clipDot: { alignItems: 'center', justifyContent: 'center' },
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingLeft: SET_COLUMNS.marker, paddingBottom: pv.space.sm },
+  pbPress: { minHeight: 44 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
 });
