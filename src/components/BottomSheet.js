@@ -64,6 +64,7 @@ import useAppStore from '../store/useAppStore';
 import { incrementOpenSheets, decrementOpenSheets } from '../lib/sheetA11yIsolation';
 import { colors, spacing, radius, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { useBodySide } from './Page';
 
 // Zero-duration spring config: the library accepts a WithSpringConfig or
 // WithTimingConfig for every internal animation (mount, snap, forceClose).
@@ -91,6 +92,9 @@ export default function BottomSheet({
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // The body's side gutter is the page token with the redesign on (the approved sheet pads 24), so the header a
+  // sheet bleeds to this gutter and the rows under it share one edge (LOC-975, D12).
+  const gutter = useBodySide();
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -280,7 +284,7 @@ export default function BottomSheet({
       style: [styles.scroll, { maxHeight: numericScrollMaxHeight }],
       contentContainerStyle: [
         styles.scrollContent,
-        { paddingTop: topPadding, paddingBottom: bottomPadding },
+        { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: bottomPadding },
         contentContainerStyle,
       ],
       showsVerticalScrollIndicator: true,
@@ -288,7 +292,7 @@ export default function BottomSheet({
       keyboardShouldPersistTaps: 'handled',
     }
     : {
-      style: [styles.body, { paddingTop: topPadding, paddingBottom: bottomPadding }, contentContainerStyle],
+      style: [styles.body, { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: bottomPadding }, contentContainerStyle],
     };
 
   return (
@@ -343,8 +347,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.hair,
     backgroundColor: colors.border,
   },
+  // The side gutter is `useBodySide()`, applied inline where these are used (LOC-975, D12).
   body: {
-    paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
   // Do not use flex: 1 here (see the pre-D24 note this replaces): the sheet
@@ -353,7 +357,6 @@ const styles = StyleSheet.create({
   scroll: { alignSelf: 'stretch', flexShrink: 1 },
   scrollContent: {
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
   },
 });
 

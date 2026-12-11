@@ -119,6 +119,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
+import { tabRootContentStyle } from '../components/Page';
 import Button, { TextAction, SecondaryButton } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -1833,7 +1834,7 @@ export default function DiaryScreen({ navigation, route }) {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
         // D230 R2: the pull-to-refresh spinner is ink; the scan button is
         // the Diary's one amber.
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.textSecondary} />}

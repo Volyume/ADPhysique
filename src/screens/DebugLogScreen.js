@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Chip from '../components/Chip';
 import EmptyState from '../components/EmptyState';
 import { SkeletonRow } from '../components/Skeleton';
@@ -94,14 +95,16 @@ export default function DebugLogScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader
-        title="Debug logs"
-        right={(
-          <TouchableOpacity onPress={load} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Refresh logs">
-            <Ionicons name="refresh" size={22} color={t.colors.textSecondary} />
-          </TouchableOpacity>
-        )}
-      />
+      <PageHeader>
+        <BackHeader
+          title="Debug logs"
+          right={(
+            <TouchableOpacity onPress={load} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Refresh logs">
+              <Ionicons name="refresh" size={22} color={t.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        />
+      </PageHeader>
 
       <View style={[styles.toolbar, { paddingHorizontal: t.screenPadding }]}>
         {['all', 'error', 'warn', 'info'].map(level => {

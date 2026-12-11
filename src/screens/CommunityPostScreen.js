@@ -23,6 +23,7 @@ import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import EmptyState from '../components/EmptyState';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
@@ -294,16 +295,18 @@ export default function CommunityPostScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader
-        title="Post"
-        right={post ? (
-          <HeaderGlyph
-            icon={mine ? 'trash-outline' : 'ellipsis-horizontal'}
-            label={mine ? 'Delete this post' : 'More options for this post'}
-            onPress={() => { haptics.selection(); if (mine) handleDeletePost(); else if (author?.user_id) setMenuOpen(true); else setReportTarget({ targetKind: 'post', targetId: post.id }); }}
-          />
-        ) : null}
-      />
+      <PageHeader>
+        <BackHeader
+          title="Post"
+          right={post ? (
+            <HeaderGlyph
+              icon={mine ? 'trash-outline' : 'ellipsis-horizontal'}
+              label={mine ? 'Delete this post' : 'More options for this post'}
+              onPress={() => { haptics.selection(); if (mine) handleDeletePost(); else if (author?.user_id) setMenuOpen(true); else setReportTarget({ targetKind: 'post', targetId: post.id }); }}
+            />
+          ) : null}
+        />
+      </PageHeader>
       {loading ? (
         <View>
           <SkeletonPostRow />

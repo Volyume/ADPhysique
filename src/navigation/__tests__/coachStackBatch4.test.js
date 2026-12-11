@@ -121,11 +121,11 @@ describe('1. Five tabs in each shell', () => {
   });
 
   test('every tab in either shell has a stack the navigator defines, and an icon', () => {
-    const icons = source.match(/const icons = \{([\s\S]*?)\};/)[1];
-    const iconTabs = [...icons.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
+    // LOC-975 (D1): a tab's glyph is its `icon` in shellTabs (a kit glyph name), not a map in RootNavigator.
+    const { ICON_NAMES } = require('../../components/Icon');
     for (const tab of [...getShellTabs(false), ...getShellTabs(true)]) {
       expect(source).toMatch(new RegExp(`function ${tab.stack}\\(`));
-      expect(iconTabs).toContain(tab.name);
+      expect(ICON_NAMES).toContain(tab.icon);
     }
     expect(source).toMatch(/const SHELL_STACKS = \{[^}]*ProgressStack[^}]*\}/);
   });

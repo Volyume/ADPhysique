@@ -35,7 +35,7 @@ import Text from './Text';
 import { spacing, circle, hitSlop } from '../styles/theme';
 import Icon from './Icon';
 import Press from './Press';
-import { useHeaderSide } from './Page';
+import { useHeaderSide, useStackHeaderSide } from './Page';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from './BrandMark';
@@ -61,23 +61,19 @@ function HeaderBrandMark({ backgroundColor }) {
  *   sheet  a modal or sheet: centred title with a 48 dp close (ModalHeader).
  * BackHeader and ModalHeader are thin wrappers over `stack` and `sheet`; they
  * keep their props so their many call sites do not change. The stack and sheet
- * headers pad their sides by one rule: inside a `Page` (its `header` prop) the
- * page-side token (24, or 16 at 360 and under), so a header and the content
- * under it share one edge; outside a `Page` a fixed 16 (`spacing.lg`) at every
- * width, exactly what the headers drew before this piece. Outside a Page the
- * header does NOT follow `t.screenPadding`: that value is width-dependent (12
- * under 390) and the screens under these headers do not all pad with it (many
- * pad a fixed 16), so following it would move the misalignment, not remove it.
- * A screen whose content pads with `t.screenPadding` keeps the offset it has
- * today at narrow widths until it adopts `Page` (pieces 6 to 14). The old look
- * keeps its 16.
+ * headers pad their sides by one rule (`useStackHeaderSide`): the page-side
+ * token (24, or 16 at 360 and under) with the redesign on, whether inside a
+ * `Page` (its `header` prop), inside a `PageHeader`, or bare, so a header and
+ * the content under it (which reads the same token through `t.screenPadding` or
+ * `usePageSide()`) share one edge and no screen needs a wrapper to line up. The
+ * old look keeps its fixed 16 (`spacing.lg`).
  * A tab header has no
  * settings gear or other trailing control of its own (F-337): Settings has the
  * one door, a row on Coach.
  */
 export function StackHeader({ title, onBack, right }) {
   const t = useTheme();
-  const side = useHeaderSide(spacing.lg);
+  const side = useStackHeaderSide();
   const title_ = designRole('pageTitle', t.colors.textPrimary);
   return (
     <View style={[styles.stackHeader, { paddingHorizontal: side }]}>
@@ -100,7 +96,7 @@ export function StackHeader({ title, onBack, right }) {
 
 export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null }) {
   const t = useTheme();
-  const side = useHeaderSide(spacing.lg);
+  const side = useStackHeaderSide();
   // The redesign never shrinks a label: a text action in the slot ("Save") at the
   // largest text size is wider than the fixed slot, so the slot is a floor, not a width.
   const sideStyle = t.redesign ? [styles.side, styles.sideGrows] : styles.side;

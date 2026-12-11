@@ -224,7 +224,8 @@ describe('skeletons in the true shape', () => {
 describe('BandBody', () => {
   test('pays the gutter and the foot once', () => {
     const tree = render(<BandBody><></></BandBody>);
-    const body = tree.root.findAll((n) => n.props?.style && flat(n.props.style).paddingHorizontal === 16)[0];
+    const body = tree.root.findAll((n) => n.props?.style && flat(n.props.style).paddingHorizontal === 24)[0];
+    // LOC-975 (D12): outside a Page the gutter is the page token (t.screenPadding), 24 at the test's width.
     expect(body).toBeTruthy();
   });
 });

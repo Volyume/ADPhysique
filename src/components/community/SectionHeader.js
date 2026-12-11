@@ -1,22 +1,19 @@
 /**
- * SectionHeader: the one section heading for Community (LOC-871, LOC-855
- * piece 14, F-344, F-350, F-351).
+ * SectionHeader for Community (LOC-871, LOC-855 piece 14, F-344, F-350, F-351; LOC-975, D3).
  *
- * The title is the kit's `section` role (18 semibold ink), announced as a
- * heading, never a capitalised overline and never a word the screen's own
- * header already says. At most one trailing text action with a 48 dp target.
- * Side padding comes from the page; a screen that has not adopted the page
- * keeps its gutter.
+ * The heading itself, and its one trailing link, are the shared `components/SectionHeader` (the
+ * approved heading: 18 semibold title, a muted regular link with a chevron). What is Community's own
+ * is the gutter: inside a Page the page's token supplies the side padding, so the heading adds none; a
+ * Community screen that has not adopted the page yet keeps the gutter it has always carried. This file
+ * declares no heading or link style of its own.
  *
- * Props: title, trailing { label, onPress, accessibilityLabel? }, flush (drop
- * the gutter, for a heading inside a sheet or a body that already pays it).
+ * Props: title, trailing { label, onPress, accessibilityLabel? }, flush (drop the gutter, for a
+ * heading inside a sheet or a body that already pays it).
  */
 import { View, StyleSheet } from 'react-native';
-import Type from '../Type';
-import Press from '../Press';
+import SharedSectionHeader from '../SectionHeader';
 import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
-import { touchTarget } from '../../styles/layout';
 import { useInPage } from './pageContext';
 
 export const SECTION_HEADER_HEIGHT = 44;
@@ -27,35 +24,21 @@ export default function SectionHeader({ title, trailing, flush = false }) {
   const gutter = flush || inPage ? 0 : t.screenPadding;
   return (
     <View style={[styles.wrap, { paddingHorizontal: gutter }]}>
-      <Type role="section" accessibilityRole="header" numberOfLines={2} style={styles.title}>{title}</Type>
-      {trailing ? (
-        <Press
-          label={trailing.accessibilityLabel || trailing.label}
-          onPress={trailing.onPress}
-          style={styles.action}
-        >
-          <Type role="link" tone="muted" numberOfLines={1}>{trailing.label}</Type>
-        </Press>
-      ) : null}
+      <SharedSectionHeader
+        title={title}
+        linkLabel={trailing ? trailing.label : undefined}
+        onLinkPress={trailing ? trailing.onPress : undefined}
+        linkAccessibilityLabel={trailing ? trailing.accessibilityLabel : undefined}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     minHeight: SECTION_HEADER_HEIGHT,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
-    gap: spacing.md,
-  },
-  title: { flexShrink: 1 },
-  action: {
-    minHeight: touchTarget.minimum,
-    minWidth: touchTarget.minimum,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
   },
 });

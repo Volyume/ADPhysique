@@ -60,7 +60,8 @@ describe('CommunityStack registration', () => {
     expect(tabs[3]).toMatchObject({ name: 'ProfileTab', title: 'Coach', stack: 'ProfileStack' });
     expect(NAV).toMatch(/getShellTabs\(REDESIGN_ENABLED\)\.map\(/);
     expect(NAV).toMatch(/postSetupLanding \|\| 'HomeTab'/);
-    expect(NAV).toMatch(/CommunityTab: focused \? 'people' : 'people-outline'/);
+    // LOC-975 (D1): the tab's glyph is the kit's `community`, named in shellTabs.js (no focused/outline pair).
+    expect(tabs[4].icon).toBe('community');
   });
 
   test('flag on (D232): Community is still a registered tab, last, but not on the bar; Today and Coach open it', () => {

@@ -45,6 +45,7 @@ const SHAPES = {
 
 /** The glyphs the approved kit draws itself. */
 export const ICON_NAMES = Object.freeze(Object.keys(SHAPES));
+export { ICON_MEANING } from '../lib/iconMeaning';
 /** The role names and their sizes (a copy of the token, for call sites and tests). */
 export const ICON_ROLES = redesignTokens.iconRole;
 

@@ -219,8 +219,9 @@ SettingsProfileScreen like any other.
 `TAB_DEFS` in `paper-render.test.js` is an explicit copy of RootNavigator's
 five tabs: Today, Train, Nutrition, Coach, Community, with the route names
 (`HomeTab`, `PlansTab`, `DiaryTab`, `ProfileTab`, `CommunityTab`), titles and
-icons RootNavigator uses. The first test parses `RootNavigator.js` and fails
-if the two disagree, so a future change to the tabs stops the harness instead
+icons (the kit glyph on each `shellTabs.js` constant, one per tab, no filled twin)
+RootNavigator uses. The first test parses `RootNavigator.js` and `shellTabs.js` and fails
+if the fixture or the module disagree, so a future change to the tabs stops the harness instead
 of quietly rendering stale ones (how it went wrong after D231).
 
 ## The Welcome screen's captures

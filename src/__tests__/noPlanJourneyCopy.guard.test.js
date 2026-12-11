@@ -91,7 +91,7 @@ describe('no-plan / start-plan copy', () => {
     // two labels now, "Your setup" and "Plans" (NavRow groups). The verb guarantee
     // is unchanged.
     // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage programme" (or "Plans" with no
-    // plan), drawn by SectionHead.
+    // plan), drawn by SectionHeader.
     expect(PLANS).toContain("title={activePlan ? 'Manage programme' : 'Plans'}");
     expect(PLANS).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
     expect(PLANS).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);

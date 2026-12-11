@@ -25,6 +25,7 @@ import TextField from '../TextField';
 import SectionHeader from './SectionHeader';
 import { useToast } from '../Toast';
 import { spacing } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import { inviteToGroup, createGroupInviteLink, groupInviteUrl } from '../../lib/community';
 import { RESTRICTION_REFUSALS } from '../../lib/community/restriction';
 
@@ -40,6 +41,7 @@ const REFUSALS = {
 };
 
 export default function GroupInviteSheet({ visible, onClose, groupId, groupName }) {
+  const side = useBodySide();
   const toast = useToast();
   const [handle, setHandle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export default function GroupInviteSheet({ visible, onClose, groupId, groupName 
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Invite">
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Invite" onClose={onClose} />
       </View>
       <View style={styles.body}>
@@ -122,6 +124,6 @@ export default function GroupInviteSheet({ visible, onClose, groupId, groupName 
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   body: { gap: spacing.sm, paddingBottom: spacing.md },
 });

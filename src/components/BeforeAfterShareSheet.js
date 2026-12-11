@@ -45,6 +45,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, motion, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { useBodySide } from './Page';
 import { useToast } from './Toast';
 import { appAlert } from './AppAlert';
 import Button from './Button';
@@ -126,6 +127,8 @@ export default function BeforeAfterShareSheet({
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // The page token for the content's sides, so it shares the header's edge (LOC-975, D12).
+  const side = useBodySide();
   const toast = useToast();
   const suppressed = usePhotoSuppression();
   const userId = useAppStore((s) => s.user?.id);
@@ -491,7 +494,8 @@ export default function BeforeAfterShareSheet({
   // 2*16 = 332dp > 320dp available). Cap at the design width but never
   // exceed what this sheet's own padding leaves available; height is
   // derived from THAT width so the card's aspect ratio is preserved.
-  const previewW = Math.min(PREVIEW_DISPLAY_W, windowWidth - 2 * spacing.lg);
+  // The content pads `side` (`useBodySide()`, the page token), so the preview fits inside it (LOC-975, D12).
+  const previewW = Math.min(PREVIEW_DISPLAY_W, windowWidth - 2 * side);
   const previewH = cardHeight(previewW, isSquare, aspect);
   const busy = sharing || savingToGallery;
 
@@ -499,7 +503,7 @@ export default function BeforeAfterShareSheet({
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
       <ModalHeader title="Private share image" onClose={onClose} />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         <Text style={[styles.subtitle, live.subtitle]}>One composed image. No raw photo files. You choose share or save.</Text>
 
         <View style={[styles.privacyReceipt, live.privacyReceipt]}>
@@ -698,7 +702,7 @@ function SegmentBtn({ label, active, onPress, icon }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   subtitle: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
+  content: { paddingVertical: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   privacyReceipt: {
     gap: spacing.sm,
     borderRadius: radius.lg,

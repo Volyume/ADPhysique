@@ -41,8 +41,10 @@ import { SkeletonCard } from '../Skeleton';
 import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
-import { Role, SectionHead, CalmNote, Rule, Stat } from './PageParts';
+import SectionHeader from '../SectionHeader';
+import { Role, CalmNote, Rule, Stat } from './PageParts';
 import Icon from '../Icon';
+import { ICON_MEANING } from '../../lib/iconMeaning';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
@@ -213,7 +215,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       ) : null}
 
       <View>
-        <SectionHead title="Strength" linkLabel="View exercises" onLinkPress={go('LiftProgress')} />
+        <SectionHeader title="Strength" linkLabel="View exercises" onLinkPress={go('LiftProgress')} />
         {headline ? (
           <View style={styles.strengthRow} accessible accessibilityLabel={headline.spoken}>
             <View style={styles.strengthText}>
@@ -236,7 +238,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       <Rule />
 
       <View ref={bodyRef} collapsable={false}>
-        <SectionHead title="Bodyweight" linkLabel="View trend" onLinkPress={go('BodyMetrics')} />
+        <SectionHeader title="Bodyweight" linkLabel="View trend" onLinkPress={go('BodyMetrics')} />
         {body.figure ? (
           <View style={styles.tightBlock} accessible accessibilityLabel={body.spoken}>
             <DisplayFigure role="big">{body.figure}</DisplayFigure>
@@ -262,7 +264,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
       {showWeek ? (
         <View>
-          <SectionHead title="Training this week" linkLabel="View volume" onLinkPress={go('VolumeHeatmap')} />
+          <SectionHeader title="Training this week" linkLabel="View volume" onLinkPress={go('VolumeHeatmap')} />
           <View style={styles.stats}>
             <Stat value={week.workouts.value} label={week.workouts.label} ring={week.workouts.ring} />
             <Stat value={week.sets.value} label={week.sets.label} />
@@ -280,7 +282,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           />
         ) : null}
         <NavRow
-          icon="battery-charging-outline"
+          icon={ICON_MEANING.recovery}
           label="Recovery"
           sub={recoveryCopy.row}
           onPress={go('Recovery')}
@@ -288,9 +290,9 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       </NavGroup>
 
       <View>
-        <SectionHead title="Looking back" />
+        <SectionHeader title="Looking back" />
         <NavGroup>
-          <NavRow icon="pulse" label="Consistency" onPress={go('Consistency')} />
+          <NavRow icon={ICON_MEANING.consistency} label="Consistency" onPress={go('Consistency')} />
           <NavRow icon="newspaper-outline" label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
           <NavRow icon="calendar-outline" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
         </NavGroup>

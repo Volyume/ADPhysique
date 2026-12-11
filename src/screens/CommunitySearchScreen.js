@@ -119,7 +119,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
     // Content-shaped placeholder for the results the query is about to
     // return, rather than a blank list (styling.md "Loading states"; the
     // same pattern FoodSearchScreen's own results loading uses).
-    <Band style={styles.skeleton}>
+    <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -242,11 +242,11 @@ export default function CommunitySearchScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The search field and its mode chips are the first band (D221 V1, V9).
-  controls: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  // The Band around it is the one side gutter (`t.screenPadding`, the page token); no padding of its own here (LOC-975, D12).
+  controls: { paddingVertical: spacing.md, gap: spacing.md },
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  skeleton: { paddingHorizontal: spacing.lg },
   modeRow: { flexDirection: 'row', gap: spacing.sm },
   recentRow: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.md,
   },
 });

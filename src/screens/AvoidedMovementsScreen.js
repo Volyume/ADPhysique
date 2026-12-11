@@ -23,6 +23,7 @@ import { spacing, radius, hitSlop } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import EmptyState from '../components/EmptyState';
 import {
   SettingRow, settingsStyles, useSettingsStyles,
@@ -124,7 +125,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Avoided movements" onBack={() => navigation.goBack()} />
+      <PageHeader><BackHeader title="Avoided movements" onBack={() => navigation.goBack()} /></PageHeader>
       {/* CC33 D112 R6 (closes audit T1-20): the two lanes never
           cross-referenced each other. This is a preference surface -
           things the body needs training built around belong to the

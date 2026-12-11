@@ -133,8 +133,8 @@ describe('Settings body-weight-unit preference reads "Body weight unit" (P-15)',
   test('Settings root row sub-copy drops the hyphen', () => {
     // RE-ANCHORED (LOC-870, F-037): exclusive one-sentence sub lines with no
     // comma list; the rest-alert and session-length tasks are searchable.
-    expect(SETTINGS_ROOT).toMatch(/sub="Rest timer and session length\."/);
-    expect(SETTINGS_ROOT).toMatch(/sub="Body weight and food energy\."/);
+    expect(SETTINGS_ROOT).toMatch(/sub="Rest timer and session length"/);
+    expect(SETTINGS_ROOT).toMatch(/sub="Body weight and food energy"/);
     expect(SETTINGS_ROOT).not.toMatch(/Body-weight unit/);
   });
 

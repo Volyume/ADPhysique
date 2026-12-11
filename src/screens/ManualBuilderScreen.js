@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Card from '../components/Card';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
@@ -1111,7 +1112,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   if (loadingExisting) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Edit plan" />
+        <PageHeader><BackHeader title="Edit plan" /></PageHeader>
         <View style={[styles.page2Content, { paddingHorizontal: t.screenPadding }]}>
           <Skeleton width="55%" height={24} />
           <SkeletonCard height={140} />
@@ -1126,7 +1127,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   if (page === 1) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Create a plan" />
+        <PageHeader><BackHeader title="Create a plan" /></PageHeader>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             contentContainerStyle={[styles.page1Content, { paddingHorizontal: t.screenPadding }]}
@@ -1206,7 +1207,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title={isEditMode ? 'Edit plan' : 'Create a plan'} />
+      <PageHeader><BackHeader title={isEditMode ? 'Edit plan' : 'Create a plan'} /></PageHeader>
       <ExercisePickerModal
         visible={showPicker}
         onClose={() => setShowPicker(false)}

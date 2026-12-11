@@ -9,7 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 
 import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily } from '../styles/theme';
-import { usePageSide } from '../components/Page';
+import { tabRootContentStyle } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import HomeCommunityIntroCard from '../components/HomeCommunityIntroCard';
@@ -210,9 +210,6 @@ export default function HomeScreen({ navigation, route }) {
   // identical rest values. Keys with no colour/fontSize token (pure layout:
   // flex/gap/padding/width/etc.) are omitted -- there is nothing to unfreeze.
   const t = useTheme();
-  // The page's side padding is the token (24, or 16 at 360 and under): the one
-  // number every screen on the Page uses, so Today's edge is the other screens' edge.
-  const pageSide = usePageSide();
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
@@ -2475,8 +2472,6 @@ export default function HomeScreen({ navigation, route }) {
         dismissBrief,
         planHasNoSessions,
         initialLoading,
-        handleStartWithPlanPress,
-        preparingPlan,
         startBlankSession,
         user,
         coachingSetUp,
@@ -2522,7 +2517,7 @@ export default function HomeScreen({ navigation, route }) {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingHorizontal: t.redesign ? pageSide : t.screenPadding }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
         // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
         // auto-scroll that keeps the focused input visible, so the keyboard
         // dropped after one keystroke (founder device report 2026-07-13).

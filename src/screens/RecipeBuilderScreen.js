@@ -55,6 +55,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import EmptyState from '../components/EmptyState';
 import ModalHeader from '../components/ModalHeader';
+import { PageHeader } from '../components/Page';
 import { TextAction, SecondaryButton } from '../components/Button';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
@@ -406,21 +407,23 @@ export default function RecipeBuilderScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <ModalHeader
-        title={recipeId ? 'Edit recipe' : 'New recipe'}
-        closePosition="left"
-        onClose={() => navigation.goBack()}
-        rightAccessory={(
-          <TextAction
-            label="Save"
-            onPress={onSave}
-            loading={saving}
-            disabled={!canSave}
-            accessibilityLabel="Save recipe"
-            accessibilityHint={saveHint || undefined}
-          />
-        )}
-      />
+      <PageHeader>
+        <ModalHeader
+          title={recipeId ? 'Edit recipe' : 'New recipe'}
+          closePosition="left"
+          onClose={() => navigation.goBack()}
+          rightAccessory={(
+            <TextAction
+              label="Save"
+              onPress={onSave}
+              loading={saving}
+              disabled={!canSave}
+              accessibilityLabel="Save recipe"
+              accessibilityHint={saveHint || undefined}
+            />
+          )}
+        />
+      </PageHeader>
 
       {loading ? (
         <View style={[side, styles.loading]}>

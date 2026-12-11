@@ -2,7 +2,7 @@
  * PageParts: the few pieces the redesigned Progress pages share (LOC-867, piece 10).
  *
  * Progress home, Body metrics and Progress photos are all drawn from the same
- * approved parts: a section heading with its one tertiary link, a hairline
+ * approved parts: a section heading (the shared `SectionHeader`), a hairline
  * rule between blocks, a pair of stats, a calm note in place of a withheld
  * figure, and a hairline row. They were written once on Progress home and are
  * read from here so the three pages cannot drift apart.
@@ -13,7 +13,6 @@
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from '../Text';
 import Button from '../Button';
-import SectionLabel from '../SectionLabel';
 import DisplayFigure from '../DisplayFigure';
 import { Ring } from '../Indicators';
 import PressableCard from '../PressableCard';
@@ -33,30 +32,6 @@ export function Role({ role, muted, style, children, ...rest }) {
   const t = useTheme();
   const r = designRole(role, muted ? t.colors.textMuted : t.colors.textPrimary);
   return <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, style]} {...rest}>{children}</Text>;
-}
-
-/** A section's heading with its one link. The link wraps under the heading at large text instead of cutting. */
-export function SectionHead({ title, linkLabel, onLinkPress, linkHint, info }) {
-  return (
-    <View style={styles.sectionHead}>
-      <View style={styles.sectionTitle}>
-        <SectionLabel variant="title" heading>{title}</SectionLabel>
-      </View>
-      {info ?? null}
-      {linkLabel ? (
-        <Button
-          title={linkLabel}
-          trailingIcon="chevron-forward"
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          style={styles.linkAction}
-          onPress={onLinkPress}
-          accessibilityLabel={linkHint ? `${linkLabel}. ${linkHint}` : linkLabel}
-        />
-      ) : null}
-    </View>
-  );
 }
 
 /** A tertiary action with its plus ("+ Log weight", "+ Add measurements"): the approved frame's one add style. */
@@ -184,8 +159,6 @@ export function HairlineRow({
 }
 
 const styles = StyleSheet.create({
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
-  sectionTitle: { flexShrink: 1 },
   action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
   // A text action lines up with the heading above it: its own side padding is pulled back.
   linkAction: { marginLeft: -pv.space.md },

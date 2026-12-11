@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
-import { Divider } from '../components/Page';
+import { Divider, PageHeader } from '../components/Page';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -521,7 +521,7 @@ export default function PlanDetailScreen({ navigation, route }) {
     // so the swap to real content is seamless, rather than a blank flash.
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Plan" />
+        <PageHeader><BackHeader title="Plan" /></PageHeader>
         <View style={[styles.content, live.content]}>
           <Skeleton width={'55%'} height={28} />
           <Skeleton width={'80%'} height={14} />
@@ -538,7 +538,7 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Plan" />
+      <PageHeader><BackHeader title="Plan" /></PageHeader>
       <ScrollView
         ref={scrollRef}
         onScroll={onScroll}

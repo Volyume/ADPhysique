@@ -13,12 +13,14 @@ import { appAlert } from '../components/AppAlert';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import { SkeletonCard } from '../components/Skeleton';
 import SegmentedControl from '../components/SegmentedControl';
 import PressableCard from '../components/PressableCard';
 import Icon from '../components/Icon';
+import SectionHeader from '../components/SectionHeader';
 import {
-  Role, SectionHead, AddAction, CalmNote, FieldList, HairlineRow,
+  Role, AddAction, CalmNote, FieldList, HairlineRow,
 } from '../components/progress/PageParts';
 import { joinSep } from '../lib/displayFormat';
 import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
@@ -1372,7 +1374,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     const compareLabel = canCompareScans || canCompare;
     return (
       <View style={styles.section}>
-        <SectionHead
+        <SectionHeader
           title={joinSep('Latest set', m.dateLabel)}
           linkLabel={canShowTrend ? 'View trend' : null}
           linkHint="Opens your score trend"
@@ -1547,7 +1549,7 @@ export default function ProgressPhotosScreen({ navigation }) {
 
         {showControls ? (
           <View style={styles.section}>
-            <SectionHead title="Earlier sets" />
+            <SectionHeader title="Earlier sets" />
             {renderLibraryControls()}
           </View>
         ) : null}
@@ -1610,10 +1612,12 @@ export default function ProgressPhotosScreen({ navigation }) {
       {/* Standard pushed-screen scaffold (BackHeader), matching the
           rest of the app. The write actions live in the hero so capture and
           scoring are not duplicated in the header. */}
-      <BackHeader
-        title="Progress photos"
-        onBack={() => navigation.goBack()}
-      />
+      <PageHeader>
+        <BackHeader
+          title="Progress photos"
+          onBack={() => navigation.goBack()}
+        />
+      </PageHeader>
 
       <FlashList
         style={styles.timelineList}
