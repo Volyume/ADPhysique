@@ -28,7 +28,7 @@ describe('BeforeAfterShareSheet EP-11/UI-03 responsive preview width guard', () 
   });
 
   test('the preview width is capped at the design width but never exceeds the available window width', () => {
-    expect(SRC).toMatch(/const previewW = Math\.min\(PREVIEW_DISPLAY_W, windowWidth - 2 \* spacing\.lg\);/);
+    expect(SRC).toMatch(/const previewW = Math\.min\(PREVIEW_DISPLAY_W, windowWidth - 2 \* side\);/);
   });
 
   test('the preview height is derived from the responsive width, not the fixed constant', () => {

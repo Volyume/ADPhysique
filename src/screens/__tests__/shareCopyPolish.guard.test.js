@@ -71,9 +71,9 @@ describe('share copy polish', () => {
     // outline variant contract; re-anchored to the Button call site, and the
     // deleted seeAllButton/seeAll StyleSheet keys must stay gone.
     // RE-POINTED (LOC-864, piece 7): the approved Train draws "All sessions" as the subordinate text link at the
-    // end of the Recent sessions head (SectionHead), not an outlined button; it stays neutral and non-amber.
-    expect(analytics).toMatch(/<SectionHead\s+title="Recent sessions"\s+linkLabel="All sessions"/);
-    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'train', 'TrainParts.js'), 'utf8')).toMatch(/<Type role="link" tone="muted">\{linkLabel\}<\/Type>/);
+    // end of the Recent sessions head (SectionHeader), not an outlined button; it stays neutral and non-amber.
+    expect(analytics).toMatch(/<SectionHeader\s+title="Recent sessions"\s+linkLabel="All sessions"/);
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'SectionHeader.js'), 'utf8')).toMatch(/<Type role="link" tone="muted">\{linkLabel\}<\/Type>/);
     expect(analytics).not.toMatch(/seeAllButton:\s*\{/);
     expect(analytics).not.toMatch(/seeAll:\s*\{/);
   });

@@ -55,6 +55,7 @@ import {
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { ICON_MEANING } from '../lib/iconMeaning';
 
 // D231 (app layout rework, batch 4): Settings' Community row opens this screen in
 // the Coach stack as well as the Community stack. Every screen it opens is a
@@ -466,7 +467,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
                     onValueChange={(v) => changeBand('age_band', v)}
                   />
                   <SwitchRow
-                    icon="pulse-outline"
+                    icon={ICON_MEANING.showTraining}
                     title="Show when I am training"
                     subtitle="People who follow you, and your groups, see that you are training while a session is open. It clears when you finish."
                     value={showTraining}

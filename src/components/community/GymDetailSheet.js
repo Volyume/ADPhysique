@@ -39,11 +39,13 @@ import BottomSheet from '../BottomSheet';
 import ModalHeader from '../ModalHeader';
 import Button from '../Button';
 import { spacing, type, colors } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import useTheme from '../../hooks/useTheme';
 import { get as getGym, venueLine } from '../../lib/gyms';
 import { officialWebsite } from '../../lib/gyms/website';
 
 export default function GymDetailSheet({ visible, venue, onClose, onConfirm }) {
+  const side = useBodySide();
   const t = useTheme();
   const [full, setFull] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -83,7 +85,7 @@ export default function GymDetailSheet({ visible, venue, onClose, onConfirm }) {
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Gym details">
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="This gym" onClose={onClose} />
       </View>
       <View style={styles.body}>
@@ -137,7 +139,7 @@ export default function GymDetailSheet({ visible, venue, onClose, onConfirm }) {
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   body: { gap: spacing.md, paddingBottom: spacing.md },
   nameBlock: { gap: spacing.xxs },
   name: { ...type.bodyStrong, color: colors.textPrimary },

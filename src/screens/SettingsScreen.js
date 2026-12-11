@@ -3,6 +3,7 @@ import { View, Platform, StyleSheet } from 'react-native';
 import { appAlert } from '../components/AppAlert';
 import Text from '../components/Text';
 import SearchBar from '../components/SearchBar';
+import { ICON_MEANING } from '../lib/iconMeaning';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -85,13 +86,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="barbell-outline"
           label="Coaching"
-          sub="How your coach talks and decides."
+          sub="How your coach talks and decides"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsCoaching'); }}
         />
         <SettingRow
           icon="body-outline"
           label="Workout"
-          sub="Rest timer and session length."
+          sub="Rest timer and session length"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
       </View>
@@ -100,7 +101,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="leaf-outline"
           label="Dietary needs"
-          sub="What stays out of your meal suggestions."
+          sub="What stays out of your meal suggestions"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsDietary'); }}
         />
       </View>
@@ -109,13 +110,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="notifications-outline"
           label="Notifications"
-          sub="Alerts and quiet hours."
+          sub="Alerts and quiet hours"
           onPress={() => { haptics.selection(); navigation.navigate('NotificationSettings'); }}
         />
         <SettingRow
-          icon="pulse-outline"
+          icon={ICON_MEANING.reminders}
           label="Coaching reminders"
-          sub="Prompts for weigh-ins and check-ins."
+          sub="Prompts for weigh-ins and check-ins"
           onPress={() => { haptics.selection(); navigation.navigate('CoachingReminders'); }}
         />
       </View>
@@ -130,14 +131,14 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="scale-outline"
           label="Units"
-          sub="Body weight and food energy."
+          sub="Body weight and food energy"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsUnits'); }}
         />
         {Platform.OS === 'android' && (
           <SettingRow
             icon="apps-outline"
             label="Home screen widget"
-            sub="Your next workout at a glance."
+            sub="Your next workout at a glance"
             onPress={() => { haptics.selection(); appAlert(
               'Home screen widget',
               'Volyume has two home screen widgets: your next session, and this week\'s consistency. Long-press an empty spot on your home screen, choose Widgets, then find Volyume to add one.',
@@ -151,13 +152,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="cloud-outline"
           label="Your data"
-          sub="Backups and exports."
+          sub="Backups and exports"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsData'); }}
         />
         <SettingRow
           icon="shield-checkmark-outline"
           label="Privacy and legal"
-          sub="Consent and legal terms."
+          sub="Consent and legal terms"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsPrivacy'); }}
         />
         {/* Community: opens Community privacy and sharing, not the tab's root
@@ -170,7 +171,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="people-outline"
           label="Community"
-          sub="Who can follow you and what you share."
+          sub="Who can follow you and what you share"
           onPress={() => { haptics.selection(); navigation.navigate('CommunityPrivacy'); }}
         />
       </View>
@@ -185,13 +186,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="person-outline"
           label="Profile"
-          sub="Your picture and personal details."
+          sub="Your picture and personal details"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsProfile'); }}
         />
         <SettingRow
           icon="information-circle-outline"
           label="Help and about"
-          sub="Help and feedback."
+          sub="Help and feedback"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsAbout'); }}
         />
       </View>

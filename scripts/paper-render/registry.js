@@ -16,8 +16,9 @@
  *     `<Tab.Screen>`s from `src/navigation/shellTabs.js` (one table for the
  *     live shell and the redesign shell), so the tabs are read from that file,
  *     for the value `src/lib/redesign.js` has (or `PAPER_RENDER_REDESIGN=1|0`);
- *   - the `icons` map in MainTabs' tabBarIcon
- *     (`HomeTab: focused ? 'today' : 'today-outline'`).
+ *   - each tab's kit glyph: the `icon` on its `shellTabs.js` constant, which
+ *     MainTabs' tabBarIcon reads through `getTabIcon` (LOC-975, D1). There is no
+ *     filled twin, so a tab has one icon.
  */
 'use strict';
 
@@ -74,16 +75,16 @@ function readRedesignFlag() {
 }
 
 /**
- * The tabs, in order: [{ name, stack, title, inBar, icon, iconOutline }].
- * Read from shellTabs.js as text: its `const TAB_X = { name, title, stack }`
+ * The tabs, in order: [{ name, stack, title, inBar, icon }].
+ * Read from shellTabs.js as text: its `const TAB_X = { name, title, stack, icon }`
  * entries, and the order and `inBar` of each shell's array.
  */
-function parseTabs(src = readNavigator(), redesign = readRedesignFlag()) {
+function parseTabs(redesign = readRedesignFlag()) {
   const shell = fs.readFileSync(SHELL_TABS, 'utf8');
   const defs = {};
-  const defRe = /const (TAB_\w+) = \{ name: '(\w+)', title: '([^']+)', stack: '(\w+)' \};/g;
+  const defRe = /const (TAB_\w+) = \{ name: '(\w+)', title: '([^']+)', stack: '(\w+)', icon: '([\w-]+)' \};/g;
   let m;
-  while ((m = defRe.exec(shell))) defs[m[1]] = { name: m[2], title: m[3], stack: m[4] };
+  while ((m = defRe.exec(shell))) defs[m[1]] = { name: m[2], title: m[3], stack: m[4], icon: m[5] };
   const arrays = /return redesign\s*\?\s*\[([\s\S]*?)\]\s*:\s*\[([\s\S]*?)\];/.exec(shell);
   if (!arrays) throw new Error('getShellTabs arrays not found in shellTabs.js');
   const body = redesign ? arrays[1] : arrays[2];
@@ -93,10 +94,7 @@ function parseTabs(src = readNavigator(), redesign = readRedesignFlag()) {
     if (!defs[m[1]]) throw new Error(`unknown tab constant ${m[1]} in shellTabs.js`);
     tabs.push({ ...defs[m[1]], inBar: m[2] === 'true' });
   }
-  const iconRe = /(\w+Tab): focused \? '([\w-]+)' : '([\w-]+)'/g;
-  const icons = {};
-  while ((m = iconRe.exec(src))) icons[m[1]] = { icon: m[2], iconOutline: m[3] };
-  return tabs.map((t) => ({ ...t, ...(icons[t.name] || { icon: null, iconOutline: null }) }));
+  return tabs;
 }
 
 /**
@@ -109,7 +107,7 @@ function parseTabs(src = readNavigator(), redesign = readRedesignFlag()) {
  * order so a tab's root sorts before its pushed screens.
  */
 function registeredScreens(src = readNavigator()) {
-  const tabs = parseTabs(src);
+  const tabs = parseTabs();
   const rows = parseStackScreens(src);
   const byComponent = new Map();
   for (const r of rows) {

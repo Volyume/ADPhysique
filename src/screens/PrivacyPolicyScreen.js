@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import PrivacyPolicyBody from '../components/PrivacyPolicyBody';
 
 // The words live in components/PrivacyPolicyBody.js (F-027: the sign-up sheet
@@ -14,7 +15,7 @@ export default function PrivacyPolicyScreen() {
   const live = buildLiveStyles(t);
   return (
     <SafeAreaView style={[styles.safe, live.safe]}>
-      <BackHeader title="Privacy policy" />
+      <PageHeader><BackHeader title="Privacy policy" /></PageHeader>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, live.content]} showsVerticalScrollIndicator={false}>
         <PrivacyPolicyBody />

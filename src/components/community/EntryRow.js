@@ -21,6 +21,7 @@
  *   destructive the title and glyph in `error` (Leave Community, Delete)
  *   disabled    dimmed to muted, a no-op press, the accessibility state
  *               `disabled` (a row that is not available yet)
+ *   gutter      the side padding when the row is not in a page; defaults to `spacing.lg` (none in a page)
  *   accessibilityLabel  overrides the composed "title. subtitle"
  *   trailingActions  true when `trailing` holds a button (round 3R, SF2). It is
  *               detected for any trailing element that is not plain `Text`;
@@ -49,10 +50,12 @@ export function hasInteractiveTrailing(trailing) {
 }
 
 export default function EntryRow({
-  icon, leading, title, subtitle, trailing, onPress, onPressWithLayout, first = false, destructive = false, disabled = false, accessibilityLabel, trailingActions,
+  icon, leading, title, subtitle, trailing, onPress, onPressWithLayout, first = false, destructive = false, disabled = false, accessibilityLabel, trailingActions, gutter: gutterProp,
 }) {
   const t = useTheme();
-  const gutter = useInPage() ? 0 : spacing.lg;
+  // `gutter` lets a row on a bleed (a sheet's menu rows) carry the page token itself (LOC-975, D12).
+  const inPage = useInPage();
+  const gutter = gutterProp != null ? gutterProp : (inPage ? 0 : spacing.lg);
   const actions = trailingActions ?? hasInteractiveTrailing(trailing);
   const label = accessibilityLabel || [title, subtitle].filter(Boolean).join('. ');
   const pressable = !disabled && !!(onPress || onPressWithLayout);

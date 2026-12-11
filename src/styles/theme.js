@@ -657,6 +657,14 @@ export const fontSize = { ...baseFontSize };
 export const NARROW_WIDTH_DP = 390;
 const narrowFontSize = Object.freeze({ xxl: 22, xxxl: 29, display: 36 });
 
+// The window width the page token reads. useTheme passes the live width; a caller that has none
+// (the boot-time applyAccessibility path) gets the bucket's side of the 360 line.
+function pageWidth(prefs, narrow) {
+  const w = Number(prefs?.width);
+  if (Number.isFinite(w) && w > 0) return w;
+  return narrow ? 360 : 414;
+}
+
 export function resolveTheme(prefs) {
   // `prefs.redesign` is an explicit override for tests and previews; the app
   // never passes it, so the one flag (src/lib/redesign.js) decides.
@@ -725,7 +733,12 @@ export function resolveTheme(prefs) {
     resolvedTheme: themeName,
     // D104-2: the bucket and the screen padding it sets (lg, md when narrow).
     narrow,
-    screenPadding: narrow ? spacing.md : spacing.lg,
+    // The page side padding has ONE producer: with the redesign on it is the page token
+    // (redesignTokens.space.pageSide: 24, 16 at 360 wide and under), the same number `Page` and
+    // `usePageSide()` give, so a screen that reads `t.screenPadding` and one that reads the token
+    // cannot sit on different edges (LOC-975, D12). The 16 at 360 is that token's own narrow rule,
+    // not a second one. With the redesign off it is the D104-2 bucket (lg, md when narrow).
+    screenPadding: redesign ? redesignTokens.space.pageSide(pageWidth(prefs, narrow)) : (narrow ? spacing.md : spacing.lg),
     textScaled,
     // LOC-742: true while the redesign is in force (the flag, or the explicit
     // `prefs.redesign` override of a test). The shared components read this to
@@ -1107,6 +1120,11 @@ export const redesignTokens = Object.freeze({
     panel: 14, snug: 10, fine: 5, row: 9,
     // 24 on the approved 414 screens, 16 at 360 or less.
     pageSide: (width) => (width <= 360 ? 16 : 24),
+    // The space above a tab root's title, inside its scroller: none. The five tab roots (Today,
+    // Train, Nutrition, Progress, Coach) draw the title at the top of the safe area, as the approved
+    // frames and Coach do; a root that pads its scroller by a step on top sits that step lower
+    // (LOC-975, D2/C1: about 16 px).
+    tabRootTop: 0,
   }),
   // `track` rounds a 5 high bar, `badge` a count badge (the kit's own two off-scale radii).
   round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),

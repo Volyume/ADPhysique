@@ -8,7 +8,8 @@ import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import PressableCard from './PressableCard';
 import BackHeader from './BackHeader';
-import SectionLabel from './SectionLabel';
+import { PageHeader } from './Page';
+import SharedSectionHeader from './SectionHeader';
 import { touchTarget } from '../styles/layout';
 
 // Shared building blocks for the Settings landing page and its sub-pages.
@@ -35,8 +36,10 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
   const Wrapper = onPress ? PressableCard : View;
   if (t.redesign) {
     // LOC-742 Step 10 (kit RowLink inside a Panel): a hairline row on the grey
-    // panel, a plain muted glyph (no coloured chip), the label, its muted
-    // detail, the value and chevron. At least 52 dp tall, and the words wrap
+    // panel, the label, its muted detail, the value and chevron. No leading
+    // glyph: the approved Settings frames draw none, on the landing or any
+    // sub-page, so the row ignores `icon` here (LOC-975, D13); the legacy row
+    // below still draws it. At least 52 dp tall, and the words wrap
     // whole at large text. A destructive row is ink with the word "delete" or
     // "sign out" carrying the meaning: the approved design has no alarm colour.
     // At large text a row that carries a control or a value drops it under the
@@ -54,7 +57,6 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
         accessibilityLabel={accessibilityLabel ?? (value ? `${label}: ${value}` : label)}
       >
         <View style={[styles.designHead, stacked && styles.designHeadStacked]}>
-          {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
           <View style={styles.designText}>
             <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
             {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
@@ -127,10 +129,10 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
   );
 }
 
+// The group label over a set of Settings rows is the shared SectionHeader in its `group` variant
+// (the muted eyebrow, a heading to a screen reader); this is its one Settings spelling (LOC-975, D3).
 export function SectionHeader({ title }) {
-  // SectionLabel is the redesign's muted eyebrow when the flag is on; the
-  // heading role is kept so a screen reader can move between groups.
-  return <SectionLabel tone="muted" style={styles.sectionHeader}>{title}</SectionLabel>;
+  return <SharedSectionHeader variant="group" title={title} />;
 }
 
 // Standard page chrome for a Settings sub-page. Pass `title` to render the
@@ -153,7 +155,8 @@ export function SettingsPage({ title, children, scrollRef, keepTapsWithKeyboard 
   const t = useTheme();
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={title ? ['top', 'bottom'] : ['bottom']}>
-      {title ? <BackHeader title={title} /> : null}
+      {/* The header takes the page side, the number the rows under it use (t.screenPadding is the page token), so the two share one edge (LOC-975, D12). */}
+      {title ? <PageHeader><BackHeader title={title} /></PageHeader> : null}
       {/* L03-C5 (2026-07-09 design audit): SettingsProfileScreen's first-name
           TextField has no keyboard avoidance; standardise on the app's
           KeyboardAvoidingView pattern here in the shared page chrome (same
@@ -223,11 +226,6 @@ export const settingsStyles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   keyboardAvoid: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
-  sectionHeader: {
-    paddingHorizontal: spacing.sm,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
   // Quiet edges (premium UI pass). `border` (#6E6E6E, 3.45:1 on surface) is
   // the WCAG 1.4.11 edge for a CONTROL that needs an identifiable boundary; a
   // settings SECTION is a grouping container and its rows are identified by

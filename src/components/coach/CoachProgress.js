@@ -33,6 +33,7 @@ import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
+import { ICON_MEANING } from '../../lib/iconMeaning';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { format } from 'date-fns/format';
@@ -321,7 +322,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
                   unchanged), and opens the Recovery screen. */}
               <View style={[styles.answerDivider, live.answerDivider]} />
               <PillarRow
-                icon="battery-charging-outline"
+                icon={ICON_MEANING.recovery}
                 label="Recovery"
                 stateText={recoveryCopy.state}
                 evidenceText={recoveryCopy.evidence}
@@ -368,7 +369,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
       <View style={styles.section}>
         <SectionLabel>Looking back</SectionLabel>
         <NavGroup>
-          <NavRow icon="pulse" label="Consistency" onPress={() => navigation.navigate('Consistency')} />
+          <NavRow icon={ICON_MEANING.consistency} label="Consistency" onPress={() => navigation.navigate('Consistency')} />
           {/* COMP-005: Recaps replaces the year-long locked Year-of-Lifts
               tile. It unlocks after RECAP_GATE logged sessions (~a fortnight,
               not a year) and opens the most recent monthly recap; before

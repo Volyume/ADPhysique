@@ -36,10 +36,11 @@ describe('D104-2 narrow-device bucket', () => {
     expect(t.fontSize.md).toBe(19);
   });
 
-  test('the screen padding drops one step when narrow, and the bucket is reported', () => {
-    expect(resolveTheme({ theme: 'dark' }).screenPadding).toBe(spacing.lg);
-    expect(resolveTheme({ theme: 'dark' }).narrow).toBe(false);
-    expect(resolveTheme({ theme: 'dark', narrow: true }).screenPadding).toBe(spacing.md);
+  test('the screen padding drops one step when narrow, and the bucket is reported (the old look)', () => {
+    // With the redesign on, the padding is the page token instead (pageSidePadding.test.js, LOC-975).
+    expect(resolveTheme({ theme: 'dark', redesign: false }).screenPadding).toBe(spacing.lg);
+    expect(resolveTheme({ theme: 'dark', redesign: false }).narrow).toBe(false);
+    expect(resolveTheme({ theme: 'dark', redesign: false, narrow: true }).screenPadding).toBe(spacing.md);
     expect(resolveTheme({ theme: 'dark', narrow: true }).narrow).toBe(true);
   });
 

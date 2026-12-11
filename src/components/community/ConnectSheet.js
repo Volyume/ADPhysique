@@ -40,6 +40,7 @@ import TextField from '../TextField';
 import SectionHeader from './SectionHeader';
 import { useToast } from '../Toast';
 import { spacing, type, colors } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import useTheme from '../../hooks/useTheme';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import {
@@ -57,6 +58,7 @@ export default function ConnectSheet({
   onSent,
   onRulesOutdated,
 }) {
+  const side = useBodySide();
   const t = useTheme();
   const toast = useToast();
   const { me } = useCommunityMe();
@@ -120,7 +122,7 @@ export default function ConnectSheet({
       keyboardAvoiding
       accessibilityLabel="Send a connection request"
     >
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader
           title={card?.handle ? `Connect with @${card.handle}` : 'Connect'}
           onClose={onClose}
@@ -176,7 +178,7 @@ export default function ConnectSheet({
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   body: { gap: spacing.md, paddingBottom: spacing.md },
   line: { ...type.bodySm, color: colors.textSecondary },
   field: { gap: spacing.sm },

@@ -332,23 +332,23 @@ function Wrap(props) { return ENV.React.createElement(ENV.React.Fragment, null, 
 // LOC-808 (D232): the redesign shell has six tab routes (Progress is back on the
 // bar, Community stays registered but off it), so the fixture follows the flag.
 const TAB_DEFS_LIVE = [
-  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today', iconOutline: 'today-outline' },
-  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'barbell', iconOutline: 'barbell-outline' },
-  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition', iconOutline: 'nutrition-outline' },
-  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'pulse', iconOutline: 'pulse-outline' },
-  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: true, icon: 'people', iconOutline: 'people-outline' },
+  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today' },
+  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'train' },
+  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition' },
+  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'coach' },
+  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: true, icon: 'community' },
 ];
 const TAB_DEFS_REDESIGN = [
-  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today', iconOutline: 'today-outline' },
-  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'barbell', iconOutline: 'barbell-outline' },
-  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition', iconOutline: 'nutrition-outline' },
-  { key: 'ProgressTab-1', name: 'ProgressTab', title: 'Progress', inBar: true, icon: 'stats-chart', iconOutline: 'stats-chart-outline' },
-  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'pulse', iconOutline: 'pulse-outline' },
-  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: false, icon: 'people', iconOutline: 'people-outline' },
+  { key: 'HomeTab-1', name: 'HomeTab', title: 'Today', inBar: true, icon: 'today' },
+  { key: 'PlansTab-1', name: 'PlansTab', title: 'Train', inBar: true, icon: 'train' },
+  { key: 'DiaryTab-1', name: 'DiaryTab', title: 'Nutrition', inBar: true, icon: 'nutrition' },
+  { key: 'ProgressTab-1', name: 'ProgressTab', title: 'Progress', inBar: true, icon: 'progress' },
+  { key: 'ProfileTab-1', name: 'ProfileTab', title: 'Coach', inBar: true, icon: 'coach' },
+  { key: 'CommunityTab-1', name: 'CommunityTab', title: 'Community', inBar: false, icon: 'community' },
 ];
 const TAB_DEFS = registry.readRedesignFlag() ? TAB_DEFS_REDESIGN : TAB_DEFS_LIVE;
 function buildTabBarElement(focusedIndex, nestedRouteName) {
-  const Ionicons = require('@expo/vector-icons/Ionicons');
+  const Icon = require('../../src/components/Icon').default;
   const VolyumeTabBar = require('../../src/components/VolyumeTabBar').default;
   const routes = TAB_DEFS.map((d, i) => (
     i === focusedIndex && nestedRouteName
@@ -358,9 +358,8 @@ function buildTabBarElement(focusedIndex, nestedRouteName) {
   const descriptors = Object.fromEntries(TAB_DEFS.map((d) => [d.key, {
     options: {
       title: d.title,
-      tabBarIcon: ({ focused, color }) => ENV.React.createElement(Ionicons, {
-        name: focused ? d.icon : d.iconOutline, size: 22, color,
-      }),
+      // As RootNavigator draws it (LOC-975, D1): the kit glyph, one per tab, no filled twin.
+      tabBarIcon: ({ color }) => ENV.React.createElement(Icon, { name: d.icon, role: 'row', color }),
     },
   }]));
   const navigation = { emit: () => ({ defaultPrevented: false }), navigate: () => {} };
@@ -685,8 +684,13 @@ const PREVIEW_KIT_SURFACE = {
 // ── Test 0: the fixture and the navigator agree ──────────────────────────
 test('the tab-bar fixture matches RootNavigator.js and no billing screen is registered', () => {
   const { tabs, screens } = registry.registeredScreens();
-  expect(tabs.map((t) => ({ name: t.name, title: t.title, inBar: t.inBar, icon: t.icon, iconOutline: t.iconOutline })))
-    .toEqual(TAB_DEFS.map((d) => ({ name: d.name, title: d.title, inBar: d.inBar, icon: d.icon, iconOutline: d.iconOutline })));
+  expect(tabs.map((t) => ({ name: t.name, title: t.title, inBar: t.inBar, icon: t.icon })))
+    .toEqual(TAB_DEFS.map((d) => ({ name: d.name, title: d.title, inBar: d.inBar, icon: d.icon })));
+  // The parser reads shellTabs.js as text; the module itself is the truth, so they must agree too (a change to the
+  // shape of a tab constant, as LOC-975's `icon`, stops the harness here instead of throwing in registry.js).
+  const shell = require('../../src/navigation/shellTabs');
+  expect(tabs.map((t) => ({ name: t.name, title: t.title, stack: t.stack, inBar: t.inBar, icon: t.icon })))
+    .toEqual(shell.getShellTabs(registry.readRedesignFlag()).map((t) => ({ name: t.name, title: t.title, stack: t.stack, inBar: t.inBar, icon: t.icon })));
   const dormant = ['ProUpgradeScreen', 'SubscriptionScreen', 'CascadeGateScreen', 'SubscriptionPolicyScreen'];
   expect(screens.map((s) => s.component).filter((c) => dormant.includes(c))).toEqual([]);
   // Every registered component has a file to mount.

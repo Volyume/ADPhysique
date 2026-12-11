@@ -76,8 +76,6 @@ export default function TodayRedesign({ v }) {
     dismissBrief,
     planHasNoSessions,
     initialLoading,
-    handleStartWithPlanPress,
-    preparingPlan,
     startBlankSession,
     user,
     coachingSetUp,
@@ -150,6 +148,7 @@ export default function TodayRedesign({ v }) {
     accessibilityLabel: 'Do another session from your plan',
   };
   let hero = null;
+  let emptyToday = false;
   if (hasActiveWorkout) {
     hero = (
       <TodayHero
@@ -246,10 +245,12 @@ export default function TodayRedesign({ v }) {
     );
   } else if (!initialLoading) {
     // The approved empty frame (B01, TodayScreens.js:131-132): the title, the one sentence and ONE
-    // full-width primary, "Choose programme", which opens the library. The two other ways in keep
-    // their handlers as quiet text actions under it (F-088): the coach builds a plan from the
-    // person's setup, and a blank workout. The six-week block sentence is not repeated here; it
-    // stays on Train's no-plan state and in the plan preview that "Build a plan for me" opens.
+    // full-width primary, "Choose programme", which opens the library, and nothing else. CEO ruling
+    // (LOC-975, D11): the empty Today matches the approved frame, so "Build a plan for me" and
+    // "Start a blank workout" are not drawn here, and neither is the weight and nutrition panel,
+    // "Your week", "Coaching" or the last workout below it (`emptyToday`, read where each is built).
+    // "Start with a plan" stays on Train's no-plan state.
+    emptyToday = true;
     hero = (
       <TodayHero
         name="Choose your programme"
@@ -262,20 +263,6 @@ export default function TodayRedesign({ v }) {
           accessibilityLabel: 'Choose a programme from the library',
           testID: 'today-choose-programme',
         }}
-        actions={[
-          {
-            label: preparingPlan ? 'Building your plan...' : 'Build a plan for me',
-            onPress: () => { if (!preparingPlan) handleStartWithPlanPress(); },
-            accessibilityLabel: 'Build a plan for me from your setup',
-            testID: 'today-start-with-plan',
-          },
-          {
-            label: 'Start a blank workout',
-            onPress: () => { haptics.selection(); startBlankSession(); },
-            accessibilityLabel: 'Start a blank workout. You do not need a plan to start.',
-            testID: 'today-start-blank',
-          },
-        ]}
       />
     );
   }
@@ -289,7 +276,7 @@ export default function TodayRedesign({ v }) {
   // formula (calm mode, an open flag, a positive screening score, a failed read
   // or no facts yet all read `edFlagOpen !== false`).
   const withheld = firstReviewFacts?.edFlagOpen !== false;
-  const weighIn = !initialLoading && user?.id ? (
+  const weighIn = !initialLoading && !emptyToday && user?.id ? (
     <TodayStrip
       bwu={bwu}
       todayWeight={todayWeight}
@@ -318,7 +305,7 @@ export default function TodayRedesign({ v }) {
   } else if (remainingToday?.eatenKcal > 0) {
     nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
   }
-  const foodRow = !initialLoading && user?.id ? (
+  const foodRow = !initialLoading && !emptyToday && user?.id ? (
     <TodayRow
       first={!weighIn}
       inPanel
@@ -397,7 +384,7 @@ export default function TodayRedesign({ v }) {
   const DAY_MS = 86400000;
   const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
   const daysIntoWeek = Math.min(7, Math.max(1, Math.round((todayMidnight.getTime() - localWeekStartMs()) / DAY_MS) + 1));
-  const week = !initialLoading && (weeklyShown || doneOfWeek) ? (
+  const week = !initialLoading && !emptyToday && (weeklyShown || doneOfWeek) ? (
     <TodayWeekStats
       sessions={doneOfWeek}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
@@ -431,9 +418,9 @@ export default function TodayRedesign({ v }) {
       onDismiss: dismissBrief,
     }
     : null;
-  const coaching = !initialLoading ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} block={activePlan ? blockLink : null} brief={activePlan ? brief : null} /> : null;
+  const coaching = !initialLoading && !emptyToday ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} block={activePlan ? blockLink : null} brief={activePlan ? brief : null} /> : null;
   // The last workout (the approved frame's last row): its own read-only summary.
-  const last = !initialLoading ? lastWorkoutRow(lastSession, Date.now(), { tonnage: lastSessionParams?.tonnage, setCount: lastSessionParams?.setCount, units }) : null;
+  const last = !initialLoading && !emptyToday ? lastWorkoutRow(lastSession, Date.now(), { tonnage: lastSessionParams?.tonnage, setCount: lastSessionParams?.setCount, units }) : null;
   const openLast = async () => {
     haptics.selection();
     // The params the loader built with the shared lookup; only if that read failed are they

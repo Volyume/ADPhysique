@@ -46,6 +46,7 @@ import Chip from '../Chip';
 import SectionHeader from './SectionHeader';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type, colors, withAlpha, alpha } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import {
   FILTER_SCOPES, PLACE_BAND_MILES, PLACE_BAND_LABELS, normaliseFilters,
   TP_DAYS, TP_TIME_BANDS, TP_EXPERIENCE_BANDS, TP_AGE_BANDS,
@@ -89,6 +90,7 @@ function draftFrom(value) {
 export default function PeopleFiltersSheet({
   visible, onClose, value = null, onApply, me = null,
 }) {
+  const side = useBodySide();
   const t = useTheme();
   const [draft, setDraft] = useState(() => draftFrom(value));
 
@@ -128,7 +130,7 @@ export default function PeopleFiltersSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Filters">
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Filters" onClose={onClose} />
       </View>
 
@@ -314,7 +316,7 @@ export default function PeopleFiltersSheet({
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   section: { gap: spacing.xs2, marginBottom: spacing.lg },
   hint: { ...type.caption, color: colors.textMuted, marginTop: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
