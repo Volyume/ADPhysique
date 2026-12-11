@@ -15,11 +15,12 @@
  * Set counts, the volume bands and every figure are the existing ones and are
  * pinned by the other CoachReviewScreen suites, which run unchanged.
  *
- * RE-PINNED (LOC-866, LOC-855 piece 9, F-136): the redesign flag is permanently on, so the "flag off" pins
- * (old title, fixed-width badge) are removed with the dead branch they pinned. The volume row no longer prints
- * its verdict under each muscle: the verdict is said once above a run of muscles that share it (eleven times
- * "Holds your size" was the register's finding), and the row's spoken label still carries it. The encouragement
- * line is said once under the heading in every case. A win line names the muscles that share a verdict.
+ * RE-PINNED (LOC-866, LOC-855 piece 9, F-136), then RE-PINNED AGAIN (LOC-978, render pass 2, R1 and R2): the redesign
+ * flag is permanently on, so the "flag off" pins (old title, fixed-width badge) are removed with the dead branch
+ * they pinned. LOC-866 lifted each band into a header over a run of muscles; the approved review draws ONE list in
+ * which every muscle carries its own band as its second line (src/preview/b/coach/Review.js), so the volume row
+ * prints its band under its name again. "What went well" is one tick throughout and no line under a row; the
+ * encouragement line is said once under the heading in every case.
  */
 const fs = require('fs');
 const path = require('path');
@@ -171,17 +172,17 @@ describe('CoachReviewScreen, redesigned', () => {
     expect(top[0].props.numberOfLines).toBeUndefined();
   });
 
-  test('F-136 clip check (360 wide, 2.0x): the verdict is said once above its muscles, in whole words, with no fixed-width badge', async () => {
+  test('R1 clip check (360 wide, 2.0x): every muscle carries its own band as its second line, in whole words, with no fixed-width badge', async () => {
     const tree = await mount();
     const flatStyle = (st) => require('react-native').StyleSheet.flatten(st) || {};
     const row = tree.root.findAll((n) => typeof n.type === 'string' && /^Chest, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
     expect(row.length).toBeGreaterThan(0);
     const label = row[0].props.accessibilityLabel;
     const verdict = label.split(', ').slice(2).join(', ');
-    // The row itself holds the name and the count only; the verdict is the band line above it, drawn once.
+    // The row holds the name, the count and, under them, its band: the band is the muscle's second line.
     const rowTexts = row[0].findAllByType(Text).map((n) => String(n.props.children));
-    expect(rowTexts).not.toContain(verdict);
-    expect(texts(tree).filter((x) => x === verdict)).toHaveLength(1);
+    expect(rowTexts).toContain(verdict);
+    expect(rowTexts[rowTexts.length - 1]).toBe(verdict);
     const widths = row[0].findAll((n) => typeof n.type === 'string').map((n) => flatStyle(n.props.style).minWidth);
     expect(widths.filter((w) => w != null && w >= 80)).toEqual([]);
   });
@@ -192,15 +193,31 @@ describe('CoachReviewScreen, redesigned', () => {
     expect(SOURCE).toMatch(/progressionWins\.length > 0 \? <Type role="sub" tone="muted">\{PROGRESSION_WIN_NOTE\}<\/Type> : null/);
   });
 
-  test('F-136: the week is written as the weekly check-in writes it, and the verdict is said once above equal rows', async () => {
+  test('F-136: the week is written as the weekly check-in writes it; R1: a band is never lifted into a header over a run of muscles', async () => {
     const { formatWeekRange, getCurrentWeekStart } = require('../../lib/checkinDerive');
     const tree = await mount();
     const t = texts(tree);
     expect(t).toContain(formatWeekRange(getCurrentWeekStart()));
     expect(t.some((x) => /\b\d{4}$/.test(x) && /–/.test(x))).toBe(false); // no year tacked on, as the check-in has none
-    // A verdict that several muscles share is one line above them, never once under each.
-    const verdicts = t.filter((x) => /^(Holds your size|Usual range for growth|Holds size, some growth)$/.test(x));
-    expect(new Set(verdicts).size).toBe(verdicts.length);
+    // Every muscle row holds its band, so there is no stand-alone band line between rows in the list.
+    const list = tree.root.findAll((n) => typeof n.type === 'string' && /, \d+ sets?, /.test(n.props.accessibilityLabel || ''));
+    expect(list.length).toBeGreaterThan(0);
+    for (const row of list) {
+      const band = row.props.accessibilityLabel.split(', ').slice(2).join(', ');
+      expect(row.findAllByType(Text).map((n) => String(n.props.children))).toContain(band);
+    }
+  });
+
+  test('R2: "What went well" is one tick throughout and carries no line under any row', async () => {
+    const tree = await mount();
+    const iconNames = tree.root.findAll((n) => n.props && typeof n.props.name === 'string' && ['check', 'trendUp'].includes(n.props.name)).map((n) => n.props.name);
+    expect(iconNames).not.toContain('trendUp');
+    expect(SOURCE).not.toMatch(/icon="trendUp"/);
+    // The one producer of the list gives rows with text only, never a sub-line.
+    const { wentWellRows } = require('../CoachReviewScreen');
+    const rows = wentWellRows([{ label: 'Usual range for growth', names: ['Back', 'Glutes'] }], [{ exerciseName: 'Bench Press', detail: 'heavier weight this week' }]);
+    expect(rows.map((r) => r.text)).toEqual(['Back and Glutes · usual range for growth', 'Bench Press · heavier weight this week']);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['key', 'text']);
   });
 
   test('F-136: no comma splice in the empty "what stood out" line', async () => {

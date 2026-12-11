@@ -11,10 +11,15 @@
  *  F-075  the summary rows are LabelValueRow (no one-line cut: "Trainir", "Weigh").
  *  F-077  one solid main button; its reason sits under it (disabledReason); "Add
  *         more detail" is a quiet text action, not a second button.
- *  F-078  one plain footnote sentence naming its coverage; the eating hint does not
- *         repeat the diary count.
- *  F-080  the scan offer is below the summary and answers, "Not now" is remembered
- *         for the week, no grey dots, weight on one line, Training a plain sentence.
+ *  F-078  one plain footnote sentence naming its coverage; the eating hint says the
+ *         diary's day count as the approved check-in does (LOC-978, K2).
+ *  F-080  "Not now" on the scan offer is remembered for the week, no grey dots, weight
+ *         on one line, Training a short verdict phrase (LOC-978, K2). The offer's PLACE moved back to the top
+ *         under the week (LOC-978, K1, as the approved check-in draws it).
+ *  LOC-978 (render pass 2, K1 to K3): the scan offer is first under the week; each
+ *         summary row is a name and one muted detail line, not bold in a second column; the
+ *         energy and soreness scales are one row of five at normal text and one point to a
+ *         line at large text, the same on both questions.
  *  F-084  Back from the full form returns to the quick card, then out; hardware Back
  *         is the same; leaving unsubmitted still sends the abandonment event.
  * F-068 (the weight reminder ask) is pinned in WeeklyCheckInScreen.weightReminderPrompt.test.js.
@@ -73,7 +78,7 @@ import Button from '../../components/Button';
 import { trackNow } from '../../lib/telemetry/growth';
 import { getRollupsForRange } from '../../lib/food/db';
 import { localDayKey, localWeekStartMs } from '../../lib/dayKey';
-import { THIN_DIARY_EAT_HINT } from '../../lib/checkinDerive';
+import { thinDiaryEatHint } from '../../lib/checkinDerive';
 import WeeklyCheckInScreen from '../WeeklyCheckInScreen';
 
 const database = require('../../lib/database');
@@ -199,6 +204,73 @@ describe('F-074 and F-075: scales and summary rows', () => {
   });
 });
 
+describe('K2: the summary rows are a name and one muted detail line (approved check-in)', () => {
+  const Type = require('../../components/Type').default;
+  test('each row is the name in the label type and its value in the muted detail type, never bold and never a second column of numerals', async () => {
+    const tree = await mount();
+    const rows = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string' && /^(Training|Weight), /.test(n.props.accessibilityLabel) && n.props.accessible);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of rows) {
+      const types = row.findAllByType(Type);
+      expect(types).toHaveLength(2);
+      expect(types[0].props.role).toBe('label');
+      expect(types[1].props.role).toBe('detail');
+      expect(types[1].props.tone).toBe('muted');
+    }
+    expect(tree.root.findAll((n) => n.type === require('../../components/Numeral').default)).toHaveLength(0);
+  });
+
+  test('the Training row is the verdict alone as one short phrase and the Weight row its one line', async () => {
+    const text = textOf(await mount());
+    expect(text).toContain('on track with your plan');
+    expect(text).not.toContain('You trained 3 of 3 planned sessions');
+    expect(text).toMatch(/\d+ days? logged · trend 80/);
+  });
+});
+
+describe('K3: the scales are one shared layout, five in a row at normal text and one to a line at large text', () => {
+  const RN = require('react-native');
+  const host = (n) => typeof n.type === 'string';
+  const group = (tree, label) => tree.root.findAll((n) => host(n) && n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === label)[0];
+  // The shape of a scale: how many points sit in each row of it.
+  const shape = (tree, label) => group(tree, label).children
+    .filter((c) => typeof c !== 'string')
+    .map((row) => row.findAll((n) => host(n) && n.props?.accessibilityRole === 'radio').length);
+  const spyScale = (fontScale, width) => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale });
+
+  test.each([[412], [360]])('at %i wide and 1.0x text: energy and soreness are each five cells in one row', async (width) => {
+    spyScale(1, width);
+    const tree = await mount();
+    expect(shape(tree, 'Energy and motivation this week')).toEqual([5]);
+    expect(shape(tree, 'Overall muscle soreness this week')).toEqual([5]);
+  });
+
+  test('at 360 wide and 2.0x text: both questions are one point to a line, the same rule on both', async () => {
+    spyScale(2, 360);
+    const tree = await mount();
+    expect(shape(tree, 'Energy and motivation this week')).toEqual([1, 1, 1, 1, 1]);
+    expect(shape(tree, 'Overall muscle soreness this week')).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  // The approved ScaleRow stacks at 1.15 (src/preview/b/coach/common.js). Between 1.15 and 1.29 five compact cells at 360
+  // wide are about 62 px each and "Below normal" / "Very high" wrap inside them, so the point scale stacks from 1.15.
+  test.each([[1.14, [5]], [1.15, [1, 1, 1, 1, 1]], [1.2, [1, 1, 1, 1, 1]], [1.29, [1, 1, 1, 1, 1]]])(
+    'at %sx text both point scales are %j, as approved',
+    async (fontScale, expected) => {
+      spyScale(fontScale, 360);
+      const tree = await mount();
+      expect(shape(tree, 'Energy and motivation this week')).toEqual(expected);
+      expect(shape(tree, 'Overall muscle soreness this week')).toEqual(expected);
+    },
+  );
+
+  test.each([1, 1.15, 1.3, 1.5, 2])('at %sx text the two questions take the same shape', async (fontScale) => {
+    spyScale(fontScale, 360);
+    const tree = await mount();
+    expect(shape(tree, 'Overall muscle soreness this week')).toEqual(shape(tree, 'Energy and motivation this week'));
+  });
+});
+
 describe('F-077: one main action, its reason under it, a quiet text action beside the detail', () => {
   test('exactly one solid Button; it waits with its reason; "Add more detail" is a tertiary text action', async () => {
     const tree = await mount();
@@ -231,21 +303,28 @@ describe('F-078: one plain footnote naming its coverage', () => {
     expect(text).not.toMatch(/From your logged sessions|from your diary:/);
   });
 
-  test('with a diary: both counts in one sentence, and the eating hint does not repeat the diary count', async () => {
+  // RE-PINNED (LOC-978, K2): the approved check-in's eating hint keeps the diary's figure, "Your diary has 1 of the
+  // last 7 days, which is too few to judge your week. Your answer is what your coach reads."
+  test('with a diary: both counts in one sentence, and the eating hint says the diary count as the approved check-in does', async () => {
     const text = textOf(await mount({ diaryDays: 2 }));
     expect(text).toContain('Based on 3 of 3 planned sessions and 2 of 7 days in your diary this week.');
-    expect(text).toContain(THIN_DIARY_EAT_HINT);
-    expect(text).not.toMatch(/of the last 7 days/);
+    expect(text).toContain('Your diary has 2 of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.');
+    expect(text).toContain(thinDiaryEatHint(2));
   });
 });
 
 describe('F-080: the scan offer, the dots, the weight line and the Training sentence', () => {
-  test('the scan offer is below the summary and the answers, not first on the page', async () => {
+  // RE-PINNED (LOC-978, K1): the approved check-in draws the offer first under the week, before the heading,
+  // the summary and the answers (src/preview/b/coach/CheckIn.js). F-080 had moved it below them.
+  test('K1: the scan offer is first under the week, before the heading, the summary and the answers', async () => {
     const text = textOf(await mount());
     const offer = text.indexOf(SCAN_TITLE);
     expect(offer).toBeGreaterThan(-1);
-    expect(offer).toBeGreaterThan(text.indexOf('Overall muscle soreness this week'));
-    expect(offer).toBeGreaterThan(text.indexOf('Training'));
+    expect(offer).toBeGreaterThan(text.indexOf('Mon '));
+    expect(offer).toBeLessThan(text.indexOf('Quick check-in'));
+    expect(offer).toBeLessThan(text.indexOf('Training'));
+    expect(offer).toBeLessThan(text.indexOf('Energy and motivation this week'));
+    expect(offer).toBeLessThan(text.indexOf('Overall muscle soreness this week'));
   });
 
   test('"Not now" is remembered for this check-in week and the offer is not shown again that week', async () => {
@@ -273,10 +352,11 @@ describe('F-080: the scan offer, the dots, the weight line and the Training sent
     expect(text).toMatch(/\d+ days? logged · trend 80/);
   });
 
-  test('Training is a plain sentence from the same counts, not a guess phrase', async () => {
+  test('Training is the verdict as a plain phrase, not a hedged "looks like" guess; the counts are in the footnote', async () => {
     const text = textOf(await mount());
-    expect(text).toContain('You trained 3 of 3 planned sessions, on track with your plan.');
-    expect(text).not.toMatch(/looks like|or last week/);
+    expect(text).toContain('on track with your plan');
+    expect(text).not.toMatch(/looks like/);
+    expect(text).toMatch(/3 of 3 planned sessions/);
   });
 });
 

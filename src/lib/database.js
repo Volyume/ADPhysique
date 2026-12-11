@@ -10914,8 +10914,11 @@ export function preserveAppliedAdjustments(existingOutputJson, data) {
   return merged;
 }
 
-async function saveCoachOutputInTx(d, userId, data) {
+async function saveCoachOutputInTx(d, userId, savedData) {
   const now = Date.now();
+  // LOC-978: the readers add `createdAt` (the row's own created_at) to an output. It belongs to the row, so an
+  // output read back and saved again (declining a change on a stored week) must not copy it into output_json.
+  const { createdAt: _rowOwned, ...data } = savedData ?? {};
   const existing = await d.getFirstAsync(
     'SELECT id, output_json FROM coach_outputs WHERE user_id = ? AND week_start = ?',
     [userId, data.weekStart],
@@ -11120,7 +11123,10 @@ export async function getLatestCoachOutput(userId, { beforeWeekStart } = {}) {
       [userId],
     );
   if (!row) return null;
-  try { return JSON.parse(row.output_json); } catch { return rowToCamel(row); }
+  // LOC-978 (render pass 2): the row's own `created_at` (the day the review ran, written at the first save and
+  // left alone by a re-save) is read here too, so a surface can date a review by when it was made, not by the
+  // week it covers. Additive: no schema change, and a stored output never carries it.
+  try { return { ...JSON.parse(row.output_json), createdAt: row.created_at ?? null }; } catch { return rowToCamel(row); }
 }
 
 // ─── Bulk-sync read helpers ───────────────────────────────────────────────
@@ -11843,7 +11849,7 @@ export async function insertNutritionTargetsFromCloud(userId, t) {
 export async function getCoachOutputHistory(userId, limit = 52) {
   const d = await db();
   const rows = await d.getAllAsync(
-    `SELECT week_start, output_json FROM coach_outputs
+    `SELECT week_start, created_at, output_json FROM coach_outputs
      WHERE user_id = ? AND deleted_at IS NULL
      ORDER BY week_start DESC LIMIT ?`,
     [userId, limit],
@@ -11851,7 +11857,8 @@ export async function getCoachOutputHistory(userId, limit = 52) {
   return rows.map(r => {
     let parsed = {};
     try { parsed = JSON.parse(r.output_json) ?? {}; } catch { /* ignore */ }
-    return { weekStart: r.week_start, ...parsed };
+    // LOC-978: `createdAt` is the row's own created_at, the day the review ran (see getLatestCoachOutput).
+    return { weekStart: r.week_start, ...parsed, createdAt: r.created_at ?? null };
   });
 }
 

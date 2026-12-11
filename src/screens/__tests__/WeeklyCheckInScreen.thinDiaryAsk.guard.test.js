@@ -52,9 +52,9 @@ describe('quick check-in, thin diary', () => {
   test('the Nutrition summary row is a verdict only with enough days, and a tick only for a hit', () => {
     expect(SCREEN).toMatch(/value: \(calsAdherence && !quiet && !calsLowCoverage\) \? CALS_TEXT\[calsAdherence\] : null,/);
     expect(SCREEN).toMatch(/good: !quiet && !calsLowCoverage && calsAdherence === 'yes',/);
-    // RE-POINTED (LOC-866, F-080): the tick is the kit's check glyph beside the
-    // LabelValueRow, and the unexplained grey dot for "filled in from logs" is gone.
-    expect(SCREEN).toMatch(/row\.good \? <Icon name="check" role="inline"/);
+    // RE-POINTED (LOC-866, F-080; LOC-978, K2): the tick is the kit's check glyph after the value in the
+    // summary line, and the unexplained grey dot for "filled in from logs" is gone.
+    expect(SCREEN).toMatch(/good \? <Icon name="check" role="inline"/);
     expect(SCREEN).not.toMatch(/name="ellipse"/);
   });
 

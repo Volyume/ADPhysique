@@ -18,7 +18,7 @@
  *  - The profile line (S8) is neutral: "Account, settings and privacy".
  */
 import { format } from 'date-fns/format';
-import { DASH, joinSep } from './displayFormat';
+import { joinSep } from './displayFormat';
 
 export const PROGRESS_ROW_LABEL = 'Progress';
 /**
@@ -44,7 +44,23 @@ export const PROGRESS_ROW_OPEN = 'Training, body, photos and recovery';
 export const PROGRESS_ROW_QUIET = 'Training and recovery';
 export const PROFILE_ROW_LABEL = 'Your profile';
 export const PROFILE_ROW_SUB = 'Account, settings and privacy';
+/**
+ * The row lines under Your week, Nutrition targets and the two Safety checks, as the approved Coach frame
+ * words them (`src/preview/b/coach/data.js`, tag loc742-samples): each is the app's own sentence, kept whole.
+ * LOC-866 shortened them ("The limit for cutting goals", "Update your answers"); LOC-978 (render pass 2, C2)
+ * restores the approved wording. Wording only: no row, screen, floor, flag or gate changes with it.
+ */
+export const YOUR_WEEK_ROW_SUB = "Your training, eating, weigh-ins and your coach's decision, in one place.";
+export const TARGETS_ROW_SUB = 'Your daily calories, protein, carbs and fat, and why they are set where they are.';
+export const GOAL_LOCK_ROW_SUB = 'Set the conservative limit for cutting goals.';
+export const WELLBEING_ROW_SUB = 'Update the questions behind your safety checks.';
 export const REVIEW_BUTTON_LABEL = 'View coaching review';
+/**
+ * The name of the list of every weekly decision, on the decision's "Plan ahead" row and as the title of the screen that row
+ * opens (approved decision frame and `HELD.title`, tag loc742-samples). One constant, so the row and its screen cannot
+ * drift apart. The Coach home's own row to the same screen stays "Past decisions", as the approved Coach frame words it.
+ */
+export const COACHING_HISTORY_TITLE = 'Coaching history';
 /**
  * The approved status block (Approved-Coach.png, `Home.js`): the overline names what the block is, the
  * subject is the verdict, the sub line names the review it came from. One heading, never "Coaching review"
@@ -82,15 +98,20 @@ export function limitationsLine(count) {
 }
 
 /**
- * The week the latest decision covers, "17 Nov – 23 Nov" (the Monday it starts
- * on and the Sunday it ends on, local days). Null when there is no usable week.
- * @param {number|null|undefined} weekStartMs
+ * The date a weekly review is dated, "16 Nov": the day it was made (the stored row's `created_at`, surfaced by
+ * the coach-output readers as `createdAt`), capped at today so a clock set back cannot date it in the future.
+ * The approved Coach status shows one date after "Latest weekly review" (`STATUS.sub` with
+ * `LAST_REVIEW_TEXT`, tag loc742-samples), the day after the reviewed week closed, never a range. A local
+ * day, so a clock change cannot move it. Null when the decision carries no usable time: it is never
+ * approximated from the week it covers.
+ * @param {number|null|undefined} createdAtMs when the review was first saved, epoch ms
+ * @param {number} [now] epoch ms, injectable for tests
  */
-export function reviewWeekRange(weekStartMs) {
-  const start = Number(weekStartMs);
-  if (!Number.isFinite(start) || start <= 0) return null;
+export function reviewDateLabel(createdAtMs, now = Date.now()) {
+  const made = Number(createdAtMs);
+  if (!Number.isFinite(made) || made <= 0) return null;
   try {
-    return `${format(new Date(start), 'd MMM')} ${DASH} ${format(new Date(start + 6 * DAY_MS), 'd MMM')}`;
+    return format(new Date(Math.min(made, now)), 'd MMM');
   } catch (_) {
     return null;
   }
@@ -124,22 +145,22 @@ const VERDICT_TITLE = {
  * verdict the check-in line uses (calm mode, an open ED flag, a positive screening score, a failed or
  * unsettled read): then the block states no judgement about training and says only which review is
  * the latest, as it did before.
- * @param {{ weekStart?: number }|null} decision this week's or the latest earlier decision
- * @param {{ suppressed?: boolean }} [opts] defaults to suppressed so nothing is judged until the state is known
+ * @param {{ weekStart?: number, createdAt?: number }|null} decision this week's or the latest earlier decision (createdAt: when it was made)
+ * @param {{ suppressed?: boolean, now?: number }} [opts] defaults to suppressed so nothing is judged until the state is known
  */
-export function buildCoachHomeCopy(decision, { suppressed = true } = {}) {
-  const range = reviewWeekRange(decision?.weekStart);
+export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now() } = {}) {
+  const date = reviewDateLabel(decision?.createdAt, now);
   if (!decision) {
     return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
   }
   const verdict = suppressed ? null : trainingVerdict(decision);
   if (!verdict) {
-    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_TITLE, sub: range, action: REVIEW_BUTTON_LABEL };
+    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_TITLE, sub: date, action: REVIEW_BUTTON_LABEL };
   }
   return {
     eyebrow: STATUS_EYEBROW,
     title: VERDICT_TITLE[verdict],
-    sub: range ? joinSep(STATUS_TITLE, range) : STATUS_TITLE,
+    sub: date ? joinSep(STATUS_TITLE, date) : STATUS_TITLE,
     action: REVIEW_BUTTON_LABEL,
   };
 }

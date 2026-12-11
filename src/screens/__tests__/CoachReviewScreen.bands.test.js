@@ -114,12 +114,15 @@ beforeEach(() => {
 const RETIRED = /Too much|more sets than you can comfortably recover|approaching the upper limit|past the upper limit|overtrain/i;
 
 describe("the check-in review, the founder's 27 biceps sets", () => {
-  test('biceps raised by the plan: "focus range" under what went well, with the reason, and not under what stood out', async () => {
+  // RE-PINNED (LOC-978, render pass 2, R2): the approved review draws a win as one tick and one line, with no line
+  // under it, so the plan's reason sentence is no longer printed under the muscle's win (it stays in the judgement,
+  // volumeJudgement.js `reason`, which the heatmap and the Progress strip read). The band's own words still say it.
+  test('biceps raised by the plan: "focus range" under what went well, as one line, and not under what stood out', async () => {
     getPlanRoles.mockResolvedValue({ biceps: 'focus' });
     const t = texts(await mount());
     const all = t.join(' | ');
     expect(t).toContain('Biceps · higher range for a focus');
-    expect(t).toContain('Biceps are your focus this block. 27 sets a week is the higher range for a focus (20 to 30).');
+    expect(t).not.toContain('Biceps are your focus this block. 27 sets a week is the higher range for a focus (20 to 30).');
     // The volume row's badge says the one judgement's word.
     expect(t).toContain('Higher range for a focus');
     expect(all).not.toMatch(RETIRED);

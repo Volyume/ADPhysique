@@ -116,12 +116,14 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     seed();
   });
 
-  test('F-122: the review has a second door to Your week, beside the coaching decision', async () => {
+  // RE-PINNED (LOC-978, render pass 2): the approved review ends on the one decision row (src/preview/b/coach/Review.js),
+  // so "Your week" is not repeated here; the Coach home carries the way into the weekly story (F-122).
+  test('the review ends on the one coaching decision row and does not repeat Your week', async () => {
     const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
-    const row = tree.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Your week/.test(String(n.props.accessibilityLabel || '')))[0];
-    expect(row).toBeTruthy();
-    await act(async () => { row.props.onPress(); });
-    expect(navigateInStackOrCrossTab).toHaveBeenCalledWith(mockNavigation, 'ProfileTab', 'WeeklyStory');
+    const rows = (re) => tree.root.findAll((n) => typeof n.props?.onPress === 'function' && re.test(String(n.props.accessibilityLabel || '')));
+    expect(rows(/^Your week/)).toHaveLength(0);
+    expect(rows(/See why/).length).toBeGreaterThan(0);
+    expect(texts(tree)).not.toContain('Your week');
   });
 
   test('a completed week opens as itself: its range, its sessions, its sets, none of this week', async () => {

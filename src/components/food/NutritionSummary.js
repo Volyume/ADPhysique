@@ -51,19 +51,20 @@ function Label({ role = 'detail', muted, style, children, ...rest }) {
 }
 
 /**
- * The remaining figure of one macro: "166 g left", or "12 g over" past the
- * target. Factual and neutral, as `MacroRings` words it ("to go" / "over").
+ * The remaining figure of one macro: "166 g to go", or "12 g over" past the
+ * target. Factual and neutral, as `MacroRings` words it ("to go" / "over") and
+ * as the approved frames word it (LOC-977, N1: "101 g to go", never "left").
  * @param {number} eaten
  * @param {number} target
  */
 export function macroRemainingText(eaten, target) {
   const left = Math.round(target - eaten);
-  return left >= 0 ? `${formatGrams(formatCount(left))} left` : `${formatGrams(formatCount(-left))} over`;
+  return left >= 0 ? `${formatGrams(formatCount(left))} to go` : `${formatGrams(formatCount(-left))} over`;
 }
 
 /**
  * The calories remaining as one display figure and its word ("1,230 kcal",
- * "left"; "120 kcal", "over"). Past the target the figure is the amount over,
+ * "remaining"; "120 kcal", "over"; the approved frames read "kcal remaining", LOC-977, N1). Past the target the figure is the amount over,
  * in the same neutral ink (never an alarm colour).
  * @param {number} eaten
  * @param {number} target
@@ -76,11 +77,11 @@ export function kcalRemaining(eaten, target, unit = 'kcal') {
     over,
     figure: `${formatEnergy(Math.abs(left), unit)} ${energyUnitLabel(unit)}`,
     // The number alone and its unit, for the full panel, which draws the number large and the unit with
-    // the word beneath it ("2,100" over "kcal left"), as the approved Diary does.
+    // the word beneath it ("2,100" over "kcal remaining"), as the approved Diary does.
     value: formatEnergy(Math.abs(left), unit),
     unit: energyUnitLabel(unit),
-    word: over ? 'over' : 'left',
-    spoken: `${spokenEnergy(Math.abs(left), unit)} ${over ? 'over' : 'left'}`,
+    word: over ? 'over' : 'remaining',
+    spoken: `${spokenEnergy(Math.abs(left), unit)} ${over ? 'over' : 'remaining'}`,
   };
 }
 
@@ -256,7 +257,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
             <DisplayFigure role="bigCompact" testID="summary-hero">{hero.figure}</DisplayFigure>
             <Label role="label" muted style={styles.heroWord}>{hero.word}</Label>
           </View>
-          <Icon name="chevron-down" role="inline" color={pv.color.muted} />
+          <Icon name="chevron" role="inline" color={pv.color.muted} />
         </View>
         {plannedLine ? <Label muted style={styles.plannedCompact}>{plannedLine}</Label> : null}
         {stacked ? (
