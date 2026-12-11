@@ -55,7 +55,10 @@ describe('Welcome', () => {
     expect(all).toContain('Everything you need to build your physique.');
     expect(all).toContain('Training, nutrition, progress and coaching, connected in one app.');
     expect(all).toContain('Completely free · No ads');
-    expect(all).toContain('Your progress photos and workout videos stay on this phone.');
+    // F-023 (LOC-877, owner decision 11 Dec 2026): the Welcome line now uses the
+    // consent screen's own wording about FILES, so it cannot be read as covering
+    // the anonymous measurement numbers the consent says leave the phone.
+    expect(all).toContain('Your progress photo and workout video files stay on this phone unless you choose to share or export them.');
     expect(all).toContain("Your coach isn't an AI chatbot. It follows fixed rules.");
     expect(r.root.findAllByProps({ accessibilityLabel: 'Get started' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ accessibilityLabel: 'Already have an account? Sign in' }).length).toBeGreaterThan(0);
@@ -86,9 +89,18 @@ describe('Welcome copy is written once (round 2)', () => {
     'Everything you need to build your physique.',
     'Training, nutrition, progress and coaching, connected in one app.',
     'Completely free · No ads',
-    'Your progress photos and workout videos stay on this phone.',
+    'Your progress photo and workout video files stay on this phone unless you choose to share or export them.',
     "Your coach isn't an AI chatbot. It follows fixed rules.",
   ])('"%s" appears once in the source', (sentence) => {
     expect(count(sentence)).toBe(1);
   });
+});
+
+// F-023: the Welcome line and the consent screen say the same thing about files.
+test('F-023: Welcome never says "photos stay on this phone" without the consent wording about files', () => {
+  const welcome = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
+  const consent = fs.readFileSync(path.join(__dirname, '..', 'Article9ConsentScreen.js'), 'utf8');
+  expect(welcome).not.toMatch(/progress photos and workout videos stay on this phone/);
+  expect(welcome).toMatch(/files stay on this phone unless you choose to share or export them/);
+  expect(consent).toMatch(/Progress photo image files stay on this device unless you choose to share or export them/);
 });

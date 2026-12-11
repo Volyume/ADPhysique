@@ -147,29 +147,40 @@ describe('StartChoiceScreen', () => {
     mockInChallenge = false;
   });
 
-  it('an existing draft replaces straight to ProOnboarding', async () => {
+  // LOC-877 (F-404, owner decision 11 Dec 2026): a draft no longer replaces the
+  // screen. The three-way choice always shows, with a resume action when a draft
+  // with answers exists.
+  it('an existing draft shows the choice and a resume action, and does not redirect', async () => {
     mockLoadDraft.mockResolvedValue({ step: 3, answers: { goal: 'cut' } });
-    await mount();
+    const r = await mount();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(byId(r.root, 'start-choice-coaching')).toBeTruthy();
+    expect(byId(r.root, 'start-choice-library')).toBeTruthy();
+    expect(byId(r.root, 'start-choice-builder')).toBeTruthy();
+    await act(async () => { byId(r.root, 'start-choice-resume').props.onPress(); });
     expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
   });
 
+  it('with no draft (or a draft with no answers) there is no resume action', async () => {
+    mockLoadDraft.mockResolvedValue(null);
+    const none = await mount();
+    expect(byId(none.root, 'start-choice-resume')).toBeUndefined();
+    mockLoadDraft.mockResolvedValue({ step: 1, answers: {} });
+    const empty = await mount();
+    expect(byId(empty.root, 'start-choice-resume')).toBeUndefined();
+  });
+
   // LOC-870 (F-030): step 2 of the wizard has a Back that returns here with
-  // `revisit`. The draft is still saved, and without this the redirect above
-  // would send the person straight back to step 2 (a loop with no way out).
-  it('arriving from the wizard (revisit) shows the choice and does not redirect, the draft kept', async () => {
+  // `revisit`. It never loops: nothing redirects any more.
+  it('arriving from the wizard (revisit) shows the choice, the draft kept and offered', async () => {
     mockLoadDraft.mockResolvedValue({ step: 2, answers: { sex: 'male' } });
     const r = await mount({ params: { revisit: true } });
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(byId(r.root, 'start-choice-coaching')).toBeTruthy();
+    expect(byId(r.root, 'start-choice-resume')).toBeTruthy();
     // Choosing coaching again goes back into the wizard, which restores the draft.
     await choose(r, 'coaching');
     await cont(r);
-    expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
-  });
-
-  it('without revisit the draft redirect is unchanged (a fresh route has no params)', async () => {
-    mockLoadDraft.mockResolvedValue({ step: 2, answers: { sex: 'male' } });
-    await mount({ params: {} });
     expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
   });
 });

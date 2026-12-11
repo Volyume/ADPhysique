@@ -7,8 +7,13 @@
  *   - the box is drawn beside its label inside a borderless panel;
  *   - the policy link and "What if I do not agree?" are hairline rows; the decline
  *     help keeps its paragraph, Sign out and Delete my account.
- * Not added (they need an owner decision): a back arrow, a summary line, collapsible
- * headings. A back affordance stays forbidden here (campaign5.firstUse).
+ *
+ * F-021 (LOC-877, owner decision 11 Dec 2026, "consent page gets a summary and a back
+ * arrow (wording unchanged)"): added a one-line summary above the locked text and a back
+ * arrow. The arrow is NOT a way back into the app: there is no screen beneath the gate, so
+ * it runs the existing sign-out (with its confirmation), the same exit as "What if I do not
+ * agree?". Still not added: collapsible headings (hiding locked text needs its own ruling),
+ * BackHandler or any navigation call (campaign5.firstUse pins the stack).
  */
 import fs from 'fs';
 import path from 'path';
@@ -26,9 +31,10 @@ jest.mock('../../lib/database', () => ({ isLocalDbEncrypted: () => true }));
 jest.mock('../../lib/observability', () => ({ audit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), impact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() }));
+const mockSignOut = jest.fn();
 jest.mock('../../hooks/useAccountActions', () => ({
   __esModule: true,
-  default: () => ({ signingOut: false, deletingAccount: false, handleSignOut: jest.fn(), handleDeleteAccount: jest.fn() }),
+  default: () => ({ signingOut: false, deletingAccount: false, handleSignOut: mockSignOut, handleDeleteAccount: jest.fn() }),
 }));
 jest.mock('../../store/useAppStore', () => {
   const state = { user: { id: 'u1' }, healthConsentGranted: jest.fn(), accessibility: { reduceMotion: true } };
@@ -102,4 +108,25 @@ test('layout rules: the withdraw note follows the box, no back affordance, title
   expect(SRC).not.toMatch(/BackHandler|goBack|TouchableOpacity/);
   const line = SRC.split('\n').find((l) => l.includes('Health and nutrition data consent</Text>'));
   expect(line).toBeTruthy();
+});
+
+// F-021 (LOC-877): the summary and the back arrow.
+test('a plain summary sits under the title and above the locked wording, and says nothing the text does not', () => {
+  const out = json(mount());
+  const summaryAt = out.indexOf('In short: this lets Volyume use your health and food logs to coach you');
+  expect(summaryAt).toBeGreaterThan(out.indexOf('Health and nutrition data consent'));
+  expect(summaryAt).toBeLessThan(out.indexOf('What Volyume looks at:'));
+  expect(out).toContain('Your photo files stay on this phone unless you share or export them, nothing is sold, and you can withdraw at any time.');
+});
+
+test('the back arrow is the sign-out exit: it never records consent and never enters the app', () => {
+  mockSignOut.mockClear();
+  const tree = mount();
+  const back = tree.root.find((n) => typeof n.props?.accessibilityLabel === 'string'
+    && n.props.accessibilityLabel.startsWith('Back to sign in') && typeof n.props.onPress === 'function');
+  act(() => { back.props.onPress(); });
+  expect(mockSignOut).toHaveBeenCalledTimes(1);
+  // Continue is still disabled and nothing was granted by tapping back.
+  expect(find(tree, 'Continue').props.disabled).toBe(true);
+  expect(SRC).not.toMatch(/BackHandler|goBack|navigation\??\.(goBack|pop|reset)/);
 });

@@ -38,6 +38,11 @@ import { COACHING_NOTE } from '../lib/challenges/copy';
 // what it does on a cold start (send a person with draft answers straight into
 // the wizard), or Back would loop. A revisit shows the choice; choosing coaching
 // goes back into the wizard, which restores the draft.
+//
+// LOC-877 (F-404, owner decision 11 Dec 2026): a cold start with draft answers
+// no longer replaces this screen with the wizard. The three-way choice always
+// shows, and a person with a draft gets a "Continue where you left off" action
+// above it that goes straight back into the wizard.
 
 const OPTIONS = [
   {
@@ -58,16 +63,16 @@ const OPTIONS = [
   },
 ];
 
-export default function StartChoiceScreen({ navigation, route }) {
+export default function StartChoiceScreen({ navigation }) {
   const t = useTheme();
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
-  const revisit = route?.params?.revisit === true;
   const busy = useRef(false);
   // Hold a blank screen until the draft check settles, so a person who already
   // chose coaching never sees the choice flash.
   const [checked, setChecked] = useState(false);
   const [choice, setChoice] = useState(null);
+  const [hasDraft, setHasDraft] = useState(false);
   const [attempted, setAttempted] = useState(false);
   // Gym challenge: set by the join screen. It adds one sentence to the
   // coaching option's description; nothing else depends on it.
@@ -83,19 +88,19 @@ export default function StartChoiceScreen({ navigation, route }) {
     let cancelled = false;
     (async () => {
       try {
-        // A revisit (Back from wizard step 2) never redirects: the draft is
-        // already saved and the person came here on purpose.
-        const draft = userId && !revisit ? await loadDraft(userId) : null;
+        // A saved draft is offered back as "Continue where you left off", on a
+        // cold start and when Back from wizard step 2 lands here alike (F-404).
+        const draft = userId ? await loadDraft(userId) : null;
         const hasAnswers = !!draft && draft.answers && Object.keys(draft.answers).length > 0;
         if (cancelled) return;
-        if (hasAnswers) { navigation.replace('ProOnboarding'); return; }
+        setHasDraft(hasAnswers);
       } catch (e) {
         logError('StartChoiceScreen.resume', e);
       }
       if (!cancelled) setChecked(true);
     })();
     return () => { cancelled = true; };
-  }, [userId, navigation, revisit]);
+  }, [userId]);
 
   // The choice is on screen once the draft check settles.
   useEffect(() => {
@@ -147,6 +152,19 @@ export default function StartChoiceScreen({ navigation, route }) {
             Coaching is free, like everything else in Volyume. You can change your mind later.
           </Type>
         </View>
+
+        {hasDraft ? (
+          <View style={styles.resume}>
+            <Type role="detail" tone="muted">You started setting up coaching earlier. Your answers are saved.</Type>
+            <Button
+              variant="secondary"
+              title="Continue where you left off"
+              onPress={() => navigation.replace('ProOnboarding')}
+              accessibilityLabel="Continue where you left off"
+              testID="start-choice-resume"
+            />
+          </View>
+        ) : null}
 
         <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="How do you want to start?">
           {OPTIONS.map((o) => {
@@ -207,6 +225,7 @@ const styles = StyleSheet.create({
   headerBlock: { marginBottom: spacing.lg },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   stepTitle: { marginBottom: spacing.sm },
+  resume: { gap: spacing.sm, marginBottom: spacing.lg },
   options: { gap: spacing.sm, marginBottom: spacing.xl },
   opt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   optCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },

@@ -30,7 +30,6 @@ const mockLoadDraft = jest.fn();
 const mockSaveDraft = jest.fn(async () => {});
 const mockClearDraft = jest.fn(async () => {});
 const mockTrackNow = jest.fn();
-let mockLocale = 'en-GB';
 
 jest.mock('../lib/proOnboardingDraft', () => ({
   ...jest.requireActual('../lib/proOnboardingDraft'),
@@ -41,10 +40,6 @@ jest.mock('../lib/proOnboardingDraft', () => ({
 jest.mock('../lib/telemetry/growth', () => ({
   trackNow: (...a) => mockTrackNow(...a),
   trackFeatureSeen: jest.fn(),
-}));
-jest.mock('../lib/onboarding/regionUnits', () => ({
-  ...jest.requireActual('../lib/onboarding/regionUnits'),
-  deviceLocale: () => mockLocale,
 }));
 
 const {
@@ -109,7 +104,6 @@ async function mountWizard({ route, navigation } = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockLocale = 'en-GB';
 });
 
 describe('F-035 the step line is a count, not a second title', () => {
@@ -317,24 +311,24 @@ describe('F-403 step 2 is short to read and starts in the phone\'s units', () =>
     } finally { unmountTree(tree); }
   });
 
-  test.each([
-    ['en-GB', 'st', 'imperial'],
-    ['en-US', 'lbs', 'imperial'],
-    ['de-DE', 'kg', 'metric'],
-    ['fr', 'kg', 'metric'],
-  ])('a %s phone starts on %s and %s', async (locale, bw, height) => {
-    mockLocale = locale;
+  // F-031 (LOC-877, owner decision 11 Dec 2026) replaces F-403's region-based
+  // starting units: no unit is pre-selected on any phone, and the number fields
+  // wait for the unit.
+  test('a fresh setup starts with no unit chosen and no number field, whatever the phone region', async () => {
     seed({ draft: null });
     const { tree } = await mountWizard();
     try {
       const find = (label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
-      expect(find('Body weight units').props.value).toBe(bw);
-      expect(find('Height units').props.value).toBe(height);
+      expect(find('Body weight units').props.value).toBeNull();
+      expect(find('Height units').props.value).toBeNull();
+      const labels = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel);
+      expect(labels).not.toContain('Height feet');
+      expect(labels).not.toContain('Height in centimetres');
+      expect(labels.some((l) => /^Current body weight/.test(l))).toBe(false);
     } finally { unmountTree(tree); }
   });
 
   test('a unit the person already chose in Settings is kept, whatever the region', async () => {
-    mockLocale = 'en-US';
     seed({ draft: null, profile: { bodyWeightUnits: 'kg' } });
     useAppStore.setState({ bodyWeightUnits: 'kg' });
     const { tree } = await mountWizard();
@@ -345,7 +339,6 @@ describe('F-403 step 2 is short to read and starts in the phone\'s units', () =>
   });
 
   test('a saved draft still wins over the region', async () => {
-    mockLocale = 'en-US';
     seed({ draft: { step: 2, answers: { ...ANSWERS_STEP2, localBWUnits: 'st', localHeightUnits: 'metric' } } });
     const { tree } = await mountWizard();
     try {
@@ -353,5 +346,54 @@ describe('F-403 step 2 is short to read and starts in the phone\'s units', () =>
       expect(find('Body weight units').props.value).toBe('st');
       expect(find('Height units').props.value).toBe('metric');
     } finally { unmountTree(tree); }
+  });
+});
+
+// F-031 (LOC-877, owner decision 11 Dec 2026): "no pre-selected session length,
+// hour, day or units". Each starts unchosen and the step will not continue until
+// it is.
+describe('F-031 nothing is pre-selected', () => {
+  const find = (tree, label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
+
+  test('step 2 will not continue with numbers typed but no units chosen', async () => {
+    seed({ draft: { step: 2, answers: { ...ANSWERS_STEP2, heightCm: '180', bodyWeight: '80' } } });
+    const { tree } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'Continue')[0]);
+      const text = textOf(tree);
+      expect(text).toContain('Choose your height units, then enter your height.');
+      expect(text).toContain('Choose your weight units, then enter your body weight.');
+    } finally { unmountTree(tree); }
+  });
+
+  test('step 4 starts with no session length chosen', async () => {
+    seed({ draft: { step: 4, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      expect(find(tree, 'Session length').props.value).toBeNull();
+      await press(withLabel(tree, 'Continue')[0]);
+      expect(textOf(tree)).toContain('session length');
+    } finally { unmountTree(tree); }
+  });
+
+  test('step 8 starts with no reminder hour and no check-in day, and asks for them', async () => {
+    seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'build' } } });
+    const { tree } = await mountWizard();
+    try {
+      const chips = tree.root.findAll((n) => n.props && n.props.accessibilityRole === 'radio' && typeof n.props.selected === 'boolean');
+      expect(chips.length).toBeGreaterThan(0);
+      expect(chips.filter((c) => c.props.selected)).toHaveLength(0);
+      await press(withLabel(tree, 'Continue')[0]);
+      expect(textOf(tree)).toMatch(/Still needed: (a morning reminder time and )?a check-in day\./);
+    } finally { unmountTree(tree); }
+  });
+
+  test('the state defaults are null in the source (60, 7, Sunday, region units are gone)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'screens', 'ProOnboardingScreen.js'), 'utf8');
+    expect(src).toMatch(/useState\(null\);\s*\n\s*\/\/ F-031: no pre-selected reminder hour|setSessionLengthMinutes\] = useState\(null\)/);
+    expect(src).toMatch(/\[morningHour, setMorningHour\] = useState\(null\)/);
+    expect(src).toMatch(/\[checkinDay, setCheckinDay\] = useState\(null\)/);
+    expect(src).toMatch(/\[localHeightUnits, setLocalHeightUnits\] = useState\(null\)/);
+    expect(src).not.toMatch(/regionUnits|defaultBodyWeightUnit|defaultHeightUnit/);
   });
 });

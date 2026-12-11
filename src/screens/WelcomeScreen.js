@@ -16,7 +16,7 @@ const FIRST_SCREEN = {
   support: 'Training, nutrition, progress and coaching, connected in one app.',
   facts: [
     'Completely free · No ads',
-    'Your progress photos and workout videos stay on this phone.',
+    'Your progress photo and workout video files stay on this phone unless you choose to share or export them.',
     "Your coach isn't an AI chatbot. It follows fixed rules.",
   ],
 };

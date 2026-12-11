@@ -100,7 +100,6 @@ import {
 import { dateOfBirthFromAgeYears } from '../lib/profileAge';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
 import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
-import { deviceLocale, defaultBodyWeightUnit, defaultHeightUnit } from '../lib/onboarding/regionUnits';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN } from '../lib/format';
@@ -210,6 +209,8 @@ const MAX_HEIGHT_CM = 250;
 // drift apart (F11 spirit, mirroring the sex gate). Imperial requires feet;
 // inches default to 0 for an exact "N ft" height.
 function resolveHeightCm(units, cm, ft, inches) {
+  // F-031: no unit chosen yet means no height yet.
+  if (units !== 'imperial' && units !== 'metric') return NaN;
   if (units === 'imperial') {
     return ft.trim() !== '' ? ftInToCm(ft, inches) : NaN;
   }
@@ -719,12 +720,16 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const errs = {};
     if (sex !== 'male' && sex !== 'female') errs.sex = 'Choose your biological sex.';
     if (!age || isNaN(parseInt(age, 10)) || parseInt(age, 10) < 13 || parseInt(age, 10) > 100) errs.age = 'Enter your age, 13 to 100.';
+    // F-031 (owner decision 11 Dec 2026): neither unit is pre-selected, so the
+    // unit is a required choice before the number.
     const enteredHeightCm = resolveHeightCm(localHeightUnits, heightCm, heightFt, heightIn);
-    if (!isValidHeightCm(enteredHeightCm)) errs.height = 'Enter your height.';
+    if (!localHeightUnits) errs.height = 'Choose your height units, then enter your height.';
+    else if (!isValidHeightCm(enteredHeightCm)) errs.height = 'Enter your height.';
     const bwKg = localBWUnits === 'st'
       ? stoneLbsToKg(bodyWeightSt, bodyWeightStLbs || '0')
       : parseBodyWeightToKg(bodyWeight, localBWUnits);
-    if (!bwKg || isNaN(bwKg) || bwKg < 30 || bwKg > 300) errs.weight = 'Enter your body weight.';
+    if (!localBWUnits) errs.weight = 'Choose your weight units, then enter your body weight.';
+    else if (!bwKg || isNaN(bwKg) || bwKg < 30 || bwKg > 300) errs.weight = 'Enter your body weight.';
     return errs;
   }
   function validateStep4() {
@@ -733,6 +738,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (!sessionLengthMinutes) errs.sessionLength = 'Choose your usual session length.';
     if (!daysPerWeek) errs.days = 'Choose your training days.';
     if (!equipment) errs.equipment = 'Choose your equipment.';
+    return errs;
+  }
+  function validateReminderChoices() {
+    const errs = {};
+    if (weightOfferAllowed && morningHour == null) errs.hour = 'Choose a morning reminder time.';
+    if (checkinDay == null) errs.day = 'Choose your check-in day.';
     return errs;
   }
   function validateStep7() {
@@ -809,18 +820,19 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
 
   const localUnits = 'kg';
-  // F-403: the starting units follow the phone's region (UK stone, US pounds,
-  // elsewhere kilograms; UK and US feet and inches, elsewhere centimetres).
-  // A unit the person has already chosen is kept: the profile holds it, or the
-  // store holds something other than its own initial 'st'. A restored draft
-  // overrides either (below). Only the starting choice moves: the switches
-  // beside the fields still change it, and every saved value and conversion is
-  // exactly what it was.
+  // F-031 (owner decision 11 Dec 2026) supersedes F-403's region-based starting
+  // units: NO unit is pre-selected, on any phone. A unit the person has already
+  // chosen is kept (the profile holds it, or the store holds something other
+  // than its own initial 'st'), and a restored draft overrides either (below).
+  // The number field for each measurement appears once its unit is chosen, and
+  // step 2 will not continue without both units and both numbers.
   const [localBWUnits, setLocalBWUnits] = useState(() => {
     const chosen = ['st', 'kg', 'lbs'].includes(userProfile?.bodyWeightUnits)
       ? userProfile.bodyWeightUnits
       : (['kg', 'lbs'].includes(bodyWeightUnits) ? bodyWeightUnits : null);
-    return chosen || defaultBodyWeightUnit(deviceLocale());
+    // F-031: no starting unit. Only a unit the person has already chosen (the
+    // profile, the store, or a restored draft) is kept.
+    return chosen || null;
   });
   // OB-5 (audit 02): body weight and age start EMPTY and join sex as
   // explicit-entry fields. The old prefills (80 kg, age 30) were real editable
@@ -839,7 +851,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // bulk number.
   const [bodyFat, setBodyFat] = useState('');
   const [bfSource, setBfSource] = useState('visual');
-  const [localHeightUnits, setLocalHeightUnits] = useState(() => defaultHeightUnit(deviceLocale()));
+  const [localHeightUnits, setLocalHeightUnits] = useState(null);
   // Biological sex has NO default (founder 2026-07-01): it drives the ED
   // calorie floor (1500 male / 1200 female) and BMR, so a silent 'male' default
   // could mis-floor a female. advanceFrom2 requires an explicit choice before
@@ -863,7 +875,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   // Step 2, training setup (all dropdowns / segments)
   const [experience, setExperience] = useState(null);
-  const [sessionLengthMinutes, setSessionLengthMinutes] = useState(60);
+  // F-031: no pre-selected session length; step 4 asks for it.
+  const [sessionLengthMinutes, setSessionLengthMinutes] = useState(null);
   // No default: an unanswered schedule stays unanswered until the athlete
   // answers it. See DAYS_PER_WEEK_OPTIONS above.
   const [daysPerWeek, setDaysPerWeek] = useState(null);
@@ -982,7 +995,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // Step 8, reminders. D228 Q5-A: there is no recovery answer to collect any
   // more; this is the profile's own value, or the default every reader uses.
   const recoveryRating = userProfile?.recoveryRating ?? DEFAULT_RECOVERY_RATING;
-  const [morningHour, setMorningHour] = useState(7);
+  // F-031: no pre-selected reminder hour or check-in day; step 8 asks for them.
+  const [morningHour, setMorningHour] = useState(null);
   // C5-P28-01 (D96): quiet hours default to 22:00 -> 07:00, so a 5 AM or 6 AM
   // pick is shifted to 07:00 at schedule time while every display kept showing
   // the picked hour. The rule itself is locked and unchanged; the picker now
@@ -995,10 +1009,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  const morningShift = quietHours
+  const morningShift = quietHours && morningHour != null
     ? shiftHourMinuteOutOfQuietHours(morningHour, 0, quietHours)
     : { shifted: false };
-  const [checkinDay, setCheckinDay] = useState(0);
+  const [checkinDay, setCheckinDay] = useState(null);
+  const [reminderChoicesAttempted, setReminderChoicesAttempted] = useState(false);
 
   // Step 1, account. OAuth only (Apple/Google), the email + password path was
   // removed (founder 2026-07-01) because email confirmation was flaky. OAuth
@@ -2035,8 +2050,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
     Keyboard.dismiss();
     // Coaching mode: keeping or rebuilding the plan is an explicit answer.
     if (coachingMode && !planChoice) { trackNow('onboarding_validation_blocked', { step: 8, field: 'plan_choice', mode: 'coaching_setup' }); setPlanChoiceAttempted(true); haptics.error(); return; }
-    // D228 Q5-A: step 8 has no required answer any more (the reminders carry
-    // their own defaults), so there is no gate to surface here.
+    // F-031 (owner decision 11 Dec 2026): the reminder hour and the check-in
+    // day are no longer pre-selected, so they are the one gate on this step.
+    // Nothing is scheduled until both are chosen (the hour only where the
+    // morning weight reminder is offered).
+    if (Object.keys(validateReminderChoices()).length) { trackNow('onboarding_validation_blocked', { step: 8, field: 'reminder_choices', mode: coachingMode ? 'coaching_setup' : 'full' }); setReminderChoicesAttempted(true); haptics.error(); return; }
     // Schedule fit, checked ONCE, with every answer in hand. A schedule that
     // carries the plan is never interrupted; one that does not gets the
     // athlete a real choice instead of a silently shortened plan or a
@@ -2833,7 +2851,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   onChange={(v) => { Keyboard.dismiss(); setLocalHeightUnits(v); }}
                   accessibilityLabel="Height units"
                 />
-                {localHeightUnits === 'imperial' ? (
+                {!localHeightUnits ? null : localHeightUnits === 'imperial' ? (
                   <View style={styles.pairRow}>
                     <View style={styles.pairHalf}>
                       <TextField accessibilityLabel="Height feet"
@@ -2894,7 +2912,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   onChange={(v) => { Keyboard.dismiss(); setLocalBWUnits(v); }}
                   accessibilityLabel="Body weight units"
                 />
-                {localBWUnits === 'st' ? (
+                {!localBWUnits ? null : localBWUnits === 'st' ? (
                   <View style={styles.pairRow}>
                     <View style={styles.pairHalf}>
                       <TextField accessibilityLabel="Current body weight in stones"
@@ -3954,6 +3972,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 <Text style={[styles.continueHint, live.continueHint]}>Still needed: keep your plan or build a new one.</Text>
               ) : null}
             </View>
+          ) : null}
+
+          {reminderChoicesAttempted && Object.keys(validateReminderChoices()).length ? (
+            <Text style={[styles.continueHint, live.continueHint]}>
+              {`Still needed: ${[validateReminderChoices().hour ? 'a morning reminder time' : null, validateReminderChoices().day ? 'a check-in day' : null].filter(Boolean).join(' and ')}.`}
+            </Text>
           ) : null}
 
           {/* A busy Continue shows the spinner (`loading`), which also stops it

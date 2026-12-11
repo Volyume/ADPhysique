@@ -168,7 +168,7 @@ describe('ACCOUNT: a duplicate email is told the truth (E-2 / E-8, D96)', () => 
   test('the confirm-email instruction persists on the form, it is not a toast', () => {
     const src = stripComments(read('components/auth/AuthSheet.js'));
     // The state the user has to leave the app to act on lives on screen.
-    expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.unconfirmed \}\)/);
+    expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.unconfirmed, confirm: true \}\)/);
     expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.duplicate \}\)/);
     expect(src).not.toMatch(/toast\.show\('Check your email to confirm/);
   });
