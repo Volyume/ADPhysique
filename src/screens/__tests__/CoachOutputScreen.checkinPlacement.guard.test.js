@@ -102,7 +102,13 @@ describe('the Apply handler on a new-planner plan and on every other plan', () =
 describe('the card words (design 4.10, 6; D204)', () => {
   test('Apply shows by the model\'s own showApply for a new-planner plan, and today\'s rule for every other', () => {
     expect(CARD).toMatch(/const v2 = !applied && !deloadSuggested \? checkin : null;/);
-    expect(CARD).toMatch(/const applyable = v2\s*\?\s*canApply && v2\.showApply && !applied\s*:\s*canApply && signal !== 0 && !applied && !upwardBlocked;/);
+    // LOC-876 s5 (second review, 11 Dec): the rule moved into the shared
+    // trainingOffersApply so the combined Apply and this button read one
+    // rule; the rule itself is unchanged and pinned here and behaviourally
+    // in coachOutputApplyAll.test.js.
+    expect(CARD).toMatch(/const applyable = trainingOffersApply\(\{ checkin: v2, canApply, signal, applied, upwardBlocked \}\);/);
+    const LIB = fs.readFileSync(path.resolve(__dirname, '../../lib/coachOutput/applyAll.js'), 'utf8');
+    expect(LIB).toMatch(/if \(applied \|\| !canApply\) return false;\s*if \(checkin\) return !!checkin\.showApply;\s*return signal !== 0 && !upwardBlocked;/);
   });
 
   test('the heading and every line are the model\'s: the screen holds no check-in sentence of its own', () => {

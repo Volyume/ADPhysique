@@ -30,11 +30,17 @@ const WEEK_MS = 7 * 86400000;
  * @param {boolean} [ctx.nextWeekIsDeload]
  * @param {number} ctx.liveWeekStartMs localWeekStartMs() now
  * @param {number} [ctx.fallbackWeekStart] the screen's own week start
+ * @param {{training?: boolean, calories?: boolean, dietBreak?: boolean}} [ctx.offers]
+ *   whether each card draws an Apply now (trainingOffersApply,
+ *   caloriesOfferApply, dietBreakOffersApply below, the same functions the
+ *   cards use). A change whose card draws no Apply is never in the combined
+ *   Apply, and a change a card does offer always is, so the combined Apply
+ *   and the buttons cannot disagree.
  * @returns {Array<'deload'|'training'|'calories'|'dietBreak'>}
  */
 export function pendingApplyKeys(output, {
   autonomy = 'collaborative', nextTrainingWeekId = null, nextWeekIsDeload = false,
-  liveWeekStartMs, fallbackWeekStart = null,
+  liveWeekStartMs, fallbackWeekStart = null, offers = {},
 } = {}) {
   if (!output || autonomy === 'manual') return [];
   if (output.autoApplyHoldActive) return [];
@@ -50,14 +56,15 @@ export function pendingApplyKeys(output, {
   // Apply: one tap must not apply a change they refused.
   const open = (key) => !isApplied(output, key) && !isDeclined(output, key);
   const keys = [];
-  if (output.volumeSignal && open('training') && nextTrainingWeekId
-    && !(output.volumeSignal > 0 && nextWeekIsDeload)) {
+  const trainingDefault = !!output.volumeSignal && !(output.volumeSignal > 0 && nextWeekIsDeload);
+  if (open('training') && nextTrainingWeekId && (offers.training ?? trainingDefault)) {
     keys.push('training');
   }
-  if (output.adjustments?.calories && output.adjustments.calories.change !== 0 && open('calories')) {
+  if (output.adjustments?.calories && output.adjustments.calories.change !== 0 && open('calories')
+    && offers.calories !== false) {
     keys.push('calories');
   }
-  if (output.dietBreakSuggested && open('dietBreak')) keys.push('dietBreak');
+  if (output.dietBreakSuggested && open('dietBreak') && offers.dietBreak !== false) keys.push('dietBreak');
   return keys;
 }
 
@@ -82,4 +89,25 @@ export function combinedApplyRow(keys, heroKind) {
   const hero = ROW_OF_HERO[heroKind] ?? null;
   if (hero && rows.includes(hero)) return hero;
   return rows[0] ?? null;
+}
+
+/**
+ * Does the training card draw an Apply? On a plan the new planner built the
+ * card's own describeCheckin verdict decides (no Apply for the plan's own +1
+ * climb, Apply for a hold it offers); otherwise any step that can land.
+ */
+export function trainingOffersApply({ checkin = null, canApply, signal = 0, applied = false, upwardBlocked = false }) {
+  if (applied || !canApply) return false;
+  if (checkin) return !!checkin.showApply;
+  return signal !== 0 && !upwardBlocked;
+}
+
+/** Does the calorie row draw an Apply? Not at a floor hold or a tap notice, not once declined. */
+export function caloriesOfferApply({ calories, hold = false, declined = false }) {
+  return !!calories && calories.change !== 0 && !calories.applied && !hold && !declined;
+}
+
+/** Does the diet break card draw an Apply? */
+export function dietBreakOffersApply({ applied = false, notice = null, allowApplyWithNotice = false }) {
+  return !applied && (!notice || !!allowApplyWithNotice);
 }

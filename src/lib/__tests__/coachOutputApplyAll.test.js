@@ -14,7 +14,7 @@
  * The screen side (nothing applies without the tap) is pinned in
  * CoachOutputScreen.d16Autonomy.guard.test.js.
  */
-import { pendingApplyKeys, combinedApplyRow } from '../coachOutput/applyAll';
+import { pendingApplyKeys, combinedApplyRow, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../coachOutput/applyAll';
 import { selectCoachOutputZones } from '../coachOutputZones';
 
 const LIVE = Date.UTC(2026, 11, 7);
@@ -108,5 +108,50 @@ describe('combinedApplyRow: a pending change always has an Apply', () => {
   });
   test('nothing pending: no row', () => {
     expect(combinedApplyRow([], 'training')).toBe(null);
+  });
+});
+
+// Second review of 44156d0ed (reviewer-opus-1, 11 Dec): the combined keys and
+// each card's button were decided by different rules, so the row chosen for
+// the combined Apply could draw no button while every other row was stripped.
+// The keys now read the cards' own offer functions.
+describe('the combined Apply only carries what a card offers, and every offer', () => {
+  const rowFor = (out, c) => combinedApplyRow(pendingApplyKeys(out, c), selectCoachOutputZones(out).heroKind);
+  test('new-planner +1 climb (card shows no Apply) beside a calorie change: the calorie row carries it', () => {
+    const out = base({ primary: { domain: 'training' } });
+    const offers = {
+      training: trainingOffersApply({ checkin: { showApply: false }, canApply: true, signal: 1 }),
+      calories: caloriesOfferApply({ calories: out.adjustments.calories }),
+    };
+    expect(pendingApplyKeys(out, ctx({ offers }))).toEqual(['calories']);
+    expect(rowFor(out, ctx({ offers }))).toBe('calories');
+  });
+  test('calories held at the floor, training pending: the training card carries it', () => {
+    const out = base({ primary: { domain: 'calories' } });
+    const offers = {
+      training: trainingOffersApply({ canApply: true, signal: 1 }),
+      calories: caloriesOfferApply({ calories: out.adjustments.calories, hold: true }),
+    };
+    expect(pendingApplyKeys(out, ctx({ offers }))).toEqual(['training']);
+    expect(rowFor(out, ctx({ offers }))).toBe('training');
+  });
+  test('a new-planner hold the card offers (signal 0, showApply) is in the combined Apply', () => {
+    const out = base({ volumeSignal: 0 });
+    const offers = {
+      training: trainingOffersApply({ checkin: { showApply: true }, canApply: true, signal: 0 }),
+      calories: true,
+    };
+    expect(pendingApplyKeys(out, ctx({ offers }))).toEqual(['training', 'calories']);
+  });
+  test('a diet break notice without the changed-preview allowance takes it out', () => {
+    const out = base({ volumeSignal: 0, adjustments: { calories: { change: 0 } }, dietBreakSuggested: true });
+    const offers = { dietBreak: dietBreakOffersApply({ notice: 'Already at maintenance' }) };
+    expect(pendingApplyKeys(out, ctx({ offers }))).toEqual([]);
+    expect(pendingApplyKeys(out, ctx({ offers: { dietBreak: dietBreakOffersApply({ notice: 'x', allowApplyWithNotice: true }) } }))).toEqual(['dietBreak']);
+  });
+  test('calorie offer: declined, applied and zero change draw no Apply', () => {
+    expect(caloriesOfferApply({ calories: { change: -150 }, declined: true })).toBe(false);
+    expect(caloriesOfferApply({ calories: { change: -150, applied: true } })).toBe(false);
+    expect(caloriesOfferApply({ calories: { change: 0 } })).toBe(false);
   });
 });
