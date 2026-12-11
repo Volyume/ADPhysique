@@ -70,6 +70,7 @@ import {
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
+import useSessionOptions from '../hooks/useSessionOptions';
 import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
@@ -237,6 +238,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     stickyFooter: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide },
   };
   const toast = useToast();
+  // LOC-976 (D9): the All sessions row is two lines and a chevron, so a past session's actions (Repeat as-is, View in
+  // Plans, Delete) are offered here, on the summary the row opens, by one visible "Options" action. It reads the same
+  // producer as the hold on the History row. After a delete the session is gone, so the screen goes back to the list.
+  const sessionOptions = useSessionOptions({ navigation, onDeleted: () => navigation.goBack() });
   // D229: the video row's videos, primer and sheet. The camera is opened with
   // source 'summary'; on a save it comes back here with `clipId` merged into
   // this route's params (see the effect after handleShareCard).
@@ -1757,7 +1762,23 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // owns its own bottom inset - bottomBarInset.guard.test.js pins both sides.)
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <PageSideContext.Provider value={pageSide}>
-        <ScreenHeader variant="stack" title={headerTitle} onBack={handleDone} />
+        <ScreenHeader
+          variant="stack"
+          title={headerTitle}
+          onBack={handleDone}
+          right={readOnly && workoutId && sessionReady ? (
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title="Options"
+              testID="summary-options"
+              accessibilityLabel={`Options for ${headerTitle}`}
+              accessibilityHint="Repeat as-is, view in Plans or delete this session"
+              onPress={() => sessionOptions.openOptions({ id: workoutId, routineId: routineId ?? null, routineName })}
+            />
+          ) : undefined}
+        />
       </PageSideContext.Provider>
       {sessionState ? (
         <View style={[styles.content, live.content]}>
@@ -2598,6 +2619,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       {clipFlow.sheets}
       </>
       )}
+      {sessionOptions.menu}
     </SafeAreaView>
   );
 }

@@ -193,11 +193,12 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     // to open with) then invoke the "Repeat as-is" item's onPress directly,
     // the same as a real tap through the peek sheet would. The row has no
     // Repeat button of its own (LOC-868, D2): the one named options control
-    // opens the menu that holds Repeat as-is, View in Plans and Delete.
+    // opens the menu that holds Repeat as-is, View in Plans and Delete. LOC-976 (D9): that control is a hold on the row,
+    // not a "..." beside its chevron.
     const optionsBtn = rowTree.root.find(
-      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('Options for '),
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
     );
-    await act(async () => { optionsBtn.props.onPress(); });
+    await act(async () => { optionsBtn.props.onLongPress(); });
 
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const config = mockPeekOpen.mock.calls[0][0];

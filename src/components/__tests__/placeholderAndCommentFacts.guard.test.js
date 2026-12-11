@@ -47,9 +47,9 @@ describe('B-A5: no placeholder uses textDisabled', () => {
 });
 
 describe('B-A14: the comments agree with the code', () => {
-  test('Chip: the cap default is the chrome value, and the comment says so', () => {
+  test('Chip: the legacy cap default is the chrome value (the redesign one is the reading value), and the comment says so', () => {
     const chip = read('components', 'Chip.js');
-    expect(chip).toMatch(/maxFontSizeMultiplier = fontScaleCaps\.chrome,/);
+    expect(chip).toMatch(/\? fontScaleCaps\.reading : fontScaleCaps\.chrome\)/);
     expect(chip).not.toMatch(/No\s+\/\/ default now/);
     expect(chip).not.toMatch(/none currently do/);
     expect(chip).toMatch(/defaults\s+\/\/ to the table's chrome value \(fontScaleCaps\.chrome, 1\.3\)/);

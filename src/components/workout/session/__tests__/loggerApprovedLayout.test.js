@@ -179,6 +179,30 @@ describe('ExerciseHeader: name, prescription, best set, history', () => {
     expect(allText(tree)).toContain('More');
   });
 
+  // LOC-976 D5: the trailing control ended past the page margin (about 10 dp at 412, past the 16 dp margin at 360 and
+  // 2.0x). The old style gave it minWidth 48 and a -12 marginRight, right only for a lone 24 dp glyph; with the "More"
+  // cue beside the glyph the box was wider than 48 and its far edge sat 12 dp over the margin. The row producer now
+  // gives a trailing control no negative margin and no minimum width, so it ends on the margin whatever it holds, and
+  // the 48 dp target comes from hitSlop.
+  test.each([['the lone glyph', null], ['the glyph with the "More" cue', 'More']])('D5: the menu control (%s) takes no space past the page margin', (_name, menuHint) => {
+    const tree = render(<ExerciseHeader {...base()} menuHint={menuHint} />);
+    const menu = byId(tree, 'volyume-section-more');
+    const style = flat(menu.props.style);
+    for (const key of ['margin', 'marginRight', 'marginEnd', 'marginHorizontal', 'marginLeft']) {
+      expect(style[key] === undefined || style[key] >= 0).toBe(true);
+    }
+    expect(style.minWidth).toBeUndefined();
+    expect(style.width).toBeUndefined();
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    expect(menu.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
+  });
+
+  test('D5: nothing in the name line (the row that holds the trailing control) uses a negative horizontal margin', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/margin(?:Right|Left|Horizontal|End|Start)?\s*:\s*-/);
+  });
+
   test('a time-crunch skip says so', () => {
     expect(allText(render(<ExerciseHeader {...base()} skipped />))).toContain('Left out for time');
   });

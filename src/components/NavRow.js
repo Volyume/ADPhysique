@@ -61,7 +61,9 @@ export function NavRow({
     // the row reflows (text wraps whole) instead of cutting at large text.
     const label_ = designRole('label', t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
-    const action_ = designRole('link', t.colors.textMuted);
+    // D4 (LOC-881 pass 2): the row's trailing text action is the approved TextAction, the ink `action` role.
+    // A link is muted and an action is ink; this was the muted `link` role, which drew "Repeat" and "Start" as links.
+    const action_ = designRole('action', t.colors.textPrimary);
     const ruleColour = inPanel ? redesignTokens.color.lineInPanel : t.colors.borderSubtle;
     const body = (
       <>

@@ -7,16 +7,20 @@
  * notes; a chevron. Tap opens the read-only Workout Summary. Moved out of
  * AnalyticsScreen.js under D231 so Train draws the same rows.
  *
- * The row is flat: a hairline above it, no card, no border, no button on it.
- * What used to be buttons on every card sits behind ONE named control:
+ * The row is flat: a hairline above it (none on the first row of a list, as the
+ * approved RowLink), no card, no border, no button on it. It is the approved
+ * two lines and a chevron: the title, then the date and facts. A row never
+ * carries a chevron AND a second trailing control (the approved kit's rule,
+ * LOC-768 item 7; LOC-976 D9), and it does not list the session's exercises
+ * (the summary it opens does).
  *
- *   `onOptions` (All sessions): a 48 dp "options" control at the row's end that
- *   opens the screen's menu (Repeat as-is, View in Plans, Delete).
+ *   `onOptions` (All sessions): the screen's options menu (Repeat as-is, View in
+ *   Plans, Delete), opened by a hold on the row and by the screen reader's
+ *   "Options" action. It used to be a "..." control beside the chevron.
  *   `onRepeat` (Train only, on the most recent row): a "Repeat" text action under
- *   the row, doing what the Today last-session row's Repeat did.
- *
- * Both are SIBLINGS of the pressable summary area, never nested in it (AX-11
- * law: one touchable never inside another).
+ *   the row, doing what the Today last-session row's Repeat did. It is a SIBLING
+ *   of the pressable summary area, never nested in it (AX-11 law: one touchable
+ *   never inside another).
  *
  * The facts line is `date · minutes` (Train passes only the workout). Given
  * `stats` (All sessions: the session report's counts) it also prints the
@@ -33,7 +37,6 @@ import Press from './Press';
 import Button from './Button';
 import useTheme from '../hooks/useTheme';
 import { redesignTokens } from '../styles/theme';
-import { touchTarget } from '../styles/layout';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
 import { SEP } from '../lib/displayFormat';
 import { sessionFactParts } from '../lib/historyGroups';
@@ -50,12 +53,12 @@ const DIFFICULTY_WORDS = ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal']
  *   onOptions?: Function|null,
  *   stats?: { setCount?: number, workingSetCount?: number, tonnage?: number }|null,
  *   units?: string,
- *   exerciseNames?: string[]|null,
  *   atMs?: number|null,
+ *   first?: boolean,
  * }} props
  */
 export default function RecentSessionCard({
-  workout, onPress, onRepeat = null, onOptions = null, stats = null, units = 'kg', exerciseNames = null, atMs = null,
+  workout, onPress, onRepeat = null, onOptions = null, stats = null, units = 'kg', atMs = null, first = false,
 }) {
   const t = useTheme();
   // D214 (PR-9): the routine's name, else the session's own `name`, else
@@ -75,10 +78,6 @@ export default function RecentSessionCard({
   const facts = factParts.join(SEP);
   const hasNotes = typeof workout.notes === 'string' && workout.notes.trim().length > 0;
   const dateText = at && safeDate(at) ? safeFormatDate(at, 'EEE d MMM') : '';
-  // A fact is said once: the names line is left out when the title already is
-  // those names (a session with no routine is titled with its exercises).
-  const namesLine = namesWorthPrinting(title, exerciseNames);
-
   const base = diffWord
     ? `View summary for ${title}, difficulty ${diffWord}, ${diff} of 5`
     : `View summary for ${title}`;
@@ -86,28 +85,29 @@ export default function RecentSessionCard({
 
   const line = (
     <View style={styles.line}>
-      <Press label={accessibilityLabel} onPress={onPress} style={styles.main}>
+      <Press
+        label={accessibilityLabel}
+        onPress={onPress}
+        onLongPress={onOptions || undefined}
+        accessibilityActions={onOptions ? [{ name: 'options', label: `Options for ${title}` }] : undefined}
+        onAccessibilityAction={onOptions ? (e) => { if (e?.nativeEvent?.actionName === 'options') onOptions(); } : undefined}
+        style={styles.main}
+      >
         <View style={styles.text}>
           <Type role="label" numberOfLines={2}>{title}</Type>
           <Type role="detail" tone="muted" style={styles.tabular}>
             {at && safeDate(at) ? safeFormatDate(at, 'EEE d MMM') : ''}
             {facts ? `${at && safeDate(at) ? SEP : ''}${facts}` : ''}
           </Type>
-          {namesLine ? <Type role="detail" tone="muted" numberOfLines={2}>{namesLine}</Type> : null}
         </View>
         {diffWord ? <Type role="detail" tone="muted" testID="session-difficulty-chip">{diffWord}</Type> : null}
         {hasNotes ? <Icon name="document-text-outline" role="inline" color={t.colors.textMuted} /> : null}
         <Icon name="chevron" role="inline" color={t.colors.textMuted} />
       </Press>
-      {onOptions ? (
-        <Press label={`Options for ${title}${dateText ? `, ${dateText}` : ''}`} onPress={onOptions} style={styles.options}>
-          <Icon name="more" role="control" color={t.colors.textSecondary} />
-        </Press>
-      ) : null}
     </View>
   );
 
-  const edge = { borderTopColor: t.colors.borderSubtle };
+  const edge = first ? styles.rowFirst : { borderTopColor: t.colors.borderSubtle };
   if (!onRepeat) return <View style={[styles.row, edge]}>{line}</View>;
   return (
     <View style={[styles.row, edge]} testID="recent-session-newest">
@@ -128,18 +128,9 @@ export default function RecentSessionCard({
   );
 }
 
-/** The exercise names as one line, or null when there are none or the title already says them. */
-function namesWorthPrinting(title, names) {
-  if (!Array.isArray(names) || names.length === 0) return null;
-  const joined = names.join(', ');
-  const asTitle = String(title).toLowerCase();
-  if (asTitle === joined.toLowerCase()) return null;
-  if (names.every((n) => asTitle.includes(String(n).toLowerCase()))) return null;
-  return joined;
-}
-
 const styles = StyleSheet.create({
   row: { borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  rowFirst: { borderTopWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center' },
   main: {
     flex: 1, flexDirection: 'row', alignItems: 'center',
@@ -148,6 +139,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, minWidth: 0, gap: redesignTokens.space.hair },
   tabular: { fontVariant: ['tabular-nums'] },
-  options: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   repeatRow: { alignItems: 'flex-start', paddingBottom: redesignTokens.space.sm },
 });
