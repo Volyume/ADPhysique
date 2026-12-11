@@ -72,6 +72,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { energyUnitLabel, formatEnergy, formatNumber, formatWithUnit, spokenEnergy } from '../lib/format';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
@@ -1476,6 +1477,10 @@ export default function FoodSearchScreen({ navigation, route }) {
       />
       </>
       )}
+
+      {/* LOC-1016 (L1): a toast sits in the flow directly above the plate bar (and above the bottom edge when there
+          is none), never on the bar's Log button. */}
+      <ToastSlot inline navigation={navigation} />
 
       {!isRecipePick && plate.length > 0 ? (
         <View style={[styles.plateBar, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: side, paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm) }]}>
