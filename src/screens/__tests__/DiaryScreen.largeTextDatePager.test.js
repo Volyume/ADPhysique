@@ -111,16 +111,8 @@ jest.mock('../../lib/database', () => ({
 }));
 
 import DiaryScreen from '../DiaryScreen';
-import MacroRings from '../../components/food/MacroRings';
-import Chip from '../../components/Chip';
-import PressableCard from '../../components/PressableCard';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
-import { resolveTheme } from '../../styles/theme';
-
-// Flag on (LOC-852): the redesign's one amber is the `marker` token; `primary` is the ink.
-const colors = resolveTheme({}).colors;
-import { touchTarget } from '../../styles/layout';
 import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 
 const TODAY = isoDate(new Date());
@@ -131,13 +123,6 @@ const targets = {
   proteinG: 180, carbsG: 300, fatG: 80, phase: 'maintain',
   floorApplied: false, warnings: [],
 };
-
-const entry = (over = {}) => ({
-  id: 'e1', user_id: 'u1', entry_date: TODAY, meal_slot: 'meal_1',
-  food_ref: 'global:oats', quantity_g: 60, kcal: 227, protein_g: 8,
-  carbs_g: 36, fat_g: 5, fibre_g: 6, is_planned: 0, weight_state: 'as_weighed',
-  ...over,
-});
 
 function dayWith({ today = [], yesterday = [] } = {}) {
   mockGetFoodEntriesForDay.mockImplementation((userId, date) => Promise.resolve(
