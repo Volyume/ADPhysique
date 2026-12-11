@@ -16,8 +16,9 @@
  *      in mockPreamble.js) instead of an unknown-type box. A commit without
  *      the mapping is untouched.
  *   4. PAPER_RENDER_REDESIGN=1 maps `lib/redesign` to redesignOn.js (the flag
- *      on) for that run, so the redesigned look can be drawn and clip-checked
- *      while the shipped flag (src/lib/redesign.js) stays off. Unset: no mapping.
+ *      on) for that run, so a commit whose shipped flag (src/lib/redesign.js) is
+ *      still off can be drawn and clip-checked redesigned. Since 4.0.0 the flag
+ *      ships on, so the mapping changes nothing there. Unset: no mapping.
  *
  * Jest only auto-discovers a config in the root directory (package.json
  * there), so this file is invisible to `npm test` / `npx jest --listTests`,

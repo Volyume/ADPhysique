@@ -158,6 +158,8 @@ const {
   seedPersona, seedDayZeroPersona, seedClientState, seedThisWeekDecision, NOW_MS, DAY_MS,
 } = require('./seedPersona');
 const { buildPlan } = require('./screenPlan');
+const { personaStoreState: buildPersonaStoreState, activeWorkoutOverride, workoutSummaryParams, historySummaryParams, shareCardParams } = require('./fixtures');
+const personaStoreState = (seed, overrides) => buildPersonaStoreState(seed, A11Y.prefs, overrides);
 const registry = require('./registry');
 
 // PAPER_RENDER_ONLY="HomeScreen,CoachOutputScreen": a quick look at a few
@@ -302,7 +304,11 @@ async function mountScreen(Screen, props = {}) {
     await ENV.TestRenderer.act(async () => {
       tree = ENV.TestRenderer.create(
         ENV.React.createElement(props.__rootType || Wrap, {},
-          ENV.React.createElement(props.Screen, { navigation, route }),
+          // The app mounts one ToastProvider above every screen (App.js). Here it is mounted only when a variant
+          // asks for the real toast (mockPreamble.js), so every other render is exactly as it was.
+          global.__PAPER_RENDER_REAL_TOAST__
+            ? ENV.React.createElement(require('../../src/components/Toast').ToastProvider, {}, ENV.React.createElement(props.Screen, { navigation, route }))
+            : ENV.React.createElement(props.Screen, { navigation, route }),
           props.extra || null,
         ),
       );
@@ -361,118 +367,6 @@ function buildTabBarElement(focusedIndex, nestedRouteName) {
   return ENV.React.createElement(VolyumeTabBar, { state: { index: focusedIndex, routes }, descriptors, navigation });
 }
 
-// ── Persona store state ───────────────────────────────────────────────────
-function personaStoreState(seed, overrides = {}) {
-  return {
-    user: { id: seed.userId, email: 'alex@example.com', isLocal: false },
-    session: { user: { id: seed.userId } },
-    tier: 'pro',
-    firstRunComplete: true,
-    // Article 9 health-data consent, already given (mirrors gdprConsented:
-    // true on the seeded DB rows). Community's own transport layer fails
-    // CLOSED on this exact store field (assertCommunityGates,
-    // src/lib/community/transport.js) -- unset it reads as unresolved and
-    // CommunityHubScreen renders "Could not load Community" for every
-    // request, seeded data or not. Not a weakening of the RootNavigator
-    // gate itself (untouched, and this harness never mounts it): this is
-    // the same "already onboarded" characterisation firstRunComplete above
-    // already gives the persona, just for the field Community reads.
-    healthConsent: true,
-    units: 'kg',
-    bodyWeightUnits: 'kg',
-    userProfile: {
-      firstName: 'Alex', sex: 'male', goal: 'lean_gain', trainingFocus: 'hypertrophy',
-      units: 'kg', coachAutonomy: 'collaborative', coachTone: 'automatic',
-      // The fields a real onboarding writes for the Coach tab's "Goal and
-      // phase" line (YouScreen profileFocusLine): the persona's lean gain on
-      // the Upper Lower 4-Day plan, not competing.
-      trainingPhase: 'lean_gain', trainingGoal: 'general', daysPerWeek: 4,
-      // CoachOutputScreen reads userProfile.phaseStartedAt (store field, set
-      // by ProOnboardingScreen at real onboarding time) STRAIGHT from the
-      // store, not from a DB row, to compute weeksInPhase for the real
-      // runWeeklyCoach() engine call: `weeksInPhase >= 2` is one half of the
-      // engine's own `hasEnoughData` gate (src/lib/weeklyCoach.js). Left
-      // unset, weeksInPhase defaults to 1 and the engine correctly (this is
-      // the real ED-safety baseline-building gate, working exactly as
-      // designed) reports "Building your baseline" for every week
-      // regardless of how much workout/weight history is seeded underneath
-      // it. 16 days ago clears the >=2 threshold with room to spare, and
-      // narratively fits "started the block/phase, now in week 2 of 6".
-      phaseStartedAt: NOW_MS - 16 * DAY_MS,
-    },
-    // The default run: dark, neither modifier (a11yParams.js); a variant
-    // run: the palette it names, the same preferences Settings writes.
-    accessibility: {
-      reduceMotion: true, higherContrast: A11Y.prefs.higherContrast, largerText: false,
-      colorBlindSafe: A11Y.prefs.colorBlindSafe, theme: A11Y.prefs.theme, energyUnit: 'kcal',
-    },
-    accessibilityLoaded: true,
-    activeWorkout: null,
-    workoutExercises: [],
-    currentExerciseIndex: 0,
-    restTimerActive: false,
-    hasUnseenCoachChange: false,
-    ...overrides,
-  };
-}
-
-function activeWorkoutOverride(seed) {
-  const [ex0, ex1, ex2, ex3, ex4, ex5] = seed.upperExercises;
-  const asExercise = (e) => ({ id: e.id, name: e.name, equipment: e.equipment || 'Barbell', primaryMuscle: e.primaryMuscle });
-  const upcoming = (e, sets) => ({
-    exercise: asExercise(e),
-    routineExercise: { id: `re-${e.id}`, recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 10 },
-    sets,
-  });
-  return {
-    activeWorkout: { id: 'paper-render-active', userId: seed.userId, routineId: seed.routines.upperA, startedAt: NOW_MS - 12 * 60 * 1000, isCompleted: false },
-    workoutStartTime: NOW_MS - 12 * 60 * 1000,
-    currentExerciseIndex: 1,
-    restTimerActive: false,
-    restTimerRemaining: 0,
-    workoutExercises: [
-      upcoming(ex0, [
-        { id: 's-0-1', exerciseId: ex0.id, workoutId: 'paper-render-active', setNumber: 1, setType: 'straight', actualReps: 8, weight: 75 },
-      ]),
-      upcoming(ex1, [
-        { id: 's-1-1', exerciseId: ex1.id, workoutId: 'paper-render-active', setNumber: 1, setType: 'warmup', actualReps: 10, weight: 40 },
-        { id: 's-1-2', exerciseId: ex1.id, workoutId: 'paper-render-active', setNumber: 2, setType: 'straight', actualReps: 8, weight: 70 },
-      ]),
-      upcoming(ex2, []),
-      upcoming(ex3, []),
-      upcoming(ex4, []),
-      upcoming(ex5, []),
-    ],
-  };
-}
-
-function workoutSummaryParams(seed) {
-  const { bench, row, ohp, curl, squat } = seed.exercises;
-  return {
-    workoutId: 'paper-render-summary', routineId: seed.routines.upperB,
-    durationMinutes: 58, exerciseCount: 5, setCount: 15, workingSetCount: 13, tonnage: 6120,
-    exerciseNames: [bench.name, row.name, ohp.name, curl.name, squat.name],
-    detectedPRs: [{ exerciseName: bench.name, kind: 'weight', value: 82.5 }],
-    exerciseData: [
-      { exerciseId: bench.id, name: bench.name, recommendedSets: 3, repsMin: 6, repsMax: 10, loggedSets: [
-        { weight: 75, reps: 8, setType: 'straight' }, { weight: 80, reps: 8, setType: 'straight' }, { weight: 82.5, reps: 6, setType: 'straight' },
-      ] },
-      { exerciseId: row.id, name: row.name, recommendedSets: 3, repsMin: 6, repsMax: 10, loggedSets: [
-        { weight: 70, reps: 8, setType: 'straight' }, { weight: 72.5, reps: 8, setType: 'straight' }, { weight: 72.5, reps: 8, setType: 'straight' },
-      ] },
-      { exerciseId: ohp.id, name: ohp.name, recommendedSets: 3, repsMin: 6, repsMax: 10, loggedSets: [
-        { weight: 45, reps: 8, setType: 'straight' }, { weight: 47.5, reps: 8, setType: 'straight' }, { weight: 47.5, reps: 8, setType: 'straight' },
-      ] },
-      { exerciseId: curl.id, name: curl.name, recommendedSets: 3, repsMin: 8, repsMax: 12, loggedSets: [
-        { weight: 20, reps: 10, setType: 'straight' }, { weight: 22.5, reps: 10, setType: 'straight' }, { weight: 22.5, reps: 10, setType: 'straight' },
-      ] },
-      { exerciseId: squat.id, name: squat.name, recommendedSets: 3, repsMin: 5, repsMax: 8, loggedSets: [
-        { weight: 100, reps: 5, setType: 'straight' }, { weight: 105, reps: 5, setType: 'straight' }, { weight: 110, reps: 5, setType: 'straight' },
-      ] },
-    ],
-  };
-}
-
 // ── Prepare steps (state a screen needs that the seed does not carry) ─────
 // ProOnboardingScreen holds its step in local state and resumes from the
 // per-user draft the wizard itself saves (proOnboardingDraft.saveDraft), so
@@ -521,6 +415,49 @@ async function prepareHubSegment(seed) {
 async function prepareCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = 'not-determined'; }
 async function clearCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = undefined; }
 const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission };
+
+// A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
+// own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
+// screen logs the set against the seeded history, works out the record, draws the record line under the set
+// table and says "New personal best: ..." through the app's own toast (the real ToastProvider, `realToast`).
+// The step fails loudly if the button is missing or the screen shows no record, so a state that cannot be
+// reached is never rendered as if it had been.
+const pressAll = (tree, testID) => tree.root.findAll((n) => n.props && n.props.testID === testID && typeof n.props.onPress === 'function');
+const settle = () => ENV.TestRenderer.act(async () => {
+  for (let round = 0; round < 6; round += 1) {
+    for (let i = 0; i < 25; i += 1) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+  }
+});
+async function logPersonalBest(tree) {
+  // The logger's first tap on numbers it filled in only confirms them ("These numbers are a suggestion. Tap
+  // again to log them", LOC-860 F-180), so the set is logged by the second tap, on the button as it is then.
+  // The first match is the CheckButton the set row draws; its onPress is the screen's own.
+  for (const tap of ['confirm the suggested numbers', 'log the set']) {
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) throw new Error(`logPersonalBest: no "Log set" button (testID volyume-btn-complete-set) to ${tap}`);
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+    // The toasts are one at a time, first in first out (Toast.js): the suggestion toast the first tap raised
+    // would hold the personal-best one in the queue for its 2.5 s. The person taps it away; so does the step,
+    // on the toast's own dismiss control, and waits for its leave to finish (the provider's 240 ms fallback).
+    const dismiss = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string'
+      && n.props.accessibilityLabel.startsWith('Dismiss notification') && typeof n.props.onPress === 'function');
+    if (tap === 'confirm the suggested numbers' && dismiss.length) {
+      // eslint-disable-next-line no-await-in-loop
+      await ENV.TestRenderer.act(async () => { await dismiss[0].props.onPress(); await new Promise((r) => setTimeout(r, 400)); });
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+  }
+  const texts = JSON.stringify(tree.toJSON());
+  for (const want of ['Personal best', 'New personal best']) {
+    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the record line and the toast are the state this variant renders)`);
+  }
+}
+const VARIANT_INTERACT = { logPersonalBest };
 // The real, deterministic day-plan generator, from the persona's saved
 // nutrition target (fixed seed so the plan is the same on every run).
 async function prepareDayMealPlan(seed) {
@@ -570,12 +507,14 @@ async function processScreen(config, seed, theme, variant = {}) {
     const tabBarEl = tabBar ? buildTabBarElement(tabBar.index, tabBar.nested) : null;
 
     const params = variant.params !== undefined ? variant.params : (config.params || {});
+    global.__PAPER_RENDER_REAL_TOAST__ = !!variant.realToast;
     const mounted = await mountScreen(Screen, { Screen, params, extra: tabBarEl, routeName: variant.route || config.route });
     tree = mounted.tree;
     const { errors } = mounted;
     if (!tree) { entry.error = `mount produced no tree${errors.length ? `: ${errors.join(' | ')}` : ''}`; return entry; }
     entry.mounted = true;
     if (errors.length) entry.renderErrors = errors.slice(0, 10);
+    if (variant.interact) await variant.interact(tree);
 
     const { json, fallback, error } = safeTreeJSON(tree);
     entry.treeFallback = fallback;
@@ -605,11 +544,12 @@ async function processScreen(config, seed, theme, variant = {}) {
     if (tree) { try { await ENV.TestRenderer.act(() => { tree.unmount(); }); } catch (_) { /* best-effort teardown */ } }
     global.__PAPER_RENDER_NAV__ = undefined;
     global.__PAPER_RENDER_ROUTE__ = undefined;
+    global.__PAPER_RENDER_REAL_TOAST__ = undefined;
     if (config.cleanup && !variant.noCleanup) {
       try { await config.cleanup(seed); } catch (_) { /* best-effort: the next screen must not inherit it */ }
     }
   }
-  console.log(`[paper-render] ${entry.mounted ? 'OK  ' : 'FAIL'} ${label}${entry.error ? ` -- ${entry.error.split('\n')[0]}` : ''}`);
+  console.log(`[paper-render] ${entry.mounted && !entry.error ? 'OK  ' : 'FAIL'} ${label}${entry.error ? ` -- ${entry.error.split('\n')[0]}` : ''}`);
   return entry;
 }
 
@@ -777,7 +717,6 @@ test('seed the persona and paper-render every registered screen in dark theme', 
   // Ids the screens' params need that the seed does not hand back.
   const database = require('../../src/lib/database');
   const dayKey = require('../../src/lib/dayKey');
-  const { topSetFromExerciseData, liftOptionsFromExerciseData, intensityTier } = require('../../src/lib/sessionShareData');
   const workouts = (await database.getAllWorkouts(seed.userId)).filter((w) => w.isCompleted);
   const mesocycles = await database.getAllMesocycles(seed.userId);
   const earliest = workouts.length ? Math.min(...workouts.map((w) => w.startedAt)) : null;
@@ -789,45 +728,17 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     thisWeekMonday: dayKey.localWeekStartMs(NOW_MS),
   };
   const summaryParams = workoutSummaryParams(seed);
-  const sessionData = {
-    sessionName: 'Upper B',
-    date: workouts[0] ? workouts[0].startedAt : NOW_MS - 3 * DAY_MS,
-    duration: summaryParams.durationMinutes,
-    workingSets: summaryParams.workingSetCount,
-    exerciseCount: summaryParams.exerciseCount,
-    tonnage: summaryParams.tonnage,
-    prCount: summaryParams.detectedPRs.length,
-    topSet: topSetFromExerciseData(summaryParams.exerciseData),
-    liftOptions: liftOptionsFromExerciseData(summaryParams.exerciseData),
-    highlightOptions: [],
-    intensityTier: intensityTier(summaryParams.detectedPRs.length, summaryParams.tonnage, summaryParams.workingSetCount),
-    units: 'kg',
-  };
+  const shareParams = shareCardParams(summaryParams, workouts[0]);
   // The summary as History opens it (WorkoutHistoryScreen's own params), built
   // from the finished session's stored rows.
   const historySets = ids.workoutId ? await database.getWorkoutSetsForWorkout(ids.workoutId) : [];
-  const nameById = Object.fromEntries(Object.values(seed.exercises).filter(Boolean).map((e) => [e.id, e.name]));
-  const historyWorking = historySets.filter((st) => st.setType !== 'warmup');
-  const historyParams = workouts[0] ? {
-    workoutId: workouts[0].id,
-    durationMinutes: workouts[0].durationMinutes,
-    exerciseCount: new Set(historySets.map((st) => st.exerciseId)).size,
-    setCount: historySets.length,
-    workingSetCount: historyWorking.length,
-    tonnage: Math.round(historyWorking.reduce((sum, st) => sum + (Number(st.weight) || 0) * (Number(st.actualReps) || 0), 0)),
-    exerciseNames: [...new Set(historySets.map((st) => nameById[st.exerciseId]).filter(Boolean))],
-    startedAt: workouts[0].startedAt,
-    endedAt: workouts[0].endedAt,
-    routineId: workouts[0].routineId ?? null,
-    routineName: workouts[0].routineName ?? null,
-    readOnly: true,
-  } : null;
+  const historyParams = workouts[0] ? historySummaryParams(workouts[0], historySets, await database.getExerciseLookup()) : null;
   const { recentMonthRecapParams } = require('../../src/components/coach/CoachProgress');
   const monthRecapParams = recentMonthRecapParams(earliest);
   REPORT.ids = ids;
 
   PLAN = buildPlan({
-    seed, ids, summaryParams, historyParams, sessionData, monthRecapParams, mockChallengeId: MOCK_CHALLENGE_ID,
+    seed, ids, summaryParams, historyParams, shareParams, monthRecapParams, mockChallengeId: MOCK_CHALLENGE_ID,
     hooks: {
       ActiveWorkoutScreen: { storeOverride: activeWorkoutOverride(seed) },
       MealPlanScreen: { prepare: prepareDayMealPlan, cleanup: clearDayMealPlan },
@@ -924,7 +835,10 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       REPORT.screens.push(await processScreen(
         { ...config, route: v.route || config.route, cleanup: v.prepareKey === 'cameraPermission' ? clearCameraPermission : config.cleanup },
         seed, A11Y.prefs.theme,
-        { suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note },
+        {
+          suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note,
+          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast,
+        },
       ));
     }
   }
@@ -1215,10 +1129,9 @@ full('paper-render Today and Coach with this week\'s coaching decision', async (
 
   await reloadModules(seed, 'dark');
   await seedThisWeekDecision(seed.userId, jest);
-  REPORT.bypassedWrites.push(
+  REPORT.seedNotes.push(
     'This week\'s check-in and coaching decision (the "decision" renders only) are saved through '
-    + 'saveWeeklyCheckin() and saveCoachOutput(), with the same authored decision content the persona '
-    + 'carries for last week -- not the output of running runWeeklyCoach().',
+    + 'saveWeeklyCheckin() and saveCoachOutput(); the decision is runWeeklyCoach()\'s own record for the week (decisionFixture.js).',
   );
   for (const name of ['HomeScreen', 'YouScreen']) {
     // eslint-disable-next-line no-await-in-loop
