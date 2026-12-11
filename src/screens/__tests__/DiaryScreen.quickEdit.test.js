@@ -166,15 +166,31 @@ async function flush() {
   });
 }
 
+// LOC-1002: every tree this file mounts is unmounted after each test. A tree
+// left mounted keeps re-rendering as its async loads settle, and a render that
+// lands after the last test (here, one that first reaches the lazily required
+// NutritionSummary) runs after Jest has torn the environment down: "You are
+// trying to import a file after the Jest environment has been torn down", and
+// jest exits 1 with every test green.
+let mountedTree = null;
+
 async function mountDiary(rows) {
   mockGetFoodEntriesForDay.mockImplementation((userId, date) => Promise.resolve(date === TODAY ? rows : []));
   let tree;
   await act(async () => {
     tree = create(<DiaryScreen navigation={makeNav()} route={{ params: {} }} />);
   });
+  mountedTree = tree;
   await flush();
   return tree;
 }
+
+afterEach(async () => {
+  if (mountedTree) {
+    await act(async () => { mountedTree.unmount(); });
+    mountedTree = null;
+  }
+});
 
 const pressable = (tree, pred) => tree.root.findAll(
   (n) => typeof n.props?.accessibilityLabel === 'string' && pred(n.props.accessibilityLabel)
@@ -222,6 +238,13 @@ beforeEach(async () => {
     userProfile: { firstName: 'Test', goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'metric', sex: 'female' },
   });
 });
+
+// LOC-1002: load DiaryScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside a test's budget. Measured cold in its own process:
+// 2.8 s in its first test, against the 5 s default. After every mock and fixture above, so
+// the screen sees the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../DiaryScreen'));
 
 describe('Wave 4 review item 3: editing an entry with no food behind it keeps its figures', () => {
   test('a quick add: a note edit writes 0 g, 350 kcal and its macros back, with the new note', async () => {

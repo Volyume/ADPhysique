@@ -115,6 +115,20 @@ afterEach(async () => {
   await flush();
 });
 
+// LOC-1002: load CoachReviewScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside a test's budget. Measured cold in its own process:
+// 2.8 s in its first test, against the 5 s default. After every mock and fixture above, so
+// the screen sees the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CoachReviewScreen'));
+// Three modules the first mount reaches two levels down, which the one-level
+// preload above does not load (the same three CoachReviewScreen.week.test.js
+// loads by hand). Measured: with them the first test takes 0.1 s, without
+// them 2.4 to 3.2 s.
+require('../../lib/exercise/lookup');
+require('../../lib/effectiveLandmarks');
+require('../../lib/library/authoredCoachIO');
+
 describe('CoachReviewScreen, redesigned', () => {
   beforeEach(() => {
     useAppStore.setState({ user: { id: 'u1' } });

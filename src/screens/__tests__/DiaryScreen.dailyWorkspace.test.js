@@ -229,6 +229,13 @@ beforeEach(() => {
   });
 });
 
+// LOC-1002: load DiaryScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's budget. The first mount took 3.5 s cold against the 5 s default.
+// After every mock and fixture above, so the screen sees the same modules a
+// test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../DiaryScreen'));
+
 describe('D138 item 1: one-tap usual', () => {
   const withRecents = (grams = 60) => {
     dayWith({ today: [] });

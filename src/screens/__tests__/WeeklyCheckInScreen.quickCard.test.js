@@ -156,6 +156,14 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+// LOC-1002: load WeeklyCheckInScreen and the modules it requires lazily here, while
+// Jest collects the file, not inside a test's budget. Measured cold in its own
+// process, three times: 1.9 to 3.1 s in its first test, against the 5 s default. After every mock
+// and fixture above, so the screen sees the same modules a test would
+// (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
+
 describe('F-076: the header and the heading say it once', () => {
   test('"Weekly check-in" once, "Quick check-in" once', async () => {
     const text = textOf(await mount());
