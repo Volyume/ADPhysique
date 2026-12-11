@@ -158,6 +158,13 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+// LOC-1002: load WeeklyCheckInScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside a test's budget. Measured cold in its own process:
+// 2.8 s in its first test, against the 5 s default. After every mock and fixture above, so
+// the screen sees the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
+
 describe('WeeklyCheckInScreen daily weight reminder ask (LOC-787, F-068)', () => {
   test('clear state, permission undetermined: the ask is on the form before the submit, and the submit goes straight to Coach with no alert', async () => {
     await AsyncStorage.setItem(WELLBEING_KEY, 'normal');
