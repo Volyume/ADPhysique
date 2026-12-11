@@ -39,6 +39,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -2258,7 +2259,8 @@ export default function ShareCardScreen({ navigation, route }) {
   // padding leaves available (windowWidth, read near the top for Full
   // screen too); height is derived from that so the card's aspect ratio is
   // preserved.
-  const previewW = Math.min(PREVIEW_DISPLAY_W, windowWidth - 2 * spacing.lg);
+  // The column pads `t.screenPadding` (the page token), so a width laid out inside it takes that number, not a typed 16 (LOC-975, D12).
+  const previewW = Math.min(PREVIEW_DISPLAY_W, windowWidth - 2 * t.screenPadding);
   const previewH = isSticker ? stickerHeight(previewW) : cardHeight(previewW, isSquare, cardAspect, fullAspect);
 
   // The preview sits UNDER the options (founder 2026-10-17: "You change the
@@ -2324,7 +2326,7 @@ export default function ShareCardScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Share" />
+      <PageHeader><BackHeader title="Share" /></PageHeader>
       <View style={styles.body}>
       <GestureDetector gesture={scrollGesture}>
       <ScrollView
@@ -2505,7 +2507,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 endMs={clipEndMs}
                 maxWindowMs={MAX_VIDEO_MS}
                 minWindowMs={1000}
-                width={windowWidth - 2 * spacing.lg}
+                width={windowWidth - 2 * t.screenPadding}
                 Skia={Skia}
                 onChange={changeClipWindow}
                 blocksGesture={scrollGesture}

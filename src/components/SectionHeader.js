@@ -1,0 +1,60 @@
+/**
+ * SectionHeader: the one section heading of the app (LOC-975, D3/P3).
+ *
+ * Seven screens and components each drew their own heading with its own link: muted with a chevron
+ * (Today), muted without one (Train), ink semibold with a chevron (Progress), a Community trailing
+ * action and the Settings group label. The approved frames draw one: the 18 semibold title, and at its
+ * end one link that is muted, regular weight, with a chevron. This is the only place that decides it.
+ * Every screen reads this component; a screen that declares a heading or a link style of its own is
+ * what `sectionHeader.guard.test.js` fails on.
+ *
+ * Props:
+ *   title, the heading (announced as one);
+ *   linkLabel + onLinkPress, the one optional link (`linkAccessibilityLabel` or `linkHint` say more than
+ *     the words, as "View trend. Opens Body metrics");
+ *   info, a node drawn between the title and the link (the info glyph of a metric);
+ *   variant, `section` (default, the 18 semibold title) or `group` (the muted eyebrow that names a group
+ *     of Settings rows; it takes no link);
+ *   style, the caller's own margin around it.
+ * At large text the link drops under the title instead of squeezing it, and keeps a 48 dp hit area.
+ */
+import { View, StyleSheet } from 'react-native';
+import SectionLabel from './SectionLabel';
+import Type from './Type';
+import Icon from './Icon';
+import Press from './Press';
+import useTheme from '../hooks/useTheme';
+import { spacing } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+
+/**
+ * @param {{ title: string, linkLabel?: string, onLinkPress?: () => void, linkAccessibilityLabel?: string,
+ *   linkHint?: string, info?: any, variant?: 'section'|'group', style?: any }} props
+ */
+export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, variant = 'section', style }) {
+  const t = useTheme();
+  if (variant === 'group') {
+    // A group label over Settings rows: the muted eyebrow, still a heading to a screen reader.
+    return <SectionLabel tone="muted" heading style={[styles.group, style]}>{title}</SectionLabel>;
+  }
+  const spoken = linkAccessibilityLabel || (linkHint ? `${linkLabel}. ${linkHint}` : linkLabel);
+  return (
+    <View style={[styles.head, style]}>
+      <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
+      {info ?? null}
+      {linkLabel && onLinkPress ? (
+        <Press label={spoken} onPress={onLinkPress} visual={20} style={styles.link}>
+          <Type role="link" tone="muted">{linkLabel}</Type>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </Press>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
+  title: { flexShrink: 1 },
+  link: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, justifyContent: 'center' },
+  group: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm },
+});

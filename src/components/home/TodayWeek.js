@@ -11,28 +11,13 @@
  * facts yet), so the weigh-ins ring is never drawn there. "Latest review" is
  * the title and a date, never a figure or the coach's words, in every state.
  */
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Icon from '../Icon';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import SectionHeader from '../SectionHeader';
 import { redesignTokens } from '../../styles/theme';
 import { joinSep } from '../../lib/displayFormat';
 import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
 
 const pv = redesignTokens;
-
-/** Section heading with an optional right-aligned link; at large text the link drops under it. */
-function SectionHead({ title, linkLabel, onLinkPress }) {
-  return (
-    <View style={styles.sectionHead}>
-      <DesignText role="section" accessibilityRole="header" style={styles.sectionTitle}>{title}</DesignText>
-      {linkLabel ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={linkLabel} hitSlop={pv.hit.slop(44)} onPress={onLinkPress} style={styles.link}>
-          <DesignText role="link" muted>{linkLabel}</DesignText>
-          <Icon name="chevron" role="inline" color={pv.color.muted} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
 
 /**
  * @param {{ sessions: {done:number,of:number}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
@@ -49,7 +34,7 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
   if (items.length === 0) return null;
   return (
     <View testID="today-week">
-      <SectionHead title="Your week" linkLabel="View progress" onLinkPress={onViewProgress} />
+      <SectionHeader title="Your week" linkLabel="View progress" onLinkPress={onViewProgress} />
       <View style={styles.stats}>
         {items.map((s, j) => (
           <View
@@ -90,7 +75,7 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
   const hasRows = !!(latestReview || nextCheckIn);
   return (
     <View testID="today-coaching">
-      <SectionHead title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
+      <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
       {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={latestReview.onPress} testID="today-latest-review" /> : null}
       {nextCheckIn ? (
         <TodayRow
@@ -128,9 +113,6 @@ export function TodayLastWorkout({ name, when, facts, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm, minHeight: 36 },
-  sectionTitle: { flexShrink: 1 },
-  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, flexShrink: 1 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: pv.space.sm },
   stat: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingVertical: pv.space.xs },
   statFull: { flexBasis: '100%' },

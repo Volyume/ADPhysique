@@ -32,6 +32,7 @@ import Chip from '../Chip';
 import TextField from '../TextField';
 import { useToast } from '../Toast';
 import { spacing, type, colors } from '../../styles/theme';
+import { useBodySide } from '../Page';
 import useTheme from '../../hooks/useTheme';
 import { REPORT_REASONS, REPORT_DETAIL_MAX, reportContent } from '../../lib/community';
 import { RESTRICTION_REFUSALS } from '../../lib/community/restriction';
@@ -46,6 +47,7 @@ const REFUSALS = {
 };
 
 export default function ReportSheet({ visible, onClose, targetKind, targetId, onReported }) {
+  const side = useBodySide();
   const t = useTheme();
   const toast = useToast();
   const [reason, setReason] = useState(null);
@@ -75,7 +77,7 @@ export default function ReportSheet({ visible, onClose, targetKind, targetId, on
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Report">
-      <View style={styles.headerBleed}>
+      <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Report this" onClose={onClose} />
       </View>
       <View style={styles.body}>
@@ -115,7 +117,7 @@ export default function ReportSheet({ visible, onClose, targetKind, targetId, on
 }
 
 const styles = StyleSheet.create({
-  headerBleed: { marginHorizontal: -spacing.lg, marginBottom: spacing.xs },
+  headerBleed: { marginBottom: spacing.xs },
   body: { gap: spacing.md, paddingBottom: spacing.md },
   intro: { ...type.bodySm, color: colors.textSecondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },

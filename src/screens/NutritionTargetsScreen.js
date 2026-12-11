@@ -28,7 +28,7 @@ import { selectedChoice } from '../styles/selected';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import Chip from '../components/Chip';
-import SectionLabel from '../components/SectionLabel';
+import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
@@ -200,15 +200,6 @@ const CONFIDENCE_LABELS = {
 const sentenceCase = (text) => (typeof text === 'string' && text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 // One decimal for a grams-per-kilo figure (2.06 reads as 2.1): display only, the stored figure is untouched (F-281).
 const oneDp = (n) => (Number.isFinite(Number(n)) ? Number(Number(n).toFixed(1)) : n);
-
-function SectionHeading({ title }) {
-  return <SectionLabel variant="title" style={styles.sectionHeading}>{title}</SectionLabel>;
-}
-
-// A heading of the read-only summary (the results below the form): the same title, named as a heading to a screen reader.
-function ResultHead({ children }) {
-  return <SectionLabel variant="title" heading style={styles.resultHead}>{children}</SectionLabel>;
-}
 
 function PillGroup({ options, selected, onSelect, keyExtractor, labelExtractor }) {
   return (
@@ -1163,7 +1154,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* ── SECTION 1: ABOUT YOU ───────────────────────────────────────────────────── */}
 
-          <SectionHeading title="About you" />
+          <SectionHeader title="About you" style={styles.sectionHeading} />
 
           {/* Biological sex */}
           <View style={styles.formGroup}>
@@ -1239,7 +1230,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* ── SECTION 2: ACTIVITY & TRAINING ────────────────────────────────────────── */}
 
-          <SectionHeading title="Activity & training" />
+          <SectionHeader title="Activity & training" style={styles.sectionHeading} />
 
           <View style={styles.formGroup}>
             <Type role="label">Activity level</Type>
@@ -1268,7 +1259,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* ── SECTION 3: GOAL & PHASE ────────────────────────────────────────────────────── */}
 
-          <SectionHeading title="Goal & phase" />
+          <SectionHeader title="Goal & phase" style={styles.sectionHeading} />
 
           <View style={styles.goalGrid}>
             {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
@@ -1285,7 +1276,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* ── SECTION 4: PROTEIN APPROACH ───────────────────────────────────────────────── */}
 
-          <SectionHeading title="Protein target" />
+          <SectionHeader title="Protein target" style={styles.sectionHeading} />
 
           <View style={styles.approachNote}>
             {/* F-195: the 16 dp glyph keeps its place; the touch area grows to 48 dp through hitSlopFor. */}
@@ -1511,7 +1502,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 return (
                   <View>
                     <View style={styles.perMealHeader}>
-                      <ResultHead>Per meal</ResultHead>
+                      <SectionHeader title="Per meal" style={styles.resultHead} />
                       <Press
                         label="About splitting protein across the day"
                         onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.perMeal); }}
@@ -1580,7 +1571,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   "why" rows and the formula table that used to sit behind a
                   third link. ── */}
               <View>
-              <ResultHead>Why these targets</ResultHead>
+              <SectionHeader title="Why these targets" style={styles.resultHead} />
               <Card padding="lg" style={styles.whyCard}>
 
               {/* Phase, may be absent when loaded from DB */}

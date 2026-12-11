@@ -4,9 +4,11 @@ const path = require('path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'NutritionTargetsScreen.js'), 'utf8');
 
 describe('NutritionTargetsScreen section labels', () => {
-  test('uses the shared SectionLabel primitive for title-scale form sections', () => {
-    expect(source).toMatch(/import SectionLabel from '\.\.\/components\/SectionLabel';/);
-    expect(source).toMatch(/<SectionLabel variant="title" style=\{styles\.sectionHeading\}>/);
+  test('uses the shared SectionHeader (title scale, announced as a heading) for the form sections', () => {
+    // LOC-975 (D3): the screen's own SectionHeading and ResultHead are the shared SectionHeader now.
+    expect(source).toMatch(/import SectionHeader from '\.\.\/components\/SectionHeader';/);
+    expect(source).toMatch(/<SectionHeader title="[^"]+" style=\{styles\.sectionHeading\} \/>/);
+    expect(source).not.toMatch(/function SectionHeading|function ResultHead/);
     expect(source).not.toMatch(/return <Text style=\{styles\.sectionHeading\}>/);
     expect(source).not.toMatch(/sectionHeading:\s*\{[\s\S]{0,120}\.\.\.type\.title/);
   });

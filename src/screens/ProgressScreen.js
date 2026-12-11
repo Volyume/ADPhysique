@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useScrollToTop } from '@react-navigation/native';
 
 import ScreenHeader from '../components/ScreenHeader';
+import { tabRootContentStyle } from '../components/Page';
 import CoachProgress from '../components/coach/CoachProgress';
 import ProgressHome from '../components/progress/ProgressHome';
 import useProgressTab from '../hooks/useProgressTab';
@@ -63,7 +64,7 @@ export default function ProgressScreen({ navigation, route }) {
   const Body = t.redesign ? RedesignedProgress : CoachProgress;
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content, tabRootContentStyle(t)]}>
         <ScreenHeader title="Progress" />
         <Body
           navigation={navigation}

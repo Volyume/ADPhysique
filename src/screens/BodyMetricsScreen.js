@@ -43,12 +43,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import VolyumeChart from '../components/VolyumeChart';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import InfoTooltip from '../components/InfoTooltip';
 import LegendRow from '../components/LegendRow';
 import { NavRow, NavGroup } from '../components/NavRow';
 import DisplayFigure from '../components/DisplayFigure';
+import SectionHeader from '../components/SectionHeader';
 import {
-  Role, SectionHead, AddAction, Stat, Stats, HairlineRow,
+  Role, AddAction, Stat, Stats, HairlineRow,
 } from '../components/progress/PageParts';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
@@ -923,7 +925,7 @@ export default function BodyMetricsScreen() {
   if (!policy.ready) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Body metrics" />
+        <PageHeader><BackHeader title="Body metrics" /></PageHeader>
       </SafeAreaView>
     );
   }
@@ -933,7 +935,7 @@ export default function BodyMetricsScreen() {
   if (policy.calm && !sessionConfirmed) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <BackHeader title="Body metrics" />
+        <PageHeader><BackHeader title="Body metrics" /></PageHeader>
         <ScrollView contentContainerStyle={[styles.optInContent, { paddingHorizontal: t.screenPadding }]}>
           <View style={[styles.confirmCard, live.confirmCard]}>
             <Ionicons name="leaf-outline" size={32} color={t.colors.textSecondary} />
@@ -965,7 +967,7 @@ export default function BodyMetricsScreen() {
   function errorBlock(title, what) {
     return (
       <View style={styles.section}>
-        <SectionHead title={title} />
+        <SectionHeader title={title} />
         <Role role="body" muted>{readErrorLine(what)}</Role>
         <View style={styles.sectionAction}>
           <Button
@@ -1065,7 +1067,7 @@ export default function BodyMetricsScreen() {
     if (!change && !fortnight) return null;
     return (
       <View style={styles.section}>
-        <SectionHead title="This week" />
+        <SectionHeader title="This week" />
         <Stats>
           {change ? <Stat value={keepFigureWithUnit(change.value)} label={change.label} /> : null}
           {fortnight ? <Stat value={keepFigureWithUnit(fortnight.value)} label={fortnight.label} /> : null}
@@ -1292,7 +1294,7 @@ export default function BodyMetricsScreen() {
     const note = chartUnitNote(bwu);
     return (
       <View style={styles.section}>
-        <SectionHead title={heading} info={<InfoTooltip text={trendInfo(bwu, { includeSteady: policy.show.takeaway })} size={14} />} />
+        <SectionHeader title={heading} info={<InfoTooltip text={trendInfo(bwu, { includeSteady: policy.show.takeaway })} size={14} />} />
         {weighIns.length >= 2 ? (
           // The shared SegmentedControl (a text switch with an underline), not a row of Chips: a selected Chip
           // carries a check, and "check + 3 months" is wider than a quarter of the card at 412, so the label wrapped or
@@ -1364,7 +1366,7 @@ export default function BodyMetricsScreen() {
     if (maintenance.status === 'error') {
       return (
         <View style={styles.section}>
-          <SectionHead title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
+          <SectionHeader title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
           <Role role="body" muted>{readErrorLine('maintenance estimate')}</Role>
         </View>
       );
@@ -1372,7 +1374,7 @@ export default function BodyMetricsScreen() {
     if (!maintenanceVm) return null;
     return (
       <View style={styles.section}>
-        <SectionHead title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
+        <SectionHeader title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
         {maintenanceVm.figure ? (
           <View>
             <DisplayFigure role="stat">{`${maintenanceVm.figure.number} ${maintenanceVm.figure.unit}`}</DisplayFigure>
@@ -1391,7 +1393,7 @@ export default function BodyMetricsScreen() {
     const shareParams = buildRecompShareParams(recompVm, units);
     return (
       <View style={styles.section}>
-        <SectionHead title="Recomposition" info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />} />
+        <SectionHeader title="Recomposition" info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />} />
         {lines.map((line, i) => (
           <Role key={line} role="body" muted={i !== 0}>{line}</Role>
         ))}
@@ -1419,7 +1421,7 @@ export default function BodyMetricsScreen() {
     const has = !!bodyFat.latest || sites.length > 0;
     return (
       <View style={styles.section}>
-        <SectionHead title="Measurements" />
+        <SectionHeader title="Measurements" />
         {has ? (
           <View>
             {bodyFat.latest ? readingRow({
@@ -1489,7 +1491,7 @@ export default function BodyMetricsScreen() {
     if (!groups.length && !future.length && !canShowEarlier) return null;
     return (
       <View style={styles.section}>
-        <SectionHead title="History" />
+        <SectionHeader title="History" />
         {future.length ? (
           <View>
             <Role role="detail" muted>Future dates</Role>
@@ -1549,7 +1551,7 @@ export default function BodyMetricsScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Body metrics" />
+      <PageHeader><BackHeader title="Body metrics" /></PageHeader>
       {/* L03-C5 (2026-07-09 design audit): the app's KeyboardAvoidingView
           pattern, so the entry form's fields stay reachable above the keyboard. */}
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

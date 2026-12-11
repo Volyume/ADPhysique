@@ -38,6 +38,7 @@ import useAppStore from '../store/useAppStore';
 import { type, spacing, radius, iconSize } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import OptionCard from '../components/OptionCard';
 import Card from '../components/Card';
@@ -521,7 +522,7 @@ export default function HowYouTrainAddScreen() {
   if (!step || !draft) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
-        <BackHeader title={screenTitle} onBack={confirmLeave} />
+        <PageHeader><BackHeader title={screenTitle} onBack={confirmLeave} /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: t.screenPadding }]}>
           {libraryStatus === 'failed' ? (
             <>
@@ -549,15 +550,17 @@ export default function HowYouTrainAddScreen() {
   // ── Render ────────────────────────────────────────────────────────────
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
-      <BackHeader
-        title={screenTitle}
-        onBack={postSave ? finish : goBackStep}
-        right={postSave ? null : (
-          <PressableCard onPress={confirmLeave} accessibilityRole="button" accessibilityLabel="Cancel adding this" style={styles.cancelBtn}>
-            <Text style={[styles.cancelText, { color: t.colors.primary }]}>Cancel</Text>
-          </PressableCard>
-        )}
-      />
+      <PageHeader>
+        <BackHeader
+          title={screenTitle}
+          onBack={postSave ? finish : goBackStep}
+          right={postSave ? null : (
+            <PressableCard onPress={confirmLeave} accessibilityRole="button" accessibilityLabel="Cancel adding this" style={styles.cancelBtn}>
+              <Text style={[styles.cancelText, { color: t.colors.primary }]}>Cancel</Text>
+            </PressableCard>
+          )}
+        />
+      </PageHeader>
 
       {/* Where you are. Numbered up to the save; the two post-save steps
           are named instead, because the check step has already said they

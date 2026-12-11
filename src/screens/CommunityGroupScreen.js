@@ -677,7 +677,6 @@ export default function CommunityGroupScreen({ navigation, route }) {
         {/* Phase 3 (spec section 5): "Respect everyone who trained today",
             foot of the roster. */}
         <RespectAllRow
-          style={styles.bandPad}
           scope="group"
           scopeKey={groupId}
           hasTrainedToday={displayMembers.some((row) => row.trainedToday && !row.isYou)}
@@ -702,7 +701,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
       <BackHeader title={group?.name || 'Group'} right={headerAction} />
       {loading && !group ? (
         <View>
-          <Band style={styles.skeletonScreen}>
+          <Band>
             <SkeletonPersonRow />
             <SkeletonPersonRow />
             <SkeletonPersonRow />
@@ -783,11 +782,10 @@ const styles = StyleSheet.create({
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   // One app (founder verdict 2026-10-08): a post is a Card, spacing.md apart.
   postCard: { marginBottom: spacing.lg },
-  skeletonScreen: { paddingHorizontal: spacing.lg },
+  // The Band around it is the one side gutter (`t.screenPadding`, the page token); no padding of its own here (LOC-975, D12).
   footer: { paddingVertical: spacing.lg },
-  summary: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
-  bandPad: { paddingHorizontal: spacing.lg },
-  chatLine: { paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  summary: { paddingVertical: spacing.md, gap: spacing.xs },
+  chatLine: { paddingVertical: spacing.xs },
   inviteRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   joinBtn: { marginTop: spacing.sm, alignSelf: 'flex-start' },
   togetherWrap: { gap: spacing.xxs },

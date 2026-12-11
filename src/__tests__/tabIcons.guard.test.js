@@ -1,66 +1,52 @@
 /**
- * tabIcons.guard.test.js — mixed-icon-weight guard.
+ * tabIcons.guard.test.js: the tab bar draws the approved kit glyphs (LOC-975, D1).
  *
- * The bottom tab bar (RootNavigator screenOptions.tabBarIcon, rendered by
- * VolyumeTabBar) must use the standard Ionicons focused/unfocused pair for
- * every tab: `focused ? 'name' : 'name-outline'`. A baked-in filled icon on
- * any entry (e.g. always 'home' instead of 'home-outline' when unfocused)
- * makes that tab read as permanently selected regardless of which screen is
- * active. This guard pins the ternary pattern for every icon entry in the
- * `icons` map and fails if any unfocused branch resolves to a non-outline
- * icon name.
+ * The bar used to draw Ionicons, filled when focused (`today`, `barbell`, `nutrition`, `stats-chart`,
+ * `pulse`) under a `sweep-allow literal-icon-size` comment that said the kit glyph "would change the
+ * tab bar look". The approved look IS the kit glyph: one line glyph per tab (a plain calendar, a
+ * dumbbell, an apple, three bars, the pulse), the same glyph focused or not, the amber marker and the
+ * weight of the label saying which tab is on. This guard fails if the bar goes back to Ionicons, to a
+ * focused/outline pair, to the exemption, or if a tab names a glyph the kit does not draw.
+ *
+ * It replaces the older mixed-icon-weight guard (every tab a `focused ? 'name' : 'name-outline'`
+ * pair): with one outline glyph per tab there is no filled twin to mix.
  */
 import fs from 'fs';
 import path from 'path';
+import { ICON_NAMES } from '../components/Icon';
+import { getShellTabs, getTabIcon } from '../navigation/shellTabs';
 
-function read(rel) {
-  return fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
-}
+const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
+const code = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
-const ROOT_NAVIGATOR = 'src/navigation/RootNavigator.js';
+describe('tab bar icon guard: the kit glyphs, one per tab', () => {
+  const nav = read('src/navigation/RootNavigator.js');
+  const navCode = code('src/navigation/RootNavigator.js');
 
-describe('tab bar icon guard: every tab uses the focused/outline pair', () => {
-  const src = read(ROOT_NAVIGATOR);
-
-  test('tabBarIcon defines an icons map keyed by route name', () => {
-    expect(src).toMatch(/tabBarIcon:\s*\(\{\s*focused,\s*color\s*\}\)\s*=>/);
-    expect(src).toMatch(/const icons = \{/);
+  test('tabBarIcon draws the kit Icon from the tab definition, never an Ionicons name', () => {
+    const at = navCode.indexOf('tabBarIcon:');
+    expect(at).toBeGreaterThan(-1);
+    const body = navCode.slice(at, navCode.indexOf('\n', at) + 1);
+    expect(body).toMatch(/<Icon name=\{getTabIcon\(route\.name\)/);
+    expect(body).not.toMatch(/Ionicons|focused/);
+    expect(navCode).not.toMatch(/const icons = \{/);
   });
 
-  test('every icons map entry follows the focused ternary pattern with a matching -outline pair', () => {
-    // Isolate the `const icons = { ... }` object body so the check cannot
-    // accidentally match unrelated code elsewhere in the file.
-    const mapMatch = src.match(/const icons = \{([\s\S]*?)\};/);
-    expect(mapMatch).not.toBeNull();
-    const body = mapMatch[1];
+  test('the literal-icon-size exemption on the tab glyphs is gone', () => {
+    expect(nav).not.toMatch(/sweep-allow literal-icon-size: tab glyphs/);
+    expect(nav).not.toMatch(/would change the tab bar look/);
+  });
 
-    // Every entry must read: SomeTab: focused ? 'name' : 'name-outline',
-    const entryRe = /(\w+):\s*focused\s*\?\s*'([a-zA-Z0-9-]+)'\s*:\s*'([a-zA-Z0-9-]+)'/g;
-    const entries = [];
-    let m;
-    while ((m = entryRe.exec(body)) !== null) {
-      entries.push({ tab: m[1], focusedIcon: m[2], unfocusedIcon: m[3] });
-    }
-
-    // Every tab in the map must have been parsed by the ternary pattern —
-    // a baked-in single icon (no ternary) would not match entryRe and would
-    // fail this count check.
-    const declaredTabs = body.match(/^\s*(\w+):/gm) || [];
-    expect(entries.length).toBe(declaredTabs.length);
-    expect(entries.length).toBeGreaterThan(0);
-
-    const offences = [];
-    for (const { tab, focusedIcon, unfocusedIcon } of entries) {
-      // The unfocused branch must be the outline variant of the focused icon.
-      if (unfocusedIcon !== `${focusedIcon}-outline`) {
-        offences.push(`${tab}: focused='${focusedIcon}' unfocused='${unfocusedIcon}' (expected '${focusedIcon}-outline')`);
-      }
-      // Belt-and-braces: the unfocused branch must never be a filled name
-      // (i.e. it must end in '-outline').
-      if (!unfocusedIcon.endsWith('-outline')) {
-        offences.push(`${tab}: unfocused icon '${unfocusedIcon}' is not an outline variant`);
-      }
-    }
-    expect(offences).toEqual([]);
+  test('every tab names a glyph the kit draws, and no two tabs share one', () => {
+    const tabs = getShellTabs(true);
+    const icons = tabs.map((t) => t.icon);
+    for (const icon of icons) expect(ICON_NAMES).toContain(icon);
+    expect(new Set(icons).size).toBe(icons.length);
+    expect(tabs.map((t) => [t.name, t.icon])).toEqual([
+      ['HomeTab', 'today'], ['PlansTab', 'train'], ['DiaryTab', 'nutrition'],
+      ['ProgressTab', 'progress'], ['ProfileTab', 'coach'], ['CommunityTab', 'community'],
+    ]);
+    expect(getTabIcon('ProfileTab')).toBe('coach');
+    expect(getTabIcon('NotATab')).toBeNull();
   });
 });

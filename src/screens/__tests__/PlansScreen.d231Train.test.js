@@ -1458,6 +1458,22 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Your setup'));
   });
 
+  test('LOC-975 D11: with no plan Train offers a blank workout (the empty Today does not), and with a plan it does not', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    const nav = makeNav();
+    const { tree } = await mountTrain({ navigation: nav });
+    expect(flattenText(tree)).toContain('Start a blank workout');
+    pressByLabel(tree, 'Start a blank workout. Add exercises as you go');
+    expect(nav.navigate).toHaveBeenLastCalledWith('HomeTab', { screen: 'BuildWorkout', initial: false });
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const withPlan = await mountTrain({});
+    expect(flattenText(withPlan.tree)).not.toContain('Start a blank workout');
+  });
+
   test('Previous plans and Archived plans are rows with their counts; their lists open in place and stay collapsed until asked', async () => {
     useAppStore.setState(USER);
     const other = { id: 'p2', name: 'Push Pull Legs', isActive: 0, tags: [] };

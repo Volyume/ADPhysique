@@ -485,20 +485,25 @@ describe('one header family (F-128, F-129, F-337)', () => {
   // through the mock above, so these tests see the real width dependency.
   const outerPad = (el) => mergeStyle(el.toJSON().props.style).paddingHorizontal;
 
-  test('the theme the tests see is width-dependent, as the real hook is (screenPadding 16 at 412, 12 at 360)', () => {
+  // LOC-975 (D12): with the redesign on, `t.screenPadding` IS the page token (24, 16 at 360 and under), so a screen
+  // that reads it and a screen on a Page sit on one edge. A screen that pads its content with it and draws a header
+  // outside a Page gives that header the page side with `PageHeader`.
+  test('the theme the tests see is width-dependent, as the real hook is (screenPadding is the page token: 24 at 412, 16 at 360 and 320)', () => {
     const useTheme = require('../../hooks/useTheme').default;
     const Probe = ({ out }) => { out.side = useTheme().screenPadding; return null; };
     const at = (w) => withWindow(w, 1, () => { const o = {}; render(<Probe out={o} />); return o.side; });
-    expect([at(412), at(360), at(320)]).toEqual([16, 12, 12]);
+    expect([at(412), at(360), at(320)]).toEqual([24, 16, 16]);
   });
 
-  test('outside a Page, BackHeader, ModalHeader and both ScreenHeader members pad 16 at 412, 360 and 320', () => {
-    for (const w of [412, 360, 320]) {
+  test('outside a Page, BackHeader, ModalHeader and both ScreenHeader members pad the page token: 24 at 412, 16 at 360 and 320 (LOC-975, D12)', () => {
+    // One source for the page side: a bare header and the content under it (t.screenPadding or usePageSide())
+    // share the token, so no screen needs a PageHeader wrapper to line up.
+    for (const [w, side] of [[412, 24], [360, 16], [320, 16]]) {
       withWindow(w, 1, () => {
-        expect([w, outerPad(render(<BackHeader title="Plan" onBack={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ModalHeader title="Add food" onClose={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ScreenHeader variant="stack" title="Plan" onBack={() => {}} />))]).toEqual([w, 16]);
-        expect([w, outerPad(render(<ScreenHeader variant="sheet" title="Add food" onClose={() => {}} />))]).toEqual([w, 16]);
+        expect([w, outerPad(render(<BackHeader title="Plan" onBack={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ModalHeader title="Add food" onClose={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ScreenHeader variant="stack" title="Plan" onBack={() => {}} />))]).toEqual([w, side]);
+        expect([w, outerPad(render(<ScreenHeader variant="sheet" title="Add food" onClose={() => {}} />))]).toEqual([w, side]);
       });
     }
   });

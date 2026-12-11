@@ -16,9 +16,10 @@ import { SkeletonPage, AttentionLine } from '../components/States';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
-import { usePageSide } from '../components/Page';
+import { usePageSide, tabRootContentStyle } from '../components/Page';
 import { SegmentBar } from '../components/WorkoutMarks';
-import { SectionHead, ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
+import SectionHeader from '../components/SectionHeader';
+import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
 import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
 import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
 import Button from '../components/Button';
@@ -1433,7 +1434,7 @@ export default function PlansScreen({ navigation }) {
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }, tabRootContentStyle(t)]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
       >
         <ScreenHeader title="Train" />
@@ -1478,10 +1479,10 @@ export default function PlansScreen({ navigation }) {
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
 
-            <SectionHead
+            <SectionHeader
               title="Workouts"
               linkLabel="View full plan"
-              onLink={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
+              onLinkPress={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
             />
             <WorkoutSequence items={sequence} onOpen={(it) => navigation.navigate('RoutineDetail', { routineId: it.routineId })} />
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
@@ -1550,11 +1551,11 @@ export default function PlansScreen({ navigation }) {
         {/* Recent sessions: compact rows (date, minutes, sets), the newest with a subdued Repeat. */}
         {trainWeek.recentSessions.length > 0 ? (
           <View style={styles.section}>
-            <SectionHead
+            <SectionHeader
               title="Recent sessions"
               linkLabel="All sessions"
               linkAccessibilityLabel="See all sessions"
-              onLink={() => navigation.navigate('WorkoutHistory')}
+              onLinkPress={() => navigation.navigate('WorkoutHistory')}
             />
             <NavGroup>
               {trainWeek.recentSessions.map((w, i) => {
@@ -1586,7 +1587,7 @@ export default function PlansScreen({ navigation }) {
         {/* Saved workouts: the row opens its options (Start, Edit, Delete); Start is also on the row. */}
         {templates.length > 0 ? (
           <View style={styles.section}>
-            <SectionHead title="Saved workouts" />
+            <SectionHeader title="Saved workouts" />
             <NavGroup>
               {templates.map((routine, i) => (
                 <NavRow
@@ -1607,7 +1608,7 @@ export default function PlansScreen({ navigation }) {
         {!planUnknown ? (
           <>
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
-            <SectionHead title={activePlan ? 'Manage programme' : 'Plans'} />
+            <SectionHeader title={activePlan ? 'Manage programme' : 'Plans'} />
             <NavGroup>
               {activePlan ? (
                 <NavRow first label="Adjust training plan" sub="Schedule, equipment and focus" onPress={() => navigation.navigate('PlanUpdate')} />
@@ -1617,6 +1618,15 @@ export default function PlansScreen({ navigation }) {
               ) : null}
               <NavRow first={!activePlan} label="Plan library" sub={activePlan ? 'Ready-made plans to start' : undefined} onPress={() => navigation.navigate('PlanLibrary')} />
               <NavRow label="Create your own" sub="Build a plan from scratch" onPress={() => navigation.navigate('ManualBuilder')} />
+              {/* LOC-975 (D11): the empty Today no longer offers a blank workout, so with no plan Train does (a
+                  person with no plan can still train). With a plan it is on Today's week-complete hero. */}
+              {!activePlan ? (
+                <NavRow
+                  label="Start a blank workout"
+                  sub="Add exercises as you go"
+                  onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
+                />
+              ) : null}
               {!activePlan ? (
                 <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
               ) : null}
@@ -1688,7 +1698,7 @@ export default function PlansScreen({ navigation }) {
               "Your setup" group, with the same section spacing as Plans above it. */}
           {!activePlan ? (
             <View style={styles.section}>
-              <SectionHead title="Your setup" />
+              <SectionHeader title="Your setup" />
               <NavGroup>
                 <NavRow first label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
                 <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />

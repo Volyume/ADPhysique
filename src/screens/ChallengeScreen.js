@@ -23,6 +23,7 @@ import { View, StyleSheet, ScrollView, RefreshControl, Linking } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import EmptyState from '../components/EmptyState';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import SectionHeader from '../components/community/SectionHeader';
@@ -335,7 +336,7 @@ export default function ChallengeScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <BackHeader title="Challenge" />
+      <PageHeader><BackHeader title="Challenge" /></PageHeader>
       <ScrollView
         contentContainerStyle={styles.list}
         refreshControl={phase === 'ready' ? (

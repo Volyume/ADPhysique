@@ -77,7 +77,7 @@ describe('BodyMetricsScreen withholds: every one is the policy module\'s (D214 a
     expect(SOURCE).toMatch(/const policy = useMemo\(\(\) => bodyMetricsPolicy\(\{ edFlag, wellbeingMode \}\), \[edFlag, wellbeingMode\]\);/);
     expect(SOURCE).toMatch(/const \[edFlag, setEdFlag\] = useState\(undefined\);/);
     expect(SOURCE).toMatch(/const \[wellbeingMode, setWellbeingMode\] = useState\(undefined\);/);
-    expect(SOURCE).toMatch(/if \(!policy\.ready\) \{\s*return \(\s*<SafeAreaView[\s\S]*?<BackHeader title="Body metrics" \/>\s*<\/SafeAreaView>\s*\);\s*\}/);
+    expect(SOURCE).toMatch(/if \(!policy\.ready\) \{\s*return \(\s*<SafeAreaView[\s\S]*?<BackHeader title="Body metrics" \/>(?:<\/PageHeader>)?\s*<\/SafeAreaView>\s*\);\s*\}/);
   });
 
   test('every section of the policy is read by the screen, and the verdict slot carries the policy line', () => {

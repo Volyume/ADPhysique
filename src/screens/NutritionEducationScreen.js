@@ -20,6 +20,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
+import { PageHeader } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import { redesignTokens } from '../styles/theme';
 
@@ -60,7 +61,7 @@ export default function NutritionEducationScreen() {
   const t = useTheme();
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
-      <BackHeader title="Nutrition basics" />
+      <PageHeader><BackHeader title="Nutrition basics" /></PageHeader>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <Type role="sub" tone="muted">

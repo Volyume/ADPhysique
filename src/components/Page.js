@@ -11,7 +11,7 @@
 import { createContext, useContext } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import useTheme from '../hooks/useTheme';
-import { redesignTokens } from '../styles/theme';
+import { redesignTokens, spacing } from '../styles/theme';
 
 /**
  * The side a `Page` gives its content, offered to anything inside it (the header in its `header`
@@ -28,6 +28,29 @@ export function useHeaderSide(fallback) {
 }
 
 /**
+ * The page token for a body that is not inside a `Page` (LOC-975, D12): a bottom sheet's gutter, the content
+ * under a bare stack header, a row's own gutter. With the redesign on it is the page token for the live width
+ * (24, or 16 at 360 and under), the same number `t.screenPadding` and `usePageSide()` give; with it off it keeps the
+ * fixed 16 (`spacing.lg`) the old look always drew. It reads no `Page` context, so a body and the header over it
+ * never differ.
+ */
+export function useBodySide() {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  return t.redesign ? redesignTokens.space.pageSide(width) : spacing.lg;
+}
+
+/**
+ * The side a stack or sheet header pads by (LOC-975, D12). Inside a Page (or a PageHeader) it is that page's side;
+ * outside one it is `useBodySide()`, so a bare header and the body under it share one edge and no screen needs a
+ * wrapper just to line up.
+ */
+export function useStackHeaderSide() {
+  const bodySide = useBodySide();
+  return useHeaderSide(bodySide);
+}
+
+/**
  * Gives a header the page side, for a screen that lays out its own scroller with `usePageSide()` and so draws
  * its header outside a `Page`: the header and the content under it share one edge (LOC-866).
  * @param {{ children?: any }} props
@@ -35,6 +58,16 @@ export function useHeaderSide(fallback) {
 export function PageHeader({ children }) {
   const { width } = useWindowDimensions();
   return <PageSideContext.Provider value={redesignTokens.space.pageSide(width)}>{children}</PageSideContext.Provider>;
+}
+
+/**
+ * The top inset of a tab root's scroller, from the one token (`space.tabRootTop`), so Today, Train, Nutrition
+ * and Progress, which lay out their own scroller, sit their title where Coach (a `Page` with its header outside
+ * the scroller) does. With the redesign off a root keeps the padding it always had (LOC-975, D2/C1).
+ * @param {{ redesign?: boolean }} theme the live theme (`useTheme()`)
+ */
+export function tabRootContentStyle(theme) {
+  return theme && theme.redesign ? { paddingTop: redesignTokens.space.tabRootTop } : null;
 }
 
 /** The page's side padding at the current width. */

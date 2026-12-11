@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
-import { Divider } from '../components/Page';
+import { Divider, PageHeader } from '../components/Page';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
@@ -538,7 +538,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <BackHeader title="Plan library" />
+      <PageHeader><BackHeader title="Plan library" /></PageHeader>
 
       <View style={[styles.filterPanel, live.filterPanel]}>
         <SearchBar
