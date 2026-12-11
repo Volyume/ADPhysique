@@ -42,7 +42,7 @@ Output:
 <out>/NNN-ScreenName.png                 one full-height PNG per registered screen (dark, persona "Alex")
 <out>/NNN-ScreenName-<variant>.png       its extra states (see below)
 <out>/index.html, report.md              contact sheet by group; per-screen detail
-<out>/welcome/{today,workout,nutrition}.jpg, <out>/store/{play,appstore}/NN-name.png
+<out>/welcome/{today,train,progress}.jpg, <out>/store/{play,appstore}/NN-name.png
 <phone>/jpg/NNN-ScreenName[-variant].jpg 540 px wide, quality 72, full height
 <phone>/manifest.json                    one object per render (file, screen, variant, group, heightPx, state, error, ...)
 ```
@@ -232,8 +232,9 @@ D145): Today, a set being logged, the day's nutrition. The founder,
 they are rendered here from the current app and refreshed whenever those
 screens change (register D211).
 
-`run.sh` makes them on every run: the Welcome pass mounts Today, the active
-workout and Nutrition for the same "Alex" persona as one phone screen each
+`run.sh` makes them on every run: the Welcome pass mounts Today, Train and Progress
+(owner card p3, 11 Dec 2026, F-024: the Welcome screen shows the new screens; light
+theme; `PAPER_RENDER_SET=welcome PAPER_RENDER_REDESIGN=1 bash run.sh` makes only these) for the same "Alex" persona as one phone screen each
 (`treeToHtml` `opts.phone`: the screen fills the height, the real
 `VolyumeTabBar` sits at its foot, the fold line is not drawn), on a clean
 account (the how-you-train offer and the meal-reminder offer dismissed through
@@ -241,8 +242,8 @@ the storage keys their own buttons write, removed again after the pass);
 `welcome.js` shoots each at 412 CSS pixels and twice the density, crops the
 phone height (headless Chromium leaves the bottom of its window unpainted, so
 the window is shot taller), scales to the assets' 480 x 940 and encodes JPEG
-with CanvasKit, into `<out>/welcome/{today,workout,nutrition}.jpg`. It never
-writes into `assets/`: copy the three files over `assets/welcome/` after
+with CanvasKit, into `<out>/welcome/{today,train,progress}.jpg`. It never
+writes into `assets/`: copy the three files into `assets/welcome/` after
 looking at them.
 
 Skia drawing (the calorie ring) renders for real: the Skia mock in

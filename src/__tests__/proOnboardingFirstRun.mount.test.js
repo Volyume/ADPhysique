@@ -37,6 +37,15 @@ jest.mock('../lib/proOnboardingDraft', () => ({
   saveDraft: (...a) => mockSaveDraft(...a),
   clearDraft: (...a) => mockClearDraft(...a),
 }));
+// The step 8 hook value and the verdict taken at write time can disagree (F-031
+// review): the tests below set them independently.
+let mockHookAllows = true;
+let mockFreshAllows = true;
+jest.mock('../lib/safetyState', () => ({
+  ...jest.requireActual('../lib/safetyState'),
+  weightReminderPromptAllowed: () => mockHookAllows,
+  mayPromptWeightReminders: async () => mockFreshAllows,
+}));
 jest.mock('../lib/telemetry/growth', () => ({
   trackNow: (...a) => mockTrackNow(...a),
   trackFeatureSeen: jest.fn(),
@@ -395,5 +404,85 @@ describe('F-031 nothing is pre-selected', () => {
     expect(src).toMatch(/\[checkinDay, setCheckinDay\] = useState\(null\)/);
     expect(src).toMatch(/\[localHeightUnits, setLocalHeightUnits\] = useState\(null\)/);
     expect(src).not.toMatch(/regionUnits|defaultBodyWeightUnit|defaultHeightUnit/);
+  });
+});
+
+// LOC-877 review finding 2 (F-031): the morning reminder is never written or
+// scheduled without a chosen hour, even when the screen's safety hook and the
+// fresh verdict taken at write time disagree.
+describe('F-031 the morning reminder needs a chosen hour at write time', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'screens', 'ProOnboardingScreen.js'), 'utf8');
+
+  test('the fresh safety verdict is combined with "an hour was chosen" before anything is written', () => {
+    expect(src).toMatch(/const offerWeight = \(await mayPromptWeightReminders\(user\?\.id, \{ scoffScore: userProfile\?\.scoffScore \}\)\)\s*&& morningHour != null;/);
+    // Every later use of the hour sits behind that value.
+    expect(src).toMatch(/\.\.\.\(offerWeight \? \{ morningEnabled: true, morningHour, morningMinute: 0 \} : \{\}\)/);
+    expect(src).toMatch(/if \(offerWeight\) await setPrefRow\(user\.id, 'morning_weight'/);
+    expect(src).toMatch(/if \(weightOfferedRef\.current\) \{\s*\n\s*await scheduleMorningWeightNotification\(morningHour, 0\);/);
+  });
+
+  test('the withhold is unchanged: no safety verdict, no morning reminder', () => {
+    // An offer the safety state withholds still short-circuits first.
+    expect(src).toMatch(/await mayPromptWeightReminders\(user\?\.id, \{ scoffScore: userProfile\?\.scoffScore \}\)\)\s*&& morningHour != null/);
+  });
+});
+
+describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
+  const AS = () => require('@react-native-async-storage/async-storage').default
+    ?? require('@react-native-async-storage/async-storage');
+  async function finishCoachingStep8() {
+    seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'build' } } });
+    const { tree } = await mountWizard({ route: { name: 'ProOnboarding', params: { mode: 'coaching' } } });
+    await press(tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
+      && /^Keep my current plan/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0]
+      ?? tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
+    await press(withLabel(tree, 'Check in on Monday')[0]);
+    await press(withLabel(tree, 'Continue')[0]);
+    return tree;
+  }
+  afterEach(() => { mockHookAllows = true; mockFreshAllows = true; });
+
+  test('hook says no (so no hour was asked), fresh verdict says yes: the morning reminder is NOT written', async () => {
+    mockHookAllows = false; mockFreshAllows = true;
+    await AS().clear();
+    const tree = await finishCoachingStep8();
+    try {
+      const raw = await AS().getItem('@volyume_notification_prefs');
+      const prefs = raw ? JSON.parse(raw) : {};
+      expect(prefs.checkinEnabled).toBe(true);
+      expect(prefs.checkinDay).toBe(1);
+      expect(prefs.morningEnabled).toBeUndefined();
+      expect(prefs.morningHour).toBeUndefined();
+      expect(raw ?? '').not.toContain('null');
+    } finally { unmountTree(tree); }
+  });
+
+  test('both allow and an hour was chosen: it is written (the offer is not lost)', async () => {
+    mockHookAllows = true; mockFreshAllows = true;
+    await AS().clear();
+    seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'build', morningHour: 8 } } });
+    const { tree } = await mountWizard({ route: { name: 'ProOnboarding', params: { mode: 'coaching' } } });
+    try {
+      await press(tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.accessibilityLabel ?? n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
+      await press(withLabel(tree, 'Check in on Monday')[0]);
+      await press(withLabel(tree, 'Continue')[0]);
+      const prefs = JSON.parse(await AS().getItem('@volyume_notification_prefs'));
+      expect(prefs.morningEnabled).toBe(true);
+      expect(prefs.morningHour).toBe(8);
+    } finally { unmountTree(tree); }
+  });
+
+  test('the safety withhold still wins: fresh verdict no, hour chosen, nothing written', async () => {
+    mockHookAllows = true; mockFreshAllows = false;
+    await AS().clear();
+    seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'build', morningHour: 8 } } });
+    const { tree } = await mountWizard({ route: { name: 'ProOnboarding', params: { mode: 'coaching' } } });
+    try {
+      await press(tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.accessibilityLabel ?? n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
+      await press(withLabel(tree, 'Check in on Monday')[0]);
+      await press(withLabel(tree, 'Continue')[0]);
+      const prefs = JSON.parse(await AS().getItem('@volyume_notification_prefs'));
+      expect(prefs.morningEnabled).toBeUndefined();
+    } finally { unmountTree(tree); }
   });
 });

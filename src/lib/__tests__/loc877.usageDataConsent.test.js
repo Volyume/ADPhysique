@@ -54,21 +54,29 @@ describe('F-006: stored value shape and reading', () => {
   beforeEach(async () => { await store().clear(); });
 
   test('nothing stored is no consent; a stored granted:true is consent', async () => {
-    expect((await loadPrivacyPrefs()).prefs).toBeNull();
-    await store().setItem(USAGE_DATA_CONSENT_KEY, usageDataConsentValue(true));
-    expect((await loadPrivacyPrefs()).prefs).toEqual({ analyticsConsent: true });
-    await store().setItem(USAGE_DATA_CONSENT_KEY, usageDataConsentValue(false));
-    expect((await loadPrivacyPrefs()).prefs).toEqual({ analyticsConsent: false });
+    expect((await loadPrivacyPrefs('u1')).prefs).toBeNull();
+    await store().setItem(USAGE_DATA_CONSENT_KEY, usageDataConsentValue(true, 'u1'));
+    expect((await loadPrivacyPrefs('u1')).prefs).toEqual({ analyticsConsent: true });
+    await store().setItem(USAGE_DATA_CONSENT_KEY, usageDataConsentValue(false, 'u1'));
+    expect((await loadPrivacyPrefs('u1')).prefs).toEqual({ analyticsConsent: false });
+  });
+
+  test('a yes that belongs to another account, or to nobody, is not consent', async () => {
+    await store().setItem(USAGE_DATA_CONSENT_KEY, usageDataConsentValue(true, 'u1'));
+    expect((await loadPrivacyPrefs('u2')).prefs).toEqual({ analyticsConsent: false });
+    expect((await loadPrivacyPrefs(null)).prefs).toBeNull();
+    await store().setItem(USAGE_DATA_CONSENT_KEY, '{"granted":true}');
+    expect((await loadPrivacyPrefs('u1')).prefs).toEqual({ analyticsConsent: false });
   });
 
   test('an old analyticsOptOut:false is NOT read as a yes', async () => {
     await store().setItem(PRIVACY_PREFS_KEY, JSON.stringify({ analyticsOptOut: false }));
-    expect((await loadPrivacyPrefs()).prefs).toBeNull();
+    expect((await loadPrivacyPrefs('u1')).prefs).toBeNull();
   });
 
   test('a malformed value is not consent', async () => {
-    await store().setItem(USAGE_DATA_CONSENT_KEY, '{"granted":"yes"}');
-    expect((await loadPrivacyPrefs()).prefs).toEqual({ analyticsConsent: false });
+    await store().setItem(USAGE_DATA_CONSENT_KEY, '{"granted":"yes","uid":"u1"}');
+    expect((await loadPrivacyPrefs('u1')).prefs).toEqual({ analyticsConsent: false });
   });
 });
 

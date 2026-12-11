@@ -126,7 +126,7 @@ describe('F-3 / F-006: the Share usage data toggle is opt-in and drives telemetr
     expect(useAppStore.getState().privacy.analyticsConsent).toBe(true);
     expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(true);
     const raw = await AsyncStorage.getItem(USAGE_DATA_CONSENT_KEY);
-    expect(JSON.parse(raw)).toEqual({ granted: true });
+    expect(JSON.parse(raw)).toEqual({ granted: true, uid: 'user-1' });
     expect(mockNotePrefWrite).toHaveBeenCalledWith(USAGE_DATA_CONSENT_KEY);
   });
 
@@ -135,11 +135,11 @@ describe('F-3 / F-006: the Share usage data toggle is opt-in and drives telemetr
     await useAppStore.getState().setAnalyticsConsent(true);
     await useAppStore.getState().setAnalyticsConsent(false);
     expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(false);
-    expect(syncUserPref).toHaveBeenLastCalledWith('user-1', USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: false }));
+    expect(syncUserPref).toHaveBeenLastCalledWith('user-1', USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: false, uid: 'user-1' }));
   });
 
   test('a stored yes is honoured on load', async () => {
-    await AsyncStorage.setItem(USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: true }));
+    await AsyncStorage.setItem(USAGE_DATA_CONSENT_KEY, JSON.stringify({ granted: true, uid: 'user-1' }));
     await useAppStore.getState().loadPrivacyPrefs();
     expect(useAppStore.getState().privacy.analyticsConsent).toBe(true);
     expect(mockSetTelemetryEnabled).toHaveBeenLastCalledWith(true);

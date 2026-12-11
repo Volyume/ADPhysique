@@ -68,8 +68,8 @@ export default function StartChoiceScreen({ navigation }) {
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
   const busy = useRef(false);
-  // Hold a blank screen until the draft check settles, so a person who already
-  // chose coaching never sees the choice flash.
+  // Hold a blank screen until the draft check settles, so the resume action
+  // is on screen from the first frame and does not pop in under the choices.
   const [checked, setChecked] = useState(false);
   const [choice, setChoice] = useState(null);
   const [hasDraft, setHasDraft] = useState(false);

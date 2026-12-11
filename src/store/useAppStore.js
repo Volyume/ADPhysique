@@ -2536,7 +2536,18 @@ const useAppStore = create((set, get) => ({
   privacy: { analyticsConsent: false },
   privacyLoaded: false,
   loadPrivacyPrefs: async () => {
-    const { prefs, readFailed } = await loadPrivacyPrefs();
+    // Consent belongs to the signed-in account (see privacyPrefs.js). With
+    // nobody signed in nothing is read, `privacyLoaded` stays false, and App.js
+    // loads it when a user appears.
+    const uid = get().user?.id ?? null;
+    if (!uid) {
+      applyTelemetryEnabled(false);
+      set({ privacy: { analyticsConsent: false } });
+      return;
+    }
+    const { prefs, readFailed } = await loadPrivacyPrefs(uid);
+    // The account changed while the read was in flight: that read is not theirs.
+    if ((get().user?.id ?? null) !== uid) return;
     if (prefs) set({ privacy: { ...get().privacy, ...prefs } });
     else if (!readFailed) set({ privacy: { ...get().privacy, analyticsConsent: false } });
     set({ privacyLoaded: true });
@@ -2553,7 +2564,7 @@ const useAppStore = create((set, get) => ({
     const next = { ...get().privacy, analyticsConsent: granted };
     set({ privacy: next });
     applyTelemetryEnabled(granted);
-    const stored = usageDataConsentValue(granted);
+    const stored = usageDataConsentValue(granted, get().user?.id ?? null);
     try { await AsyncStorage.setItem(USAGE_DATA_CONSENT_KEY, stored); } catch (_) { /* tolerate: the in-memory choice stands */ }
     try {
       // Guarded pref: stamp the edit so a stale device cannot flip it back,
@@ -2586,5 +2597,25 @@ function applyTelemetryEnabled(enabled) {
 if (_observability?.instrumentStore) {
   try { _observability.instrumentStore(useAppStore); } catch (_) {}
 }
+
+// F-006: usage-data consent is per PERSON. Sign-out does not reload the app, so
+// this store and the telemetry transport's module flag outlive the account;
+// without this, person A's "yes" would carry to person B on the same phone.
+// Whenever the signed-in account is left or replaced (sign-out, account
+// deletion, the cross-account transition), consent goes back to "no" in both
+// places and `privacyLoaded` drops, so App.js re-reads the choice for whoever
+// signs in next. It lives here, as a subscription, rather than inside the
+// sign-out action, whose wipe is pinned byte-for-byte
+// (deviceOnlyMedia.wipeUnchanged.guard); this only ever clears more state.
+// This is the in-memory half. The stored choice also names the account that
+// gave it (privacyPrefs.js), so a reload that runs before the storage wipe,
+// or a wipe that never runs, still cannot hand one account's yes to another.
+useAppStore.subscribe((state, prev) => {
+  const was = prev?.user?.id ?? null;
+  const now = state?.user?.id ?? null;
+  if (was === now) return;
+  applyTelemetryEnabled(false);
+  useAppStore.setState({ privacy: { analyticsConsent: false }, privacyLoaded: false });
+});
 
 export default useAppStore;

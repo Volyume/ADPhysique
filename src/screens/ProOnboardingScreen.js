@@ -1826,7 +1826,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // Read fresh, at the moment of writing, from the shared verdict. When the
     // offer was withheld nothing about the morning reminder is written, so a
     // setting the person already holds is kept untouched.
-    const offerWeight = await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore });
+    // F-031: the morning reminder is never written or scheduled without an
+    // hour the person chose. Step 8 only shows (and so only asks for) the hour
+    // while the screen's safety hook allows the offer; this fresh verdict can
+    // differ from it, and then there is no chosen hour to use.
+    const offerWeight = (await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore }))
+      && morningHour != null;
     weightOfferedRef.current = offerWeight;
     const prefs = {
       ...existingPrefs,
