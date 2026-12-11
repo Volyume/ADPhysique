@@ -32,7 +32,11 @@ import { redesignTokens } from '../../styles/theme';
 
 const S = redesignTokens.space;
 
-/** One panel title; its (i) sits right beside it. */
+/**
+ * One panel title; its (i) sits right beside it. The row does not wrap: the title is the part that gives way,
+ * wrapping its own words beside the glyph, so at 2.0x text the (i) never drops to a line of its own
+ * (LOC-978, render pass 2, decision defect "info glyphs on a line of their own").
+ */
 export function CardTitle({ title, tooltip }) {
   return (
     <View style={styles.titleRow}>
@@ -176,7 +180,7 @@ export function RapidLossAlert() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   titleText: { flexShrink: 1 },
   panelBody: { paddingHorizontal: S.lg, paddingTop: S.lg, paddingBottom: S.lg, gap: S.sm },
   rule: { marginVertical: S.xs },
@@ -185,9 +189,11 @@ const styles = StyleSheet.create({
   footerNotes: { paddingHorizontal: S.lg, paddingBottom: S.md, gap: S.sm },
   footerRow: { paddingHorizontal: S.lg },
   weekCard: { paddingVertical: S.xs },
-  weekRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
+  // The (i) or mark stays beside the row's FIRST line (its label) at any text size: when the value drops under
+  // the label at large text the glyph does not drift to the middle of the two lines (LOC-978, render pass 2).
+  weekRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm },
   weekMain: { flex: 1, minWidth: 0 },
-  weekGlyph: { width: S.lg + S.sm, alignItems: 'center', justifyContent: 'center' },
+  weekGlyph: { width: S.lg + S.sm, alignItems: 'center', justifyContent: 'center', paddingTop: S.sm },
   textRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.md, paddingHorizontal: S.lg, paddingVertical: S.md },
   textRowBody: { flex: 1, minWidth: 0, gap: S.xs },
   rapidLoss: { gap: S.sm },

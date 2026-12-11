@@ -199,3 +199,44 @@ describe('source guard', () => {
     expect(code).not.toMatch(/export function (StatChip|LedgerCard|WhyBlock|LinkRow)\b/);
   });
 });
+
+// LOC-978 (LOC-855 piece 9 corrective, render pass 2): the (i) beside "Training next week" and beside the 7-day trend
+// sat on a line of its own at 2.0x text. The title row wrapped as a whole (the title took the full line, so the glyph
+// wrapped under it), and a row's glyph centred between the label and the value that had dropped under it.
+describe('the (i) stays beside its title and its row at 2.0x text (render pass 2)', () => {
+  const RN = require('react-native');
+  const at2x = () => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 2 });
+
+  test('CardTitle: the title and its (i) are one row that does not wrap, so the title gives way, never the glyph', () => {
+    const spy = at2x();
+    try {
+      const tree = render(<CardTitle title="Training next week" tooltip="Volume is the number of hard sets." />);
+      expect(glyphs(tree)).toHaveLength(1);
+      const row = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'row' && styleOf(n).alignItems === 'center')[0];
+      expect(row).toBeTruthy();
+      expect(styleOf(row).flexWrap).toBeUndefined();
+      const title = tree.root.findAllByType(Text).find((n) => n.props.accessibilityRole === 'header');
+      expect(styleOf(title).flexShrink).toBe(1);
+    } finally { spy.mockRestore(); }
+  });
+
+  test('WeekRow: at 2.0x the (i) is beside the row\'s first line (its label), not centred between label and value', () => {
+    const spy = at2x();
+    try {
+      const tree = render(<WeekRow label="7-day trend" value="-0.3 kg" tooltip="The scale reading." first />);
+      expect(glyphs(tree)).toHaveLength(1);
+      const row = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'row' && styleOf(n).columnGap != null && styleOf(n).alignItems === 'flex-start')[0];
+      expect(row).toBeTruthy();
+      const column = tree.root.findAll((n) => n.type === 'View' && styleOf(n).width === 24)[0];
+      expect(styleOf(column).paddingTop).toBeGreaterThan(0);
+    } finally { spy.mockRestore(); }
+  });
+
+  test('source: neither the title row nor the Coach decision\'s adjustment label row wraps its glyph', () => {
+    const cards = fs.readFileSync(path.join(__dirname, '..', 'CoachOutputCards.js'), 'utf8');
+    const screen = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'screens', 'CoachOutputScreen.js'), 'utf8');
+    expect(cards).toMatch(/titleRow: \{ flexDirection: 'row', alignItems: 'center', columnGap: S\.sm \},/);
+    expect(screen).toMatch(/adjustmentLabelRow: \{ flexDirection: 'row', alignItems: 'center', columnGap: S\.sm \},/);
+    expect(`${cards}${screen}`).not.toMatch(/(titleRow|adjustmentLabelRow): \{[^}]*flexWrap/);
+  });
+});

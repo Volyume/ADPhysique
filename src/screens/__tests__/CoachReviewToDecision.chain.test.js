@@ -257,9 +257,9 @@ describe('Coach review row -> coaching decision, for the week that was advertise
     expect(text).toContain('2 of 4'); // last week's sessions
     expect(text).toContain('Very high'); // last week's soreness
     // next steps and the past decisions
-    // RE-PINNED (LOC-866, F-135): the history row is named "Past decisions" (the Coach home row and its screen use that name).
+    // RE-PINNED (LOC-978, render pass 2): the decision's history row is named "Coaching history", as the approved frame has it.
     expect(text).toContain('Next');
-    expect(text).toContain('Past decisions');
+    expect(text).toContain('Coaching history');
     // and the decision that was saved for it is the real one, not a hold for want of weigh-ins
     const saved = require('../../lib/database').saveCoachOutput.mock.calls.filter(([, d]) => d.weekStart === LAST_MONDAY);
     expect(saved.length).toBeGreaterThan(0);

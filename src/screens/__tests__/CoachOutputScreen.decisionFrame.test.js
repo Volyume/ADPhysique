@@ -321,14 +321,15 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     }
   });
 
-  test('Plan ahead is hairline rows with no amber tile, and the history row is "Past decisions"', async () => {
+  // RE-PINNED (LOC-978, render pass 2): the approved decision frame names the history row "Coaching history".
+  test('Plan ahead is hairline rows with no amber tile, and the history row is "Coaching history"', async () => {
     await arrange();
     const { tree, nav } = await mount();
     const text = flat(tree);
     expect(text).toContain('Plan next week\'s meals');
-    expect(text).toContain('Past decisions');
-    expect(text).not.toContain('Coaching history');
-    const row = tree.root.find((n) => n.props?.accessibilityLabel === 'Past decisions' && typeof n.props.onPress === 'function');
+    expect(text).toContain('Coaching history');
+    expect(text).not.toContain('Past decisions');
+    const row = tree.root.find((n) => n.props?.accessibilityLabel === 'Coaching history' && typeof n.props.onPress === 'function');
     await TestRenderer.act(async () => { row.props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
     // Done leaves the way it always did.

@@ -125,9 +125,10 @@ describe('Edge: empty arrays in expected-populated state', () => {
         // Progress tab and no longer repeats Progress's empty state (the
         // row's sub-line fails closed under calm mode / ED / screening, pinned
         // in YouScreen.redesign.test.js).
-        // RE-POINTED (LOC-866, owner brief section 7): the Progress link row is removed (Progress is its own
-        // tab), so Coach says nothing about Progress at all.
-        expect(text).not.toContain('Training, body, photos');
+        // RE-POINTED (LOC-866, owner brief section 7), then RE-POINTED AGAIN (LOC-978, render pass 2, C2): the approved
+        // Coach frame keeps the one Progress row. It repeats none of Progress's empty state; here the state is
+        // known and clear, so the row names what the tab holds (the quiet line is pinned in YouScreen.redesign.test.js).
+        expect(text).toContain('Training, body, photos and recovery');
         expect(text).toContain('No weekly review yet');
         expect(text).not.toContain('No sessions logged yet');
         expect(text).not.toContain('No training trends yet');

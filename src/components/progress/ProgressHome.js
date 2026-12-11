@@ -34,7 +34,6 @@ import { View, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { format } from 'date-fns/format';
 
-import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { NavRow, NavGroup } from '../NavRow';
 import { SkeletonCard } from '../Skeleton';
@@ -42,7 +41,7 @@ import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
 import SectionHeader from '../SectionHeader';
-import { Role, CalmNote, Rule, Stat } from './PageParts';
+import { Role, AddAction, CalmNote, Rule, Stat, Stats } from './PageParts';
 import Icon from '../Icon';
 import { ICON_MEANING } from '../../lib/iconMeaning';
 import PressableCard from '../PressableCard';
@@ -254,9 +253,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         )}
         {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
             which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
-        <View style={styles.action}>
-          <Button title="Log weight" icon="add" variant="tertiary" size="sm" fullWidth={false} style={styles.linkAction} onPress={go('BodyMetrics')} accessibilityLabel="Log weight" />
-        </View>
+        <AddAction label="Log weight" onPress={go('BodyMetrics')} />
       </View>
 
       {/* One hairline between blocks: the next block's own first row draws it when no heading sits between. */}
@@ -265,10 +262,10 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       {showWeek ? (
         <View>
           <SectionHeader title="Training this week" linkLabel="View volume" onLinkPress={go('VolumeHeatmap')} />
-          <View style={styles.stats}>
+          <Stats>
             <Stat value={week.workouts.value} label={week.workouts.label} ring={week.workouts.ring} />
             <Stat value={week.sets.value} label={week.sets.label} />
-          </View>
+          </Stats>
         </View>
       ) : null}
 
@@ -292,7 +289,8 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       <View>
         <SectionHeader title="Looking back" />
         <NavGroup>
-          <NavRow icon={ICON_MEANING.consistency} label="Consistency" onPress={go('Consistency')} />
+          {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). */}
+          <NavRow first icon={ICON_MEANING.consistency} label="Consistency" onPress={go('Consistency')} />
           <NavRow icon="newspaper-outline" label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
           <NavRow icon="calendar-outline" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
         </NavGroup>
@@ -308,10 +306,6 @@ const styles = StyleSheet.create({
   tight: { marginTop: pv.space.xs },
   tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
-  action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
   pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, borderRadius: pv.round.panel, padding: pv.space.lg, minHeight: pv.hit.min },
   pbText: { flex: 1, minWidth: 0, gap: pv.space.xs },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.xl, rowGap: pv.space.md, marginTop: pv.space.sm },
-  // A text action lines up with the heading above it: its own side padding is pulled back.
-  linkAction: { marginLeft: -pv.space.md },
 });
