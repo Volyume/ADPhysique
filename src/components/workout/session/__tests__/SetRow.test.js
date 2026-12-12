@@ -236,13 +236,31 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(one(byId(tree, 'c')).findAll((n) => n.type === 'Svg')).toHaveLength(0);
   });
 
-  test('next: the row itself sits on the surface tint; logged and pending rows do not', () => {
+  test('next: the row sits on the surface tint; pending has no fill', () => {
     const next = flat(one(byId(withCheck({ check: 'next' }), 'r')).props.style);
     expect(next.backgroundColor).toBe(pv.color.surface);
-    ['logged', 'pending'].forEach((check) => {
-      const s = flat(one(byId(withCheck({ check, wells: { weight: 70, reps: 8, state: check } }), 'r')).props.style);
-      expect(s.backgroundColor).toBeUndefined();
-    });
+    const pending = flat(one(byId(withCheck({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } }), 'r')).props.style);
+    expect(pending.backgroundColor).toBeUndefined();
+  });
+
+  test('F-202: a logged set colours the WHOLE row, in a fill that is not the next row\'s tint', () => {
+    const logged = flat(one(byId(withCheck({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } }), 'r')).props.style);
+    expect(logged.backgroundColor).toBe(pv.color.line);
+    expect(logged.backgroundColor).not.toBe(pv.color.surface);
+    // The tick and the spoken state stay alongside the fill.
+    const tree = withCheck({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } });
+    expect(glyphsIn(one(byId(tree, 'c'))).length).toBeGreaterThan(0);
+  });
+
+  test('F-202: ink and muted ink clear 4.5:1 on the logged row fill', () => {
+    const lum = (hex) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    expect(ratio(pv.color.ink, pv.color.line)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(pv.color.muted, pv.color.line)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('pending: no fill, a 1.5 dp outline in the quiet outline colour, no glyph, not pressable', () => {

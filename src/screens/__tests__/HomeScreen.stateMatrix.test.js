@@ -1025,14 +1025,15 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
 
 // ─── S17 — brand-new user, plan not yet generated ──────────────────────────
 describe('State matrix — S17: brand-new user, plan not yet generated', () => {
-  test('the no-plan EmptyState renders; the weigh-in strip does not (the empty Today is the approved frame, LOC-975 D11)', async () => {
+  test('the no-plan EmptyState renders, and the weigh-in strip with it (F-127 supersedes LOC-975 D11 for the log rows)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.heroNoPlan(tree)).toBe(true);
-    // Was: the strip still renders with no plan. The CEO ruled the empty Today shows "Choose your programme" only.
-    expect(REGION.todayStrip(tree)).toBe(false);
+    // LOC-975 D11 hid the strip with no plan; the CEO ruling on LOC-1025 (12 Dec, F-127) puts the one
+    // persistent log entry back in every Today state.
+    expect(REGION.todayStrip(tree)).toBe(true);
   });
 });
 

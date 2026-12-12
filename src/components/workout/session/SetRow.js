@@ -9,7 +9,8 @@
  *
  * Three states are told apart at a glance, by shape as well as colour, so none
  * of them depends on hue (F-188, F-189, F-422):
- *   logged       a filled ink box with a white tick, values in ink
+ *   logged       the whole row filled (F-202), a filled ink box with a white
+ *                tick, values in ink
  *   next         the set you are on: the row sits on the surface tint, its
  *                check is an empty box with a heavy ink outline and no tick
  *   pending      an empty box with the quiet outline (3:1 on white), not
@@ -452,7 +453,7 @@ export default function SetRow({
     </>
   );
 
-  const rowStyle = [styles.row, check === 'next' ? styles.rowActive : null];
+  const rowStyle = [styles.row, check === 'next' ? styles.rowActive : null, check === 'logged' ? styles.rowDone : null];
   if (onLongPressRow) {
     // The hold lives on the container with no onPress of its own, so the
     // children keep their plain presses. A Pressable claims every touch on it,
@@ -490,6 +491,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: pv.space.xs,
   },
   rowActive: { backgroundColor: pv.color.surface, borderRadius: pv.round.secondary, borderTopColor: pv.color.surface },
+  // F-202: a finished set colours the whole row, so completion reads at arm's
+  // length and not only from the tick. The hairline tone is the fill (darker
+  // than the next row's surface tint, so the two never read alike); ink and the
+  // muted ink both clear 4.5:1 on it, and the tick and the spoken state stay.
+  rowDone: { backgroundColor: pv.color.line, borderRadius: pv.round.secondary, borderTopColor: pv.color.line },
   line: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, minHeight: 56 },
   markerCol: { width: SET_COLUMNS.marker, alignItems: 'flex-start', justifyContent: 'center' },
   markerPress: { minHeight: 48 },

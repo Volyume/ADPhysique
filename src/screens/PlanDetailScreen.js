@@ -17,7 +17,7 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import {
   getProgrammeById, getRoutinesForPlan, getAllRoutineExerciseCounts,
   activatePlanWithBlock, archivePlan, isAuthoredBlockRunning,
-  createWorkout, getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
+  getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
   updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock,
 } from '../lib/database';
 import { PLAN_WHYTHIS_KEY } from '../lib/planAutoGen';
@@ -45,6 +45,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import { getPlanServeContextForRoutine, getCurrentWeekPlanSets } from '../lib/sessionAdjustments';
 import { useToast } from '../components/Toast';
+import SessionIntentSheet from '../components/SessionIntentSheet';
+import useSessionStart from '../hooks/useSessionStart';
 import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
 import { getSplitRationale } from '../lib/whyThisTemplates';
 import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuitRound';
@@ -83,12 +85,17 @@ export default function PlanDetailScreen({ navigation, route }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   // FOUNDER DECISION (fully free, no tier split): `tier` is no longer read
   // here -- the Duplicate action it used to gate is retired.
-  const { user, startWorkout, sessionLengthMinutes } = useAppStore(useShallow(s => ({
+  const { user, startWorkout, setSessionAdjustments, sessionLengthMinutes } = useAppStore(useShallow(s => ({
     user: s.user,
     startWorkout: s.startWorkout,
+    setSessionAdjustments: s.setSessionAdjustments,
     sessionLengthMinutes: s.userProfile?.sessionLengthMinutes ?? null,
   })));
   const toast = useToast();
+  // F-296: the plan day's Start runs the one start path Today uses.
+  const sessionStart = useSessionStart({
+    navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast,
+  });
   // C6 P9-04 (D97): the one activation entry point RB-3 missed - the
   // same synchronous guard as PlansScreen/PlanLibrary/ManualBuilder.
   const activatingRef = useRef(false);
@@ -362,7 +369,6 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   async function handleStartWorkout(routine) {
     try {
-      const workout = await createWorkout(user.id, routine.id);
       const withExercises = await getRoutineExercisesWithDetails(routine.id);
       const initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
         exercise, routineExercise, sets: [],
@@ -372,8 +378,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         groupKind: routineExercise?.groupKind ?? null,
         roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
       }));
-      startWorkout(workout, initialExercises);
-      navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false });
+      await sessionStart.begin({ routineId: routine.id, initialExercises, routineName: routine.name });
     } catch (e) {
       logError('PlanDetailScreen.handleStartWorkout', e, { userId: user?.id, routineId: routine?.id });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
@@ -847,6 +852,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         )}
       </ScrollView>
       {addElement}
+      <SessionIntentSheet {...sessionStart.sheetProps} />
     </SafeAreaView>
   );
 }

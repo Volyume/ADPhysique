@@ -34,6 +34,12 @@
  */
 // C6 (audit 2026-10-17): the screen reloads on focus; outside a navigator the
 // focus hook runs its effect once on mount.
+// LOC-1025: Repeat as-is takes the shared start path (useSessionStart + the readiness
+// sheet); this suite is about the history list, so both are stubbed here and the
+// start path has its own suite (src/lib/__tests__/sessionStart.test.js).
+const mockBegin = jest.fn();
+jest.mock('../../hooks/useSessionStart', () => ({ __esModule: true, default: () => ({ begin: (...a) => mockBegin(...a), sheetProps: {} }) }));
+jest.mock('../../components/SessionIntentSheet', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));

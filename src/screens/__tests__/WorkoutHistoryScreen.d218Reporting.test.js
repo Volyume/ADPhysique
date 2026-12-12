@@ -32,6 +32,12 @@
  */
 // C6 (audit 2026-10-17): the screen reloads on focus; outside a navigator the
 // focus hook runs its effect once on mount.
+// LOC-1025: Repeat as-is takes the shared start path (useSessionStart + the readiness
+// sheet); this suite is about the history list, so both are stubbed here and the
+// start path has its own suite (src/lib/__tests__/sessionStart.test.js).
+const mockBegin = jest.fn();
+jest.mock('../../hooks/useSessionStart', () => ({ __esModule: true, default: () => ({ begin: (...a) => mockBegin(...a), sheetProps: {} }) }));
+jest.mock('../../components/SessionIntentSheet', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
@@ -147,7 +153,6 @@ import { create, act } from 'react-test-renderer';
 import WorkoutHistoryScreen from '../WorkoutHistoryScreen';
 import PressableCard from '../../components/PressableCard';
 import SearchBar from '../../components/SearchBar';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import {
   getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween,
   getWorkoutSetsForWorkoutIds, getAllExercises, getExerciseLookup,
@@ -465,8 +470,8 @@ describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what 
     const tree = await mount();
     await openRepeatAsIs(tree);
 
-    expect(mockStartWorkout).toHaveBeenCalledTimes(1);
-    const [, initialExercises] = mockStartWorkout.mock.calls[0];
+    expect(mockBegin).toHaveBeenCalledTimes(1);
+    const [{ initialExercises }] = mockBegin.mock.calls[0];
     expect(initialExercises.map((e) => e.exercise.id)).toEqual(['ex-bench', 'ex-custom-gone', SURVIVOR_ID, 'ex-row']);
     expect(initialExercises.map((e) => e.exercise.name)).toEqual([
       'Bench Press', 'Cable Crunch Pro', 'Machine Lateral Raise', 'Barbell Row',
@@ -476,7 +481,6 @@ describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what 
       'One exercise from that session is not on this device, so it was left out.',
       { variant: 'info' },
     );
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'HomeTab', 'ActiveWorkout');
     expect(getAllExercises).not.toHaveBeenCalled();
   });
 
@@ -489,8 +493,8 @@ describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what 
     ]);
     const tree = await mount();
     await openRepeatAsIs(tree);
-    expect(mockStartWorkout).toHaveBeenCalledTimes(1);
-    expect(mockStartWorkout.mock.calls[0][1].map((e) => e.exercise.id)).toEqual(['ex-bench']);
+    expect(mockBegin).toHaveBeenCalledTimes(1);
+    expect(mockBegin.mock.calls[0][0].initialExercises.map((e) => e.exercise.id)).toEqual(['ex-bench']);
     expect(mockToastShow).toHaveBeenCalledTimes(1);
     expect(mockToastShow).toHaveBeenCalledWith(
       '3 exercises from that session are not on this device, so they were left out.',
@@ -502,7 +506,7 @@ describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what 
     getExerciseLookup.mockResolvedValue(null);
     const tree = await mount();
     await openRepeatAsIs(tree);
-    expect(mockStartWorkout).not.toHaveBeenCalled();
+    expect(mockBegin).not.toHaveBeenCalled();
     expect(mockToastShow).toHaveBeenCalledTimes(1);
     expect(mockToastShow).toHaveBeenCalledWith('Could not repeat that workout. Please try again.', { variant: 'error' });
   });
@@ -517,7 +521,7 @@ describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what 
     const tree = await mount();
     await openRepeatAsIs(tree);
     expect(mockToastShow).not.toHaveBeenCalled();
-    const [, initialExercises] = mockStartWorkout.mock.calls[0];
+    const [{ initialExercises }] = mockBegin.mock.calls[0];
     expect(initialExercises.map((e) => e.exercise.id)).toEqual([SURVIVOR_ID, 'ex-bench']);
     // Two working sets on the survivor (the warm-up is not a target set).
     expect(initialExercises[0].routineExercise.recommendedSets).toBe(2);

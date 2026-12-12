@@ -48,15 +48,17 @@ describe('HomeScreen pre-workout readiness sheet scrolls within a bounded height
   test('the intent BottomSheet opts into the scrollable body contract', () => {
     const win = intentSheetWindow();
     expect(win).toMatch(/<BottomSheet[\s\S]*visible=\{visible\}[\s\S]*scroll[\s\S]*>/);
-    // Home mounts it on its own flag.
-    expect(home).toMatch(/<SessionIntentSheet\s*\n\s*visible=\{showIntentPrompt\}/);
+    // Home mounts it from the shared start hook (F-296): visible, onClose and
+    // onConfirm come from useSessionStart's sheetProps.
+    expect(home).toContain('<SessionIntentSheet {...sessionStart.sheetProps} />');
   });
 
   test('dismiss and accessibility semantics are unchanged', () => {
     const win = intentSheetWindow();
     expect(win).toContain('onClose={onClose}');
     expect(win).toContain('accessibilityLabel="How are you feeling today"');
-    expect(home).toContain('onClose={() => { setShowIntentPrompt(false); pendingStartRef.current = null; }}');
+    const hook = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useSessionStart.js'), 'utf8');
+    expect(hook).toContain('onClose: () => { setShowSheet(false); pendingRef.current = null; },');
   });
 
   test('every choice is still present inside the (now scrollable) sheet: heading, readiness rows, three intent options, Skip, opt-out', () => {

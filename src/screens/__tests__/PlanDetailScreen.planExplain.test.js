@@ -20,7 +20,11 @@
 import { create, act } from 'react-test-renderer';
 import { TouchableOpacity } from 'react-native';
 
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }) => children,
+  // The readiness sheet the screen now mounts (F-296) reads the insets.
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
   // The screen hands useFocusEffect a stable useCallback, so [cb] runs it once.

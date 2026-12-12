@@ -17,20 +17,24 @@ import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import PeekMenu from '../components/PeekMenu';
 import useAppStore from '../store/useAppStore';
-import { createWorkout, getWorkoutSetsForWorkout, getRoutineExercisesWithDetails, getExerciseLookup, deleteWorkoutAndSets, uid } from '../lib/database';
+import { getWorkoutSetsForWorkout, getRoutineExercisesWithDetails, getExerciseLookup, deleteWorkoutAndSets, uid } from '../lib/database';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { groupSessionExercises } from '../lib/sessionReport';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import SessionIntentSheet from '../components/SessionIntentSheet';
+import useSessionStart from './useSessionStart';
 
 export default function useSessionOptions({ navigation, onDeleted }) {
-  const { user, startWorkout, session } = useAppStore(useShallow(s => ({ user: s.user, startWorkout: s.startWorkout, session: s.session })));
+  const { user, startWorkout, session, setSessionAdjustments } = useAppStore(useShallow(s => ({ user: s.user, startWorkout: s.startWorkout, session: s.session, setSessionAdjustments: s.setSessionAdjustments })));
   const toast = useToast();
   const peekRef = useRef(null);
+  // F-296: Repeat as-is takes the same start path as every other door (readiness
+  // ask, adjustments, opened in the stack the person is in).
+  const sessionStart = useSessionStart({ navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast });
 
   async function repeatAsIs(workout) {
     try {
-      const newWorkout = await createWorkout(user.id, workout.routineId || null);
       // Repeat-as-is should open with the same exercises as the original
       // session, not a blank workout. Pull them from the routine if linked;
       // otherwise pull from the session's logged sets so the user still
@@ -101,8 +105,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
           );
         }
       }
-      startWorkout(newWorkout, initialExercises);
-      navigateCrossTab(navigation, 'HomeTab', 'ActiveWorkout');
+      await sessionStart.begin({ routineId: workout.routineId || null, initialExercises });
     } catch (e) {
       logError('useSessionOptions.repeatAsIs', e, {
         userId: user?.id, workoutId: workout?.id, routineId: workout?.routineId,
@@ -179,5 +182,13 @@ export default function useSessionOptions({ navigation, onDeleted }) {
     });
   }
 
-  return { openOptions, menu: <PeekMenu ref={peekRef} /> };
+  return {
+    openOptions,
+    menu: (
+      <>
+        <PeekMenu ref={peekRef} />
+        <SessionIntentSheet {...sessionStart.sheetProps} />
+      </>
+    ),
+  };
 }

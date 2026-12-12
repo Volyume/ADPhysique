@@ -33,6 +33,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { getSessionWeeklyAllocation } from '../lib/sessionAdjustments';
 import PressableCard from './PressableCard';
+import { openLiveWorkout } from '../navigation/navigateCrossTab';
 import { colors, spacing, fontSize, fontWeight, circle, shadow, motion, type, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
@@ -139,10 +140,11 @@ export default function ActiveSessionMiniBar({ navigation }) {
     >
       <PressableCard
         style={[styles.bar, live.bar]}
-        // ActiveWorkout is registered in HomeStack, so from any other tab
-        // this must be the parent-tab form (the F4 silent-drop class), with
-        // initial: false per the lazy-tab rule.
-        onPress={() => navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false })}
+        // ActiveWorkout is registered in the Today and Train stacks, so this
+        // opens the copy that is live (openLiveWorkout), through the tab
+        // navigator (the F4 silent-drop class), with initial: false per the
+        // lazy-tab rule.
+        onPress={() => openLiveWorkout(navigation)}
         accessibilityLabel={`Workout in progress: ${exerciseName}. Return to your session.`}
       >
         <LiveDot reduceMotion={reduceMotion} live={live.liveDot} />

@@ -393,7 +393,8 @@ describe('THE POINTER IS RETIRED', () => {
     const home = read('screens/HomeScreen.js');
     const plans = read('screens/PlansScreen.js');
     expect(home).toMatch(/mesocycleWeekId:\s*programmePosition\?\.activeWeekId/);
-    expect(home).toMatch(/mesocycleWeekId:\s*pending\.mesocycleWeekId/);
+    // RE-POINTED (F-296): the pending week reaches createWorkout in the one shared start path.
+    expect(read('lib/sessionStart.js')).toMatch(/mesocycleWeekId:\s*pending\.mesocycleWeekId/);
     expect(plans).toMatch(/mesocycleWeekId:\s*position\?\.activeWeekId/);
   });
 

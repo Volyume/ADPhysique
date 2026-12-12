@@ -627,6 +627,16 @@ function PlansStack({ navigation }) {
           the same way) and Back returns to Train. ShareCard and ClipCamera ride
           along as WorkoutSummary's own outbound targets (transitive closure): a
           summary opened from Train must still share. */}
+      {/* F-295: a workout started from Train opens here, in Train's own stack, so
+          Back and the finished session's close return to Train and the person is
+          never switched to Today. A deliberate duplicate registration of the
+          Today stack's ActiveWorkout; its outbound routes (WorkoutSummary,
+          ShareCard, ClipCamera, WorkoutExerciseDetail, ManageRecords,
+          SettingsWorkout, HowYouTrain and ExerciseDetail) are all in this stack, as is
+          WorkoutSummary's CommunityCompose (the closure sweep in
+          capabilityRoutesReachable.test.js pins it).
+          openLiveWorkout (navigateCrossTab.js) returns to whichever copy is live. */}
+      <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
@@ -652,6 +662,12 @@ function PlansStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      {/* F-295 review: WorkoutSummary's auto-share strip ("Add a note") opens the
+          composer. A session started from Train now finishes into this stack's
+          WorkoutSummary, so the composer is registered here too (a navigate to a
+          sibling tab's route is dropped in silence). */}
+      <Stack.Screen name="CommunityCompose" component={CommunityComposeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="CommunityPost" component={CommunityPostScreen} options={heroZoomOptions({ headerShown: false })} />
       {/* ProUpgrade and FreeStarter removed -- see the dormant-screens
           comment near the lazyScreen declarations above. */}
     </Stack.Navigator>

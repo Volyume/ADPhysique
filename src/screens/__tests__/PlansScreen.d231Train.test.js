@@ -1144,9 +1144,9 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     expect(mockStartWorkout).toHaveBeenCalledTimes(1);
     expect(mockStartWorkout.mock.calls[0][0]).toEqual(expect.objectContaining({ id: 'new-workout' }));
     expect(mockStartWorkout.mock.calls[0][1].map((e) => e.exercise.id)).toEqual(['e1']);
-    expect(nav.navigate).toHaveBeenCalledWith('HomeTab', expect.objectContaining({
-      screen: 'ActiveWorkout', params: { starterSession: false },
-    }));
+    // F-295: Train opens the logger in its own stack, never the Today tab.
+    expect(nav.navigate).toHaveBeenCalledWith('ActiveWorkout', expect.objectContaining({ starterSession: false }));
+    expect(nav.navigate).not.toHaveBeenCalledWith('HomeTab', expect.anything());
   });
 
   test('with the readiness ask turned off, Repeat starts at once with no readiness, as Today\'s Start does', async () => {
@@ -1164,7 +1164,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
       intent: null, soreness24hBefore: null, sleepQuality: null, energyScore: null,
     }));
     expect(mockStartWorkout).toHaveBeenCalledTimes(1);
-    expect(nav.navigate).toHaveBeenCalledWith('HomeTab', expect.objectContaining({ screen: 'ActiveWorkout' }));
+    expect(nav.navigate).toHaveBeenCalledWith('ActiveWorkout', expect.anything());
   });
 
   test('a tap on an answer carries the intent and the readiness chips that were set', async () => {
