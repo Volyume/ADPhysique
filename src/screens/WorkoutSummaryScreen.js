@@ -2607,9 +2607,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         )}
       </KeyboardAwareScrollView>
-      {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the Done footer below, never on it. */}
-      <ToastSlot navigation={navigation} />
       </KeyboardGestureArea>
+      {/* LOC-1086: the toast is in the flow, directly above the Done footer, so the scroll gives up the room
+          and the toast never lies over "Save this workout to reuse" or any other control. */}
+      <ToastSlot inline navigation={navigation} />
 
       {/* Sticky footer, a NORMAL-FLOW sibling below the scroll (not an overlay).
           Flat spacing.lg bottom token, never insets.bottom: R2-5 (2026-07-11)

@@ -119,7 +119,10 @@ describe('rest is a compact strip docked outside the workspace scroll (failure 2
   // drain line is the 2 dp line along the top, and the controls keep their
   // spoken names and the held-repeat and clamp behaviour.
   test('the strip is the one compact variant: ink panel, no tall card, 48 dp controls, a 2 dp drain line', () => {
-    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
+    // RE-PINNED (LOC-1100, PDF p02): the rest timer is a paper card with a hairline and Adjust, not the ink strip.
+    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.paper,/);
+    expect(REST).not.toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
+    expect(REST).toContain('testID="volyume-rest-adjust"');
     expect(REST).not.toMatch(/minHeight: 64/);
     expect(REST).not.toMatch(/fontSize: 2\d/);
     expect(REST).toMatch(/adjust: \{\s*minHeight: 48,/);

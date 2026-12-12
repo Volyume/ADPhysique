@@ -59,13 +59,23 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     // separate Next button. The approved layout has one: a PrimaryButton under
     // the table, always present except on the last exercise. Same pinned
     // testID, same handler as the auto-advance runs.
-    expect(SRC).toContain('{!isLastExercise ? (\n            <View style={styles.advance}>');
-    const advIdx = SRC.indexOf('<View style={styles.advance}>');
-    const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n          ) : null}', advIdx));
+    // RE-PINNED (LOC-1100): Previous exercise is now a visible button BESIDE Next (PDF p02), in the same block;
+    // Next stays a PrimaryButton, left out on the last exercise, with the same testID and handler.
+    // RE-PINNED (LOC-1100, owner "Build to the PDF", p02): the block is docked under the rest card, OUTSIDE the
+    // workspace scroll, so Previous and Next exercise are on screen at 360 and at large text, not below the fold.
+    expect(SRC).toContain('{!inputOpen && (!isLastExercise || (previousExerciseName && !stackAdvance)) ? (\n          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
+    expect(SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>')).toBeGreaterThan(SRC.indexOf('<RestTimer controlsHidden={inputOpen} />'));
+    const advIdx = SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
+    const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n        ) : null}', advIdx));
     expect(advance).toContain('<PrimaryButton');
     expect(advance).toContain('label="Next exercise"');
     expect(advance).toContain('onPress={handleNextExercise}');
     expect(advance).toContain('testID="volyume-btn-next-exercise"');
+    expect(advance).toContain('{!isLastExercise ? (');
+    // RE-PINNED (LOC-1100, large text): the Previous button is one element (previousButton); it is docked here
+    // beside Next at normal text and drawn at the foot of the sets at large text.
+    expect(advance).toContain('{previousButton}');
+    expect(SRC).toContain('testID="volyume-btn-previous-exercise"');
     // No second finish control is drawn with it (R3 law): the advance block
     // never offers Finish, and the bottom bar and the finish primary stay gone.
     expect(advance).not.toContain('handleFinishWorkout');
