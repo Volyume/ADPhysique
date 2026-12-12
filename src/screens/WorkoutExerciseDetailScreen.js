@@ -11,8 +11,9 @@
  * Layout (fixed, scrolling, fixed): a header with the "Workout" back control
  * and the session clock, the exercise name and "group · equipment", the three
  * tabs; an independently scrolling body; and a footer with the rest countdown
- * and "Return to workout". From 1.3x text the name moves into the scrolling
- * body so the fixed parts never eat the screen.
+ * and "Return to workout". The name stays in the fixed header at every text
+ * size (two lines, PDF p03 to p05); from 1.3x text only the "group · equipment"
+ * line moves into the scrolling body so the fixed parts never eat the screen.
  *
  * It also opens outside a workout (from Manage all records): no clock, no rest
  * footer, the back control names wherever it came from.
@@ -49,6 +50,7 @@ import {
   getExerciseById,
 } from '../lib/database';
 import { loadExerciseRecordSources, recordSetsOf } from '../lib/exerciseRecordSources';
+import { setsBefore } from '../lib/recordsResets';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { formatDate } from '../lib/displayFormat';
 import {
@@ -186,17 +188,22 @@ export default function WorkoutExerciseDetailScreen() {
   const historyModel = useMemo(() => (
     buildExerciseHistory({ sets: priorSets || [], units: unit, kind, loadSemantics })
   ), [priorSets, unit, kind, loadSemantics]);
-  const recordsModel = useMemo(() => (
-    buildExerciseHistory({
-      sets: recordSetsOf({ priorSets, todaySets, activeWorkoutId: activeWorkout?.id }),
+  // "View records from before the reset" reads ONLY the sets logged before the reset (the complement of what the
+  // records read after it), so it shows what the reset set aside and nothing it did not (LOC-1100). Today's sets
+  // are after any reset and so never in it. Nothing stored is touched.
+  const recordsModel = useMemo(() => {
+    const all = recordSetsOf({ priorSets, todaySets, activeWorkoutId: activeWorkout?.id });
+    const before = viewBefore && floorMs > 0;
+    return buildExerciseHistory({
+      sets: before ? setsBefore(all, floorMs) : all,
       units: unit,
       kind,
       loadSemantics,
       todayWeight,
-      floorMs: viewBefore ? 0 : floorMs,
+      floorMs: before ? 0 : floorMs,
       fallbackToLastWeight: true,
-    })
-  ), [priorSets, todaySets, unit, kind, loadSemantics, todayWeight, floorMs, viewBefore, activeWorkout?.id]);
+    });
+  }, [priorSets, todaySets, unit, kind, loadSemantics, todayWeight, floorMs, viewBefore, activeWorkout?.id]);
 
   const [metric, setMetric] = useState(null);
   const [rangeKey, setRangeKey] = useState('3m');
@@ -253,7 +260,9 @@ export default function WorkoutExerciseDetailScreen() {
         </Press>
         {inWorkout && workoutStartTime ? <SessionClock startTime={workoutStartTime} /> : null}
       </View>
-      {large ? null : <ClampedName name={name} role="pageTitle" lines={2} />}
+      {/* LOC-1100 (owner: "Build to the PDF", p03 to p05): the exercise name stays in the fixed header at every
+          text size, wrapping to two lines (the full name is one tap away), never moved into the scroll. */}
+      <ClampedName name={name} role="pageTitle" lines={2} fixedLines />
       {large || !meta ? null : <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs, marginBottom: pv.space.xs }}>{meta}</Type>}
     </View>
   );
@@ -328,10 +337,9 @@ export default function WorkoutExerciseDetailScreen() {
         contentContainerStyle={{ paddingHorizontal: side, paddingTop: pv.space.lg, paddingBottom: pv.space.lg }}
         testID="volyume-detail-scroll"
       >
-        {large ? (
+        {large && meta ? (
           <View style={{ marginBottom: pv.space.md }}>
-            <ClampedName name={name} role="pageTitle" lines={4} />
-            {meta ? <Type role="eyebrow" tone="muted">{meta}</Type> : null}
+            <Type role="eyebrow" tone="muted">{meta}</Type>
           </View>
         ) : null}
         {body}

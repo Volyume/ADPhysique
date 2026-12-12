@@ -106,25 +106,21 @@ describe('the rest timer introduction and its one permission ask', () => {
     expect(ACTIVE_WORKOUT).toContain("const REST_NOTIF_ASKED_KEY = '@volyume_rest_notif_asked';");
   });
 
-  test('the caption says where the countdown came from, and is dismissible', () => {
-    expect(ACTIVE_WORKOUT).toContain(
-      'text="Rest started because you logged a set. Adjust with the buttons, or skip it."',
-    );
-    expect(ACTIVE_WORKOUT).toMatch(/<HintCaption\s+text="Rest started because[\s\S]{0,120}onDismiss=\{dismissRestHint\}/);
-    // Directly above the strip it explains.
-    const captionAt = ACTIVE_WORKOUT.indexOf('text="Rest started because');
-    const stripAt = ACTIVE_WORKOUT.indexOf('<RestTimer controlsHidden={inputOpen} />');
-    expect(captionAt).toBeGreaterThan(-1);
-    expect(stripAt).toBeGreaterThan(captionAt);
+  test('no caption explains the rest strip any more (LOC-1100, owner: minimal explanatory text)', () => {
+    expect(ACTIVE_WORKOUT).not.toContain('Rest started because you logged a set');
+    expect(ACTIVE_WORKOUT).not.toContain('HintCaption');
+    expect(ACTIVE_WORKOUT).not.toContain('showRestHint');
+    expect(ACTIVE_WORKOUT).not.toContain('dismissRestHint');
+    // The strip itself still sits in the docked column.
+    expect(ACTIVE_WORKOUT).toContain('<RestTimer controlsHidden={inputOpen} />');
   });
 
   test('it fires on the first running rest, not on mount, and clears when the rest ends', () => {
     const effect = ACTIVE_WORKOUT.slice(
       ACTIVE_WORKOUT.indexOf('const restHintCheckedRef = useRef(false);'),
-      ACTIVE_WORKOUT.indexOf('const dismissRestHint = useCallback'),
+      ACTIVE_WORKOUT.indexOf('// Workout timer, always derived from workoutStartTime'),
     );
-    expect(effect).toContain('if (!restTimerActive) {');
-    expect(effect).toContain('setShowRestHint(false);');
+    expect(effect).toContain('if (!restTimerActive) return;');
     expect(effect).toContain('}, [restTimerActive]);');
     expect(effect).toContain("if (await AsyncStorage.getItem(REST_HINT_SEEN_KEY) === 'true') return;");
     expect(effect).toContain("await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');");
@@ -133,20 +129,20 @@ describe('the rest timer introduction and its one permission ask', () => {
   test('the notification ask is gated on an UNDETERMINED status and runs at most once per install', () => {
     const effect = ACTIVE_WORKOUT.slice(
       ACTIVE_WORKOUT.indexOf('const restHintCheckedRef = useRef(false);'),
-      ACTIVE_WORKOUT.indexOf('const dismissRestHint = useCallback'),
+      ACTIVE_WORKOUT.indexOf('// Workout timer, always derived from workoutStartTime'),
     );
     // Non-prompting read first (permissions.js), then the single ask.
     expect(effect).toContain('const status = await getNotificationPermissionStatus();');
     expect(effect).toContain("if (status !== 'undetermined') return;");
     expect(effect).toContain('await requestNotificationPermissions();');
     expect(effect).toContain("if (await AsyncStorage.getItem(REST_NOTIF_ASKED_KEY) === 'true') return;");
-    // Order: caption first, then the status read, then the ask. A user who
+    // Order: the once-ever mark, then the status read, then the ask. A user who
     // has already granted or denied never reaches the last line.
-    const captionAt = effect.indexOf('setShowRestHint(true);');
+    const markAt = effect.indexOf("await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');");
     const statusAt = effect.indexOf('const status = await getNotificationPermissionStatus();');
     const askAt = effect.indexOf('await requestNotificationPermissions();');
-    expect(captionAt).toBeGreaterThan(-1);
-    expect(statusAt).toBeGreaterThan(captionAt);
+    expect(markAt).toBeGreaterThan(-1);
+    expect(statusAt).toBeGreaterThan(markAt);
     expect(askAt).toBeGreaterThan(statusAt);
     // Non-prompting helper imported from the permissions module itself.
     expect(ACTIVE_WORKOUT).toContain(

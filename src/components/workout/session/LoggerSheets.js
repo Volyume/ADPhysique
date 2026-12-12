@@ -11,9 +11,9 @@
  *                  early" frame, with the two capabilities the old X carried)
  *   ExercisesSheet "Exercise n of m": every exercise as a row with its state,
  *                  a tap jumps to it (how an earlier exercise is revisited)
- *   ExerciseMenu   the exercise's secondary actions: Swap, Film a set, Add set,
- *                  Remove set, Add warm-up sets, Exercise info, Rest timer,
- *                  Session note, Previous exercise, More options
+ *
+ * (The exercise's own secondary actions are the rows of the ONE overflow sheet, SessionSheets: LOC-1100 retired the
+ * second menu that fronted it.)
  *
  * They draw rows and call back; the screen owns every handler. A row closes the
  * sheet first, then runs its action, so an action that opens another sheet or
@@ -120,15 +120,6 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, onJump })
     };
   });
   return <RowsSheet visible={visible} onClose={onClose} title="Exercises" subtitle={sessionName} rows={rows} testID="volyume-exercises-sheet" />;
-}
-
-/**
- * The exercise's secondary actions. `rows` is built by the screen from what is
- * offered for this exercise right now, so a row never shows that cannot act.
- * @param {{ visible: boolean, onClose: Function, name: string, rows: any[] }} props
- */
-export function ExerciseMenu({ visible, onClose, name, rows }) {
-  return <RowsSheet visible={visible} onClose={onClose} title="Exercise options" subtitle={name} rows={rows} testID="volyume-exercise-menu" />;
 }
 
 const styles = StyleSheet.create({

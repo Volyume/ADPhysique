@@ -188,3 +188,14 @@ export function subregionDisplayLabel(subregion) {
     .replace(/_/g, ' ')
     .replace(/\b\w/g, c => c.toUpperCase());
 }
+
+/**
+ * "Back · Barbell": the exercise's primary muscle and equipment, as the exercise card and the full-screen detail
+ * both draw it (LOC-960 PDF p02). Either part is left out when the exercise does not carry it.
+ * @param {object|null|undefined} exercise
+ * @returns {string} an empty string when there is nothing to say
+ */
+export function exerciseMetaLabel(exercise) {
+  // The same facts as exerciseMetaLine (the one producer, LOC-1083); only the empty case differs.
+  return exerciseMetaLine(exercise) || '';
+}

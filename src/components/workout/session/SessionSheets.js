@@ -108,6 +108,7 @@ function SessionSheets({
   units,
   showOverflow,
   setShowOverflow,
+  menuRows = [],
   workAroundSwapRef,
   navigation,
   workAroundPreselect,
@@ -622,6 +623,27 @@ function SessionSheets({
           {showOverflow ? (
             <>
               <Text style={[styles.sheetTitle, live.sheetTitle]}>{exercise?.name}</Text>
+              {/* LOC-1100 (owner: reserve overflow menus for genuinely secondary actions): ONE level. The
+                  actions the old second menu held (film, remove a set, the rest timer) are rows of this list,
+                  built by the screen from what can act now; Previous exercise is a button on the card. */}
+              {menuRows.map((row) => (
+                <TouchableOpacity
+                  key={row.key}
+                  style={[styles.sheetOption, live.sheetOption]}
+                  onPress={() => { setShowOverflow(false); row.onPress(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={row.a11y ?? row.label}
+                  testID={row.testID}
+                >
+                  <View style={styles.overflowOptionRow}>
+                    <Ionicons name={row.icon} size={18} color={t.colors.textSecondary} />
+                    <View style={styles.sheetOptionText}>
+                      <Text style={[styles.sheetOptionLabel, live.sheetOptionLabel]}>{row.label}</Text>
+                      {row.detail ? <Text style={[sharedStyles.sheetOptionDesc, sharedLive.sheetOptionDesc]}>{row.detail}</Text> : null}
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
               <TouchableOpacity
                 style={[styles.sheetOption, live.sheetOption]}
                 onPress={() => { setShowOverflow(false); handleOpenSwap(); }}

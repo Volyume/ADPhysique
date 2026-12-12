@@ -128,16 +128,18 @@ export function distinguisher(name, siblings) {
  * Until the phone has laid the copy out, the measured-advance-width estimate answers; `reserved` is the width
  * of the row's other parts (badge, state column) that the estimate must leave out of the window.
  * @param {string} name
- * @param {{ role?: string, lines?: number, expandable?: boolean, reserved?: number }} [opts]
+ * @param {{ role?: string, lines?: number, expandable?: boolean, reserved?: number, fixedLines?: boolean }} [opts]
  * @returns {{ allowed: number, cut: boolean, showControl: boolean, measure: import('react').ReactElement, onBoxLayout: (e: any) => void }}
  */
-export function useNameCut(name, { role = 'subject', lines = 2, expandable, reserved = 0 } = {}) {
+export function useNameCut(name, { role = 'subject', lines = 2, expandable, reserved = 0, fixedLines = false } = {}) {
   const t = useTheme();
   const { fontScale, width: windowWidth } = useWindowDimensions();
   // The box's own width once the phone has laid it out; until then the window less the page's side margins.
   const [boxWidth, setBoxWidth] = useState(null);
   const full = String(name);
-  const allowed = stackAtFontScale(fontScale) ? lines + 2 : lines;
+  // `fixedLines`: a name in a fixed header keeps its two lines at every text size (LOC-1100, PDF p03 to p05);
+  // the rest is one tap away ("Show full name").
+  const allowed = !fixedLines && stackAtFontScale(fontScale) ? lines + 2 : lines;
   const { fontSize, cap } = designRoleSize(role);
   const drawnSize = fontSize * Math.min(Math.max(fontScale, 0.5), cap);
   // The line count the phone really gives the whole name in this box, once it has laid the measuring copy out;
@@ -173,14 +175,14 @@ export function useNameCut(name, { role = 'subject', lines = 2, expandable, rese
 }
 
 /**
- * @param {{ name: string, siblings?: string[], role?: 'subject'|'pageTitle'|'section'|'sheetTitle', lines?: number, expandable?: boolean, testID?: string }} props
+ * @param {{ name: string, siblings?: string[], role?: 'subject'|'pageTitle'|'section'|'sheetTitle', lines?: number, fixedLines?: boolean, expandable?: boolean, testID?: string }} props
  */
-export default function ClampedName({ name, siblings, role = 'subject', lines = 2, expandable, testID }) {
+export default function ClampedName({ name, siblings, role = 'subject', lines = 2, fixedLines = false, expandable, testID }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const full = String(name);
   const tail = distinguisher(full, siblings);
-  const { allowed, showControl, measure, onBoxLayout } = useNameCut(full, { role, lines, expandable });
+  const { allowed, showControl, measure, onBoxLayout } = useNameCut(full, { role, lines, expandable, fixedLines });
   const title = designRole(role, t.colors.textPrimary);
   const muted = designRole('detail', t.colors.textMuted);
   const link = designRole('link', t.colors.textMuted);

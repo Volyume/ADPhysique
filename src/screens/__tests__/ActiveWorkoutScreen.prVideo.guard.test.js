@@ -71,7 +71,7 @@ describe('nothing is drawn under the set table for a record (LOC-1016, L2)', () 
   test('the feedback is still raised where a record is earned: noteRecord announces, buzzes and toasts', () => {
     expect(SRC).toContain("import { celebrateRecord, toastRecord } from '../components/workout/session/recordFeedback';");
     expect(SRC).toMatch(/const noteRecord = useCallback\(\(record\) => \{\s*if \(!record\) return;\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
-    expect(SRC).toContain('toastRecord(record, (message, options) => toast.show(message, options), share ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share } : null);');
+    expect(SRC).toContain('if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });');
   });
 });
 

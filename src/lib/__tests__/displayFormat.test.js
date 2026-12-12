@@ -140,3 +140,15 @@ describe('plural (F-424)', () => {
     expect(plural('8', 'rep')).toBe('reps');
   });
 });
+
+describe('keepRangeTogether (LOC-1100, R68)', () => {
+  const { keepRangeTogether } = require('../displayFormat');
+  test('a rep range takes a word joiner after the dash and no-break spaces, so it cannot split', () => {
+    expect(keepRangeTogether('3 × 6–10 reps')).toBe('3\u00a0×\u00a06–\u206010\u00a0reps');
+  });
+  test('leaves other spaces and a non-range dash alone', () => {
+    expect(keepRangeTogether('Prioritises your 6–10 rep range')).toBe('Prioritises your 6–\u206010\u00a0rep range');
+    expect(keepRangeTogether('Back · Barbell – note')).toBe('Back · Barbell – note');
+    expect(keepRangeTogether(null)).toBe(null);
+  });
+});

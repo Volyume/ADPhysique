@@ -237,3 +237,14 @@ describe('PICKER_EQUIPMENT_CHIPS against the real corpus', () => {
     }
   });
 });
+
+// LOC-1100 (defect 5): the card and the full-screen detail read one "Back · Barbell" line.
+describe('exerciseMetaLabel', () => {
+  const { exerciseMetaLabel } = require('../exerciseDisplay');
+  test('the primary muscle then the equipment, either left out when absent', () => {
+    expect(exerciseMetaLabel({ primaryMuscle: 'back', equipmentCategory: 'barbell' })).toBe('Back · Barbell');
+    expect(exerciseMetaLabel({ primaryMuscle: 'back' })).toMatch(/^Back/);
+    expect(exerciseMetaLabel(null)).toBe('');
+    expect(exerciseMetaLabel({})).toBe('');
+  });
+});

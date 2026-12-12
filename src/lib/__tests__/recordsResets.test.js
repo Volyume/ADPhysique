@@ -197,3 +197,26 @@ describe('hasAnyReset', () => {
     expect(hasAnyReset({ all: -1, byExercise: { a: 0 } })).toBe(false);
   });
 });
+
+// LOC-1100 (defect 10): "View records from before the reset" reads ONLY the sets before the reset.
+describe('setsBefore', () => {
+  const { setsSince, setsBefore } = require('../recordsResets');
+  const rows = [{ id: 'a', createdAt: 100 }, { id: 'b', createdAt: 500 }, { id: 'c', createdAt: 900 }, { id: 'd' }];
+  test('is the exact complement of setsSince: every row is in one, never both, never neither', () => {
+    const since = setsSince(rows, 500).map((r) => r.id);
+    const before = setsBefore(rows, 500).map((r) => r.id);
+    expect(before).toEqual(['a']);
+    expect(since).toEqual(['b', 'c', 'd']);
+    expect([...before, ...since].sort()).toEqual(['a', 'b', 'c', 'd']);
+  });
+  test('with no reset there is no "before": nothing, not everything', () => {
+    expect(setsBefore(rows, 0)).toEqual([]);
+    expect(setsBefore(rows, null)).toEqual([]);
+  });
+  test('reads snake_case rows and never mutates its input', () => {
+    const input = [{ id: 'x', created_at: 10 }, { id: 'y', created_at: 99 }];
+    const copy = JSON.stringify(input);
+    expect(setsBefore(input, 50).map((r) => r.id)).toEqual(['x']);
+    expect(JSON.stringify(input)).toBe(copy);
+  });
+});

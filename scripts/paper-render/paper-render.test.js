@@ -488,8 +488,11 @@ async function logPersonalBest(tree) {
     }
   }
   const texts = JSON.stringify(tree.toJSON());
-  for (const want of ['Personal best', 'New personal best']) {
-    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker and the toast are the state this variant renders)`);
+  // The record's one signal is the row's "Personal best" marker. The "New personal best" toast is raised only when it
+  // carries Share (a saved video of the set, ActiveWorkoutScreen noteRecord), and the persona has none, so the toast is
+  // not part of this state (LOC-1100: it was the harness's stale expectation that failed this frame).
+  for (const want of ['Personal best']) {
+    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker is the state this variant renders)`);
   }
 }
 // LOC-1119: a barcode read on the Scan barcode screen, with the lookup left pending, so the screen draws its
@@ -503,7 +506,31 @@ async function scanResolving(tree) {
   await settle();
   if (!JSON.stringify(tree.toJSON()).includes('Looking it up')) throw new Error('scanResolving: the screen did not draw "Looking it up"');
 }
-const VARIANT_INTERACT = { logPersonalBest, scanResolving };
+// LOC-1100 (defect 15): the logger with a real toast showing. The first tap on numbers the screen suggested only
+// raises "These numbers are a suggestion..." (a toast); the step leaves it on screen so the picture shows where a toast
+// sits against the rest card and Previous / Next exercise.
+async function showSuggestionToast(tree) {
+  const buttons = pressAll(tree, 'volyume-btn-complete-set');
+  if (!buttons.length) throw new Error('showSuggestionToast: no "Log set" button (testID volyume-btn-complete-set)');
+  await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+  await settle();
+  if (!JSON.stringify(tree.toJSON()).includes('These numbers are a suggestion')) throw new Error('showSuggestionToast: no toast is showing');
+}
+// LOC-1086: the workout summary with a toast showing. Taps the screen's own "Save this workout to reuse", then
+// confirms the name sheet it opens (its onConfirm), so the app's own "saved to Saved workouts" toast is on screen.
+async function saveSummaryTemplate(tree) {
+  const find = () => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Save this workout to reuse' && typeof n.props.onPress === 'function');
+  if (!find().length) throw new Error('saveSummaryTemplate: no "Save this workout to reuse" button');
+  await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
+  await settle();
+  const sheet = tree.root.findAll((n) => n.props && typeof n.props.onConfirm === 'function' && n.props.visible === true);
+  if (!sheet.length) throw new Error('saveSummaryTemplate: the name sheet did not open');
+  await ENV.TestRenderer.act(async () => { await sheet[0].props.onConfirm(); });
+  await settle();
+  const texts = JSON.stringify(tree.toJSON());
+  if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
+}
+const VARIANT_INTERACT = { logPersonalBest, scanResolving, showSuggestionToast, saveSummaryTemplate };
 // The real, deterministic day-plan generator, from the persona's saved
 // nutrition target (fixed seed so the plan is the same on every run).
 async function prepareDayMealPlan(seed) {
@@ -1011,7 +1038,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
         seed, A11Y.prefs.theme,
         {
           suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note,
-          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast,
+          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, storeOverride: v.storeOverride,
         },
       ));
     }

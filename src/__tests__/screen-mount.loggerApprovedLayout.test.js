@@ -147,26 +147,26 @@ describe('the approved logger: the progress bar reports real progress', () => {
 });
 
 describe('the approved logger: secondary actions are organised, not crowded', () => {
-  // RE-PINNED (LOC-970, LOC-960 plan D4): Swap exercise, Add set and Notes sit on the labelled row under the table and
-  // the Guide is a card button, so the menu keeps only what has no labelled home.
-  test('the exercise menu keeps Rest timer and More options; Previous only after the first exercise; Swap, Notes and the Guide are on the card', async () => {
+  // RE-PINNED (LOC-1100, owner: overflow only for genuinely secondary actions, one level): Swap exercise, Add set, Notes
+  // and the Guide are on the card; Previous exercise is a visible button beside Next; the icon opens the ONE overflow
+  // sheet, whose own rows include Rest timer. There is no second menu and no "More options" row.
+  test('the overflow is one level with Rest timer in it; Previous exercise is a card button, only after the first exercise', async () => {
     await withScreen({}, async (tree) => {
       for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records']) {
         expect(anyId(tree, id)).toBeTruthy();
       }
+      expect(anyId(tree, 'volyume-btn-previous-exercise')).toBeUndefined();
       await flush(() => byId(tree, 'volyume-section-more').props.onPress());
-      for (const id of ['volyume-tool-rest', 'volyume-menu-more']) {
-        expect(anyId(tree, id)).toBeTruthy();
-      }
-      for (const id of ['volyume-menu-add-set', 'volyume-menu-info']) {
+      expect(anyId(tree, 'volyume-tool-rest')).toBeTruthy();
+      for (const id of ['volyume-menu-more', 'volyume-menu-previous', 'volyume-menu-warmups', 'volyume-menu-add-set', 'volyume-menu-info']) {
         expect(anyId(tree, id)).toBeUndefined();
       }
-      expect(anyId(tree, 'volyume-menu-previous')).toBeUndefined();
     });
     await withScreen({ currentExerciseIndex: 1 }, async (tree) => {
+      expect(anyId(tree, 'volyume-btn-previous-exercise')).toBeTruthy();
       await flush(() => byId(tree, 'volyume-section-more').props.onPress());
-      expect(anyId(tree, 'volyume-menu-previous')).toBeTruthy();
-      await flush(async () => { byId(tree, 'volyume-menu-previous').props.onPress(); });
+      expect(anyId(tree, 'volyume-menu-previous')).toBeUndefined();
+      await flush(async () => { byId(tree, 'volyume-btn-previous-exercise').props.onPress(); });
       expect(useAppStore.getState().currentExerciseIndex).toBe(0);
     });
   });
@@ -211,22 +211,49 @@ describe('the approved logger: the set table', () => {
   });
 });
 
-describe('the approved logger: the rest timer is the ink strip', () => {
-  test('a readout with +15 s, -15 s and Skip as straightforward controls', async () => {
-    await withScreen({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92 }, async (tree) => {
+describe('the approved logger: the rest timer is a card with Adjust (LOC-1100, owner "Build to the PDF", PDF p02)', () => {
+  // The card draws the countdown from the wall clock (RestTimer ticks against Date.now), so the exact
+  // "1:32" below is only deterministic if the clock is frozen. The end time is derived from the frozen value.
+  const FROZEN_NOW = 1_800_000_000_000;
+  let nowSpy;
+  beforeAll(() => { nowSpy = jest.spyOn(Date, 'now').mockReturnValue(FROZEN_NOW); });
+  afterAll(() => { nowSpy.mockRestore(); });
+  const rest = () => ({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92, restTimerEndsAt: FROZEN_NOW + 92000 });
+  const openAdjust = async (tree) => {
+    const adjust = hosts(tree, (p) => p.testID === 'volyume-rest-adjust' && typeof p.onPress === 'function')[0];
+    expect(adjust).toBeTruthy();
+    await flush(() => adjust.props.onPress());
+  };
+
+  test('the card shows "Rest timer", the countdown and one Adjust control; -15 s, +15 s and Skip are not drawn until Adjust is pressed', async () => {
+    await withScreen(rest(), async (tree) => {
       expect(anyId(tree, 'volyume-rest-strip')).toBeTruthy();
       const text = pageText(tree);
-      expect(text).toMatch(/1:32/);
-      expect(text).toMatch(/\+15 s/);
-      expect(text).toMatch(/15 s/);
+      expect(text).toMatch(/Rest timer\s+1:32\s+Adjust/);
+      expect(text).not.toMatch(/\+15 s/);
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer').length).toBe(0);
+      await openAdjust(tree);
+      expect(pageText(tree)).toMatch(/\+15 s/);
       expect(hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer').length).toBeGreaterThan(0);
       expect(hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds').length).toBeGreaterThan(0);
       expect(hosts(tree, (p) => p.accessibilityLabel === 'Remove 15 seconds').length).toBeGreaterThan(0);
     });
   });
 
+  test('Adjust keeps the old behaviour: +15 s and -15 s move the store end time, Skip stops the rest', async () => {
+    await withScreen(rest(), async (tree) => {
+      await openAdjust(tree);
+      const before = useAppStore.getState().restTimerEndsAt;
+      await flush(() => hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds')[0].props.onPress());
+      expect(useAppStore.getState().restTimerEndsAt - before).toBe(15000);
+      await flush(() => hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer')[0].props.onPress());
+      expect(useAppStore.getState().restTimerActive).toBe(false);
+    });
+  });
+
   test('a screen reader can adjust by a minute without holding: an accessibility action on +15 s and -15 s (F-200)', async () => {
-    await withScreen({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92, restTimerEndsAt: Date.now() + 92000 }, async (tree) => {
+    await withScreen(rest(), async (tree) => {
+      await openAdjust(tree);
       const add = hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds')[0];
       const remove = hosts(tree, (p) => p.accessibilityLabel === 'Remove 15 seconds')[0];
       expect(add.props.accessibilityActions).toEqual([{ name: 'adjustMore', label: 'Add 1 minute' }]);
@@ -237,6 +264,12 @@ describe('the approved logger: the rest timer is the ink strip', () => {
       expect(useAppStore.getState().restTimerEndsAt - before).toBe(60000);
       await flush(() => remove.props.onAccessibilityAction({ nativeEvent: { actionName: 'adjustMore' } }));
       expect(useAppStore.getState().restTimerEndsAt - before).toBe(0);
+    });
+  });
+
+  test('Previous and Next exercise sit in the docked column under the rest card, not in the scroll (reachable at 360)', async () => {
+    await withScreen(rest(), async (tree) => {
+      expect(hosts(tree, (p) => p.testID === 'volyume-btn-next-exercise').length).toBeGreaterThan(0);
     });
   });
 });
