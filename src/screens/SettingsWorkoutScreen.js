@@ -16,7 +16,7 @@ import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { formatRestSeconds } from '../lib/restDuration';
-import { BAR_KG_MIN, BAR_KG_MAX, BAR_KG_STEP, normaliseBarWeightKg } from '../lib/warmupRamp';
+import { BAR_KG_MIN, BAR_KG_MAX, BAR_KG_STEP, BAR_LB_MIN, BAR_LB_MAX, BAR_LB_STEP, barKgFor, normaliseBarWeightKg } from '../lib/warmupRamp';
 import { kg } from '../lib/format';
 import { gymUnitFor, kgToLb, lbToKg } from '../lib/gymLoad';
 
@@ -138,7 +138,7 @@ export default function SettingsWorkoutScreen() {
 
   const restSeconds = Number(defaultRestSeconds) || 90;
   const barLb = gymUnitFor(bodyWeightUnits) === 'lbs';
-  const barLbValue = Math.min(65, Math.max(10, Math.round(kgToLb(normaliseBarWeightKg(barWeight)) / 5) * 5));
+  const barLbValue = Math.round(kgToLb(barKgFor(barWeight, 'lbs')));
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). `live` is the shared
   // settingsStyles override (SettingsPrimitives.js); 
   const t = useTheme();
@@ -204,9 +204,9 @@ export default function SettingsWorkoutScreen() {
               <NumericStepper
                 value={barLbValue}
                 onChange={(lb) => setBarWeight(lbToKg(lb))}
-                min={10}
-                max={65}
-                step={5}
+                min={BAR_LB_MIN}
+                max={BAR_LB_MAX}
+                step={BAR_LB_STEP}
                 size={stackedText ? 'md' : 'compact'}
                 label="bar weight"
                 decreaseLabel="Decrease Bar weight"

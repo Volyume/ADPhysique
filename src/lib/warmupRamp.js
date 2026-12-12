@@ -27,6 +27,8 @@
  * Pure, no I/O, deterministic.
  */
 
+import { kgToLb, lbToKg } from './gymLoad';
+
 export const WARMUP_STEPS = [
   { pct: 0.4, reps: 5 },
   { pct: 0.6, reps: 3 },
@@ -68,7 +70,47 @@ export function normaliseBarWeightKg(value) {
   return Math.round(clamped / BAR_KG_STEP) * BAR_KG_STEP;
 }
 
-export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg = 2.5 } = {}) {
+// LOC-1090 (F-174, review of f694c12ae): what is STORED for the bar. Kilograms
+// are kept exactly (3 dp, inside the range) so a bar a pound lifter sets to
+// 45 lb is not bent to the nearest half kilo (20.5 kg = 45.2 lb).
+export function clampBarKg(value) {
+  const n = Number(value);
+  if (value == null || value === '' || !Number.isFinite(n)) return DEFAULT_BAR_KG;
+  return Math.round(Math.min(BAR_KG_MAX, Math.max(BAR_KG_MIN, n)) * 1000) / 1000;
+}
+
+// The bar's pound range in Settings and the ramp (5 lb steps).
+export const BAR_LB_MIN = 15;
+export const BAR_LB_MAX = 65;
+export const BAR_LB_STEP = 5;
+
+/**
+ * The bar, in kilograms, the way the gym unit counts it. Kilograms: the half
+ * kilo. Pounds: the nearest 5 lb (the default 20 kg is 45 lb), converted back
+ * exactly. Settings, the warm-up ramp and the plate caption all read the bar
+ * through this, so they always show the same figure.
+ * @param {*} value stored bar weight in kg
+ * @param {'kg'|'lbs'} [unit]
+ */
+export function barKgFor(value, unit = 'kg') {
+  if (unit !== 'lbs') return normaliseBarWeightKg(value);
+  const lb = kgToLb(clampBarKg(value));
+  const stepped = Math.round(lb / BAR_LB_STEP) * BAR_LB_STEP;
+  return lbToKg(Math.min(BAR_LB_MAX, Math.max(BAR_LB_MIN, stepped)));
+}
+
+export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg = 2.5, unit = 'kg' } = {}) {
+  // In pounds the whole ramp is worked out in pounds (5 lb rounding) and each
+  // row converted back to kilograms for storage, so every row is a figure the
+  // lifter can load with pound plates.
+  if (unit === 'lbs') {
+    const rows = warmupRampCore(kgToLb(workingKg), { isBarbell, barKg: kgToLb(barKg), roundKg: BAR_LB_STEP });
+    return rows.map((r) => ({ ...r, weight: lbToKg(r.weight) }));
+  }
+  return warmupRampCore(workingKg, { isBarbell, barKg, roundKg });
+}
+
+function warmupRampCore(workingKg, { isBarbell, barKg, roundKg }) {
   const working = Number(workingKg);
   if (!Number.isFinite(working) || working <= 0) return [];
   // Junk options fall back to the defaults rather than poisoning the

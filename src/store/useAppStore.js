@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { A11Y_PREFS_KEY, loadA11yPrefs } from '../lib/accessibilityPrefs';
 import { PRIVACY_PREFS_KEY, loadPrivacyPrefs } from '../lib/privacyPrefs';
 import { safeIntInRange } from '../lib/nativeSafe';
-import { normaliseBarWeightKg } from '../lib/warmupRamp';
+import { clampBarKg } from '../lib/warmupRamp';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -2428,7 +2428,7 @@ const useAppStore = create((set, get) => ({
   // plate calculator (D57: that never reappears).
   barWeight: 20,
   setBarWeight: async (value) => {
-    const barWeight = normaliseBarWeightKg(value);
+    const barWeight = clampBarKg(value);
     set({ barWeight });
     const { user, userProfile, _stampProfileFields } = get();
     if (user?.id) {

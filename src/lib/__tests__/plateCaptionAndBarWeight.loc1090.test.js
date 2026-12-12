@@ -86,7 +86,7 @@ describe('store, Settings and logger wiring', () => {
     const at = STORE.indexOf('setBarWeight: async');
     expect(at).toBeGreaterThan(0);
     const body = STORE.slice(at, STORE.indexOf('\n  },\n', at));
-    expect(body).toMatch(/normaliseBarWeightKg\(value\)/);
+    expect(body).toMatch(/clampBarKg\(value\)/);
     expect(body).toMatch(/\{ \.\.\.\(userProfile \|\| \{\}\), barWeight \}/);
     expect(body).toMatch(/_stampProfileFields\(\['barWeight'\]\)/);
     expect(body).toMatch(/_persistProfileTimestamps/);

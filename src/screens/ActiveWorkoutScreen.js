@@ -60,7 +60,7 @@ import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
-import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
+import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, barKgFor } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
@@ -6223,8 +6223,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // bar. Barbell weight-by-reps work only; a caption, never an editor.
   const platesLine = warmupBarbell && setTableKind === 'weight_reps'
     ? (entryUnit === 'lbs'
-      ? plateCaption(kgToLb(warmupEntryWeight), Math.round(kgToLb(barWeight || DEFAULT_BAR_KG) / 5) * 5, 'lbs')
-      : plateCaption(warmupEntryWeight, barWeight || DEFAULT_BAR_KG, units))
+      ? plateCaption(kgToLb(warmupEntryWeight), kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
+      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units))
     : null;
   const canAddWarmups = !!exercise?.id
     && exercise.compoundIsolation === 'compound'
@@ -6258,7 +6258,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function handleAddWarmups() {
     if (!canAddWarmups) return;
-    const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barWeight || DEFAULT_BAR_KG });
+    const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barKgFor(barWeight, entryUnit), unit: entryUnit });
     hapticsVocab.selection();
     if (rows.length === 0) {
       toast.show(`This is light enough to start at ${showLoad(warmupEntryWeight, loadUnit)}. You can begin with your working set today.`, { variant: 'info' });

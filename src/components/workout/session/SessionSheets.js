@@ -19,11 +19,10 @@ import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
 import { GLOSSARY } from '../../../lib/coachGlossary';
-import { DEFAULT_BAR_KG } from '../../../lib/warmupRamp';
-import { warmupRamp } from '../../../lib/warmupRamp';
+import { warmupRamp, barKgFor } from '../../../lib/warmupRamp';
 import { parseDecimalInput } from '../../../lib/parseDecimalInput';
 import SetLockup from '../../SetLockup';
-import { showLoad, loadFigure, unitWord } from '../../../lib/gymLoad';
+import { showLoad, loadFigure, unitWord, isPounds } from '../../../lib/gymLoad';
 
 // D228 item 9, monolith first cut (option E): the raw Modals and bottom
 // sheets that sat after the keyboard bar in ActiveWorkoutScreen.js, moved
@@ -526,7 +525,8 @@ function SessionSheets({
                   ? entryWeight
                   : rampAnchorRef.current;
                 const isBarbellLift = BARBELL_EQUIPMENT.test(exercise?.equipment || '');
-                const barKg = barWeight || DEFAULT_BAR_KG;
+                const rampUnit = isPounds(units) ? 'lbs' : 'kg';
+                const barKg = barKgFor(barWeight, rampUnit);
                 if (!Number.isFinite(working) || working <= 0) {
                   // C5-P13-04 (D96): this branch used to be a dead end -
                   // "Enter your working weight first, then come back" - aimed
@@ -569,6 +569,7 @@ function SessionSheets({
                 const rows = warmupRamp(working, {
                   isBarbell: isBarbellLift,
                   barKg,
+                  unit: rampUnit,
                 });
                 if (rows.length === 0) {
                   return (
