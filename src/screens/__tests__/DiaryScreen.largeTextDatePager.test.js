@@ -230,8 +230,8 @@ const hostByLabelStart = (tree, start) => tree.root.find(
 const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
 
 describe('N7: the date row at large text', () => {
-  test.each([[1.0, 16], [1.29, 21], [2.0, 32]])(
-    'at %fx the date, the arrows and the day tools share one row, and the calendar glyph is %i dp',
+  test.each([[1.0, 16], [1.29, 21], [2.0, null]])(
+    'at %fx the date, the arrows and the day tools share one row, and the calendar glyph is %s dp (dropped at large text)',
     async (scale, glyph) => {
       dayWith({ today: [] });
       const tree = await mountDiaryAt(scale);
@@ -240,7 +240,8 @@ describe('N7: the date row at large text', () => {
         expect(lcaDirection(date, hostByLabelStart(tree, l))).toBe('row');
         // The same parent, so one row: the nearest common ancestor is the pager's own row.
       }
-      expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
+      if (glyph === null) expect(() => dateGlyph(tree)).toThrow();
+      else expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
     },
   );
 
@@ -258,5 +259,38 @@ describe('N7: the date row at large text', () => {
     const tree = await mountDiaryAt(2.0);
     ['Previous day', 'Next day', 'Open diary tools'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
     expect(byLabelStart(tree, 'Today')).toHaveLength(1);
+  });
+});
+
+describe('N7 (round 2): a day that is not today at 2.0x', () => {
+  async function mountYesterdayAt(scale) {
+    dayWith({});
+    const orig = Dimensions.get;
+    Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale: scale });
+    try {
+      const tree = await mountDiary();
+      await act(async () => { byLabel(tree, 'Previous day')[0].props.onPress(); });
+      await flush();
+      return tree;
+    } finally { Dimensions.get = orig; }
+  }
+
+  test('the Today jump is not on the row with the arrows and the date, so the heading word has room', async () => {
+    const tree = await mountYesterdayAt(2.0);
+    const jump = byLabel(tree, 'Jump to today');
+    expect(jump).toHaveLength(1);
+    const host = hostByLabelStart(tree, 'Jump to today');
+    const prev = hostByLabelStart(tree, 'Previous day');
+    // Not a sibling inside the pager row: the nearest common ancestor is the column, not the pager row.
+    const hostParent = (n) => chain(n).slice(1).find((x) => typeof x.type === 'string');
+    expect(hostParent(host)).not.toBe(hostParent(prev));
+    for (const l of ['Previous day', 'Next day', 'Open diary tools']) {
+      expect(lcaDirection(hostByLabelStart(tree, 'Yesterday'), hostByLabelStart(tree, l))).toBe('row');
+    }
+  });
+
+  test('at normal text the Today jump stays inline on the pager row', async () => {
+    const tree = await mountYesterdayAt(1.0);
+    expect(lcaDirection(hostByLabelStart(tree, 'Jump to today'), hostByLabelStart(tree, 'Previous day'))).toBe('row');
   });
 });

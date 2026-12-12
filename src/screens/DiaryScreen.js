@@ -1827,6 +1827,16 @@ export default function DiaryScreen({ navigation, route }) {
     </Press>
   ) : null;
 
+  // N7 round 2 (LOC-1074 review): at large text the row keeps "‹ date ›" and the tools on one line, so the calendar
+  // glyph is dropped (the date is still the jump-to-date control) and the "Today" jump sits on its own line under
+  // the row; with both inline, "Yesterday," / "Tomorrow," did not fit the room left and broke mid-word.
+  const pagerLarge = pagerFontScale > 1.3;
+  const jumpToToday = (
+    <Press label="Jump to today" onPress={() => { haptics.selection(); gotoToday(); }} style={styles.dayPagerNav}>
+      <Type role="detail">Today</Type>
+    </Press>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       {/* C5: GestureDetector wraps the day content so a horizontal swipe
@@ -1876,23 +1886,20 @@ export default function DiaryScreen({ navigation, route }) {
             onPress={openDatePicker}
             style={styles.dateRow}
           >
-            <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />
+            {pagerLarge ? null : <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />}
             <Type role="label" style={styles.dateLabel}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Type>
           </Press>
           <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
             <Icon name="chevron" role="control" color={t.colors.textMuted} />
           </Press>
-          {!isViewingToday ? (
-            <Press label="Jump to today" onPress={() => { haptics.selection(); gotoToday(); }} style={styles.dayPagerNav}>
-              <Type role="detail">Today</Type>
-            </Press>
-          ) : null}
+          {!isViewingToday && !pagerLarge ? jumpToToday : null}
           {/* Day tools (Copy from another day, Meals): the approved frame has no entry for them, so the control
               stays as the one glyph at the end of the date row. */}
           <Press label="Open diary tools" onPress={() => { haptics.selection(); openDiaryActions(); }} style={styles.dayPagerNav}>
             <Icon name="settings" role="row" color={t.colors.textMuted} />
           </Press>
         </View>
+        {!isViewingToday && pagerLarge ? <View style={styles.jumpTodayRow}>{jumpToToday}</View> : null}
 
         <View style={styles.macroRingsWrap}>
           {/* MacroRings renders unconditionally, first day included (founder
@@ -2428,6 +2435,7 @@ const styles = StyleSheet.create({
   dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg, marginBottom: spacing.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  jumpTodayRow: { alignItems: 'center', marginBottom: spacing.sm },
   dateLabel: { flexShrink: 1, textAlign: 'center' },
   selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
