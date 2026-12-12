@@ -54,7 +54,8 @@ describe('coaching setup gating', () => {
     // The compact row sits above the day pager.
     expect(src.indexOf('mode="compact"')).toBeLessThan(src.indexOf('styles.dayPagerCard'));
     // Safety reads are untouched.
-    expect(src).toMatch(/const bankingAvailable = !!targets && !targetWasFloored\(targets\) && !edFlagOpen;/);
+    // LOC-876 F-256: calm mode now also withholds banking (a stricter withhold, never a weaker one).
+    expect(src).toMatch(/const bankingAvailable = !!targets && !targetWasFloored\(targets\) && !edFlagOpen && !calmOn;/);
   });
 
   it('DiaryScreen stands its only writing effect (the calorie bank clean-up) down when not set up', () => {

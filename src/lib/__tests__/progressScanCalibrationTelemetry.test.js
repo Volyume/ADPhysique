@@ -95,29 +95,20 @@ describe('scan calibration telemetry row', () => {
     expect(build({ physiqueAssessment: null, abstentionReasons: [] })).toBeNull();
   });
 
-  test('vision debug attaches ONLY for allow-listed founder accounts, never for users (D83)', async () => {
-    // __DEV__ short-circuits the allow-list in dev builds; force the
-    // production path so the email gate itself is what is under test.
-    // Re-anchored under C7 F-12: the allow-list is digest-based and
-    // async-cached now, so the founder path warms the cache first (the
-    // cold-cache read fails CLOSED, which the user assertion also proves).
-    const { warmCalibrationAccess } = require('../progressScanCalibrationAccess');
+  // REWRITTEN (LOC-876 / F-115, owner answer 11 Dec 2026): the vision debug
+  // used to attach for three founder accounts in release builds. It is now
+  // development-build only, so in a release build NO account sends it.
+  test('vision debug never attaches in a release build, for any account (F-115)', async () => {
     const devDescriptor = Object.getOwnPropertyDescriptor(global, '__DEV__');
     // eslint-disable-next-line no-global-assign
     global.__DEV__ = false;
     try {
-      global.__mockUserEmail = 'ordinary.user@example.com';
-      const userRow = withFounderVisionDebug(build());
-      expect(userRow.vision_debug).toBeUndefined();
-      expect(JSON.stringify(userRow)).not.toMatch(/rgbBase64|maskBase64|vision_debug/);
-
-      global.__mockUserEmail = 'allansdouglas1983@gmail.com';
-      // Cold cache fails CLOSED - no debug even for the founder...
-      expect(withFounderVisionDebug(build()).vision_debug).toBeUndefined();
-      // ...and attaches once the digest has resolved.
-      await warmCalibrationAccess({ email: 'allansdouglas1983@gmail.com' });
-      const founderRow = withFounderVisionDebug(build());
-      expect(founderRow.vision_debug.front.rgbBase64).toBe('QUJD');
+      for (const email of ['ordinary.user@example.com', 'allansdouglas1983@gmail.com']) {
+        global.__mockUserEmail = email;
+        const row = withFounderVisionDebug(build());
+        expect(row.vision_debug).toBeUndefined();
+        expect(JSON.stringify(row)).not.toMatch(/rgbBase64|maskBase64|vision_debug/);
+      }
     } finally {
       if (devDescriptor) Object.defineProperty(global, '__DEV__', devDescriptor);
       delete global.__mockUserEmail;

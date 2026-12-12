@@ -4,15 +4,14 @@ import { View, Switch, StyleSheet } from 'react-native';
 import Text from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../store/useAppStore';
 import { useToast } from '../components/Toast';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
 import { getSupabaseClient } from '../lib/supabase';
-import { clearWorkoutHistory, buildWorkoutCSV } from '../lib/database';
+import { clearWorkoutHistory } from '../lib/database';
+import { exportEverythingCsv } from '../lib/fullExport';
 import { exportCoachReportPdf } from '../lib/coachReport';
 import { exportBackup, importBackup } from '../lib/dataBackup';
 import { countDeviceOnlyVideos, clearHistoryVideoNote } from '../lib/deviceOnlyMedia';
@@ -291,28 +290,17 @@ export default function SettingsDataScreen({ navigation }) {
     }
   }
 
+  // F-005: one file with workouts, food and weight (src/lib/fullExport.js).
   async function exportData() {
     if (!user?.id) return;
     try {
-      const { csv, rowCount } = await buildWorkoutCSV(user.id);
-      if (rowCount === 0) {
-        appAlert('Nothing to export', 'Log some workouts first, then export your data here.');
+      const res = await exportEverythingCsv(user.id);
+      if (res.total === 0) {
+        appAlert('Nothing to export', 'Log a workout, a meal or your weight first, then export your data here.');
         return;
       }
-      const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const fileUri = `${FileSystem.cacheDirectory}volyume_export_${date}.csv`;
-      await FileSystem.writeAsStringAsync(fileUri, csv, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'text/csv',
-          dialogTitle: 'Export Volyume data',
-          UTI: 'public.comma-separated-values-text',
-        });
-      } else {
-        toast.show(`Exported ${rowCount} sets`, { variant: 'success' });
+      if (!res.shared) {
+        toast.show(`Exported ${res.total} rows`, { variant: 'success' });
       }
     } catch (e) {
       logError('SettingsScreen.exportData', e, { userId: user?.id });
@@ -533,8 +521,8 @@ export default function SettingsDataScreen({ navigation }) {
         />
         <SettingRow
           icon="download-outline"
-          label="Export workout log"
-          sub="Workout sets only, as a spreadsheet file"
+          label="Export everything (CSV)"
+          sub="Workouts, food and weight in one file"
           onPress={exportData}
         />
         <SettingRow

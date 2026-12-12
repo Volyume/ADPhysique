@@ -1,64 +1,60 @@
 /**
- * USDA FoodData Central API source.
+ * USDA FoodData Central source.
  *
  * Step 5 (final) of the food lookup waterfall
  * (FOOD_DATA_STRATEGY_LOCKED.md). Only hit when OFF (steps 2 + 4)
  * misses. USDA covers North American items and CoFID's gaps.
  *
- * Requires EXPO_PUBLIC_USDA_API_KEY at build time. The key is per-
- * developer (api.data.gov free tier, 1000 calls/hour). If the key
- * isn't set, the source short-circuits to empty so the waterfall
- * still returns gracefully.
+ * F-259 (owner decision 11 Dec 2026): the USDA key is NOT in the app. Every
+ * call goes through our own `usda-proxy` edge function
+ * (supabase/functions/usda-proxy), which holds the key as a server secret and
+ * returns USDA's JSON; this file still normalises it. The proxy needs a
+ * signed-in session; without one, or while the function is not deployed or
+ * unreachable, a lookup returns empty so the waterfall still ends gracefully,
+ * and the first failure of a session is logged once.
  */
 import { normaliseUsdaFood } from '../normalisers/usdaToFood';
+import { getSupabaseClient } from '../../supabase';
+import { logWarn } from '../../errorLog';
 
-const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1';
-const USDA_TIMEOUT_MS = 1500;
+const USDA_TIMEOUT_MS = 3000;
 
-// AC-12: babel-preset-expo/Metro only inline EXPO_PUBLIC_* vars when
-// accessed via a STATIC dot path (process.env.EXPO_PUBLIC_X) at build
-// time; that's how the value reaches the release bundle at all (there
-// is no runtime process.env in a release build otherwise). The
-// previous computed bracket lookup keyed off a runtime variable was
-// never inlined, so it silently evaluated to undefined in every real build
-// and USDA never ran -- Jest masked this because Jest's real
-// process.env made the computed form work in tests. Static dot-access
-// only.
-function _apiKey() {
-  return process.env.EXPO_PUBLIC_USDA_API_KEY || null;
+let _warned = false;
+function _warnOnce(e) {
+  if (_warned) return;
+  _warned = true;
+  logWarn('usda.proxyUnavailable', e?.message ?? 'usda-proxy returned no data');
 }
 
-function _fetchWithTimeout(url, timeoutMs, extraHeaders = null) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-  return fetch(url, {
-    method: 'GET',
-    headers: { Accept: 'application/json', ...(extraHeaders || {}) },
-    signal: ctrl.signal,
-  }).finally(() => clearTimeout(t));
+// One request to the proxy, bounded in time. Resolves to USDA's JSON, or null
+// on no client, no session, an error status, a timeout or a throw.
+async function _callProxy(body) {
+  let timer;
+  try {
+    const sb = getSupabaseClient();
+    if (!sb?.functions?.invoke) return null;
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), USDA_TIMEOUT_MS); });
+    const result = await Promise.race([sb.functions.invoke('usda-proxy', { body }), timeout]);
+    if (result?.timedOut) { _warnOnce(new Error('usda-proxy timed out')); return null; }
+    if (result?.error) { _warnOnce(result.error); return null; }
+    return result?.data ?? null;
+  } catch (e) {
+    _warnOnce(e);
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
  * Free-text search on USDA. Returns up to `limit` rows.
  */
 export async function searchUsda(query, limit = 25) {
-  const key = _apiKey();
-  if (!key) return [];
   const q = (query || '').trim();
   if (q.length === 0) return [];
-  // Key goes in the X-Api-Key header, not the query string (food review D-m3),
-  // so it isn't captured in proxy/CDN URL logs.
-  const url = `${USDA_BASE}/foods/search?query=${encodeURIComponent(q)}&pageSize=${limit}`
-            + '&dataType=Foundation,SR%20Legacy,Branded';
-  try {
-    const res = await _fetchWithTimeout(url, USDA_TIMEOUT_MS, { 'X-Api-Key': key });
-    if (!res.ok) return [];
-    const json = await res.json();
-    const foods = Array.isArray(json?.foods) ? json.foods : [];
-    return foods.map(normaliseUsdaFood).filter(Boolean).slice(0, limit);
-  } catch {
-    return [];
-  }
+  const json = await _callProxy({ op: 'search', query: q, limit });
+  const foods = Array.isArray(json?.foods) ? json.foods : [];
+  return foods.map(normaliseUsdaFood).filter(Boolean).slice(0, limit);
 }
 
 /**
@@ -69,17 +65,9 @@ export async function searchUsda(query, limit = 25) {
  * re-check.
  */
 export async function lookupUsdaById(fdcId) {
-  const key = _apiKey();
-  if (!key || !fdcId) return null;
-  const url = `${USDA_BASE}/food/${encodeURIComponent(fdcId)}`;
-  try {
-    const res = await _fetchWithTimeout(url, USDA_TIMEOUT_MS, { 'X-Api-Key': key });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return normaliseUsdaFood(json);
-  } catch {
-    return null;
-  }
+  if (!fdcId) return null;
+  const json = await _callProxy({ op: 'byId', fdcId: String(fdcId) });
+  return json ? normaliseUsdaFood(json) : null;
 }
 
 /**
@@ -90,10 +78,6 @@ export async function lookupUsdaById(fdcId) {
 export function normaliseGtin(code) {
   return String(code ?? '').replace(/\D/g, '').replace(/^0+/, '');
 }
-
-// How many search hits a barcode lookup reads to find the one whose GTIN is
-// the scanned code (the search is a full-text match, not a GTIN lookup).
-const BARCODE_SEARCH_PAGE = 5;
 
 /**
  * Look up a USDA item by GTIN/UPC. USDA's Branded dataset carries
@@ -108,19 +92,11 @@ const BARCODE_SEARCH_PAGE = 5;
  * the waterfall moves on.
  */
 export async function lookupBarcodeUsda(ean) {
-  const key = _apiKey();
-  if (!key || !ean) return null;
+  if (!ean) return null;
   const wanted = normaliseGtin(ean);
   if (!wanted) return null;
-  const url = `${USDA_BASE}/foods/search?query=${encodeURIComponent(ean)}&pageSize=${BARCODE_SEARCH_PAGE}&dataType=Branded`;
-  try {
-    const res = await _fetchWithTimeout(url, USDA_TIMEOUT_MS, { 'X-Api-Key': key });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const foods = Array.isArray(json?.foods) ? json.foods : [];
-    const match = foods.find((f) => f && normaliseGtin(f.gtinUpc) === wanted);
-    return match ? normaliseUsdaFood(match) : null;
-  } catch {
-    return null;
-  }
+  const json = await _callProxy({ op: 'barcode', ean: String(ean) });
+  const foods = Array.isArray(json?.foods) ? json.foods : [];
+  const match = foods.find((f) => f && normaliseGtin(f.gtinUpc) === wanted);
+  return match ? normaliseUsdaFood(match) : null;
 }

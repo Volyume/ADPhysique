@@ -9,8 +9,11 @@
  *    read or the unknown state withholds it);
  *  - an open flag, a failed read or the unknown state prints the trend weight,
  *    on the wizard step OR on the Fast Check-In summary row;
- *  - any state drops "From your diary: N of 7 days logged" or the average, or
- *    the "N days logged" count.
+ *  - normal or calm drops "From your diary: N of 7 days logged" or the
+ *    average, or any state drops the "N days logged" count;
+ *  - LOC-876 F-085: an open flag, a failed read or the unknown state shows
+ *    the wizard's calorie question or its kcal average (the full form now
+ *    follows the quick card).
  * RE-POINTED (LOC-866, F-078): the quick card's footnote is one plain sentence naming
  * its coverage ("Based on 3 of 3 planned sessions and 5 of 7 days in your diary this
  * week."), no longer "from your logged sessions: 3 of 3, from your diary: 5 of 7 days
@@ -191,10 +194,16 @@ describe('WeeklyCheckInScreen wizard step - calorie note and trend weight (D228 
     ['a failed flag read', 'flagReadFailed'],
     ['a failed wellbeing read', 'wellbeingReadFailed'],
     ['the unknown state', 'unknown'],
-  ])('%s: the clause goes AND the trend weight goes; the days-logged count and the diary line stay', async (_l, key) => {
+  ])('%s: the calorie question, its average and the trend weight go; the weigh-in count stays', async (_l, key) => {
+    // REWRITTEN (LOC-876 s2 / F-085, owner answer 11 Dec 2026): this case used to
+    // keep the diary line and the kcal average under an open flag. The owner
+    // ruled that the full form follows the quick card, which asks nothing
+    // food-adjacent in these states, so the whole calorie question now goes.
     mockSafety.current = STATES[key];
     const text = flattenText((await wizardStep1()).toJSON());
-    for (const fact of KEPT_FACTS) expect(text).toContain(fact);
+    expect(text).not.toContain('From your diary');
+    expect(text).not.toMatch(/averaging|kcal/);
+    expect(text).not.toContain('Calorie target: how did you get on?');
     expect(text).not.toMatch(/against your|under target|over target|on target/);
     expect(text).not.toContain('trend 80');
     expect(text).not.toMatch(/ - trend /);

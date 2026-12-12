@@ -1,7 +1,7 @@
 # Volyume Privacy Policy
 
 **Effective date:** 26 September 2026
-**Last updated:** 17 October 2026
+**Last updated:** 11 December 2026
 
 This policy explains what Volyume collects, why, how it is stored, and how to delete it. Volyume is a training and nutrition self-coaching tool. Your health data stays private: it is never shown to other people, used for advertising or sold. Community, where you can follow other lifters and share your workouts, is optional, and section 5 explains what it shares.
 
@@ -20,7 +20,7 @@ To run the app and coach you, Volyume may use:
 - Body weight, body measurements, body-fat percentage and lean mass when you enter them
 - Food diary entries, recipes, saved meals, water, calories and macro targets
 - Weekly check-ins, recovery, energy, adherence and eating-habits screening responses
-- Progress photo metadata and Volyume Score analysis metadata, including photo quality, result confidence, leanness band, visual score and progress change
+- Progress photo metadata and Volyume Score analysis metadata, including photo quality, result confidence, a rough range for how lean you look, visual score and progress change
 - Short workout videos you choose to record (up to 15 seconds, no sound), kept on your device only
 - Usage events that tell us which app surfaces are used and where the app is slow
 - Crash and diagnostic events, scrubbed before they leave the device
@@ -32,13 +32,13 @@ Progress photo image files stay on your device unless you choose to share or exp
 
 Volyume uses your data to run your account, sync your own records, calculate training and nutrition targets, show progress, run the deterministic coaching system, and protect against unsafe under-fuelling patterns. We do not sell your data, share it for advertising, or use it to train a public AI model.
 
-Under UK and EU GDPR, core account operation is processed under contract, and health/nutrition data is processed with explicit Article 9 consent. Crash diagnostics and first-party product telemetry are processed under legitimate interest. Community is processed under contract, because it is a feature you choose to use, and keeping it safe is our legitimate interest. You can switch usage telemetry off in Settings > Privacy & legal. Usage data records which screens open and for how long, when something fails or takes too long, and counts of what happens in the app, such as how many sets a finished workout had or whether you logged food that day. It never includes the content: no weights, foods, amounts, notes, names or messages, and nothing about injuries and limitations or Volyume's wellbeing checks. Before you agree to the health data terms, the only usage data recorded is whether the app was slow or failed. Usage data is kept for six months and then deleted, and it is used only to improve the app.
+Under UK and EU GDPR, core account operation is processed under contract, and health/nutrition data is processed with explicit Article 9 consent. Crash diagnostics are processed under legitimate interest, and first-party product telemetry is processed with your consent. Community is processed under contract, because it is a feature you choose to use, and keeping it safe is our legitimate interest. You switch usage data on, and can switch it off again, in Settings > Privacy & legal. Usage data records which screens open and for how long, when something fails or takes too long, and counts of what happens in the app, such as how many sets a finished workout had or whether you logged food that day. It never includes the content: no weights, foods, amounts, notes, names or messages, and nothing about injuries and limitations or Volyume's wellbeing checks. Usage data is off until you switch it on in Settings, and your choice follows your account. Until then nothing is recorded or sent. Once you switch it on, it is kept for six months and then deleted, and it is used only to improve the app.
 
 ## 4. Where data is stored
 
-Local data is stored on your device. Auth tokens use secure device storage. Training, nutrition, body metrics, progress metadata and settings live in SQLite.
+Local data is stored on your device. Your sign-in details use secure device storage. Training, nutrition, body metrics, progress metadata and settings live in SQLite.
 
-Cloud-backed account data is stored in Supabase in the EU region, protected by row-level security so only you, and the team supporting your account when needed, can see it. Progress photo, scan image and workout video files are not cloud-synced by Volyume.
+Cloud-backed account data is stored in secure cloud storage in Dublin, Ireland, locked to your account so only you, and the team supporting your account when needed, can see it. Progress photo, scan image and workout video files are not cloud-synced by Volyume.
 
 ## 5. Community
 
@@ -116,7 +116,7 @@ Crash and diagnostic events age out according to the retention settings of our S
 
 ## 11. Your rights
 
-Under UK and EU GDPR you have the right to access, correct, delete, restrict, object to, and port your personal data. In Volyume, Settings > Your data lets you export workout sets as CSV and create a JSON app-data backup. The JSON backup contains database records, including progress photo metadata and Volyume Score analysis metadata, but not private photo image files.
+Under UK and EU GDPR you have the right to access, correct, delete, restrict, object to, and port your personal data. In Volyume, Settings > Your data lets you export your workouts, food diary and morning weights as one CSV file and create a JSON app-data backup. The JSON backup contains database records, including progress photo metadata and Volyume Score analysis metadata, but not private photo image files.
 
 To make a request, use the in-app controls or email support@volyume.app. We respond to verifiable requests within 30 days.
 

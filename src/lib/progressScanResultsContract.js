@@ -329,6 +329,6 @@ export const RECALIBRATION_NOTE_TEXT = 'Scores were recalibrated in an update. Y
 
 // ── Meaning moment (results-ui-and-copy-blueprint.md §1, exact copy) ───────
 export const MEANING_MOMENT_TITLE = 'Before your first score';
-export const MEANING_MOMENT_BODY = 'The Volyume Score is worked out from your own photos to show your progress. '
+export const MEANING_MOMENT_BODY = 'The Volyume Score is worked out from your own photos, combined with your height and weight, to show your progress. '
   + 'It is not a body fat measurement, a medical assessment, or a comparison with anyone else.';
 export const MEANING_MOMENT_BUTTON = 'Understood';

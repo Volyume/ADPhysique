@@ -28,12 +28,14 @@ const path = require('path');
 const SCREEN = fs.readFileSync(path.resolve(__dirname, '../CoachOutputScreen.js'), 'utf8');
 const DB = fs.readFileSync(path.resolve(__dirname, '../../lib/database.js'), 'utf8');
 
+// RE-POINTED (LOC-876 s5 / F-121): the walk is started by the combined Apply,
+// not by Coached mode; the C1 once-per-walk rule is unchanged.
 function autoApplyEffect() {
-  const match = SCREEN.match(
-    /\/\/ Ultimate-Audit item 11 \(D16[\s\S]*?useEffect\(\(\) => \{[\s\S]*?\n {2}\}, \[coachAutonomy, output, applyingKey, nextTrainingWeekId, user\?\.id\]\);/,
-  );
-  expect(match).toBeTruthy();
-  return match[0];
+  const start = SCREEN.indexOf('    if (!applyAllRequested) return;');
+  const end = SCREEN.indexOf('  }, [applyAllRequested, coachAutonomy, output, applyingKey, nextTrainingWeekId, nextWeekIsDeload, user?.id]);', start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  return SCREEN.slice(start, end);
 }
 
 describe('C1: the Coached walk attempts each adjustment once per reviewed week', () => {
@@ -44,21 +46,21 @@ describe('C1: the Coached walk attempts each adjustment once per reviewed week',
     expect(body).toMatch(/autoApplyAttemptedRef\.current\.has\(`\$\{key\}:\$\{attemptWeek\}`\)/);
   });
 
-  test('every auto call is skipped once attempted and marked BEFORE it runs', () => {
+  test('every walked call is skipped once attempted and marked BEFORE it runs', () => {
+    // RE-PINNED (LOC-876 s5): one shared selection, marked before any handler.
     const body = autoApplyEffect();
-    for (const [key, handler] of [
-      ['deload', 'handleApplyDeload();'],
-      ['training', 'handleApplyTraining();'],
-      ['calories', 'handleApplyCalories();'],
-      ['dietBreak', 'handleApplyDietBreak();'],
-    ]) {
-      const guardAt = body.indexOf(`!autoAttempted('${key}')`);
-      const markAt = body.indexOf(`markAutoAttempted('${key}');`);
-      const callAt = body.indexOf(handler);
-      expect(guardAt).toBeGreaterThan(-1);
-      expect(markAt).toBeGreaterThan(guardAt);
-      expect(callAt).toBeGreaterThan(markAt);
+    const pickAt = body.indexOf('.find((key) => !autoApplyAttemptedRef.current.has(`${key}:${attemptWeek}`));');
+    const markAt = body.indexOf('autoApplyAttemptedRef.current.add(`${next}:${attemptWeek}`);');
+    expect(pickAt).toBeGreaterThan(-1);
+    expect(markAt).toBeGreaterThan(pickAt);
+    for (const handler of ['handleApplyDeload();', 'handleApplyTraining();', 'handleApplyCalories();', 'handleApplyDietBreak();']) {
+      expect(body.indexOf(handler)).toBeGreaterThan(markAt);
     }
+  });
+
+  test('a fresh tap may retry what the last walk could not apply', () => {
+    const tap = SCREEN.slice(SCREEN.indexOf('const handleApplyAll = () => {'));
+    expect(tap.slice(0, 500)).toMatch(/autoApplyAttemptedRef\.current\.delete\(`\$\{key\}:\$\{attemptWeek\}`\)/);
   });
 
   test('a manual tap is never blocked by the auto record', () => {

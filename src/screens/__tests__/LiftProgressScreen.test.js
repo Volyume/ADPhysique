@@ -796,9 +796,9 @@ describe('LiftProgressScreen -- strength standing collapses by category, not exe
 // D228 item 2, tier c (founder 2026-10-15): the relative-strength card is
 // written against body weight. Under an OPEN FLAG, a failed read or the
 // unknown state it says "Based on your body weight" with no figure, and each
-// lift keeps its level word and drops its "N x your body weight" line. Under
-// calm alone, and for everyone who is neither calm nor flagged, nothing
-// differs.
+// lift keeps its level word and drops its "N x your body weight" line. LOC-876
+// F-119 (owner, 11 Dec 2026): calm alone now does the same. For everyone who
+// is neither calm nor flagged, nothing differs.
 describe('LiftProgressScreen -- relative strength under the safety state (D228 item 2, tier c)', () => {
   const STATES = {
     normal: deriveSafetyState({ mode: 'normal', edFlag: null }),
@@ -826,15 +826,11 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     expect(text).not.toMatch(/% of your body weight/);
   });
 
-  test('calm alone: nothing differs', async () => {
-    mockSafety.current = STATES.calm;
-    const text = await headerText();
-    expect(text).toContain('Based on 80\u00a0kg body weight');
-    expect(text).toMatch(/\d\.\d\dx your body weight/);
-    expect(text).not.toMatch(/% of your body weight/);
-  });
-
+  // REWRITTEN (LOC-876 s4 / F-119, owner answer 11 Dec 2026): calm alone used
+  // to change nothing here. The owner ruled the strength verdicts are softened
+  // in calm mode too, so calm now joins the withhold rows below.
   test.each([
+    ['calm alone', 'calm'],
     ['an open flag', 'flag'],
     ['a failed flag read', 'flagReadFailed'],
     ['a failed wellbeing read', 'wellbeingReadFailed'],
@@ -893,14 +889,9 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight \u00B7 ${distance}`);
   });
 
-  test('calm alone: nothing differs', async () => {
-    mockSafety.current = STATES.calm;
-    const { text, row, level } = await headerFor({ weight: 90 });
-    const distance = `${kg(level.nextTarget - row.bestE1rm, { units: 'kg', maxDp: 1 })} to ${level.nextLabel}`;
-    expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight \u00B7 ${distance}`);
-  });
-
+  // REWRITTEN (LOC-876 s4 / F-119): calm alone now withholds the ratio too.
   test.each([
+    ['calm alone', 'calm'],
     ['an open flag', 'flag'],
     ['a failed flag read', 'flagReadFailed'],
     ['a failed wellbeing read', 'wellbeingReadFailed'],

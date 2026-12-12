@@ -281,6 +281,24 @@ async function weighInRemindersWithheld() {
   }
 }
 
+// s1 / F-001 (owner answer, 11 Dec 2026): calm mode silences the meal-log,
+// planned-meal and weekly check-in reminders as well as the weigh-in pair
+// (gated above through weightRemindersAllowedNow). One shared read so the
+// three schedulers cannot drift apart. Fail CLOSED: an unreadable mode is
+// treated as calm, matching the win-back and return-nudge reads.
+async function calmModeWithholds() {
+  try {
+    // Reads the key directly, like the return nudge: getWellbeingMode
+    // swallows a read failure into 'unspecified', which would fail open.
+    // eslint-disable-next-line global-require
+    const { WELLBEING_KEY, isCalm } = require('../wellbeing');
+    const mode = await AsyncStorage.getItem(WELLBEING_KEY);
+    return isCalm(mode);
+  } catch (_) {
+    return true;
+  }
+}
+
 // ─── C14 J6 (R-16): three-week inactivity stand-down ─────────────────────────
 // Founder ruling (Campaign 14, Job 6, verbatim): "After THREE FULL WEEKS with
 // no completed training session: routine weigh-in reminder scheduling stands
@@ -518,6 +536,41 @@ export async function relayWeighInAfterTrainingReturn() {
 /** The same function under the name the calm switch and the wellbeing check call it by. */
 export const relayWeighInFromPrefs = relayWeighInAfterTrainingReturn;
 
+/**
+ * s1 / F-001: the calm switch's single re-lay. Calm now also holds back the
+ * meal-log, planned-meal and weekly check-in reminders, and laid one-shots
+ * fire in the background where no handler runs, so a change of mode takes
+ * them all down (calm on) or lays them again from the person's own saved
+ * settings (calm off). Each scheduler cancels first and self-gates, so this
+ * writes nothing and is idempotent. Best effort; never throws.
+ */
+export async function relayCalmGatedReminders() {
+  if (Platform.OS === 'web') return;
+  await relayWeighInAfterTrainingReturn().catch(() => {});
+  try {
+    if (await calmModeWithholds()) {
+      await cancelMealReminders().catch(() => {});
+      await cancelCheckinNotification().catch(() => {});
+      await cancelPlannedMealConfirm().catch(() => {});
+      return;
+    }
+    await relayMealRemindersFromPrefs();
+    // eslint-disable-next-line global-require
+    const store = require('../../store/useAppStore').default;
+    const state = store.getState();
+    const userId = state?.user?.id ?? null;
+    if (!coachingRemindersAllowed(state)) return;
+    const raw = await AsyncStorage.getItem(NOTIF_PREFS_KEY);
+    const prefs = raw ? JSON.parse(raw) : {};
+    if (prefs?.checkinEnabled) {
+      await scheduleNextCheckinReminder(
+        userId, prefs.checkinDay ?? 0, prefs.checkinHour ?? 12, prefs.checkinMinute ?? 0,
+      );
+    }
+    await schedulePlannedMealConfirm(userId);
+  } catch (_) { /* best-effort: the next launch re-lay covers this */ }
+}
+
 // ─── Meal-log reminders (gap #4) ───────────────────────────────────────────────
 // Opt-in, convenience-only daily nudges to log a meal. STRICTLY no guilt: no
 // "you haven't logged", no "you're behind", no streak. The body just offers a
@@ -631,6 +684,7 @@ export async function scheduleMealReminders(reminders = []) {
         if (flag) return;
       }
     } catch (_) { return; /* cannot verify the flag: stay silent */ }
+    if (await calmModeWithholds()) return; // F-001: already cancelled above
     const quiet = await getQuietHours();
     const now = new Date();
     for (const r of reminders) {
@@ -735,6 +789,7 @@ export async function scheduleCheckinReminder(weekday = 0, hour = 12, minute = 0
   if (Platform.OS === 'web') return;
   try {
     await Notifications.cancelScheduledNotificationAsync(NOTIF_ID_CHECKIN).catch(() => {});
+    if (await calmModeWithholds()) return; // F-001: calm silences the check-in reminder
 
     const baseAfter = options.skipThisWeek
       ? new Date(Date.now() + 24 * 60 * 60 * 1000)
@@ -1576,6 +1631,7 @@ export async function schedulePlannedMealConfirm(userId) {
     // possibly-flagged user, never lays it.
     const edFlag = await db.getOpenEdPatternFlag(uid).catch(() => 'read_failed');
     if (edFlag) { await cancelPlannedMealConfirm(); return; }
+    if (await calmModeWithholds()) { await cancelPlannedMealConfirm(); return; } // F-001
 
     // Self-suppress: only nudge when TODAY has unconfirmed planned meals.
     // eslint-disable-next-line global-require

@@ -48,7 +48,7 @@ jest.mock('../../sync/featureFlags', () => {
 const db = require('../../database');
 const sb = require('../../supabase');
 const errorLog = require('../../errorLog');
-const { postEvent, flushPending, setTelemetryEnabled, isTelemetryEnabled, __resetBatchProbe } = require('../transport');
+const { postEvent, flushPending, setTelemetryEnabled, __resetBatchProbe } = require('../transport');
 
 // The per-row tests below describe the path used until migrate_200 is
 // applied: the batch function answers "does not exist" once, and the session
@@ -76,8 +76,13 @@ afterEach(() => {
 });
 
 describe('telemetry/transport opt-out gate (LB-9)', () => {
-  test('defaults to enabled', () => {
-    expect(isTelemetryEnabled()).toBe(true);
+  test('a fresh transport is DISABLED: usage data is opt-in (F-006)', () => {
+    // The suite's afterEach re-enables the shared module, so read the
+    // module's own default from an isolated copy.
+    jest.isolateModules(() => {
+      // eslint-disable-next-line global-require
+      expect(require('../transport').isTelemetryEnabled()).toBe(false);
+    });
   });
 
   test('when opted out, postEvent drops the event without persisting', async () => {

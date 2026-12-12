@@ -14,6 +14,13 @@
 import { create, act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// LOC-876 s3 (F-101): progress photos are for adults only and an unknown date
+// of birth fails closed, so the fixture person is an adult.
+jest.mock('../../lib/database', () => ({
+  ...jest.requireActual('../../lib/database'),
+  getUserBodyProfile: jest.fn(async () => ({ dateOfBirth: '1990-01-01' })),
+}));
+
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => cb(), [cb]); },

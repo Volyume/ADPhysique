@@ -32,7 +32,9 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
   });
 
   test('has no score-hiding switch and keeps one-week scan cadence', () => {
-    expect(SCREEN).not.toMatch(/getProgressScanHideExactPreference/);
+    // F-261 (LOC-876, owner s2 11 Dec 2026): the screen now READS the shared
+    // hide-exact preference so Coach and Progress photos follow one rule. The
+    // ban on a switch on this screen (no setter, no "Hide score") stands.
     expect(SCREEN).not.toMatch(/setProgressScanHideExactPreference/);
     expect(SCREEN).not.toMatch(/Hide score/);
     expect(SCREEN).toMatch(/PROGRESS_SCAN_MIN_INTERVAL_MS\s*=\s*7 \* 86400000/);

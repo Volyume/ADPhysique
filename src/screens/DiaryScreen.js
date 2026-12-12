@@ -311,6 +311,9 @@ export default function DiaryScreen({ navigation, route }) {
   const [targets, setTargets] = useState(null);
   // Open ED-pattern flag disables calorie banking (CB-1 safety carve-out).
   const [edFlagOpen, setEdFlagOpen] = useState(false);
+  // s2 / F-256 (owner answer 11 Dec 2026): calm mode also closes banking, as
+  // it already closes the meal-reminder offer. Fails CLOSED on a read error.
+  const [calmOn, setCalmOn] = useState(false);
   const [bankSheetVisible, setBankSheetVisible] = useState(false);
   // The safe per-day floor banking must never breach: max(sex floor, FFM floor)
   // (CB-1 blueprint line 90). Computed on load from latest weight + body comp.
@@ -350,7 +353,7 @@ export default function DiaryScreen({ navigation, route }) {
     // failure never wipes entries/rollup/etc already on screen (see catch
     // below); only the try's own success path commits fresh values.
     try {
-      const [es, r, w, targetsRow, edFlag, bodyWeight, bodyComp, coachOut] = await Promise.all([
+      const [es, r, w, targetsRow, edFlag, bodyWeight, bodyComp, coachOut, calmRaw] = await Promise.all([
         getFoodEntriesForDay(userId, selectedDate),
         getRollupForDay(userId, selectedDate),
         getWater(userId, selectedDate),
@@ -365,6 +368,7 @@ export default function DiaryScreen({ navigation, route }) {
         // Audit item 6: best-effort. A read failure just hides the "Targets
         // updated" chip, it never blocks the rest of the diary load.
         getLatestCoachOutput(userId).catch(() => null),
+        AsyncStorage.getItem(WELLBEING_KEY).catch(() => 'read_failed'),
       ]);
       // A newer load has started since this one began; drop this stale result
       // before doing any more work with it (never mind committing it).
@@ -423,6 +427,7 @@ export default function DiaryScreen({ navigation, route }) {
       setWaterMl(w);
       setTargets(targetsRow);
       setEdFlagOpen(!!edFlag);
+      setCalmOn(calmRaw === 'read_failed' || isCalm(calmRaw));
       setFloorKcal(floor);
       // Only meaningful when the fetch actually ran (see needYesterday).
       setYesterdayEntries(yEntries ?? []);
@@ -576,7 +581,7 @@ export default function DiaryScreen({ navigation, route }) {
   // BOTH whether the control appears AND whether a persisted bank is allowed
   // to display, so a stale bank can never apply once a carve-out closes
   // banking (review fix #2).
-  const bankingAvailable = !!targets && !targetWasFloored(targets) && !edFlagOpen;
+  const bankingAvailable = !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn;
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.

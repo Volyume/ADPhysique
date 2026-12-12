@@ -419,3 +419,46 @@ describe('F-084: Back from the full form returns to the quick card', () => {
     expect(trackNow).toHaveBeenCalledWith('checkin_abandoned', expect.objectContaining({ step_reached: 0 }));
   });
 });
+
+// LOC-876 s7 / F-083 (owner answer 11 Dec 2026): the quick card asks the
+// joint-pain question, and a "Yes" reaches the saved check-in so the coach's
+// joint-pain safety hold can fire from the quick path. Fails without it.
+describe('F-083: the quick card asks about joint pain', () => {
+  test('the question is on the quick card and a Yes is saved as jointPain true', async () => {
+    const tree = await mount();
+    expect(textOf(tree)).toContain('Quick check-in');
+    expect(textOf(tree)).toContain('Any joint or tendon pain?');
+    await press(tree, 'Normal, 3 of 5');
+    await press(tree, 'None, 1 of 5');
+    const yes = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Yes' && typeof n.props.onPress === 'function');
+    expect(yes.length).toBeGreaterThan(0);
+    await act(async () => { yes[0].props.onPress(); });
+    await flush();
+    const solid = buttons(tree).find((b) => b.props.title === 'See my first review');
+    await act(async () => { solid.props.onPress(); });
+    await flush();
+    expect(database.saveWeeklyCheckin).toHaveBeenCalled();
+    const saved = database.saveWeeklyCheckin.mock.calls[0];
+    expect(JSON.stringify(saved)).toMatch(/"jointPain":true/);
+  });
+});
+
+// LOC-876 s7 / F-082 (owner answer 11 Dec 2026, register plan decision A): the
+// training verdict the screen derives from the session count is shown for the
+// person to confirm, never saved as their answer. A quick check-in the person
+// did not change saves trainingPerformance null, so the coach scores training
+// from session adherence. Fails while the derived verdict is saved.
+describe('F-082: a derived training verdict is not saved as the person\'s answer', () => {
+  test('quick check-in without touching the verdict saves trainingPerformance null', async () => {
+    const tree = await mount();
+    expect(textOf(tree)).toContain('Quick check-in');
+    await press(tree, 'Normal, 3 of 5');
+    await press(tree, 'None, 1 of 5');
+    const solid = buttons(tree).find((b) => b.props.title === 'See my first review');
+    await act(async () => { solid.props.onPress(); });
+    await flush();
+    expect(database.saveWeeklyCheckin).toHaveBeenCalled();
+    const saved = JSON.stringify(database.saveWeeklyCheckin.mock.calls[0]);
+    expect(saved).toMatch(/"trainingPerformance":null/);
+  });
+});

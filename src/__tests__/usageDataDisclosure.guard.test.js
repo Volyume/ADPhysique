@@ -26,8 +26,10 @@ describe.each([
   it('says what usage data records and never includes', () => {
     expect(text).toMatch(/counts of what happens in the app, such as how many sets a finished workout had or whether you logged food that day/);
     expect(text).toMatch(/It never includes the content: no weights, foods, amounts, notes, names or messages, and nothing about injuries and limitations or Volyume's wellbeing checks\./);
-    expect(text).toMatch(/Before you agree to the health data terms, the only usage data recorded is whether the app was slow or failed\./);
-    expect(text).toMatch(/Usage data is kept for six months and then deleted, and it is used only to improve the app\./);
+    // F-006 (owner decision 11 Dec 2026): usage data is opt-in and follows the account.
+    expect(text).toMatch(/Usage data is off until you switch it on in Settings, and your choice follows your account\. Until then nothing is recorded or sent\./);
+    expect(text).toMatch(/Once you switch it on, it is kept for six months and then deleted, and it is used only to improve the app\./);
+    expect(text).not.toMatch(/Before you agree to the health data terms, the only usage data recorded/);
     expect(text).not.toMatch(/never includes your training, food, or body data/);
   });
 });

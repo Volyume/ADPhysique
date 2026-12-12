@@ -60,7 +60,7 @@ export function firstPoseRetakeCopy(baseCopy) {
 export const POSE_CAPTURE_GUIDANCE = Object.freeze({
   front: Object.freeze({
     title: 'Front relaxed',
-    line: 'Stand tall, feet planted, arms relaxed by your sides, with your waistline visible.',
+    line: 'Stand tall, feet planted, arms relaxed by your sides.',
     checks: Object.freeze([
       'Full body visible',
       'Even light from the front',
@@ -71,7 +71,7 @@ export const POSE_CAPTURE_GUIDANCE = Object.freeze({
   }),
   side: Object.freeze({
     title: 'Side relaxed',
-    line: 'Turn to your usual side, stand naturally, and keep your torso and waistline visible.',
+    line: 'Turn to your usual side, stand naturally, and keep your torso visible.',
     checks: Object.freeze([
       'Torso not blocked',
       'Same camera height',

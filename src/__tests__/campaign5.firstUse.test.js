@@ -169,7 +169,7 @@ describe('ACCOUNT: a duplicate email is told the truth (E-2 / E-8, D96)', () => 
   test('the confirm-email instruction persists on the form, it is not a toast', () => {
     const src = stripComments(read('components/auth/AuthSheet.js'));
     // The state the user has to leave the app to act on lives on screen.
-    expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.unconfirmed \}\)/);
+    expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.unconfirmed, confirm: true \}\)/);
     expect(src).toMatch(/setNotice\(\{ text: AUTH_COPY\.duplicate \}\)/);
     expect(src).not.toMatch(/toast\.show\('Check your email to confirm/);
   });
@@ -1994,7 +1994,10 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
 
   test('onboarding mirrors its choices into the rows that sync', () => {
     const src = read('screens/ProOnboardingScreen.js');
-    expect(src).toMatch(/setPrefRow\(user\.id, 'morning_weight', \{ enabled: true, time_pref: morningTime \}\)/);
+    // LOC-876 F-144 (owner s9, 11 Dec): reminders are asked, not defaulted
+    // on, so the mirrored row carries the lifter's answer, never a literal true.
+    expect(src).toMatch(/setPrefRow\(user\.id, 'morning_weight', \{ enabled: wanted, time_pref: morningTime \}\)/);
+    expect(src).not.toMatch(/setPrefRow\(user\.id, 'morning_weight', \{ enabled: true/);
     expect(src).toMatch(/setPrefRow\(user\.id, 'weekly_checkin_reminder'/);
   });
 

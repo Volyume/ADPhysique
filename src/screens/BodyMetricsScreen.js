@@ -65,6 +65,7 @@ import { spacing, radius, iconSize, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
+import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import {
   logBodyMetric, updateBodyMetric, deleteBodyMetric, getBodyMetricLog, getMorningWeights,
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
@@ -286,6 +287,10 @@ export default function BodyMetricsScreen() {
   })));
   // Energy DISPLAY unit (kcal | kj). Display-only: stored intake stays kcal.
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  // F-103: the Progress photos door follows the Coach row's law, hidden
+  // under calm mode or an open ED flag. FAIL CLOSED: only an explicit false
+  // from the shared gate shows it, so a pending or failed read keeps it shut.
+  const photosSuppressed = usePhotoSuppression(user?.id);
   const bwu = bodyWeightUnits || 'st';
   const toast = useToast();
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
@@ -1536,12 +1541,14 @@ export default function BodyMetricsScreen() {
   function renderDoors() {
     return (
       <NavGroup>
-        <NavRow
-          icon="camera-outline"
-          label="Progress photos"
-          sub="Private to this device"
-          onPress={() => navigation.navigate('ProgressPhotos')}
-        />
+        {photosSuppressed === false ? (
+          <NavRow
+            icon="camera-outline"
+            label="Progress photos"
+            sub="Private to this device"
+            onPress={() => navigation.navigate('ProgressPhotos')}
+          />
+        ) : null}
         <NavRow
           icon="scale-outline"
           label="Weight units"

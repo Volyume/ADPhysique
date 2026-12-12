@@ -1895,6 +1895,17 @@ export async function getWater(userId, entryDate) {
   return row?.ml ?? 0;
 }
 
+// F-005 (11 Dec 2026): every day with water logged, for the all-time export.
+export async function getAllWaterDays(userId) {
+  const d = await db();
+  return d.getAllAsync(
+    `SELECT entry_date, ml FROM daily_water
+     WHERE user_id = ? AND deleted_at IS NULL AND ml > 0
+     ORDER BY entry_date`,
+    [userId]
+  );
+}
+
 // ─── recipes (CRUD) ──────────────────────────────────────────────────────
 //
 // A recipe is the user's own composed food: name + total servings +

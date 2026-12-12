@@ -49,7 +49,7 @@ describe('P0-2: the analytics opt-out is device-local and fails privacy-closed',
     }));
     // eslint-disable-next-line global-require
     const { loadPrivacyPrefs } = require('../privacyPrefs');
-    const failed = await loadPrivacyPrefs();
+    const failed = await loadPrivacyPrefs('u1');
     expect(failed).toEqual({ prefs: null, readFailed: true });
 
     jest.resetModules();
@@ -59,18 +59,19 @@ describe('P0-2: the analytics opt-out is device-local and fails privacy-closed',
     }));
     // eslint-disable-next-line global-require
     const { loadPrivacyPrefs: loadAgain } = require('../privacyPrefs');
-    const miss = await loadAgain();
+    const miss = await loadAgain('u1');
     expect(miss).toEqual({ prefs: null, readFailed: false });
 
     jest.resetModules();
     jest.doMock('@react-native-async-storage/async-storage', () => ({
       __esModule: true,
-      default: { getItem: jest.fn().mockResolvedValue('{"analyticsOptOut":true}') },
+      default: { getItem: jest.fn().mockResolvedValue('{"granted":true,"uid":"u1"}') },
     }));
     // eslint-disable-next-line global-require
     const { loadPrivacyPrefs: loadStored } = require('../privacyPrefs');
-    const stored = await loadStored();
-    expect(stored).toEqual({ prefs: { analyticsOptOut: true }, readFailed: false });
+    const stored = await loadStored('u1');
+    // F-006 (11 Dec 2026): opt-in; the stored shape is { granted, uid } and reads as analyticsConsent.
+    expect(stored).toEqual({ prefs: { analyticsConsent: true }, readFailed: false });
     jest.dontMock('@react-native-async-storage/async-storage');
   });
 
