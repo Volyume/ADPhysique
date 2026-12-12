@@ -59,12 +59,13 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
+import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
 import { offerWorkoutDiscardReason } from '../lib/telemetry/exitReason';
-import { stepValue, WEIGHT_RULES, DISTANCE_RULES, REPS_RULES } from '../lib/keypadEntry';
+import { stepValue, WEIGHT_RULES, LB_RULES, DISTANCE_RULES, REPS_RULES } from '../lib/keypadEntry';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
@@ -164,7 +165,7 @@ import HintCaption from '../components/HintCaption';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kg, kgByReps } from '../lib/format';
+import { joinDot, kgByReps } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -358,6 +359,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     revertSessionAdjustment: s.revertSessionAdjustment,
     dismissReadinessTweak: s.dismissReadinessTweak,
     barWeight: s.barWeight,
+    bodyWeightUnits: s.bodyWeightUnits,
   })));
   const {
     user, units, activeWorkout, workoutExercises, currentExerciseIndex,
@@ -366,8 +368,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     startRestTimer: startRestTimerStore, defaultRestSeconds, autoStartRestTimer, openRestViewAfterLog, workoutPrefsLoaded, loadWorkoutPrefs,
     endWorkout, workoutStartTime,
     lastActivityAt, updateLastActivity, sessionAdjustments, revertSessionAdjustment, dismissReadinessTweak,
-    barWeight,
+    barWeight, bodyWeightUnits,
   } = store;
+  // LOC-1090 (F-174): the unit gym weights are TYPED and SHOWN in (pounds only when the body unit is lb).
+  // Everything stored, computed or synced stays kilograms; `currentSet.weight`, the edit value, the
+  // sets, the records and the engine all hold kg text/numbers. The conversion happens at the edges of
+  // the logger: the open well's text, the wells, the Last cells, the steps and the figures drawn.
+  const entryUnit = gymUnitFor(bodyWeightUnits);
   // Growth telemetry: every rest timer start is counted for the session summary.
   const startRestTimer = (seconds) => {
     bumpSessionCount('rest_timer_uses', activeWorkout?.id);
@@ -559,7 +566,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const share = clip ? () => {
       const live = shareCtxRef.current;
       if (!live?.workoutId) return;
-      const prData = { ...record, exerciseId: ex.id, exerciseName: ex.name, units: live.units, setId: record.setId, setNumber: record.setNumber };
+      // `displayUnits` is the logger's wording only; the share card and Community get the plain kilogram record.
+      const { displayUnits: _wording, ...plainRecord } = record;
+      const prData = { ...plainRecord, exerciseId: ex.id, exerciseName: ex.name, units: live.units, setId: record.setId, setNumber: record.setNumber };
       const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];
       live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });
     } : null;
@@ -1615,7 +1624,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // earned highlighted and named. Only plain fields travel in the route params. A first lift is not a record.
   function openRecordRow(r) {
     openExerciseDetail('records', {
-      record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', label: r.label ?? null },
+      record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', displayUnits: loadLb ? 'lbs' : null, label: r.label ?? null },
     });
   }
   // A LAST value opens the previous session at the matching set. It NEVER writes into the set: applying last
@@ -3539,7 +3548,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const validation = validateSetEntryValue({
       value: currentSet,
       exercise,
-      units,
+      units: entryUnit === 'lbs' && (exercise?.exerciseType || 'weight_reps') === 'weight_reps' ? 'lb' : units,
       actualRepsOverride: overrides.actualReps,
       weightAction: 'completing this set',
     });
@@ -3703,7 +3712,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             ? `, ${setData.weight} ${units === 'kg' ? 'metres' : 'yards'}, ${formatSeconds(effectiveReps)}`
             : kindNow === 'reps_only'
               ? `, ${effectiveReps} reps`
-              : `${setData.weight > 0 ? `, ${kg(setData.weight, { units })}` : ''}, ${effectiveReps} reps`;
+              : `${setData.weight > 0 ? `, ${showLoad(setData.weight, entryUnit)}` : ''}, ${effectiveReps} reps`;
         AccessibilityInfo.announceForAccessibility(
           isWarmupSet
             ? 'Warm-up set logged'
@@ -3800,10 +3809,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           weight: setData.weight,
           reps: setData.actualReps,
           units,
+          displayUnits: loadLb ? 'lbs' : null,
           setId: setData.id,
         });
       } else if (prs.length > 0) {
-        noteRecord({ ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });
+        noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });
         // Keep one PR per exercise (the most significant), so a multi-set,
         // multi-exercise session reports a handful of PRs, not dozens. The
         // per-set celebration above still fires each time a new best lands.
@@ -4207,7 +4217,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const validation = validateSetEntryValue({
       value: editValue,
       exercise,
-      units,
+      units: loadLb ? 'lb' : units,
       weightAction: 'saving this set',
     });
     if (!validation.ok) {
@@ -4264,7 +4274,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);
         const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;
         if (editedPrs.length > 0 && editPrHistory.length > 0) {
-          noteRecord({ ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });
+          noteRecord({ ...editedPrs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber });
         }
         setDetectedPRs(prev => {
           const withoutThisSet = prev.filter(p => p.setId !== editingSet.id);
@@ -4508,7 +4518,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const at = loggedSets.findIndex((x) => x.id === target.id);
       const shownNumber = at >= 0 ? countProgressSets(loggedSets.slice(0, at)) + 1 : undefined;
       if (prs.length > 0 && prHistoryLength > 0) {
-        noteRecord({ ...prs[0], units, setId: target.id, setNumber: shownNumber });
+        noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: target.id, setNumber: shownNumber });
       }
       setDetectedPRs((prev) => {
         const without = prev.filter((r) => r.setId !== target.id);
@@ -4549,7 +4559,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting the cluster.`);
+      appAlert('Weight needed', `Add the weight you used (in ${loadLb ? 'lb' : units}) before starting the cluster.`);
       return;
     }
     setCluster({
@@ -4705,7 +4715,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting your first side.`);
+      appAlert('Weight needed', `Add the weight you used (in ${loadLb ? 'lb' : units}) before starting your first side.`);
       return;
     }
     // R4 (D64): pressing "Log set" IS side one's confirmation - the user
@@ -5643,7 +5653,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (kind === 'reps_only') return r ? `${orientationLabel} · ${r} reps` : orientationLabel;
     if (kind === 'duration') return r ? `${orientationLabel} · ${formatSeconds(r)}` : orientationLabel;
     if (kind === 'distance') return (w || r) ? `${orientationLabel} · ${w || 0} ${units === 'kg' ? 'm' : 'yd'} · ${formatSeconds(r || 0)}` : orientationLabel;
-    if (w && r) return joinDot(orientationLabel, kgByReps(w, r, { units }));
+    if (w && r) return joinDot(orientationLabel, showSet(w, r, entryUnit));
     return orientationLabel;
   })();
 
@@ -5679,6 +5689,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const setTableKind = ['reps_only', 'duration', 'distance'].includes(activeExerciseType)
     ? activeExerciseType : 'weight_reps';
   const timeField = (setTableKind === 'duration' || setTableKind === 'distance') ? 'reps' : null;
+  // The unit this exercise's load is typed and shown in: pounds for loaded work when the body unit is lb. A
+  // distance keeps its metres or yards, a time its seconds, and reps-only work has no load.
+  const loadUnit = setTableKind === 'weight_reps' ? entryUnit : 'kg';
+  const loadLb = loadUnit === 'lbs';
+  // What the weight well shows for a stored kg text: the figure in the gym unit, or the text just typed while it
+  // still means that figure.
+  const weightTypedRef = useRef(null);
+  function weightWellText(kgText) {
+    const typed = weightTypedRef.current;
+    if (loadLb && typed && typed.kg === String(kgText ?? '')) return typed.text;
+    return loadLb ? kgToEntryText(kgText, 'lbs') : String(kgText ?? '');
+  }
   const isWarmupEntry = currentSet.setType === 'warmup';
   const activeField = editingSet ? editField : entryField;
   const activeSource = editingSet ? editValue : currentSet;
@@ -5694,12 +5716,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // steps to 21 kg; a bell steps up to the next bell and DOWN to the
   // previous one, which is its own gap (12 kg steps down to 10, not to 8).
   const barLoadOpts = {
-    incrementKg: exercise?.incrementKg ?? exercise?.increment_kg ?? null,
-    units,
+    incrementKg: loadLb ? null : (exercise?.incrementKg ?? exercise?.increment_kg ?? null),
+    units: loadLb ? 'lbs' : units,
     category: exercise?.exerciseCategory || exercise?.exercise_category || 'compound',
     equipmentCategory: exercise?.equipmentCategory ?? exercise?.equipment_category ?? exercise?.equipment ?? null,
   };
-  const barLoadBase = parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0;
+  const barLoadBase = loadLb
+    ? kgToLb(parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0)
+    : (parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0);
   const weightStepKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'up');
   const weightStepDownKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'down');
   // The reps well gets no step keys (D220 addendum 24): a rep count is typed,
@@ -5894,7 +5918,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } else {
       // The step down is its own size on a bell (see weightStepDownKg).
       if (delta < 0 && setTableKind !== 'distance') delta = -weightStepDownKg;
-      writeActiveField('weight', String(stepValue(activeSource?.weight, delta, activeRules, 0)));
+      if (loadLb) {
+        // Steps are pounds (5 lb a plate pair); the stored value is the kilograms of the new pound figure.
+        const nextLb = stepValue(kgToLb(Number(activeSource?.weight) || 0), delta, LB_RULES, 0);
+        writeActiveField('weight', String(lbToKg(nextLb)));
+      } else {
+        writeActiveField('weight', String(stepValue(activeSource?.weight, delta, activeRules, 0)));
+      }
     }
   }
   function handleInputNext() {
@@ -5959,6 +5989,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       } else if (text === '') writeActiveField('reps', '');
       return;
     }
+    if (loadLb) {
+      // Pounds are typed to one decimal and stored as kilograms. The typed text is kept beside the stored
+      // figure so the well shows what was typed (a half-typed "13" is not rewritten as "13.0").
+      const okLb = /^\d{0,4}(\.\d?)?$/.test(text) && (text === '' || Number(text) <= 1100);
+      if (okLb) {
+        const kgNum = entryTextToKg(text, 'lbs');
+        const kgText = Number.isFinite(kgNum) ? String(kgNum) : '';
+        weightTypedRef.current = { text, kg: kgText };
+        writeActiveField('weight', kgText);
+      } else hapticsVocab.press();
+      return;
+    }
     const ok = setTableKind === 'distance'
       ? /^\d{0,5}\.?\d{0,2}$/.test(text)
       : (/^\d{0,3}(\.\d{0,2})?$/.test(text) && (text === '' || Number(text) <= 500));
@@ -5990,7 +6032,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     field: activeField,
     value: activeIsTime
       ? (timeDraftHoldsStored ? timeDraft : (activeSource?.reps === '' || activeSource?.reps == null ? '' : formatSeconds(activeSource.reps)))
-      : String(activeSource?.[activeField] ?? ''),
+      : (activeField === 'weight' ? weightWellText(activeSource?.weight) : String(activeSource?.[activeField] ?? '')),
     onChangeText: handleInputChange,
     // 'numbers-and-punctuation' is an iOS keyboard; Android has no mapping
     // for it and opened the letters keyboard on every time well (audit D8).
@@ -6027,7 +6069,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (setTableKind === 'duration') return formatSeconds(reps);
     if (setTableKind === 'distance') return `${set.weight ?? 0}${dot}${formatSeconds(reps)}`;
     // The unit is the column heading's (KG); a bodyweight row reads 0 like the well.
-    return kgByReps(set.weight ?? 0, reps, { showUnit: false, compact: t.textScaled, noLoad: '0' });
+    return kgByReps(loadLb ? kgToUnit(set.weight ?? 0, 'lbs') : (set.weight ?? 0), reps, { showUnit: false, compact: t.textScaled, noLoad: '0' });
   }
   function lastCellFor(workingIndex) {
     if (prevWorkingSets.length === 0) return null;
@@ -6180,7 +6222,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // LOC-1090 (F-173): a read-only line saying how the typed weight loads on the
   // bar. Barbell weight-by-reps work only; a caption, never an editor.
   const platesLine = warmupBarbell && setTableKind === 'weight_reps'
-    ? plateCaption(warmupEntryWeight, barWeight || DEFAULT_BAR_KG, units)
+    ? (entryUnit === 'lbs'
+      ? plateCaption(kgToLb(warmupEntryWeight), Math.round(kgToLb(barWeight || DEFAULT_BAR_KG) / 5) * 5, 'lbs')
+      : plateCaption(warmupEntryWeight, barWeight || DEFAULT_BAR_KG, units))
     : null;
   const canAddWarmups = !!exercise?.id
     && exercise.compoundIsolation === 'compound'
@@ -6217,7 +6261,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barWeight || DEFAULT_BAR_KG });
     hapticsVocab.selection();
     if (rows.length === 0) {
-      toast.show(`This is light enough to start at ${kg(warmupEntryWeight, { units })}. You can begin with your working set today.`, { variant: 'info' });
+      toast.show(`This is light enough to start at ${showLoad(warmupEntryWeight, loadUnit)}. You can begin with your working set today.`, { variant: 'info' });
       return;
     }
     bumpSessionCount('warmups_added', activeWorkout?.id, rows.length);
@@ -6249,7 +6293,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       marker: markerForSet(s.setType ?? s.set_type, progressNum),
       last: lc ? { text: lc.text, stale: lc.stale } : null,
       wells: {
-        weight: values.weight,
+        weight: weightWellText(values.weight),
         reps: values.reps,
         state: editingThis ? 'editing' : 'logged',
         editingField: editingThis ? editField : null,
@@ -6292,7 +6336,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     marker: markerForSet(currentSet.setType, workingLogged + 1),
     last: nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
     wells: {
-      weight: currentSet.weight,
+      weight: weightWellText(currentSet.weight),
       reps: currentSet.reps,
       state: entryField && !editingSet ? 'editing' : 'next',
       editingField: !editingSet ? entryField : null,
@@ -6315,7 +6359,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         id: `pending-warmup-${i}`,
         marker: markerForSet('warmup', i + 1),
         last: null,
-        wells: { weight: String(row.weight), reps: String(row.reps), state: 'pending' },
+        wells: { weight: loadLb ? kgToEntryText(row.weight, 'lbs') : String(row.weight), reps: String(row.reps), state: 'pending' },
         check: 'pending',
         testIDs: { row: `volyume-pending-warmup-row-${i}` },
       });
@@ -6336,8 +6380,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       last: lc ? { text: lc.text, stale: lc.stale } : null,
       wells: {
         weight: followLast
-          ? (followNoWeight ? '' : String(lc.set.weight ?? 0))
-          : ((setTableKind === 'weight_reps') ? (p?.weight ?? '') : ''),
+          ? (followNoWeight ? '' : (loadLb ? kgToEntryText(lc.set.weight ?? 0, 'lbs') : String(lc.set.weight ?? 0)))
+          : ((setTableKind === 'weight_reps') ? (loadLb ? kgToEntryText(p?.weight ?? '', 'lbs') : (p?.weight ?? '')) : ''),
         reps: followLast
           ? String(lc.set.actualReps ?? lc.set.reps ?? '')
           : ((setTableKind === 'weight_reps' || setTableKind === 'reps_only') ? (range ?? p?.repsTarget ?? '') : ''),
@@ -6444,9 +6488,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (best) {
       if (setTableKind === 'reps_only') bestText = `${best.reps} ${best.reps === 1 ? 'rep' : 'reps'}`;
       else if (setTableKind === 'duration') bestText = formatSeconds(best.reps);
-      else if (setTableKind === 'weight_reps') bestText = kgByReps(best.weight, best.reps, { units, noLoad: null }) || null;
+      else if (setTableKind === 'weight_reps') bestText = showSet(best.weight, best.reps, loadUnit, { noLoad: null }) || null;
     }
-    const estimateText = setTableKind === 'weight_reps' && last.bestEstimatedMax != null ? kg(last.bestEstimatedMax, { units, maxDp: 1 }) : null;
+    const estimateText = setTableKind === 'weight_reps' && last.bestEstimatedMax != null ? showLoad(last.bestEstimatedMax, loadUnit, { maxDp: 1 }) : null;
     if (!bestText && !estimateText) return null;
     return {
       estimateText,
@@ -6935,8 +6979,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           <SetTable
             rows={setTableRows}
             kind={setTableKind}
-            units={units}
-            columnsLabel={{ weight: units }}
+            units={loadUnit}
+            columnsLabel={{ weight: loadUnit === 'lbs' ? 'lb' : units }}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
             remainingCount={tickAllCount}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
@@ -6983,7 +7027,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               actions={[{ label: 'Cancel set', onPress: cancelPerSide, accessibilityLabel: 'Cancel this per-side set, nothing is logged' }]}
             >
               <Type role="sub" paragraph>
-                {`${kgByReps(perSide.weight, perSide.reps, { units }) || `${perSide.reps} reps`}. Same on your other side`}
+                {`${showSet(perSide.weight, perSide.reps, loadUnit) || `${perSide.reps} reps`}. Same on your other side`}
               </Type>
               <Type role="sub" tone="muted" paragraph>
                 {exercise?.compoundIsolation === 'compound'
@@ -7000,7 +7044,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}
             >
               <Type role="valueSmall">
-                {cluster.reps.join(' + ')} = {kgByReps(cluster.weight, cluster.reps.reduce((a, n) => a + n, 0), { units, noLoad: null }) || `${cluster.reps.reduce((a, n) => a + n, 0)} reps`}
+                {cluster.reps.join(' + ')} = {showSet(cluster.weight, cluster.reps.reduce((a, n) => a + n, 0), loadUnit, { noLoad: null }) || `${cluster.reps.reduce((a, n) => a + n, 0)} reps`}
               </Type>
               <View style={styles.clusterInputRow}>
                 <TextInput
@@ -7091,7 +7135,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               <KeyboardBar
                 step={activeStep}
                 stepDown={activeField === 'weight' && setTableKind !== 'distance' ? weightStepDownKg : undefined}
-                unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : units}
+                unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : (loadLb ? 'lb' : units)}
                 mode={activeIsTime ? 'time' : 'number'}
                 onStep={activeField === 'reps' && !activeIsTime ? undefined : handleInputStep}
                 onSameAsLast={!editingSet && nextRowShown && nextLast ? applyLastSetForNext : undefined}
@@ -7110,7 +7154,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             <KeyboardBar
               step={activeStep}
               stepDown={activeField === 'weight' && setTableKind !== 'distance' ? weightStepDownKg : undefined}
-              unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : units}
+              unit={setTableKind === 'distance' ? (units === 'kg' ? 'm' : 'yd') : (loadLb ? 'lb' : units)}
               mode={activeIsTime ? 'time' : 'number'}
               onStep={activeField === 'reps' && !activeIsTime ? undefined : handleInputStep}
               onSameAsLast={!editingSet && nextRowShown && nextLast ? applyLastSetForNext : undefined}
@@ -7241,7 +7285,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           loadWarmupRows={loadWarmupRows}
           rampAnchorRef={rampAnchorRef}
           barWeight={barWeight}
-          units={units}
+          units={loadUnit}
           showOverflow={showOverflow}
           setShowOverflow={setShowOverflow}
           workAroundSwapRef={workAroundSwapRef}

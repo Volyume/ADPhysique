@@ -23,7 +23,7 @@ import { DEFAULT_BAR_KG } from '../../../lib/warmupRamp';
 import { warmupRamp } from '../../../lib/warmupRamp';
 import { parseDecimalInput } from '../../../lib/parseDecimalInput';
 import SetLockup from '../../SetLockup';
-import { kg } from '../../../lib/format';
+import { showLoad, loadFigure, unitWord } from '../../../lib/gymLoad';
 
 // D228 item 9, monolith first cut (option E): the raw Modals and bottom
 // sheets that sat after the keyboard bar in ActiveWorkoutScreen.js, moved
@@ -554,11 +554,11 @@ function SessionSheets({
                             setShowWarmupRamp(false);
                           }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Empty bar, ${kg(barKg, { units })}, 10 reps. Load as a warm-up set.`}
+                          accessibilityLabel={`Empty bar, ${showLoad(barKg, units)}, 10 reps. Load as a warm-up set.`}
                         >
                           <View style={styles.overflowOptionRow}>
                             <Ionicons name="flame-outline" size={16} color={t.colors.warning} />
-                            <SetLockup weight={barKg} reps={10} units={units} style={[styles.sheetOptionLabel, live.sheetOptionLabel]} />
+                            <SetLockup weight={loadFigure(barKg, units)} reps={10} units={unitWord(units)} style={[styles.sheetOptionLabel, live.sheetOptionLabel]} />
                           </View>
                           <Text style={[styles.rampBarTag, live.rampBarTag]}>Empty bar</Text>
                         </TouchableOpacity>
@@ -573,14 +573,14 @@ function SessionSheets({
                 if (rows.length === 0) {
                   return (
                     <Text style={[styles.sheetExplainer, live.sheetExplainer]}>
-                      {`This is light enough to start at ${kg(working, { units })}. You can begin with your working set today.`}
+                      {`This is light enough to start at ${showLoad(working, units)}. You can begin with your working set today.`}
                     </Text>
                   );
                 }
                 return (
                   <>
                     <Text style={[styles.sheetExplainer, live.sheetExplainer]}>
-                      {`Working up to ${kg(working, { units })}. Choose a warm-up set to load it, then tap Log warm-up. Warm-ups are saved but not counted in your working-set target.`}
+                      {`Working up to ${showLoad(working, units)}. Choose a warm-up set to load it, then tap Log warm-up. Warm-ups are saved but not counted in your working-set target.`}
                     </Text>
                     {rows.map((row, rowIndex) => (
                       <TouchableOpacity
@@ -594,11 +594,11 @@ function SessionSheets({
                           setShowWarmupRamp(false);
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`${row.isBar ? 'Empty bar' : kg(row.weight, { units })}, ${row.reps} reps. Load as a warm-up set.`}
+                        accessibilityLabel={`${row.isBar ? 'Empty bar' : showLoad(row.weight, units)}, ${row.reps} reps. Load as a warm-up set.`}
                       >
                         <View style={styles.overflowOptionRow}>
                           <Ionicons name="flame-outline" size={16} color={t.colors.warning} />
-                          <SetLockup weight={row.weight} reps={row.reps} units={units} style={[styles.sheetOptionLabel, live.sheetOptionLabel]} />
+                          <SetLockup weight={loadFigure(row.weight, units)} reps={row.reps} units={unitWord(units)} style={[styles.sheetOptionLabel, live.sheetOptionLabel]} />
                         </View>
                         {row.isBar ? <Text style={[styles.rampBarTag, live.rampBarTag]}>Empty bar</Text> : null}
                       </TouchableOpacity>

@@ -30,6 +30,7 @@ import { AccessibilityInfo } from 'react-native';
 import * as haptics from '../../../lib/haptics';
 import { getWellbeingMode, isCalm } from '../../../lib/wellbeing';
 import { kg, kgByReps } from '../../../lib/format';
+import { showLoad, showSet, isPounds } from '../../../lib/gymLoad';
 
 const MIDDLE_DOT = '\u00B7';
 // A toast with an action holds long enough to be reached (the plain toast holds 2.5 s).
@@ -51,7 +52,12 @@ export function recordText(record) {
   const u = record.units || 'kg';
   const w = num(record.weight);
   const r = record.reps != null ? String(record.reps) : null;
-  const set = w != null && r != null ? kgByReps(record.weight, r, { units: u, noLoad: null }) : null;
+  // LOC-1090 (F-174): `displayUnits` (set only by the logger) writes the record in the lifter's gym unit; the
+  // record's own `units` and numbers stay kilograms for the share card and Community.
+  const lb = isPounds(record.displayUnits);
+  const set = w != null && r != null
+    ? (lb ? showSet(record.weight, r, 'lbs', { noLoad: null }) : kgByReps(record.weight, r, { units: u, noLoad: null }))
+    : null;
   switch (record.type) {
     case 'first_lift':
       return set ? `First lift logged ${MIDDLE_DOT} ${set}` : (record.label || 'First lift logged');
@@ -59,10 +65,10 @@ export function recordText(record) {
       return set ? `New heaviest weight ${MIDDLE_DOT} ${set}` : record.label;
     case '1rm_estimate': {
       const v = num(record.value);
-      return v != null ? `New estimated max ${MIDDLE_DOT} ${kg(record.value, { units: u, maxDp: 1 })}` : record.label;
+      return v != null ? `New estimated max ${MIDDLE_DOT} ${lb ? showLoad(record.value, 'lbs') : kg(record.value, { units: u, maxDp: 1 })}` : record.label;
     }
     case 'most_reps_at_weight':
-      return w != null && r != null ? `Most reps at ${kg(record.weight, { units: u })} ${MIDDLE_DOT} ${r}` : record.label;
+      return w != null && r != null ? `Most reps at ${lb ? showLoad(record.weight, 'lbs') : kg(record.weight, { units: u })} ${MIDDLE_DOT} ${r}` : record.label;
     case 'least_assistance':
       return set ? `Least assistance ${MIDDLE_DOT} ${set}` : record.label;
     default:
@@ -79,10 +85,12 @@ export function recordSetText(record) {
   const u = record.units || 'kg';
   const w = num(record.weight);
   const r = record.reps != null ? String(record.reps) : null;
+  const lb = isPounds(record.displayUnits);
   if (record.type === '1rm_estimate') {
     const v = num(record.value);
-    return v != null ? `${kg(record.value, { units: u, maxDp: 1 })} estimated max` : '';
+    return v != null ? `${lb ? showLoad(record.value, 'lbs') : kg(record.value, { units: u, maxDp: 1 })} estimated max` : '';
   }
+  if (lb) return w != null && r != null ? (showSet(record.weight, r, 'lbs', { noLoad: null }) || '') : '';
   return w != null && r != null ? (kgByReps(record.weight, r, { units: u, noLoad: null }) || '') : '';
 }
 

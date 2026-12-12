@@ -14,6 +14,9 @@
  */
 import { weightFigure } from './format';
 
+// The multiplication sign with its spaces, kept as one constant (a count of plates, not a load by reps).
+const TIMES = ' \u00d7 ';
+
 export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
 export const PLATES_LB = [45, 35, 25, 10, 5, 2.5];
 
@@ -35,7 +38,7 @@ export function plateCaption(total, bar, unit = 'kg') {
   for (const plate of (lb ? PLATES_LB : PLATES_KG)) {
     const count = Math.floor(left / plate + 1e-9);
     if (count > 0) {
-      picks.push(count > 1 ? `${count} × ${weightFigure(plate)}` : weightFigure(plate));
+      picks.push(count > 1 ? [count, weightFigure(plate)].join(TIMES) : weightFigure(plate));
       left = Math.round((left - count * plate) * 1000) / 1000;
     }
   }

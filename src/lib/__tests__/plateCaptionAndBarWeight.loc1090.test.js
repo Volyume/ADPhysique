@@ -21,7 +21,8 @@ const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../', rel), 'u
 
 describe('plateCaption (F-173)', () => {
   test('the example from the register', () => {
-    expect(plateCaption(70, 20)).toBe('20 kg bar + 2 × 25 kg each side');
+    expect(plateCaption(120, 20)).toBe('20 kg bar + 2 × 25 kg each side');
+    expect(plateCaption(70, 20)).toBe('20 kg bar + 25 kg each side');
   });
   test('mixed plates, heaviest first, single plates written once', () => {
     expect(plateCaption(100, 20)).toBe('20 kg bar + 25 + 15 kg each side');
@@ -98,7 +99,8 @@ describe('store, Settings and logger wiring', () => {
     expect(SETTINGS).toMatch(/max=\{BAR_KG_MAX\}/);
   });
   test('the logger shows the caption on barbell weight-by-reps work only, as text', () => {
-    expect(SCREEN).toMatch(/warmupBarbell && setTableKind === 'weight_reps'\s*\?\s*plateCaption\(/);
+    expect(SCREEN).toMatch(/const platesLine = warmupBarbell && setTableKind === 'weight_reps'/);
+    expect(SCREEN).toMatch(/plateCaption\(/);
     expect(SCREEN).toMatch(/testID="volyume-plate-caption"/);
     expect(SCREEN).not.toMatch(/calculatePlates|showPlates|Plate calculator/);
   });

@@ -14,7 +14,8 @@ import DisplayFigure from '../../DisplayFigure';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
-import { kg, kgByReps, weightFigure } from '../../../lib/format';
+import { weightFigure } from '../../../lib/format';
+import { loadFigure, isPounds, unitWord, showLoad, showSet } from '../../../lib/gymLoad';
 
 /** The layouts stack at the app's one large-text switch (hooks/useStackAtLargeText). */
 export function useLargeText() {
@@ -53,12 +54,15 @@ export function trim(n) {
 // A lifted weight is written by the ONE producer (lib/format kg / kgByReps: no-break space between figure and
 // unit, grouped thousands, a 1.25 kg plate keeps its second decimal), never by hand here. The guard in
 // SetLockup.test.js pins that no screen or component joins a figure and its units label itself.
+// LOC-1090 (F-174): `weight` is always the stored kilograms. When the lifter's gym unit is pounds (the
+// logger passes 'lbs') the figure is converted here, in the one producer of this folder, and written 'lb';
+// every other caller passes 'kg' and is unchanged.
 export function weightText(weight, units = 'kg') {
-  return kg(weight, { units });
+  return showLoad(weight, units);
 }
 
 export function setText(weight, reps, units = 'kg') {
-  return kgByReps(weight, reps, { units });
+  return showSet(weight, reps, units);
 }
 
 /**
@@ -136,8 +140,8 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
           {/* The number at figure size and the unit beside it small, so a three-digit weight stays on one line in a third of a 360 wide screen. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Figure text={weightFigure(set.weight)} role="bigCompact" />
-            <Type role="detailSmall" tone="muted">{` ${units}`}</Type>
+            <Figure text={weightFigure(loadFigure(set.weight, units), isPounds(units) ? 1 : undefined)} role="bigCompact" />
+            <Type role="detailSmall" tone="muted">{` ${unitWord(units)}`}</Type>
           </View>
           <Type role="detailSmall" tone="muted">{`${set.reps}\u00A0${set.reps === 1 ? 'rep' : 'reps'}${rirText}${failedText}`}</Type>
         </Panel>

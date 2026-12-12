@@ -266,7 +266,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // row keeps a 36 min-height target.
     // Stage B (D220): the position line feeds the rest sheet's next-set line.
     // RE-POINTED under LOC-399 (P1-07): the hand-built "w units × r" is the one kgByReps lockup.
-    expect(ACTIVE_WORKOUT).toContain('return joinDot(orientationLabel, kgByReps(w, r, { units }));');
+    // LOC-1090 (F-174): the rest sheet's next-set words are written in the gym unit (pounds for an lb body unit), so the
+    // line goes through showSet with the entry unit instead of kgByReps with the stored kg label.
+    expect(ACTIVE_WORKOUT).toContain('return joinDot(orientationLabel, showSet(w, r, entryUnit));');
     // RE-PINNED (LOC-863, piece 6): the exercise name is ExerciseHeader's page
     // title (ClampedName, pageTitle role). The old one-line shrinking name
     // (label semibold, adjustsFontSizeToFit, NAME_MIN_SCALE, a 56 dp

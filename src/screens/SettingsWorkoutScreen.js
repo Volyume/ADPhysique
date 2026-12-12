@@ -18,6 +18,7 @@ import * as haptics from '../lib/haptics';
 import { formatRestSeconds } from '../lib/restDuration';
 import { BAR_KG_MIN, BAR_KG_MAX, BAR_KG_STEP, normaliseBarWeightKg } from '../lib/warmupRamp';
 import { kg } from '../lib/format';
+import { gymUnitFor, kgToLb, lbToKg } from '../lib/gymLoad';
 
 // The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
 // the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
@@ -91,7 +92,7 @@ export default function SettingsWorkoutScreen() {
     restEndAlertEnabled, setRestEndAlertEnabled,
     restSoundsEnabled, setRestSoundsEnabled,
     workoutPrefsLoaded, loadWorkoutPrefs,
-    barWeight, setBarWeight,
+    barWeight, setBarWeight, bodyWeightUnits,
   } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
@@ -110,6 +111,7 @@ export default function SettingsWorkoutScreen() {
     loadWorkoutPrefs: s.loadWorkoutPrefs,
     barWeight: s.barWeight,
     setBarWeight: s.setBarWeight,
+    bodyWeightUnits: s.bodyWeightUnits,
   })));
 
   // E6A exact alarms: Android 12+ batches alarms unless the user grants the
@@ -135,6 +137,8 @@ export default function SettingsWorkoutScreen() {
   }, [workoutPrefsLoaded, loadWorkoutPrefs]);
 
   const restSeconds = Number(defaultRestSeconds) || 90;
+  const barLb = gymUnitFor(bodyWeightUnits) === 'lbs';
+  const barLbValue = Math.min(65, Math.max(10, Math.round(kgToLb(normaliseBarWeightKg(barWeight)) / 5) * 5));
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). `live` is the shared
   // settingsStyles override (SettingsPrimitives.js); 
   const t = useTheme();
@@ -194,19 +198,37 @@ export default function SettingsWorkoutScreen() {
           sub="The empty bar on your barbell lifts. Warm-up sets start from it and the plate line under the weight counts it."
           showArrow={false}
           rightElement={
-            <NumericStepper
-              value={normaliseBarWeightKg(barWeight)}
-              onChange={setBarWeight}
-              min={BAR_KG_MIN}
-              max={BAR_KG_MAX}
-              step={BAR_KG_STEP}
-              size={stackedText ? 'md' : 'compact'}
-              label="bar weight"
-              decreaseLabel="Decrease Bar weight"
-              increaseLabel="Increase Bar weight"
-              valueLabel={`Bar weight ${kg(normaliseBarWeightKg(barWeight))}`}
-              formatValue={(v) => kg(v)}
-            />
+            barLb ? (
+              // Pounds when the body unit is lb (LOC-1090, F-174): the bar is shown to the nearest 5 lb and a press
+              // stores the kilograms of the new pound figure.
+              <NumericStepper
+                value={barLbValue}
+                onChange={(lb) => setBarWeight(lbToKg(lb))}
+                min={10}
+                max={65}
+                step={5}
+                size={stackedText ? 'md' : 'compact'}
+                label="bar weight"
+                decreaseLabel="Decrease Bar weight"
+                increaseLabel="Increase Bar weight"
+                valueLabel={`Bar weight ${barLbValue} lb`}
+                formatValue={(v) => `${v} lb`}
+              />
+            ) : (
+              <NumericStepper
+                value={normaliseBarWeightKg(barWeight)}
+                onChange={setBarWeight}
+                min={BAR_KG_MIN}
+                max={BAR_KG_MAX}
+                step={BAR_KG_STEP}
+                size={stackedText ? 'md' : 'compact'}
+                label="bar weight"
+                decreaseLabel="Decrease Bar weight"
+                increaseLabel="Increase Bar weight"
+                valueLabel={`Bar weight ${kg(normaliseBarWeightKg(barWeight))}`}
+                formatValue={(v) => kg(v)}
+              />
+            )
           }
         />
 

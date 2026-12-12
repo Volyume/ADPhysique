@@ -43,6 +43,7 @@ import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { backLabelFor } from '../navigation/backLabel';
 import { logError } from '../lib/errorLog';
 import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { gymUnitFor } from '../lib/gymLoad';
 import { equipmentDisplayLabel } from '../lib/exerciseDisplay';
 import { formatSeconds } from '../lib/workoutHelpers';
 import {
@@ -122,14 +123,13 @@ export default function WorkoutExerciseDetailScreen() {
   const side = pv.space.pageSide(width);
   const params = route.params || {};
   const exerciseId = params.exerciseId ?? null;
-  const { user, units, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
-    user: s.user, units: s.units, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
+  const { user, bodyWeightUnits, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
+    user: s.user, bodyWeightUnits: s.bodyWeightUnits, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
   })));
   const userId = user?.id ?? null;
   const ctx = useWorkoutDetailContext();
   // In a workout only when the logger is mounted for this very exercise.
   const inWorkout = !!ctx && !!activeWorkout && ctx.exercise?.id === exerciseId;
-  const unit = units === 'lb' || units === 'lbs' ? 'lb' : 'kg';
 
   const [exercise, setExercise] = useState(inWorkout ? ctx.exercise : null);
   useEffect(() => {
@@ -182,6 +182,9 @@ export default function WorkoutExerciseDetailScreen() {
   }, [exerciseId, activeWorkout?.id, userId]));
 
   const kind = ctx?.setTableKind && inWorkout ? ctx.setTableKind : exerciseKindOf(exercise);
+  // LOC-1090 (F-174): loaded work is shown in the gym unit (pounds only when the body unit is lb); a distance
+  // keeps its metres and yards (RecordsBody reads 'kg' as metres).
+  const unit = kind === 'weight_reps' ? gymUnitFor(bodyWeightUnits) : 'kg';
   const loadSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
   const todayWeight = inWorkout ? ctx.todayWeight : null;
   const band = inWorkout ? ctx.prescribedBand : null;

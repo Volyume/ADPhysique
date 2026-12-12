@@ -15,6 +15,8 @@
  */
 
 export const WEIGHT_RULES = Object.freeze({ maxWhole: 3, maxDecimals: 2, max: 500 });
+// LOC-1090 (F-174): the same entry in pounds: four digits, one decimal (a 0.1 lb step round-trips to kg), 1100 lb.
+export const LB_RULES = Object.freeze({ maxWhole: 4, maxDecimals: 1, max: 1100 });
 export const DISTANCE_RULES = Object.freeze({ maxWhole: 5, maxDecimals: 2, max: null });
 export const REPS_RULES = Object.freeze({ maxWhole: 3, maxDecimals: 0, max: 200 });
 
