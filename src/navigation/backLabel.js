@@ -44,6 +44,7 @@ export const ROUTE_LABELS = Object.freeze({
   SettingsWorkout: 'Workout',
   WorkoutExerciseDetail: 'Exercise',
   ManageRecords: 'Manage records',
+  AllRecords: 'Personal records',
   MealPlan: 'Meal builder',
   FoodSearch: 'Add food',
   AddCustomFood: 'New food',

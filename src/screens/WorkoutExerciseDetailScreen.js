@@ -46,9 +46,9 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 import { equipmentDisplayLabel } from '../lib/exerciseDisplay';
 import { formatSeconds } from '../lib/workoutHelpers';
 import {
-  getAllCompletedSetsForExercise, getWorkoutSetsForWorkout, getExerciseById, getRecordsResets, exerciseIdsFor,
+  getExerciseById,
 } from '../lib/database';
-import { recordsFloor } from '../lib/recordsResets';
+import { loadExerciseRecordSources, recordSetsOf } from '../lib/exerciseRecordSources';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { formatDate } from '../lib/displayFormat';
 import {
@@ -163,16 +163,11 @@ export default function WorkoutExerciseDetailScreen() {
     (async () => {
       if (!exerciseId) return;
       try {
-        const [prior, resets, today] = await Promise.all([
-          getAllCompletedSetsForExercise(exerciseId, activeWorkout?.id ?? '', userId),
-          getRecordsResets(userId),
-          activeWorkout?.id ? getWorkoutSetsForWorkout(activeWorkout.id) : Promise.resolve([]),
-        ]);
+        const src = await loadExerciseRecordSources({ exerciseId, userId, activeWorkoutId: activeWorkout?.id ?? null });
         if (cancelled) return;
-        const ids = exerciseIdsFor(exerciseId);
-        setPriorSets(prior);
-        setTodaySets((today || []).filter((s) => ids.includes(s.exerciseId ?? s.exercise_id)));
-        setFloorMs(recordsFloor(resets, ids));
+        setPriorSets(src.priorSets);
+        setTodaySets(src.todaySets);
+        setFloorMs(src.floorMs);
       } catch (e) {
         logError('WorkoutExerciseDetail.load', e, { exerciseId });
         if (!cancelled) setPriorSets((p) => p ?? []);
@@ -191,7 +186,7 @@ export default function WorkoutExerciseDetailScreen() {
   ), [priorSets, unit, kind, loadSemantics]);
   const recordsModel = useMemo(() => (
     buildExerciseHistory({
-      sets: [...todaySets.map((x) => ({ ...x, workoutId: x.workoutId ?? activeWorkout?.id })), ...(priorSets || [])],
+      sets: recordSetsOf({ priorSets, todaySets, activeWorkoutId: activeWorkout?.id }),
       units: unit,
       kind,
       loadSemantics,

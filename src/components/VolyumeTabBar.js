@@ -172,7 +172,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   // LOC-970 (plan D1): the exercise detail and Manage records, pushed over a running workout, are full screen with
   // their own "Return to workout" way back. Opened with no workout (Settings > Manage all records) there is nothing
   // to return to, so the tab row stays there.
-  if (hasLiveWorkout && (nested === 'WorkoutExerciseDetail' || nested === 'ManageRecords')) return null;
+  if (hasLiveWorkout && (nested === 'WorkoutExerciseDetail' || nested === 'ManageRecords' || nested === 'AllRecords')) return null;
 
   return (
     <View>

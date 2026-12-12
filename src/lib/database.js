@@ -4715,6 +4715,7 @@ export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2, u
 // first, for the all-records management screen's "View earlier records" list.
 // A deleted set (tombstone) does not count; a set from an unfinished workout
 // does (it is on record). Returns [{ exerciseId, setCount, lastAt }].
+// `limit` null reads every exercise (the all-time records list); a number is clamped to 1..200.
 export async function getLoggedExerciseIds(userId, limit = 60) {
   if (!userId) return [];
   const d = await db();
@@ -4725,7 +4726,7 @@ export async function getLoggedExerciseIds(userId, limit = 60) {
       GROUP BY exercise_id
       ORDER BY lastAt DESC
       LIMIT ?`,
-    [userId, Math.max(1, Math.min(200, Number(limit) || 60))],
+    [userId, limit === null ? -1 : Math.max(1, Math.min(200, Number(limit) || 60))],
   );
   return Array.isArray(rows) ? rows : [];
 }

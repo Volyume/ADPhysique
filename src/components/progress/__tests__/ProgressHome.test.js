@@ -286,12 +286,12 @@ describe('Strength, Personal best and the doors', () => {
     expect(read('screens/SettingsDataScreen.js')).toMatch(/Restore an earlier copy of your data[\s\S]{0,200}navigate\('Snapshots'\)/);
   });
 
-  test('LOC-867: the Personal best card says it opens the exercise (a chevron and a hint) and opens ExerciseDetail', () => {
+  test('LOC-867 / F-237: the Personal best card says it opens the records list (a chevron and a hint) and opens AllRecords', () => {
     const { r, navigate } = mount('normal');
-    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens the exercise' && n.props.onPress)[0];
+    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens your personal records for every exercise' && n.props.onPress)[0];
     expect(card).toBeTruthy();
     act(() => { card.props.onPress(); });
-    expect(navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'e2' });
+    expect(navigate).toHaveBeenCalledWith('AllRecords', undefined);
   });
 
   // LOC-1018 (P5): the approved frame sets the best set under the lift as a muted, regular detail line
@@ -299,7 +299,7 @@ describe('Strength, Personal best and the doors', () => {
   test('LOC-1018 (P5): the personal-best set is muted regular detail, not a semibold value', () => {
     const { r } = mount('normal');
     const theme = require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
-    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens the exercise' && n.props.onPress)[0];
+    const card = hosts(r, (n) => n.props.accessibilityHint === 'Opens your personal records for every exercise' && n.props.onPress)[0];
     const flatStyle = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
     const texts = card.findAll((n) => n.type === 'Text');
     const detail = texts.find((n) => /×\s*\d+\s*reps?/.test([].concat(n.props.children).join('')));

@@ -108,6 +108,7 @@ const SettingsScreen = lazyScreen(() => require('../screens/SettingsScreen').def
 const SettingsWorkoutScreen = lazyScreen(() => require('../screens/SettingsWorkoutScreen').default);
 const WorkoutExerciseDetailScreen = lazyScreen(() => require('../screens/WorkoutExerciseDetailScreen').default);
 const ManageRecordsScreen = lazyScreen(() => require('../screens/ManageRecordsScreen').default);
+const AllRecordsScreen = lazyScreen(() => require('../screens/AllRecordsScreen').default);
 const SettingsAccountScreen = lazyScreen(() => require('../screens/SettingsAccountScreen').default);
 const SettingsSignInMethodsScreen = lazyScreen(() => require('../screens/SettingsSignInMethodsScreen').default);
 const SetNewPasswordScreen = lazyScreen(() => require('../screens/SetNewPasswordScreen').default);
@@ -525,6 +526,7 @@ function HomeStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
@@ -652,6 +654,7 @@ function PlansStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* ProUpgrade and FreeStarter removed -- see the dormant-screens
           comment near the lazyScreen declarations above. */}
     </Stack.Navigator>
@@ -707,6 +710,7 @@ function ProgressStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }
@@ -734,6 +738,7 @@ function ProfileStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* SettingsScreen's "Injuries & limitations" row links here, and the 1.3.0
           release note sends users to it by name, so this stack has to carry the
           route rather than rely on PlansStack having it. TrainingConsiderations
@@ -1005,6 +1010,7 @@ function ProOnboardingStack() {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 9): the
           "Your gym" step's finder offers "Can't find your gym? Add it" and
           the profile block links the Community rules. Same fault, same fix
