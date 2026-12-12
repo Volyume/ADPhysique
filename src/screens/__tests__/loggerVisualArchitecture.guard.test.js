@@ -119,7 +119,10 @@ describe('rest is a compact strip docked outside the workspace scroll (failure 2
   // drain line is the 2 dp line along the top, and the controls keep their
   // spoken names and the held-repeat and clamp behaviour.
   test('the strip is the one compact variant: ink panel, no tall card, 48 dp controls, a 2 dp drain line', () => {
-    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
+    // RE-PINNED (LOC-1100, PDF p02): the rest timer is a paper card with a hairline and Adjust, not the ink strip.
+    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.paper,/);
+    expect(REST).not.toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
+    expect(REST).toContain('testID="volyume-rest-adjust"');
     expect(REST).not.toMatch(/minHeight: 64/);
     expect(REST).not.toMatch(/fontSize: 2\d/);
     expect(REST).toMatch(/adjust: \{\s*minHeight: 48,/);
@@ -149,7 +152,7 @@ describe('the check is the one control that logs a set; the bar is gone', () => 
     expect(SRC).toMatch(/<TextAction\s+label="Add set"\s+icon="add"\s+onPress=\{armExtraSet\}\s+testID="volyume-btn-extra-set"/);
     expect(SRC).toContain('onFinish={handleFinishWorkout}');
     expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
-    expect(SRC).toMatch(/\{autoAdvanceArmed && targetComplete && !extraSetArmed \? \(\s*<CountdownLine ms=\{1800\} reduceMotion=\{!!reduceMotion\} \/>\s*\) : null\}/);
+    expect(SRC).toMatch(/\{!isLastExercise && autoAdvanceArmed && targetComplete && !extraSetArmed \? \(\s*<CountdownLine ms=\{1800\} reduceMotion=\{!!reduceMotion\} \/>\s*\) : null\}/);
     expect(SRC).toMatch(/<PrimaryButton\s+label="Next exercise"\s+onPress=\{handleNextExercise\}\s+testID="volyume-btn-next-exercise"/);
   });
 

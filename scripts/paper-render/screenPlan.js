@@ -236,11 +236,17 @@ function buildPlan(ctx) {
     // Log set button (`interactKey`), the earning row shows "Personal best" and the app's own toast says
     // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).
     ActiveWorkoutScreen: [
-      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker and the "New personal best" toast' },
+      // LOC-1100: first use of an exercise in the session: nothing logged, no rest running, every row still to do.
+      { suffix: 'first', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
+      // LOC-1100 (PDF p02): the rest card with the countdown running, Previous and Next exercise docked under it.
+      { suffix: 'rest', storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, Adjust) above Previous and Next exercise' },
+      { suffix: 'toast', interactKey: 'showSuggestionToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
+      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker (the toast comes only with a saved video, so none here)' },
     ],
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },
         note: 'a finished session reopened from history (readOnly)' },
+      { suffix: 'toast', params: { ...ctx.summaryParams, routineId: null }, interactKey: 'saveSummaryTemplate', realToast: true, note: 'the summary of a session with no routine, with the app own toast showing (LOC-1086): it sits above the Done footer, over nothing' },
     ],
     YearOfLiftsScreen: [
       { suffix: 'month', route: 'RecapStory', params: ctx.monthRecapParams, note: 'the monthly recap (RecapStory route)' },

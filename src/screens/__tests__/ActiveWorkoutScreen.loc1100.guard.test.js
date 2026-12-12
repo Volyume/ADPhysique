@@ -1,0 +1,144 @@
+/**
+ * LOC-1100: bring the shipped logger up to the owner's written review and PDF. Source guards for what the screen
+ * must keep doing (each was the other way before this change):
+ *
+ *   - the overflow is ONE level: the icon opens the overflow sheet itself, whose first rows are the screen's
+ *     `exerciseMenuRows`; there is no second menu, no "More options" row, and Previous exercise and
+ *     Add warm-up sets are not rows of it (defect 2);
+ *   - Previous exercise is a visible button beside Next exercise (defect 3);
+ *   - every LAST cell opens the exact session it came from and the set it shows (defect 14);
+ *   - the plan note and the muscle and equipment reach the card (defects 4, 5);
+ *   - one record signal after a set: the toast only carries the Share action (defect 12);
+ *   - the Workout settings copy is the approved short copy (defect 7).
+ */
+const fs = require('fs');
+const path = require('path');
+
+const SRC = path.join(__dirname, '..', '..');
+const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+const ACTIVE = read('screens/ActiveWorkoutScreen.js');
+const SHEETS = read('components/workout/session/SessionSheets.js');
+const SETTINGS = read('screens/SettingsWorkoutScreen.js');
+const rows = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseMenuRows = [')));
+
+describe('the overflow is one level (defect 2)', () => {
+  test('the icon opens the overflow sheet; no second menu, no More options row', () => {
+    expect(ACTIVE).toContain('onMenu={handleOpenOverflow}');
+    expect(ACTIVE).not.toMatch(/showExerciseMenu|handleOpenExerciseMenu|<ExerciseMenu/);
+    expect(rows).not.toContain("'More options'");
+    expect(ACTIVE).toContain('menuRows={exerciseMenuRows}');
+    expect(SHEETS).toContain('{menuRows.map((row) => (');
+  });
+
+  test('Previous exercise and the duplicate Add warm-up sets are not overflow rows', () => {
+    expect(rows).not.toContain("key: 'previous'");
+    expect(rows).not.toContain('Previous exercise');
+    expect(rows).not.toContain("key: 'warmups'");
+    expect(rows).not.toContain('Add warm-up sets');
+  });
+});
+
+describe('Previous exercise is a visible button beside Next (defect 3)', () => {
+  test('a secondary button with its own testID that jumps to the exercise before, left out on the first', () => {
+    expect(ACTIVE).toContain('testID="volyume-btn-previous-exercise"');
+    expect(ACTIVE).toContain('onPress={() => handleJumpToExercise(currentExerciseIndex - 1)}');
+    expect(ACTIVE).toContain("const previousExerciseName = currentExerciseIndex > 0 ?");
+    expect(ACTIVE).toContain('<SecondaryButton');
+  });
+});
+
+describe('every LAST cell opens its exact session (defect 14)', () => {
+  test('no LAST press passes a null set index; each hands the cell itself to openLast', () => {
+    expect(ACTIVE).not.toMatch(/openLast\((warm|isWarmupEntry)\s*\?/);
+    expect(ACTIVE).not.toMatch(/openLast\(n - 1\)|openLast\(progressNum - 1\)|openLast\(workingLogged\)/);
+    expect(ACTIVE).toContain('onPressLast: lc ? () => openLast(lc) : undefined,');
+    expect(ACTIVE).toContain('onPressLast: nextLast ? () => openLast(nextLast) : undefined,');
+    expect(ACTIVE).toContain("session: lc?.sessionKey ?? 'latest',");
+  });
+
+  test('the cell carries the workout it came from and its own index (a carried cell its carried set)', () => {
+    expect(ACTIVE).toContain('sessionKey: sessionKeyOf(exact)');
+    expect(ACTIVE).toContain('index: prevWorkingSets.length - 1, sessionKey: sessionKeyOf(carried)');
+    expect(ACTIVE).toContain('warmup: true, sessionKey: sessionKeyOf(w)');
+  });
+});
+
+describe('the card carries the plan note and the muscle and equipment (defects 4 and 5)', () => {
+  test('the screen passes the routine exercise note and leads the prescription with the shared meta label', () => {
+    // PDF p02: a labelled "Plan note" panel under Add set / Notes / Swap, drawn only when the routine exercise has a note.
+    expect(ACTIVE).toMatch(/\{routineExercise\?\.notes \? \(\s*<View style=\{\[styles\.planNote[^}]*\}\]\} testID="volyume-plan-note">\s*<Type role="label">Plan note<\/Type>/);
+    expect(ACTIVE.indexOf('testID="volyume-plan-note"')).toBeGreaterThan(ACTIVE.indexOf('testID="volyume-menu-swap"'));
+    expect(ACTIVE).not.toContain('note={routineExercise?.notes || null}');
+    expect(ACTIVE).toMatch(/const prescriptionText = joinSep\(\s*exerciseMetaLabel\(exercise\) \|\| null,/);
+  });
+});
+
+describe('one record signal, no rest caption, one short settings copy (defects 7 and 12)', () => {
+  test('the toast is raised only when it carries the Share action', () => {
+    expect(ACTIVE).toContain('if (share) toastRecord(record,');
+  });
+
+  test('the Personal best row is the card\'s signal and it is still drawn', () => {
+    expect(ACTIVE).toContain("record: detectedPRs.some((pr) => pr.setId === s.id),");
+  });
+
+  test('the approved short Workout settings copy, none of the long sentences', () => {
+    expect(SETTINGS).toContain('Your preferred workout duration. Plans and suggestions adapt to this.');
+    expect(SETTINGS).toContain('For exercises without a prescribed rest.');
+    expect(SETTINGS).toContain('Starts after a set is logged.');
+    expect(SETTINGS).toContain('Show the large countdown automatically.');
+    expect(SETTINGS).toContain('Sound and vibration when rest ends.');
+    expect(SETTINGS).toContain('Play countdown and end-of-rest sounds.');
+    expect(SETTINGS).not.toMatch(/even with the phone locked|any set with no per-exercise rest|keep working either way|actually fits/);
+  });
+});
+
+describe('the docked column keeps room for the sets at large text (LOC-1100, reviewer finding 2)', () => {
+  test('at large text Previous exercise leaves the dock and sits at the foot of the sets; only the rest card and Next stay docked', () => {
+    // The dock holds Previous only when the text is not stacked.
+    expect(ACTIVE).toContain('{previousExerciseName && !stackAdvance ? (');
+    // At large text the same button is drawn once, inside the scroll, after the sets.
+    expect(ACTIVE).toContain('{stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>{previousButton}</View> : null}');
+    const dock = ACTIVE.indexOf('<RestTimer controlsHidden={inputOpen} />');
+    const scrollFoot = ACTIVE.indexOf('{stackAdvance && previousButton && !inputOpen');
+    expect(scrollFoot).toBeGreaterThan(0);
+    expect(scrollFoot).toBeLessThan(dock);
+    // One element, one testID: never two Previous buttons.
+    expect((ACTIVE.match(/testID="volyume-btn-previous-exercise"/g) || []).length).toBe(1);
+  });
+});
+
+describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
+  test('Previous exercise keeps the width its one-line label needs, with no leading icon, and Next takes the rest', () => {
+    const start = ACTIVE.indexOf('const previousButton = previousExerciseName');
+    const button = ACTIVE.slice(start, ACTIVE.indexOf(') : null;', start));
+    expect(button).toContain('label="Previous exercise"');
+    expect(button).not.toContain('icon=');
+    expect(ACTIVE).toContain('<View style={styles.advancePrevious}>{previousButton}</View>');
+    expect(ACTIVE).toMatch(/advancePrevious: \{ flexShrink: 0 \}/);
+  });
+
+  test('the prescription is "N × a–b reps" (multiplication sign, en dash), never "N sets · a-b reps"', () => {
+    expect(ACTIVE).toContain("keepRangeTogether(`${targetSets} × ${prescribedRepsText} reps`)");
+    expect(ACTIVE).toContain(".replace('-', '–')");
+    expect(ACTIVE).not.toMatch(/\$\{targetSets\} \$\{targetSets === 1 \? 'set' : 'sets'\}`\s*:\s*null,\s*\n\s*\(setTableKind === 'weight_reps'/);
+  });
+
+  test('the rep range cannot split at large text: no break after the en dash or at its spaces (R68)', () => {
+    expect(ACTIVE).toContain("keepRangeTogether(`${prescribedRepsText} reps`)");
+    expect(ACTIVE).toContain("import { joinSep, keepRangeTogether } from '../lib/displayFormat'");
+  });
+
+  test('the strip cells size to their label, so "Last session · best set" stays on one line at 360 (R76)', () => {
+    const HEADER = read('components/workout/session/ExerciseHeader.js');
+    expect(HEADER).toMatch(/cellGrow: \{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 \}/);
+    expect(HEADER).not.toMatch(/cellGrow: \{ flex: 1/);
+  });
+
+  test('the strip reads the same best estimated 1RM Records reads, under the label "Estimated 1RM"', () => {
+    expect(ACTIVE).toContain('.records.lifetime.bestEstimatedMax');
+    expect(ACTIVE).toContain('recordsBest?.value');
+    expect(ACTIVE).not.toContain('last.bestEstimatedMax');
+    expect(read('components/workout/session/ExerciseHeader.js')).not.toMatch(/Estimated 1RM · last session/);
+  });
+});

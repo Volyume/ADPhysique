@@ -14,11 +14,13 @@ import useTheme from '../hooks/useTheme';
 import RestTimer from '../components/RestTimer';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
-import { PrimaryButton, TextAction } from '../components/Button';
+import { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, keepRangeTogether } from '../lib/displayFormat';
+import { exerciseMetaLabel } from '../lib/exerciseDisplay';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
@@ -31,7 +33,7 @@ import StatusStrip, { Notice } from '../components/workout/StatusStrip';
 import LoggerTopBar from '../components/workout/session/LoggerTopBar';
 import ExerciseHeader from '../components/workout/session/ExerciseHeader';
 import CountdownLine from '../components/workout/session/CountdownLine';
-import { LeaveSheet, ExercisesSheet, ExerciseMenu } from '../components/workout/session/LoggerSheets';
+import { LeaveSheet, ExercisesSheet } from '../components/workout/session/LoggerSheets';
 import RestSheet from '../components/workout/session/RestSheet';
 import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
 // Logger phase 2B (physical-device corrective redesign): the whole session
@@ -155,7 +157,6 @@ import {
 import { clearPendingReEntryEase } from '../lib/reEntryEaseState';
 import { shareSessionName } from '../lib/sessionShareData';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import HintCaption from '../components/HintCaption';
 // Activation ruling (first-run coherence pass): the rest strip's first
 // appearance is also the first moment a lock-screen rest countdown could
 // be delivered. Both helpers are non-prompting reads plus the single ask;
@@ -562,8 +563,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];
       live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });
     } : null;
-    // The approved personal-best moment: "New personal best: 34 kg × 9" (not for a first lift, not under calm mode).
-    toastRecord(record, (message, options) => toast.show(message, options), share ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share } : null);
+    // LOC-1100 (owner: one record, one signal): the card's signal for a record is the earning row's "Personal best"
+    // marker, which stays and opens Records at that record. The toast would say the same thing a second time, so it
+    // is shown ONLY when it carries something the row cannot: the "Share" action for a saved video of that set.
+    // (Not for a first lift, not under calm mode: toastRecord's own rules.) The haptic and the announcement above
+    // are feedback, not a line of the page, and stay.
+    if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });
   }, [reduceMotion, toast]);
   // Stage D (D220): the rest length behind a section header's timer well.
   // `restOverrides` is this session's chosen length per exercise id (so a
@@ -665,7 +670,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // LOC-863: the three sheets that hold what the approved layout takes off the main table.
   const [showLeaveSheet, setShowLeaveSheet] = useState(false);
   const [showExercisesSheet, setShowExercisesSheet] = useState(false);
-  const [showExerciseMenu, setShowExerciseMenu] = useState(false);
   const [sessionNote, setSessionNote] = useState('');
   // The session title follows the summary's own rule (shareSessionName): the
   // routine's name, else the first exercises. A workout row carries no name
@@ -940,9 +944,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return () => cancelAutoAdvance();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentExerciseIndex]);
-
-  // First-use info tip highlight
-  const [showInfoTipPulse, setShowInfoTipPulse] = useState(false);
 
   const currentEntry = workoutExercises[currentExerciseIndex];
   const exercise = currentEntry?.exercise;
@@ -1580,19 +1581,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   // Stage A (D220): the exercise details and the overflow, opened from the
   // active section's header chevron and footer. The bodies are the title
-  // row's old handlers verbatim: RC-9 (D96) retires the novice Help cue on
-  // either tap, once ever, and the overflow tap is audited as before.
-  function retireInfoTipPulse() {
-    if (!showInfoTipPulse) return;
-    setShowInfoTipPulse(false);
-    AsyncStorage.setItem('@volyume_seen_workout_info', 'true').catch(() => {});
-  }
+  // row's old handlers; the overflow tap is audited as before. There is no
+  // first-use "More" cue any more (LOC-1100, owner ruling): the overflow is icon-only.
   function handleOpenExerciseDetails() {
-    retireInfoTipPulse();
     openExerciseDetail('guide');
   }
   function handleOpenOverflow() {
-    retireInfoTipPulse();
     audit('workout.overflow.open', { exerciseId: exercise?.id });
     setShowOverflow(true);
   }
@@ -1600,7 +1594,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // mounted (so the entered values, scroll, completed sets and the rest timer's end timestamp are untouched). The
   // name tap, the Guide button and every History or Records entry point come through here.
   function openExerciseDetail(tab, focus = null) {
-    retireInfoTipPulse();
     Keyboard.dismiss();
     if (!exercise?.id) return;
     navigation.navigate('WorkoutExerciseDetail', {
@@ -1617,23 +1610,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', label: r.label ?? null },
     });
   }
-  // A LAST value opens the previous session at the matching set. It NEVER writes into the set: applying last
-  // values is the explicit "Use ... for set N" control on that screen (or "Same as last" / "Use last session").
-  function openLast(workingIndex) {
+  // A LAST value opens the exact session it came from (its workout id, never just "the latest"), at the set the
+  // cell itself shows: its own index, so a cell carried from an earlier row names the set it carries. It NEVER
+  // writes into the set: applying last values is the explicit "Use ... for set N" control on that screen (or
+  // "Same as last" / "Use last session"). A warm-up cell names its warm-up (History lists working sets only).
+  function openLast(lc) {
     openExerciseDetail('history', {
-      session: 'latest',
-      workingIndex: Number.isInteger(workingIndex) && workingIndex >= 0 ? workingIndex : null,
+      session: lc?.sessionKey ?? 'latest',
+      workingIndex: lc && !lc.warmup && Number.isInteger(lc.index) && lc.index >= 0 ? lc.index : null,
+      warmupIndex: lc?.warmup && Number.isInteger(lc.index) ? lc.index : null,
+      carried: !!lc?.stale,
       source: 'last',
     });
-  }
-  // LOC-863: the exercise menu holds the secondary actions the old card footer
-  // drew as four equal verbs (Swap, Film, Add set, Remove set) plus the tools
-  // the old toolbar drew as caption-less glyphs (rest, session note). "More
-  // options" opens the full overflow sheet, unchanged.
-  function handleOpenExerciseMenu() {
-    retireInfoTipPulse();
-    Keyboard.dismiss();
-    setShowExerciseMenu(true);
   }
   // Minimise: leave the logger without ending the session. The workout stays in
   // the store, the mini bar above the tabs returns to it (ActiveSessionMiniBar),
@@ -2816,44 +2804,25 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise?.id, exercise?.laterality, exercise?.name, unilateralPrefsLoaded, unilateralAsked, supersetHeadsUp, sidedRuleBearsOnThis, resolvedExercise, intentState]);
 
-  // First-use info tip (C5-P13-03, RC-9): until the exercise options have
-  // been opened once, the active section's overflow carries the word "More".
-  // The old scaling pulse is retired with the title row (D220 addendum 3).
-  useEffect(() => {
-    AsyncStorage.getItem('@volyume_seen_workout_info').then(val => {
-      if (val === 'true') return;
-      setShowInfoTipPulse(true);
-    });
-  }, []);
-
   // Activation ruling (first-run coherence pass), rest strip introduction.
   //
   // Two things happen at the FIRST rest of this install, in this order:
-  //   1. the caption below the strip explains where the countdown came from
-  //      (it auto-starts on a logged set, so a first-time user meets it
-  //      without asking for it), and
+  //   1. (retired, LOC-1100: the caption under the strip is gone), and
   //   2. if - and only if - the OS prompt has never been answered, the
   //      notification ask runs once, so the lock-screen countdown the rest
   //      code already builds is allowed to appear.
   // A user who has already granted or denied is never asked again, and the
   // ask never fires on mount - only when a rest is actually running.
   // RestTimer's own exact-alarm ask is untouched and keeps its own key.
-  const [showRestHint, setShowRestHint] = useState(false);
   const restHintCheckedRef = useRef(false);
   useEffect(() => {
-    if (!restTimerActive) {
-      // "Dismiss automatically when the timer ends" - the caption belongs to
-      // the running rest, not to the screen.
-      setShowRestHint(false);
-      return;
-    }
+    if (!restTimerActive) return;
     if (restHintCheckedRef.current) return;
     restHintCheckedRef.current = true;
     (async () => {
       try {
         if (await AsyncStorage.getItem(REST_HINT_SEEN_KEY) === 'true') return;
         await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');
-        setShowRestHint(true);
         if (await AsyncStorage.getItem(REST_NOTIF_ASKED_KEY) === 'true') return;
         // Non-prompting read first: 'granted' or 'denied' means the user has
         // already decided and we say nothing.
@@ -2867,8 +2836,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       }
     })();
   }, [restTimerActive]);
-
-  const dismissRestHint = useCallback(() => { setShowRestHint(false); }, []);
 
   // Workout timer, always derived from workoutStartTime so backgrounding never
   // causes drift. Re-syncs on every tick and on app-foreground events.
@@ -6012,9 +5979,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // row's weight. Warm-ups and working sets number independently (D1 #2).
   const prevWorkingSets = prevSets.filter(isWorkingSetRow);
   const prevWarmupSets = prevSets.filter((x) => !isWorkingSetRow(x));
+  // The workout a previous set belongs to: the key History names that session by.
+  function sessionKeyOf(set) {
+    return set?.workoutId ?? set?.workout_id ?? null;
+  }
   function lastWarmupCellFor(warmIndex) {
     const w = prevWarmupSets[warmIndex];
-    return w ? { text: shortSetText(w), stale: false, set: w } : null;
+    return w ? { text: shortSetText(w), stale: false, set: w, index: warmIndex, warmup: true, sessionKey: sessionKeyOf(w) } : null;
   }
   function shortSetText(set) {
     const reps = set.actualReps ?? set.actual_reps ?? set.reps ?? '';
@@ -6031,9 +6002,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function lastCellFor(workingIndex) {
     if (prevWorkingSets.length === 0) return null;
     const exact = prevWorkingSets[workingIndex];
-    if (exact) return { text: shortSetText(exact), stale: false, set: exact };
+    if (exact) return { text: shortSetText(exact), stale: false, set: exact, index: workingIndex, sessionKey: sessionKeyOf(exact) };
     const carried = prevWorkingSets[prevWorkingSets.length - 1];
-    return { text: shortSetText(carried), stale: true, set: carried };
+    return { text: shortSetText(carried), stale: true, set: carried, index: prevWorkingSets.length - 1, sessionKey: sessionKeyOf(carried) };
   }
   // The single-cell "Use" and "Use last session" share this: last session's
   // set into the wells, counted as typed (Law A: history, never the target).
@@ -6252,7 +6223,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       record: detectedPRs.some((pr) => pr.setId === s.id),
       onPressRecord: rowRecord ? () => openRecordRow(rowRecord) : undefined,
       inputField: editingThis ? activeInputField : null,
-      onPressLast: lc ? () => openLast(warm ? null : progressNum - 1) : undefined,
+      onPressLast: lc ? () => openLast(lc) : undefined,
       onPressWell: (field) => openWell(field, s),
       // The tick is the button for the set's sheet (its note, Edit set and
       // Delete set): it opens on a deliberate press only, never from the row
@@ -6297,7 +6268,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     busy: saving,
     inputField: !editingSet ? activeInputField : null,
     onPressMarker: () => setShowSetTypePicker(true),
-    onPressLast: nextLast ? () => openLast(isWarmupEntry ? null : workingLogged) : undefined,
+    onPressLast: nextLast ? () => openLast(nextLast) : undefined,
     onPressWell: (field) => openWell(field),
     onCheck: cluster ? finishCluster : handleCompleteSetPress,
     testIDs: { row: 'volyume-next-set-row', marker: 'volyume-set-type-btn', last: 'volyume-last-cell', weight: 'volyume-well-weight', reps: 'volyume-well-reps' },
@@ -6338,7 +6309,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         state: 'pending',
       },
       check: 'pending',
-      onPressLast: lc ? () => openLast(n - 1) : undefined,
+      onPressLast: lc ? () => openLast(lc) : undefined,
       testIDs: { row: `volyume-pending-row-${n}` },
     });
   }
@@ -6419,28 +6390,43 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   // LOC-863 (piece 6 of LOC-855): the facts the approved header and its sheets
   // read, all from state the screen already holds.
-  // The prescription line ("3 sets · 8-10 reps"): the sets served today and the
+  // The prescription line ("3 × 8–10 reps"): the sets served today and the
   // rep range the coach prescribes, for the kinds that count reps.
   const prescribedBand = bandFor(0);
-  const prescriptionText = joinSep(
-    targetSets ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
-    (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand ? `${rangeText(prescribedBand)} reps` : null,
-  ) || null;
-  // LOC-960 (D4): the two figures under the card's three buttons. "Estimated 1RM" (calculated from the last session's
-  // best eligible set; opens Records) and "Last session · best set" (opens that session in History with the set
+  // PDF p02: "Back · Barbell · 3 × 6–10 reps": the muscle and the equipment lead the prescription (LOC-1100). The sets
+  // and the rep range read as one "3 × 6–10 reps" (multiplication sign, en dash), as the page draws them; with no
+  // rep range (a timed or distance exercise) it is "3 sets".
+  const prescribedRepsText = (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand
+    ? rangeText(prescribedBand).replace('-', '–')
+    : null;
+  const setsAndRepsText = targetSets
+    ? (prescribedRepsText ? keepRangeTogether(`${targetSets} × ${prescribedRepsText} reps`) : `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}`)
+    : (prescribedRepsText ? keepRangeTogether(`${prescribedRepsText} reps`) : null);
+  const prescriptionText = joinSep(exerciseMetaLabel(exercise) || null, setsAndRepsText) || null;
+  // LOC-960 (D4): the two figures under the card's three buttons. "Estimated 1RM" (the best estimate Records shows;
+  // opens Records) and "Last session · best set" (opens that session in History with the set
   // captioned). Each is left out when there is nothing true to show: a first-time exercise has neither, an assistance
   // machine has no estimated max, a distance exercise no best-set line.
+  // LOC-1100 (R76, PDF p02): the label is "Estimated 1RM" and the figure is the SAME best Records shows: the same
+  // sets (every earlier set plus today's), the same reset floor, the same builder. So the card and Records cannot
+  // disagree (defect 13).
+  const recordsBest = useMemo(() => buildExerciseHistory({
+    sets: [...loggedSets, ...allTimeSets],
+    units,
+    kind: setTableKind,
+    loadSemantics: exerciseLoadSemantics,
+    floorMs: recordsFloorMs,
+  }).records.lifetime.bestEstimatedMax, [loggedSets, allTimeSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
   const headerStrip = (() => {
     const last = previousHistory?.history?.[0];
-    if (!last) return null;
-    const best = last.sets.find((x) => x.isBest);
+    const best = last?.sets.find((x) => x.isBest);
     let bestText = null;
     if (best) {
       if (setTableKind === 'reps_only') bestText = `${best.reps} ${best.reps === 1 ? 'rep' : 'reps'}`;
       else if (setTableKind === 'duration') bestText = formatSeconds(best.reps);
       else if (setTableKind === 'weight_reps') bestText = kgByReps(best.weight, best.reps, { units, noLoad: null }) || null;
     }
-    const estimateText = setTableKind === 'weight_reps' && last.bestEstimatedMax != null ? kg(last.bestEstimatedMax, { units, maxDp: 1 }) : null;
+    const estimateText = setTableKind === 'weight_reps' && recordsBest?.value != null ? kg(recordsBest.value, { units, maxDp: 1 }) : null;
     if (!bestText && !estimateText) return null;
     return {
       estimateText,
@@ -6464,6 +6450,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }));
   let nextExerciseIndex = currentExerciseIndex + 1;
   while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
+  const previousExerciseName = currentExerciseIndex > 0 ? (workoutExercises[currentExerciseIndex - 1]?.exercise?.name ?? 'the previous exercise') : null;
+  const stackAdvance = useStackAtLargeText();
+  const previousButton = previousExerciseName ? (
+    <SecondaryButton
+      label="Previous exercise"
+      onPress={() => handleJumpToExercise(currentExerciseIndex - 1)}
+      testID="volyume-btn-previous-exercise"
+      accessibilityLabel={`Previous exercise, ${previousExerciseName}`}
+    />
+  ) : null;
   const nextExerciseName = nextExerciseIndex < workoutExercises.length ? (workoutExercises[nextExerciseIndex]?.exercise?.name ?? null) : null;
   // D229 addendum 9, item 1: "This set would be a new PR", before the set, said
   // on the exercise menu's Film row (LOC-1016, L2: no line under the set table
@@ -6517,7 +6513,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } : null);
   }, [exercise, routineExercise, adjustedSetCount, sessionAdjustment, readinessReduces, readinessTweak, readinessRestoreLabel, prescriptionReason, todayWeight, prescribedBand?.min, prescribedBand?.max, setTableKind, workingLogged]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => publishWorkoutDetailContext(null), []);
-  // The exercise menu: only what can act on this exercise right now.
+  // The overflow's own rows (ONE level, LOC-1100): only what can act on this exercise right now. Previous exercise
+  // is a button on the card, and Add warm-up sets is the card's text action, so neither is repeated here.
   const exerciseMenuRows = [
     clipsSuppressed === false
       ? { key: 'film', label: 'Film a set', detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
@@ -6525,14 +6522,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     canRemovePendingSet(targetSets, workingLogged)
       ? { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}` }
       : null,
-    canAddWarmups
-      ? { key: 'warmups', label: 'Add warm-up sets', icon: 'flame-outline', onPress: handleAddWarmups, testID: 'volyume-menu-warmups', a11y: `Add warm-up sets before ${exercise?.name ?? 'this exercise'}` }
-      : null,
     { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
-    currentExerciseIndex > 0
-      ? { key: 'previous', label: 'Previous exercise', icon: 'arrow-back', onPress: () => handleJumpToExercise(currentExerciseIndex - 1), testID: 'volyume-menu-previous' }
-      : null,
-    { key: 'more', label: 'More options', detail: 'Reorder, rest length, per side, shorten the session, remove the exercise.', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-menu-more' },
   ].filter(Boolean);
 
   if (!exercise) {
@@ -6594,9 +6584,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             the set table, the actions under it and Next exercise. Every other
             exercise is one tap away in the Exercises sheet (the position in
             the top bar), never a card on this page. LOC-1016 (L1): the toast is drawn
-            in the slot at the foot of this scroll area (ToastSlot), directly above
-            the rest bar and number bar docked below, so it never covers them at any
-            text size. */}
+            in the slot at the head of the docked column below this scroll area
+            (ToastSlot inline), above the rest bar and number bar, so it covers neither them nor the
+            scroll's last item at any text size. */}
         <View style={styles.scrollHost}>
         <ScrollView
           ref={scrollRef}
@@ -6662,8 +6652,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
             onPressName={handleOpenExerciseDetails}
-            onMenu={handleOpenExerciseMenu}
-            menuHint={showInfoTipPulse ? 'More' : null}
+            onMenu={handleOpenOverflow}
           />
 
           {/* D43 S2: the "N notes" accordion is retired. Content-labelled
@@ -6963,6 +6952,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             />
           </View>
 
+          {/* LOC-1100 (PDF p02): the routine's plan note is a labelled "Plan note" panel under the actions, as drawn. */}
+          {routineExercise?.notes ? (
+            <View style={[styles.planNote, { backgroundColor: t.colors.surface }]} testID="volyume-plan-note">
+              <Type role="label">Plan note</Type>
+              <Type role="detail" tone="muted">{routineExercise.notes}</Type>
+            </View>
+          ) : null}
+
           {/* R4 (D64): the between-sides banner. Appears only mid-pair
               (side one logged via the primary, side two pending on the same
               relabelled primary below). The rest timer below runs the
@@ -7018,29 +7015,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             </Notice>
           ) : null}
 
-          {/* Next exercise: the prominent advance of the approved layout. One
-              press moves on (the same handler the auto-advance runs, whose
-              first act cancels its timer), so the 1.8 s countdown is only a
-              ceiling. The countdown is a 2 dp line on top of the button, never
-              a second control. On the last exercise there is nothing to move
-              on to and Finish is the top bar's, so no second finish control is
-              drawn (the R3 law). */}
-          {!isLastExercise ? (
-            <View style={styles.advance}>
-              {autoAdvanceArmed && targetComplete && !extraSetArmed ? (
-                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />
-              ) : null}
-              <PrimaryButton
-                label="Next exercise"
-                onPress={handleNextExercise}
-                testID="volyume-btn-next-exercise"
-                accessibilityLabel={`Next exercise${nextExerciseName ? `, ${nextExerciseName}` : ''}`}
-              />
-            </View>
-          ) : null}
+          {/* LOC-1100: at large text the docked column would take most of a phone screen (rest card, Previous, Next,
+              and a toast), leaving the sets no room. Previous exercise then sits at the foot of the sets
+              and only the rest card and Next exercise stay docked. */}
+          {stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>{previousButton}</View> : null}
           </View>
         </ScrollView>
-        <ToastSlot navigation={navigation} />
         </View>
 
         {/* A2 (audit CL-4): the rest strip docks HERE, under the sets and
@@ -7050,17 +7030,47 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             null while ActiveWorkout is focused (VolyumeTabBar.js), so nothing
             else absorbs the system inset. RestTimer self-hides when idle. */}
         <View>
-        {/* Activation ruling (first-run coherence pass): the once-ever rest
-            introduction sits directly above the strip it explains, inside the
-            measured bottom chrome so the PR toast still docks clear of both.
-            Gone on "Got it" or the moment the rest ends. */}
-        {showRestHint && restTimerActive ? (
-          <HintCaption
-            text="Rest started because you logged a set. Adjust with the buttons, or skip it."
-            onDismiss={dismissRestHint}
-          />
-        ) : null}
+        {/* LOC-1086: the toast is in the flow of this docked column, above the hint and the rest strip, so
+            the scroll area above gives up the room and the toast never lies over Next exercise (or anything
+            else in the scroll). It was an overlay on the scroll's foot (LOC-1016), which moved the overlap
+            from the rest bar onto the advance button. */}
+        <ToastSlot inline navigation={navigation} />
+        {/* LOC-1100 (owner: minimal explanatory text, no instructions needed): the once-ever "Rest started because
+            you logged a set" caption and its "Got it" are gone; the strip explains itself. The notification ask
+            above still runs once at the first rest. */}
         <RestTimer controlsHidden={inputOpen} />
+
+        {/* Next exercise: the prominent advance of the approved layout. One
+            press moves on (the same handler the auto-advance runs, whose
+            first act cancels its timer), so the 1.8 s countdown is only a
+            ceiling. The countdown is a 2 dp line on top of the button, never
+            a second control. On the last exercise there is nothing to move
+            on to and Finish is the top bar's, so no second finish control is
+            drawn (the R3 law). */}
+        {!inputOpen && (!isLastExercise || (previousExerciseName && !stackAdvance)) ? (
+          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>
+            {!isLastExercise && autoAdvanceArmed && targetComplete && !extraSetArmed ? (
+              <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />
+            ) : null}
+            {/* LOC-1100 (PDF p02): Previous exercise is a visible button beside Next exercise, not a row in the
+                overflow. It is left out on the first exercise, and Next is left out on the last. */}
+            <View style={[styles.advanceRow, stackAdvance ? styles.advanceStacked : null]}>
+              {previousExerciseName && !stackAdvance ? (
+                <View style={styles.advancePrevious}>{previousButton}</View>
+              ) : null}
+              {!isLastExercise ? (
+                <View style={stackAdvance ? null : styles.advanceCell}>
+                  <PrimaryButton
+                    label="Next exercise"
+                    onPress={handleNextExercise}
+                    testID="volyume-btn-next-exercise"
+                    accessibilityLabel={`Next exercise${nextExerciseName ? `, ${nextExerciseName}` : ''}`}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
 
         {/* Stage B (D220): the bottom bar is retired. Its jobs: Log set is the
             next row's check; Next exercise is the button under the table or the
@@ -7146,12 +7156,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           items={exerciseSheetItems}
           onJump={handleJumpToExercise}
         />
-        <ExerciseMenu
-          visible={showExerciseMenu}
-          onClose={() => setShowExerciseMenu(false)}
-          name={exercise?.name ?? ''}
-          rows={exerciseMenuRows}
-        />
         {/* Stages B and C (D220, 12-BUILD-SPEC section 4): the row's overflow.
             The next row's note is the one the next logged set carries
             (noteText, cleared on log as before); a logged row offers Edit set
@@ -7234,6 +7238,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           barWeight={barWeight}
           units={units}
           showOverflow={showOverflow}
+          menuRows={exerciseMenuRows}
           setShowOverflow={setShowOverflow}
           workAroundSwapRef={workAroundSwapRef}
           navigation={navigation}
@@ -7325,7 +7330,13 @@ const styles = StyleSheet.create({
   focus: { gap: spacing.md },
   warmupAction: { alignSelf: 'flex-start' },
   underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },
+  planNote: { marginTop: spacing.md, padding: redesignTokens.space.md, borderRadius: redesignTokens.round.panel, gap: redesignTokens.space.xs },
   advance: { marginTop: spacing.sm },
+  advanceRow: { flexDirection: 'row', gap: spacing.sm },
+  advanceStacked: { flexDirection: 'column' },
+  advanceCell: { flex: 1, minWidth: 0 },
+  // LOC-1100 (R76): "Previous exercise" is a single line at 360; it keeps the width its label needs and Next takes the rest.
+  advancePrevious: { flexShrink: 0 },
   noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
   clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // sweep-allow container-border: the mini-set field's outline is the control outline (3:1), design system rule 9

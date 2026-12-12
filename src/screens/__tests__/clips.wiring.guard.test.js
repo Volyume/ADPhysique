@@ -84,7 +84,6 @@ describe('RootNavigator: the ClipCamera route', () => {
 // (LOC-1016: the record line that carried the offer is gone). The fail-closed rule is unchanged.
 describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every set (addendum 11)', () => {
   const SHEETS = read('components/workout/session/SessionSheets.js');
-  const LOGGER_SHEETS = read('components/workout/session/LoggerSheets.js');
   const MENU_ROWS = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseMenuRows = [')));
 
   test('the screen reads usePhotoSuppression for the signed-in user and builds the Film row only on an explicit false (fail closed)', () => {
@@ -101,9 +100,10 @@ describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every s
     expect(MENU_ROWS).toContain("testID: 'volyume-btn-film-set'");
     expect(MENU_ROWS).toContain('a11y: CLIP_STRINGS.rowA11y');
     expect(ACTIVE).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
-    expect(LOGGER_SHEETS).toMatch(/export function ExerciseMenu\(\{ visible, onClose, name, rows \}\)/);
-    // The menu has no clip logic of its own, so it cannot show Film by itself.
-    expect(LOGGER_SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
+    // RE-PINNED (LOC-1100): the rows are the overflow sheet's (one level), which draws whatever rows it is given and
+    // has no clip logic of its own, so it cannot show Film by itself.
+    expect(SHEETS).toContain('{menuRows.map((row) => (');
+    expect(SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
   });
 
   test('the PR offer is the Film row\'s wording (LOC-1016, L2): the one explicit-false gate, room for another video, nothing under the table', () => {

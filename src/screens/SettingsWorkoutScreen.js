@@ -144,7 +144,7 @@ export default function SettingsWorkoutScreen() {
             description never shares a sliver of width with five chips. */}
         <SettingsChoice
           label="Session length"
-          sub="How long your sessions usually run. If your energy varies or you keep sessions short, set the length that actually fits. Plans and suggestions size to it."
+          sub="Your preferred workout duration. Plans and suggestions adapt to this."
         >
           <SessionLengthChoices
             value={userProfile?.sessionLengthMinutes ?? 60}
@@ -163,7 +163,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="time-outline"
           label="Default rest timer"
-          sub="Used for new exercises and any set with no per-exercise rest set."
+          sub="For exercises without a prescribed rest."
           showArrow={false}
           rightElement={
             <NumericStepper
@@ -185,7 +185,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="play-outline"
           label="Auto-start rest timer"
-          sub="Start the rest countdown automatically when you log a set."
+          sub="Starts after a set is logged."
           showArrow={false}
           rightElement={
             <Switch
@@ -202,8 +202,8 @@ export default function SettingsWorkoutScreen() {
             strip stays the always-on surface either way. */}
         <SettingRow
           icon="expand-outline"
-          label="Open the rest view after a set"
-          sub="Show the large countdown and your next set as soon as a logged set starts a rest. The small rest strip stays either way."
+          label="Open rest view after a set"
+          sub="Show the large countdown automatically."
           showArrow={false}
           rightElement={
             <Switch
@@ -221,7 +221,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="notifications-outline"
           label="Rest finished alert"
-          sub="Sound and vibrate when your rest ends, even with the phone locked. In-app cues are unaffected."
+          sub="Sound and vibration when rest ends."
           showArrow={false}
           rightElement={
             <Switch
@@ -240,7 +240,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="volume-high-outline"
           label="Rest timer sounds"
-          sub="Countdown pips and the end-of-rest tone while the app is open. The timer and its vibration keep working either way."
+          sub="Play countdown and end-of-rest sounds."
           showArrow={false}
           rightElement={
             <Switch
@@ -269,14 +269,13 @@ export default function SettingsWorkoutScreen() {
       <SectionHeader title="Personal records" />
       <View style={[styles.section, live.section]}>
         <Press
-          label={`Manage all records. ${MANAGE_RECORDS_SUB}`}
+          label="Manage all records"
           testID="volyume-settings-manage-records"
           onPress={() => { haptics.selection(); navigation.navigate('ManageRecords'); }}
           style={local.manageRow}
         >
           <View style={local.manageText}>
             <Type role="label">Manage all records</Type>
-            <Type role="detail" tone="muted" style={local.manageSub}>{MANAGE_RECORDS_SUB}</Type>
           </View>
           <Icon name="chevron" role="inline" color={t.colors.textMuted} />
         </Press>
@@ -284,8 +283,6 @@ export default function SettingsWorkoutScreen() {
     </SettingsPage>
   );
 }
-
-const MANAGE_RECORDS_SUB = 'Reset or review your personal records for every exercise. Your logged workouts are never deleted.';
 
 const local = StyleSheet.create({
   group: { gap: R.space.sm },
@@ -295,5 +292,4 @@ const local = StyleSheet.create({
   caption: { textAlign: 'right', marginTop: R.space.xs },
   manageRow: { flexDirection: 'row', alignItems: 'center', gap: R.space.md, minHeight: touchTarget.minimum + 8, paddingVertical: R.space.md, paddingHorizontal: R.space.lg },
   manageText: { flex: 1, minWidth: 0 },
-  manageSub: { marginTop: 2 },
 });

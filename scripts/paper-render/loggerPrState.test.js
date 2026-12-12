@@ -40,7 +40,7 @@ describe('the logger personal-best state is a named, reachable harness state', (
     const driver = read('paper-render.test.js');
     expect(driver).toMatch(/const VARIANT_INTERACT = \{[^}]*logPersonalBest[^}]*\}/);
     expect(driver).toMatch(/interact: VARIANT_INTERACT\[v\.interactKey\]/);
-    expect(driver).toMatch(/for \(const want of \['Personal best', 'New personal best'\]\)[\s\S]{0,200}throw new Error/);
+    expect(driver).toMatch(/for \(const want of \['Personal best'\]\)[\s\S]{0,200}throw new Error/);
     // A render whose step threw must be reported as FAIL, not OK.
     expect(driver).toMatch(/entry\.mounted && !entry\.error \? 'OK {2}' : 'FAIL'/);
   });

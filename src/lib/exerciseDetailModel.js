@@ -170,10 +170,12 @@ export function withEdgeLabels(points) {
 /**
  * The rep-count rows of the Records tab (D10).
  *
- * Only rows no set with more reps matched or beat (`dominated` false) are
- * listed, so no row reads lower than the one below it. When the exercise has a
- * prescribed rep range the rows inside it come first and the rest sit behind
- * "All reps"; with no range every row is shown and there is nothing to expand.
+ * EVERY rep count the person has achieved is listed, including one a heavier
+ * set at more reps matched or beat (`dominated`): the owner's rule is that a
+ * record at 6, 7, 9, 11 or any other achieved count is equally valid, so none
+ * is hidden (LOC-1100, R31 and R32). When the exercise has a prescribed rep
+ * range the rows inside it come first and the rest sit behind "All reps";
+ * with no range every row is shown and there is nothing to expand.
  *
  * @param {Array<{ reps: number, dominated: boolean }>} records `repRecords` output
  * @param {{ min: number, max: number }|null} band the prescribed rep range
@@ -181,7 +183,7 @@ export function withEdgeLabels(points) {
  * @returns {{ rows: Array<object>, hasMore: boolean, inRangeCount: number, rangeLabel: string|null }}
  */
 export function repRecordRows(records, band, showAll) {
-  const listed = (records || []).filter((r) => !r.dominated);
+  const listed = Array.isArray(records) ? records : [];
   const hasBand = !!band && Number.isFinite(band.min) && Number.isFinite(band.max) && band.max >= band.min;
   if (!hasBand) return { rows: listed, hasMore: false, inRangeCount: listed.length, rangeLabel: null };
   const inRange = listed.filter((r) => r.reps >= band.min && r.reps <= band.max);
@@ -201,7 +203,7 @@ export function repRecordRows(records, band, showAll) {
  * the matching set of that session is outlined with a caption that says why.
  *
  * @param {Array<object>} history `buildExerciseHistory().history` (newest first)
- * @param {{ session?: string, workingIndex?: number|null, source?: string, match?: { weight: number, reps: number } }|null} focus
+ * @param {{ session?: string, workingIndex?: number|null, warmupIndex?: number|null, carried?: boolean, source?: string, match?: { weight: number, reps: number } }|null} focus
  * @returns {null | { session: object, sessionIndex: number, setIndex: number|null, caption: string|null }}
  */
 export function resolveFocus(history, focus) {
@@ -221,11 +223,15 @@ export function resolveFocus(history, focus) {
     const hit = session.sets.findIndex((s) => !s.failed && Number(s.weight) === Number(focus.match.weight) && Number(s.reps) === Number(focus.match.reps));
     if (hit >= 0) { setIndex = hit; caption = `Your ${focus.match.reps}-rep record`; }
   } else if (Number.isInteger(focus.workingIndex) && focus.workingIndex >= 0 && working.length > 0) {
-    // A LAST cell past the last set it had carries the final set forward (the
-    // logger's "stale" cell); the caption says which set it matches.
+    // A LAST cell names the set of that session it shows (a cell carried past the last set names that last set),
+    // so the outline and the caption always agree with the value that was tapped.
     const hit = working[Math.min(focus.workingIndex, working.length - 1)];
     setIndex = hit.i;
-    caption = `Matches set ${focus.workingIndex + 1} in your workout`;
+    const n = Math.min(focus.workingIndex, working.length - 1) + 1;
+    caption = focus.carried ? `Set ${n} of that session, the last you did` : `Matches set ${n} in your workout`;
+  } else if (Number.isInteger(focus.warmupIndex) && focus.warmupIndex >= 0) {
+    // History lists working sets only; a warm-up cell still opens the session it was done in, and says so.
+    caption = `Warm-up ${focus.warmupIndex + 1} of this session`;
   }
   return { session, sessionIndex, setIndex, caption };
 }

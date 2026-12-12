@@ -133,6 +133,19 @@ const FIGURE_UNIT = /(\d) (kg|lbs?|kcal|g|cm|mins?|reps?|sets?|%)(?![A-Za-z0-9])
 export const joinFigureUnit = (text) => (typeof text === 'string' ? text.replace(FIGURE_UNIT, `$1${NBSP}$2`) : text);
 
 /**
+ * A rep range is one unit (LOC-1100, R68). A line may break after an en dash, so "3 × 6–10 reps" split as "3 × 6–" over
+ * "10 reps" at large text. A word joiner (U+2060, zero width) after the dash forbids that break, and the spaces round
+ * the multiplication sign and before "reps" become no-break spaces, so the prescription wraps whole or not at all.
+ * Only a digit range, a × between figures and a figure before "rep(s)" are touched.
+ */
+const WORD_JOINER = '⁠';
+export const keepRangeTogether = (text) => (typeof text === 'string'
+  ? text
+    .replace(/(\d)–(?=\d)/g, `$1–${WORD_JOINER}`)
+    .replace(/(\d|×) (?=[×\d]|reps?\b)/g, `$1${NBSP}`)
+  : text);
+
+/**
  * A web address has no space to break at, so a long one is wider than its line
  * at 2.0x text. A zero-width space after each dot gives it break points beside
  * a dot and never inside a word. Only an address is touched.

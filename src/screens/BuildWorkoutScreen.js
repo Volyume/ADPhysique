@@ -486,8 +486,9 @@ export default function BuildWorkoutScreen({ navigation }) {
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
-      <ToastSlot navigation={navigation} />
       </View>
+      {/* LOC-1086: in the flow above the footer, so it never lies over the last row. */}
+      <ToastSlot inline navigation={navigation} />
 
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
         {exercises.length === 0 ? (

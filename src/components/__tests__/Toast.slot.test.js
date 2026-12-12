@@ -206,21 +206,33 @@ describe('every screen with docked bottom controls puts a slot directly above th
   const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
   const strip = (src) => src.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
 
-  test('the logger: the slot closes the View holding the scroll, and the rest bar column follows it', () => {
-    const src = strip(read('screens/ActiveWorkoutScreen.js'));
-    expect(src).toMatch(/<View style=\{styles\.scrollHost\}>\s*<ScrollView\s+ref=\{scrollRef\}[\s\S]*?<\/ScrollView>\s*<ToastSlot navigation=\{navigation\} \/>\s*<\/View>\s*<View>\s*(?:\{showRestHint[\s\S]*?\) : null\}\s*)?<RestTimer controlsHidden=\{inputOpen\} \/>/);
+  test('the logger: an inline slot heads the docked column (hint, rest bar), outside the scroll host, so it never overlays Next exercise', () => {
+    const raw = read('screens/ActiveWorkoutScreen.js');
+    const src = strip(raw);
+    // LOC-1086: the slot is in the flow of the column under the scroll host; the scroll host holds no slot.
+    expect(src).toMatch(/<\/ScrollView>\s*<\/View>\s*<View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*(?:\{showRestHint[\s\S]*?\) : null\}\s*)?<RestTimer controlsHidden=\{inputOpen\} \/>/);
+    expect(src.match(/<ToastSlot/g)).toHaveLength(1);
+    expect(src).not.toMatch(/<ToastSlot navigation=\{navigation\} \/>/);
   });
 
-  test('the workout summary: the slot ends the scroll area, the Done footer follows', () => {
+  test('the workout summary: an inline slot sits between the scroll area and the Done footer, so it never lies over Save this workout to reuse', () => {
     const src = strip(read('screens/WorkoutSummaryScreen.js'));
-    expect(src).toMatch(/<\/KeyboardAwareScrollView>\s*<ToastSlot navigation=\{navigation\} \/>\s*<\/KeyboardGestureArea>\s*<View style=\{\[styles\.stickyFooter/);
+    expect(src).toMatch(/<\/KeyboardGestureArea>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{\[styles\.stickyFooter/);
   });
 
   test.each([
-    ['screens/BuildWorkoutScreen.js', /<\/ScrollView>\s*<ToastSlot navigation=\{navigation\} \/>\s*<\/View>\s*<View style=\{\[styles\.footer/],
-    ['screens/HowYouTrainAddScreen.js', /<\/ScrollView>\s*<ToastSlot navigation=\{navigation\} \/>\s*<\/View>\s*<View style=\{\[styles\.footer/],
-  ])('%s: the slot ends the scroll area, the footer follows', (file, pattern) => {
+    ['screens/BuildWorkoutScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{\[styles\.footer/],
+    ['screens/HowYouTrainAddScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{\[styles\.footer/],
+    ['screens/CommunityConversationScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*\{notice\}/],
+  ])('%s: an inline slot follows the scroll area, the footer or composer after it', (file, pattern) => {
     expect(strip(read(file))).toMatch(pattern);
+  });
+
+  test('LOC-1086: no screen mounts the overlay form of the slot, which keeps no room and lies over the last control of the scroll', () => {
+    const dir = path.resolve(__dirname, '..', '..', 'screens');
+    const offenders = fs.readdirSync(dir).filter((f) => f.endsWith('.js'))
+      .filter((f) => /<ToastSlot(?![^>]*\binline\b)[^>]*\/>/.test(strip(fs.readFileSync(path.join(dir, f), 'utf8'))));
+    expect(offenders).toEqual([]);
   });
 
   test('the barcode scanner: an inline slot is the first child of the bottom column that holds the links', () => {
@@ -237,11 +249,6 @@ describe('every screen with docked bottom controls puts a slot directly above th
     const src = strip(read('screens/DiaryScreen.js'));
     expect(src).toMatch(/<View style=\{styles\.selectionDock\} pointerEvents="box-none">\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{selectionBarStyle\}>/);
     expect(read('screens/DiaryScreen.js')).toMatch(/selectionDock: \{ position: 'absolute', left: 0, right: 0, bottom: 0 \},\s*selectionBar: \{\s*paddingHorizontal/);
-  });
-
-  test('the conversation: the slot ends the thread View, the notice and composer follow', () => {
-    const src = strip(read('screens/CommunityConversationScreen.js'));
-    expect(src).toMatch(/<ToastSlot navigation=\{navigation\} \/>\s*<\/View>\s*\{notice\}/);
   });
 
   test('the clip camera: an inline slot is the first child of the bottom column that holds the controls', () => {

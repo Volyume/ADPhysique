@@ -176,6 +176,16 @@ describe('SetRow grid', () => {
     expect(text.props.minimumFontScale).toBeUndefined();
   });
 
+  test('a prescribed range well tightens its padding at normal text, so "6-10" is not broken over two lines (LOC-1100 R68)', () => {
+    const tree = render({ wells: { weight: 70, reps: '6-10', state: 'pending' } });
+    const reps = flat(one(byLabel(tree, 'Set 2 reps')).props.style);
+    expect(reps.paddingHorizontal).toBe(pv.space.sm);
+    expect(reps.flex).toBeGreaterThan(1);
+    const plain = flat(one(byLabel(render({}), 'Set 2 reps')).props.style);
+    expect(plain.paddingHorizontal).toBe(pv.space.md);
+    expect(plain.flex).toBe(1);
+  });
+
   test('editing weight: only the weight field takes the 2 dp ink outline and is selected', () => {
     const tree = render({ wells: { weight: 72.5, reps: 8, state: 'editing', editingField: 'weight' } });
     const weight = flat(one(byLabel(tree, 'Set 2 weight')).props.style);
@@ -602,6 +612,15 @@ describe('SetRow personal best and clip', () => {
 
   test('the personal best names a warm-up or a drop set by its own name', () => {
     expect(byLabel(render({ record: true, marker: 'D' }), 'Drop set is a personal best')).toHaveLength(1);
+  });
+
+  // LOC-1100 (defect 11): a row that opens Records says so; a row that does nothing has no chevron.
+  test('a Personal best row that opens Records wears the chevron; the plain one does not', () => {
+    const tappable = render({ record: true, onPressRecord: jest.fn() });
+    const plain = render({ record: true });
+    const chevrons = (tree) => one(byId(tree, 'volyume-record-flag')).findAll((n) => n.props && n.props.name === 'chevron');
+    expect(chevrons(tappable).length).toBeGreaterThan(0);
+    expect(chevrons(plain)).toHaveLength(0);
   });
 
   test('amber is a dot only, never a text colour', () => {

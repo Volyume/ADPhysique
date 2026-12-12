@@ -4,7 +4,7 @@
  * The focused exercise's heading as the owner's design draws it (LOC-960 piece 2,
  * plan D4, PDF page 02; it replaces the LOC-863 header of piece 6 of LOC-855):
  * the exercise name as a page title that wraps (never fit-scaled, F-198), the
- * prescription under it ("3 sets · 8-10 reps"), then
+ * prescription under it ("Back · Barbell · 3 × 6–10 reps"), then
  *
  *   - three labelled buttons, Guide, History and Records, in place of the
  *     "More" menu: the three things people reach for are named, not hidden;
@@ -34,8 +34,6 @@
  *                shows the whole name instead (ClampedName's own control)
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
  *   onMenu       opens the exercise menu (volyume-section-more)
- *   menuHint     a one-word cue beside the menu glyph while the first-use
- *                logging help has never been opened
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
 import { StyleSheet, View } from 'react-native';
@@ -68,7 +66,7 @@ function StripCell({ label, value, onPress, testID, accessibilityLabel, stacked 
 }
 
 export default function ExerciseHeader({
-  name, groupLabel = null, prescription = null, strip = null, onGuide, onHistory, onRecords, onPressName, onMenu, menuHint = null, skipped = false,
+  name, groupLabel = null, prescription = null, strip = null, onGuide, onHistory, onRecords, onPressName, onMenu, skipped = false,
 }) {
   const t = useTheme();
   // The buttons and the strip stack at the app's one large-text switch.
@@ -93,13 +91,12 @@ export default function ExerciseHeader({
         {onMenu ? (
           <Press
             testID="volyume-section-more"
-            label={menuHint ? 'More exercise options, including how logging works' : 'More exercise options'}
+            label="More exercise options"
             accessibilityHint="Film a set, remove a set, add warm-ups, rest timer and more"
             onPress={onMenu}
             visual={24}
             style={styles.menu}
           >
-            {menuHint ? <Type role="link" tone="muted">{menuHint}</Type> : null}
             <Icon name="more" role="control" />
           </Press>
         ) : null}
@@ -136,7 +133,7 @@ export default function ExerciseHeader({
               value={strip.estimateText}
               onPress={strip.onEstimate}
               testID="volyume-strip-estimate"
-              accessibilityLabel={`Estimated 1RM ${strip.estimateText}. Open records`}
+              accessibilityLabel={`Estimated 1RM, ${strip.estimateText}. Open records`}
               stacked={stacked}
             />
           ) : null}
@@ -178,7 +175,9 @@ const styles = StyleSheet.create({
   },
   stripStacked: { flexDirection: 'column', alignItems: 'stretch' },
   cell: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
-  cellGrow: { flex: 1, minWidth: 0 },
+  // Each cell takes the width its label needs and shares what is left (flexBasis auto), so "Last session · best set"
+  // stays on one line at 360 as PDF p02 draws it, where equal halves wrapped it (LOC-1100).
+  cellGrow: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   cellText: { flexShrink: 1 },
   dividerDown: { width: 1, alignSelf: 'stretch', backgroundColor: pv.color.lineInPanel, marginHorizontal: pv.space.md },
   dividerAcross: { height: 1, backgroundColor: pv.color.lineInPanel, marginVertical: pv.space.xs },

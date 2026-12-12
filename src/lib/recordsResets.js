@@ -150,6 +150,22 @@ export function countsAfterFloor(createdAtMs, floorMs) {
 }
 
 /**
+ * The rows logged BEFORE `floorMs`: what "View records from before the reset" reads (LOC-1100). It is the exact
+ * complement of `setsSince`, so a row is in one of the two and never both; a row with no usable time cannot be
+ * shown to be older than the reset, so it is not here (it counts after the floor). With no floor there is no
+ * "before", so the result is empty. Nothing is mutated and no stored set is touched.
+ * @param {Array<object>} rows
+ * @param {number} floorMs
+ * @returns {Array<object>}
+ */
+export function setsBefore(rows, floorMs) {
+  const list = Array.isArray(rows) ? rows : [];
+  const floor = Number(floorMs);
+  if (!Number.isFinite(floor) || floor <= 0) return [];
+  return list.filter((row) => !countsAfterFloor(row?.createdAt ?? row?.created_at, floor));
+}
+
+/**
  * The rows logged at or after `floorMs`: what the records and the PR check
  * compare against once a reset is in force. A row with no usable time is kept
  * (it cannot be shown to be older than the reset). With no floor the input is

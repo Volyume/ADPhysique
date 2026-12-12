@@ -228,7 +228,7 @@ export default function HistoryBody({
           {volumeChange ? (
             <Type
               role="detail"
-              style={{ color: volumeChange.percent >= 0 ? t.colors.success : t.colors.textSecondary, fontFamily: pv.face.semibold, textAlign: large ? 'left' : 'right', flexShrink: 1 }}
+              style={{ color: t.colors.textSecondary, fontFamily: pv.face.semibold, textAlign: large ? 'left' : 'right', flexShrink: 1 }}
             >
               {`${volumeChange.percent >= 0 ? '+' : '−'}${Math.abs(volumeChange.percent)}% vs prior session`}
             </Type>
@@ -286,7 +286,6 @@ export default function HistoryBody({
                 interactive
                 curved={false}
                 showViewData={false}
-                highlightIndices={[chartData.length - 1]}
                 onPointPress={openPoint}
                 accessibilityLabel={`${chart.metrics.find((m) => m.key === chart.metric)?.label ?? 'Progress'} per session, in ${chart.unit}. Tap a point to open its session.`}
                 formatTooltip={(i) => ({ title: chart.points[i]?.label ?? '', sub: `${trim(chart.points[i]?.value)} ${chart.unit}` })}

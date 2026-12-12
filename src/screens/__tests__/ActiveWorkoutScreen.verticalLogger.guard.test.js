@@ -74,7 +74,10 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     expect(SRC).toContain('onJump={handleJumpToExercise}');
     expect(SRC).toContain('onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}');
     expect(LOGGER_SHEETS).toContain('onPress: it.current ? undefined : () => onJump(it.index),');
-    expect(SRC).toMatch(/\{ key: 'more', label: 'More options'[^}]*onPress: handleOpenOverflow/);
+    // RE-PINNED (LOC-1100): the overflow is ONE level. The icon opens the overflow sheet itself (handleOpenOverflow);
+    // there is no second menu with a "More options" row in front of it.
+    expect(SRC).toContain('onMenu={handleOpenOverflow}');
+    expect(SRC).not.toContain("label: 'More options'");
     expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
     // Jumping is the only thing the sheet does with a row: it never reorders.
     expect(LOGGER_SHEETS).not.toMatch(/setWorkoutExercises|handleReorder|_timeCrunchSkipped/);
@@ -101,7 +104,7 @@ describe('one workout surface: the outline navigator keeps every exercise reacha
     // focused exercise). Every exercise stays reachable: the top bar's
     // "Exercise n of m" control opens the Exercises sheet, which lists every
     // exercise built from outlineItems, and a tap jumps to it.
-    expect(SRC).toContain("import { LeaveSheet, ExercisesSheet, ExerciseMenu } from '../components/workout/session/LoggerSheets';");
+    expect(SRC).toContain("import { LeaveSheet, ExercisesSheet } from '../components/workout/session/LoggerSheets';");
     expect(SRC).not.toContain("import WorkoutOutline from");
     expect(SRC).not.toContain('ExerciseSection');
     expect(SRC).not.toContain('collapsedSectionsBefore');

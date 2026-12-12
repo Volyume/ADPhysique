@@ -162,8 +162,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
     // menu's "Exercise info" row (the name is no longer a tap), and the menu
     // control wears a one-word cue until the first-use help has been opened.
-    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenExerciseMenu}');
-    expect(ACTIVE_WORKOUT).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
+    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenOverflow}');
+    // LOC-1100: no "More" cue on the control any more.
+    expect(ACTIVE_WORKOUT).not.toContain('menuHint');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the "Exercise info" menu row is gone. The Guide is a labelled button on the
     // card and the name tap opens it too; both go through handleOpenExerciseDetails to the full-screen exercise detail.
     expect(ACTIVE_WORKOUT).not.toMatch(/\{ key: 'info', label: 'Exercise info'/);
@@ -278,7 +279,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
     // The exercise's info is one tap from the menu control at the end of the
     // name line (see the "Exercise info" row pinned in the education test).
-    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenExerciseMenu}');
+    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenOverflow}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');

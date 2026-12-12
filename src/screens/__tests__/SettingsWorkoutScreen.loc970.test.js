@@ -158,12 +158,12 @@ describe('default rest timer: the stepper is at the right at normal text and und
 describe('Personal records: the last panel opens the management screen', () => {
   const rowBy = (tree) => tree.root.findAll((n) => host(n) && n.props?.testID === 'volyume-settings-manage-records')[0];
 
-  test('a "Personal records" heading, then the row with its sentence, is the last thing on the page', async () => {
+  test('a "Personal records" heading, then the row (no sentence, as PDF p06 draws it), is the last thing on the page', async () => {
     const tree = await mount();
     const texts = textIn(tree.root);
     expect(texts).toContain('Personal records');
     expect(texts).toContain('Manage all records');
-    expect(texts).toContain('Reset or review your personal records for every exercise. Your logged workouts are never deleted.');
+    expect(texts.join(' ')).not.toMatch(/Reset or review your personal records/);
     expect(texts.indexOf('Personal records')).toBeGreaterThan(texts.indexOf('Rest timer sounds'));
     expect(texts.indexOf('Manage all records')).toBe(texts.lastIndexOf('Manage all records'));
     expect(texts.join('')).not.toMatch(/—/);

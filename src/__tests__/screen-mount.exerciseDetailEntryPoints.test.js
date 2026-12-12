@@ -48,7 +48,7 @@ const allText = (node, out = []) => {
   return out;
 };
 
-async function withLogger(run) {
+async function withLogger(run, { older = [] } = {}) {
   const database = require('../lib/database');
   const orig = { ...database };
   const at = Date.now() - 3 * 86400000;
@@ -60,7 +60,7 @@ async function withLogger(run) {
   }));
   database.getLastNWorkoutSets = async () => [hist];
   database.getWorkoutById = async (id) => ({ id, startedAt: at, sessionDifficulty: 2 });
-  database.getAllCompletedSetsForExercise = async () => hist;
+  database.getAllCompletedSetsForExercise = async () => [...hist, ...older];
   database.getCurrentMesocycleWeek = async () => null;
   database.getRecordsResets = async () => ({ all: null, byExercise: {} });
   const created = [];
@@ -145,6 +145,46 @@ describe('the strip: Estimated 1RM and Last session · best set', () => {
   });
 });
 
+describe('R76 (PDF p02): the strip says "Estimated 1RM" and shows the figure Records shows', () => {
+  // An older session holds the heaviest estimate (100 x 5), the last session a lower one (85 x 8). The card used to
+  // show the last session's figure under a different label; Records shows the best. Same sets, same builder, one number.
+  const olderSession = [{
+    id: 'o1', exerciseId: 'exDetail', workoutId: 'histW0', setNumber: 1, setType: 'straight',
+    actualReps: 5, weight: 100, createdAt: Date.now() - 30 * 86400000, targetRepsMin: 8, targetRepsMax: 12,
+  }];
+
+  test('the card figure equals the best estimated 1RM that Records lists, and the label carries no "last session"', async () => {
+    const { buildExerciseHistory } = require('../lib/exerciseHistory');
+    const { kg } = require('../lib/format');
+    await withLogger(async ({ tree }) => {
+      const sets = [
+        { id: 'h1', exerciseId: 'exDetail', workoutId: 'histW1', setType: 'straight', actualReps: 10, weight: 80, createdAt: Date.now() - 3 * 86400000 },
+        { id: 'h3', exerciseId: 'exDetail', workoutId: 'histW1', setType: 'straight', actualReps: 8, weight: 85, createdAt: Date.now() - 3 * 86400000 + 2000 },
+        ...olderSession,
+      ];
+      const recordsFigure = kg(buildExerciseHistory({ sets, units: 'kg' }).records.lifetime.bestEstimatedMax.value, { units: 'kg' });
+      const stripText = allText(anyId(tree, 'volyume-strip-estimate')).join(' ');
+      expect(stripText).toContain(recordsFigure);
+      expect(stripText).toContain('Estimated 1RM');
+      expect(stripText).not.toMatch(/last session/i);
+      expect(byId(tree, 'volyume-strip-estimate').props.accessibilityLabel).toBe(`Estimated 1RM, ${recordsFigure}. Open records`);
+    }, { older: olderSession });
+  });
+});
+
+describe('R76 (PDF p02): the prescription reads "Muscle · Equipment · 3 × 8–12 reps"', () => {
+  test('sets and range are joined with a multiplication sign and an en dash', async () => {
+    await withLogger(async ({ tree }) => {
+      const line = allText(anyId(tree, 'volyume-prescription')).join('');
+      // The range is one unbreakable unit (LOC-1100, R68): no-break spaces and a word joiner after the dash.
+      expect(line).toMatch(/^Chest · Barbell · 3\u00a0×\u00a08–\u206012\u00a0reps$/);
+      const unit = line.split(' · ')[2];
+      expect(unit).not.toContain(' ');
+      expect(line).not.toMatch(/sets|8-12/);
+    });
+  });
+});
+
 describe('a Last value opens the previous session and never writes into the set', () => {
   test('the set you are on: the tap navigates to History at set 1 of the last session and the wells are unchanged', async () => {
     await withLogger(async ({ tree, navigation, created }) => {
@@ -154,7 +194,7 @@ describe('a Last value opens the previous session and never writes into the set'
       expect(last.props.accessibilityLabel).toBe('Open last session');
       await actFlush(() => last.props.onPress());
       expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
-        tab: 'history', focus: { session: 'latest', workingIndex: 0, source: 'last' },
+        tab: 'history', focus: { session: 'histW1', workingIndex: 0, warmupIndex: null, carried: false, source: 'last' },
       }));
       const wellsAfter = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
       expect(wellsAfter).toEqual(wellsBefore);
@@ -171,7 +211,8 @@ describe('a Last value opens the previous session and never writes into the set'
       expect(lastCells.length).toBeGreaterThanOrEqual(3);
       await actFlush(() => lastCells[lastCells.length - 1].props.onPress());
       const focus = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail').pop()[1].focus;
-      expect(focus).toEqual({ session: 'latest', workingIndex: 2, source: 'last' });
+      // LOC-1100 (defect 14): the exact session (its workout id), the cell's own set, not carried.
+      expect(focus).toEqual({ session: 'histW1', workingIndex: 2, warmupIndex: null, carried: false, source: 'last' });
     });
   });
 });

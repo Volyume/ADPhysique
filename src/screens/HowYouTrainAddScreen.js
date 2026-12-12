@@ -794,8 +794,9 @@ export default function HowYouTrainAddScreen() {
           </>
         ) : null}
       </ScrollView>
-      <ToastSlot navigation={navigation} />
       </View>
+      {/* LOC-1086: in the flow above the footer, so it never lies over the last row. */}
+      <ToastSlot inline navigation={navigation} />
 
       {/* The footer: one primary action, always in the thumb zone. */}
       <View style={[styles.footer, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background }]}>

@@ -137,15 +137,10 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     }
   }
 
-  // RE-PINNED (LOC-863, piece 6): the exercise's menu control opens the exercise menu, whose "More
-  // options" row opens the overflow sheet that still carries "Warm-up sets". A menu row closes the
-  // menu first and runs its action on the next tick, so the test waits one.
+  // RE-PINNED (LOC-1100): the exercise's menu control opens the ONE overflow sheet itself (no second menu in
+  // front of it), and that sheet still carries "Warm-up sets".
   const openWarmupSheet = async (tree) => {
     await actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
-    await actFlush(async () => {
-      pressable(tree, 'volyume-menu-more').props.onPress();
-      await new Promise((r) => setTimeout(r, 20));
-    });
     await actFlush(() => pressableByLabel(tree, (l) => l === 'Warm-up sets').props.onPress());
   };
   const pickSheetRow = (tree, index) => actFlush(() => {

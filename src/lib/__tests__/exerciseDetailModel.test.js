@@ -113,20 +113,22 @@ describe('rep-count rows', () => {
     { reps: 12, weight: 60, dominated: false },
   ];
 
-  test('the prescribed range first; dominated counts are never listed', () => {
+  // LOC-1100 (owner, R31 and R32): "records for 6, 7, 9, 11 or any other achieved repetition count are equally
+  // valid". Every achieved count is listed, including one a heavier set at more reps matched or beat.
+  test('the prescribed range first; a count matched at more reps is still listed', () => {
     const out = repRecordRows(records, { min: 6, max: 10 }, false);
-    expect(out.rows.map((r) => r.reps)).toEqual([8, 10]);
+    expect(out.rows.map((r) => r.reps)).toEqual([6, 8, 10]);
     expect(out.hasMore).toBe(true);
     expect(out.rangeLabel).toBe('6–10');
   });
 
-  test('All reps adds the rest, still without the dominated count', () => {
-    expect(repRecordRows(records, { min: 6, max: 10 }, true).rows.map((r) => r.reps)).toEqual([5, 8, 10, 12]);
+  test('All reps adds the rest, every achieved count, none dropped', () => {
+    expect(repRecordRows(records, { min: 6, max: 10 }, true).rows.map((r) => r.reps)).toEqual([5, 6, 8, 10, 12]);
   });
 
   test('with no prescribed range every listed row shows and there is nothing to expand', () => {
     const out = repRecordRows(records, null, false);
-    expect(out.rows.map((r) => r.reps)).toEqual([5, 8, 10, 12]);
+    expect(out.rows.map((r) => r.reps)).toEqual([5, 6, 8, 10, 12]);
     expect(out.hasMore).toBe(false);
   });
 
@@ -155,6 +157,26 @@ describe('entry point focus', () => {
 
   test('a LAST value past the last set it had carries the final set forward', () => {
     expect(resolveFocus(history, { session: 'latest', workingIndex: 5 }).setIndex).toBe(2);
+  });
+
+  // LOC-1100 (defect 14): the caption names the set the tapped cell SHOWS, and a carried cell says it is carried.
+  test('a carried LAST cell names the set it carries, not the row it sits on', () => {
+    const f = resolveFocus(history, { session: 'latest', workingIndex: 5, carried: true });
+    expect(f.setIndex).toBe(2);
+    expect(f.caption).toBe('Set 3 of that session, the last you did');
+  });
+
+  test('a LAST cell opens the session it names, not just the latest', () => {
+    const f = resolveFocus(history, { session: 'old', workingIndex: 0 });
+    expect(f.session.sessionKey).toBe('old');
+    expect(f.setIndex).toBe(0);
+  });
+
+  test('a warm-up LAST cell opens its session and captions the warm-up (History lists working sets only)', () => {
+    const f = resolveFocus(history, { session: 'new', workingIndex: null, warmupIndex: 1, source: 'last' });
+    expect(f.session.sessionKey).toBe('new');
+    expect(f.setIndex).toBeNull();
+    expect(f.caption).toBe('Warm-up 2 of this session');
   });
 
   test('the best-set strip captions the session\'s best set', () => {

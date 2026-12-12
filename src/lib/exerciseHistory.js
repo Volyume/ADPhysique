@@ -274,10 +274,9 @@ function pickBestOfSessionForKind(kind, ordered) {
  *
  * Each row carries `dominated`: true when a set with more reps matched or
  * beat its weight (on the assistance machine: matched or beat it with less
- * help). The Records tab lists the rows that are not dominated, so no row
- * ever reads lower than the row below it (the approved pictures, LOC-969
- * revision 2 deviation 2); the dominated rows are still returned so no
- * achievement is hidden from a caller that wants them.
+ * help). It is information only: the Records tab lists every achieved rep
+ * count, dominated or not (owner, LOC-960 review: records at any achieved
+ * count are equally valid).
  *
  * @param {Array<object>} sets raw or normalised stored rows (newest first or not)
  * @param {{ kind?: string, loadSemantics?: string, floorMs?: number, sinceMs?: number, now?: number }} [opts]

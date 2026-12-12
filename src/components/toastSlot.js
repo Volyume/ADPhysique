@@ -16,16 +16,14 @@
 // focused (it stays mounted under a pushed one) its slot is out of the way and
 // the root layer draws the toast, as before.
 //
-//   <ToastSlot />            overlay (default): put it as the LAST child of a
-//                            plain View that holds the screen's scroll area and
-//                            sits directly above the docked controls. It is
-//                            absolute, pinned to that View's bottom edge, so the
-//                            toast lies over the bottom of the scroll area and
-//                            never moves it, and stays inside its parent so it
-//                            takes touches on Android.
-//   <ToastSlot inline />     in the flow of a column that is itself pinned to
-//                            the bottom (the barcode scanner's links), above the
-//                            controls that follow it.
+//   <ToastSlot />            overlay: absolute over the foot of the View it ends. NOT FOR ANY SCREEN
+//                            WITH A CONTROL AT THE END OF ITS SCROLL: it keeps no room, so it lies
+//                            over that control for the toast's life (LOC-1086: it hid the logger's
+//                            Next exercise button and the summary's "Save this workout to reuse").
+//                            No screen uses it; a source guard in Toast.slot.test.js keeps it so.
+//   <ToastSlot inline />     THE FORM TO USE. In the flow, as a sibling directly above the docked
+//                            controls (or first in a bottom-pinned column): the scroll area above
+//                            gives up the room, so the toast covers nothing at any text size.
 //   navigation               the screen's navigation prop, for the focus rule.
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';

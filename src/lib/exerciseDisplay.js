@@ -17,6 +17,8 @@
  * Voice rules: CLAUDE.md. No em dashes.
  */
 
+import { MUSCLE_DISPLAY_NAMES } from './algorithms';
+
 // Friendly labels per derived equipment category.
 const EQUIPMENT_LABELS = {
   barbell: 'Barbell',
@@ -174,4 +176,18 @@ export function subregionDisplayLabel(subregion) {
   return String(subregion)
     .replace(/_/g, ' ')
     .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+/**
+ * "Back · Barbell": the exercise's primary muscle and equipment, as the exercise card and the full-screen detail
+ * both draw it (LOC-960 PDF p02). Either part is left out when the exercise does not carry it.
+ * @param {object|null|undefined} exercise
+ * @returns {string} an empty string when there is nothing to say
+ */
+export function exerciseMetaLabel(exercise) {
+  if (!exercise) return '';
+  const muscle = exercise.primaryMuscle
+    ? (MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')))
+    : null;
+  return [muscle, equipmentDisplayLabel(exercise)].filter(Boolean).join(' · ');
 }

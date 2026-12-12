@@ -137,7 +137,8 @@ beforeEach(() => {
   mockNav = { navigate: jest.fn(), goBack: jest.fn(), getState: () => ({ routes: [{ key: 'aw', name: 'ActiveWorkout' }, { key: 'detail-1', name: 'WorkoutExerciseDetail' }] }) };
   global.__storeState = {
     user: { id: 'u1' }, units: 'kg', activeWorkout: { id: 'wToday' }, workoutStartTime: NOW - 12 * 60 * 1000,
-    restTimerActive: true, restTimerEndsAt: NOW + 84 * 1000,
+    // Taken per test, not at module load: a slow run would otherwise outlast the countdown.
+    restTimerActive: true, restTimerEndsAt: Date.now() + 84 * 1000,
   };
   publishWorkoutDetailContext(null);
 });
@@ -167,6 +168,19 @@ describe('the tabs', () => {
     await act(async () => { historyTab.props.onPress(); });
     expect(byId(tree, 'volyume-history-body')).toBeTruthy();
     expect(byId(tree, 'volyume-guide-body')).toBeUndefined();
+  });
+
+  test.each([1, 2])('LOC-1100 (PDF p03 to p05): the exercise name stays in the fixed header, outside the scroll, at text %sx', async (scale) => {
+    const RN = require('react-native');
+    const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale: scale });
+    try {
+      setLogger();
+      const tree = await mount({ tab: 'guide' });
+      const scroll = byId(tree, 'volyume-detail-scroll');
+      expect(scroll).toBeTruthy();
+      expect(textOf(scroll.children)).not.toContain('Barbell Bench Press');
+      expect(textOf(tree.toJSON())).toContain('Barbell Bench Press');
+    } finally { spy.mockRestore(); }
   });
 
   test('the Guide shows the plan note, the corpus text or its fallback, and the prescription', async () => {
@@ -315,7 +329,7 @@ describe('Records', () => {
     const tree = await mount({ tab: 'records' });
     expect(byId(tree, 'volyume-records-reps-8')).toBeTruthy();
     expect(byId(tree, 'volyume-records-reps-10')).toBeTruthy();
-    expect(textOf(tree.toJSON())).toContain('Prioritises your current 6–10 rep range');
+    expect(textOf(tree.toJSON()).replace(/[\u2060\u00a0]/g, (c) => (c === "\u00a0" ? " " : ""))).toContain("Prioritises your current 6–10 rep range");
     await act(async () => { press(tree, 'volyume-records-reps-8').props.onPress(); });
     expect(byId(tree, 'volyume-history-body')).toBeTruthy();
   });
@@ -332,6 +346,11 @@ describe('Records', () => {
     const before = await mount({ tab: 'records', viewBefore: true }, { resets: { all: null, byExercise: { ex1: floor } } });
     expect(byId(before, 'volyume-records-viewing-before')).toBeTruthy();
     expect(textOf(before.toJSON())).toContain('Viewing records from before the reset');
+    // LOC-1100 (defect 10): the read-only view shows ONLY what the reset set aside. It used to read every set
+    // (floor 0), so the 3-day-old 72.5 kg set, which is after the reset, showed here as well.
+    const beforeText = textOf(before.toJSON());
+    expect(beforeText).toContain('65 kg');
+    expect(beforeText).not.toContain('72.5 kg × 8');
   });
 
   test('an assistance machine shows least assistance and most reps, with no estimated max', async () => {

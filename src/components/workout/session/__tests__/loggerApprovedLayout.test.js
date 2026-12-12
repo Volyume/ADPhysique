@@ -6,7 +6,7 @@
  *                  Finish, a close control that opens the leave sheet; the old
  *                  five caption-less glyphs are gone (F-186, F-184)
  *   ExerciseHeader the name (wraps, never fit-scaled, F-198), the prescription
- *                  ("3 sets · 8-10 reps"), "Best set" and History, the menu
+ *                  ("3 × 8–10 reps"), "Best set" and History, the menu
  *                  control and the name tap that opens the exercise guide
  *   LoggerSheets   the leave sheet (Skip, Minimise, Finish now, Discard), the
  *                  Exercises sheet (how an earlier exercise is revisited) and
@@ -39,7 +39,7 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 const LoggerTopBar = require('../LoggerTopBar').default;
 const ExerciseHeader = require('../ExerciseHeader').default;
 const CountdownLine = require('../CountdownLine').default;
-const { LeaveSheet, ExercisesSheet, ExerciseMenu } = require('../LoggerSheets');
+const { LeaveSheet, ExercisesSheet } = require('../LoggerSheets');
 
 const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
@@ -136,7 +136,7 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   // row are replaced by three labelled buttons and a two-cell strip (Estimated 1RM, Last session best set).
   const base = () => ({
     name: 'Incline dumbbell press',
-    prescription: '3 sets · 8-10 reps',
+    prescription: '3 × 8–10 reps',
     strip: { estimateText: '91.1 kg', bestText: '34 kg × 8', onEstimate: jest.fn(), onBest: jest.fn() },
     onGuide: jest.fn(),
     onHistory: jest.fn(),
@@ -149,7 +149,7 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const text = allText(tree);
-    expect(text).toContain('3 sets · 8-10 reps');
+    expect(text).toContain('3 × 8–10 reps');
     for (const word of ['Guide', 'History', 'Records']) expect(text).toContain(word);
     act(() => byId(tree, 'volyume-tool-guide').props.onPress());
     act(() => byId(tree, 'volyume-tool-history').props.onPress());
@@ -159,17 +159,25 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(p.onRecords).toHaveBeenCalledTimes(1);
   });
 
+  // LOC-1100 (defect 4, PDF p02): the plan note is no longer a header line; it is a labelled panel under the actions
+  // (pinned in ActiveWorkoutScreen.loc1100.guard.test.js), so the header never draws one.
+  test('the header draws no plan note of its own, even when one is passed', () => {
+    expect(byId(render(<ExerciseHeader {...base()} note="Pause one second on the chest" />), 'volyume-plan-note')).toBeUndefined();
+  });
+
   test('the Estimated 1RM cell opens Records and the best-set cell opens that session; each is named for a screen reader', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const text = allText(tree);
+    // LOC-1100 (R76, PDF p02): the label is "Estimated 1RM"; the screen passes the best figure Records shows.
     expect(text).toContain('Estimated 1RM');
+    expect(text).not.toContain('last session');
     expect(text).toContain('91.1 kg');
     expect(text).toContain('Last session · best set');
     expect(text).toContain('34 kg × 8');
     const estimate = byId(tree, 'volyume-strip-estimate');
     const best = byId(tree, 'volyume-strip-best');
-    expect(estimate.props.accessibilityLabel).toBe('Estimated 1RM 91.1 kg. Open records');
+    expect(estimate.props.accessibilityLabel).toBe('Estimated 1RM, 91.1 kg. Open records');
     expect(best.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Open that session');
     act(() => estimate.props.onPress());
     act(() => best.props.onPress());
@@ -207,10 +215,14 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(p.onPressName).toHaveBeenCalledTimes(1);
   });
 
-  test('the first-use cue names what is behind the menu', () => {
-    const tree = render(<ExerciseHeader {...base()} menuHint="More" />);
-    expect(byId(tree, 'volyume-section-more').props.accessibilityLabel).toBe('More exercise options, including how logging works');
-    expect(allText(tree)).toContain('More');
+  // LOC-1100 (owner ruling, LOC-960 review section 1): the overflow is icon-only. No visible "More" text in any state,
+  // and a caller that still passes a hint cannot draw one.
+  test.each([['no hint', {}], ['a stale hint prop', { menuHint: 'More' }]])('the overflow draws no visible "More" text (%s)', (_n, extra) => {
+    const tree = render(<ExerciseHeader {...base()} {...extra} />);
+    expect(allText(tree).join(" ")).not.toMatch(/\bMore\b/);
+    const menu = byId(tree, 'volyume-section-more');
+    expect(menu.props.accessibilityLabel).toBe('More exercise options');
+    expect(menu.props.accessibilityHint).toMatch(/Film a set, remove a set, add warm-ups, rest timer/);
   });
 
   // LOC-976 D5: the trailing control ended past the page margin (about 10 dp at 412, past the 16 dp margin at 360 and
@@ -218,8 +230,8 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   // cue beside the glyph the box was wider than 48 and its far edge sat 12 dp over the margin. The row producer now
   // gives a trailing control no negative margin and no minimum width, so it ends on the margin whatever it holds, and
   // the 48 dp target comes from hitSlop.
-  test.each([['the lone glyph', null], ['the glyph with the "More" cue', 'More']])('D5: the menu control (%s) takes no space past the page margin', (_name, menuHint) => {
-    const tree = render(<ExerciseHeader {...base()} menuHint={menuHint} />);
+  test('D5: the menu control takes no space past the page margin', () => {
+    const tree = render(<ExerciseHeader {...base()} />);
     const menu = byId(tree, 'volyume-section-more');
     const style = flat(menu.props.style);
     for (const key of ['margin', 'marginRight', 'marginEnd', 'marginHorizontal', 'marginLeft']) {
@@ -244,14 +256,13 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   test('at 2.0x text and 360 wide the heading is not cut by a fixed column', () => {
     withWindow(360, 2, () => {
       const tree = render(<ExerciseHeader {...base()} />);
-      expect(allText(tree)).toContain('3 sets · 8-10 reps');
+      expect(allText(tree)).toContain('3 × 8–10 reps');
     });
   });
 });
 
 describe('LoggerSheets', () => {
   jest.useFakeTimers();
-  const rows = (tree) => hosts(tree, (p) => typeof p.testID === 'string' && typeof p.onPress === 'function');
 
   test('LeaveSheet: Skip, Minimise, Finish now, Discard, each its own handler, the sheet closes first', () => {
     const h = { onClose: jest.fn(), onSkip: jest.fn(), onMinimise: jest.fn(), onFinish: jest.fn(), onDiscard: jest.fn() };
@@ -272,7 +283,6 @@ describe('LoggerSheets', () => {
     expect(x.props.accessibilityLabel).toBe('Close');
     act(() => x.props.onPress());
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(byId(render(<ExerciseMenu visible onClose={jest.fn()} name="x" rows={[]} />), 'volyume-sheet-close')).toBeUndefined();
   });
 
   test('LeaveSheet: no Skip row when there is no next exercise', () => {
@@ -302,24 +312,6 @@ describe('LoggerSheets', () => {
     act(() => byId(tree, 'volyume-exercise-row-1').props.onPress());
     act(() => { jest.runAllTimers(); });
     expect(onJump).toHaveBeenCalledTimes(1);
-  });
-
-  test('ExerciseMenu: draws the rows the screen offers and runs each one after closing', () => {
-    const onClose = jest.fn();
-    const swap = jest.fn();
-    const film = jest.fn();
-    const tree = render(<ExerciseMenu visible onClose={onClose} name="Hack squat" rows={[
-      { key: 'swap', label: 'Swap exercise', icon: 'swap-horizontal', onPress: swap, testID: 'volyume-menu-swap' },
-      { key: 'film', label: 'Film a set', detail: 'A video of your next set.', onPress: film, testID: 'volyume-btn-film-set', a11y: 'Film this set' },
-    ]} />);
-    expect(allText(tree)).toEqual(expect.arrayContaining(['Exercise options', 'Hack squat', 'Swap exercise', 'Film a set']));
-    expect(byId(tree, 'volyume-btn-film-set').props.accessibilityLabel).toBe('Film this set');
-    expect(rows(tree).length).toBeGreaterThanOrEqual(2);
-    act(() => byId(tree, 'volyume-menu-swap').props.onPress());
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(swap).not.toHaveBeenCalled();
-    act(() => { jest.runAllTimers(); });
-    expect(swap).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -80,9 +80,9 @@ function personaStoreState(seed, a11y, overrides = {}) {
 function activeWorkoutOverride(seed) {
   const [ex0, ex1, ex2, ex3, ex4, ex5] = seed.upperExercises;
   const asExercise = (e) => ({ id: e.id, name: e.name, equipment: e.equipment || 'Barbell', primaryMuscle: e.primaryMuscle });
-  const upcoming = (e, sets) => ({
+  const upcoming = (e, sets, notes) => ({
     exercise: asExercise(e),
-    routineExercise: { id: `re-${e.id}`, recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 10 },
+    routineExercise: { id: `re-${e.id}`, recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 10, ...(notes ? { notes } : {}) },
     sets,
   });
   return {
@@ -98,7 +98,7 @@ function activeWorkoutOverride(seed) {
       upcoming(ex1, [
         { id: 's-1-1', exerciseId: ex1.id, workoutId: 'paper-render-active', setNumber: 1, setType: 'warmup', actualReps: 10, weight: 40 },
         { id: 's-1-2', exerciseId: ex1.id, workoutId: 'paper-render-active', setNumber: 2, setType: 'straight', actualReps: 8, weight: 70 },
-      ]),
+      ], 'Pull with your elbows and control the lowering.'),
       upcoming(ex2, []),
       upcoming(ex3, []),
       upcoming(ex4, []),

@@ -95,6 +95,9 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 
   const intervalRef = useRef(null);
   const [showDone, setShowDone] = useState(false);
+  // PDF p02: the card shows Adjust; its -15 s, +15 s and Skip controls open under it.
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  useEffect(() => { if (!restTimerActive) setAdjustOpen(false); }, [restTimerActive]);
   // Track all queued timeouts so we can cancel them on unmount (was
   // leaking three uncancelled setTimeouts per cycle, haptics + done-flag).
   const timeoutsRef = useRef([]);
@@ -461,7 +464,7 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 
   return (
     <View style={[styles.container, { marginHorizontal: side }]} testID="volyume-rest-strip">
-      {/* The draining remaining-rest fill, a 2 dp line along the strip's top
+      {/* The draining remaining-rest fill, a 2 dp line along the card's top
           edge. Decorative (the readout below carries the accessible
           announcement), so hidden from AT. */}
       <View
@@ -471,13 +474,15 @@ export default function RestTimer({ controlsHidden = false } = {}) {
       >
         <Animated.View style={[styles.drainFill, { width: drainWidth }]} />
       </View>
-      {/* Timer row. Deliberately NOT a live region: TalkBack announces every
-          label change, so a per-second label spoke the whole rest aloud,
-          minute after minute (P9 audit finding 1). The row stays accessible
-          with a current-value label (focus it to hear the time remaining);
-          the spoken edges are "rest started" (effect above) and "rest over"
-          (the 0-tick branch), with beeps + haptics carrying the 3-2-1. */}
+      {/* LOC-1100 (owner: "Build to the PDF", PDF p02): the rest timer is a card, a clock, the words
+          "Rest timer" over the countdown, and one Adjust control on the right. The -15 s, +15 s and
+          Skip controls are behind Adjust, the same buttons and the same behaviour as the strip had.
+          The row is deliberately NOT a live region: TalkBack announces every label change, so a
+          per-second label spoke the whole rest aloud, minute after minute (P9 audit finding 1). It
+          stays accessible with a current-value label; the spoken edges are "rest started" (effect
+          above) and "rest over" (the 0-tick branch), with beeps + haptics carrying the 3-2-1. */}
       <View style={styles.row}>
+        <Icon name="timer-outline" role="row" color={pv.color.muted} />
         <View
           style={styles.timerReadout}
           accessible
@@ -485,48 +490,63 @@ export default function RestTimer({ controlsHidden = false } = {}) {
             ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
             : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`}
         >
-          <Type role="detail" tone="onInk" numberOfLines={1}>Rest</Type>
-          <Type role="big" tone="onInk" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
+          <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest timer</Type>
+          <Type role="big" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
         </View>
         {controlsHidden ? null : (
-          <View style={styles.actions}>
-            {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
-              <Press
-                key={delta}
-                style={styles.adjust}
-                onPress={() => handleAdjust(delta)}
-                onLongPress={() => startRepeat(delta)}
-                delayLongPress={300}
-                onPressOut={stopRepeat}
-                visual={48}
-                label={spoken}
-                accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
-                onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
-              >
-                <Type role="action" tone="onInk">{label}</Type>
-              </Press>
-            ))}
-            <Press
-              onPress={stopRestTimer}
-              style={styles.adjust}
-              visual={48}
-              label="Skip rest timer"
-            >
-              <Type role="action" tone="onInk">Skip</Type>
-            </Press>
-          </View>
+          <Press
+            onPress={() => { hapticSelection(); setAdjustOpen((v) => !v); }}
+            style={styles.adjustLink}
+            visual={48}
+            label={adjustOpen ? 'Hide rest adjustments' : 'Adjust rest timer'}
+            accessibilityState={{ expanded: adjustOpen }}
+            testID="volyume-rest-adjust"
+          >
+            <Type role="action">Adjust</Type>
+          </Press>
         )}
       </View>
+      {controlsHidden || !adjustOpen ? null : (
+        <View style={styles.actions}>
+          {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
+            <Press
+              key={delta}
+              style={styles.adjust}
+              onPress={() => handleAdjust(delta)}
+              onLongPress={() => startRepeat(delta)}
+              delayLongPress={300}
+              onPressOut={stopRepeat}
+              visual={48}
+              label={spoken}
+              accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
+              onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
+            >
+              <Type role="action">{label}</Type>
+            </Press>
+          ))}
+          <Press
+            onPress={stopRestTimer}
+            style={styles.adjust}
+            visual={48}
+            label="Skip rest timer"
+          >
+            <Type role="action">Skip</Type>
+          </Press>
+        </View>
+      )}
     </View>
   );
 }
 
-// The approved ink strip. It sits under the sets (outside the workspace scroll),
+// The rest card (PDF p02). It sits under the sets (outside the workspace scroll),
 // so appearing and disappearing never displaces the active set inputs.
 const styles = StyleSheet.create({
+  // sweep-allow container-border: the rest card's hairline, as PDF p02 draws it (LOC-1100)
   container: {
-    backgroundColor: pv.color.ink,
-    borderRadius: pv.round.button,
+    backgroundColor: pv.color.paper,
+    borderWidth: 1,
+    borderColor: pv.color.outlineQuiet,
+    borderRadius: pv.round.panel,
     overflow: 'hidden',
     marginTop: pv.space.sm,
     marginBottom: pv.space.md,
@@ -534,18 +554,24 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     flexWrap: 'wrap',
     columnGap: pv.space.md,
     rowGap: pv.space.sm,
-    paddingVertical: pv.space.md,
+    paddingVertical: pv.space.sm,
     paddingHorizontal: pv.space.lg,
   },
-  // The readout may shrink (minWidth: 0) so the controls always stay on screen.
-  timerReadout: { minWidth: 0 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm },
-  // An outlined button on the ink: a 48 dp target that says what it does.
-  // sweep-allow container-border: the approved outlined button on the ink strip, design system rule 5
+  // The readout takes the room between the clock and Adjust and may shrink (minWidth: 0), so Adjust stays on screen.
+  timerReadout: { flex: 1, minWidth: 0 },
+  adjustLink: { minHeight: 48, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: pv.space.sm,
+    paddingHorizontal: pv.space.lg,
+    paddingBottom: pv.space.md,
+  },
+  // An outlined button: a 48 dp target that says what it does.
+  // sweep-allow container-border: the outlined button on the rest card, design system rule 5
   adjust: {
     minHeight: 48,
     minWidth: 64,
@@ -553,11 +579,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: pv.space.md,
     borderWidth: 1,
-    borderColor: pv.color.onInk,
+    borderColor: pv.color.outline,
     borderRadius: pv.round.button,
   },
-  drainTrack: { height: 2, backgroundColor: pv.color.muted, overflow: 'hidden' },
-  drainFill: { height: 2, alignSelf: 'flex-start', backgroundColor: pv.color.onInk },
+  drainTrack: { height: 2, backgroundColor: pv.color.track, overflow: 'hidden' },
+  drainFill: { height: 2, alignSelf: 'flex-start', backgroundColor: pv.color.ink },
   doneContainer: {
     flexDirection: 'row',
     alignItems: 'center',
