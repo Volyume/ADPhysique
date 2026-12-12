@@ -19,12 +19,6 @@ const path = require('path');
 
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
 
-function styleBlock(src, key) {
-  const start = src.indexOf(`\n  ${key}: {`);
-  if (start < 0) return null;
-  return src.slice(start, src.indexOf('\n  },', start));
-}
-
 describe('every tab root leaves the same gap under ScreenHeader', () => {
   // RE-POINTED (LOC-866, piece 9): YouScreen now lays out through `Page` (the page-side token, the one gap
   // under the header), so it has no `content:` style of its own to pin; the pin is that it uses Page.
@@ -50,12 +44,30 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
   test('Nutrition gives its first block the same spacing.lg under the header', () => {
     const src = read('DiaryScreen.js');
     // The day pager is the first thing rendered after the header (only a
-    // comment sits between them).
-    expect(src).toMatch(
-      // RE-POINTED (LOC-865 piece 8): the header is the title alone, on one line.
-      /<ScreenHeader\s+title="Nutrition"[\s\S]*?\/>\s*\n(?:\s*\{\/\*[\s\S]*?\*\/\}\s*\n)*\s*<View style=\{styles\.dayPagerCard\}>/,
+    // comment sits between them). Since LOC-1017 the pager is one inline
+    // function that returns the stacked layout at large text and the single
+    // row otherwise, so the block that follows the header is that function.
+    // RE-POINTED (LOC-865 piece 8): the header is the title alone, on one line.
+    // RE-POINTED (LOC-1076): the function's two returns are the pager's views,
+    // and both carry the margin.
+    // A comment cannot contain its own closer, so a comment match can never run across code. The only block
+    // allowed between the header and the pager is the compact setup row, pinned to its exact shape.
+    const comment = String.raw`\s*\{\/\*(?:(?!\*\/\})[\s\S])*\*\/\}\s*\n`;
+    const setupRow = String.raw`\s*\{!coachingSetUp \? \(\s*\n\s*<View style=\{styles\.setupRowWrap\}>\s*\n\s*<CoachingSetupCard [^\n]*\/>\s*\n\s*<\/View>\s*\n\s*\) : null\}\s*\n`;
+    const afterHeader = new RegExp(
+      String.raw`<ScreenHeader\s+title="Nutrition"\s*\/>\s*\n(?:${comment})*(?:${setupRow}(?:${comment})*)?\s*\{\(\(\) => \{`,
     );
-    expect(styleBlock(src, 'dayPagerCard')).toMatch(/marginTop: spacing\.lg,/);
+    expect(src).toMatch(afterHeader);
+    // The slice ends at the close of the first function after the header, so a different function placed above
+    // the pager cannot lend its neighbour's returns to this check.
+    const fromHeader = src.slice(src.search(afterHeader));
+    const pager = fromHeader.slice(0, fromHeader.indexOf('})()}') + 5);
+    expect(pager).toMatch(/dayPagerNav/);
+    expect(pager).toMatch(/return \(\s*<View style=\{styles\.dayPagerStack\}/);
+    expect(pager).toMatch(/return \(\s*<View style=\{styles\.dayPagerCard\}>/);
+    // One-line styles: pin the line itself, not a slice to the next closing brace.
+    expect(src).toMatch(/^ {2}dayPagerCard: \{[^\n]*marginTop: spacing\.lg,/m);
+    expect(src).toMatch(/^ {2}dayPagerStack: \{[^\n]*marginTop: spacing\.lg,/m);
     // The scroll content has no gap of its own, which is why the margin is
     // needed. If a gap is ever added there, this margin must be revisited.
     expect(src).toMatch(/^ {2}scrollContent: \{ padding: spacing\.lg, paddingBottom:/m);
