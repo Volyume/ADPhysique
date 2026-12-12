@@ -272,7 +272,9 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
   }, [hasInput]);
   const label = `${name} ${word}`;
   // At large text the box gives up some padding so a prescribed range such as "6-10" is drawn whole, never cut to "6-...".
-  const box = [styles.field, tight ? styles.fieldTight : null, isEditingThis ? styles.fieldFocused : null];
+  // A prescribed range ("6-10") is longer than a number: its box tightens at every text size, so it is drawn on one line (LOC-1100 R68).
+  const isRange = !input && typeof text === 'string' && text.length > 3;
+  const box = [styles.field, tight || isRange ? styles.fieldTight : null, isRange ? styles.fieldRange : null, isEditingThis ? styles.fieldFocused : null];
   if (input) {
     // The well itself is the field: a plain View, not a button, so the field is
     // its own element for a screen reader. The field fills the whole box and
@@ -443,6 +445,9 @@ export default function SetRow({
         >
           <View style={styles.pbDot} />
           <Type role="detail">Personal best</Type>
+          {/* The row opens Records, so it says so: the chevron every tappable row uses (LOC-1100, owner: a clear
+              distinction between interactive and non-interactive). The plain row below has none. */}
+          <Icon name="chevron" role="inline" />
         </Press>
       ) : record ? (
         <View style={styles.pbRow} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
@@ -521,6 +526,8 @@ const styles = StyleSheet.create({
     backgroundColor: pv.color.paper,
   },
   fieldTight: { paddingHorizontal: pv.space.sm },
+  // A range well takes a larger share of the row than its neighbour, so "6-10" fits on one line at 360 wide.
+  fieldRange: { flex: 1.5 },
   // The field being typed into: a heavier ink outline (the keypad is up for it).
   fieldFocused: {
     // The focus outline of the field, heavier than the quiet one (design system rule 9).

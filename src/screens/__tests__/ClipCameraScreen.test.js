@@ -1308,10 +1308,10 @@ describe('source rules', () => {
   // the rest timer's 4 dp primaryFill drain line (founder report 2026-10-19) no
   // longer describes it. The camera's own top line is a separate surface and
   // keeps its 4 dp primaryFill pin below.
-  test('the rest strip drain line is the approved 2 dp onInk line; the camera top line keeps its own 4 dp primaryFill line', () => {
+  test('the rest card drain line is a 2 dp ink line on a track (LOC-1100, PDF p02); the camera top line keeps its own 4 dp primaryFill line', () => {
     const rest = fs.readFileSync(path.join(DIR, 'components', 'RestTimer.js'), 'utf8');
-    expect(rest).toMatch(/drainTrack: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.muted/s);
-    expect(rest).toMatch(/drainFill: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.onInk/s);
+    expect(rest).toMatch(/drainTrack: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.track/s);
+    expect(rest).toMatch(/drainFill: \{[^}]*height: 2,[^}]*backgroundColor: pv\.color\.ink/s);
     expect(PROGRESS).toMatch(/const LINE_HEIGHT = 4;/);
     expect(PROGRESS).toMatch(/lineFill: \{[^}]*height: LINE_HEIGHT,[^}]*backgroundColor: CAM\.primaryFill/s);
     expect(PROGRESS).toMatch(/lineTrack: \{[^}]*height: LINE_HEIGHT,/s);

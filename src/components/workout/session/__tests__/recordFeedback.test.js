@@ -170,6 +170,6 @@ describe('the personal-best toast', () => {
 
   test('the screen shows it where a record is earned (noteRecord), through the toast', () => {
     const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'screens', 'ActiveWorkoutScreen.js'), 'utf8');
-    expect(SRC).toContain('toastRecord(record, (message, options) => toast.show(message, options), share ? { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share } : null);');
+    expect(SRC).toContain('if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });');
   });
 });

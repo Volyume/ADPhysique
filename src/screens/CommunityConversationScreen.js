@@ -560,9 +560,9 @@ export default function CommunityConversationScreen({ navigation, route }) {
               }}
             />
           )}
-          {/* LOC-1016 (L1): a send failure is said over the foot of the thread, directly above the notice and the composer. */}
-          <ToastSlot navigation={navigation} />
         </View>
+        {/* LOC-1086: in the flow under the thread, above the notice and composer, so it never lies over the latest message. */}
+        <ToastSlot inline navigation={navigation} />
 
         {notice}
 

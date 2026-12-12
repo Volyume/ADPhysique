@@ -1442,18 +1442,12 @@ describe('LOGGER: the first session states its effort target and its own words (
     // only cue pointing at the only definitions of "set" and "rep".
     const logHandler = src.slice(src.indexOf('addSetToCurrentExercise(setData);'), src.indexOf("audit('workout.set.logged'"));
     expect(logHandler).not.toContain('@volyume_seen_workout_info');
-    // The overflow tap still retires it, once ever.
-    const overflowTap = src.slice(src.indexOf("audit('workout.overflow.open'") - 500, src.indexOf("audit('workout.overflow.open'"));
-    expect(overflowTap).toContain("AsyncStorage.setItem('@volyume_seen_workout_info', 'true')");
-    // And while it is live the button says what is behind it. RE-PINNED
-    // (LOC-863, piece 6): the exercise's menu control is the ExerciseHeader's
-    // glyph at the end of the name line; the screen passes the cue and the
-    // component shows the word beside the glyph and names what is behind it.
-    expect(src).toContain("menuHint={showInfoTipPulse ? 'More' : null}");
+    // LOC-1100 (owner ruling): the first-use "More" cue is gone; the overflow is icon-only and the cue's state with it.
+    expect(src).not.toContain('showInfoTipPulse');
+    expect(src).not.toContain('menuHint');
     const header = read('components/workout/session/ExerciseHeader.js');
-    // RE-PINNED (LOC-970, LOC-960 plan D4): the overflow is icon-only and named for what it holds now.
-    expect(header).toContain("label={menuHint ? 'More exercise options, including how logging works' : 'More exercise options'}");
-    expect(header).toMatch(/\{menuHint \? <Type role="link" tone="muted">\{menuHint\}<\/Type> : null\}/);
+    expect(header).toContain('label="More exercise options"');
+    expect(header).not.toContain('menuHint');
   });
 
   test('the warm-up sheet helps the user with no working weight (C5-P13-04)', () => {
@@ -2313,19 +2307,4 @@ describe('REVIEW C: the experienced-user findings stay fixed (RC-1..RC-9, D96)',
   // noPlanJourneyCopy.guard.test.js) -- the specific copy these pinned no
   // longer exists.
 
-  test('RC-9: opening exercise details retires the novice Help pulse too', () => {
-    // Re-anchored 2026-08-17: the name-tap's label is "Exercise details"
-    // now (founder order: the tap gained a visible chevron affordance);
-    // the RC-9 behaviour pinned here is unchanged.
-    // Re-anchored for the logger rebuild stage A (D220): the details open
-    // from the section header's chevron through handleOpenExerciseDetails,
-    // which retires the cue first (retireInfoTipPulse) and then opens.
-    const src = read('screens/ActiveWorkoutScreen.js');
-    const retire = src.match(/function retireInfoTipPulse\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(retire).toMatch(/@volyume_seen_workout_info/);
-    const tap = src.match(/function handleOpenExerciseDetails\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(tap).toMatch(/retireInfoTipPulse\(\);/);
-    // RE-PINNED (LOC-970, LOC-960 plan D1): the details are the full-screen exercise detail on its Guide tab.
-    expect(tap).toMatch(/openExerciseDetail\('guide'\)/);
-  });
 });

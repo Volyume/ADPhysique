@@ -18,6 +18,7 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
+import { keepRangeTogether } from '../../../lib/displayFormat';
 import { repRecordRows, recordHighlight } from '../../../lib/exerciseDetailModel';
 import { recordText } from '../session/recordFeedback';
 import {
@@ -193,14 +194,14 @@ export default function RecordsBody({
               </Press>
             ) : null}
           />
-          {repRows.rangeLabel ? (
-            <Type role="detailSmall" tone="muted">
-              {showAllReps ? 'Every rep count that is not beaten at more reps' : `Prioritises your current ${repRows.rangeLabel} rep range`}
-            </Type>
+          {/* One short line, and only while the list is limited to the range: "All reps" shows every achieved count and
+              needs no explaining (owner: minimal explanatory text). */}
+          {repRows.rangeLabel && !showAllReps ? (
+            <Type role="detailSmall" tone="muted">{keepRangeTogether(`Prioritises your current ${repRows.rangeLabel} rep range`)}</Type>
           ) : null}
           {repRows.rows.length === 0 ? (
             <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }} testID="volyume-records-reps-empty">
-              {repRows.rangeLabel ? `No sets in your ${repRows.rangeLabel} rep range yet.` : 'No rep records yet.'}
+              {repRows.rangeLabel ? keepRangeTogether(`No sets in your ${repRows.rangeLabel} rep range yet.`) : 'No rep records yet.'}
             </Type>
           ) : (
             <>
