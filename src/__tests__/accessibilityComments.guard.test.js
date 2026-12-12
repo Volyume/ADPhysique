@@ -23,14 +23,19 @@ const prose = (src) => src.split('\n').map((l) => l.replace(/^\s*(\/\*\*?|\*\/|\
 describe('Chip.js: the comment about the text-size cap matches the default it describes', () => {
   const src = read('components/Chip.js');
 
-  test('the code applies the chrome cap as its default', () => {
-    expect(src).toMatch(/maxFontSizeMultiplier = fontScaleCaps\.chrome,/);
+  // RE-POINTED (LOC-1095 combine): LOC-1024 (F-310) moved the chip's default from the chrome cap (1.3) to the
+  // reading cap (2.0) so a chip label follows the phone's text size to 200%. The pin still holds the comment and
+  // the code to the same fact.
+  test('the code applies the reading cap as its default', () => {
+    expect(src).toMatch(/const labelCap = maxFontSizeMultiplier \?\? fontScaleCaps\.reading;/);
+    expect(src).not.toMatch(/maxFontSizeMultiplier = fontScaleCaps\.chrome,/);
   });
 
-  test('the comment says the cap is back by design, with its table value, and not that it is gone', () => {
+  test('the comment gives the history and the reading cap, with its table value, and not that it is gone', () => {
     const text = prose(src);
     expect(text).toMatch(/AX-05 .*removed the old 1\.3 default/);
-    expect(text).toMatch(/D104-1 .*put a cap back by design.*fontScaleCaps\.chrome, 1\.3/);
+    expect(text).toMatch(/D104-1 .*put a cap back by design/);
+    expect(text).toMatch(/LOC-1024 \(F-310\) moved it to the reading cap \(2\.0\)/);
     // the stale claim was "no cap" with the cap in force one line below
     expect(text).not.toMatch(/Chip text is uncapped|no cap on chip text|chips are not capped/i);
   });

@@ -54,7 +54,7 @@ export default function SectionLabel({
         tone === 'primary' && [styles.primary, live.primary],
         style,
       ]}
-      maxFontSizeMultiplier={fontScaleCaps.chrome}
+      maxFontSizeMultiplier={fontScaleCaps.reading}
       >
       {children}
     </Text>

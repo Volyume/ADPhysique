@@ -54,8 +54,8 @@ describe('backLabelFor: the previous route of the same stack', () => {
   });
 
   test('a route with no entry has no label: never its name read as words, so the control says "Back"', () => {
-    expect(routeLabel('CoachingReminders')).toBe('Coaching reminders');
-    expect(routeLabel('SettingsFaq')).toBe('Help & FAQ');
+    expect(routeLabel('CoachingReminders')).toBe('Reminders'); // F-039: one Reminders screen under both route names
+    expect(routeLabel('SettingsFaq')).toBe('Help and FAQ'); // RE-POINTED (LOC-1095 combine): LOC-872 F-045's title
     expect(routeLabel('NotARegisteredRoute')).toBeNull();
     expect(routeLabel(undefined)).toBeNull();
     expect(backLabelFor({ routes: [{ key: 'a', name: 'NotARegisteredRoute' }, { key: 'b', name: 'Plans' }] }, 'b')).toBe('Back');

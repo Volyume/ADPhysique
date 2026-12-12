@@ -57,6 +57,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('../../components/Skeleton', () => ({ SkeletonRow: () => null }));
 jest.mock('../../components/food/CuratedMealSheet', () => () => null);
+jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
 jest.mock('../../components/food/FoodRow', () => ({ food }) => {
   const { Text } = require('react-native');
   return <Text>{food?.name ?? 'Food row'}</Text>;
@@ -118,6 +119,7 @@ import { getNutritionTargets } from '../../lib/database';
 import { getCuratedCandidates } from '../../lib/food/curatedMeals';
 import { searchFoods } from '../../lib/food/waterfall';
 import FoodSearchScreen from '../FoodSearchScreen';
+import { appAlert } from '../../components/AppAlert';
 
 const SCREEN_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'FoodSearchScreen.js'), 'utf8');
 
@@ -402,5 +404,91 @@ describe('FoodSearchScreen live search race guard', () => {
     expect(treeHasText(tree, 'Old risotto result')).toBe(false);
 
     jest.useRealTimers();
+  });
+});
+
+// LOC-1024 (LOC-855 piece 20b, p10; register F-260): the allergens set under Dietary needs now hide
+// a typed search's matching foods (with a way to show them) and ask before one is logged. Each fails
+// on the screen before this change, which listed every food and logged without a word.
+describe('FoodSearchScreen allergen filter (F-260)', () => {
+  const withAllergens = (tags) => { store.userProfile = { mealPlanExcludeTags: tags }; };
+  afterEach(() => { store.userProfile = {}; });
+
+  async function typeSearch(results) {
+    jest.useFakeTimers();
+    searchFoods.mockImplementation(() => Promise.resolve(results));
+    const nav = makeNav();
+    const route = { params: { mealSlot: 'snack', entryDate: '2026-07-03' } };
+    let tree;
+    await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={route} />); });
+    await flush();
+    const input = tree.root.findByProps({ accessibilityLabel: 'Search foods or brands' });
+    act(() => { input.props.onChangeText('ch'); });
+    act(() => { jest.advanceTimersByTime(250); });
+    await flush();
+    return tree;
+  }
+  const FOODS = [
+    { food_ref: 'local:cheddar', name: 'Mature Cheddar Cheese', kcal_100g: 410 },
+    { food_ref: 'local:chicken', name: 'Chicken breast', kcal_100g: 165 },
+  ];
+
+  test('a typed search hides the foods whose name matches an allergen the person set, and says how many', async () => {
+    withAllergens(['milk']);
+    const tree = await typeSearch(FOODS);
+    expect(treeHasText(tree, 'Chicken breast')).toBe(true);
+    expect(treeHasText(tree, 'Mature Cheddar Cheese')).toBe(false);
+    expect(treeHasText(tree, '1 food is hidden because the name matches an allergen you set.')).toBe(true);
+  });
+
+  test('"Show them" brings the hidden foods back', async () => {
+    withAllergens(['milk']);
+    const tree = await typeSearch(FOODS);
+    const show = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Show the foods that match an allergen you set' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { show.props.onPress(); });
+    expect(treeHasText(tree, 'Mature Cheddar Cheese')).toBe(true);
+    expect(treeHasText(tree, '1 food matches an allergen you set. They are shown, each with a note.')).toBe(true);
+  });
+
+  test('with no allergen set nothing is hidden', async () => {
+    withAllergens([]);
+    const tree = await typeSearch(FOODS);
+    expect(treeHasText(tree, 'Mature Cheddar Cheese')).toBe(true);
+    expect(treeHasText(tree, 'hidden because')).toBe(false);
+  });
+
+  test('logging a food whose name matches an allergen asks first; "Do not add" logs nothing, "Add anyway" logs it', async () => {
+    withAllergens(['milk']);
+    const nav = makeNav();
+    const food = { food_ref: 'off:choc', name: 'Milk chocolate bar', source: 'off', kcal_100g: 530, protein_100g: 7, carbs_100g: 57, fat_100g: 30 };
+    const route = { params: { mealSlot: 'snack', entryDate: '2026-07-03', scannedFood: food } };
+    await act(async () => { create(<FoodSearchScreen navigation={nav} route={route} />); });
+    await flush();
+    let done;
+    await act(async () => { done = mockSheetProps.onSave({ quantityG: 40, mealSlot: 'snack', entryDate: '2026-07-03' }); await Promise.resolve(); });
+    expect(appAlert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = appAlert.mock.calls[0];
+    expect(title).toBe('Check the label first');
+    expect(message).toContain('may contain milk');
+    expect(message).toContain('based on the food\'s name');
+    expect(logFoodEntry).not.toHaveBeenCalled();
+    await act(async () => { buttons.find((b) => b.text === 'Do not add').onPress(); await done; });
+    expect(logFoodEntry).not.toHaveBeenCalled();
+
+    appAlert.mockClear();
+    await act(async () => { done = mockSheetProps.onSave({ quantityG: 40, mealSlot: 'snack', entryDate: '2026-07-03' }); await Promise.resolve(); });
+    await act(async () => { appAlert.mock.calls[0][2].find((b) => b.text === 'Add anyway').onPress(); await done; });
+    expect(logFoodEntry).toHaveBeenCalledWith('u1', expect.objectContaining({ foodRef: 'off:choc', quantityG: 40 }));
+  });
+
+  test('a food that does not match logs with no question', async () => {
+    withAllergens(['milk']);
+    const nav = makeNav();
+    const route = { params: { mealSlot: 'snack', entryDate: '2026-07-03', scannedFood: SCANNED_FOOD } };
+    await act(async () => { create(<FoodSearchScreen navigation={nav} route={route} />); });
+    await flush();
+    await act(async () => { await mockSheetProps.onSave({ quantityG: 150, mealSlot: 'snack', entryDate: '2026-07-03' }); });
+    expect(appAlert).not.toHaveBeenCalled();
+    expect(logFoodEntry).toHaveBeenCalled();
   });
 });

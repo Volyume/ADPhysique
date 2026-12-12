@@ -31,8 +31,9 @@
  *   pull back: the coach's pull-back, every muscle down by up to 2 sets from
  *              this week's level, never below the plan's Health numbers,
  *              carried for the rest of the block (authored.trims)
- *   legs (D4): when the person answered "Do your legs look flat in your
- *              shorts?" with yes, and next week is Growth: 1 more set to the
+ *   legs (D4): when the person answered "Do you want more quad and
+ *              hamstring work next block?" (it asked how the legs look until
+ *              LOC-1024, F-060; the stored answer is the same) with yes, and next week is Growth: 1 more set to the
  *              Leg Extension and 1 to the Seated Leg Curl, once a block,
  *              never above 7 quads or 5 hamstrings a week. Added with a
  *              raise or a climb, never with a hold or a pull-back

@@ -210,7 +210,7 @@ function buildPlan(ctx) {
     'SettingsProfileScreen', 'SettingsCoachingScreen', 'SettingsDisplayScreen', 'SettingsUnitsScreen',
     'SettingsDataScreen', 'SettingsDietaryScreen', 'SnapshotsScreen', 'SettingsPrivacyScreen',
     'SettingsAboutScreen', 'SettingsFaqScreen', 'NotificationSettingsScreen', 'ImportScreen',
-    'CoachingRemindersScreen', 'PrivacyPolicyScreen', 'DebugLogScreen', 'CreditsScreen', 'ProOnboardingScreen',
+    'PrivacyPolicyScreen', 'DebugLogScreen', 'CreditsScreen', 'ProOnboardingScreen',
     'WelcomeScreen', 'Article9ConsentScreen', 'StartChoiceScreen', 'ProSetupCompleteScreen',
   ]);
 
@@ -266,6 +266,15 @@ function buildPlan(ctx) {
       { suffix: 'you', params: { segment: 'you' }, prepareKey: 'hubSegment', note: 'segment You' },
     ],
   };
+
+  // LOC-1027 (F-262): the screens that change for a person whose coaching is not set up (a quick start). The offer is
+  // one quiet row on the Coach screen; Today, Nutrition and the challenge draw none; a page coaching has closed
+  // says so in one plain line. Each is rendered once in that state (`prepareKey: 'coachingNotSet'`).
+  for (const name of ['HomeScreen', 'YouScreen', 'DiaryScreen', 'ChallengeScreen', 'WeeklyCheckInScreen',
+    'NutritionTargetsScreen', 'ProGoalSetupScreen', 'CoachOutputScreen', 'MealPlanScreen']) {
+    VARIANTS[name] = [...(VARIANTS[name] || []),
+      { suffix: 'not-set-up', prepareKey: 'coachingNotSet', note: 'a quick-start person: coaching is not set up (F-262)' }];
+  }
 
   const hooks = ctx.hooks || {};
   const plan = withGroup.map((s, i) => {

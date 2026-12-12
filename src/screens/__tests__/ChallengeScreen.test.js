@@ -4,8 +4,8 @@
  * What this suite pins:
  *  1. The score out of 100, the draw line with the gap, and one breakdown row
  *     per part with its points, its max and its plain detail line.
- *  2. Coaching not set up: the CoachingSetupCard replaces the three coaching
- *     rows and says coaching adds up to 20 points.
+ *  2. Coaching not set up: one plain line replaces the three coaching
+ *     rows and says coaching adds up to 20 points (no set-up offer, F-262).
  *  3. Withheld (SPEC 3.3): no food or weigh-in row, no coaching prompt, no
  *     board and no hint of why, while the rest renders as normal. Withheld
  *     when the server says so OR the device's own gate (calm mode or an open
@@ -151,14 +151,15 @@ test('main draw says so and has no gap line', async () => {
   expect(text()).not.toContain('more points for the main draw');
 });
 
-test('without coaching the card replaces the three coaching rows', async () => {
+test('without coaching one plain line replaces the three coaching rows, and offers nothing (F-262)', async () => {
   const { tree, text } = await mount({ coachingSetUp: false });
   const out = text();
   expect(out).toContain('Coaching adds up to 20 more points to your score.');
   expect(out).not.toContain('With coaching');
   expect(out).not.toContain('Weekly check-in');
   expect(out).not.toContain('Food logging');
-  expect(tree.root.findAll((n) => n.props?.testID === 'coaching-setup-card').length).toBeGreaterThan(0);
+  expect(tree.root.findAll((n) => n.props?.testID === 'challenge-coaching-note').length).toBeGreaterThan(0);
+  expect(tree.root.findAll((n) => n.props?.testID === 'coaching-setup-card' || n.props?.testID === 'coaching-setup-row').length).toBe(0);
 });
 
 test('a withheld caller sees no food or weigh-in row, no coaching prompt and no board', async () => {
@@ -217,7 +218,7 @@ test('with both gates clear the food row, the coaching card and the board all sh
   expect(withCoaching.text()).toContain('Food logging');
   expect(withCoaching.text()).toContain('Top 10');
   const withoutCoaching = await mount({ coachingSetUp: false });
-  expect(withoutCoaching.tree.root.findAll((n) => n.props?.testID === 'coaching-setup-card').length).toBeGreaterThan(0);
+  expect(withoutCoaching.tree.root.findAll((n) => n.props?.testID === 'challenge-coaching-note').length).toBeGreaterThan(0);
 });
 
 // Item 32: the title counts the rows shown; it never says Top 10 over fewer than ten.

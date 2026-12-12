@@ -42,7 +42,9 @@
  * tab is an amber marker over its icon and an ink label (amber is a marker,
  * never text), with no sliding cushion; labels cap at the tab-and-numeral
  * text size (fontScaleCaps.numeral, 1.15) so five labels fit at the largest
- * system text; and the one dot (Coach: a new coaching update) shows only when
+ * system text [LOC-1024, F-310: the labels now follow the phone's text size to 2.0x
+ * and the bar re-flows to three cells a row once the text is scaled, see
+ * `cellsPerRow`]; and the one dot (Coach: a new coaching update) shows only when
  * there is something new, never at zero (suggestion S14). The active label is
  * ink at weight 600 (the design's `tabActive` role, `tab` at 500 otherwise), so
  * colour is never the only cue. While Community is
@@ -51,7 +53,7 @@
  * flag-off bar is unchanged.
  */
 import { useEffect, useState } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import Animated, {
   useSharedValue, useAnimatedStyle, withSpring, withSequence,
@@ -97,6 +99,17 @@ function designLabelStyle(active) {
   return { fontFamily, fontSize, lineHeight };
 }
 
+// LOC-1024 (F-310): navigation text follows the phone's text size to 2.0x. Five
+// cells in one row fit "Nutrition" only up to about 1.15x on a 360 dp phone, so
+// once the text is scaled past that the bar lays its cells out three to a row
+// (two rows, the second centred), each cell wide enough for a 2.0x label.
+// Exported for the test.
+export const TAB_REFLOW_FONT_SCALE = 1.15;
+export const TABS_PER_ROW_SCALED = 3;
+export function cellsPerRow(fontScale, count) {
+  return (fontScale || 1) > TAB_REFLOW_FONT_SCALE && count > TABS_PER_ROW_SCALED ? TABS_PER_ROW_SCALED : count;
+}
+
 // Per-icon micro-response: one settle-scale beat when the tab gains focus.
 function TabIcon({ focused, reduceMotion, children }) {
   const scale = useSharedValue(1);
@@ -132,6 +145,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
     marker: { backgroundColor: t.colors.marker },
   };
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const reduceMotion = useAppStore((s) => !!s.accessibility?.reduceMotion);
   // T2: unseen weekly coach review, mirrored into the store by HomeScreen and
   // cleared by CoachOutputScreen (see the header comment above).
@@ -150,7 +164,9 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   const barIndex = barRoutes.findIndex((r) => r.key === focusedKey);
 
   const [barWidth, setBarWidth] = useState(0);
-  const tabWidth = barRoutes.length > 0 ? barWidth / barRoutes.length : 0;
+  const perRow = REDESIGN_ENABLED ? cellsPerRow(fontScale, barRoutes.length) : barRoutes.length;
+  const reflowed = perRow < barRoutes.length;
+  const tabWidth = barRoutes.length > 0 ? barWidth / perRow : 0;
   // The cushion is the tab cell minus a small inset each side, so it wraps the
   // icon and the label together rather than just the icon.
   const pillInset = tabWidth > 0 && tabWidth < NARROW_CELL ? PILL_H_INSET_NARROW : PILL_H_INSET;
@@ -193,7 +209,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
         // edge -- barely visible over Android's tiny inset, glaring over the
         // iPhone's 34pt home indicator. minHeight (not height) so large
         // system text can still grow the bar rather than clip.
-        style={[styles.bar, live.bar, { minHeight: TAB_ZONE + insets.bottom, paddingBottom: insets.bottom }]}
+        style={[styles.bar, live.bar, reflowed && styles.barWrapped, { minHeight: TAB_ZONE + insets.bottom, paddingBottom: insets.bottom }]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
         {barWidth > 0 && !REDESIGN_ENABLED ? (
@@ -230,7 +246,7 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
           return (
             <Pressable
               key={route.key}
-              style={styles.item}
+              style={[styles.item, reflowed && { flexGrow: 0, flexBasis: `${100 / perRow}%`, maxWidth: `${100 / perRow}%` }]}
               onPress={onPress}
               onLongPress={onLongPress}
               accessibilityRole="tab"
@@ -253,7 +269,9 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
               <Text
                 style={[styles.label, live.label, REDESIGN_ENABLED ? designLabelStyle(isFocused) : null, { color }]}
                 numberOfLines={1}
-                maxFontSizeMultiplier={REDESIGN_ENABLED ? (isFocused ? redesignTokens.text.tabActive.cap : redesignTokens.text.tab.cap) : fontScaleCaps.chrome}
+                maxFontSizeMultiplier={REDESIGN_ENABLED ? (isFocused ? redesignTokens.text.tabActive.cap : redesignTokens.text.tab.cap) : fontScaleCaps.reading}
+                adjustsFontSizeToFit={reflowed}
+                minimumFontScale={0.8}
               >
                 {label}
               </Text>
@@ -272,6 +290,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSubtle,
   },
+  // LOC-1024 (F-310): scaled text puts the cells three to a row; a short second
+  // row is centred so five cells never leave one stranded at the edge.
+  barWrapped: { flexWrap: 'wrap', justifyContent: 'center' },
   pill: {
     position: 'absolute',
     top: PILL_TOP, left: 0,

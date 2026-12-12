@@ -1,0 +1,111 @@
+/**
+ * F-142 (LOC-1027, owner-approved): the Goal lock consent screen's LAYOUT. The
+ * register found the radio above its label and a wall-of-text intro. Words are
+ * unchanged: this is an ED-safety screen and a wording change needs safety-owner
+ * sign-off (not given), so "You → Goal lock" and "Precision Coaching" stay for
+ * now. The two choices, the three-versus-two mechanism and the floor promise are
+ * pinned word for word by goalLockConsent.lockedCopy.guard.test.js; this pins the
+ * layout and that no word moved, against the REAL screen.
+ */
+import { create, act } from 'react-test-renderer';
+
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native');
+  return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
+});
+jest.mock('../../store/useAppStore', () => {
+  const state = { user: { id: 'u1' } };
+  const useAppStore = (sel) => (sel ? sel(state) : state);
+  useAppStore.getState = () => state;
+  return { __esModule: true, default: useAppStore };
+});
+jest.mock('../../lib/database', () => ({
+  setGoalLockAdvanced: jest.fn(async () => {}),
+  getGoalLockAdvanced: jest.fn(async () => false),
+  recordEngineTelemetry: jest.fn(async () => {}),
+}));
+jest.mock('../../components/BackHeader', () => () => null);
+jest.mock('../../lib/haptics', () => ({ press: jest.fn(), selection: jest.fn() }));
+
+import fs from 'fs';
+import path from 'path';
+import GoalLockConsentScreen from '../GoalLockConsentScreen';
+import { setGoalLockAdvanced } from '../../lib/database';
+
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'GoalLockConsentScreen.js'), 'utf8');
+
+function strings(node) {
+  if (node == null) return [];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  if (Array.isArray(node)) return node.flatMap(strings);
+  return strings(node.children);
+}
+
+async function mount(props = {}) {
+  let tree;
+  await act(async () => { tree = create(<GoalLockConsentScreen navigation={{ goBack: jest.fn() }} route={{ params: {} }} {...props} />); });
+  return tree;
+}
+
+const radios = (tree) => tree.root.findAll((n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function');
+
+describe('the layout', () => {
+  test('each choice is one row with the radio on the left of its words', async () => {
+    const tree = await mount();
+    const rows = radios(tree);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    // The row lays out as a row (radio first, words after), centred, never stacked.
+    const flat = (style) => [].concat(style).flat(Infinity).filter(Boolean).reduce((a, s) => ({ ...a, ...s }), {});
+    for (const row of rows.filter((r) => typeof r.type === 'string')) {
+      const st = flat(row.props.style);
+      expect(st.flexDirection).toBe('row');
+      expect(st.alignItems).toBe('center');
+    }
+    // Source order inside the row: the radio circle is drawn before the words.
+    const choice = SRC.slice(SRC.indexOf('function RadioChoice'));
+    expect(choice.indexOf('styles.radio')).toBeGreaterThan(-1);
+    expect(choice.indexOf('styles.radio')).toBeLessThan(choice.indexOf('styles.choiceText'));
+  });
+
+  test('the two choices read as one radio group, and nothing is chosen until the person chooses', async () => {
+    const tree = await mount();
+    const rows = radios(tree).filter((r) => typeof r.type === 'string');
+    expect(rows.map((r) => !!r.props.accessibilityState.selected)).toEqual([false, false]);
+    expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'radiogroup').length).toBeGreaterThan(0);
+  });
+
+  test('choosing the second sets the standard checks, and Continue then saves it', async () => {
+    const tree = await mount({ route: { params: { editMode: true } } });
+    let rows = radios(tree).filter((r) => typeof r.type === 'string');
+    await act(async () => { rows[1].props.onPress(); });
+    rows = radios(tree).filter((r) => typeof r.type === 'string');
+    expect(rows.map((r) => !!r.props.accessibilityState.selected)).toEqual([false, true]);
+    const save = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { await save.props.onPress(); });
+    expect(setGoalLockAdvanced).toHaveBeenCalledWith('u1', false);
+  });
+});
+
+describe('the words', () => {
+  test('the intro is short paragraphs, not one wall of text', async () => {
+    const tree = await mount();
+    const paragraphs = strings(tree.toJSON()).filter((t) => t.length > 60);
+    expect(paragraphs.length).toBeGreaterThanOrEqual(4);
+    for (const p of paragraphs) expect(p.length).toBeLessThan(260);
+  });
+
+  test('no word moved: the two phrases awaiting a safety-owner ruling are as they were', async () => {
+    const all = strings((await mount()).toJSON()).join(' ');
+    expect(all).toContain('You can change this any time from You → Goal lock.');
+    expect(all).toContain('Precision Coaching can support that');
+    expect(all).toContain('Precision Coaching holds the calorie target');
+  });
+
+  test('the consent meaning is untouched: both choices and the floor promise are still there', async () => {
+    const all = strings((await mount()).toJSON()).join(' ');
+    expect(all).toContain("I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.");
+    expect(all).toContain("I'm new to this and want Volyume's standard safety checks to apply.");
+    expect(all).toContain('Whichever you choose, one limit never moves: Volyume will never coach you below the minimum amount of food your body needs.');
+    expect(all).toContain('These checks are there for the at-risk users that calorie-tracking apps have historically harmed.');
+  });
+});

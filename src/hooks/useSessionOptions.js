@@ -1,14 +1,16 @@
 /**
- * useSessionOptions: the three things a past session offers (Repeat as-is, View in Plans, Delete), in one place.
+ * useSessionOptions: the two things a past session's menu offers (Repeat, Delete), in one place.
  *
  * LOC-976 (D9). The All sessions row is the approved two lines and a chevron, so the "..." control that opened these
  * actions is gone from it. The actions are reachable from two doors that read this one producer: a hold on the row
  * (and the screen reader's Options action) in History, and the visible "Options" action on the past-session summary
- * the row opens. Their logic is unchanged from where it lived in WorkoutHistoryScreen (LOC-868 D2): repeat rebuilds
- * the exercise list from the routine or from the logged sets, delete confirms, removes the local rows, the cloud copy
- * (queued for retry on failure) and refreshes the widget.
+ * the row opens. Delete is unchanged from where it lived in WorkoutHistoryScreen (LOC-868 D2): it confirms, removes the
+ * local rows, the cloud copy (queued for retry on failure) and refreshes the widget. LOC-1024 (F-405): Repeat is the
+ * app's one repeat path (useRepeatSession, shared with Train's Recent sessions), and "View in Plans", which was not a
+ * repeat, is gone from the menu.
  *
- * Returns `openOptions(workout)` and `menu`, an element the screen mounts once. `workout` needs `id`,
+ * Returns `openOptions(workout)`, `repeat(workout)` (the summary's own Repeat button) and `menu`, an element the
+ * screen mounts once (the options menu and the readiness sheet the repeat asks with). `workout` needs `id`,
  * `routineId`, and a name (`routineName` or `name`) for the menu title. `onDeleted(workout)` runs after a delete.
  */
 import { useRef } from 'react';
@@ -17,102 +19,17 @@ import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import PeekMenu from '../components/PeekMenu';
 import useAppStore from '../store/useAppStore';
-import { getWorkoutSetsForWorkout, getRoutineExercisesWithDetails, getExerciseLookup, deleteWorkoutAndSets, uid } from '../lib/database';
+import { deleteWorkoutAndSets } from '../lib/database';
+import useRepeatSession from './useRepeatSession';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
-import { groupSessionExercises } from '../lib/sessionReport';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
-import SessionIntentSheet from '../components/SessionIntentSheet';
-import useSessionStart from './useSessionStart';
 
 export default function useSessionOptions({ navigation, onDeleted }) {
-  const { user, startWorkout, session, setSessionAdjustments } = useAppStore(useShallow(s => ({ user: s.user, startWorkout: s.startWorkout, session: s.session, setSessionAdjustments: s.setSessionAdjustments })));
+  const { user, session } = useAppStore(useShallow(s => ({ user: s.user, session: s.session })));
   const toast = useToast();
   const peekRef = useRef(null);
-  // F-296: Repeat as-is takes the same start path as every other door (readiness
-  // ask, adjustments, opened in the stack the person is in).
-  const sessionStart = useSessionStart({ navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast });
-
-  async function repeatAsIs(workout) {
-    try {
-      // Repeat-as-is should open with the same exercises as the original
-      // session, not a blank workout. Pull them from the routine if linked;
-      // otherwise pull from the session's logged sets so the user still
-      // sees the exercises they actually did.
-      let initialExercises = [];
-      if (workout.routineId) {
-        const withExercises = await getRoutineExercisesWithDetails(workout.routineId);
-        initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
-          exercise, routineExercise, sets: [],
-          supersetGroupId: routineExercise?.supersetGroupId ?? null,
-          // EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
-          // hydrate the circuit stamp + round rest alongside the superset id.
-          groupKind: routineExercise?.groupKind ?? null,
-          roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
-        }));
-      } else {
-        // T3 (comprehension-trust-audit-2026-08-06): no routine to read a
-        // plan from, so rebuild the exercise list from the ORIGINAL
-        // session's logged sets instead. Each entry matches the shape
-        // startWorkout/withSetsArrays consumes
-        // ({ exercise, routineExercise, sets: [] }, the same contract the
-        // routine branch above produces and mid-workout "Add exercise"
-        // already uses with routineExercise: null elsewhere) - here
-        // routineExercise carries a synthetic recommendedSets so
-        // ActiveWorkoutScreen's "Target: N sets" line still reflects what
-        // was actually done last time, per routineExercise.recommendedSets
-        // (ActiveWorkoutScreen.js targetSets chain).
-        //
-        // D218 (founder order 2026-10-03, audit F-2): each exercise is
-        // resolved through the shared lookup (unfiltered and survivor-aware,
-        // with the set's own name snapshot as the fallback), the same one
-        // the row and the summary read, so a soft-deleted custom exercise,
-        // a retired id and a snapshot match all repeat, and sets on a
-        // retired id and on its survivor are one exercise. This path used
-        // to read the filtered library and drop all three without a word.
-        const [originalSets, lookup] = await Promise.all([
-          getWorkoutSetsForWorkout(workout.id),
-          getExerciseLookup(),
-        ]);
-        // A lookup that could not be read is a failed repeat (the catch
-        // below says so), never "every exercise is missing".
-        if (!lookup) throw new Error('exercise lookup unavailable');
-        let leftOut = 0;
-        initialExercises = groupSessionExercises(originalSets, lookup)
-          .map((g) => {
-            const exercise = lookup.resolve(g.rows[0]);
-            // Nothing resolves it (an id this device has no row for and no
-            // name snapshot to match): a set-logging row needs an exercise
-            // row to open against, so it cannot be repeated. It is counted
-            // and said below instead of being dropped without a word.
-            if (!exercise) { leftOut += 1; return null; }
-            return {
-              exercise,
-              // Round 11 (R11-2): id minted at construction - the effects
-              // record keys per slot, and this repeat-as-is literal
-              // carried none, so duplicate slots collapsed in the record.
-              routineExercise: { id: uid(), recommendedSets: g.workingSetCount || g.rows.length || 3 },
-              sets: [],
-            };
-          })
-          .filter(Boolean);
-        if (leftOut > 0) {
-          toast.show(
-            leftOut === 1
-              ? 'One exercise from that session is not on this device, so it was left out.'
-              : `${leftOut} exercises from that session are not on this device, so they were left out.`,
-            { variant: 'info' },
-          );
-        }
-      }
-      await sessionStart.begin({ routineId: workout.routineId || null, initialExercises });
-    } catch (e) {
-      logError('useSessionOptions.repeatAsIs', e, {
-        userId: user?.id, workoutId: workout?.id, routineId: workout?.routineId,
-      });
-      toast.show('Could not repeat that workout. Please try again.', { variant: 'error' });
-    }
-  }
+  // LOC-1024 (F-405): Repeat is the app's one repeat path (useRepeatSession), the same one Train's Recent sessions use.
+  const { repeat, sheet: repeatSheet } = useRepeatSession({ navigation });
 
   // Founder request 2026-06-12: delete a workout from history (a half-logged
   // session restarted, or a fresh start). Local rows go immediately and every
@@ -175,8 +92,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
     peekRef.current?.open({
       title: workout.routineName || workout.name || 'Session',
       items: [
-        { icon: 'repeat-outline', label: 'Repeat as-is', onPress: () => repeatAsIs(workout) },
-        { icon: 'albums-outline', label: 'View in Plans', onPress: () => navigateCrossTab(navigation, 'PlansTab') },
+        { icon: 'repeat-outline', label: 'Repeat', onPress: () => repeat(workout) },
         { icon: 'trash-outline', label: 'Delete', destructive: true, onPress: () => deleteSession(workout) },
       ],
     });
@@ -184,10 +100,11 @@ export default function useSessionOptions({ navigation, onDeleted }) {
 
   return {
     openOptions,
+    repeat,
     menu: (
       <>
         <PeekMenu ref={peekRef} />
-        <SessionIntentSheet {...sessionStart.sheetProps} />
+        {repeatSheet}
       </>
     ),
   };

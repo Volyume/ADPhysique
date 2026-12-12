@@ -94,7 +94,7 @@ describe('no chip container style makes a grid of boxes', () => {
     }
   });
 
-  test('the producer: a redesign Chip label scales to the reading cap (2.0), the legacy one keeps chrome (1.3), and a caller may still pass its own', () => {
+  test('the producer: a redesign Chip label scales to the reading cap (2.0), the legacy one now does too (LOC-1024, F-310), and a caller may still pass its own', () => {
     const labelOf = (el) => {
       let t;
       act(() => { t = create(el); });
@@ -105,7 +105,7 @@ describe('no chip container style makes a grid of boxes', () => {
     expect(fontScaleCaps.reading).toBe(2);
     expect(labelOf(<Chip label="Cut" onPress={() => {}} maxFontSizeMultiplier={1.15} />).props.maxFontSizeMultiplier).toBe(1.15);
     mockRedesign = false;
-    expect(labelOf(<Chip label="Cut" onPress={() => {}} />).props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
+    expect(labelOf(<Chip label="Cut" onPress={() => {}} />).props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
     mockRedesign = true;
   });
 

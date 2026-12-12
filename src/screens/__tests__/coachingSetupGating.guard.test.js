@@ -12,10 +12,10 @@ import fs from 'fs';
 import path from 'path';
 
 const read = (n) => fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
-const SCREENS = ['DiaryScreen', 'MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen'];
+const SCREENS = ['MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen'];
 
 describe('coaching setup gating', () => {
-  it.each(SCREENS)('%s imports the hook and renders CoachingSetupCard', (name) => {
+  it.each(SCREENS)('%s imports the hook and renders CoachingSetupCard (the offer, or the closed-page line)', (name) => {
     const src = read(`${name}.js`);
     expect(src).toMatch(/import useCoachingSetUp\b/);
     expect(src).toMatch(/import CoachingSetupCard from/);
@@ -43,16 +43,14 @@ describe('coaching setup gating', () => {
   // Founder decision 2026-10-20 ("Open the diary"): the Diary no longer
   // gates. It renders for a person without coaching, with the compact setup
   // row at the top, totals only, and no link to Targets.
-  it('DiaryScreen renders for a person without coaching: compact row, no gate, no targets link', () => {
+  it('DiaryScreen renders for a person without coaching: no set-up row (F-262), no gate, no targets link', () => {
     const src = read('DiaryScreen.js');
     expect(src).not.toMatch(/CoachingSetupGate/);
     expect(src).not.toMatch(/if \(!coachingSetUp\) \{\n\s+return/);
-    expect(src).toMatch(/\{!coachingSetUp \? \(\n\s+<View style=\{styles\.setupRowWrap\}>\n\s+<CoachingSetupCard surface="nutrition" variant="nutrition" mode="compact" onPress=\{\(\) => openCoachingSetup\(navigation\)\} \/>/);
+    expect(src).not.toMatch(/CoachingSetupCard/);
     expect(src).toMatch(/targets=\{coachingSetUp \? effectiveTargets : null\}/);
     expect(src).toMatch(/totalsOnly=\{!coachingSetUp\}/);
     expect(src).toMatch(/\{loaded && coachingSetUp && !effectiveTargets \? \(/);
-    // The compact row sits above the day pager.
-    expect(src.indexOf('mode="compact"')).toBeLessThan(src.indexOf('styles.dayPagerCard'));
     // Safety reads are untouched.
     // LOC-876 F-256: calm mode now also withholds banking (a stricter withhold, never a weaker one).
     expect(src).toMatch(/const bankingAvailable = !!targets && !targetWasFloored\(targets\) && !edFlagOpen && !calmOn;/);
@@ -75,12 +73,18 @@ describe('coaching setup gating', () => {
     expect(src).toMatch(/redirectWeekStart, coachingSetUp\]/);
   });
 
-  it('YouScreen shows the coach card non-blocking, others use plain navigate or the cross-tab helper', () => {
-    expect(read('YouScreen.js')).toMatch(/variant="coach"/);
-    expect(read('DiaryScreen.js')).toMatch(/openCoachingSetup\(navigation\)/);
+  it('YouScreen shows the set-up row non-blocking (F-262: one quiet row), others use plain navigate or the cross-tab helper', () => {
+    expect(read('YouScreen.js')).toMatch(/<CoachingSetupCard surface="coach_home" onPress=/);
     expect(read('MealPlanScreen.js')).toMatch(/openCoachingSetup\(navigation\)/);
     for (const n of ['NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen']) {
       expect(read(`${n}.js`)).toMatch(/navigation\.navigate\('CoachingSetup'\)/);
     }
+  });
+
+  it('the check-in page coaching has closed has a title and a way back, not a bare line (F-262 review)', () => {
+    const src = read('WeeklyCheckInScreen.js');
+    const gate = src.slice(src.indexOf('if (!coachingSetUp) {'), src.indexOf('// --- Gate screens'));
+    expect(gate).toMatch(/<CheckInPage header=\{<ScreenHeader variant="stack" title="Weekly check-in" onBack=\{\(\) => navigation\.goBack\(\)\} \/>\}>/);
+    expect(gate).toMatch(/<CoachingSetupCard surface="checkin"/);
   });
 });

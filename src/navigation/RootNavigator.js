@@ -12,6 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from '../components/Button';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { resetHubSegmentToFeed } from '../lib/community/hubSegment';
 
 import { colors, spacing, motion, fontSize, fontWeight, fontFamily } from '../styles/theme';
 import { designRole } from '../styles/designRole';
@@ -41,6 +42,7 @@ import { getSupabaseClient, hasStoredAuthSession } from '../lib/supabase';
 // startup auth-hydration flash fix — see the give-up branch in the render).
 import { classifyAuthBoot, classifyFreshInstall, classifySessionRead } from '../lib/authBootGate';
 import { isPasswordRecoveryPending, takePasswordRecoveryPending, subscribePasswordRecovery, canOpenPasswordRecovery } from '../lib/passwordRecoveryState';
+import { holdTapTarget, holdLinkPath, takeHeld, noteSignedInUser, setLinksReady, areLinksReady, targetFromLinkState, isAlreadyShowing } from '../lib/notifications/pendingTarget';
 import { readHealthConsentStatus } from '../lib/consent/healthConsentRead';
 import {
   setPendingChallenge, takePendingChallenge, peekPendingChallenge,
@@ -186,6 +188,7 @@ const CommunityGroupScreen = lazyScreen(() => require('../screens/CommunityGroup
 const CommunityGroupCreateScreen = lazyScreen(() => require('../screens/CommunityGroupCreateScreen').default);
 const CommunityGroupMembersScreen = lazyScreen(() => require('../screens/CommunityGroupMembersScreen').default);
 const CommunityRulesScreen = lazyScreen(() => require('../screens/CommunityRulesScreen').default);
+const CommunityAppealScreen = lazyScreen(() => require('../screens/CommunityAppealScreen').default);
 const CommunityPrivacyScreen = lazyScreen(() => require('../screens/CommunityPrivacyScreen').default);
 const CommunityModerationScreen = lazyScreen(() => require('../screens/CommunityModerationScreen').default);
 const CommunityComposeScreen = lazyScreen(() => require('../screens/CommunityComposeScreen').default);
@@ -298,7 +301,6 @@ const CoachOutputScreen      = lazyScreen(() => require('../screens/CoachOutputS
 const WeeklyStoryScreen      = lazyScreen(() => require('../screens/WeeklyStoryScreen').default);
 const ProGoalSetupScreen     = lazyScreen(() => require('../screens/ProGoalSetupScreen').default);
 const PlanUpdateScreen       = lazyScreen(() => require('../screens/PlanUpdateScreen').default);
-const CoachingRemindersScreen = lazyScreen(() => require('../screens/CoachingRemindersScreen').default);
 const DiaryScreen            = lazyScreen(() => require('../screens/DiaryScreen').default);
 const MealPlanScreen         = lazyScreen(() => require('../screens/MealPlanScreen').default);
 const FoodSearchScreen       = lazyScreen(() => require('../screens/FoodSearchScreen').default);
@@ -574,6 +576,7 @@ function CommunityStack({ navigation }) {
       <Stack.Screen name="CommunityGroupCreate" component={CommunityGroupCreateScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityGroupMembers" component={CommunityGroupMembersScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityRules" component={CommunityRulesScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="CommunityAppeal" component={CommunityAppealScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityPrivacy" component={CommunityPrivacyScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityModeration" component={CommunityModerationScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityCompose" component={CommunityComposeScreen} options={{ headerShown: false }} />
@@ -816,7 +819,8 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="GoalLockConsent" component={GoalLockConsentScreen} options={{ headerShown: false }} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Import" component={ImportScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CoachingReminders" component={CoachingRemindersScreen} options={{ headerShown: false }} />
+      {/* F-039: "Coaching reminders" is the old second door; both names open the one Reminders screen. */}
+      <Stack.Screen name="CoachingReminders" component={NotificationSettingsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WellbeingCheck" component={WellbeingCheckScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
       <Stack.Screen name="DebugLog" component={DebugLogScreen} options={{ headerShown: false }} />
@@ -996,10 +1000,10 @@ function ProOnboardingStack() {
       {/* Same precedent (Review A F3 / AUDIT-ROUTES §6 row 11): the
           hand-off screen's "Reminders off" tile links here, and without an
           in-stack registration the tap was silently dropped.
-          CoachingReminders rides along because NotificationSettings links
-          to it and has no further outbound targets (transitive closure). */}
+          CoachingReminders is the same screen under its old name (F-039: one
+          Reminders screen), so a link that still uses it arrives here too. */}
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
-      <Stack.Screen name="CoachingReminders" component={CoachingRemindersScreen} />
+      <Stack.Screen name="CoachingReminders" component={NotificationSettingsScreen} />
       {/* Wave A B3: the hand-off screen links "How Precision Coaching works"
           so the trial is never a black box before the first check-in. */}
       <Stack.Screen name="Methodology" component={MethodologyScreen} options={{ headerShown: false }} />
@@ -1091,8 +1095,29 @@ export function stashChallengePath(path) {
 }
 
 export function getStateFromPathWithLegacy(path, options) {
-  stashChallengePath(path);
-  return safeGetStateFromPath(rewriteLegacyCommunityPath(path), options);
+  const challengeCode = stashChallengePath(path);
+  const state = safeGetStateFromPath(rewriteLegacyCommunityPath(path), options);
+  // F-036: a link that opens before the app can show it (signed out, mid-onboarding, before the consent gate
+  // has passed) is held and replayed once the app is ready, not dropped. A challenge link keeps its own hold.
+  if (state && !challengeCode && !areLinksReady()) holdLinkPath(rewriteLegacyCommunityPath(path));
+  return state;
+}
+
+// Open a { tab, screen, params? } over the current stack. F6b: tabs are lazy. Without initial: false, a target
+// opened before its tab was ever focused would mount the stack with the target as its ONLY route, stranding the
+// tab root (Coach/Nutrition/Progress) for the whole session. initial: false restores the eager-era
+// push-over-root behaviour. Shared by a tapped notification and a replayed link (F-036).
+function openTarget(target) {
+  if (!target) return;
+  if (target.screen) {
+    navigationRef.navigate(target.tab, {
+      screen: target.screen,
+      initial: false,
+      ...(target.params ? { params: target.params } : {}),
+    });
+  } else {
+    navigationRef.navigate(target.tab);
+  }
 }
 
 const linking = {
@@ -1296,6 +1321,9 @@ export default function RootNavigator() {
   // whether the one-off start-up look for it (install referrer) has finished.
   const [challengePending, setChallengePending] = useState(false);
   const [challengeBooted, setChallengeBooted] = useState(false);
+  // True once the NavigationContainer has mounted (its onReady). Every deferred open below waits on it, so none of
+  // them retries on a timer and gives up (F-036).
+  const [navContainerReady, setNavContainerReady] = useState(false);
   // Founder defect (2026-07-12, TestFlight): every cold launch flashed the
   // Welcome (free/Pro) page for a beat even when signed in. The splash gate
   // waited on the two fast AsyncStorage flags but NOT on the initial
@@ -1396,21 +1424,19 @@ export default function RootNavigator() {
   const workoutActive = useAppStore(s => !!s.activeWorkout);
   const recoveryReady = canOpenPasswordRecovery({ user, firstRunComplete, healthConsent, workoutActive });
   useEffect(() => {
-    if (!recoveryReady) return undefined;
+    if (!recoveryReady || !navContainerReady) return undefined;
     let cancelled = false;
-    const tryOpen = (attempts = 0) => {
+    const tryOpen = () => {
       if (cancelled || !isPasswordRecoveryPending()) return;
       if (navigationRef.isReady()) {
         takePasswordRecoveryPending();
         navigationRef.navigate('ProfileTab', { screen: 'SetNewPassword', initial: false });
-      } else if (attempts < 20) {
-        setTimeout(() => tryOpen(attempts + 1), 150);
       }
     };
     tryOpen();
     const unsub = subscribePasswordRecovery(() => tryOpen());
     return () => { cancelled = true; unsub(); };
-  }, [recoveryReady]);
+  }, [recoveryReady, navContainerReady]);
 
   // An already-onboarded person (consent granted, setup done) with a waiting
   // code gets the join screen over the current stack. The code is taken as
@@ -1418,26 +1444,48 @@ export default function RootNavigator() {
   // nothing here can reach the app before the Article 9 gate has passed.
   const challengeReady = !!user && !user.isLocal && firstRunComplete && healthConsent === true;
   useEffect(() => {
-    if (!challengeReady || !challengePending) return;
+    // F-036: the code is taken only once the navigator can open the screen, so it is never taken and then lost
+    // to a navigator that was still mounting (it used to be taken first and retried 20 times at 150 ms).
+    if (!challengeReady || !challengePending || !navContainerReady) return;
     // Taking the code clears it, which re-runs this effect with nothing
     // pending; the navigation below must therefore not be tied to cleanup.
     (async () => {
+      if (!navigationRef.isReady()) return;
       const code = await takePendingChallenge();
       if (!code) return;
-      const go = (attempts = 0) => {
-        if (navigationRef.isReady()) {
-          navigationRef.navigate('CommunityTab', {
-            screen: 'ChallengeJoin',
-            params: { code },
-            initial: false,
-          });
-        } else if (attempts < 20) {
-          setTimeout(() => go(attempts + 1), 150);
-        }
-      };
-      go();
+      navigationRef.navigate('CommunityTab', {
+        screen: 'ChallengeJoin',
+        params: { code },
+        initial: false,
+      });
     })();
-  }, [challengeReady, challengePending]);
+  }, [challengeReady, challengePending, navContainerReady]);
+
+  // F-036: a tapped notification or an opened link that could not be shown yet (signed out, onboarding, the
+  // consent gate, the navigator still mounting) is held (src/lib/notifications/pendingTarget.js) and replayed here
+  // the moment the app can show it. Ready means signed in, first run complete, Article 9 consent granted
+  // (healthConsent === true, the same strict test the challenge join uses) and the navigator mounted. Nothing is
+  // replayed ahead of the consent gate, and it is replayed once.
+  const appReadyForTargets = !!user && !!firstRunComplete && healthConsent === true && navContainerReady;
+  const appReadyForTargetsRef = useRef(false);
+  appReadyForTargetsRef.current = appReadyForTargets;
+  // Who is signed in, so a hold made for one person is not replayed for the next (pendingTarget.noteSignedInUser).
+  useEffect(() => { noteSignedInUser(user?.id); }, [user?.id]);
+  useEffect(() => {
+    setLinksReady(appReadyForTargets);
+    if (!appReadyForTargets) return;
+    const held = takeHeld(Date.now(), user?.id);
+    if (!held) return;
+    const target = held.kind === 'tap'
+      ? held.target
+      : targetFromLinkState(safeGetStateFromPath(held.path, linking.config));
+    if (!target) return;
+    const current = navigationRef.getCurrentRoute?.();
+    const rootState = navigationRef.getRootState?.();
+    const currentTabName = rootState?.routes?.[rootState.index]?.name ?? null;
+    if (held.kind === 'link' && isAlreadyShowing(target, { currentRouteName: current?.name ?? null, currentTabName })) return;
+    openTarget(target);
+  }, [appReadyForTargets, user?.id]);
 
   // E8 (founder decision 2026-07-02): a returning, already-onboarded user is
   // released the moment the bootstrap checks resolve. The old 350ms
@@ -1472,23 +1520,14 @@ export default function RootNavigator() {
       const type = data?.type;
       const target = routeForNotificationType(type, data);
       if (!target) return;
-      const tryNavigate = (attempts = 0) => {
-        if (navigationRef.isReady()) {
-          navigationRef.navigate(target.tab, {
-            screen: target.screen,
-            // F6b: tabs are lazy. Without initial: false, a notification
-            // tapped before its tab was ever focused would mount the stack
-            // with the target as its ONLY route, stranding the tab root
-            // (Coach/Nutrition/Progress) for the whole session. initial: false
-            // restores the eager-era push-over-root behaviour.
-            initial: false,
-            ...(target.params ? { params: target.params } : {}),
-          });
-        } else if (attempts < 20) {
-          setTimeout(() => tryNavigate(attempts + 1), 150);
-        }
-      };
-      tryNavigate();
+      // LOC-1024 (F-342): any Community notification tap lands on Feed, not on the segment this device remembered. The
+      // hub is often already mounted under the pushed screen, so the reset goes through hubSegment, which tells it.
+      const ready = target.tab === 'CommunityTab' ? resetHubSegmentToFeed() : Promise.resolve();
+      // F-036: open it now when the app can show it; otherwise HOLD it (it used to be retried 20 times at 150 ms
+      // and then dropped) and the readiness effect below replays it once signed in, set up and consented. The hold
+      // is decided at the tap, so a readiness change while the reset runs cannot miss it.
+      if (appReadyForTargetsRef.current && navigationRef.isReady()) ready.then(() => openTarget(target));
+      else holdTapTarget(target);
     }
 
     const disposeListeners = installNotificationListeners({ onTap });
@@ -2866,6 +2905,7 @@ export default function RootNavigator() {
         ref={navigationRef}
         linking={linking}
         onReady={() => {
+          setNavContainerReady(true);
           // Wire the observability layer's screen-tracking. Emits a
           // breadcrumb on every navigation so any error fired later
           // in the session carries the user's path. Idempotent

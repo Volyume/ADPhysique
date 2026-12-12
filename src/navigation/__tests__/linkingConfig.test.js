@@ -351,7 +351,8 @@ describe('linking config — gym challenge links (gym challenge SPEC section 2)'
   });
 
   test('the path is stashed as a pending code before resolving', () => {
-    expect(source).toMatch(/stashChallengePath\(path\);\s*\n\s*return safeGetStateFromPath/);
+    // The stash still runs first, before the path is resolved (F-036 then holds any other link, never a challenge one).
+    expect(source).toMatch(/const challengeCode = stashChallengePath\(path\);\s*\n\s*const state = safeGetStateFromPath/);
     expect(source).toMatch(/const CHALLENGE_PATH = /);
   });
 

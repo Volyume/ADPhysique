@@ -269,7 +269,11 @@ describe('the feature-row list never renders as an empty box, and no chip remain
   test('the container is gated on at least one row rendering', () => {
     // RE-POINTED (LOC-865 piece 8): the doors sit in one grey panel (colour from the theme at the use site).
     expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{\[styles\.featureRows, \{ backgroundColor: t\.colors\.surface \}\]\}>\s*<FeatureRow\s+icon="nutrition"\s+title="Meal builder"/);
-    expect(SRC).not.toMatch(/showCopyYesterdayDoor|title="Copy yesterday"|const copyYesterday\b/);
+    // RE-POINTED (LOC-1024, F-279): the retired door stays retired (no FeatureRow, no named const); the one-tap text
+    // action above the meals is the owner's p10 answer and sits outside the tools panel.
+    expect(SRC).not.toMatch(/showCopyYesterdayDoor|const copyYesterday\b/);
+    const panel = SRC.slice(SRC.indexOf('styles.featureRows, { backgroundColor'));
+    expect(panel).not.toMatch(/title="Copy yesterday"/);
   });
 
   test('no Chip is rendered or imported on this screen any more', () => {

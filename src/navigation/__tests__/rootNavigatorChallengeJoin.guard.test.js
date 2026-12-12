@@ -45,5 +45,6 @@ test('the onboarding stack opens on the join screen only when a code is pending'
 
 test('the onboarded-user navigation is gated on granted health consent', () => {
   expect(src).toMatch(/const challengeReady = [^;]*healthConsent === true;/);
-  expect(src).toMatch(/if \(!challengeReady \|\| !challengePending\) return;/);
+  // F-036: it also waits for the navigator to be mounted, and takes the code only then (no timed retry).
+  expect(src).toMatch(/if \(!challengeReady \|\| !challengePending \|\| !navContainerReady\) return;/);
 });

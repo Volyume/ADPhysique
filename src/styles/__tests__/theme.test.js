@@ -522,18 +522,22 @@ describe('COMP-029 light theme', () => {
 
   test('flag off: light + colour-blind-safe uses the Okabe-Ito light hues', () => {
     applyAccessibility({ ...FLAG_OFF, theme: 'light', colorBlindSafe: true });
-    expect(colors.success).toBe('#0072B2');
+    expect(colors.success).toBe('#0068A3');
     expect(colors.error).toBe('#9C4D76');
     expect(ratio(colors.success, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colors.error, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('flag on: colour-blind-safe is retired, so success and error keep the one palette\'s status hues and still clear 4.5:1 on white', () => {
+  // LOC-1024 (F-314, F-368): the one palette IS the colour-vision-safe one, so the saved switch is
+  // still not read (the palette is the same either way) but success is now the Okabe-Ito blue.
+  test('flag on: the one palette is the colour-vision-safe one whatever the saved switch says, and success and error clear 4.5:1 on white', () => {
     applyAccessibility({ theme: 'light' });
     const plain = { ...colors };
     applyAccessibility({ theme: 'light', colorBlindSafe: true });
     expect({ ...colors }).toEqual(plain);
-    expect(colors.success).not.toBe('#0072B2');
+    applyAccessibility({ theme: 'light', colorBlindSafe: false });
+    expect({ ...colors }).toEqual(plain);
+    expect(colors.success).toBe('#0068A3');
     expect(ratio(colors.success, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colors.error, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
@@ -678,13 +682,13 @@ describe('D214 recovery and volume-minimum tokens', () => {
 
   // Flag on the macro bars are one ink (macroCarb is the charcoal), so "Just
   // enough" can no longer be the macro-carb hex; it keeps the blue it has always
-  // had (the same hue, one step darker since LOC-873 / F-312: CoachReviewScreen reads it as
-  // badge text, and #1E78B4 was 3.89 and 3.64 on the two grey steps, under 4.5) and stays
-  // apart from the ink and from success.
-  test('flag on: "Just enough" keeps its blue in every theme choice, apart from the one-ink macro bars and from success', () => {
+  // had and stays apart from the ink and from success.
+  // LOC-1024 (F-314): success is now the Okabe-Ito blue, which would have sat next to that blue,
+  // so "Just enough" takes the Okabe-Ito bluish green the colour-vision-safe table gave it.
+  test('flag on: "Just enough" is the bluish green in every theme choice, apart from the one-ink macro bars and from success', () => {
     for (const theme of ['dark', 'light']) {
       applyAccessibility({ theme });
-      expect(colors.volumeMinimum).toBe('#1A699D');
+      expect(colors.volumeMinimum).toBe('#007152');
       expect(colors.volumeMinimum).not.toBe(colors.macroCarb);
       expect(colors.volumeMinimum).not.toBe(colors.success);
     }

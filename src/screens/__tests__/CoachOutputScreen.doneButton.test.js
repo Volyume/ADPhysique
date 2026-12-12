@@ -401,6 +401,11 @@ const STATES = {
   },
 };
 
+// LOC-948's load guard (mountGuards.test.js): the screen is loaded at module scope, after every mock, so no test pays
+// for its module graph inside its own limit (added by the LOC-1095 combine; this suite landed on main after LOC-948).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CoachOutputScreen'));
+
 describe('CoachOutputScreen: the Done button is one unconditional secondary action', () => {
   test.each([
     ['an ordinary week', {}, 'ordinary'],

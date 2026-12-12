@@ -127,8 +127,7 @@ import Type from '../components/Type';
 import Press from '../components/Press';
 import Icon, { textIconScale } from '../components/Icon';
 import { NavRow } from '../components/NavRow';
-import CoachingSetupCard from '../components/CoachingSetupCard';
-import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
+import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
 import DiaryMoveSheet from '../components/food/DiaryMoveSheet';
@@ -1136,13 +1135,27 @@ export default function DiaryScreen({ navigation, route }) {
     return out;
   }, [yesterdayEntries, mealSlots, mealsPerDay]);
 
+  // LOC-1024 (F-279): what of yesterday's meal is NOT already in today's same meal, by food. The chip used to
+  // vanish the moment the meal had any entry, so repeating yesterday's lunch after logging one item of it was not
+  // offered. It now stays while yesterday's meal has a food today's does not, offers only those foods (a second tap
+  // never doubles a food already there), and goes once nothing is left to copy.
+  const yesterdayLeftToCopy = useMemo(() => {
+    const out = {};
+    for (const [key, rows] of Object.entries(yesterdaySlotEntries)) {
+      const have = new Set((entriesBySlot[key] ?? []).map((e) => e.food_ref));
+      const left = rows.filter((e) => !have.has(e.food_ref));
+      if (left.length > 0) out[key] = left;
+    }
+    return out;
+  }, [yesterdaySlotEntries, entriesBySlot]);
+
   // Copy ONE of yesterday's meals into the same meal today. Same batched
   // primitive as every other copy path (copyEntriesToDate -> logFoodEntries,
   // one transaction; D230 R10), so rollups, sync and telemetry stay
   // consistent; the created ids drive a single Undo that removes every copied
   // row in one transaction (MyMealsScreen's saved-meal undo pattern).
   const copyYesterdaySlot = useCallback(async (slotKey, slotLabel) => {
-    const rows = yesterdaySlotEntries[slotKey] ?? [];
+    const rows = yesterdayLeftToCopy[slotKey] ?? [];
     if (!userId || !rows.length) return;
     try {
       // A row that could never be logged is left out and counted (`skipped`);
@@ -1174,7 +1187,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.copyYesterdaySlot', e, { userId, slotKey });
       toast.show("That meal was not copied. Try again in a moment.", { variant: 'error' });
     }
-  }, [userId, selectedDate, yesterdaySlotEntries, load, toast]);
+  }, [userId, selectedDate, yesterdayLeftToCopy, load, toast]);
 
   // Founder must-fix #6 phase 2: a genuine meal suggestion for an empty
   // pre/post-workout slot, not just a visible-but-empty card. Reuses the
@@ -1858,13 +1871,9 @@ export default function DiaryScreen({ navigation, route }) {
         <ScreenHeader title="Nutrition" />
 
         {/* Founder decision 2026-10-20 ("Open the diary"): a person who has not
-            set coaching up logs food and sees the day's totals; one quiet row
-            is the way in to setup. Meal plans and Targets stay behind setup. */}
-        {!coachingSetUp ? (
-          <View style={styles.setupRowWrap}>
-            <CoachingSetupCard surface="nutrition" variant="nutrition" mode="compact" onPress={() => openCoachingSetup(navigation)} />
-          </View>
-        ) : null}
+            set coaching up logs food and sees the day's totals; Meal plans and
+            Targets stay behind setup. F-262: no set-up row here, the offer is
+            made on the Coach screen only. */}
 
         {/* Day pager + compact options. Sits under the standard
             ScreenHeader so the Nutrition tab now matches Today, Train,
@@ -2078,6 +2087,21 @@ export default function DiaryScreen({ navigation, route }) {
                 onClear={handleClearPlanned}
               />
             ) : null}
+            {/* LOC-1024 (F-279): copying a whole day is one tap with its name on it, on an empty day
+                whose yesterday has food (it was three taps behind an icon with no label). Day tools ->
+                Copy from another day still reaches any other recent day. */}
+            {entries.length === 0 && Object.keys(yesterdaySlotEntries).length > 0 && !selectionMode && !isFutureDay ? (
+              <Button
+                title="Copy yesterday"
+                icon="copy-outline"
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
+                accessibilityLabel="Copy everything you ate yesterday into this day"
+                testID="diary-copy-yesterday"
+              />
+            ) : null}
             {visibleSlots.map((slot, i) => (
               <View
                 key={slot.key}
@@ -2094,9 +2118,9 @@ export default function DiaryScreen({ navigation, route }) {
                     /* D138 item 2: only on an empty meal, and only when
                        yesterday actually had food in this same meal. */
                     yesterdayCopy={
-                      (entriesBySlot[slot.key]?.length || !(yesterdaySlotEntries[slot.key]?.length))
+                      !(yesterdayLeftToCopy[slot.key]?.length)
                         ? null
-                        : { label: `Yesterday's ${slot.label}`, count: yesterdaySlotEntries[slot.key].length }
+                        : { label: `Yesterday's ${slot.label}`, count: yesterdayLeftToCopy[slot.key].length }
                     }
                     onCopyYesterday={() => copyYesterdaySlot(slot.key, slot.label)}
                     mealSuggestion={(entriesBySlot[slot.key]?.length) ? null : (slotMealSuggestion[slot.key] ?? null)}
@@ -2485,7 +2509,6 @@ const styles = StyleSheet.create({
   macroRingsWrap: { marginBottom: spacing.lg },
   // D138 item 4: the no-targets way out, tucked under the rings.
   noTargetsWrap: { marginTop: spacing.md },
-  setupRowWrap: { marginBottom: spacing.md },
   // RE-ANCHORED 2026-09-22/23 (founder order), restyled LOC-865: the day's doors are ONE grey panel holding a
   // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
   // the use site from the theme.

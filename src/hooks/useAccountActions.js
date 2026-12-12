@@ -19,7 +19,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { healthConsentCacheKey } from '../lib/consent/healthConsentRead';
 import { countDeviceOnlyMedia, deviceOnlyMediaWarning, accountRemovalNote } from '../lib/deviceOnlyMedia';
 import { backUpDeviceOnlyMedia } from '../lib/deviceOnlyMediaBackup';
-import { REDESIGN_ENABLED } from '../lib/redesign';
 
 // The account-level destructive flows (sign-out, delete account, withdraw
 // health-data consent) live here, in one hook, rather than being duplicated
@@ -142,9 +141,9 @@ export default function useAccountActions() {
         : 'Your data is safe in the cloud. Sign in again on any device to pick up where you left off.',
       [
         { text: 'Cancel', style: 'cancel' },
-        // LOC-742 review item 40: the row says "Sign out", so the button does too
-        // once the redesign is on (the old design keeps its title case).
-        { text: REDESIGN_ENABLED ? 'Sign out' : 'Sign Out', style: 'destructive', onPress: performSignOut },
+        // F-398 (LOC-1027): plain "Sign out" in the row, the title and the button, with this confirmation in front.
+        // There is no second title-case spelling behind the redesign flag any more.
+        { text: 'Sign out', style: 'destructive', onPress: performSignOut },
       ],
     );
   }

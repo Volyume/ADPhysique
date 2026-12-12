@@ -54,10 +54,11 @@ describe('lane onboarding emitters', () => {
     expect(read('src/screens/ProGoalSetupScreen.js')).not.toContain('<ArchetypePicker');
     expect(read('src/components/CoachingSetupCard.js')).toContain("trackFeatureSeen('coaching_setup_card')");
     const surfaces = {
-      DiaryScreen: 'nutrition', MealPlanScreen: 'meal_plan', NutritionTargetsScreen: 'targets',
+      MealPlanScreen: 'meal_plan', NutritionTargetsScreen: 'targets',
       WeeklyCheckInScreen: 'checkin', CoachOutputScreen: 'coach_output', YouScreen: 'coach_home',
-      HomeScreen: 'home', ProGoalSetupScreen: 'goal_setup',
+      ProGoalSetupScreen: 'goal_setup',
     };
+    // F-262: Today, Nutrition and the challenge no longer draw the card.
     const allowed = SCHEMA_BY_NAME.coaching_setup_card_shown.fields.surface.values;
     for (const [f, s] of Object.entries(surfaces)) {
       expect(read(`src/screens/${f}.js`)).toContain(`<CoachingSetupCard surface="${s}"`);

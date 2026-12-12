@@ -51,14 +51,14 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'foods-to-leave-out', label: 'Foods to leave out', words: 'avoid exclude never suggest remove disliked', route: 'SettingsDietary', where: 'Dietary needs', icon: 'leaf-outline' },
 
   // Reminders
-  { id: 'notifications', label: 'Notifications', words: 'alerts push reminders nudges', route: 'NotificationSettings', where: 'Settings', icon: 'notifications-outline' },
-  { id: 'training-reminder', label: 'Training reminder', words: 'workout reminder time day', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
-  { id: 'quiet-hours', label: 'Quiet hours', words: 'do not disturb night silence sleep', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
-  { id: 'meal-reminders', label: 'Meal reminders', words: 'log food diary reminder', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
-  { id: 'community-alerts', label: 'Community alerts', words: 'follow likes comments messages', route: 'NotificationSettings', where: 'Notifications', icon: 'notifications-outline' },
-  { id: 'coaching-reminders', label: 'Coaching reminders', words: 'prompts check-in weigh-in', route: 'CoachingReminders', where: 'Settings', icon: ICON_MEANING.reminders },
-  { id: 'weigh-in-reminder', label: 'Morning weigh-in reminder', words: 'weight weigh in scales morning', route: 'CoachingReminders', where: 'Coaching reminders', icon: ICON_MEANING.reminders },
-  { id: 'check-in-reminder', label: 'Weekly check-in reminder', words: 'checkin check in weekly review', route: 'CoachingReminders', where: 'Coaching reminders', icon: ICON_MEANING.reminders },
+  { id: 'notifications', label: 'Reminders', words: 'notifications alerts push reminders nudges', route: 'NotificationSettings', where: 'Settings', icon: ICON_MEANING.reminders },
+  { id: 'training-reminder', label: 'Training reminder', words: 'workout reminder time day', route: 'NotificationSettings', params: { section: 'training' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'quiet-hours', label: 'Quiet hours', words: 'do not disturb night silence sleep', route: 'NotificationSettings', params: { section: 'quiet' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'meal-reminders', label: 'Meal reminders', words: 'log food diary reminder', route: 'NotificationSettings', params: { section: 'meals' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'community-alerts', label: 'Community alerts', words: 'follow likes comments messages', route: 'NotificationSettings', params: { section: 'community' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'coaching-reminders', label: 'Coaching reminders', words: 'prompts check-in weigh-in', route: 'NotificationSettings', params: { section: 'weighin' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'weigh-in-reminder', label: 'Morning weigh-in reminder', words: 'weight weigh in scales morning', route: 'NotificationSettings', params: { section: 'weighin' }, where: 'Reminders', icon: ICON_MEANING.reminders },
+  { id: 'check-in-reminder', label: 'Weekly check-in reminder', words: 'checkin check in weekly review', route: 'NotificationSettings', params: { section: 'checkin' }, where: 'Reminders', icon: ICON_MEANING.reminders },
 
   // Display and units
   { id: 'display', label: 'Display', words: 'screen appearance accessibility', route: 'SettingsDisplay', where: 'Settings', icon: 'contrast-outline' },

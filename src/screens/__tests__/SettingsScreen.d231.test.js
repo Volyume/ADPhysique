@@ -92,7 +92,7 @@ describe('D231: Settings loses two rows', () => {
     const { tree } = mount();
     const labels = new Set(rowsOf(tree).map((n) => n.props.accessibilityLabel));
     for (const label of [
-      'Coaching', 'Workout', 'Dietary needs', 'Notifications', 'Coaching reminders', 'Display', 'Units',
+      'Coaching', 'Workout', 'Dietary needs', 'Reminders', 'Display', 'Units',
       'Your data', 'Privacy and legal', 'Community', 'Account', 'Profile', 'Help and about',
     ]) {
       expect(labels.has(label)).toBe(true);

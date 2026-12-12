@@ -236,9 +236,13 @@ describe('Settings landing and the retired palette options (D1)', () => {
 });
 
 describe('Sign-out button (item 40)', () => {
-  test('reads "Sign out" with the redesign on and keeps "Sign Out" off', () => {
+  // F-398 (LOC-1027): one plain "Sign out", whatever the flag says, after a confirmation.
+  test('reads "Sign out" in the confirmation, with no flag-dependent "Sign Out" spelling', () => {
     const src = read('hooks/useAccountActions.js');
-    expect(src).toMatch(/text: REDESIGN_ENABLED \? 'Sign out' : 'Sign Out'/);
+    expect(src).toMatch(/text: 'Sign out', style: 'destructive', onPress: performSignOut/);
+    expect(src).not.toMatch(/Sign Out/);
+    expect(src).not.toMatch(/REDESIGN_ENABLED/);
+    expect(src).toMatch(/appAlert\(\s*'Sign out\?'/);
   });
 });
 

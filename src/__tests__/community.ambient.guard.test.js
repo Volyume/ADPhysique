@@ -593,7 +593,8 @@ describe('the Community share strip under the hero (founder order 2026-09-22, so
     // once-only offer; it is no longer a card above a stats grid. The gate is unchanged.
     const stats = SOURCE.indexOf('{renderStats()}');
     const strip = SOURCE.indexOf('{!readOnly && workoutId && calmKnown && !calmSuppressed && shareStripState ? (');
-    const offer = SOURCE.indexOf('{!readOnly && showShareOffer ? (');
+    // F-453 (LOC-1027): the once-only offer is drawn when the one prompt slot is the share-days offer.
+    const offer = SOURCE.indexOf("{!readOnly && promptSlot === 'shareDaysOffer' ? (");
     expect(stats).toBeGreaterThan(-1);
     expect(strip).toBeGreaterThan(stats);
     expect(strip).toBeLessThan(offer);

@@ -1205,12 +1205,12 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
 
   test('a session that cannot be loaded says so calmly and starts nothing', async () => {
     useAppStore.setState(USER);
-    applyFixture({ db: repeatDb({ getRoutineExercisesWithDetails: async () => { throw new Error('unreadable'); } }) });
+    applyFixture({ db: repeatDb({ getWorkoutSetsForWorkout: async () => { throw new Error('unreadable'); } }) });
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     await pressAsync(tree, 'Repeat Upper A');
-    expect(mockToastShow).toHaveBeenCalledWith('Could not load your last session. Please try again.', expect.objectContaining({ variant: 'error' }));
+    expect(mockToastShow).toHaveBeenCalledWith('Could not repeat that workout. Please try again.', expect.objectContaining({ variant: 'error' }));
     expect(flattenText(tree)).not.toContain('How are you feeling today?');
     expect(mockStartWorkout).not.toHaveBeenCalled();
   });
@@ -1223,7 +1223,8 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     const { tree } = await mountTrain({});
     await pressAsync(tree, 'Repeat Upper A');
     const SessionIntentSheet = require('../../components/SessionIntentSheet').default;
-    const sheet = tree.root.findByType(SessionIntentSheet);
+    // LOC-1024 + LOC-1025: Train mounts the start sheet and the repeat path's sheet; close the open one.
+    const sheet = tree.root.findAllByType(SessionIntentSheet).find((n) => n.props.visible);
     await TestRenderer.act(async () => { sheet.props.onClose(); });
     await settle();
     expect(mockStartWorkout).not.toHaveBeenCalled();

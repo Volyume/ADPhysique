@@ -143,7 +143,8 @@ describe('Button (one charcoal fill, an outline, text actions)', () => {
     mockRedesign = false;
     const r = render(<Button title="Save" onPress={() => {}} />);
     expect(flat(buttonHost(r)).backgroundColor).not.toBe(dt.color.ink);
-    expect(textNodes(r)[0].props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
+    // LOC-1024 (F-310): the legacy button label follows the text size to the reading cap too.
+    expect(textNodes(r)[0].props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
   });
 });
 
@@ -180,11 +181,11 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
     expect(flat(word).fontFamily).toBe(dt.text.action.fontFamily);
   });
 
-  test('the screen header is the screen title role, capped at 1.3x, wraps, and has no brand chip', () => {
+  test('the screen header is the screen title role, capped at 2x (LOC-1024, F-310), wraps, and has no brand chip', () => {
     const r = render(<ScreenHeader title="Nutrition" date="Tue, 24 Nov" right={<View testID="entry" />} />);
     const title = textNodes(r).find((n) => [].concat(n.props.children).join('') === 'Nutrition');
     expect(title.props.accessibilityRole).toBe('header');
-    expect(title.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
+    expect(title.props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
     expect(flat(title).fontSize).toBe(dt.text.screenTitle.fontSize);
     expect(allText(r)).toMatch(/Tue, 24 Nov/);
     expect(hosts(r, (n) => n.props.testID === 'entry')).toHaveLength(1);

@@ -77,6 +77,7 @@ import Button, { TextAction } from '../components/Button';
 import BottomSheet from '../components/BottomSheet';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
+import { LOOKUP_DISCLOSURE } from '../lib/food/lookupDisclosure';
 import { useShallow } from 'zustand/react/shallow';
 
 // L05-SB2 (2026-07-09 design audit): a barcode that's damaged or too
@@ -388,6 +389,10 @@ export default function ScanBarcodeScreen({ navigation, route }) {
               {resolving ? 'Looking it up' : 'Point at a barcode'}
             </Type>
           </View>
+          {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
+          <View style={[styles.scrimPill, styles.disclosurePill, { backgroundColor: t.colors.scrim }]}>
+            <Type role="detail" tone="onInk" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
+          </View>
         </View>
         {resolving ? (
           <View style={[styles.resolvingBadge, { backgroundColor: t.colors.scrim }]}>
@@ -435,6 +440,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         <Type role="sub" tone="muted">
           Type the number printed under the barcode, 8 to 14 digits.
         </Type>
+        <Type role="detail" tone="muted">{LOOKUP_DISCLOSURE}</Type>
         <TextField
           label="Barcode number"
           value={manualValue}
@@ -477,6 +483,7 @@ const styles = StyleSheet.create({
   scrimPill: {
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm,
   },
+  disclosurePill: { marginTop: spacing.md, marginHorizontal: spacing.lg },
   resolvingBadge: {
     position: 'absolute', top: spacing.lg, right: spacing.lg,
     padding: spacing.sm, borderRadius: radius.sm,

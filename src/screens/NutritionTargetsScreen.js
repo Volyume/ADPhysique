@@ -950,7 +950,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <BackHeader title="Nutrition targets" />
         </PageSideContext.Provider>
         <View style={{ paddingHorizontal: pageSide }}>
-          <CoachingSetupCard surface="targets" variant="nutrition" onPress={() => navigation.navigate('CoachingSetup')} />
+          <CoachingSetupCard surface="targets" onPress={() => navigation.navigate('CoachingSetup')} />
         </View>
       </SafeAreaView>
     );

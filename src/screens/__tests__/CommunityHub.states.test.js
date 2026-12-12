@@ -99,6 +99,7 @@ import {
 import { getLatestCompletedWorkoutId } from '../../lib/database';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import CommunityHubScreen, { _resetHostCacheForTests, HUB_SEGMENT_KEY } from '../CommunityHubScreen';
+import { resetHubSegmentToFeed } from '../../lib/community/hubSegment';
 
 const ME_WITH_PROFILE = {
   profile: { user_id: 'u1', handle: 'rowan_lifts', display_name: 'Rowan M', visibility: 'public' },
@@ -302,6 +303,51 @@ describe('the segment param (SF3) and an early tap (F8)', () => {
     await flush();
     expect(flattenText(tree2.toJSON())).toContain('Find people');
     expect(nav2.setParams).toHaveBeenCalledWith({ segment: undefined });
+  });
+
+  // LOC-1024 (F-342): any Community notification tap resets the remembered segment to Feed (RootNavigator's onTap, through
+  // lib/community/hubSegment.js). Written to fail on 63a2c1a3b, which only handled the retired partner_* notification
+  // route and left the hub under a pushed post, group or chat on the remembered segment.
+  test('a reset after the hub is mounted (the hub sits under the post a notification opened) shows Feed', async () => {
+    asMember();
+    const view = await render({ segment: 'groups' });
+    expect(view.text).toContain('Browse open groups');
+    await act(async () => { await resetHubSegmentToFeed(); });
+    await flush();
+    view.refresh();
+    expect(view.text).toContain('Follow a few people to fill this feed');
+    expect(view.text).not.toContain('Browse open groups');
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(HUB_SEGMENT_KEY, 'feed');
+  });
+
+  test('a reset before the hub mounts is what the hub then reads', async () => {
+    asMember();
+    await AsyncStorage.setItem(HUB_SEGMENT_KEY, 'groups');
+    await resetHubSegmentToFeed();
+    const view = await render();
+    expect(view.text).toContain('Follow a few people to fill this feed');
+  });
+
+  test('without a reset the remembered segment still wins on a plain open', async () => {
+    asMember();
+    const view = await render({ segment: 'groups', params: {} });
+    expect(view.text).toContain('Browse open groups');
+  });
+
+  test('an explicit segment param still beats the remembered one', async () => {
+    asMember();
+    const view = await render({ params: { segment: 'people' } });
+    expect(view.text).toContain('Find people');
+  });
+
+  test('every Community notification route resets through the tap handler, not only the hub route', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'), 'utf8');
+    expect(nav).toMatch(/target\.tab === 'CommunityTab' \? resetHubSegmentToFeed\(\)/);
+    const { routeForNotificationType } = require('../../lib/notifications/notificationRoute');
+    const live = routeForNotificationType('community_activity', { post_id: 'p1' });
+    expect(live).toMatchObject({ tab: 'CommunityTab', screen: 'CommunityPost' });
   });
 
   test('a segment tapped before the remembered one loads is not overwritten', async () => {

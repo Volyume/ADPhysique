@@ -108,16 +108,10 @@ export default function SettingsScreen({ navigation }) {
       <SectionHeader title="Reminders" />
       <View style={[styles.section, live.section]}>
         <SettingRow
-          icon="notifications-outline"
-          label="Notifications"
-          sub="Training reminder, getting-started nudges, welcome-back note, Community alerts, meal-log reminders and quiet hours"
-          onPress={() => { haptics.selection(); navigation.navigate('NotificationSettings'); }}
-        />
-        <SettingRow
           icon={ICON_MEANING.reminders}
-          label="Coaching reminders"
-          sub="Morning weigh-in, weekly check-in, missed check-in follow-up and planned-meal confirmation"
-          onPress={() => { haptics.selection(); navigation.navigate('CoachingReminders'); }}
+          label="Reminders"
+          sub="Every reminder in one place"
+          onPress={() => { haptics.selection(); navigation.navigate('NotificationSettings'); }}
         />
       </View>
       <SectionHeader title="Display and accessibility" />

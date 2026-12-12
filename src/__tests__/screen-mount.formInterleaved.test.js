@@ -22,7 +22,6 @@ const {
 
 preloadScreens([
   'BodyMetricsScreen',
-  'CoachingRemindersScreen',
   'ImportScreen',
   'ManualBuilderScreen',
   'NotificationSettingsScreen',
@@ -37,7 +36,6 @@ describe('Form-driven screens: interleaved input + tap × 3 cycles', () => {
     'BodyMetricsScreen',
     'ImportScreen',
     'NotificationSettingsScreen',
-    'CoachingRemindersScreen',
     'ManualBuilderScreen',
   ];
   for (const screenName of FORM_SCREENS) {

@@ -263,7 +263,7 @@ export default function Button({
   const labelRole = redesign ? designRole(size === 'sm' ? 'action' : 'button', v.fg) : null;
   const labelProps = redesign
     ? { maxFontSizeMultiplier: labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle] }
-    : { maxFontSizeMultiplier: fontScaleCaps.chrome, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle] };
+    : { maxFontSizeMultiplier: fontScaleCaps.reading, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle] };
 
   const content = phase === 'loading' ? (
     <ActivityIndicator color={v.fg} />

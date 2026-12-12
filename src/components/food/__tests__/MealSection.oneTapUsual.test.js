@@ -168,9 +168,13 @@ describe("per-meal copy from yesterday", () => {
     expect(chipsByLabel(tree, "Yesterday's Breakfast, copy 1 entry into Breakfast")).toHaveLength(1);
   });
 
-  test('never on a slot that already has food, in selection mode, or read-only', () => {
+  // RE-POINTED (LOC-1024, F-279): the chip is no longer tied to an empty meal. The Diary hands the section
+  // `yesterdayCopy` only while yesterday's meal has a food today's does not, so a meal that already has food
+  // still shows it when the Diary says so, and never in selection mode or read-only.
+  test('on a slot that already has food the chip shows when yesterdayCopy is passed; never in selection mode or read-only', () => {
     const entry = { id: 'e1', meal_slot: 'meal_1', food_ref: 'global:oats', quantity_g: 60, kcal: 227 };
-    expect(chipsByLabel(render({ entries: [entry], yesterdayCopy, onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(0);
+    expect(chipsByLabel(render({ entries: [entry], yesterdayCopy, onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(1);
+    expect(chipsByLabel(render({ entries: [entry], onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(0);
     expect(chipsByLabel(render({ yesterdayCopy, onCopyYesterday: () => {}, selectionMode: true, selectedIds: new Set() }), COPY_LABEL)).toHaveLength(0);
     expect(chipsByLabel(render({ yesterdayCopy, onCopyYesterday: () => {}, readOnly: true }), COPY_LABEL)).toHaveLength(0);
   });

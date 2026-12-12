@@ -42,6 +42,11 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// LOC-1024 (F-405): the history screen now reaches the shared repeat hook, which draws the readiness sheet (haptics).
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn(), error: jest.fn() }));
+jest.mock('../../lib/sessionAdjustments', () => ({ computeAndLogSessionAdjustments: jest.fn(() => Promise.resolve([])) }));
+const mockRepeat = jest.fn();
+jest.mock('../../hooks/useRepeatSession', () => ({ __esModule: true, default: () => ({ repeat: (...a) => mockRepeat(...a), sheet: null }) }));
 const mockPeekOpen = jest.fn();
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
@@ -100,7 +105,7 @@ jest.mock('../../components/Skeleton', () => {
 const mockToastShow = jest.fn();
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 // Renders every row (and the footer), so a card's own text and buttons are
 // reachable, as WorkoutHistoryScreen.progressAudit20260924.test.js does.
 jest.mock('@shopify/flash-list', () => ({
@@ -448,83 +453,21 @@ describe('F-2: every row builder reads the lookup ("Show more" and the calendar 
   });
 });
 
-describe('F-2: "Repeat as-is" with no routine keeps what resolves and says what it left out', () => {
-  async function openRepeatAsIs(tree) {
-    // The row has no Repeat button (D2) and no options control beside its chevron (LOC-976 D9): a hold on the row opens the menu.
+// RE-POINTED (LOC-1024, F-405): History no longer rebuilds the repeat itself. "Repeat" in its menu hands the session to
+// the app's one repeat path (hooks/useRepeatSession), and what the F-2 tests here pinned (a deleted custom exercise, a
+// retired id and a snapshot match are kept; the exercises still missing are left out with the exact one or plural toast;
+// a lookup that cannot be read is a failed repeat; a retired id and its survivor are one entry with every working set
+// counted) is pinned against the producer in src/lib/__tests__/repeatSession.test.js, for every caller.
+describe('F-2 / F-405: History Repeat goes through the one repeat path', () => {
+  test('the menu\'s Repeat hands that session to useRepeatSession.repeat', async () => {
+    const tree = await mount();
     await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const config = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
-    const item = config.items.find((i) => i.label === 'Repeat as-is');
+    const item = config.items.find((i) => i.label === 'Repeat');
+    expect(item).toBeTruthy();
     await act(async () => { await item.onPress(); });
-    await flush();
-  }
-
-  test('a deleted custom exercise, a retired id and a snapshot match are kept; the one that resolves to no row is left out, with the one-exercise toast', async () => {
-    getWorkoutSetsForWorkout.mockResolvedValue([
-      setRow('s1', 'w1', 'ex-bench', 1000),
-      setRow('s2', 'w1', 'ex-custom-gone', 2000),
-      setRow('s3', 'w1', RETIRED_ID, 3000),
-      // An id no row carries, but its name snapshot matches the library's Barbell Row.
-      setRow('s4', 'w1', 'ex-from-another-device', 4000, { exerciseName: 'Barbell Row' }),
-      setRow('s5', 'w1', 'ex-ghost', 5000),
-    ]);
-    const tree = await mount();
-    await openRepeatAsIs(tree);
-
-    expect(mockBegin).toHaveBeenCalledTimes(1);
-    const [{ initialExercises }] = mockBegin.mock.calls[0];
-    expect(initialExercises.map((e) => e.exercise.id)).toEqual(['ex-bench', 'ex-custom-gone', SURVIVOR_ID, 'ex-row']);
-    expect(initialExercises.map((e) => e.exercise.name)).toEqual([
-      'Bench Press', 'Cable Crunch Pro', 'Machine Lateral Raise', 'Barbell Row',
-    ]);
-    expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow).toHaveBeenCalledWith(
-      'One exercise from that session is not on this device, so it was left out.',
-      { variant: 'info' },
-    );
-    expect(getAllExercises).not.toHaveBeenCalled();
-  });
-
-  test('more than one left out says how many, in the plural', async () => {
-    getWorkoutSetsForWorkout.mockResolvedValue([
-      setRow('s1', 'w1', 'ex-bench', 1000),
-      setRow('s2', 'w1', 'ex-ghost', 2000),
-      setRow('s3', 'w1', 'ex-ghost-2', 3000),
-      setRow('s4', 'w1', 'ex-ghost-3', 4000),
-    ]);
-    const tree = await mount();
-    await openRepeatAsIs(tree);
-    expect(mockBegin).toHaveBeenCalledTimes(1);
-    expect(mockBegin.mock.calls[0][0].initialExercises.map((e) => e.exercise.id)).toEqual(['ex-bench']);
-    expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow).toHaveBeenCalledWith(
-      '3 exercises from that session are not on this device, so they were left out.',
-      { variant: 'info' },
-    );
-  });
-
-  test('a lookup that could not be read is a failed repeat, never "every exercise is missing"', async () => {
-    getExerciseLookup.mockResolvedValue(null);
-    const tree = await mount();
-    await openRepeatAsIs(tree);
-    expect(mockBegin).not.toHaveBeenCalled();
-    expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow).toHaveBeenCalledWith('Could not repeat that workout. Please try again.', { variant: 'error' });
-  });
-
-  test('nothing left out: no toast, and a retired id and its survivor are ONE entry with every working set counted', async () => {
-    getWorkoutSetsForWorkout.mockResolvedValue([
-      setRow('s1', 'w1', RETIRED_ID, 1000),
-      setRow('s2', 'w1', RETIRED_ID, 1500, { setType: 'warmup' }),
-      setRow('s3', 'w1', SURVIVOR_ID, 2000),
-      setRow('s4', 'w1', 'ex-bench', 3000),
-    ]);
-    const tree = await mount();
-    await openRepeatAsIs(tree);
-    expect(mockToastShow).not.toHaveBeenCalled();
-    const [{ initialExercises }] = mockBegin.mock.calls[0];
-    expect(initialExercises.map((e) => e.exercise.id)).toEqual([SURVIVOR_ID, 'ex-bench']);
-    // Two working sets on the survivor (the warm-up is not a target set).
-    expect(initialExercises[0].routineExercise.recommendedSets).toBe(2);
-    expect(initialExercises[1].routineExercise.recommendedSets).toBe(1);
+    expect(mockRepeat).toHaveBeenCalledTimes(1);
+    expect(mockRepeat.mock.calls[0][0]).toEqual(expect.objectContaining({ id: 'w1' }));
+    expect(mockStartWorkout).not.toHaveBeenCalled();
   });
 });

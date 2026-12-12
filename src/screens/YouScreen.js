@@ -36,7 +36,6 @@ import Button from '../components/Button';
 import { AttentionLine } from '../components/States';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import { resolveCoachingCardMode, snoozeCoachingCard } from '../lib/coachingSetup';
 import { NavRow } from '../components/NavRow';
 import SectionLabel from '../components/SectionLabel';
 import { SkeletonCard } from '../components/Skeleton';
@@ -199,20 +198,10 @@ export default function YouScreen({ navigation }) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  // The permanent way into coaching setup: full unless "Not now" applies
-  // (src/lib/coachingSetup.js). null until the read resolves, so no flash.
-  const [coachingCardMode, setCoachingCardMode] = useState(null);
   // LOC-742 Step 8 (suggestion S7): how many limitations are applied. null until
   // read, and null again on a failed read, so the Coach home draws the
   // Injuries and limitations line only when one is actually recorded.
   const [limitationCount, setLimitationCount] = useState(null);
-  useFocusEffect(useCallback(() => {
-    if (!user?.id) return undefined;
-    let alive = true;
-    if (coachingSetUp) return undefined;
-    resolveCoachingCardMode(user.id, 'coach_home').then((next) => { if (alive) setCoachingCardMode(next); });
-    return () => { alive = false; };
-  }, [user?.id, coachingSetUp]));
   const t = useTheme();
 
   // D231: the screen scrolls to the top on a re-tap of the tab (it was the
@@ -388,13 +377,9 @@ export default function YouScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <Page scrollRef={scrollRef} header={<ScreenHeader title="Coach" />} testID="coach-home">
-        {!coachingSetUp && coachingCardMode ? (
-          <CoachingSetupCard surface="coach_home"
-            variant="coach"
-            mode={coachingCardMode}
-            onPress={() => navigation.navigate('CoachingSetup')}
-            onNotNow={() => { if (user?.id) snoozeCoachingCard(user.id); setCoachingCardMode('compact'); }}
-          />
+        {/* F-262: the one place the offer is made, a quiet row; it shows until coaching is set up. */}
+        {!coachingSetUp ? (
+          <CoachingSetupCard surface="coach_home" onPress={() => navigation.navigate('CoachingSetup')} />
         ) : null}
 
         {/* DD113 (design-consistency-audit-2026-08-06): a slim degrade-in-place line above the rest of the

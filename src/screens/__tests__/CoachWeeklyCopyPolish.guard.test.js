@@ -21,7 +21,8 @@ describe('Coach and weekly check-in copy polish', () => {
     expect(weeklyCheckInSource).toContain('Anything Volyume should take into account this week...');
     expect(weeklyCheckInSource).toContain('your coaching reminder settings');
     expect(weeklyCheckInSource).not.toContain('Settings &gt; Coaching reminders');
-    expect(weeklyCheckInSource).toContain("navigation.navigate('CoachingReminders')");
+    // LOC-1027 (F-039): one Reminders screen; the action opens it at the Check-in section.
+    expect(weeklyCheckInSource).toContain("navigation.navigate('NotificationSettings', { section: 'checkin' })");
     expect(weeklyCheckInSource).toContain('Change check-in day');
     // RE-POINTED (LOC-866, F-077): the gate's quiet action is a text action built from
     // the gate's `quiet={{ title, onPress }}`, and it keeps its spoken name.

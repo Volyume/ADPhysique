@@ -47,12 +47,13 @@ describe('B-A5: no placeholder uses textDisabled', () => {
 });
 
 describe('B-A14: the comments agree with the code', () => {
-  test('Chip: the legacy cap default is the chrome value (the redesign one is the reading value), and the comment says so', () => {
+  test('Chip: the cap default is the reading value on both paths (LOC-1024, F-310), and the comment says so', () => {
     const chip = read('components', 'Chip.js');
-    expect(chip).toMatch(/\? fontScaleCaps\.reading : fontScaleCaps\.chrome\)/);
+    expect(chip).toMatch(/maxFontSizeMultiplier \?\? fontScaleCaps\.reading/);
     expect(chip).not.toMatch(/No\s+\/\/ default now/);
     expect(chip).not.toMatch(/none currently do/);
-    expect(chip).toMatch(/defaults\s+\/\/ to the table's chrome value \(fontScaleCaps\.chrome, 1\.3\)/);
+    expect(chip).toMatch(/moved it to the reading cap \(2\.0\)/);
+    expect(chip).not.toMatch(/fontScaleCaps\.chrome, 1\.3/);
   });
 
   test('haptics: only hapticsEnabled is read, and the comment no longer calls it open', () => {

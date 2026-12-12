@@ -208,6 +208,11 @@ afterEach(async () => {
   await AsyncStorage.clear();
 });
 
+// LOC-948's load guard (mountGuards.test.js): the screen is loaded at module scope, after every mock, so no test pays
+// for its module graph inside its own limit (added by the LOC-1095 combine; this suite landed on main after LOC-948).
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../CoachOutputScreen'));
+
 describe('F-135: the Coaching decision matches the approved Decision frame', () => {
   test('the engine really chose the training step-up here (the fixture is the case the register describes)', async () => {
     await arrange();

@@ -8,13 +8,14 @@
  * here; the first eligible one in this fixed order wins, the rest wait their
  * turn and are never marked as seen or dismissed by waiting.
  *
- *   1. coachingSetup   the full "Set up coaching" card (its once-a-day rule
- *                      is src/lib/coachingSetup.js's; the quiet one-line row
- *                      is NOT an offer, so it never enters this slot)
- *   2. howYouTrain     the injuries question (HomeHowYouTrainOfferCard)
- *   3. communityIntro  "See who is training" (HomeCommunityIntroCard)
- *   4. activation      the getting-started nudge (the activation banner; its
+ *   1. howYouTrain     the injuries question (HomeHowYouTrainOfferCard)
+ *   2. communityIntro  "See who is training" (HomeCommunityIntroCard)
+ *   3. activation      the getting-started nudge (the activation banner; its
  *                      ED/calm fail-closed gate lives in its own loader)
+ *
+ * F-262 (ruled 11 Dec 2026): the "Set up coaching" card left this slot. Today
+ * never offers it; the Coach screen's row is the one quiet place
+ * (src/lib/coachingSetup.js, coachingSetupSurfaceRole).
  *
  * The plateau note is not an offer: it stays at the bottom of Today on its
  * own.
@@ -22,16 +23,15 @@
 
 /** The fixed priority order, exported for tests that assert the order itself. */
 export const OFFER_SLOT_ORDER = Object.freeze([
-  'coachingSetup',
   'howYouTrain',
   'communityIntro',
   'activation',
 ]);
 
 /**
- * @param {{ coachingSetup?: boolean, howYouTrain?: boolean,
+ * @param {{ howYouTrain?: boolean,
  *   communityIntro?: boolean, activation?: boolean }} [eligible]
- * @returns {('coachingSetup'|'howYouTrain'|'communityIntro'|'activation'|null)}
+ * @returns {('howYouTrain'|'communityIntro'|'activation'|null)}
  *   the one offer that shows, or null.
  */
 export function resolveOfferSlot(eligible = {}) {

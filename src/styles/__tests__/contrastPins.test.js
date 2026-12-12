@@ -33,11 +33,7 @@
  * chartFill) laid over a surface, dark theme under the redesign (the flag
  * resolves the one light palette), and any colour a screen computes at run time.
  */
-// RecordLine pulls in the haptics module, which loads native Expo code; the glyph table does not need it.
-jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), prAchieved: jest.fn() }));
-
 import { resolveTheme } from '../theme';
-import { recordGlyph } from '../../components/workout/session/RecordLine';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -182,6 +178,8 @@ describe('F-369: the record (trophy) ink under protan, deutan and tritan vision'
   //   from the muted ink #5C6269       56.7 protan, 57.7 deutan, 28.7 TRITAN (59.1 normal)
   //   from the error ink #BF2727       28.8 protan,  8.4 DEUTAN, 57.2 tritan (58.3 normal)
   //   from the success ink #2A722E     15.0 PROTAN, 25.6 deutan, 49.7 tritan (46.4 normal)
+  //   (LOC-1095: success is now the darkened Okabe-Ito blue #0068A3, 87.8 protan,
+  //   94.7 deutan, 51.5 tritan, 93.0 normal from the record ink)
   // (the error and success inks were #C62828 and #2E7D32 until F-312 darkened them; the
   // record ink is further from the new pair under protan and deutan, a little nearer
   // under normal and tritan vision)
@@ -207,9 +205,6 @@ describe('F-369: the record (trophy) ink under protan, deutan and tritan vision'
     expect(dE(c.gold, c.success, vision)).toBeGreaterThanOrEqual(floorSuccess);
   });
 
-  test('a record is never carried by hue alone: each record type has its own glyph, and the quiet row has another', () => {
-    const glyphs = ['first_lift', '1rm_estimate', 'heaviest_weight', 'anything_else'].map(recordGlyph);
-    expect(new Set(glyphs).size).toBe(4);
-    expect(glyphs).not.toContain('flag-outline');
-  });
+  // RETIRED (LOC-1095 combine): the glyph-per-record test read RecordLine.recordGlyph; main deleted the record
+  // line (LOC-1016, L2: "every set stays, no record line"), and recordFeedback.test.js pins that it stays gone.
 });

@@ -22,7 +22,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const RAW = fs.readFileSync(path.resolve(__dirname, '../CoachingRemindersScreen.js'), 'utf8');
+// LOC-1027 (F-039): CoachingRemindersScreen is gone; its screen is the Reminders screen, its state is the hook that
+// moved out of it, and its scheduling is the module the hook calls. The pins below read all three, unchanged.
+const RAW = [
+  '../NotificationSettingsScreen.js',
+  '../../components/reminders/useCoachingReminders.js',
+  '../../lib/notifications/coachingReminderSchedule.js',
+].map((f) => fs.readFileSync(path.resolve(__dirname, f), 'utf8')).join('\n');
 // Comments may still name the old lines; the guards read the code and strings only.
 const SRC = RAW.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const { formatClock, formatNextFire } = require('../../lib/reminderClock');
@@ -56,7 +62,9 @@ describe('F-143 said once', () => {
     // section header is SectionHeader; none stands above a card whose title says the same.
     expect(SRC).not.toMatch(/import SectionLabel/);
     expect(SRC).not.toMatch(/<SectionLabel/);
-    expect(SRC).not.toMatch(/SectionHeader/);
+    // LOC-1027: the one Reminders screen has a SectionHeader per group (Weigh-in, Check-in, ...), never one above a
+    // card that says the same; the header titles are group names, not card titles.
+    expect(SRC).not.toMatch(/SectionHeader title="(?:Morning weight|Weekly check-in)/);
   });
 
   test('the selection is not echoed: no "Notification at", no "Reminder every", no inline Saved', () => {
@@ -86,7 +94,7 @@ describe('F-143 no time stated that the app will not send', () => {
   test('the screen reads the shared weigh-in verdict, fails closed, and hides the time notes while held', () => {
     expect(SRC).toMatch(/weightRemindersAllowedNow/);
     expect(RAW).toMatch(/setWeighInHeld\(true\); \/\* fail closed/);
-    expect(SRC).toMatch(/morningShift\.shifted && !weighInHeld/);
+    expect(SRC).toMatch(/morningShift\.shifted && !coaching\.weighInHeld/);
     expect(SRC).toContain('Weigh-in reminders are paused for now, so none will be sent.');
     // Nothing about why: no calm, flag or screening wording in the held note.
     const note = SRC.slice(SRC.indexOf('Weigh-in reminders are paused'), SRC.indexOf('Weigh-in reminders are paused') + 140);

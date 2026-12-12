@@ -24,6 +24,11 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// LOC-1024 (F-405): the history screen now reaches the shared repeat hook, which draws the readiness sheet (haptics).
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn(), error: jest.fn() }));
+jest.mock('../../lib/sessionAdjustments', () => ({ computeAndLogSessionAdjustments: jest.fn(() => Promise.resolve([])) }));
+const mockRepeat = jest.fn();
+jest.mock('../../hooks/useRepeatSession', () => ({ __esModule: true, default: () => ({ repeat: (...a) => mockRepeat(...a), sheet: null }) }));
 const mockPeekOpen = jest.fn();
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
@@ -81,7 +86,7 @@ jest.mock('../../components/Skeleton', () => {
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 // No local @shopify/flash-list mock: the global moduleNameMapper mock
 // (__mocks__/shopify-flash-list.js) maps FlashList to react-native's real
 // FlatList, which DOES render renderItem for each data row - needed here
@@ -207,38 +212,20 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
 
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const config = mockPeekOpen.mock.calls[0][0];
-    const repeatAsIsItem = config.items.find((i) => i.label === 'Repeat as-is');
-    expect(repeatAsIsItem).toBeTruthy();
-    expect(config.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
+    const repeatItem = config.items.find((i) => i.label === 'Repeat');
+    expect(repeatItem).toBeTruthy();
+    // LOC-1024 (F-405): "Repeat as-is" is "Repeat", and "View in Plans" (not a repeat) is gone.
+    expect(config.items.map((i) => i.label)).toEqual(['Repeat', 'Delete']);
 
-    await act(async () => { await repeatAsIsItem.onPress(); });
+    await act(async () => { await repeatItem.onPress(); });
     await flush();
 
-    expect(getWorkoutSetsForWorkout).toHaveBeenCalledWith('w1');
-
-    // The one start path creates the workout and opens the logger (F-296); the
-    // screen hands it the routine id and the rebuilt exercises.
-    expect(mockBegin).toHaveBeenCalledTimes(1);
-    const [{ routineId, initialExercises }] = mockBegin.mock.calls[0];
-    expect(routineId).toBeNull();
-
-    // The empty-session regression: this must be non-empty.
-    expect(initialExercises.length).toBe(2);
-    expect(initialExercises).toEqual([
-      {
-        exercise: EXERCISES[0],
-        // R11-2: each ad-hoc slot carries a minted stable id, so the
-        // session effects record can key per slot here too.
-        routineExercise: { id: expect.any(String), recommendedSets: 2 },
-        sets: [],
-      },
-      {
-        exercise: EXERCISES[1],
-        routineExercise: { id: expect.any(String), recommendedSets: 1 },
-        sets: [],
-      },
-    ]);
-    expect(initialExercises[0].routineExercise.id).not.toBe(initialExercises[1].routineExercise.id);
-
+    // History starts nothing itself: the session goes to the app's one repeat path, which rebuilds the exercise
+    // list from the sets that were logged (pinned in src/lib/__tests__/repeatSession.test.js, which carries the
+    // T3 regression this test used to pin: a routine-less repeat is never empty).
+    expect(mockRepeat).toHaveBeenCalledTimes(1);
+    expect(mockRepeat.mock.calls[0][0]).toEqual(expect.objectContaining({ id: 'w1' }));
+    expect(createWorkout).not.toHaveBeenCalled();
+    expect(mockStartWorkout).not.toHaveBeenCalled();
   });
 });

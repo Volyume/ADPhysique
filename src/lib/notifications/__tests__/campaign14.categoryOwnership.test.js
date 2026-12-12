@@ -137,7 +137,8 @@ describe('C14-3 each live category has exactly one user-choice authority (11)', 
 
 describe('C14-4 a real off switch exists for every optional category (12, 13, 14)', () => {
   test('the two forced-on coaching reminders now honour a user choice', () => {
-    const src = SRC('../../../screens/CoachingRemindersScreen.js');
+    // F-039: the schedule moved to coachingReminderSchedule.js, the switches to the one Reminders screen.
+    const src = SRC('../coachingReminderSchedule.js') + SRC('../../../screens/NotificationSettingsScreen.js');
     // They used to schedule unconditionally and write enabled: true.
     expect(src).not.toMatch(/morningEnabled: true,\s*\n\s*checkinEnabled: true,/);
     // REWRITTEN (LOC-876, F-144): an unset value now reads as off, matching
@@ -151,7 +152,7 @@ describe('C14-4 a real off switch exists for every optional category (12, 13, 14
   test('switching the weigh-in reminder off also stands the evening backstop down', () => {
     // The screen copy promises the 7.30 pm backstop "turns off with this
     // reminder". It has to be true.
-    const src = SRC('../../../screens/CoachingRemindersScreen.js');
+    const src = SRC('../coachingReminderSchedule.js');
     expect(src).toMatch(/} else \{\s*\n\s*\/\/ The backstop rides the same switch[\s\S]*?await cancelEveningWeightReminder\(\);/);
   });
 

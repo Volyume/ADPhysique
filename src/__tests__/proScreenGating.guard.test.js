@@ -100,7 +100,6 @@ const FORMERLY_CRITICAL_ROUTES = [
   { component: 'CoachOutputScreen', routes: ['CoachOutput'] },
   { component: 'ProGoalSetupScreen', routes: ['ProGoalSetup'] },
   { component: 'PlanUpdateScreen', routes: ['PlanUpdate'] },
-  { component: 'CoachingRemindersScreen', routes: ['CoachingReminders'] },
   { component: 'BodyMetricsScreen', routes: ['BodyMetrics'] },
   { component: 'ProgressPhotosScreen', routes: ['ProgressPhotos'] },
 ];
@@ -141,4 +140,19 @@ describe('Formerly-critical Pro routes: no guard, registered via the plain scree
       }
     }
   );
+});
+
+// F-039 (LOC-1027): "Coaching reminders" is no longer a screen of its own. Its route name stays, and opens the one
+// Reminders screen, wired to the plain component under both names, never a Gated wrapper.
+describe('Reminders: both route names wire the plain NotificationSettingsScreen', () => {
+  test.each(['NotificationSettings', 'CoachingReminders'])('every registration of %s wires the plain component', (route) => {
+    const tag = new RegExp(`<Stack\\.Screen\\s+name="${route}"[\\s\\S]{0,120}?component=\\{(\\w+)\\}`, 'g');
+    const matches = [...NAV.matchAll(tag)];
+    expect(matches.length).toBeGreaterThan(0);
+    for (const m of matches) expect(m[1]).toBe('NotificationSettingsScreen');
+  });
+
+  test('the old screen file is gone and no screen is declared for it', () => {
+    expect(NAV).not.toMatch(/CoachingRemindersScreen/);
+  });
 });

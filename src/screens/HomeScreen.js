@@ -143,8 +143,6 @@ import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
-import CoachingSetupCard from '../components/CoachingSetupCard';
-import { resolveCoachingCardMode, snoozeCoachingCard } from '../lib/coachingSetup';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 // Campaign 22 Phase 2 Stage 1 copy contract item 5: the check-in nudge's
@@ -176,23 +174,6 @@ export default function HomeScreen({ navigation, route }) {
   // person has given no baseline, so Home never asks for a daily weigh-in
   // or counts down to a check-in they cannot do; the setup card stands in.
   const coachingSetUp = useCoachingSetUp();
-  // The setup card is full at most once a day, then one quiet row; "Not now"
-  // quietens it (src/lib/coachingSetup.js). null until the read resolves (a
-  // few ms) so nobody sees the full card flash and collapse.
-  const [coachingCardModeState, setCoachingCardModeState] = useState(null);
-  useFocusEffect(
-    useCallback(() => {
-      if (!user?.id || coachingSetUp) return undefined;
-      let cancelled = false;
-      // The full card shows at most once a day, so on a return visit while
-      // it is still up it becomes the row at once (no full-then-row jump).
-      setCoachingCardModeState((prev) => (prev === 'full' ? 'compact' : prev));
-      resolveCoachingCardMode(user.id, 'home').then((next) => {
-        if (!cancelled) setCoachingCardModeState(next);
-      });
-      return () => { cancelled = true; };
-    }, [user?.id, coachingSetUp]),
-  );
   // R9 (D70): insets and reduceMotion left with the raw intent Modal -
   // the shared BottomSheet owns both now.
   // FOUNDER DECISION (fully free, no tier split): `tier` is no longer read
@@ -2215,9 +2196,7 @@ export default function HomeScreen({ navigation, route }) {
   // training", the getting-started nudge. Each offer's own conditions and
   // safety gate are unchanged and evaluated right here; only the choice of
   // which one shows is new (src/lib/home/offerSlot.js).
-  const coachingSetupCardShown = !!user?.id && !coachingSetUp && !!coachingCardModeState;
   const shownOfferKey = resolveOfferSlot({
-    coachingSetup: coachingSetupCardShown && coachingCardModeState === 'full',
     // D134: nothing set up under Injuries & limitations, not dismissed. It
     // waits for the first logged session (or the old welcome-dismissed flag,
     // for an existing user), the moment the Welcome card used to retire.
@@ -2427,13 +2406,10 @@ export default function HomeScreen({ navigation, route }) {
         handleLogWeight,
         hasEverLoggedWeight,
         shownOfferKey,
-        setCoachingCardModeState,
         dismissHytOffer,
         dismissCommunityIntro,
         activationNudge,
         dismissActivationNudge,
-        coachingSetupCardShown,
-        coachingCardModeState,
         evidencePanelItem,
         openFirstReviewSurface,
         communityRowVisible,
@@ -2916,14 +2892,6 @@ export default function HomeScreen({ navigation, route }) {
             training", the getting-started nudge. Each keeps the conditions and
             safety gate it always had (they are evaluated in shownOfferKey's
             facts and the loaders); the ones that wait are not marked as seen. ── */}
-        {shownOfferKey === 'coachingSetup' ? (
-          <CoachingSetupCard surface="home"
-            mode="full"
-            onPress={() => openCoachingSetup(navigation)}
-            onNotNow={() => { snoozeCoachingCard(user.id); setCoachingCardModeState('compact'); }}
-          />
-        ) : null}
-
         {/* D134 (founder 2026-09-03): one calm, one-time offer for a person
             with nothing set up. An offer in the person's words, never a
             question about the person. Either button dismisses it forever; it
@@ -2993,12 +2961,6 @@ export default function HomeScreen({ navigation, route }) {
             D231: the quiet one-line "Coaching isn't set up yet" row is NOT an
             offer (the full card is, above), so it stays here where the card
             sat, and takes the pane's place while coaching is not set up. ── */}
-        {coachingSetupCardShown && coachingCardModeState === 'compact' ? (
-          <CoachingSetupCard surface="home"
-            mode="compact"
-            onPress={() => openCoachingSetup(navigation)}
-          />
-        ) : null}
         {user?.id && coachingSetUp && evidencePanelItem && (
           <EvidencePanel
             panel={evidencePanelItem}

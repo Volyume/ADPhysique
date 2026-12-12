@@ -101,14 +101,21 @@ async function recordShown(milestoneId) {
  *   session-streak milestone). Falsy → never renders. The caller passes this
  *   ONLY for a competence win, never for a body/weight event.
  * @param {() => void} props.onAddPhoto  Routes to the existing photo add flow.
+ * @param {(shown: boolean) => void} [props.onDecided]  Called once the frequency and opt-out
+ *   gates have answered, with whether the invitation is showing. The summary's one prompt slot
+ *   (src/lib/summaryPromptSlot.js, F-453) reads it to hold the Community offer back only while
+ *   this invitation is actually on the screen. Never called while the safety gate is closed.
  */
-export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
+export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided }) {
   const t = useTheme();
   const suppressed = usePhotoSuppression();
   const [visible, setVisible] = useState(false);
   // Guards a double-impression: once an impression is recorded for a milestone
   // this mount, a benign re-render never re-fires telemetry or re-stamps state.
   const impressedRef = useRef(null);
+  // The slot's callback is read at answer time; a new function each render must not re-run the gates.
+  const onDecidedRef = useRef(onDecided);
+  onDecidedRef.current = onDecided;
 
   // Competence + not-suppressed. Suppression starts true, so this is false on
   // first paint and the card never flashes before the gate resolves.
@@ -126,9 +133,11 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
       const seenThisMilestone = shown.ids.includes(milestoneId);
       if (optedOut || alreadyToday || seenThisMilestone) {
         setVisible(false);
+        onDecidedRef.current?.(false);
         return;
       }
       setVisible(true);
+      onDecidedRef.current?.(true);
       if (impressedRef.current !== milestoneId) {
         impressedRef.current = milestoneId;
         recordShown(milestoneId);

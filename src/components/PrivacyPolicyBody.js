@@ -115,6 +115,13 @@ export default function PrivacyPolicyBody() {
           nothing further is collected or sent. Crash and performance reports are sent through Sentry with
           known health, nutrition and photo fields scrubbed.
         </Body>
+        {/* LOC-1024 (F-258): the in-app policy now says what the public policy table already says about
+            food lookups. Same facts as lib/food/lookupDisclosure.js, which the search and scanner screens show. */}
+        <Body>
+          When you search for a food or scan a barcode and the food is not already on your phone, the words you
+          typed or the barcode number are sent to Open Food Facts (a French association, servers in France) and, if
+          that finds nothing, to USDA FoodData Central in the United States. Your name and account are not sent.
+        </Body>
       </Section>
 
       {/* Founder order 2026-09-26 (register D194 addendum 2): workouts are

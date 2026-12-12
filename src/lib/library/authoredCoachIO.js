@@ -198,8 +198,8 @@ export async function resolveAuthoredReductionApply(userId, nextWeekId) {
 }
 
 /**
- * D4: whether this week's check-in asks "Do your legs look flat in your
- * shorts?": the active plan is authored, its block is live, next week is a
+ * D4: whether this week's check-in asks "Do you want more quad and hamstring
+ * work next block?" (LOC-1024, F-060: it asked how the legs look): the active plan is authored, its block is live, next week is a
  * Growth week, and the legs have not had their extra sets in this block.
  */
 export async function authoredLegsQuestionDue(userId) {

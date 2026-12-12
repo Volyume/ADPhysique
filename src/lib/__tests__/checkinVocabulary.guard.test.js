@@ -27,12 +27,15 @@ describe('the check-in answer words', () => {
   test('one set of words for the one answer', () => {
     expect(CALORIE_ANSWER_WORDS).toEqual({
       yes: 'Hit your target',
+      // LOC-1095 combine: LOC-876 (s7, F-081) lists the coach's mapped 'hit' with the same words as 'yes'.
+      hit: 'Hit your target',
       no: 'Off target',
       under: 'Under target',
       over: 'Over target',
       untracked: 'Not tracked',
     });
     expect(calorieAnswerWord('yes')).toBe('Hit your target');
+    expect(calorieAnswerWord('hit')).toBe('Hit your target');
     expect(calorieAnswerWord('nonsense')).toBeNull();
   });
 

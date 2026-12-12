@@ -25,7 +25,6 @@ const {
 preloadScreens([
   'BodyMetricsScreen',
   'CoachOutputScreen',
-  'CoachingRemindersScreen',
   'HomeScreen',
   'NotificationSettingsScreen',
   'NutritionTargetsScreen',
@@ -47,6 +46,8 @@ preloadScreens([
 // 34 on 6 cores; the highest, in brackets, sets the budget (wall time of that
 // run beside it):
 //   CoachingRemindersScreen  12.7, 13.3, 14.0, 14.0 s  [14.0 s, wall 56.9 s]
+//     (LOC-1027, F-039: that screen is now the Reminders screen, NotificationSettingsScreen, which holds its
+//     content; the budget moved with it and is re-measured below)
 //   NutritionTargetsScreen   12.2, 14.8, 12.4, 13.6 s  [14.8 s, wall 31.8 s]
 // Processor budget: the highest measured figure times 1.5 at most, rounded
 // down to the half second. The Jest timer is only a hang backstop: the processor
@@ -60,7 +61,7 @@ preloadScreens([
 // commits per tap; seed-to-seed variation in the measurements stays well
 // inside a factor of two.
 const TWO_LEVEL_HEAVY = {
-  CoachingRemindersScreen: { cpuBudgetMs: 21_000, commitsPerTap: 2, mountCommits: 20 },
+  NotificationSettingsScreen: { cpuBudgetMs: 21_000, commitsPerTap: 2, mountCommits: 20 },
   NutritionTargetsScreen: { cpuBudgetMs: 22_000, commitsPerTap: 2, mountCommits: 20 },
 };
 
@@ -75,7 +76,6 @@ describe('Two-level tap: bash, then bash again after each tap re-renders', () =>
   const HOT_SCREENS = [
     'BodyMetricsScreen',
     'CoachOutputScreen',
-    'CoachingRemindersScreen',
     'HomeScreen',
     'NotificationSettingsScreen',
     'NutritionTargetsScreen',

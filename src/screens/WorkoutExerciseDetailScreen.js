@@ -42,7 +42,7 @@ import { useLargeText } from '../components/workout/exerciseDetail/parts';
 import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { backLabelFor } from '../navigation/backLabel';
 import { logError } from '../lib/errorLog';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { equipmentDisplayLabel } from '../lib/exerciseDisplay';
 import { formatSeconds } from '../lib/workoutHelpers';
 import {
@@ -223,7 +223,7 @@ export default function WorkoutExerciseDetailScreen() {
   const name = exercise?.name ?? params.exerciseName ?? '';
   const meta = [
     exercise?.primaryMuscle
-      ? (MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')))
+      ? muscleDisplayName(exercise.primaryMuscle)
       : null,
     exercise ? equipmentDisplayLabel(exercise) : null,
   ].filter(Boolean).join(' · ');

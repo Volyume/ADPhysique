@@ -149,9 +149,13 @@ describe('lazy-tab rule: nested cross-tab navigates carry initial: false', () =>
     // The onTap effect is the one cross-tab navigate that fires without any
     // user context on screen (cold-start included) — the exact scenario
     // that strands a lazy tab's root. Pinned directly.
+    // F-036 (LOC-1027): the navigate moved into openTarget, which a tap and a replayed (held) tap both go through, so
+    // the pin is on openTarget and on the tap reaching it.
     const onTapAt = NAV.indexOf('routeForNotificationType(type, data)');
     expect(onTapAt).toBeGreaterThanOrEqual(0);
-    const onTapWindow = NAV.slice(onTapAt, onTapAt + 900);
-    expect(onTapWindow).toMatch(/initial:\s*false/);
+    expect(NAV.slice(onTapAt, onTapAt + 900)).toMatch(/openTarget\(target\)/);
+    const openAt = NAV.indexOf('function openTarget(target)');
+    expect(openAt).toBeGreaterThanOrEqual(0);
+    expect(NAV.slice(openAt, openAt + 500)).toMatch(/initial:\s*false/);
   });
 });

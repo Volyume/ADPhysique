@@ -51,6 +51,7 @@ import { spacing, redesignTokens } from '../styles/theme';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
+import SegmentedControl from '../components/SegmentedControl';
 import ModalHeader from '../components/ModalHeader';
 import SectionLabel from '../components/SectionLabel';
 import TextField from '../components/TextField';
@@ -162,6 +163,11 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   // is ignored on save; a row with only one half filled in blocks the save
   // with a sentence under it. Grams are kept as text so a field can be empty.
   const [extraPortions, setExtraPortions] = useState([]);
+  // LOC-1024 (F-274): a UK label often prints its figures per serving. 'serving' lets the figures below be typed
+  // as the label prints them, with the serving's weight; they are turned into per 100 g (which is what is stored,
+  // and what every food row and the amount sheet read) by per100Text before anything reads them. An edit and a
+  // scanned label start per 100 g, as before.
+  const [basis, setBasis] = useState('per100');
   const [kcal, setKcal] = useState(_num(prefillMacros?.kcal100g));
   const [protein, setProtein] = useState(_num(prefillMacros?.protein100g));
   const [carbs, setCarbs] = useState(_num(prefillMacros?.carbs100g));
@@ -251,8 +257,15 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditMode, editFoodId, userId]);
 
-  const sugarsFig = readFigure(sugars, { max: 100 });
-  const saltFig = readFigure(salt, { max: 100 });
+  const kcal100 = per100Text(kcal, basis, servingG);
+  const protein100 = per100Text(protein, basis, servingG);
+  const carbs100 = per100Text(carbs, basis, servingG);
+  const fat100 = per100Text(fat, basis, servingG);
+  const fibre100 = per100Text(fibre, basis, servingG);
+  const sugars100 = per100Text(sugars, basis, servingG);
+  const salt100 = per100Text(salt, basis, servingG);
+  const sugarsFig = readFigure(sugars100, { max: 100 });
+  const saltFig = readFigure(salt100, { max: 100 });
   const sugarsValue = isEditMode && sugars === opened.sugars
     ? (existingFood?.sugar_100g ?? null)
     : (sugarsFig.state === 'ok' ? sugarsFig.value : null);
@@ -266,11 +279,11 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     servingLabel: servingLabel.trim() || null,
     portions: extraPortions.filter((p) => portionRowState(p) === 'ok')
       .map((p) => ({ label: p.label.trim(), grams: parseDecimalInput(p.grams) })),
-    kcal100g: figureOrZero(kcal),
-    protein100g: figureOrZero(protein),
-    carbs100g: figureOrZero(carbs),
-    fat100g: figureOrZero(fat),
-    fibre100g: readFigure(fibre).state === 'ok' ? readFigure(fibre).value : null,
+    kcal100g: figureOrZero(kcal100),
+    protein100g: figureOrZero(protein100),
+    carbs100g: figureOrZero(carbs100),
+    fat100g: figureOrZero(fat100),
+    fibre100g: readFigure(fibre100).state === 'ok' ? readFigure(fibre100).value : null,
     // Sugars and salt: blank stays null. An edit that leaves a field as it
     // opened keeps the stored figure (a rename never wipes them).
     sugar100g: sugarsValue,
@@ -279,7 +292,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     photoUrl: isEditMode ? (existingFood?.photo_url ?? null) : null,
     notes: isEditMode ? (existingFood?.notes ?? null) : null,
     micros,
-  }), [name, brand, servingG, servingLabel, extraPortions, kcal, protein, carbs, fat, fibre, sugarsValue, sodiumValue, prefillBarcode, micros, isEditMode, existingFood]);
+  }), [name, brand, servingG, servingLabel, extraPortions, kcal100, protein100, carbs100, fat100, fibre100, sugarsValue, sodiumValue, prefillBarcode, micros, isEditMode, existingFood]);
 
   // Hard-block non-finite / negative numbers here (audit F-006): an entry like
   // 1e400 parses to Infinity, which is >= 0, and would scale to Infinity then be
@@ -298,8 +311,10 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   const errCarbs = figureError(carbs);
   const errFat = figureError(fat);
   const errFibre = figureError(fibre);
-  const errSugars = figureError(sugars, 100);
-  const errSalt = figureError(salt, 100);
+  // Review (LOC-1024, F-274): the cap applies to the figure PER 100 g, so in Per serving mode the check reads the
+  // converted figure (what is saved) and says why, instead of saving null while the raw figure looked fine.
+  const errSugars = figureError(sugars, 100) ?? servingOver100Error(sugars, sugars100, basis);
+  const errSalt = figureError(salt, 100) ?? servingOver100Error(salt, salt100, basis);
   const errEaten = figureError(quantityG);
   const microErrors = {};
   for (const n of MICRONUTRIENTS) {
@@ -332,13 +347,13 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       ? ` (${round1(qty / sG)}${TIMES}${label})`
       : '';
     return {
-      kcal: Math.round(figureOrZero(kcal) * factor),
-      protein: round1(figureOrZero(protein) * factor),
-      carbs: round1(figureOrZero(carbs) * factor),
-      fat: round1(figureOrZero(fat) * factor),
+      kcal: Math.round(figureOrZero(kcal100) * factor),
+      protein: round1(figureOrZero(protein100) * factor),
+      carbs: round1(figureOrZero(carbs100) * factor),
+      fat: round1(figureOrZero(fat100) * factor),
       unitPrefix,
     };
-  }, [quantityG, kcal, protein, carbs, fat, servingGrams, servingLabel, errKcal]);
+  }, [quantityG, kcal100, protein100, carbs100, fat100, servingGrams, servingLabel, errKcal]);
 
   // D138: editing an existing custom food only ever updates the food row --
   // it never logs a new diary entry, so this skips the eaten-amount gate and
@@ -718,7 +733,22 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         <Field label="Name" value={name} onChange={setName} placeholder="Chicken breast, raw" autoFocus />
         <Field label="Brand (optional)" value={brand} onChange={setBrand} placeholder="Tesco" />
 
-        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Per 100 g</SectionLabel>
+        {/* LOC-1024 (F-274): type the figures the way the label prints them. */}
+        <SegmentedControl
+          options={[{ label: 'Per 100 g', value: 'per100' }, { label: 'Per serving', value: 'serving' }]}
+          value={basis}
+          onChange={setBasis}
+          accessibilityLabel="The label prints its figures"
+        />
+        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>{basis === 'serving' ? 'Per serving' : 'Per 100 g'}</SectionLabel>
+        {basis === 'serving' ? (
+          <>
+            <Type role="sub" tone="muted" style={styles.note}>
+              Type the figures as the label prints them for one serving, and the serving's weight. Volyume works out the figures per 100 g from them, which is how every food is stored.
+            </Type>
+            <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
+          </>
+        ) : null}
         {(_unsure('kcal100g', kcal) || _unsure('protein100g', protein)
           || _unsure('carbs100g', carbs) || _unsure('fat100g', fat)
           || _unsure('fibre100g', fibre)) ? (
@@ -750,7 +780,9 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           onChange={setServingLabel}
           placeholder="e.g. slice, cup, tin"
         />
-        <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
+        {basis === 'serving' ? null : (
+          <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
+        )}
         {extraPortions.map((p, index) => (
           <PortionRow
             key={index}
@@ -868,6 +900,26 @@ const figureOrZero = (text) => {
   const f = readFigure(text);
   return f.state === 'ok' ? f.value : 0;
 };
+// LOC-1024 (F-274): a figure typed per serving, as per 100 g text. A blank, a figure that cannot be read, or a
+// serving whose weight cannot be read passes through unchanged (the field's own error says why), so nothing is
+// ever silently turned into a number. Rounded to 2 decimal places, enough that 4.2 g in a 30 g serving
+// (14 g per 100 g) is exact and 3.3 g in a 40 g serving (8.25) is not rounded away.
+export function per100Text(text, basis, servingGramsText) {
+  if (basis !== 'serving') return text;
+  const f = readFigure(text);
+  const grams = parseDecimalInput(servingGramsText);
+  if (f.state !== 'ok' || !Number.isFinite(grams) || grams <= 0) return text;
+  return String(Math.round((f.value * 100 / grams) * 100) / 100);
+}
+
+// Per serving mode: a typed figure that is fine on its own but converts to more than 100 g per 100 g of food.
+function servingOver100Error(raw, per100, basis) {
+  if (basis !== 'serving' || readFigure(raw, { max: 100 }).state !== 'ok') return undefined;
+  return readFigure(per100, { max: 100 }).state === 'bad'
+    ? 'That works out at more than 100 g per 100 g of food. Check the figure and the serving weight.'
+    : undefined;
+}
+
 // The plain reason a typed figure cannot be used, or undefined when it can.
 function figureError(text, max) {
   if (readFigure(text, { max }).state !== 'bad') return undefined;
