@@ -474,6 +474,7 @@ export default function App() {
   const setSystemReduceMotion = useAppStore(s => s.setSystemReduceMotion);
   const privacyLoaded = useAppStore(s => s.privacyLoaded);
   const loadPrivacyPrefs = useAppStore(s => s.loadPrivacyPrefs);
+  const privacyUserId = useAppStore(s => s.user?.id ?? null);
   const [themeReady, setThemeReady] = useState(false);
   // CP-10 stage 2: drives the StatusBar below live. Reads the existing
   // accessibility slice (see src/hooks/useTheme.js) — cheap even before
@@ -561,8 +562,9 @@ export default function App() {
   // Hydrate the analytics opt-out before telemetry starts flowing, so an
   // opted-out user's first foreground doesn't ship events (LB-9).
   useEffect(() => {
-    if (!privacyLoaded) loadPrivacyPrefs();
-  }, [privacyLoaded, loadPrivacyPrefs]);
+    // Consent belongs to the signed-in account, so it loads once someone is in.
+    if (!privacyLoaded && privacyUserId) loadPrivacyPrefs();
+  }, [privacyLoaded, privacyUserId, loadPrivacyPrefs]);
 
   // Hydrate any custom meal-slot names (gap #1) into the module cache that
   // mealSlotLabel reads, before the diary renders its meal headers. Device-local

@@ -26,12 +26,12 @@ import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useS
 // Privacy & legal: health-data consent withdrawal, the two data-sharing
 // toggles (Open Food Facts, anonymous usage), and the privacy policy.
 export default function SettingsPrivacyScreen({ navigation }) {
-  const { userId, healthConsent, privacy, setAnalyticsOptOut } = useAppStore(
+  const { userId, healthConsent, privacy, setAnalyticsConsent } = useAppStore(
     useShallow(s => ({
       userId: s.user?.id,
       healthConsent: s.healthConsent,
       privacy: s.privacy,
-      setAnalyticsOptOut: s.setAnalyticsOptOut,
+      setAnalyticsConsent: s.setAnalyticsConsent,
     })),
   );
   const { withdrawing, handleWithdrawConsent } = useAccountActions();
@@ -126,14 +126,14 @@ export default function SettingsPrivacyScreen({ navigation }) {
         <SettingRow
           icon="bar-chart-outline"
           label="Share usage data"
-          sub="Volyume uses this to see which features get used and where the app is slow. It never includes your training, food or body data. Turn it off any time."
+          sub="Off until you switch it on. Volyume uses this to see which features get used and where the app is slow. It never includes your training, food or body data. It also lets the anonymous photo-analysis numbers be sent. Your choice follows your account."
           showArrow={false}
           rightElement={
             <Switch
-              value={!privacy?.analyticsOptOut}
-              onValueChange={v => setAnalyticsOptOut(!v)}
+              value={privacy?.analyticsConsent === true}
+              onValueChange={v => setAnalyticsConsent(v)}
               trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={!privacy?.analyticsOptOut ? t.colors.primary : t.colors.textMuted}
+              thumbColor={privacy?.analyticsConsent === true ? t.colors.primary : t.colors.textMuted}
             />
           }
         />

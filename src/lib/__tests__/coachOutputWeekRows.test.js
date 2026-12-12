@@ -318,3 +318,32 @@ describe('buildTimingLine: when a decision is looked at again, on every decision
     expect(buildTimingLine({ checkinDayName: 'Sunday', pending: true })).not.toMatch(/\d|kg|lb|kcal|calorie/i);
   });
 });
+
+// LOC-876 s7 / F-081 (owner answer 11 Dec 2026): the coach screen stores the
+// MAPPED answer (mapCalsAdherence: 'yes' -> 'hit'). The rows used to know only
+// the raw 'yes', so a person who hit their target lost the Calories line. This
+// feeds the value the real mapper produces, not the raw one. The safety
+// verdict still leaves the line out.
+describe('F-081: the Calories line survives the coach\'s mapped answer', () => {
+  const { mapCalsAdherence } = require('../weeklyCoach');
+  test.each([
+    ['yes', 'Hit your target'],
+    ['no', 'Off target'],
+    ['untracked', 'Not tracked'],
+  ])('raw "%s" mapped by the coach still prints "%s"', (raw, word) => {
+    const mapped = mapCalsAdherence(raw, raw === 'no' ? 1800 : null, raw === 'no' ? 2400 : null);
+    const rows = buildWeekRows({ ...FOUNDER_WEEK, checkin: { calsAdherence: mapped } });
+    const cal = rows.find((r) => r.key === 'calories');
+    expect(cal).toBeTruthy();
+    if (raw === 'no') expect(cal.value).toBe('Under target');
+    else expect(cal.value).toBe(word);
+  });
+  test('under the safety verdict the line is still left out', () => {
+    const rows = buildWeekRows({
+      ...FOUNDER_WEEK,
+      checkin: { calsAdherence: 'hit' },
+      suppressed: true,
+    });
+    expect(rows.find((r) => r.key === 'calories')).toBeUndefined();
+  });
+});

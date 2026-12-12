@@ -19,7 +19,7 @@ describe('ProgressScanMeaningMoment', () => {
     const text = flattenText(tree.toJSON());
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(text).toContain(
-      'The Volyume Score is worked out from your own photos to show your progress. It is not a body fat measurement, '
+      'The Volyume Score is worked out from your own photos, combined with your height and weight, to show your progress. It is not a body fat measurement, '
       + 'a medical assessment, or a comparison with anyone else.',
     );
     expect(text).toContain('Understood');

@@ -9,7 +9,7 @@
  * CSS pixels wide and twice the density with headless Chromium (as shoot.js
  * does), scales it to the Welcome assets' own size, and encodes it as JPEG
  * with CanvasKit (the library the share-card renderer already runs), into
- * `<out>/welcome/{today,workout,nutrition}.jpg`. It never writes into
+ * `<out>/welcome/{today,train,progress}.jpg`. It never writes into
  * assets/: replacing assets/welcome/*.jpg is a reviewed step of its own.
  *
  * Plain Node, no Jest; run by run.sh after shoot.js.

@@ -195,6 +195,26 @@ describe('navigator wiring (Wave-3 review fixes, source-level pins)', () => {
 
   test('the partial-success alert no longer promises completion on a plain restart', () => {
     expect(hook).not.toMatch(/completes automatically the next time the app starts/);
-    expect(hook).toMatch(/sign in again with the same Apple or Google account/);
+    expect(hook).toMatch(/sign in again with the same Apple, Google or email account/);
+  });
+});
+
+// F-004 (owner decision 11 Dec 2026): one in-session retry of the credential
+// deletion after the RPC fallback wiped the data.
+describe('retryCredentialDeletion (F-004)', () => {
+  const { retryCredentialDeletion } = require('../deletionRetry');
+
+  test('true only when the function confirms; uses the auth_removal_retry reason', async () => {
+    const invoke = jest.fn().mockResolvedValue({ data: {}, error: null });
+    expect(await retryCredentialDeletion({ functions: { invoke } })).toBe(true);
+    expect(invoke).toHaveBeenCalledWith('delete-account', expect.objectContaining({
+      body: expect.objectContaining({ reason: 'auth_removal_retry' }),
+    }));
+  });
+
+  test('false on a resolved error, a throw and a missing client; never throws', async () => {
+    expect(await retryCredentialDeletion({ functions: { invoke: jest.fn().mockResolvedValue({ error: new Error('5xx') }) } })).toBe(false);
+    expect(await retryCredentialDeletion({ functions: { invoke: jest.fn().mockRejectedValue(new Error('offline')) } })).toBe(false);
+    expect(await retryCredentialDeletion(null)).toBe(false);
   });
 });

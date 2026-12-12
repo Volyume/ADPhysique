@@ -32,7 +32,7 @@ export const CALM_FACTS = Object.freeze([
   'Switches off photo prompts, comparisons and share cards.',
   'Turns the PR vibration into a plain tap.',
   "Quietens Home's comparison prompts.",
-  'Holds back weigh-in reminders until it ends.',
+  'Holds back weigh-in, meal and weekly check-in reminders until it ends.',
 ]);
 
 /** The closing line: true in both modes. */
@@ -50,17 +50,22 @@ export const COACH_TONE_OPTIONS = Object.freeze([
   { key: 'precise', label: 'Keep it short', sub: 'Terser. Numbers first, no padding.' },
 ]);
 
-/** Autonomy (who confirms a change): plain names, and one sentence for the chosen one. */
+/**
+ * Autonomy (who confirms a change): plain names, and one sentence for the
+ * chosen one. LOC-876 s5 / F-121 (owner answer 11 Dec 2026): nothing is
+ * applied without a tap, so "Apply for me" is retired from the choices. A
+ * stored 'coached' (the key is unchanged, nothing saved moves) now behaves
+ * and reads exactly as 'collaborative'; see autonomyChoiceKey.
+ */
 export const COACH_AUTONOMY_OPTIONS = Object.freeze([
-  {
-    key: 'coached',
-    label: 'Apply for me',
-    // D93 (Campaign 2, Phase 12): the D16 rule, said once.
-    sub: "Your coach applies each week's changes when you open this week's Coaching decision. Anything safety-related still waits for your confirmation.",
-  },
-  { key: 'collaborative', label: 'Ask me first', sub: 'Your coach suggests each change. You tap to apply it.' },
+  { key: 'collaborative', label: 'Ask me first', sub: "Your coach puts the week's changes together. One tap on Apply makes them. Anything safety-related waits for you to confirm each change." },
   { key: 'manual', label: 'I apply it', sub: 'Your coach shows each change and the reason. You make the change yourself.' },
 ]);
+
+/** The option a stored autonomy key is shown as ('coached' reads as 'collaborative'). */
+export function autonomyChoiceKey(key) {
+  return key === 'manual' ? 'manual' : 'collaborative';
+}
 
 /** The sentence for the chosen option, or the default option's when the key is unknown. */
 export function optionSub(options, key) {

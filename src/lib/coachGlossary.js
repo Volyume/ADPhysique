@@ -118,7 +118,7 @@ export const GLOSSARY = {
   // progressScanTrendViewModel.js): solid for high/moderate confidence,
   // hollow for low, dashed when there was not enough to score.
   volyumeScore:
-    'The Volyume Score is worked out from your own photos to show your progress. It allows for pose and lighting, so scores from different photo sets can be compared. The band shows your current range. The confidence tag shows how reliable this score is. On the trend view, a filled marker means high or moderate confidence, a hollow one means low confidence, and a dashed one means there was not enough to score. It is not a body fat measurement, a medical assessment, or a comparison with anyone else.',
+    'The Volyume Score is worked out from your own photos, combined with your height and weight, to show your progress. It allows for pose and lighting, so scores from different photo sets can be compared. The band shows your current range. The confidence tag shows how reliable this score is. On the trend view, a filled marker means high or moderate confidence, a hollow one means low confidence, and a dashed one means there was not enough to score. It is not a body fat measurement, a medical assessment, or a comparison with anyone else.',
   // O22 (comprehension-and-trust audit 2026-08-06): BlockReflectionScreen's
   // stat row has zero tooltips on the one screen meant to summarise a block
   // in plain language. workingSets is deliberately NOT the "effort checked"

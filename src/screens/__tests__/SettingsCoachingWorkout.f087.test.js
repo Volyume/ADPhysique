@@ -73,7 +73,9 @@ describe('F-087 Calmer coaching: one fact per sentence', () => {
 describe('F-087 plain option names, stored keys unchanged', () => {
   test('tone and autonomy keep their keys and lose the jargon names', () => {
     expect(COACH_TONE_OPTIONS.map((o) => o.key)).toEqual(['automatic', 'supportive', 'precise']);
-    expect(COACH_AUTONOMY_OPTIONS.map((o) => o.key)).toEqual(['coached', 'collaborative', 'manual']);
+    // RE-PINNED (LOC-876 s5 / F-121): "Apply for me" is retired (nothing applies
+    // without a tap); a stored 'coached' still reads as 'collaborative'.
+    expect(COACH_AUTONOMY_OPTIONS.map((o) => o.key)).toEqual(['collaborative', 'manual']);
     const labels = [...COACH_TONE_OPTIONS, ...COACH_AUTONOMY_OPTIONS].map((o) => o.label).join('|');
     expect(labels).not.toMatch(/Automatic|Supportive|Precise|Coached|Collaborative|Manual/);
     for (const o of [...COACH_TONE_OPTIONS, ...COACH_AUTONOMY_OPTIONS]) {
@@ -83,11 +85,11 @@ describe('F-087 plain option names, stored keys unchanged', () => {
 
   test('the chosen option carries one sentence, shown once, and an unknown key falls back to the default', () => {
     expect(optionSub(COACH_AUTONOMY_OPTIONS, 'manual')).toBe('Your coach shows each change and the reason. You make the change yourself.');
-    expect(optionSub(COACH_AUTONOMY_OPTIONS, 'nonsense')).toBe('Your coach suggests each change. You tap to apply it.');
+    expect(optionSub(COACH_AUTONOMY_OPTIONS, 'nonsense')).toBe("Your coach puts the week's changes together. One tap on Apply makes them. Anything safety-related waits for you to confirm each change.");
     expect(optionSub(COACH_TONE_OPTIONS, 'nonsense')).toBe(COACH_TONE_OPTIONS[0].sub);
     // The screen shows the chosen sentence in SettingsChoice and never the full set.
     expect(COACHING).toMatch(/sub=\{optionSub\(COACH_TONE_OPTIONS, coachTone\)\}/);
-    expect(COACHING).toMatch(/sub=\{optionSub\(COACH_AUTONOMY_OPTIONS, coachAutonomy\)\}/);
+    expect(COACHING).toMatch(/sub=\{optionSub\(COACH_AUTONOMY_OPTIONS, autonomyChoiceKey\(coachAutonomy\)\)\}/); // LOC-876 F-121
   });
 
   test('the readiness row is renamed and the switch descriptions no longer start "On." or "Off."', () => {

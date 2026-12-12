@@ -503,6 +503,14 @@ export default function YouScreen({ navigation }) {
             sub={WELLBEING_ROW_SUB}
             onPress={() => navigation.navigate('WellbeingCheck')}
           />
+          {/* F-123 (LOC-876, owner s6): the calm-mode control joins the two safety rows so every safety
+              control is in one visible place. The row opens Coaching settings; the switch and its
+              behaviour stay there unchanged. The section order stays as approved (loadState guard). */}
+          <NavRow
+            label="Calmer coaching"
+            sub="Turn calm mode on or off"
+            onPress={() => navigation.navigate('SettingsCoaching')}
+          />
         </View>
 
         <View style={styles.section}>

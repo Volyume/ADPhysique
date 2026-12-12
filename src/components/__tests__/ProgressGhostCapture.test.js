@@ -117,7 +117,7 @@ test('renders the camera preview and the ghost overlay when a reference is given
   // Pose-specific studio guidance, kept short in the camera overlay.
   expect(json).toContain('Front relaxed');
   expect(json).toContain('Progress photo');
-  expect(json).toContain('Stand tall, feet planted, arms relaxed by your sides, with your waistline visible.');
+  expect(json).toContain('Stand tall, feet planted, arms relaxed by your sides.');
   expect(json).not.toContain('Match the faint previous photo.');
   expect(json).not.toContain('Full body visible');
   expect(json).not.toContain('Camera at mid-torso height');
@@ -160,7 +160,7 @@ test('camera micro-copy uses bundled Inter roles without synthetic bold', () => 
 test('renders side and back pose guidance for scan captures', async () => {
   const side = await render({ pose: 'side' });
   expect(JSON.stringify(side.toJSON())).toContain('Side relaxed');
-  expect(JSON.stringify(side.toJSON())).toContain('keep your torso and waistline visible');
+  expect(JSON.stringify(side.toJSON())).toContain('keep your torso visible');
 
   const back = await render({ pose: 'back' });
   expect(JSON.stringify(back.toJSON())).toContain('Back relaxed');

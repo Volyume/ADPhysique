@@ -922,7 +922,7 @@ export function retakeCopyForVisionResult(result) {
   if (reasons.has('whole_body_not_visible')) return 'Your full outline is not clear enough in frame. Step back until your whole body is visible, then retake.';
   if (reasons.has('multiple_people')) return 'The scan can only read one person. Retake with only you in frame.';
   if (reasons.has('segmentation_low_confidence')) return 'Your outline was not clear enough for the scan. Try a plain background and brighter light.';
-  if (reasons.has('clothing_or_background_uncertain')) return 'Your outline blends into the background or clothing too much for a reliable scan. Try plain fitted clothing against a plain background.';
+  if (reasons.has('clothing_or_background_uncertain')) return 'Your outline blends into the background or clothing too much for a reliable scan. Try a plain background. Wear what you are comfortable in; closer-fitting clothes make photos easier to compare.';
   if (reasons.has('pose_not_clear')) return 'Your stance was not clear enough for the scan. Stand tall, face the camera squarely, and retake.';
   if (reasons.has('camera_tilted')) return 'The camera looks tilted for this scan. Keep the phone upright and retake.';
   if (reasons.has('silhouette_implausible')) return 'The body outline could not be read reliably for this scan, so no score was given. Keep the phone upright and the room evenly lit, then retake.';

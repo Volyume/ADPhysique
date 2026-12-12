@@ -103,15 +103,17 @@ describe('ProOnboardingScreen premium polish guards', () => {
     expect(SOURCE).toContain('Pick a morning time and weekly check-in day.');
     expect(SOURCE).toContain('your coaching reminder settings');
     expect(SOURCE).not.toContain('Settings &gt; Coaching reminders');
-    expect(SOURCE).toContain('morningEnabled: true');
-    expect(SOURCE).toContain('checkinEnabled: true');
+    // REWRITTEN (LOC-876, F-144, owner s9 11 Dec 2026): reminders are asked for,
+    // not part of the coaching by default, so the "Part of your coaching" line is gone.
+    expect(SOURCE).toContain('morningEnabled: wanted');
+    expect(SOURCE).toContain('checkinEnabled: wanted');
     // FR-4/D7: pill copy softened to "Part of your coaching"; the reminder
     // itself stays non-optional (morningEnabled/checkinEnabled true, no
     // toggle handlers below) - tone only, gate assertions unchanged.
     // CP-10 batch G lane 1: requiredPillText gained its live-theme override.
     // RE-WRITTEN (LOC-870, F-034): the pill (rounded, bordered) is a plain muted
     // line; the words are unchanged.
-    expect(SOURCE).toContain('<Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>');
+    expect(SOURCE).not.toContain('Part of your coaching</Text>');
     expect(SOURCE).not.toContain('styles.requiredPill,');
     expect(SOURCE).toContain('accessibilityRole="radiogroup" accessibilityLabel="Morning weight reminder time"');
     expect(SOURCE).toContain('accessibilityRole="radiogroup" accessibilityLabel="Weekly check-in day"');

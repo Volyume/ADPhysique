@@ -43,7 +43,9 @@ describe('F-045: Your data wording', () => {
     expect(data).not.toMatch(/Database records/);
     expect(data).not.toMatch(/PDF export is not available/);
     expect(data).toContain("'Coach handover report'");
-    expect(data).toContain('label="Export workout log"');
+    // RE-POINTED (LOC-1095 combine): LOC-877 (F-259) made this row one full export of workouts, food and weight,
+    // and named it "Export everything (CSV)" (pinned in loc877.fullExport.test.js).
+    expect(data).toContain('label="Export everything (CSV)"');
   });
 
   test('the duplicate "No videos on this phone." is gone', () => {
@@ -183,7 +185,8 @@ describe('F-032: wizard jargon is plain, terms stay reachable', () => {
 describe('Settings search still finds each renamed row by its old words', () => {
   const find = (id) => SETTINGS_SEARCH_INDEX.find((e) => e.id === id);
   test.each([
-    ['export-workouts', 'Export workout log', ['csv']],
+    // RE-POINTED (LOC-1095 combine): LOC-877's full export label; the old words still find it.
+    ['export-workouts', 'Export everything (CSV)', ['csv', 'export workout log']],
     ['handover-report', 'Coach handover report', ['pdf']],
     ['back-up-data', 'Back up your data to a file', ['json']],
     ['restore-backup', 'Restore from backup', ['json']],

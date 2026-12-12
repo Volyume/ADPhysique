@@ -119,7 +119,8 @@ jest.mock('../../lib/progressScanPreferences', () => ({
   setProgressScanMeaningMomentSeen: jest.fn(async () => {}),
 }));
 jest.mock('../../lib/database', () => ({
-  getUserBodyProfile: jest.fn(async () => null),
+  // LOC-876 s3: photos are for adults; the fixture person is one.
+  getUserBodyProfile: jest.fn(async () => ({ dateOfBirth: '1990-01-01' })),
 }));
 jest.mock('../../hooks/usePhotoSuppression', () => ({ __esModule: true, default: jest.fn(() => false) }));
 

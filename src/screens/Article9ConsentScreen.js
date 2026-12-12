@@ -209,8 +209,31 @@ export default function Article9ConsentScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      {/* F-021 (owner decision 11 Dec 2026): a back arrow. There is no screen
+          beneath this one, so it cannot go back into the app and it cannot skip
+          the gate: it is the same exit as "What if I do not agree?" below, the
+          existing sign-out (with its own confirmation). It calls no navigation
+          function and records nothing. */}
+      <View style={{ paddingHorizontal: t.screenPadding }}>
+        <Press
+          label="Back to sign in. Signs you out so you can decide later."
+          onPress={signingOut ? undefined : handleSignOut}
+          style={styles.backTarget}
+        >
+          <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
+        </Press>
+      </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.title, live.title]}>Health and nutrition data consent</Text>
+
+        {/* F-021: a plain one-line summary above the full wording. It is not
+            part of the consent text (CONSENT_VERSION covers the words below);
+            every claim in it is stated again, in full, further down. */}
+        <View style={[styles.summaryPanel, live.summaryPanel]}>
+          <Text style={[styles.summaryText, live.summaryText]}>
+            In short: this lets Volyume use your health and food logs to coach you. Your photo files stay on this phone unless you share or export them, nothing is sold, and you can withdraw at any time. The full wording is below.
+          </Text>
+        </View>
 
         <Text style={[styles.body, live.body]}>
           Volyume uses your health and food logs to help guide training, nutrition, and recovery. Under UK and EU data law, we need your explicit consent to use this data.
@@ -341,7 +364,8 @@ export default function Article9ConsentScreen({ navigation }) {
           on screen however long the consent text is, and while the box is
           unticked it says why. The reason is a UI hint, not consent text; the
           gate is as before (disabled until agreed, nothing recorded until the
-          tap), and there is still no back arrow or way past it. */}
+          tap), and there is still no way past it (the back arrow above is the
+          sign-out exit, not a route into the app). */}
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
         <Button
           variant="emphatic"
@@ -411,6 +435,21 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   scrollArea: { flex: 1 },
+  backTarget: {
+    minWidth: touchTarget.minimum,
+    minHeight: touchTarget.minimum,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  summaryPanel: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  summaryText: {
+    ...type.bodyStrong,
+    color: colors.textPrimary,
+  },
   consentPanel: {
     marginTop: spacing.lg,
     padding: spacing.md,
@@ -478,6 +517,8 @@ function buildLiveStyles(t) {
     bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
     withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
     consentPanel: { backgroundColor: t.colors.surface },
+    summaryPanel: { backgroundColor: t.colors.surface },
+    summaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     rowsPanel: { backgroundColor: t.colors.surface },
     declineBox: { backgroundColor: t.colors.surface },
     declineBody: { ...t.type.bodySm, color: t.colors.textSecondary },

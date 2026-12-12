@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, Image } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../styles/theme';
+import { colors, spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { VolyumeMark } from '../components/BrandMark';
 import Button from '../components/Button';
@@ -16,19 +16,27 @@ const FIRST_SCREEN = {
   support: 'Training, nutrition, progress and coaching, connected in one app.',
   facts: [
     'Completely free · No ads',
-    'Your progress photos and workout videos stay on this phone.',
+    'Your progress photo and workout video files stay on this phone unless you choose to share or export them.',
     "Your coach isn't an AI chatbot. It follows fixed rules.",
   ],
 };
 
-// First launch (the approved Welcome frame, LOC-742 step 10): no hero. The
-// store captures were of the retired dark design (amber, coloured macro bars)
-// and the design is light only (D1), so the first screen shows the wordmark
-// once, the headline, the support line, the three facts and "Get started".
+// The new screens (F-024, owner card p3, 11 Dec 2026): three small captures of
+// Today, Train and Progress, rendered from the app by scripts/paper-render
+// (PAPER_RENDER_SET=welcome). The old dark captures stay retired. Nutrition and
+// the logger are not shown: they were still changing when these were made.
+const SCREENS = [
+  { source: require('../../assets/welcome/today.jpg'), name: 'Today' },
+  { source: require('../../assets/welcome/train.jpg'), name: 'Train' },
+  { source: require('../../assets/welcome/progress.jpg'), name: 'Progress' },
+];
+
+// First launch (the approved Welcome frame, LOC-742 step 10): the wordmark
+// once, the headline, the support line, the new screens, the three facts and
+// "Get started". The design is light only (D1).
 // The sign-in is a quiet text action: it is how someone with an account gets
 // in, and it must not compete with the one main action (F-024). The legacy
-// three-capture layout was unreachable with REDESIGN_ENABLED on and is gone
-// (F-024); the capture image files stay on disk.
+// three-capture layout was unreachable with REDESIGN_ENABLED on and is gone.
 //
 // Per IDENTITY_AND_OWNERSHIP_LOCKED.md decision 1: no anonymous mode. The
 // primary action routes to sign-up; the text action to sign-in.
@@ -68,6 +76,21 @@ export default function WelcomeScreen({ navigation, route }) {
         <Text maxFontSizeMultiplier={body_.maxFontSizeMultiplier} style={body_.style}>
           {FIRST_SCREEN.support}
         </Text>
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="Three screens from the app: Today, Train and Progress"
+          style={styles.designScreens}
+        >
+          {SCREENS.map((shot) => (
+            <Image
+              key={shot.name}
+              source={shot.source}
+              accessibilityIgnoresInvertColors
+              style={[styles.designShot, { borderColor: t.colors.borderSubtle }]}
+            />
+          ))}
+        </View>
         <View style={styles.designFacts}>
           {FIRST_SCREEN.facts.map((fact) => (
             <Text key={fact} maxFontSizeMultiplier={body_.maxFontSizeMultiplier} style={body_.style}>{fact}</Text>
@@ -95,6 +118,8 @@ const styles = StyleSheet.create({
   designPage: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md },
   designMark: { alignSelf: 'flex-start' },
   designHeadline: { marginTop: spacing.lg },
+  designScreens: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  designShot: { flex: 1, aspectRatio: 480 / 940, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, resizeMode: 'cover' },
   designFacts: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.lg },
 });
 

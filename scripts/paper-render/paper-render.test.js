@@ -167,7 +167,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b or today-states, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states or welcome, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -820,6 +820,8 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     }
   }
 
+  if (SET === 'welcome') await renderWelcomeCaptures(seed);
+
   if (SET === 'preview-kit') {
     REPORT.screens.push(await processScreen(PREVIEW_KIT_SURFACE.config(), seed, 'light', { note: PREVIEW_KIT_SURFACE.note, suffix: '' }));
   }
@@ -936,16 +938,20 @@ full('paper-render the day-zero variant of Today, Coach, Nutrition, Train and th
 // keys are removed again afterwards so the light pass below renders exactly
 // as before. The entries go to REPORT.welcome, not REPORT.screens, so the
 // contact sheet and its counts are unchanged; welcome.js shoots them.
+// LOC-877 (F-024, owner card p3, 11 Dec 2026): the Welcome screen shows the new
+// screens. Today, Train and Progress are the tab roots already in their
+// approved state on main; Nutrition and the logger were still changing in round
+// 3 and are not used. Drawn in the light theme with the redesigned look
+// (PAPER_RENDER_REDESIGN=1), run as PAPER_RENDER_SET=welcome.
 const WELCOME_CAPTURES = [
   { name: 'HomeScreen', file: 'today' },
-  { name: 'ActiveWorkoutScreen', file: 'workout' },
-  { name: 'DiaryScreen', file: 'nutrition' },
+  { name: 'PlansScreen', file: 'train' },
+  { name: 'ProgressScreen', file: 'progress' },
 ];
 // 480 x 940, the Welcome assets' own size, at 412 CSS pixels wide.
 const WELCOME_PHONE_HEIGHT = Math.round(412 * (940 / 480));
 
-full('paper-render the Welcome captures (Today, a set being logged, Nutrition)', async () => {
-  const seed = global.__PAPER_RENDER_SEED__;
+async function renderWelcomeCaptures(seed) {
   expect(seed).toBeTruthy();
   fakeTimers();
 
@@ -961,7 +967,7 @@ full('paper-render the Welcome captures (Today, a set being logged, Nutrition)',
   try {
     for (const capture of WELCOME_CAPTURES) {
       // eslint-disable-next-line no-await-in-loop
-      const entry = await processScreen(planByName(capture.name), seed, 'dark', { suffix: '-welcome', phone: { height: WELCOME_PHONE_HEIGHT } });
+      const entry = await processScreen(planByName(capture.name), seed, 'light', { suffix: '-welcome', phone: { height: WELCOME_PHONE_HEIGHT } });
       REPORT.welcome.push({ ...entry, file: capture.file, cssHeight: WELCOME_PHONE_HEIGHT });
     }
   } finally {
@@ -972,6 +978,10 @@ full('paper-render the Welcome captures (Today, a set being logged, Nutrition)',
     jest.useRealTimers();
   }
   expect(REPORT.welcome.every((e) => e.mounted)).toBe(true);
+}
+
+full('paper-render the Welcome captures (Today, Train, Progress)', async () => {
+  await renderWelcomeCaptures(global.__PAPER_RENDER_SEED__);
 });
 
 // ── Test 1d: the store listing screenshots (Play + App Store) ────────────

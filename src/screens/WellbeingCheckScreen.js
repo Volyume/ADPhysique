@@ -115,7 +115,7 @@ export default function WellbeingCheckScreen({ navigation }) {
       <ScrollView contentContainerStyle={[styles.content, live.content]} keyboardShouldPersistTaps="handled">
 
         <Text style={[styles.intro, live.intro]}>
-          Five questions about your relationship with food and eating. Your answers are private, stored only on this device, and help shape how Volyume approaches you.
+          Five questions about your relationship with food and eating. Your answers help shape how Volyume approaches you.
         </Text>
 
         <View style={styles.list}>
@@ -162,15 +162,9 @@ export default function WellbeingCheckScreen({ navigation }) {
           ))}
         </View>
 
-        <Button
-          title="Save answers"
-          size="lg"
-          loading={saving}
-          disabled={!allAnswered}
-          onPress={handleSave}
-        />
-
-        {/* AX-14: Save is disabled until every question is answered. Without a
+        {/* s8 / F-434 (owner answer 11 Dec 2026): the hint sits ABOVE Save, so it
+            is on screen with the disabled button rather than below the fold.
+            AX-14: Save is disabled until every question is answered. Without a
             visible reason a screen-reader user (and anyone) just meets a
             greyed-out button; this caption explains it and, as a polite live
             region, is announced when it appears/clears as answers change. */}
@@ -179,6 +173,14 @@ export default function WellbeingCheckScreen({ navigation }) {
             Answer all five questions to save.
           </Text>
         ) : null}
+
+        <Button
+          title="Save answers"
+          size="lg"
+          loading={saving}
+          disabled={!allAnswered}
+          onPress={handleSave}
+        />
 
         {/* FQ-5 item 6 (D96, founder-approved wording): the raw answers stay
             local; the derived result syncs with the account so coaching
@@ -232,9 +234,10 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primaryBg,
   },
+  // F-434: an unanswered choice reads as available, not disabled.
   btnText: {
     ...type.label,
-    color: colors.textMuted,
+    color: colors.textPrimary,
   },
   btnTextSelected: {
     color: colors.primary,
@@ -272,7 +275,7 @@ function buildLiveStyles(t) {
     question: { ...t.type.bodySm, color: t.colors.textPrimary },
     btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
     btnSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
-    btnText: { ...t.type.label, color: t.colors.textMuted },
+    btnText: { ...t.type.label, color: t.colors.textPrimary },
     btnTextSelected: { color: t.colors.primary },
     saveHint: { ...t.type.captionTight, color: t.colors.textSecondary },
     privacy: { ...t.type.captionTight, color: t.colors.textMuted },

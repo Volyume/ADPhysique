@@ -30,6 +30,9 @@
  *     Apply control renders); Coached and Collaborative both keep them wired
  *     identically -- confirm-then-apply remains the only write path in every
  *     mode; a more autonomous mode only changes WHO triggers it.
+ *  (LOC-876 s5, 11 Dec 2026: pins 3 and 4 are re-pinned below. Nothing is
+ *  applied without a tap in any mode; the walk starts from the combined
+ *  Apply and its order lives in lib/coachOutput/applyAll.js.)
  *  3. The Coached auto-apply effect gates on `coachAutonomy === 'coached'`
  *     AND `!output.autoApplyHoldActive` (D16's single enforcement point) and
  *     invokes the SAME handlers Collaborative's tap does -- no parallel
@@ -56,16 +59,20 @@ describe('D16: coachAutonomy read + default', () => {
 });
 
 describe('D16: Manual strips every onApply* prop; Coached/Collaborative keep them wired', () => {
-  test('every adjustment card receives its handler gated on applyDisabled, never unconditionally', () => {
-    const gatedProps = [
-      'onApply={applyDisabled ? undefined : handleApplyTraining}',
-      'onApplyDeload={applyDisabled ? undefined : handleApplyDeload}',
-      'onApplyCalories={applyDisabled ? undefined : handleApplyCalories}',
-      'onApply={applyDisabled ? undefined : handleApplyDietBreak}',
-    ];
-    for (const line of gatedProps) {
+  test('every adjustment card receives its handler through rowApply, which Manual strips', () => {
+    // RE-PINNED (LOC-876 s5 / F-071, F-072): the handlers go through rowApply,
+    // which returns nothing in Manual, the combined Apply on the hero row when
+    // no hold is open, and the row's own handler under a hold.
+    for (const line of [
+      "onApply={rowApply(handleApplyTraining, 'training')}",
+      "onApplyDeload={rowApply(handleApplyDeload, 'training')}",
+      "onApplyCalories={rowApply(handleApplyCalories, 'calories')}",
+      "onApply={rowApply(handleApplyDietBreak, 'dietBreak')}",
+    ]) {
       expect(SCREEN).toContain(line);
     }
+    const fn = SCREEN.slice(SCREEN.indexOf('const rowApply = (handler, kind) => {'));
+    expect(fn.slice(0, 300)).toMatch(/if \(applyDisabled\) return undefined;\s+if \(!combinedApply\) return handler;\s+return kind === heroApplyKind \? handleApplyAll : undefined;/);
   });
 
   test('no handler is ever passed unconditionally (the old un-gated wiring is fully replaced)', () => {
@@ -81,60 +88,48 @@ describe('D16: Manual strips every onApply* prop; Coached/Collaborative keep the
   });
 });
 
-describe('D16: the Coached auto-apply effect', () => {
+// RE-PINNED (LOC-876 s5 / F-121, owner answer 11 Dec 2026): Coached mode no
+// longer applies anything without a tap. The walk is the same, over the same
+// handlers, but it starts only from the combined Apply. Its order and guards
+// moved into the pure pendingApplyKeys (src/lib/coachOutput/applyAll.js),
+// which is tested behaviourally in src/lib/__tests__/coachOutputApplyAll.test.js;
+// these pins hold the screen's side.
+describe('LOC-876: the tap-started apply walk', () => {
   function effectBody() {
-    const match = SCREEN.match(
-      /\/\/ Ultimate-Audit item 11 \(D16[\s\S]*?useEffect\(\(\) => \{[\s\S]*?\n {2}\}, \[coachAutonomy, output, applyingKey, nextTrainingWeekId, user\?\.id\]\);/,
-    );
-    expect(match).toBeTruthy();
-    return match[0];
+    const start = SCREEN.indexOf("    if (!applyAllRequested) return;");
+    expect(start).toBeGreaterThan(-1);
+    const end = SCREEN.indexOf('  }, [applyAllRequested, coachAutonomy, output, applyingKey, nextTrainingWeekId, nextWeekIsDeload, user?.id]);', start);
+    expect(end).toBeGreaterThan(start);
+    return SCREEN.slice(start, end);
   }
 
-  test('gates on coachAutonomy === coached', () => {
-    expect(effectBody()).toMatch(/if \(coachAutonomy !== 'coached'\) return;/);
+  test('F-121: nothing gates an apply on Coached mode any more; the walk needs the tap', () => {
+    expect(SCREEN).not.toMatch(/coachAutonomy !== 'coached'/);
+    expect(SCREEN).not.toMatch(/coachAutonomy === 'coached'/);
+    expect(effectBody()).toMatch(/^ {4}if \(!applyAllRequested\) return;/);
+    expect(SCREEN).toMatch(/const handleApplyAll = \(\) => \{[\s\S]*?setApplyAllRequested\(true\);/);
   });
 
-  test('D16: gates on output.autoApplyHoldActive -- the ONE enforcement point', () => {
-    const body = effectBody();
-    expect(body).toMatch(/if \(output\.autoApplyHoldActive\) return;/);
+  test('D16: an open hold stops the walk -- the ONE enforcement point', () => {
+    expect(effectBody()).toMatch(/if \(output\.autoApplyHoldActive\) \{ setApplyAllRequested\(false\); return; \}/);
   });
 
   test('re-entrancy: will not fire a second apply while one is already in flight', () => {
     expect(effectBody()).toMatch(/if \(applyingKey\) return;/);
   });
 
-  test('deload supersedes the incremental training push (either/or, never both)', () => {
+  test('the walk and the button read the same pure order (pendingApplyKeys), never a copy of it', () => {
     const body = effectBody();
-    expect(body).toMatch(/if \(output\.deloadSuggested\) \{/);
-    expect(body).toMatch(/handleApplyDeload\(\);/);
-    expect(body).toMatch(/if \(output\.volumeSignal && !isApplied\(output, 'training'\) && nextTrainingWeekId/);
+    expect(body).toMatch(/pendingApplyKeys\(output, \{/);
+    expect(SCREEN).toMatch(/const applyAllKeys = pendingApplyKeys\(output, \{/);
+    expect(body).not.toMatch(/output\.volumeSignal &&/);
   });
 
-  test('Stage 4: the walk mirrors the deload-row guard so it falls through to nutrition instead of stalling', () => {
-    // handleApplyTraining returns without changing state when the target
-    // week is a deload row; without this mirrored condition the effect
-    // would re-select the training branch for ever and silently skip
-    // every apply below it.
-    expect(effectBody()).toMatch(/!\(output\.volumeSignal > 0 && nextWeekIsDeload\)/);
-  });
-
-  test('invokes the SAME apply handlers Collaborative uses, not a parallel compute path', () => {
+  test('invokes the SAME apply handlers a row tap uses, not a parallel compute path', () => {
     const body = effectBody();
-    for (const handler of [
-      'handleApplyDeload();',
-      'handleApplyTraining();',
-      'handleApplyCalories();',
-      'handleApplyDietBreak();',
-    ]) {
+    for (const handler of ['handleApplyDeload();', 'handleApplyTraining();', 'handleApplyCalories();', 'handleApplyDietBreak();']) {
       expect(body).toContain(handler);
     }
-  });
-
-  test('checks isApplied before every handler call (idempotent against re-renders)', () => {
-    const body = effectBody();
-    // ONE DAILY TRUTH (Campaign 17A): the macroCycle and refeed applies are
-    // gone with the cards themselves, so the walk is four decisions, not six.
-    expect(body.match(/!isApplied\(output, '(deload|training|calories|dietBreak)'\)/g).length).toBe(4);
     expect(body).not.toMatch(/macroCycle|refeed/);
   });
 });
@@ -154,20 +149,24 @@ describe('D16: SettingsCoachingScreen carries the mode selector (sibling-file ch
     );
   });
 
-  test('exposes exactly the three named modes with plain, honesty-test-passing copy', () => {
-    // RE-PINNED (LOC-866, F-087): the stored keys are unchanged; the labels are now plain
-    // ("Apply for me", "Ask me first", "I apply it") and the three sentences live in
-    // lib/coachingSettingsCopy.js, drawn by the screen through ScalePicker.
+  test('exposes two honest choices; a stored Coached reads as Ask me first', () => {
+    // RE-PINNED (LOC-876 s5 / F-121, owner answer 11 Dec 2026): nothing applies
+    // without a tap, so "Apply for me" would be untrue and is retired from the
+    // choices. The stored keys are unchanged: 'coached' stays a valid saved
+    // value and is shown, and behaves, as 'collaborative'.
     const COPY = fs.readFileSync(path.resolve(__dirname, '../../lib/coachingSettingsCopy.js'), 'utf8');
-    expect(COPY).toMatch(/key: 'coached',\s+label: 'Apply for me'/);
+    const { COACH_AUTONOMY_OPTIONS } = require('../../lib/coachingSettingsCopy');
+    expect(COACH_AUTONOMY_OPTIONS.map((o) => o.key)).toEqual(['collaborative', 'manual']);
+    expect(COACH_AUTONOMY_OPTIONS.map((o) => o.label)).not.toContain('Apply for me');
     expect(COPY).toMatch(/key: 'collaborative', label: 'Ask me first'/);
     expect(COPY).toMatch(/key: 'manual', label: 'I apply it'/);
-    expect(SETTINGS).toContain('COACH_AUTONOMY_OPTIONS');
-    // RE-ANCHORED 2026-09-26 (plain-English sweep, actor rule: "your coach",
-    // docs/rules/plain-english.md): same three sentences, same meaning.
-    expect(COPY).toContain("Your coach applies each week's changes when you open this week's Coaching decision.");
-    expect(COPY).toContain('Your coach suggests each change. You tap to apply it.');
+    expect(COPY).toContain('One tap on Apply makes them. Anything safety-related waits for you to confirm each change.');
     expect(COPY).toContain('Your coach shows each change and the reason. You make the change yourself.');
+    const { autonomyChoiceKey } = require('../../lib/coachingSettingsCopy');
+    expect(autonomyChoiceKey('coached')).toBe('collaborative');
+    expect(autonomyChoiceKey('collaborative')).toBe('collaborative');
+    expect(autonomyChoiceKey('manual')).toBe('manual');
+    expect(SETTINGS).toContain('value={autonomyChoiceKey(coachAutonomy)}');
   });
 
   test('no em dash in the new copy (British English, no em/en dashes)', () => {

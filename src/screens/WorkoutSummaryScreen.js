@@ -2446,6 +2446,17 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               </Type>
               <Icon name={feedbackExpanded ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
             </Press>
+            {/* F-063 (LOC-876, owner s7): the engine only adds weight after a
+                topped rep range when Difficulty is rated
+                (livePrescription.js nextSessionOpeningLoad,
+                HOLD_EFFORT_UNKNOWN), so an unrated session silently holds the
+                load. Say so at the point of asking while Difficulty is still
+                unanswered. Presentation only: the engine rule is unchanged. */}
+            {!realFieldsRef.current.has('sessionDifficulty') && (
+              <Type role="sub" tone="muted" paragraph testID="summary-difficulty-nudge">
+                Rate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next session keeps the same weight.
+              </Type>
+            )}
             {feedbackExpanded && (
               <View style={styles.feedbackBlock}>
                 {/* COMP-008: Soreness, Energy and Sleep moved to the

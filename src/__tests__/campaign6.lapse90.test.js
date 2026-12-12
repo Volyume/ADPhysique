@@ -166,7 +166,9 @@ describe('LAPSE E2E: the documented protections hold at the session level', () =
     expect(read('lib/algorithms.js')).toMatch(/feedbackRecent &&/);
     expect(read('screens/CoachOutputScreen.js')).toMatch(/isAdjacent/);
     expect(read('lib/blockAdvisor.js')).toMatch(/\(isPro && latestIsCurrent\) \? detectSignals\(checkins\) : \[\]/);
-    expect(read('screens/CoachOutputScreen.js')).toMatch(/liveWeek - outWeek > 7 \* 86400000\) return;/);
+    // LOC-876 s5: the walk's one-week bound moved into pendingApplyKeys,
+    // which the walk reads; same bound, older outputs yield no key.
+    expect(read('lib/coachOutput/applyAll.js')).toMatch(/liveWeekStartMs - outWeek > WEEK_MS\) return \[\];/);
   });
 
   test('the stale-capacity risk stays a DOCUMENTED founder question, not a silent fix', () => {

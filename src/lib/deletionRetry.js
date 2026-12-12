@@ -172,3 +172,33 @@ export async function retryPendingAuthDeletion(userId, { client } = {}) {
     return { attempted: true, ok: false, pending: true };
   }
 }
+
+/**
+ * F-004 (owner decision 11 Dec 2026): when the delete-account call failed and
+ * the RPC fallback had to wipe the data, try the credential deletion once
+ * more while the session is still valid, before leaving it pending. Reuses
+ * the function's own `auth_removal_retry` reason (the same call the
+ * next-sign-in retry makes), so the server treats it as the unfinished
+ * deletion of an already-wiped account.
+ *
+ * Never throws. Returns true only when the function confirmed.
+ *
+ * @param {object} sb  the Supabase client
+ * @returns {Promise<boolean>}
+ */
+export async function retryCredentialDeletion(sb) {
+  if (!sb?.functions?.invoke) return false;
+  try {
+    const result = await sb.functions.invoke('delete-account', {
+      body: { reason: 'auth_removal_retry', app_version: null, platform: Platform.OS },
+    });
+    if (result?.error) {
+      logError('deletionRetry.inSessionRetry', result.error, {});
+      return false;
+    }
+    return true;
+  } catch (e) {
+    logError('deletionRetry.inSessionRetry', e, {});
+    return false;
+  }
+}

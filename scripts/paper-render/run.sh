@@ -66,6 +66,12 @@ fi
 echo "[paper-render] screenshotting..."
 node "${SCRIPT_DIR}/shoot.js"
 
+if [ "${PAPER_RENDER_SET:-}" = "welcome" ]; then
+  echo "[paper-render] the Welcome screen's captures (PAPER_RENDER_SET=welcome)..."
+  node "${SCRIPT_DIR}/welcome.js"
+  exit 0
+fi
+
 if [ -n "${PAPER_RENDER_SET:-}" ]; then
   echo "[paper-render] PAPER_RENDER_SET=${PAPER_RENDER_SET}: that set's PNGs are in ${OUT_DIR}, later stages skipped."
   exit 0

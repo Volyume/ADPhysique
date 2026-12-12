@@ -11,7 +11,8 @@ import OAuthButtons from './OAuthButtons';
 import TextField from '../TextField';
 import Button from '../Button';
 import PrivacyPolicyBody from '../PrivacyPolicyBody';
-import { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, resetPassword } from '../../lib/supabase';
+import { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, resendSignupEmail, resetPassword } from '../../lib/supabase';
+import openMailApp from '../../lib/openMailApp';
 import { audit } from '../../lib/observability';
 import { useToast } from '../Toast';
 import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailError, AUTH_COPY } from '../../lib/authErrorCopy';
@@ -260,7 +261,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           setEmailMode('signin');
           return;
         }
-        setNotice({ text: AUTH_COPY.unconfirmed });
+        setNotice({ text: AUTH_COPY.unconfirmed, confirm: true });
         setEmailMode('signin');
         setAwaitingConfirmation(true);
         return;
@@ -273,6 +274,38 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
       toast.show(authErrorMessage(err), { variant: 'error' });
     } finally {
       setEmailSubmitting(false);
+    }
+  }
+
+  // F-025: the confirmation notice's two actions. Open mail takes the person
+  // to their inbox; Send again re-sends the link (30 second wait between sends,
+  // so the button cannot be used to flood an inbox).
+  const [resendWaitUntil, setResendWaitUntil] = useState(0);
+  const [resending, setResending] = useState(false);
+  async function handleOpenMail() {
+    audit('auth.confirm.openMail.tap');
+    const opened = await openMailApp();
+    if (!opened) toast.show('Open your mail app to find the message.', { variant: 'info' });
+  }
+  async function handleResendConfirmation() {
+    const e = email.trim();
+    if (!e || resending || Date.now() < resendWaitUntil) return;
+    audit('auth.confirm.resend.tap');
+    setResending(true);
+    try {
+      const { error } = await resendSignupEmail(e);
+      if (error) {
+        toast.show(authErrorMessage(error), { variant: 'error' });
+        return;
+      }
+      setResendWaitUntil(Date.now() + 30000);
+      toast.show('Sent again. Check your inbox and your spam folder.', { variant: 'success' });
+    } catch (err) {
+      // eslint-disable-next-line global-require
+      require('../../lib/errorLog').logError('LoginScreen.email.resend', err, {});
+      toast.show(authErrorMessage(err), { variant: 'error' });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -436,10 +469,24 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             <DismissButton onPress={() => setNotice(null)} label="Dismiss this message" />
           </View>
         ) : null}
+        {notice?.confirm ? (
+          <View style={styles.noticeActions}>
+            <Button variant="tertiary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />
+            <Button
+              variant="tertiary"
+              title={resending ? 'Sending...' : 'Send again'}
+              onPress={handleResendConfirmation}
+              disabled={resending || !email.trim()}
+              accessibilityLabel="Send the confirmation email again"
+            />
+          </View>
+        ) : null}
 
-        {/* Email + password: the second, equal way in (founder 2026-07-21).
-            Create-account mode keeps the fields behind a primary "Continue
-            with email" and opens them in place; sign-in shows them at once. */}
+        {/* Email + password (founder 2026-07-21, for App Review demo accounts and
+            people who prefer email). F-026 (owner decision 11 Dec 2026): Apple
+            and Google come first and email sits beneath them. Create-account
+            mode keeps the fields behind a "Continue with email" and opens them
+            in place; sign-in shows them at once. */}
         <View style={styles.emailForm}>
           {fieldsOpen ? (
             <>
@@ -563,6 +610,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle, backgroundColor: colors.surface2,
   },
   noticeText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
+  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
   emailForm: { gap: spacing.md },
   // Text actions: no pill, a full touch target, the accent only on the verb.
   textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },

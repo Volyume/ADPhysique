@@ -106,14 +106,20 @@ describe('PHASES 12 + 26: absence is never converted into evidence (D97)', () =>
 
 describe('PHASE 16/26: old proposals are never resurrected by Coached mode (D97)', () => {
   test('the coached auto-walk is bounded to the current cycle', () => {
-    const src = read('screens/CoachOutputScreen.js');
-    const walk = src.slice(src.indexOf("if (coachAutonomy !== 'coached') return;"));
-    expect(walk.slice(0, 1600)).toMatch(/liveWeek - outWeek > 7 \* 86400000\) return;/);
-    // The safety-hold confirm-first gate stays ahead of it.
-    const holdAt = walk.indexOf('autoApplyHoldActive');
-    const ageAt = walk.indexOf('liveWeek - outWeek');
+    // LOC-876 s5 (11 Dec): the walk is now the combined Apply's walk, and its
+    // guards moved into the pure pendingApplyKeys (lib/coachOutput/applyAll.js),
+    // which both the button and the walk effect read. The bound is unchanged:
+    // an output older than one week yields no key, so nothing is applied, and
+    // the safety-hold gate still comes first.
+    const lib = read('lib/coachOutput/applyAll.js');
+    expect(lib).toMatch(/const WEEK_MS = 7 \* 86400000;/);
+    expect(lib).toMatch(/liveWeekStartMs - outWeek > WEEK_MS\) return \[\];/);
+    const holdAt = lib.indexOf('if (output.autoApplyHoldActive) return [];');
+    const ageAt = lib.indexOf('liveWeekStartMs - outWeek > WEEK_MS');
     expect(holdAt).toBeGreaterThan(-1);
     expect(holdAt).toBeLessThan(ageAt);
+    const src = read('screens/CoachOutputScreen.js');
+    expect(src).toMatch(/const next = pendingApplyKeys\(output, \{[\s\S]{0,300}liveWeekStartMs: localWeekStartMs\(\)/);
   });
 });
 

@@ -426,6 +426,8 @@ export async function finishProgressScanSession(userId, scanId, opts = {}) {
   );
   // D81: one anonymous calibration row per completed scoring run (no user
   // id, no photo, banded height/weight; see progressScanCalibrationTelemetry).
+  // F-255: sent only with usage-data consent and never under calm mode or an
+  // open ED flag (isCalibrationUploadAllowed, fail closed).
   // Fire-and-forget: a failure or offline state never affects the scan.
   try {
     // eslint-disable-next-line global-require
@@ -440,7 +442,11 @@ export async function finishProgressScanSession(userId, scanId, opts = {}) {
       weightKg: scanStats.weightKg ?? opts.weightKg ?? null,
       appVersion: opts.appVersion ?? null,
     });
-    telemetry.submitScanCalibrationRow(telemetry.withFounderVisionDebug(row)).catch(() => {});
+    telemetry.isCalibrationUploadAllowed(userId)
+      .then((allowed) => (allowed
+        ? telemetry.submitScanCalibrationRow(telemetry.withFounderVisionDebug(row))
+        : undefined))
+      .catch(() => {});
   } catch (_) { /* best effort by design */ }
   return getProgressScanSession(userId, scanId);
 }

@@ -2,6 +2,13 @@
  * Tests for the USDA FoodData Central source + normaliser.
  */
 import { normaliseUsdaFood } from '../food/normalisers/usdaToFood';
+
+// F-259: the source calls our usda-proxy edge function, never USDA directly.
+const mockInvoke = jest.fn();
+jest.mock('../supabase', () => ({
+  getSupabaseClient: () => ({ functions: { invoke: (...a) => mockInvoke(...a) } }),
+}));
+jest.mock('../errorLog', () => ({ logWarn: jest.fn(), logError: jest.fn(), logInfo: jest.fn() }));
 import { searchUsda, lookupBarcodeUsda } from '../food/sources/usda';
 
 describe('normaliseUsdaFood', () => {
@@ -110,33 +117,27 @@ describe('normaliseUsdaFood', () => {
   });
 });
 
-describe('searchUsda / lookupBarcodeUsda', () => {
-  const realKey = process.env.EXPO_PUBLIC_USDA_API_KEY;
-  afterEach(() => {
-    global.fetch = undefined;
-    if (realKey !== undefined) process.env.EXPO_PUBLIC_USDA_API_KEY = realKey;
-    else delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-  });
+describe('searchUsda / lookupBarcodeUsda (through the proxy)', () => {
+  beforeEach(() => { mockInvoke.mockReset(); });
 
-  test('search returns empty when API key is unset', async () => {
-    delete process.env.EXPO_PUBLIC_USDA_API_KEY;
+  test('search asks the proxy, with no key in the request, and never calls fetch', async () => {
     global.fetch = jest.fn();
-    const rows = await searchUsda('apple');
-    expect(rows).toEqual([]);
+    mockInvoke.mockResolvedValue({ data: { foods: [] }, error: null });
+    await searchUsda('apple', 5);
+    expect(mockInvoke).toHaveBeenCalledWith('usda-proxy', { body: { op: 'search', query: 'apple', limit: 5 } });
     expect(global.fetch).not.toHaveBeenCalled();
+    global.fetch = undefined;
   });
 
-  test('barcode returns null when API key is unset', async () => {
-    delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-    const r = await lookupBarcodeUsda('0123456789012');
-    expect(r).toBeNull();
+  test('an empty query asks nothing', async () => {
+    expect(await searchUsda('   ')).toEqual([]);
+    expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   test('search returns rows on hit', async () => {
-    process.env.EXPO_PUBLIC_USDA_API_KEY = 'test';
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    mockInvoke.mockResolvedValue({
+      error: null,
+      data: {
         foods: [{
           fdcId: 1, description: 'Apple',
           foodNutrients: [
@@ -146,17 +147,25 @@ describe('searchUsda / lookupBarcodeUsda', () => {
             { nutrientId: 1004, value: 0.2 },
           ],
         }],
-      }),
+      },
     });
     const rows = await searchUsda('apple', 5);
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe('Apple');
   });
 
-  test('search swallows network errors', async () => {
-    process.env.EXPO_PUBLIC_USDA_API_KEY = 'test';
-    global.fetch = jest.fn().mockRejectedValue(new Error('net'));
+  test('a proxy error, a throw and no data all give an empty result', async () => {
+    mockInvoke.mockResolvedValueOnce({ data: null, error: new Error('404') });
     expect(await searchUsda('apple')).toEqual([]);
+    mockInvoke.mockRejectedValueOnce(new Error('net'));
+    expect(await searchUsda('apple')).toEqual([]);
+    mockInvoke.mockResolvedValueOnce({ data: null, error: null });
+    expect(await searchUsda('apple')).toEqual([]);
+  });
+
+  test('barcode returns null when the proxy fails', async () => {
+    mockInvoke.mockResolvedValue({ data: null, error: new Error('not deployed') });
+    expect(await lookupBarcodeUsda('0123456789012')).toBeNull();
   });
 });
 
@@ -164,12 +173,7 @@ describe('searchUsda / lookupBarcodeUsda', () => {
 // SEARCH, so a hit is accepted only when its gtinUpc IS the scanned code
 // (leading zeros ignored). Before, the first hit was taken whatever it was.
 describe('lookupBarcodeUsda: only a hit whose GTIN is the scanned code (audit item 9)', () => {
-  const realKey = process.env.EXPO_PUBLIC_USDA_API_KEY;
-  afterEach(() => {
-    global.fetch = undefined;
-    if (realKey !== undefined) process.env.EXPO_PUBLIC_USDA_API_KEY = realKey;
-    else delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-  });
+  beforeEach(() => { mockInvoke.mockReset(); });
   const food = (gtinUpc, description) => ({
     fdcId: 7, description, gtinUpc,
     foodNutrients: [
@@ -178,8 +182,7 @@ describe('lookupBarcodeUsda: only a hit whose GTIN is the scanned code (audit it
     ],
   });
   const respond = (foods) => {
-    process.env.EXPO_PUBLIC_USDA_API_KEY = 'test';
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ foods }) });
+    mockInvoke.mockResolvedValue({ data: { foods }, error: null });
   };
 
   test('a first hit with another GTIN is refused', async () => {

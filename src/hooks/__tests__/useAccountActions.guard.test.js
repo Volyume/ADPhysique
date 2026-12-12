@@ -51,7 +51,19 @@ describe('SC-2: total cloud failure aborts honestly', () => {
 
 describe('SC-2: RPC-only fallback is reported as partial success', () => {
   test('RPC success (after Edge Function failure) flags pending auth removal', () => {
-    expect(HOOK).toMatch(/\} else \{[\s\S]{0,400}?authRemovalPending = true;/);
+    // F-004 (11 Dec 2026): the pending flag is reached only after the
+    // in-session credential retry has failed.
+    expect(HOOK).toMatch(/\} else if \(!\(await retryCredentialDeletion\(sb\)\)\) \{[\s\S]{0,900}?authRemovalPending = true;/);
+  });
+  test('F-004: the credential deletion is retried once in the session before it is left pending', () => {
+    const rpcAt = HOOK.indexOf("sb.rpc('delete_user_data')");
+    const retryAt = HOOK.indexOf('retryCredentialDeletion(sb)');
+    const backstopAt = HOOK.indexOf('establishAuthDeletionBackstop(userId');
+    expect(rpcAt).toBeGreaterThan(-1);
+    expect(retryAt).toBeGreaterThan(rpcAt);
+    expect(backstopAt).toBeGreaterThan(retryAt);
+    // Exactly one retry call site: no loop, no repeat.
+    expect(HOOK.match(/retryCredentialDeletion\(sb\)/g)).toHaveLength(1);
   });
   test('the marker is written AFTER AsyncStorage.clear() so it survives it', () => {
     const clearAt = HOOK.indexOf('await clearDeletedAccountStorage(');
@@ -69,7 +81,8 @@ describe('SC-2: RPC-only fallback is reported as partial success', () => {
     // Wave-3 review fix: the alert names the TRUE trigger (a future sign-in
     // with the same identity), never a plain app restart, which the delete
     // flow makes session-less by design.
-    expect(HOOK).toMatch(/if \(authRemovalPending && authRetryDurable\) \{[\s\S]{0,900}?sign in again with the same Apple or Google account/);
+    expect(HOOK).toMatch(/if \(authRemovalPending && authRetryDurable\) \{[\s\S]{0,900}?sign in again with the same Apple, Google or email account/);
+    expect(HOOK).toMatch(/We tried twice and could not reach the server just now\. You do not need to do anything/);
     expect(HOOK).not.toMatch(/completes automatically the next time the app starts/);
   });
   test('account flows never reload the bundle (black-screen class, 2026-07-13)', () => {

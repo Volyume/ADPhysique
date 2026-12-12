@@ -1,43 +1,36 @@
-// Re-anchored under C7 F-12: the allow-list is now SHA-256 digests (no
-// plaintext personal emails in the binary), resolved asynchronously and
-// cached; tests warm the cache first, then assert the sync gate.
+// LOC-876 / F-115 (owner answer 11 Dec 2026, p16): the scan calibration export
+// and the founder vision debug are development-build only. REWRITTEN: this
+// suite used to pin that three founder emails were allowed in RELEASE builds
+// through compiled-in SHA-256 digests. Written to FAIL if any account (the
+// founder's included) is allowed in a release build, or if an email digest
+// or a crypto import returns to the gate.
+import fs from 'fs';
+import path from 'path';
 import { isProgressScanCalibrationExportAllowed, warmCalibrationAccess } from '../progressScanCalibrationAccess';
 
-describe('progress scan calibration export access', () => {
+const SRC = fs.readFileSync(path.join(__dirname, '../progressScanCalibrationAccess.js'), 'utf8');
+
+describe('progress scan calibration export access (F-115)', () => {
   const originalDev = global.__DEV__;
+  afterEach(() => { global.__DEV__ = originalDev; });
 
-  afterEach(() => {
-    global.__DEV__ = originalDev;
-  });
-
-  test('allows founder test emails in release builds (after digest warm-up)', async () => {
+  test('release builds: no account is allowed, the founder included', async () => {
     global.__DEV__ = false;
-
-    expect(await warmCalibrationAccess({ email: 'allansdouglas1983@gmail.com' })).toBe(true);
-    expect(await warmCalibrationAccess({ email: ' ALLANSDOUG1983@gmail.com ' })).toBe(true);
-    expect(await warmCalibrationAccess({ email: 'allanhendy69@gmail.com' })).toBe(true);
-    // The sync facade answers from the warmed cache.
-    expect(isProgressScanCalibrationExportAllowed({ email: 'allansdouglas1983@gmail.com' })).toBe(true);
-  });
-
-  test('fails CLOSED before the digest has resolved (no plaintext compare exists any more)', () => {
-    global.__DEV__ = false;
-    expect(isProgressScanCalibrationExportAllowed({ email: 'never-warmed@example.com' })).toBe(false);
-  });
-
-  test('does not expose release APK calibration export to ordinary users', async () => {
-    global.__DEV__ = false;
-
-    expect(await warmCalibrationAccess({ email: 'athlete@example.com' })).toBe(false);
-    expect(isProgressScanCalibrationExportAllowed({ email: 'athlete@example.com' })).toBe(false);
-    expect(isProgressScanCalibrationExportAllowed({})).toBe(false);
+    for (const email of ['allansdouglas1983@gmail.com', 'athlete@example.com']) {
+      expect(await warmCalibrationAccess({ email })).toBe(false);
+      expect(isProgressScanCalibrationExportAllowed({ email })).toBe(false);
+    }
     expect(isProgressScanCalibrationExportAllowed(null)).toBe(false);
   });
 
-  test('allows local development builds for calibration debugging', () => {
+  test('development builds keep the calibration tools', async () => {
     global.__DEV__ = true;
-
     expect(isProgressScanCalibrationExportAllowed({ email: 'athlete@example.com' })).toBe(true);
+    expect(await warmCalibrationAccess(null)).toBe(true);
+  });
+
+  test('no email digest or crypto compare ships in the gate', () => {
+    expect(SRC).not.toMatch(/[0-9a-f]{64}/);
+    expect(SRC).not.toMatch(/expo-crypto|digestStringAsync/);
   });
 });
-

@@ -132,11 +132,11 @@ export function buildScanCalibrationRow({
 }
 
 /**
- * FOUNDER ACCOUNTS ONLY (D83, founder order "put it all" 2026-07-13): attach
- * the in-memory model input + mask from the most recent analysis run to the
- * telemetry row, so cross-device divergences can be diagnosed straight from
- * the cloud table without an export tap. The gate is the same email
- * allow-list as the calibration export. For every other account the row is
+ * DEVELOPMENT BUILDS ONLY (D83, narrowed by LOC-876 / F-115 on the owner's
+ * answer of 11 Dec 2026): attach the in-memory model input + mask from the
+ * most recent analysis run to the telemetry row, so cross-device divergences
+ * can be diagnosed from the cloud table. The gate is the calibration
+ * export's, which no release build passes. For every other account the row is
  * returned untouched: user photo-derived pixels NEVER leave the device (the
  * consent copy promises exactly that).
  */
@@ -157,6 +157,29 @@ export function withFounderVisionDebug(row) {
     }
   } catch (_) { /* diagnostics only */ }
   return row;
+}
+
+/**
+ * F-255 (owner decision 11 Dec 2026): the anonymous calibration upload runs
+ * ONLY when the person has switched usage-data sharing on, and never while
+ * calm mode is on or an ED-pattern flag is open. Fails CLOSED: a failed
+ * consent or safety read means no upload. Two independent gates, both must
+ * pass; neither consults tier.
+ *
+ * @param {string} userId
+ * @returns {Promise<boolean>}
+ */
+export async function isCalibrationUploadAllowed(userId) {
+  try {
+    // eslint-disable-next-line global-require
+    const { isTelemetryEnabled } = require('./telemetry/transport');
+    if (!isTelemetryEnabled()) return false;
+    // eslint-disable-next-line global-require
+    const { readEdOrCalmSuppressed } = require('../hooks/usePhotoSuppression');
+    return (await readEdOrCalmSuppressed(userId)) === false;
+  } catch (_) {
+    return false;
+  }
 }
 
 /**

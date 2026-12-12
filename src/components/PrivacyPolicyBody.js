@@ -8,7 +8,7 @@ import useTheme from '../hooks/useTheme';
 // page (F-027), which has to show the policy without leaving the sheet. The
 // words are exactly what PrivacyPolicyScreen held; only where they live moved.
 // The caller supplies the scroll area and the header.
-const LAST_UPDATED = '17 October 2026';
+const LAST_UPDATED = '11 December 2026';
 
 export default function PrivacyPolicyBody() {
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
@@ -31,7 +31,7 @@ export default function PrivacyPolicyBody() {
         <Body>
           If you use Progress Photos or Volyume Score analysis, the photo files stay on this device unless you choose
           to share or export them. The app may store local metadata and analysis outputs such as photo quality,
-          result confidence, leanness band, Volyume Score and progress change. Volyume Score is a simple
+          result confidence, a rough range for how lean you look, Volyume Score and progress change. Volyume Score is a simple
           progress read, not a DEXA scan, diagnosis, medical assessment, or medical advice.
         </Body>
         <Body>
@@ -49,12 +49,12 @@ export default function PrivacyPolicyBody() {
       <Section title="How your data is stored">
         <Body>
           Your data is stored locally on your device and, if you create an account, synchronised to our
-          secure cloud database in Supabase's EU region. All data in transit is encrypted via HTTPS. Auth
-          tokens are stored in your device's secure encrypted storage.
+          secure cloud storage in Dublin, Ireland, inside the European Union. All data in transit is
+          encrypted. Your sign-in details are kept in your phone's secure encrypted storage.
         </Body>
         <Body>
-          Progress photo image files are device-local. Cloud-backed account data is protected with
-          row-level security so only you, and the team supporting your account when needed, can see it.
+          Progress photo image files are device-local. Cloud-backed account data is locked to your
+          account, so only you, and the team supporting your account when needed, can see it.
         </Body>
       </Section>
 
@@ -83,9 +83,9 @@ export default function PrivacyPolicyBody() {
           measurement numbers (body-shape ratios, with height and weight
           grouped into 5-unit bands) to improve scoring accuracy for every
           body type. These numbers are stored without your name, account,
-          photo or exact time, and cannot be traced back to you. This is
-          separate from the usage-data setting and stops if you stop using
-          photo analysis.
+          photo or exact time, and cannot be traced back to you. They are
+          sent only if you have switched on Share usage data, and never while
+          calm mode is on or a wellbeing flag is open.
         </Body>
       </Section>
 
@@ -103,14 +103,15 @@ export default function PrivacyPolicyBody() {
           tied to a pseudonymous account id, not your name.
         </Body>
         <Body>
-          Before you agree to the health data terms, the only usage data recorded is whether the app was slow or
-          failed. Usage data is kept for six months and then deleted, and it is used only to improve the app.
+          Usage data is off until you switch it on in Settings, and your choice follows your account. Until then
+          nothing is recorded or sent. Once you switch it on, it is kept for six months and then deleted, and it is
+          used only to improve the app.
         </Body>
         <Body>
           We do not use third-party analytics or tracking tools, and we do not
-          build advertising profiles. The lawful basis is legitimate interest
-          (keeping the app working and worth using). You can switch usage data off in
-          Settings &gt; Privacy &amp; legal &gt; Share usage data, and once off,
+          build advertising profiles. The lawful basis is your consent, which you give by
+          switching usage data on in Settings &gt; Privacy &amp; legal &gt; Share usage data.
+          You can switch it off again at any time, and once off,
           nothing further is collected or sent. Crash and performance reports are sent through Sentry with
           known health, nutrition and photo fields scrubbed.
         </Body>
@@ -240,7 +241,7 @@ export default function PrivacyPolicyBody() {
 
       <Section title="Your rights">
         <Body>
-          You can export your workout sets as CSV from Settings &gt; Your data &gt; Export workout log.
+          You can export your workouts, food diary and morning weights as one CSV file from Settings &gt; Your data &gt; Export everything (CSV).
           You can also create a JSON backup of app database records, including workout, nutrition, body
           metric, progress photo metadata and Volyume Score analysis metadata. The JSON backup does not bundle
           private photo image files.

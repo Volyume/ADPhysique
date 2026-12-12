@@ -227,6 +227,19 @@ describe('DiaryScreen bankingAvailable (N-BANK-04 ED-safety gate)', () => {
     expect(findBankEntryButton(tree)).toHaveLength(0);
   });
 
+  // LOC-876 s2 / F-256 (owner answer 11 Dec 2026): calm mode closes banking too.
+  test('calm mode: banking entry point is absent even with valid targets and no flag', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { WELLBEING_KEY } = require('../../lib/wellbeing');
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    try {
+      const tree = await mountDiary();
+      expect(findBankEntryButton(tree)).toHaveLength(0);
+    } finally {
+      await AsyncStorage.removeItem(WELLBEING_KEY);
+    }
+  });
+
   test('no targets at all: banking entry point is absent (first condition of the gate)', async () => {
     mockGetOpenEdPatternFlag.mockResolvedValue(false);
     mockGetNutritionTargets.mockResolvedValue(null);

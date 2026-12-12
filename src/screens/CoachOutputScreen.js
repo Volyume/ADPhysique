@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
 import {
   View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
@@ -135,6 +135,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 // idle → loading → success morph; the settle wrappers below animate the
 // swap into the settled row state (Applied chip, or the NU-3 hold line).
 import Button from '../components/Button';
+import { pendingApplyKeys, combinedApplyRow, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import SectionLabel from '../components/SectionLabel';
@@ -258,6 +259,13 @@ function MainAction(props) {
 // line, its reason sits under it, the Apply is a full-width button UNDER the text
 // (never a pill beside a crushed title), "Applied" replaces it as plain text, and
 // "Keep as is" is the quiet tertiary action. No amber tile, no coloured chip.
+//
+// LOC-876 s5: when the hero row's Apply is the combined Apply for the whole
+// week, it is spoken for what it does (every pending change), not for the
+// one change printed beside it. The screen provides the combined handler and
+// its spoken name here; a row whose onApply IS that handler uses the name.
+const CombinedApplyContext = createContext(null);
+
 function AdjustmentRow({
   onDecline, declined = false,
   label, note, detail, holdNote, holdArrived, applied,
@@ -272,6 +280,8 @@ function AdjustmentRow({
     onPress: onApply,
     accessibilityLabel: `Apply: ${label}`,
   };
+  const combined = useContext(CombinedApplyContext);
+  if (combined?.label && onApply && onApply === combined.handler) applyProps.accessibilityLabel = combined.label;
   return (
     <View style={styles.adjustment}>
       <View style={styles.adjustmentLabelRow}>
@@ -357,7 +367,7 @@ function NextWeekCard({
         : null);
   // Only an actual change is applyable. "Hold at current target"
   // (change === 0) has nothing to write, so no button.
-  const caloriesApplyable = calories !== null && calories.change !== 0 && !calories.applied && !calorieHold;
+  const caloriesApplyable = caloriesOfferApply({ calories, hold: !!calorieHold });
 
   return (
     <DecisionPanel footer={footer}>
@@ -438,9 +448,7 @@ function TrainingNextWeekCard({
   const v2 = !applied && !deloadSuggested ? checkin : null;
   const appliedHeading = applied ? (output.appliedAdjustments?.training?.checkinHeading ?? null) : null;
   const shownLabel = v2 ? v2.heading : (appliedHeading ?? label);
-  const applyable = v2
-    ? canApply && v2.showApply && !applied
-    : canApply && signal !== 0 && !applied && !upwardBlocked;
+  const applyable = trainingOffersApply({ checkin: v2, canApply, signal, applied, upwardBlocked });
 
   // When the coach calls a deload, the recovery week IS the training
   // decision, so it replaces the incremental volume row. Applying brings
@@ -556,6 +564,7 @@ function TrainingNextWeekCard({
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, onApply, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
+  const combinedApplyCtx = useContext(CombinedApplyContext);
   const settling = applyState === 'success';
   const applyProps = {
     title: 'Set maintenance calories',
@@ -563,6 +572,7 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
     onSettled: onApplySettled,
     onPress: onApply,
     accessibilityLabel: 'Set maintenance calories for a diet break',
+    ...(combinedApplyCtx?.label && onApply && onApply === combinedApplyCtx.handler ? { accessibilityLabel: combinedApplyCtx.label } : {}),
   };
   return (
     <DecisionPanel footer={footer}>
@@ -589,7 +599,7 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
           <Type role="label">{notice}</Type>
         </HoldEnter>
       ) : null}
-      {((!applied && onApply && (!notice || allowApplyWithNotice)) || settling) && (
+      {((onApply && dietBreakOffersApply({ applied, notice, allowApplyWithNotice })) || settling) && (
         <ApplyExit style={styles.applySlot}>
           {hero ? <MainAction {...applyProps} /> : <Button {...applyProps} variant="secondary" />}
         </ApplyExit>
@@ -958,10 +968,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   // resolution (userProfile?.coachTone ?? 'automatic', line ~1088 below).
   // Orthogonal to coachTone: this governs WHO confirms an adjustment, never
   // what the engine decides. Manual removes every Apply control below;
-  // Coached and Collaborative both keep the SAME handlers wired -- the
-  // effect after the load effect races Coached ahead of the tap when no
-  // safety hold is open (output.autoApplyHoldActive), otherwise it falls
-  // back to the identical confirm-first behaviour Collaborative always has.
+  // Coached and Collaborative both keep the SAME handlers wired. LOC-876 s5:
+  // neither applies without a tap; with no safety hold open both get the one
+  // combined Apply, and under a hold each row keeps its own confirm-first
+  // Apply (output.autoApplyHoldActive).
   const coachAutonomy = userProfile?.coachAutonomy ?? 'collaborative';
   const applyDisabled = coachAutonomy === 'manual';
 
@@ -977,6 +987,13 @@ export default function CoachOutputScreen({ navigation, route }) {
   // Campaign 18: accepted interventions awaiting or carrying an outcome.
   const [priorInterventions, setPriorInterventions] = useState([]);
   const [applyingKey, setApplyingKey] = useState(null);
+  // s5 / F-071, F-072, F-121 (owner answer 11 Dec 2026): one Apply for the
+  // week's combined decision, and nothing applies until it is tapped, in any
+  // mode. The tap sets this; the walk effect below then applies the pending
+  // changes one at a time through the same handlers a row's own Apply uses.
+  const [applyAllRequested, setApplyAllRequested] = useState(false);
+  // The cards' current Apply offers, read by the combined-Apply walk effect.
+  const applyOffersRef = useRef({});
   // RB-10 (D96, Review B): applyingKey is state, so the guard in each Apply
   // handler is one render behind a same-frame double tap. Today both
   // invocations converge (every handler re-reads its base and writes
@@ -2653,93 +2670,51 @@ export default function CoachOutputScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, output?.weekStart, output?.volumeSignal, output?.deloadSuggested, nextTrainingWeekId, trainingApplied, userProfile?.equipment]);
 
-  // Ultimate-Audit item 11 (D16, founder ruling 2026-07-10,
-  // pass3-v2-founder-decisions.md:166 + NA-coaching-10, pass4-blueprints-
-  // coaching-progress.md:283-291): Coached mode invokes the SAME apply
-  // handlers a Collaborative tap would, instead of waiting for the tap.
-  // Every clamp and floor inside those handlers and inside coachApply.js
-  // (kcalFloorForSex, the [mev, mrv] volume clamp) runs identically either
-  // way -- only who confirms differs. D16 refinement: any open safety hold
-  // (output.autoApplyHoldActive, the ONE place weeklyCoach.js computes
-  // "is a hold open right now") forces confirm-first regardless of mode, so
-  // Coached falls back to the standard tap-to-apply Collaborative already
-  // has (the onApply props below stay wired in both modes; only Manual
-  // strips them). One apply at a time: each handler's own applyingKey guard
-  // stops two running together, and this effect re-fires as `output` (and
-  // nextTrainingWeekId) settle after every apply, walking the list until
-  // nothing un-applied remains -- never re-deriving order from anything but
-  // the engine's own output.
+  // LOC-876 s5 (F-071, F-072, F-121; owner answer 11 Dec 2026): the week's
+  // changes are ONE decision with ONE Apply, and nothing is applied without a
+  // tap in any mode. This effect replaced the D16 Coached auto-apply: the same
+  // walk over the same handlers, now started by the combined Apply below.
+  // Every clamp and floor inside the handlers and coachApply.js runs exactly
+  // as before. Any open safety hold (output.autoApplyHoldActive) still forces
+  // confirm-first change by change: no combined Apply is offered and a
+  // request already made stops. One apply at a time: each handler's own
+  // applyingKey guard stops two running together, and this effect re-fires
+  // as `output` settles after every apply, walking until nothing pending
+  // remains.
   useEffect(() => {
-    if (coachAutonomy !== 'coached') return;
+    // F-121: the walk starts only from the person's tap on the combined
+    // Apply; Coached mode no longer applies anything without a tap.
+    if (!applyAllRequested) return;
     if (!output || !user?.id) return;
     if (applyingKey) return;
-    if (output.autoApplyHoldActive) return; // D16: hold forces confirm-first
-    // C6 Phases 16 + 26 (D97): auto-apply executes the CURRENT cycle's
-    // decision only - this week's output, or the immediately reviewed
-    // week the Monday redirect lands on. The redirect itself has no age
-    // bound (it opens the latest completed decision), so a returning
-    // Coached user's months-old reviewed-but-unapplied output would
-    // otherwise be executed into TODAY's block the moment the tab
-    // opened. An older output keeps its manual Apply buttons; resuming
-    // is the user's tap, never a resurrection.
-    {
-      const liveWeek = localWeekStartMs();
-      const outWeek = Number(output?.weekStart ?? weekStart);
-      if (Number.isFinite(outWeek) && liveWeek - outWeek > 7 * 86400000) return;
-    }
+    if (output.autoApplyHoldActive) { setApplyAllRequested(false); return; } // D16: hold forces confirm-first
+    // C6 Phases 16 + 26 (D97): only the CURRENT cycle's decision is walked;
+    // pendingApplyKeys returns nothing for an older output, so it is never
+    // resurrected into today's block, and its rows keep their own Apply.
 
-    // Deload supersedes the incremental training-volume push for the week
-    // (TrainingNextWeekCard shows one or the other, never both); Coached
-    // mode follows the same either/or so it can never apply a push the
-    // Collaborative UI would never have offered this week.
-    // C1 (final audit 2026-10-17): each auto apply is attempted ONCE per
-    // adjustment per reviewed week. A handler that ends without marking the
-    // row applied (the calorie floor holds, a diet break with the target
-    // already at or above maintenance, a plan that changed under the
-    // training push, a "tap again" preview refresh, a failed write) used to
-    // flip applyingKey and re-fire this effect into the same no-op for ever:
-    // repeated database reads and the same notice again and again. The key
-    // is marked BEFORE the call, so the walk moves on to the next decision
-    // instead; the row keeps its manual Apply (the handlers never consult
-    // this ref), so a tap still works.
+    // C1 (final audit 2026-10-17): each change is attempted ONCE per tap per
+    // reviewed week. A handler that ends without marking the row applied (the
+    // calorie floor holds, a diet break with the target already at or above
+    // maintenance, a plan that changed under the training push, a failed
+    // write) must not re-fire into the same no-op for ever, so the key is
+    // marked BEFORE the call and the walk moves on. The row keeps its own
+    // Apply, so a later tap still works. The order and guards are the pure
+    // pendingApplyKeys (lib/coachOutput/applyAll.js), the old Coached walk's
+    // own rules, shared with the button so the two cannot drift.
     const attemptWeek = output?.weekStart ?? weekStart;
-    const autoAttempted = (key) => autoApplyAttemptedRef.current.has(`${key}:${attemptWeek}`);
-    const markAutoAttempted = (key) => { autoApplyAttemptedRef.current.add(`${key}:${attemptWeek}`); };
-    // What actually happens (item 6, 2026-10): weeklyCoach.js counts
-    // deloadSuggested in autoApplyHoldActive, so a freshly built output with
-    // a deload returns at the hold check above and the recovery week waits
-    // for the person's tap in Coached mode too. This branch only runs for an
-    // output that carries deloadSuggested without the hold flag (for example
-    // one stored before the flag existed); it is left as it is.
-    if (output.deloadSuggested) {
-      if (!isApplied(output, 'deload') && nextTrainingWeekId && !autoAttempted('deload')) {
-        markAutoAttempted('deload');
-        handleApplyDeload();
-      }
-      return;
-    }
-    // Stage 4: mirror handleApplyTraining's deload-row guard, or the walk
-    // would call a handler that returns without changing state and stall
-    // here for ever — silently skipping every nutrition apply below.
-    if (output.volumeSignal && !isApplied(output, 'training') && nextTrainingWeekId
-      && !(output.volumeSignal > 0 && nextWeekIsDeload) && !autoAttempted('training')) {
-      markAutoAttempted('training');
-      handleApplyTraining();
-      return;
-    }
-    if (output.adjustments?.calories && output.adjustments.calories.change !== 0 && !isApplied(output, 'calories')
-      && !autoAttempted('calories')) {
-      markAutoAttempted('calories');
-      handleApplyCalories();
-      return;
-    }
-    if (output.dietBreakSuggested && !isApplied(output, 'dietBreak') && !autoAttempted('dietBreak')) {
-      markAutoAttempted('dietBreak');
-      handleApplyDietBreak();
-      return;
-    }
+    const next = pendingApplyKeys(output, {
+      autonomy: coachAutonomy, nextTrainingWeekId, nextWeekIsDeload,
+      liveWeekStartMs: localWeekStartMs(), fallbackWeekStart: weekStart,
+      offers: applyOffersRef.current,
+    }).find((key) => !autoApplyAttemptedRef.current.has(`${key}:${attemptWeek}`));
+    if (!next) { setApplyAllRequested(false); return; }
+    autoApplyAttemptedRef.current.add(`${next}:${attemptWeek}`);
+    if (next === 'deload') handleApplyDeload();
+    else if (next === 'training') handleApplyTraining();
+    else if (next === 'calories') handleApplyCalories();
+    else if (next === 'dietBreak') handleApplyDietBreak();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coachAutonomy, output, applyingKey, nextTrainingWeekId, user?.id]);
+  }, [applyAllRequested, coachAutonomy, output, applyingKey, nextTrainingWeekId, nextWeekIsDeload, user?.id]);
 
   function handleClose() {
     // The user arrived here from the Coach tab via WeeklyCheckIn. Closing
@@ -3001,6 +2976,28 @@ export default function CoachOutputScreen({ navigation, route }) {
   const caloriePreview = adjustments?.calories && !isApplied(output, 'calories')
     ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex)
     : null;
+  // s5: whether each card draws an Apply right now, from the same functions
+  // the cards use, so the combined Apply only carries changes a card offers
+  // and every change a card offers is in it (lib/coachOutput/applyAll.js).
+  const applyOffers = {
+    training: trainingOffersApply({
+      checkin: !isApplied(output, 'training') && !output?.deloadSuggested ? checkinV2 : null,
+      canApply: !!nextTrainingWeekId,
+      signal: output?.volumeSignal ?? 0,
+      applied: isApplied(output, 'training'),
+      upwardBlocked: (output?.volumeSignal ?? 0) > 0 && nextWeekIsDeload,
+    }),
+    calories: caloriesOfferApply({
+      calories: adjustments?.calories ? { ...adjustments.calories, applied: isApplied(output, 'calories') } : null,
+      hold: caloriePreview?.kind === 'floor_hold' || !!applyNotice.calories,
+      declined: isDeclined(output, 'calories'),
+    }),
+    dietBreak: dietBreakOffersApply({
+      applied: isApplied(output, 'dietBreak'),
+      notice: applyNotice.dietBreak ?? null,
+      allowApplyWithNotice: dietBreakPreviewChanged,
+    }),
+  };
   const dietBreakPreviewKcal = dietBreakSuggested && !isApplied(output, 'dietBreak') && currentTargets
     ? (computeDietBreakTargets(
       currentTargets,
@@ -3043,6 +3040,42 @@ export default function CoachOutputScreen({ navigation, route }) {
     || (!!output?.deloadSuggested && !isApplied(output, 'deload'))
     || (!!output?.dietBreakSuggested && !isApplied(output, 'dietBreak'));
   const timingLine = buildTimingLine({ checkinDayName, pending: !!hasPendingChange && !applyDisabled });
+  // s5 / F-071, F-072: with no safety hold open, the week's pending changes
+  // are applied together by ONE Apply in the decision footer, and the rows
+  // lose their own Apply so the decision reads as one. Under a hold (or in
+  // Manual mode, or for an older decision) the list is empty and each row
+  // keeps its confirm-first Apply exactly as before.
+  applyOffersRef.current = applyOffers;
+  const applyAllKeys = pendingApplyKeys(output, {
+    autonomy: coachAutonomy, nextTrainingWeekId, nextWeekIsDeload,
+    liveWeekStartMs: localWeekStartMs(), fallbackWeekStart: weekStart,
+    offers: applyOffers,
+  });
+  const combinedApply = applyAllKeys.length > 0 || applyAllRequested;
+  // One row carries the combined Apply: the hero card when its change is
+  // pending (the approved Decision frame has one Apply, under the hero),
+  // otherwise the first pending change's row, so a pending change is never
+  // left with no Apply (combinedApplyRow, lib/coachOutput/applyAll.js).
+  const heroApplyKind = combinedApplyRow(applyAllKeys, zones.heroKind);
+  const rowApply = (handler, kind) => {
+    if (applyDisabled) return undefined;
+    if (!combinedApply) return handler;
+    return kind === heroApplyKind ? handleApplyAll : undefined;
+  };
+  const handleApplyAll = () => {
+    if (applyAllRequested || applyingKey) return;
+    // A fresh tap may retry a change the last tap could not make (C1 marks
+    // each change once per walk, not for ever).
+    const attemptWeek = output?.weekStart ?? weekStart;
+    applyAllKeys.forEach((key) => autoApplyAttemptedRef.current.delete(`${key}:${attemptWeek}`));
+    setApplyAllRequested(true);
+  };
+  // The spoken name of the combined Apply: every pending change, not only
+  // the hero change printed beside it.
+  const combinedApplyValue = combinedApply && !applyDisabled
+    ? { handler: handleApplyAll, label: applyAllKeys.length > 1 ? "Apply this week's changes" : null }
+    : null;
+
   const shownHeldDecisions = visibleHeldDecisions(heldDecisions);
   // LOC-1018 (DC4): the engine's "why this week" is always drawn, on a training step-up too. The
   // approved Decision frame carries both the line under the change and this reason (bold, in the
@@ -3073,7 +3106,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   const trainingCardEl = (
     <TrainingNextWeekCard
       output={output}
-      onApply={applyDisabled ? undefined : handleApplyTraining}
+      onApply={rowApply(handleApplyTraining, 'training')}
       canApply={!!nextTrainingWeekId}
       blockFinished={blockAwaitingDecision}
       nextWeekIsDeload={nextWeekIsDeload}
@@ -3095,7 +3128,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       onApplySettled={onApplySettled}
       deloadSuggested={deloadSuggested}
       deloadNote={deloadNote}
-      onApplyDeload={applyDisabled ? undefined : handleApplyDeload}
+      onApplyDeload={rowApply(handleApplyDeload, 'training')}
       hero={zones.heroKind === 'training'}
       eyebrow={zones.heroKind === 'training' ? decisionEyebrow : null}
       footer={zones.heroKind === 'training' ? decisionFooter : null}
@@ -3105,7 +3138,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   const nutritionCardEl = (
     <NextWeekCard
       adjustments={adjustments}
-      onApplyCalories={applyDisabled ? undefined : handleApplyCalories}
+      onApplyCalories={rowApply(handleApplyCalories, 'calories')}
       onDeclineCalories={applyDisabled ? undefined : handleDeclineCalories}
       declined={isDeclined(output, 'calories')}
       applyStateFor={applyStateFor}
@@ -3124,7 +3157,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       weeksInDeficit={dietBreakWeeksInDeficit}
       continuityEvidenced={output?.dietBreakContinuityEvidenced !== false}
       applied={isApplied(output, 'dietBreak')}
-      onApply={applyDisabled ? undefined : handleApplyDietBreak}
+      onApply={rowApply(handleApplyDietBreak, 'dietBreak')}
       applyState={applyStateFor('dietBreak')}
       onApplySettled={() => onApplySettled('dietBreak')}
       energyUnit={energyUnit}
@@ -3237,6 +3270,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     reduceMotion ? undefined : FadeInDown.duration(duration).delay(i * motion.micro);
 
   return (
+    <CombinedApplyContext.Provider value={combinedApplyValue}>
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
       <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
         <View style={styles.stack}>
@@ -3470,6 +3504,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         </View>
       </Page>
     </SafeAreaView>
+    </CombinedApplyContext.Provider>
   );
 }
 

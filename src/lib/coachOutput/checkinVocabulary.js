@@ -11,6 +11,11 @@
 /** The calorie answer, stored value to display words. */
 export const CALORIE_ANSWER_WORDS = Object.freeze({
   yes: 'Hit your target',
+  // s7 / F-081 (LOC-876, owner answer 11 Dec 2026): CoachOutputScreen stores the
+  // coach's mapped answer (weeklyCoach.mapCalsAdherence turns 'yes' into 'hit'),
+  // and 'hit' had no entry, so a person who hit their target lost the Calories
+  // line altogether. Both the raw and the mapped words are listed.
+  hit: 'Hit your target',
   no: 'Off target',
   under: 'Under target',
   over: 'Over target',

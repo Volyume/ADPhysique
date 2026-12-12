@@ -100,7 +100,6 @@ import {
 import { dateOfBirthFromAgeYears } from '../lib/profileAge';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
 import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
-import { deviceLocale, defaultBodyWeightUnit, defaultHeightUnit } from '../lib/onboarding/regionUnits';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
@@ -210,6 +209,8 @@ const MAX_HEIGHT_CM = 250;
 // drift apart (F11 spirit, mirroring the sex gate). Imperial requires feet;
 // inches default to 0 for an exact "N ft" height.
 function resolveHeightCm(units, cm, ft, inches) {
+  // F-031: no unit chosen yet means no height yet.
+  if (units !== 'imperial' && units !== 'metric') return NaN;
   if (units === 'imperial') {
     return ft.trim() !== '' ? ftInToCm(ft, inches) : NaN;
   }
@@ -719,12 +720,16 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const errs = {};
     if (sex !== 'male' && sex !== 'female') errs.sex = 'Choose your biological sex.';
     if (!age || isNaN(parseInt(age, 10)) || parseInt(age, 10) < 13 || parseInt(age, 10) > 100) errs.age = 'Enter your age, 13 to 100.';
+    // F-031 (owner decision 11 Dec 2026): neither unit is pre-selected, so the
+    // unit is a required choice before the number.
     const enteredHeightCm = resolveHeightCm(localHeightUnits, heightCm, heightFt, heightIn);
-    if (!isValidHeightCm(enteredHeightCm)) errs.height = 'Enter your height.';
+    if (!localHeightUnits) errs.height = 'Choose your height units, then enter your height.';
+    else if (!isValidHeightCm(enteredHeightCm)) errs.height = 'Enter your height.';
     const bwKg = localBWUnits === 'st'
       ? stoneLbsToKg(bodyWeightSt, bodyWeightStLbs || '0')
       : parseBodyWeightToKg(bodyWeight, localBWUnits);
-    if (!bwKg || isNaN(bwKg) || bwKg < 30 || bwKg > 300) errs.weight = 'Enter your body weight.';
+    if (!localBWUnits) errs.weight = 'Choose your weight units, then enter your body weight.';
+    else if (!bwKg || isNaN(bwKg) || bwKg < 30 || bwKg > 300) errs.weight = 'Enter your body weight.';
     return errs;
   }
   function validateStep4() {
@@ -733,6 +738,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (!sessionLengthMinutes) errs.sessionLength = 'Choose your usual session length.';
     if (!daysPerWeek) errs.days = 'Choose your training days.';
     if (!equipment) errs.equipment = 'Choose your equipment.';
+    return errs;
+  }
+  function validateReminderChoices() {
+    const errs = {};
+    if (weightOfferAllowed && morningHour == null) errs.hour = 'Choose a morning reminder time.';
+    if (checkinDay == null) errs.day = 'Choose your check-in day.';
     return errs;
   }
   function validateStep7() {
@@ -809,18 +820,19 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
 
   const localUnits = 'kg';
-  // F-403: the starting units follow the phone's region (UK stone, US pounds,
-  // elsewhere kilograms; UK and US feet and inches, elsewhere centimetres).
-  // A unit the person has already chosen is kept: the profile holds it, or the
-  // store holds something other than its own initial 'st'. A restored draft
-  // overrides either (below). Only the starting choice moves: the switches
-  // beside the fields still change it, and every saved value and conversion is
-  // exactly what it was.
+  // F-031 (owner decision 11 Dec 2026) supersedes F-403's region-based starting
+  // units: NO unit is pre-selected, on any phone. A unit the person has already
+  // chosen is kept (the profile holds it, or the store holds something other
+  // than its own initial 'st'), and a restored draft overrides either (below).
+  // The number field for each measurement appears once its unit is chosen, and
+  // step 2 will not continue without both units and both numbers.
   const [localBWUnits, setLocalBWUnits] = useState(() => {
     const chosen = ['st', 'kg', 'lbs'].includes(userProfile?.bodyWeightUnits)
       ? userProfile.bodyWeightUnits
       : (['kg', 'lbs'].includes(bodyWeightUnits) ? bodyWeightUnits : null);
-    return chosen || defaultBodyWeightUnit(deviceLocale());
+    // F-031: no starting unit. Only a unit the person has already chosen (the
+    // profile, the store, or a restored draft) is kept.
+    return chosen || null;
   });
   // OB-5 (audit 02): body weight and age start EMPTY and join sex as
   // explicit-entry fields. The old prefills (80 kg, age 30) were real editable
@@ -839,7 +851,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // bulk number.
   const [bodyFat, setBodyFat] = useState('');
   const [bfSource, setBfSource] = useState('visual');
-  const [localHeightUnits, setLocalHeightUnits] = useState(() => defaultHeightUnit(deviceLocale()));
+  const [localHeightUnits, setLocalHeightUnits] = useState(null);
   // Biological sex has NO default (founder 2026-07-01): it drives the ED
   // calorie floor (1500 male / 1200 female) and BMR, so a silent 'male' default
   // could mis-floor a female. advanceFrom2 requires an explicit choice before
@@ -863,7 +875,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   // Step 2, training setup (all dropdowns / segments)
   const [experience, setExperience] = useState(null);
-  const [sessionLengthMinutes, setSessionLengthMinutes] = useState(60);
+  // F-031: no pre-selected session length; step 4 asks for it.
+  const [sessionLengthMinutes, setSessionLengthMinutes] = useState(null);
   // No default: an unanswered schedule stays unanswered until the athlete
   // answers it. See DAYS_PER_WEEK_OPTIONS above.
   const [daysPerWeek, setDaysPerWeek] = useState(null);
@@ -902,66 +915,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const [proteinOpen, setProteinOpen] = useState(false);
   const suggestedApproach = ADVANCED_PROTEIN_GOALS.includes(trainingGoal) ? 'advanced' : 'optimised';
   const proteinApproach = proteinOverride ?? suggestedApproach;
-  const [provisionalKcal, setProvisionalKcal] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function resolveProvisionalTarget() {
-      if (step !== 5 || !trainingPhase || !sex) {
-        setProvisionalKcal(null);
-        return;
-      }
-      setProvisionalKcal(null);
-      try {
-        const bwKg = localBWUnits === 'st'
-          ? stoneLbsToKg(bodyWeightSt, bodyWeightStLbs)
-          : parseBodyWeightToKg(bodyWeight, localBWUnits);
-        const hcm = localHeightUnits === 'imperial'
-          ? (!isNaN(parseInt(heightFt, 10)) ? ftInToCm(heightFt, heightIn) : null)
-          : (parseDecimalInput(heightCm) || null);
-        const ageNum = parseInt(age, 10) || null;
-        if (!Number.isFinite(bwKg) || bwKg <= 0 || !hcm || !ageNum) {
-          if (!cancelled) setProvisionalKcal(null);
-          return;
-        }
-        const bfParsed = parseDecimalInput(bodyFat);
-        const bfNum = bodyFat.trim() && Number.isFinite(bfParsed) && bfParsed > 0 && bfParsed < 60
-          ? bfParsed : null;
-        const inputs = buildNutritionEngineInputs({
-          sex,
-          age: ageNum,
-          heightCm: hcm,
-          weightKg: bwKg,
-          bodyFatPct: bfNum,
-          bodyFatSource: bfNum != null ? normaliseBodyFatSource(bfSource) : null,
-          daysPerWeek,
-          trainingPhase,
-          trainingGoal,
-          proteinApproach,
-          experience,
-        });
-        const authority = user?.id
-          ? await resolveEffectiveMaintenanceForUser(user.id, {
-            ...inputs,
-            dateOfBirth: dateOfBirthFromAgeYears(ageNum),
-          }, { persistRevalidationMarker: false })
-          : null;
-        const targets = calculateNutritionTargets({
-          ...inputs,
-          effectiveMaintenanceResidualKcal: authority?.resolved?.appliedResidualKcal ?? 0,
-        });
-        if (!cancelled) setProvisionalKcal(targets?.targetKcal ?? null);
-      } catch (_) {
-        if (!cancelled) setProvisionalKcal(null);
-      }
-    }
-    resolveProvisionalTarget();
-    return () => { cancelled = true; };
-  }, [
-    step, trainingPhase, trainingGoal, sex, age, localBWUnits, bodyWeightSt,
-    bodyWeightStLbs, bodyWeight, localHeightUnits, heightFt, heightIn, heightCm,
-    bodyFat, bfSource, daysPerWeek, proteinApproach, experience, user?.id,
-  ]);
+  // s8 / F-372 (owner answer 11 Dec 2026): no provisional calorie figure on
+  // the focus step. A number shown before full targets exist was never
+  // checked against the eating-concern withholds; the targets appear once,
+  // at the results step, where every safety rule already applies.
 
   // Changing division re-scopes the weak-point options, so drop any selected
   // muscle that the new division does not offer.
@@ -982,7 +939,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // Step 8, reminders. D228 Q5-A: there is no recovery answer to collect any
   // more; this is the profile's own value, or the default every reader uses.
   const recoveryRating = userProfile?.recoveryRating ?? DEFAULT_RECOVERY_RATING;
-  const [morningHour, setMorningHour] = useState(7);
+  // F-031: no pre-selected reminder hour or check-in day; step 8 asks for them.
+  const [morningHour, setMorningHour] = useState(null);
   // C5-P28-01 (D96): quiet hours default to 22:00 -> 07:00, so a 5 AM or 6 AM
   // pick is shifted to 07:00 at schedule time while every display kept showing
   // the picked hour. The rule itself is locked and unchanged; the picker now
@@ -995,10 +953,15 @@ export default function ProOnboardingScreen({ navigation, route }) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  const morningShift = quietHours
+  const morningShift = quietHours && morningHour != null
     ? shiftHourMinuteOutOfQuietHours(morningHour, 0, quietHours)
     : { shifted: false };
-  const [checkinDay, setCheckinDay] = useState(0);
+  const [checkinDay, setCheckinDay] = useState(null);
+  const [reminderChoicesAttempted, setReminderChoicesAttempted] = useState(false);
+  // F-144 (owner s9, 11 Dec 2026): reminders are asked for, never assumed.
+  // Nothing is pre-selected and an unanswered question means no reminders,
+  // so no weigh-in or check-in prompt is laid until the person says yes.
+  const [remindersWanted, setRemindersWanted] = useState(null);
 
   // Step 1, account. This step offers the Apple/Google buttons only. Email and
   // password is available (re-added 2026-07-21, founder order) on the Welcome
@@ -1813,12 +1776,20 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // Read fresh, at the moment of writing, from the shared verdict. When the
     // offer was withheld nothing about the morning reminder is written, so a
     // setting the person already holds is kept untouched.
-    const offerWeight = await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore });
-    weightOfferedRef.current = offerWeight;
+    // F-144: only an explicit yes turns a reminder on; the check-in day is
+    // kept either way (OB-2).
+    const wanted = remindersWanted === true;
+    // F-031: the morning reminder is never written or scheduled without an
+    // hour the person chose. Step 8 only shows (and so only asks for) the hour
+    // while the screen's safety hook allows the offer; this fresh verdict can
+    // differ from it, and then there is no chosen hour to use.
+    const offerWeight = (await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore }))
+      && morningHour != null;
+    weightOfferedRef.current = offerWeight && wanted;
     const prefs = {
       ...existingPrefs,
-      ...(offerWeight ? { morningEnabled: true, morningHour, morningMinute: 0 } : {}),
-      checkinEnabled: true,
+      ...(offerWeight ? { morningEnabled: wanted, morningHour, morningMinute: 0 } : {}),
+      checkinEnabled: wanted,
       checkinDay,
       checkinHour: 18,
       checkinMinute: 0,
@@ -1843,9 +1814,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
       if (user?.id) {
         const morningTime = `${String(morningHour).padStart(2, '0')}:00`;
         const dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkinDay] ?? 'sun';
-        if (offerWeight) await setPrefRow(user.id, 'morning_weight', { enabled: true, time_pref: morningTime });
+        if (offerWeight) await setPrefRow(user.id, 'morning_weight', { enabled: wanted, time_pref: morningTime });
         await setPrefRow(user.id, 'weekly_checkin_reminder', {
-          enabled: true,
+          enabled: wanted,
           time_pref: `${dow}_18:00`,
         });
       }
@@ -1863,6 +1834,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // stand-down, tier), and restoreNotifications re-lays everything at every
     // launch, so nothing is lost by not waiting. The cost is cosmetic: the OS
     // dialog can now appear over the build card (C5-P27-02 had moved it ahead).
+    if (!wanted) return;
     askAndLayReminders().catch((e) => {
       // eslint-disable-next-line global-require
       try { require('../lib/errorLog').logError('ProOnboarding.askAndLayReminders', e, { userId: user?.id }); } catch (_) {}
@@ -2037,8 +2009,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
     Keyboard.dismiss();
     // Coaching mode: keeping or rebuilding the plan is an explicit answer.
     if (coachingMode && !planChoice) { trackNow('onboarding_validation_blocked', { step: 8, field: 'plan_choice', mode: 'coaching_setup' }); setPlanChoiceAttempted(true); haptics.error(); return; }
-    // D228 Q5-A: step 8 has no required answer any more (the reminders carry
-    // their own defaults), so there is no gate to surface here.
+    // F-031 (owner decision 11 Dec 2026): the reminder hour and the check-in
+    // day are no longer pre-selected, so they are the one gate on this step.
+    // Nothing is scheduled until both are chosen (the hour only where the
+    // morning weight reminder is offered).
+    if (Object.keys(validateReminderChoices()).length) { trackNow('onboarding_validation_blocked', { step: 8, field: 'reminder_choices', mode: coachingMode ? 'coaching_setup' : 'full' }); setReminderChoicesAttempted(true); haptics.error(); return; }
     // Schedule fit, checked ONCE, with every answer in hand. A schedule that
     // carries the plan is never interrupted; one that does not gets the
     // athlete a real choice instead of a silently shortened plan or a
@@ -2835,7 +2810,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   onChange={(v) => { Keyboard.dismiss(); setLocalHeightUnits(v); }}
                   accessibilityLabel="Height units"
                 />
-                {localHeightUnits === 'imperial' ? (
+                {!localHeightUnits ? null : localHeightUnits === 'imperial' ? (
                   <View style={styles.pairRow}>
                     <View style={styles.pairHalf}>
                       <TextField accessibilityLabel="Height feet"
@@ -2896,7 +2871,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   onChange={(v) => { Keyboard.dismiss(); setLocalBWUnits(v); }}
                   accessibilityLabel="Body weight units"
                 />
-                {localBWUnits === 'st' ? (
+                {!localBWUnits ? null : localBWUnits === 'st' ? (
                   <View style={styles.pairRow}>
                     <View style={styles.pairHalf}>
                       <TextField accessibilityLabel="Current body weight in stones"
@@ -3430,11 +3405,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   placeholder="Choose your focus"
                   error={errors7.phase}
                 />
-                {provisionalKcal ? (
-                  <Text style={[styles.provisionalKcal, live.provisionalKcal]}>
-                    Provisionally about {provisionalKcal.toLocaleString('en-GB')} kcal a day for this focus. Your exact targets are set when your plan is built.
-                  </Text>
-                ) : null}
               </View>
 
               {/* Secondary, optional, only matters for competitive lifters
@@ -3830,15 +3800,31 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
           <View style={styles.section}>
             <Text style={[styles.fieldLabel, live.fieldLabel]}>Coaching reminders</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Would you like reminders?">
+              {[
+                { value: true, label: 'Yes, remind me' },
+                { value: false, label: 'No reminders' },
+              ].map((o) => (
+                <Chip
+                  key={o.label}
+                  label={o.label}
+                  selected={remindersWanted === o.value}
+                  onPress={() => { haptics.selection(); setRemindersWanted(o.value); }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={o.label}
+                  style={styles.planChoiceRow}
+                />
+              ))}
+            </View>
             {/* C5-P27-02 (D96): the tap that leaves this step reads as
                 "finish setup", and nothing said the phone was about to ask
                 for notification permission. One clause, so the OS dialog
                 arrives as the expected consequence of a choice already
                 explained above it. */}
             {weightOfferAllowed ? (
-              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. Your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
+              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
             ) : (
-              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a weekly check-in day. Your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
+              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
             )}
 
             {weightOfferAllowed ? (
@@ -3855,11 +3841,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   <Text style={[styles.notifSub, live.notifSub]}>
                     A quick morning weigh-in gives a cleaner trend than occasional scale checks. If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day.
                   </Text>
-                  {/* FR-4/D7: "Required" softened to "Part of your coaching" -
-                      tone only, this reminder is still non-optional; see
-                      coverage-05-first-run.md FR-4. A plain line, not a pill
-                      (F-034: nothing here looks tappable). */}
-                  <Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>
+                  {/* F-144: the reminders are optional now, so the old
+                      "Part of your coaching" line (FR-4/D7) is gone. */}
                 </View>
               </View>
 
@@ -3902,8 +3885,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   <Text style={[styles.notifSub, live.notifSub]}>
                     Pick the day you are most likely to review training, food and recovery honestly.
                   </Text>
-                  {/* FR-4/D7: as above. */}
-                  <Text style={[styles.requiredPillText, live.requiredPillText]}>Part of your coaching</Text>
                 </View>
               </View>
 
@@ -3956,6 +3937,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 <Text style={[styles.continueHint, live.continueHint]}>Still needed: keep your plan or build a new one.</Text>
               ) : null}
             </View>
+          ) : null}
+
+          {reminderChoicesAttempted && Object.keys(validateReminderChoices()).length ? (
+            <Text style={[styles.continueHint, live.continueHint]}>
+              {`Still needed: ${[validateReminderChoices().hour ? 'a morning reminder time' : null, validateReminderChoices().day ? 'a check-in day' : null].filter(Boolean).join(' and ')}.`}
+            </Text>
           ) : null}
 
           {/* A busy Continue shows the spinner (`loading`), which also stops it
@@ -4102,7 +4089,6 @@ const styles = StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, marginBottom: spacing.sm },
   labelRowText: { marginBottom: 0, flexShrink: 1 },
   // A3: provisional energy line under the focus dropdown (step 5).
-  provisionalKcal: { marginTop: spacing.xs },
   measuredRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   // Protein target collapsible (step 3). Collapsed by default, the header
   // shows the chosen tier; expanding reveals the three tiers to pick from.
@@ -4140,7 +4126,6 @@ const styles = StyleSheet.create({
   notifCopy: { flex: 1, minWidth: 0 },
   notifTitle: { marginBottom: spacing.xxs },
   notifSub: {},
-  requiredPillText: { marginTop: spacing.xs },
 
   coachCard: {
     borderRadius: redesignTokens.round.panel,
@@ -4193,7 +4178,6 @@ function buildLiveStyles(t) {
     continueHint: role('detail', c.textSecondary),
     fieldLabel: role('label', c.textPrimary),
     fieldHint: role('detail', c.textMuted),
-    provisionalKcal: role('detail', c.textSecondary),
     proteinOptLabel: role('labelStrong', c.textPrimary),
     proteinOptRange: role('detail', c.textMuted),
     proteinOptDesc: role('detail', c.textSecondary),
@@ -4204,7 +4188,6 @@ function buildLiveStyles(t) {
     notifSection: { backgroundColor: c.surface },
     notifTitle: role('labelStrong', c.textPrimary),
     notifSub: role('detail', c.textMuted),
-    requiredPillText: role('detail', c.textMuted),
     coachCard: { backgroundColor: c.surface },
     coachCardTitle: role('labelStrong', c.textPrimary),
     coachCardBody: role('sub', c.textSecondary),

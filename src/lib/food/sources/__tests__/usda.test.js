@@ -1,69 +1,122 @@
 /**
- * AC-12 (codex-adversarial-audit-triage-2026-07-12.md): the USDA API key
- * must be read via STATIC `process.env.EXPO_PUBLIC_...` dot-access.
+ * F-259 (owner decision 11 Dec 2026): "the US food-database key moves behind
+ * our own server call so it is not inside the app".
  *
- * babel-preset-expo / Metro only inline EXPO_PUBLIC_* vars at build time
- * when the access is a static dot path; a computed lookup
- * (`process.env[name]`) is never inlined, so in a release bundle it
- * resolves to undefined and USDA silently never runs. Jest has a real
- * process.env, so a behavioural test against `_apiKey()` cannot tell the
- * two forms apart -- both "work" under Jest even though only the static
- * form survives a release build. This suite pins the fix at the source
- * level (the only way to catch a regression back to computed access)
- * plus a behavioural check that the key is still read correctly.
+ * Replaces the AC-12 static-dot-access pins: the key must not be read by the
+ * app at all. A build-time EXPO_PUBLIC_ value is compiled into the bundle
+ * where anyone can read it, which is the defect. This suite pins, at source
+ * level and behaviourally, that:
+ *   - nothing in the app, the build workflows or the example env reads or
+ *     injects a USDA key;
+ *   - every lookup goes through the signed-in `usda-proxy` function;
+ *   - the function holds the key as a secret, checks the caller, allows only
+ *     three operations and never puts the key in a URL.
  */
 import fs from 'fs';
 import path from 'path';
-import { searchUsda, lookupUsdaById, lookupBarcodeUsda } from '../usda';
 
-const SOURCE = fs.readFileSync(
-  path.join(__dirname, '../usda.js'),
-  'utf8',
-);
+const mockInvoke = jest.fn();
+const mockClient = { current: { functions: { invoke: (...a) => mockInvoke(...a) } } };
+jest.mock('../../../supabase', () => ({ getSupabaseClient: () => mockClient.current }));
+jest.mock('../../../errorLog', () => ({ logWarn: jest.fn(), logError: jest.fn(), logInfo: jest.fn() }));
 
-describe('AC-12: USDA key read via static dot-access', () => {
-  test('the key is read via process.env.EXPO_PUBLIC_USDA_API_KEY (static dot-access)', () => {
-    expect(SOURCE).toMatch(/process\.env\.EXPO_PUBLIC_USDA_API_KEY/);
+const { searchUsda, lookupUsdaById, lookupBarcodeUsda } = require('../usda');
+
+const root = path.join(__dirname, '..', '..', '..', '..', '..');
+const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+
+describe('the key is not in the app', () => {
+  test('the source reads no env key and never calls USDA itself', () => {
+    const src = read('src', 'lib', 'food', 'sources', 'usda.js');
+    expect(src).not.toMatch(/process\.env/);
+    expect(src).not.toMatch(/X-Api-Key/);
+    expect(src).not.toMatch(/api\.nal\.usda\.gov/);
+    expect(src).not.toMatch(/\bfetch\(/);
   });
 
-  test('no computed process.env[...] lookup remains for the USDA key', () => {
-    expect(SOURCE).not.toMatch(/process\.env\[[^\]]*USDA[^\]]*\]/);
+  test('no EXPO_PUBLIC USDA key is injected by a workflow or documented as an app setting', () => {
+    for (const f of [
+      ['.github', 'workflows', 'build-ios.yml'],
+      ['.github', 'workflows', 'build-android.yml'],
+      ['.env.example'],
+    ]) {
+      const text = read(...f);
+      const live = text.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+      expect(live).not.toMatch(/USDA/);
+    }
   });
 
-  describe('behavioural: functions short-circuit without the key', () => {
-    const realEnv = process.env.EXPO_PUBLIC_USDA_API_KEY;
-    afterEach(() => {
-      if (realEnv === undefined) delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-      else process.env.EXPO_PUBLIC_USDA_API_KEY = realEnv;
-    });
+  test('no source file in src/ reads EXPO_PUBLIC_USDA', () => {
+    const hits = [];
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'node_modules') walk(full); }
+        else if (/\.js$/.test(e.name) && /EXPO_PUBLIC_USDA/.test(fs.readFileSync(full, 'utf8'))) hits.push(full);
+      }
+    };
+    walk(path.join(root, 'src'));
+    expect(hits).toEqual([]);
+  });
+});
 
-    test('searchUsda returns [] with no key set, and never calls fetch', async () => {
-      delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-      const realFetch = global.fetch;
-      global.fetch = jest.fn();
-      await expect(searchUsda('chicken breast')).resolves.toEqual([]);
-      expect(global.fetch).not.toHaveBeenCalled();
-      global.fetch = realFetch;
-    });
+describe('every lookup goes through usda-proxy', () => {
+  beforeEach(() => { mockInvoke.mockReset(); mockClient.current = { functions: { invoke: (...a) => mockInvoke(...a) } }; });
 
-    test('lookupUsdaById and lookupBarcodeUsda return null with no key set', async () => {
-      delete process.env.EXPO_PUBLIC_USDA_API_KEY;
-      await expect(lookupUsdaById('123')).resolves.toBeNull();
-      await expect(lookupBarcodeUsda('012345678905')).resolves.toBeNull();
-    });
+  test('search, by id and barcode send the three allowed operations', async () => {
+    mockInvoke.mockResolvedValue({ data: { foods: [] }, error: null });
+    await searchUsda('chicken breast', 7);
+    await lookupUsdaById(99);
+    await lookupBarcodeUsda('012345678905');
+    expect(mockInvoke.mock.calls.map((c) => [c[0], c[1].body.op])).toEqual([
+      ['usda-proxy', 'search'], ['usda-proxy', 'byId'], ['usda-proxy', 'barcode'],
+    ]);
+    expect(mockInvoke.mock.calls[1][1].body.fdcId).toBe('99');
+  });
 
-    test('searchUsda issues a request with the key in the X-Api-Key header once set', async () => {
-      process.env.EXPO_PUBLIC_USDA_API_KEY = 'test-key-123';
-      const realFetch = global.fetch;
-      global.fetch = jest.fn(async () => ({
-        ok: true,
-        json: async () => ({ foods: [] }),
-      }));
-      await searchUsda('chicken breast');
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      const [, opts] = global.fetch.mock.calls[0];
-      expect(opts.headers['X-Api-Key']).toBe('test-key-123');
-      global.fetch = realFetch;
-    });
+  test('no client (signed out, offline boot): empty result, no throw, no call', async () => {
+    mockClient.current = null;
+    await expect(searchUsda('chicken')).resolves.toEqual([]);
+    await expect(lookupUsdaById('1')).resolves.toBeNull();
+    await expect(lookupBarcodeUsda('012345678905')).resolves.toBeNull();
+    expect(mockInvoke).not.toHaveBeenCalled();
+  });
+
+  test('a function that never answers gives an empty result within the time bound', async () => {
+    jest.useFakeTimers();
+    mockInvoke.mockReturnValue(new Promise(() => {}));
+    const p = searchUsda('chicken');
+    await jest.advanceTimersByTimeAsync(3100);
+    await expect(p).resolves.toEqual([]);
+    jest.useRealTimers();
+  });
+});
+
+describe('the usda-proxy function', () => {
+  const fn = read('supabase', 'functions', 'usda-proxy', 'index.ts');
+
+  test('holds the key as a secret and sends it as a header, never in the URL', () => {
+    expect(fn).toMatch(/Deno\.env\.get\('USDA_API_KEY'\)/);
+    expect(fn).toMatch(/'X-Api-Key': usdaKey/);
+    expect(fn).not.toMatch(/api_key=|\$\{usdaKey\}/);
+  });
+
+  test('requires a signed-in caller', () => {
+    expect(fn).toMatch(/auth\.getUser\(\)/);
+    expect(fn).toMatch(/Missing Authorization header[\s\S]{0,40}401/);
+    expect(fn).toMatch(/Not authenticated[\s\S]{0,40}401/);
+  });
+
+  test('allows only search, byId and barcode, with encoded and validated inputs', () => {
+    const ops = [...fn.matchAll(/op === '([A-Za-z]+)'/g)].map((m) => m[1]);
+    expect(ops).toEqual(['search', 'byId', 'barcode']);
+    expect(fn).toMatch(/encodeURIComponent\(q\)/);
+    expect(fn).toMatch(/\^\\d\{1,12\}\$/);
+    expect(fn).toMatch(/\^\\d\{6,14\}\$/);
+  });
+
+  test('sends nothing about the person to USDA', () => {
+    const upstream = fn.slice(fn.indexOf('const upstream'));
+    expect(upstream).not.toMatch(/user\.|userId|email/);
   });
 });

@@ -11,6 +11,7 @@ import {
   markAuthDeletionPending,
   establishAuthDeletionBackstop,
   clearDeletedAccountStorage,
+  retryCredentialDeletion,
 } from '../lib/deletionRetry';
 import { audit } from '../lib/observability';
 import { clearTrainingStatus } from '../lib/trainingStatus';
@@ -348,7 +349,11 @@ export default function useAccountActions() {
             if (rpcErr) {
               cloudOk = false;
               logError('SettingsScreen.deleteAccount.rpc', rpcErr, { userId });
-            } else {
+            } else if (!(await retryCredentialDeletion(sb))) {
+              // F-004: the data rows are wiped; the credential deletion was
+              // just retried once while the session is valid and still did
+              // not go through (the retry succeeding falls through as a
+              // complete deletion).
               // The RPC wiped the data rows but the auth.users row is
               // still there. Not full success: mark it pending so the
               // Edge Function is retried on the next sign-in.
@@ -477,8 +482,8 @@ export default function useAccountActions() {
       if (authRemovalPending && authRetryDurable) {
         await new Promise((resolve) => {
           appAlert(
-            'Account data deleted',
-            'All your data has been deleted. One step is still pending: removing your sign-in details, which we could not reach just now. If you ever sign in again with the same Apple or Google account, we will finish removing them automatically before anything else happens.',
+            'Your data is deleted',
+            'All your data has been deleted. One step is still waiting: removing your sign-in details. We tried twice and could not reach the server just now. You do not need to do anything. We will finish it for you automatically, and if you sign in again with the same Apple, Google or email account we will finish it first, before anything else happens.',
             [{ text: 'OK', onPress: resolve }],
             { cancelable: false },
           );

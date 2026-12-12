@@ -454,6 +454,31 @@ export async function signUpWithEmail(email, password) {
   return result;
 }
 
+// F-025 (owner decision 11 Dec 2026): send the sign-up confirmation again.
+// Same binding as signUpWithEmail: the new link carries a fresh nonce from a
+// flow this app began, so the callback is accepted exactly as the first was
+// (authDeepLink.js is untouched).
+export async function resendSignupEmail(email) {
+  const c = getSupabaseClient();
+  if (!c) return { data: null, error: { message: 'Cloud sign-in is not available right now.' } };
+  // eslint-disable-next-line global-require
+  const nonce = await require('./authCallbackState').beginAuthFlow('signup', email);
+  if (!nonce) return { data: null, error: { message: 'Could not start a secure sign-up flow. Try again.' } };
+  let result;
+  try {
+    result = await withAuthTimeout(c.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${OAUTH_REDIRECT_URL}auth-callback?state=${nonce}` },
+    }));
+  } catch (e) {
+    result = { data: null, error: { message: e?.message ?? AUTH_TIMEOUT_MESSAGE } };
+  }
+  // eslint-disable-next-line global-require
+  if (result?.error) await require('./authCallbackState').clearAuthFlow();
+  return result;
+}
+
 export async function signOut() {
   // A pending auth-flow window must never survive an account boundary: it would
   // let a callback started by the previous user be adopted by the next.

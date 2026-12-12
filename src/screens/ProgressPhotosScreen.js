@@ -45,6 +45,7 @@ import {
   listProgressScanEntries,
 } from '../lib/progressScanStore';
 import { isProgressScanCalibrationExportAllowed } from '../lib/progressScanCalibrationAccess';
+import { photoAgeVerdict, photoCaptureAllowed, photoScoringAllowed, photoAgeNote } from '../lib/progressPhotoEligibility';
 import { getUserBodyProfile } from '../lib/database';
 import {
   getProgressScanCapturePreferences,
@@ -110,6 +111,7 @@ import {
   RECALIBRATION_NOTE_TEXT,
 } from '../lib/progressScanResultsContract';
 import {
+  getProgressScanHideExactPreference,
   getProgressScanMeaningMomentSeen,
   getSeenRecalibrationScanIds,
   markRecalibrationNoteSeen,
@@ -195,6 +197,32 @@ export default function ProgressPhotosScreen({ navigation }) {
   const [, setBusy] = useState(false);
   const [calm, setCalm] = useState(false);
   const suppressed = photoSuppressed || calm;
+  // s3 / F-101, F-102 (owner answer 11 Dec 2026): photos are for adults only
+  // (an unknown date of birth fails closed), and a set is analysed and scored
+  // only for an adult outside calm mode, an open flag or a failed read. The
+  // ref lets the async capture and finish paths re-check at the moment they
+  // would analyse, so a mode switched on mid-set still stops the score.
+  // The date of birth lives on the body profile (the store copy as a
+  // fallback). Until it has been read the verdict is 'pending': capture stays
+  // closed but no age note is drawn, so an adult never sees it flash.
+  const storeDateOfBirth = useAppStore((s) => s.userProfile?.dateOfBirth ?? null);
+  const [bodyDateOfBirth, setBodyDateOfBirth] = useState(undefined);
+  useEffect(() => {
+    let alive = true;
+    if (!userId) { setBodyDateOfBirth(null); return undefined; }
+    getUserBodyProfile(userId)
+      .then((p) => { if (alive) setBodyDateOfBirth(p?.dateOfBirth ?? null); })
+      .catch(() => { if (alive) setBodyDateOfBirth(null); }); // fails closed via 'unknown'
+    return () => { alive = false; };
+  }, [userId]);
+  const ageVerdict = useMemo(
+    () => (bodyDateOfBirth === undefined ? 'pending' : photoAgeVerdict(bodyDateOfBirth ?? storeDateOfBirth)),
+    [bodyDateOfBirth, storeDateOfBirth],
+  );
+  const captureAllowed = photoCaptureAllowed(ageVerdict);
+  const scoringAllowed = photoScoringAllowed({ ageVerdict, suppressed });
+  const scoringAllowedRef = useRef(scoringAllowed);
+  scoringAllowedRef.current = scoringAllowed;
   const [poseFilter, setPoseFilter] = useState('all');
   // Timeline navigation (neutral, spec PART 2): a newest/oldest sort and an
   // optional date-range filter. Both compose with the pose filter; both are
@@ -215,6 +243,10 @@ export default function ProgressPhotosScreen({ navigation }) {
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareInitialName, setCompareInitialName] = useState(null);
   const [scanCompareOpen, setScanCompareOpen] = useState(false);
+  // F-261: one hide-exact rule. This screen reads the same device preference
+  // the Coach screen reads, and starts hidden so a pending read never shows
+  // a number.
+  const [hideExactScans, setHideExactScans] = useState(true);
   const [trendOpen, setTrendOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   // Wave 3 results contract: the Low-tier "Show score anyway" affordance is
@@ -323,11 +355,13 @@ export default function ProgressPhotosScreen({ navigation }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [ids, seenMeaningMoment] = await Promise.all([
+      const [ids, seenMeaningMoment, hideExact] = await Promise.all([
         getSeenRecalibrationScanIds(),
         getProgressScanMeaningMomentSeen(),
+        getProgressScanHideExactPreference(),
       ]);
       if (!alive) return;
+      setHideExactScans(hideExact !== false);
       setSeenRecalibrationIds(ids);
       setMeaningMomentSeen(seenMeaningMoment);
     })();
@@ -574,8 +608,10 @@ export default function ProgressPhotosScreen({ navigation }) {
     latestPartial: latestPartialCapture,
     canScan: !!userId,
     readOnly: false,
-    includeScan: true,
-  }), [latestPartialCapture, userId]);
+    // F-102: no scored set can be started unless scoring is allowed; the
+    // plain photo routes stay.
+    includeScan: scoringAllowed,
+  }), [latestPartialCapture, userId, scoringAllowed]);
 
   const hasRange = Number.isFinite(rangeFrom) || Number.isFinite(rangeTo);
   // Plain label for the date-range pill; "to" reads calmer than a dash and
@@ -624,6 +660,7 @@ export default function ProgressPhotosScreen({ navigation }) {
 
   async function openProgressScan(mode = 'guided', opts = {}) {
     if (!userId) return;
+    if (!scoringAllowedRef.current) return; // F-101, F-102: never start a scored set
     const capturedAt = Number.isFinite(opts.capturedAt) ? opts.capturedAt : Date.now();
     const cadence = shouldGateProgressScanStart(scans, capturedAt, PROGRESS_SCAN_MIN_INTERVAL_MS);
     if (cadence.gated && !opts.skipCadence) {
@@ -682,6 +719,13 @@ export default function ProgressPhotosScreen({ navigation }) {
     try {
       let finished = false;
       try {
+        // F-102: never finish (analyse and store a score) once scoring is
+        // closed; the draft goes, the photos already saved stay as photos.
+        if (!scoringAllowedRef.current) {
+          await deleteProgressScanSession(userId, scanId, { deleteFiles: false }).catch(() => false);
+          setScanFlow(null);
+          return;
+        }
         const profile = useAppStore.getState().userProfile || {};
         const bodyProfile = await getUserBodyProfile(userId).catch(() => null);
         await finishProgressScanSession(userId, scanId, buildProgressScanFinishPayload(profile, bodyProfile, userSex));
@@ -860,6 +904,15 @@ export default function ProgressPhotosScreen({ navigation }) {
     // count itself (progress-photos wave 2, founder gate F3 baseline framing;
     // the firmer retake nudge only applies here, where analysis actually runs).
     const isFirstPose = isFirstPoseCapture(enriched, pose);
+    // F-102: calm mode, a flag or a failed read arrived mid-set. The photo is
+    // kept as a plain progress photo; the scan draft is dropped (its files
+    // kept) so nothing is analysed or stored as a score.
+    if (!scoringAllowedRef.current) {
+      setScanFlow(null);
+      await deleteProgressScanSession(userId, flow.scanId, { deleteFiles: false }).catch(() => false);
+      openDetailsForCaptured(name, pose);
+      return;
+    }
     try {
       setBusy(true);
       const vision = await analyseProgressScanPhoto({ uri: saved.uri, pose });
@@ -896,6 +949,7 @@ export default function ProgressPhotosScreen({ navigation }) {
   }
 
   function onAdd() {
+    if (!captureAllowed) return; // F-101: adults only
     setCaptureRouteOpen(true);
   }
 
@@ -1537,7 +1591,10 @@ export default function ProgressPhotosScreen({ navigation }) {
         {!loading && latest ? renderLatestSet(latest) : null}
 
         <View style={styles.section}>
-          {!loading && photos.length === 0 ? (
+          {!captureAllowed ? (
+            // F-101: in place of capture, one calm line saying why.
+            photoAgeNote(ageVerdict) ? <Role role="body" muted testID="photo-age-note">{photoAgeNote(ageVerdict)}</Role> : null
+          ) : !loading && photos.length === 0 ? (
             <>
               <Role role="body" muted>Front, back and side photos once a week show change the scale cannot.</Role>
               {/* sweep-allow competing-primary: this is the empty library's one primary; Compare, the Latest set's primary, is drawn only once a set exists, so never both */}
@@ -1676,7 +1733,7 @@ export default function ProgressPhotosScreen({ navigation }) {
       >
         <ProgressScanCompare
           scans={scoredScans}
-          hideExact={false}
+          hideExact={hideExactScans}
           onClose={() => setScanCompareOpen(false)}
         />
       </Modal>
