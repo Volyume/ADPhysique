@@ -58,6 +58,7 @@ import { celebrateRecord, toastRecord } from '../components/workout/session/reco
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
+import { plateCaption } from '../lib/plateCaption';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, DEFAULT_BAR_KG } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -6176,6 +6177,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const warmupQueued = !!warmupQueue && warmupQueue.exerciseId === (exercise?.id ?? null) && isWarmupEntry;
   const warmupEntryWeight = parseDecimalInput(currentSet.weight);
   const warmupBarbell = BARBELL_EQUIPMENT.test(exercise?.equipment || '');
+  // LOC-1090 (F-173): a read-only line saying how the typed weight loads on the
+  // bar. Barbell weight-by-reps work only; a caption, never an editor.
+  const platesLine = warmupBarbell && setTableKind === 'weight_reps'
+    ? plateCaption(warmupEntryWeight, barWeight || DEFAULT_BAR_KG, units)
+    : null;
   const canAddWarmups = !!exercise?.id
     && exercise.compoundIsolation === 'compound'
     && setTableKind === 'weight_reps'
@@ -6936,6 +6942,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           </View>
+          {platesLine ? (
+            <Type role="detailSmall" tone="muted" style={styles.platesLine} testID="volyume-plate-caption">{platesLine}</Type>
+          ) : null}
           {/* Add set is the one under-table verb the loop uses often; Remove
               set, Swap and Film live in the exercise menu, so the four are no
               longer drawn with the same weight. */}
@@ -7324,6 +7333,7 @@ const styles = StyleSheet.create({
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
   focus: { gap: spacing.md },
   warmupAction: { alignSelf: 'flex-start' },
+  platesLine: { marginTop: redesignTokens.space.xs },
   underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },
   advance: { marginTop: spacing.sm },
   noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },

@@ -1,0 +1,45 @@
+/**
+ * plateCaption: the read-only line under the weight on a barbell exercise,
+ * "20 kg bar + 2 × 25 kg each side" (LOC-1090, F-173).
+ *
+ * A caption, not a calculator: it never edits the weight, offers no plate
+ * picker and keeps no inventory (D57: the plate calculator stays out). It
+ * only says how the weight already typed is loaded on a standard bar, so a
+ * lifter at the rack does not do the sum. Pure, no I/O, deterministic.
+ *
+ * Plates are the usual full set. The weight minus the bar is shared equally
+ * between the two sides and filled greedily from the heaviest plate. When the
+ * weight cannot be made exactly (a half kilo that no pair of plates gives, a
+ * number at or below the bar) there is no caption rather than a wrong one.
+ */
+import { weightFigure } from './format';
+
+export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+export const PLATES_LB = [45, 35, 25, 10, 5, 2.5];
+
+/**
+ * @param {number|string} total  the weight in the person's gym unit
+ * @param {number} bar           the bar in the same unit
+ * @param {'kg'|'lbs'} [unit='kg']
+ * @returns {string|null} the caption, or null when there is nothing exact to say
+ */
+export function plateCaption(total, bar, unit = 'kg') {
+  const t = Number(total);
+  const b = Number(bar);
+  if (total == null || total === '' || !Number.isFinite(t) || !Number.isFinite(b) || b <= 0) return null;
+  const lb = unit === 'lbs';
+  const perSide = Math.round(((t - b) / 2) * 1000) / 1000;
+  if (!(perSide > 0)) return null;
+  let left = perSide;
+  const picks = [];
+  for (const plate of (lb ? PLATES_LB : PLATES_KG)) {
+    const count = Math.floor(left / plate + 1e-9);
+    if (count > 0) {
+      picks.push(count > 1 ? `${count} × ${weightFigure(plate)}` : weightFigure(plate));
+      left = Math.round((left - count * plate) * 1000) / 1000;
+    }
+  }
+  if (left > 0 || picks.length === 0) return null;
+  const u = lb ? 'lb' : 'kg';
+  return `${weightFigure(b)} ${u} bar + ${picks.join(' + ')} ${u} each side`;
+}

@@ -1,0 +1,105 @@
+/**
+ * LOC-1090 (LOC-855 piece 20c-2): F-173 (plate caption beside the weight) and
+ * F-175 (a bar-weight setting).
+ *
+ * Written to fail on main: there was no plateCaption module, no setBarWeight
+ * (its setter was deleted under D95, so nothing could write bar_weight and it
+ * was fixed at 20 kg), and no Settings row. Pins that:
+ *  - the caption is exact or absent, never a wrong sum;
+ *  - the bar is bounded so a bad synced value cannot reach the ramp or caption;
+ *  - the store writes the bar through the profile + per-field timestamp path
+ *    that the existing push and merge carry;
+ *  - Settings > Workout offers the row and the logger shows the caption only on
+ *    barbell weight-by-reps work, as a caption (no plate picker or calculator).
+ */
+import fs from 'fs';
+import path from 'path';
+import { plateCaption } from '../plateCaption';
+import { normaliseBarWeightKg, warmupRamp } from '../warmupRamp';
+
+const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
+
+describe('plateCaption (F-173)', () => {
+  test('the example from the register', () => {
+    expect(plateCaption(70, 20)).toBe('20 kg bar + 2 × 25 kg each side');
+  });
+  test('mixed plates, heaviest first, single plates written once', () => {
+    expect(plateCaption(100, 20)).toBe('20 kg bar + 25 + 15 kg each side');
+    expect(plateCaption(52.5, 20)).toBe('20 kg bar + 15 + 1.25 kg each side');
+    expect(plateCaption('62.5', 20)).toBe('20 kg bar + 20 + 1.25 kg each side');
+  });
+  test('uses the lifter\'s own bar', () => {
+    expect(plateCaption(55, 15)).toBe('15 kg bar + 20 kg each side');
+    expect(plateCaption(60, 25)).toBe('25 kg bar + 15 + 2.5 kg each side');
+  });
+  test('pounds use the pound plates', () => {
+    expect(plateCaption(135, 45, 'lbs')).toBe('45 lb bar + 45 lb each side');
+    expect(plateCaption(225, 45, 'lbs')).toBe('45 lb bar + 2 × 45 lb each side');
+  });
+  test('no caption rather than a wrong one', () => {
+    expect(plateCaption(20, 20)).toBeNull();
+    expect(plateCaption(15, 20)).toBeNull();
+    expect(plateCaption(21, 20)).toBeNull(); // 0.5 kg a side: no such plate
+    expect(plateCaption('', 20)).toBeNull();
+    expect(plateCaption(NaN, 20)).toBeNull();
+    expect(plateCaption(null, 20)).toBeNull();
+    expect(plateCaption(70, 0)).toBeNull();
+  });
+  test('every caption adds back to the weight', () => {
+    for (let w = 22.5; w <= 300; w += 2.5) {
+      const c = plateCaption(w, 20);
+      if (!c) continue;
+      const sides = c.replace(/^.* bar \+ /, '').replace(/ kg each side$/, '').split(' + ');
+      const perSide = sides.reduce((a, p) => {
+        const m = p.match(/^(?:(\d+) × )?([\d.]+)$/);
+        return a + (m[1] ? Number(m[1]) : 1) * Number(m[2]);
+      }, 0);
+      expect(20 + 2 * perSide).toBeCloseTo(w, 6);
+    }
+  });
+});
+
+describe('normaliseBarWeightKg (F-175)', () => {
+  test('keeps a valid bar, brings anything else to the nearest valid half kilo or the default', () => {
+    expect(normaliseBarWeightKg(15)).toBe(15);
+    expect(normaliseBarWeightKg('25')).toBe(25);
+    expect(normaliseBarWeightKg(20.3)).toBe(20.5);
+    expect(normaliseBarWeightKg(2)).toBe(5);
+    expect(normaliseBarWeightKg(400)).toBe(30);
+    expect(normaliseBarWeightKg(undefined)).toBe(20);
+    expect(normaliseBarWeightKg('')).toBe(20);
+    expect(normaliseBarWeightKg('abc')).toBe(20);
+  });
+  test('the warm-up ramp starts from the chosen bar', () => {
+    const ramp = warmupRamp(100, { isBarbell: true, barKg: 15 });
+    expect(ramp[0]).toEqual({ weight: 15, reps: 10, isBar: true });
+  });
+});
+
+describe('store, Settings and logger wiring', () => {
+  const STORE = read('store/useAppStore.js');
+  const SETTINGS = read('screens/SettingsWorkoutScreen.js');
+  const SCREEN = read('screens/ActiveWorkoutScreen.js');
+
+  test('setBarWeight writes the profile and its field timestamp, then pushes', () => {
+    const at = STORE.indexOf('setBarWeight: async');
+    expect(at).toBeGreaterThan(0);
+    const body = STORE.slice(at, STORE.indexOf('\n  },\n', at));
+    expect(body).toMatch(/normaliseBarWeightKg\(value\)/);
+    expect(body).toMatch(/\{ \.\.\.\(userProfile \|\| \{\}\), barWeight \}/);
+    expect(body).toMatch(/_stampProfileFields\(\['barWeight'\]\)/);
+    expect(body).toMatch(/_persistProfileTimestamps/);
+    expect(body).toMatch(/pushPrefSoon/);
+  });
+  test('Settings > Workout has the Bar weight row on the bar bounds', () => {
+    expect(SETTINGS).toMatch(/label="Bar weight"/);
+    expect(SETTINGS).toMatch(/onChange=\{setBarWeight\}/);
+    expect(SETTINGS).toMatch(/min=\{BAR_KG_MIN\}/);
+    expect(SETTINGS).toMatch(/max=\{BAR_KG_MAX\}/);
+  });
+  test('the logger shows the caption on barbell weight-by-reps work only, as text', () => {
+    expect(SCREEN).toMatch(/warmupBarbell && setTableKind === 'weight_reps'\s*\?\s*plateCaption\(/);
+    expect(SCREEN).toMatch(/testID="volyume-plate-caption"/);
+    expect(SCREEN).not.toMatch(/calculatePlates|showPlates|Plate calculator/);
+  });
+});

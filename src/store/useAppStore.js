@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { A11Y_PREFS_KEY, loadA11yPrefs } from '../lib/accessibilityPrefs';
 import { PRIVACY_PREFS_KEY, loadPrivacyPrefs } from '../lib/privacyPrefs';
 import { safeIntInRange } from '../lib/nativeSafe';
+import { normaliseBarWeightKg } from '../lib/warmupRamp';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -2418,16 +2419,29 @@ const useAppStore = create((set, get) => ({
     pushPrefSoon(user.id, key, value);
   },
 
-  // Bar weight, persisted alongside units and hydrated from the synced
-  // bar_weight column. READ-ONLY at runtime: the Settings row that edited it
-  // was removed at founder request (SettingsProfileScreen.js:227-231) and its
-  // setter was deleted under D95 (AUDIT-DEFERRED-TELEMETRY S-1) as a dead
-  // runtime control. The VALUE stays live - ActiveWorkoutScreen reads it as
-  // the warm-up ramp's bar weight - and so do the column, the
-  // PROFILE_FIELDS_TRACKED entry and every hydration path. Restoring a
-  // control means restoring a setter, not resurrecting a plate calculator
-  // (D57: the plate calculator never reappears).
+  // Bar weight in kilograms, persisted alongside units and hydrated from the
+  // synced bar_weight column. LOC-1090 (F-175): Settings > Workout edits it
+  // again through setBarWeight, which writes the profile and the per-field
+  // timestamp exactly as setBodyWeightUnits does, so the existing push and
+  // merge carry it. The warm-up ramp and its sheet read it. It sets the empty
+  // bar the ramp starts from and the plate caption subtracts; it is not a
+  // plate calculator (D57: that never reappears).
   barWeight: 20,
+  setBarWeight: async (value) => {
+    const barWeight = normaliseBarWeightKg(value);
+    set({ barWeight });
+    const { user, userProfile, _stampProfileFields } = get();
+    if (user?.id) {
+      const updated = { ...(userProfile || {}), barWeight };
+      const key = PROFILE_KEY_PFX + user.id;
+      const json = JSON.stringify(updated);
+      try { await AsyncStorage.setItem(key, json); } catch (_) {}
+      set({ userProfile: updated });
+      _stampProfileFields(['barWeight']);
+      await _persistProfileTimestamps(user.id, get().userProfileFieldUpdatedAt);
+      pushPrefSoon(user.id, key, json);
+    }
+  },
 
   // ── Accessibility preferences ─────────────────────────────────────────
   // Loaded from AsyncStorage on first read via initAccessibility(). Each

@@ -16,6 +16,8 @@ import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { formatRestSeconds } from '../lib/restDuration';
+import { BAR_KG_MIN, BAR_KG_MAX, BAR_KG_STEP, normaliseBarWeightKg } from '../lib/warmupRamp';
+import { kg } from '../lib/format';
 
 // The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
 // the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
@@ -89,6 +91,7 @@ export default function SettingsWorkoutScreen() {
     restEndAlertEnabled, setRestEndAlertEnabled,
     restSoundsEnabled, setRestSoundsEnabled,
     workoutPrefsLoaded, loadWorkoutPrefs,
+    barWeight, setBarWeight,
   } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
@@ -105,6 +108,8 @@ export default function SettingsWorkoutScreen() {
     setRestEndAlertEnabled: s.setRestEndAlertEnabled,
     workoutPrefsLoaded: s.workoutPrefsLoaded,
     loadWorkoutPrefs: s.loadWorkoutPrefs,
+    barWeight: s.barWeight,
+    setBarWeight: s.setBarWeight,
   })));
 
   // E6A exact alarms: Android 12+ batches alarms unless the user grants the
@@ -178,6 +183,29 @@ export default function SettingsWorkoutScreen() {
               increaseLabel="Increase Default rest timer"
               valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
               formatValue={formatRestSeconds}
+            />
+          }
+        />
+
+        {/* LOC-1090 (F-175): the bar the warm-up ramp starts from and the plate caption subtracts. */}
+        <SettingRow
+          icon="barbell-outline"
+          label="Bar weight"
+          sub="The empty bar on your barbell lifts. Warm-up sets start from it and the plate line under the weight counts it."
+          showArrow={false}
+          rightElement={
+            <NumericStepper
+              value={normaliseBarWeightKg(barWeight)}
+              onChange={setBarWeight}
+              min={BAR_KG_MIN}
+              max={BAR_KG_MAX}
+              step={BAR_KG_STEP}
+              size={stackedText ? 'md' : 'compact'}
+              label="bar weight"
+              decreaseLabel="Decrease Bar weight"
+              increaseLabel="Increase Bar weight"
+              valueLabel={`Bar weight ${kg(normaliseBarWeightKg(barWeight))}`}
+              formatValue={(v) => kg(v)}
             />
           }
         />

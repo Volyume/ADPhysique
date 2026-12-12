@@ -52,6 +52,22 @@ const roundTo = (kg, inc) => Math.round(kg / inc) * inc;
 // consumed by the warm-up ramp's bar floor below.
 export const DEFAULT_BAR_KG = 20;
 
+// LOC-1090 (F-175): the range Settings > Workout offers for the bar, in kg.
+// 15 kg is a women's bar, 20 kg the standard bar, up to 30 kg for a specialty
+// bar. A stored or typed value outside it, or not a number, is brought back
+// to the nearest valid half kilo (the default for junk) so a bad synced value
+// can never reach the ramp or the plate caption.
+export const BAR_KG_MIN = 5;
+export const BAR_KG_MAX = 30;
+export const BAR_KG_STEP = 0.5;
+
+export function normaliseBarWeightKg(value) {
+  const n = Number(value);
+  if (value == null || value === '' || !Number.isFinite(n)) return DEFAULT_BAR_KG;
+  const clamped = Math.min(BAR_KG_MAX, Math.max(BAR_KG_MIN, n));
+  return Math.round(clamped / BAR_KG_STEP) * BAR_KG_STEP;
+}
+
 export function warmupRamp(workingKg, { isBarbell = false, barKg = 20, roundKg = 2.5 } = {}) {
   const working = Number(workingKg);
   if (!Number.isFinite(working) || working <= 0) return [];
