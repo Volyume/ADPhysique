@@ -142,6 +142,8 @@ function buildPlan(ctx) {
   const PARAMS = {
     // Today
     WorkoutSummaryScreen: ctx.summaryParams,
+    // LOC-1091 (F-228): Edit session opens a stored session from its id.
+    SessionEditScreen: { workoutId: ids.workoutId },
     ShareCardScreen: { ...ctx.shareParams, workoutId: ids.workoutId },
     ClipCameraScreen: { workoutId: ids.workoutId, exerciseId: bench.id, exerciseName: bench.name, setNumber: 2 },
     CommunityComposeScreen: { kind: 'session', workoutId: ids.workoutId },
@@ -241,6 +243,9 @@ function buildPlan(ctx) {
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },
         note: 'a finished session reopened from history (readOnly)' },
+    ],
+    SessionEditScreen: [
+      { suffix: 'log', params: { mode: 'log' }, note: 'Log a past workout (F-172): the same screen, empty, on a day the person picks' },
     ],
     YearOfLiftsScreen: [
       { suffix: 'month', route: 'RecapStory', params: ctx.monthRecapParams, note: 'the monthly recap (RecapStory route)' },

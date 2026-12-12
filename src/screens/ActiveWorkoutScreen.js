@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { SET_TYPE_OPTIONS } from '../lib/setTypes';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
@@ -277,14 +278,6 @@ const BARBELL_EQUIPMENT = /barbell/i;
 
 
 
-const SET_TYPE_OPTIONS = [
-  { value: 'straight', label: 'Working', description: 'Counts towards your weekly volume and progress tracking.' },
-  { value: 'warmup', label: 'Warm-up', description: 'Lighter sets before your main work. Not counted in your weekly volume.' },
-  { value: 'dropset', label: 'Drop set', description: "Reduce the weight once you cannot do any more reps, then keep going. Counts towards weekly volume, but not towards your planned number of sets." },
-  { value: 'myo_reps', label: 'Myo-reps', description: 'A heavy activation set, then short mini-sets with a few breaths between. Counts towards volume and progress.' },
-  { value: 'rest_pause', label: 'Rest-pause', description: "Go until you cannot do any more reps, rest 10 to 20 seconds, then squeeze out more reps. Counts towards volume and progress." },
-  { value: 'amrap', label: 'AMRAP', description: 'As many reps as possible, usually the last set. Counts towards volume and progress.' },
-];
 
 
 // The rep-progression anchor and never-below-session-best seeding rules now

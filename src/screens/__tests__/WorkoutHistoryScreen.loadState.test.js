@@ -477,7 +477,7 @@ describe('WorkoutHistoryScreen summary polish', () => {
     // 62 vs "session" 39; raw string occurrences 228 vs 174).
     expect(WORKOUT_HISTORY_SOURCE).toContain('Could not repeat that workout. Please try again.');
     expect(WORKOUT_HISTORY_SOURCE).toContain(
-      'The workout and all its sets are removed from your history, and your stats recalculate. This cannot be undone.',
+      'The workout and all its sets are removed from your history, and your stats recalculate. You can undo for a few seconds.',
     );
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The session and all its sets are removed');

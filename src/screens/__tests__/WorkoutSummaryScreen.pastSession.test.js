@@ -610,6 +610,9 @@ describe('the fresh finish', () => {
 });
 
 describe('D9 (LOC-976): a past session offers its actions on the summary, where they are visible', () => {
+  // The committed delete loads the widget writer on first use. Loaded here, in the hook's own budget, so the first
+  // delete test measures the delete and not a cold module load (no timeout is raised).
+  beforeAll(() => { jest.requireActual('../../lib/widgets/writer'); }, 60000);
   const options = (tree) => byLabel(tree, 'Options for Back Width A');
 
   test('a past session has one visible Options action, in the header, carrying the session name', async () => {
@@ -623,14 +626,14 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     expect(tree.root.findAll((n) => n.props?.testID === 'summary-options')).toHaveLength(0);
   });
 
-  test('it opens the three actions: Repeat as-is, View in Plans and Delete (destructive)', async () => {
+  test('it opens the four actions: Repeat as-is, View in Plans, Edit session and Delete (destructive)', async () => {
     const { tree } = await renderScreen(pastParams());
     await act(async () => { options(tree)[0].props.onPress(); });
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const menu = mockPeekOpen.mock.calls[0][0];
     expect(menu.title).toBe('Back Width A');
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
-    expect(menu.items[2].destructive).toBe(true);
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Edit session', 'Delete']);
+    expect(menu.items[3].destructive).toBe(true);
   });
 
   test('View in Plans goes to the Plans tab', async () => {
@@ -641,38 +644,70 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab');
   });
 
-  test('Delete asks first, removes the session, and goes back to the list', async () => {
-    database.deleteWorkoutAndSets.mockResolvedValue(true);
-    const { tree, navigation } = await renderScreen(pastParams());
-    await act(async () => { options(tree)[0].props.onPress(); });
-    const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
-    await act(async () => { del.onPress(); });
-    expect(mockAppAlert).toHaveBeenCalledTimes(1);
-    expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
-    const [title, , buttons] = mockAppAlert.mock.calls[0];
-    expect(title).toBe('Delete this workout?');
-    await act(async () => { await buttons.find((b) => b.text === 'Delete').onPress(); });
-    expect(database.deleteWorkoutAndSets).toHaveBeenCalledWith('u1', 'w1');
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  test('Delete asks first, goes back at once, and removes the session when the five seconds of Undo close', async () => {
+    jest.useFakeTimers();
+    try {
+      database.deleteWorkoutAndSets.mockResolvedValue(true);
+      const { tree, navigation } = await renderScreen(pastParams());
+      await act(async () => { options(tree)[0].props.onPress(); });
+      const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
+      await act(async () => { del.onPress(); });
+      expect(mockAppAlert).toHaveBeenCalledTimes(1);
+      expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
+      const [title, , buttons] = mockAppAlert.mock.calls[0];
+      expect(title).toBe('Delete this workout?');
+      await act(async () => { await buttons.find((b) => b.text === 'Delete').onPress(); });
+      // F-228: the session leaves at once with an Undo toast; nothing is removed yet.
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
+      expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
+      expect(mockToastShow).toHaveBeenCalledWith('Workout deleted.', expect.objectContaining({ variant: 'undo', duration: 5000, action: expect.objectContaining({ label: 'Undo' }) }));
+      await act(async () => { jest.advanceTimersByTime(5000); });
+      expect(database.deleteWorkoutAndSets).toHaveBeenCalledWith('u1', 'w1');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
-  test('a delete that fails says so and stays on the session', async () => {
-    database.deleteWorkoutAndSets.mockResolvedValue(false);
-    const { tree, navigation } = await renderScreen(pastParams());
-    await act(async () => { options(tree)[0].props.onPress(); });
-    const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
-    await act(async () => { del.onPress(); });
-    await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
-    expect(mockToastShow).toHaveBeenCalledWith('Could not delete that workout. Please try again.', { variant: 'error' });
-    expect(navigation.goBack).not.toHaveBeenCalled();
+  test('Undo inside the window removes nothing', async () => {
+    jest.useFakeTimers();
+    try {
+      database.deleteWorkoutAndSets.mockResolvedValue(true);
+      const { tree } = await renderScreen(pastParams());
+      await act(async () => { options(tree)[0].props.onPress(); });
+      const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
+      await act(async () => { del.onPress(); });
+      await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
+      const toastOptions = mockToastShow.mock.calls.find((c) => c[0] === 'Workout deleted.')[1];
+      await act(async () => { toastOptions.action.onPress(); });
+      await act(async () => { jest.advanceTimersByTime(10000); });
+      expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
-  test('History and the summary read ONE producer: the hook holds the three actions and neither screen re-declares them', () => {
+  test('a delete that fails when the window closes says so', async () => {
+    jest.useFakeTimers();
+    try {
+      database.deleteWorkoutAndSets.mockResolvedValue(false);
+      const { tree } = await renderScreen(pastParams());
+      await act(async () => { options(tree)[0].props.onPress(); });
+      const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
+      await act(async () => { del.onPress(); });
+      await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
+      await act(async () => { jest.advanceTimersByTime(5000); });
+      expect(mockToastShow).toHaveBeenCalledWith('Could not delete that workout. Please try again.', { variant: 'error' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('History and the summary read ONE producer: the hook holds the four actions and neither screen re-declares them', () => {
     const fs = require('fs');
     const path = require('path');
     const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
     const hook = read('hooks', 'useSessionOptions.js');
-    for (const label of ['Repeat as-is', 'View in Plans', 'Delete']) expect(hook).toContain(`label: '${label}'`);
+    for (const label of ['Repeat as-is', 'View in Plans', 'Edit session', 'Delete']) expect(hook).toContain(`label: '${label}'`);
     for (const screen of [read('screens', 'WorkoutHistoryScreen.js'), read('screens', 'WorkoutSummaryScreen.js')]) {
       expect(screen).toContain("from '../hooks/useSessionOptions'");
       expect(screen).not.toMatch(/label: 'Repeat as-is'|deleteWorkoutAndSets\(/);

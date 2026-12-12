@@ -204,7 +204,7 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     const config = mockPeekOpen.mock.calls[0][0];
     const repeatAsIsItem = config.items.find((i) => i.label === 'Repeat as-is');
     expect(repeatAsIsItem).toBeTruthy();
-    expect(config.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
+    expect(config.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Edit session', 'Delete']);
 
     await act(async () => { await repeatAsIsItem.onPress(); });
     await flush();

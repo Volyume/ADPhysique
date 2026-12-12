@@ -175,10 +175,21 @@ export default function WorkoutHistoryScreen({ navigation }) {
   const [monthReloadKey, setMonthReloadKey] = useState(0);
   // Repeat as-is, View in Plans and Delete, from a hold on a row (and the screen reader's Options action) and from the
   // summary a row opens: one producer (LOC-976 D9). After a delete the list and the open calendar month are reloaded.
-  const sessionOptions = useSessionOptions({
-    navigation,
-    onDeleted: () => { loadWorkouts(); setMonthReloadKey(k => k + 1); },
-  });
+  const sessionOptions = useSessionOptions({ navigation });
+  // F-228: a delete holds its rows for five seconds of Undo. When a window closes without Undo the rows are gone, so
+  // the list and the open calendar month are read again (A3(c): the month's own deps do not change on a delete, so
+  // without this a month would keep the deleted session's dot and row). Undo shrinks the set too and reloads the
+  // same rows, which is harmless.
+  const pendingDeleteCount = sessionOptions.pendingDeletes.size;
+  const lastPendingCountRef = useRef(0);
+  useEffect(() => {
+    if (pendingDeleteCount < lastPendingCountRef.current) {
+      loadWorkouts({ quiet: true });
+      setMonthReloadKey(k => k + 1);
+    }
+    lastPendingCountRef.current = pendingDeleteCount;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingDeleteCount]);
   // L07-F11: find a past workout by workout name, routine name, or exercise
   // name. Filters the list already loaded by loadWorkouts, no extra query -
   // routineName already comes back on each row from the getRecentCompletedWorkouts
@@ -382,6 +393,8 @@ export default function WorkoutHistoryScreen({ navigation }) {
     // row whose day has no dot). List mode is unchanged: it always
     // filters the loaded page and pages further with "Show more".
     let result = viewMode === 'calendar' ? (monthRows ?? workouts) : workouts;
+    // F-228: a session deleted inside its Undo window is already gone from the list.
+    if (sessionOptions.pendingDeletes.size) result = result.filter(item => !sessionOptions.pendingDeletes.has(item.workout.id));
 
     // L07-F11: text search runs first, so it composes with the calendar day/
     // month narrowing and filter chips below rather than being bypassed by
@@ -431,7 +444,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
     }
 
     return result;
-  }, [workouts, monthRows, filter, viewMode, calendarDate, selectedDay, search]);
+  }, [workouts, monthRows, filter, viewMode, calendarDate, selectedDay, search, sessionOptions.pendingDeletes]);
 
   // The list's entries: month sections in list mode (the heading a long list is
   // scanned by), the plain rows in calendar mode (one month is on screen).
@@ -448,7 +461,13 @@ export default function WorkoutHistoryScreen({ navigation }) {
   // still in flight or unavailable (e.g. offline), so the grid never
   // regresses to fully blank for the months it WOULD already get right
   // from the loaded page (the current/most recent months).
-  const calendarSource = viewMode === 'calendar' ? (monthRows ?? workouts) : workouts;
+  const calendarSourceAll = viewMode === 'calendar' ? (monthRows ?? workouts) : workouts;
+  const calendarSource = useMemo(
+    () => (sessionOptions.pendingDeletes.size
+      ? calendarSourceAll.filter(item => !sessionOptions.pendingDeletes.has(item.workout.id))
+      : calendarSourceAll),
+    [calendarSourceAll, sessionOptions.pendingDeletes],
+  );
   const trainedDatesSet = useMemo(
     () => new Set(calendarSource.map(item => workoutDayKey(item.workout))),
     [calendarSource],
@@ -700,6 +719,15 @@ export default function WorkoutHistoryScreen({ navigation }) {
         <View style={styles.fixed}>
           <View style={[styles.countRow, { paddingHorizontal: side }]}>
             <Type role="sub" tone="muted">{countLine}</Type>
+            <View style={styles.countActions}>
+            {/* F-172: a workout that was done on another day is logged here, on the list of sessions it will join. */}
+            <Press
+              label="Log a past workout"
+              onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
+              style={styles.navTarget}
+            >
+              <Icon name="plus" role="control" color={t.colors.textSecondary} />
+            </Press>
             <Press
               label={viewMode === 'calendar' ? 'Switch to list view' : 'Switch to calendar view'}
               onPress={() => {
@@ -714,6 +742,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 color={viewMode === 'calendar' ? ink : t.colors.textSecondary}
               />
             </Press>
+            </View>
           </View>
 
           {/* L07-F11: search past workouts by exercise or workout name */}
@@ -843,6 +872,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: touchTarget.minimum,
   },
+  countActions: { flexDirection: 'row', alignItems: 'center' },
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },

@@ -26,6 +26,7 @@ export const ROUTE_LABELS = Object.freeze({
   ActiveWorkout: 'Workout',
   WorkoutSummary: 'Workout summary',
   WorkoutHistory: 'All sessions',
+  SessionEdit: 'Edit session',
   ShareCard: 'Share',
   ClipCamera: 'Clip',
   PlanUpdate: 'Adjust training',

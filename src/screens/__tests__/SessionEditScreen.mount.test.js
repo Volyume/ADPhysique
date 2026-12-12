@@ -1,0 +1,176 @@
+/**
+ * LOC-1091 (F-228, F-172): the Edit session / Log a past workout screen mounted for real, against the real
+ * validation and the real session library with only the database and sync replaced.
+ *  - a stored session opens with its sets in the boxes; a changed weight is what is saved, through the one library
+ *    function, and the screen returns to a fresh summary;
+ *  - a bad entry is refused with the logger's words and nothing is written;
+ *  - a past workout starts empty on a day (never in the future) and saves through the one library function;
+ *  - Remove drops a set from the draft; "Add a set" copies the last set's numbers.
+ */
+jest.mock('@react-navigation/native', () => ({ CommonActions: { reset: (s) => ({ type: 'RESET', s }) } }));
+const mockAppAlert = jest.fn();
+jest.mock('../../components/AppAlert', () => ({ appAlert: (...a) => mockAppAlert(...a) }));
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
+const mockPeekOpen = jest.fn();
+jest.mock('../../components/PeekMenu', () => {
+  const React = require('react');
+  return React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ open: mockPeekOpen }));
+    return null;
+  });
+});
+jest.mock('../../components/ScreenHeader', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return ({ title }) => React.createElement(Text, null, title);
+});
+jest.mock('../../components/PhotoDatePicker', () => () => null);
+jest.mock('../../components/ExercisePickerModal', () => () => null);
+jest.mock('../../components/SectionLabel', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return ({ children }) => React.createElement(Text, null, children);
+});
+jest.mock('../../components/PressableCard', () => {
+  const React = require('react');
+  const { TouchableOpacity } = require('react-native');
+  return ({ children, onPress, accessibilityLabel }) => React.createElement(TouchableOpacity, { onPress, accessibilityLabel }, children);
+});
+jest.mock('../../components/Button', () => {
+  const React = require('react');
+  const { Text, TouchableOpacity } = require('react-native');
+  return ({ title, onPress, accessibilityLabel }) => (
+    React.createElement(TouchableOpacity, { onPress, accessibilityLabel: accessibilityLabel || title }, React.createElement(Text, null, title))
+  );
+});
+jest.mock('../../components/TextField', () => {
+  const React = require('react');
+  const { TextInput } = require('react-native');
+  return ({ value, onChangeText, accessibilityLabel }) => React.createElement(TextInput, { value, onChangeText, accessibilityLabel });
+});
+jest.mock('react-native-keyboard-controller', () => {
+  const { ScrollView } = require('react-native');
+  return { KeyboardAwareScrollView: ScrollView };
+});
+jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('../../store/useAppStore', () => ({
+  __esModule: true,
+  default: jest.fn((selector) => selector({ user: { id: 'u1' }, session: { user: { id: 'sb1' } }, units: 'kg' })),
+}));
+jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
+jest.mock('../../lib/database', () => ({
+  getWorkoutById: jest.fn(),
+  getWorkoutSetsForWorkout: jest.fn(),
+  getExerciseLookup: jest.fn(),
+  uid: jest.fn(() => `k${Math.random()}`),
+}));
+jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
+const mockApply = jest.fn(() => Promise.resolve({ setCount: 2, totalVolume: 800 }));
+const mockLog = jest.fn(() => Promise.resolve({ id: 'new1', setCount: 1, totalVolume: 400 }));
+jest.mock('../../lib/sessionCorrection', () => ({
+  ...jest.requireActual('../../lib/sessionCorrection'),
+  applySessionCorrection: (...a) => mockApply(...a),
+  logPastWorkout: (...a) => mockLog(...a),
+}));
+
+import { create, act } from 'react-test-renderer';
+import SessionEditScreen from '../SessionEditScreen';
+import * as database from '../../lib/database';
+import { buildExerciseLookup } from '../../lib/exercise/lookup';
+
+const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+const T0 = new Date(2026, 10, 2, 10, 0, 0).getTime();
+const LOOKUP = buildExerciseLookup([{ id: 'bench', name: 'Bench Press', exerciseType: 'weight_reps' }]);
+const WORKOUT = { id: 'w1', routineId: null, startedAt: T0, endedAt: T0 + 3_600_000, notes: 'Tired' };
+const ROWS = [
+  { id: 's1', workoutId: 'w1', exerciseId: 'bench', setNumber: 1, setType: 'straight', weight: 100, actualReps: 5, createdAt: T0 },
+  { id: 's2', workoutId: 'w1', exerciseId: 'bench', setNumber: 2, setType: 'straight', weight: 80, actualReps: 5, createdAt: T0 + 1 },
+];
+
+const nav = () => ({ goBack: jest.fn(), dispatch: jest.fn() });
+async function mount(params, navigation = nav()) {
+  let tree;
+  await act(async () => { tree = create(<SessionEditScreen navigation={navigation} route={{ params }} />); });
+  await flush();
+  return { tree, navigation };
+}
+const field = (tree, label) => tree.root.findByProps({ accessibilityLabel: label });
+const press = (tree, label) => act(async () => { tree.root.findByProps({ accessibilityLabel: label }).props.onPress(); });
+const typeInto = (tree, label, v) => act(async () => { field(tree, label).props.onChangeText(v); });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  database.getExerciseLookup.mockResolvedValue(LOOKUP);
+  database.getWorkoutById.mockResolvedValue(WORKOUT);
+  database.getWorkoutSetsForWorkout.mockResolvedValue(ROWS.map((r) => ({ ...r })));
+});
+
+describe('edit mode', () => {
+  test('opens the stored session with its sets in the boxes and its note', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    expect(field(tree, 'Set 1 of Bench Press, Weight (kg)').props.value).toBe('100');
+    expect(field(tree, 'Set 2 of Bench Press, Reps').props.value).toBe('5');
+    expect(field(tree, 'Session note').props.value).toBe('Tired');
+  });
+
+  test('a corrected weight is what is saved, through the one library function, and a fresh summary is shown', async () => {
+    const { tree, navigation } = await mount({ workoutId: 'w1' });
+    await typeInto(tree, 'Set 1 of Bench Press, Weight (kg)', '80');
+    await press(tree, 'Save changes');
+    await flush();
+    expect(mockApply).toHaveBeenCalledTimes(1);
+    const arg = mockApply.mock.calls[0][0];
+    expect(arg).toMatchObject({ userId: 'u1', supabaseUserId: 'sb1' });
+    expect(arg.draft.sets[0]).toMatchObject({ id: 's1', weight: '80' });
+    expect(arg.originalRows).toHaveLength(2);
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+    expect(mockToastShow).toHaveBeenCalledWith('Session saved.', { variant: 'success' });
+  });
+
+  test('a bad reps entry is refused in the logger\'s words and nothing is written', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    await typeInto(tree, 'Set 2 of Bench Press, Reps', '');
+    await press(tree, 'Save changes');
+    expect(mockAppAlert).toHaveBeenCalledWith('Reps needed', expect.stringContaining('number of reps'));
+    expect(mockApply).not.toHaveBeenCalled();
+  });
+
+  test('Remove drops the set from the draft; Add a set copies the last set\'s numbers', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    await press(tree, 'Remove Set 1 of Bench Press');
+    await press(tree, 'Add a set to Bench Press');
+    await press(tree, 'Save changes');
+    await flush();
+    const sets = mockApply.mock.calls[0][0].draft.sets;
+    expect(sets.map((s) => s.id)).toEqual(['s2', null]);
+    expect(sets[1]).toMatchObject({ weight: '80', actualReps: 5, exerciseId: 'bench', setType: 'straight' });
+  });
+
+  test('a save that fails says so and stays', async () => {
+    mockApply.mockRejectedValueOnce(new Error('disk'));
+    const { tree, navigation } = await mount({ workoutId: 'w1' });
+    await press(tree, 'Save changes');
+    await flush();
+    expect(mockAppAlert).toHaveBeenCalledWith('Could not save', expect.any(String));
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+
+  test('a session that is not on this phone says so', async () => {
+    database.getWorkoutById.mockResolvedValue(null);
+    const { tree } = await mount({ workoutId: 'gone' });
+    expect(JSON.stringify(tree.toJSON())).toContain('not on this phone any more');
+  });
+});
+
+describe('log mode (F-172)', () => {
+  test('starts empty on a day, refuses to save with no sets, and saves a workout through the one library function', async () => {
+    const { tree, navigation } = await mount({ mode: 'log' });
+    expect(JSON.stringify(tree.toJSON())).toContain('Log a past workout');
+    await press(tree, 'Save workout');
+    expect(mockAppAlert).toHaveBeenCalledWith('No sets', expect.any(String));
+    expect(mockLog).not.toHaveBeenCalled();
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+});

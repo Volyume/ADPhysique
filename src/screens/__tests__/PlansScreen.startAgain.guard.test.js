@@ -47,7 +47,8 @@ test('progress is derived from workouts; history delete has no plan guard', () =
   expect(pos).toMatch(/getBlockTrainingData\(userId, block\.id\)/);
   // LOC-976 D9: the delete lives in the one hook History's row and the summary both read.
   const hist = read('hooks', 'useSessionOptions.js');
-  const at = hist.indexOf('function deleteSession');
+  // LOC-1091 (F-228): the real delete is the committed half that runs when the five-second Undo window closes.
+  const at = hist.indexOf('async function commitDelete');
   expect(hist.slice(at, at + 600)).toMatch(/deleteWorkoutAndSets\(user\.id, workout\.id\)/);
   expect(hist.slice(at, at + 400)).not.toMatch(/plan|mesocycle|authored/i);
 });

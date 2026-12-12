@@ -1,0 +1,362 @@
+/**
+ * SessionEditScreen: correct a finished session (F-228) and log a workout after
+ * the fact (F-172), one screen in two modes.
+ *
+ * `edit` opens a stored session from its id: the date, the note, every set's
+ * weight, reps (or time) and type, a set added to an exercise, a set removed,
+ * and an exercise added. `log` starts empty on a day the person picks and takes
+ * the same rows, so a session done away from the phone joins history, volume and
+ * records on its own date. Both save through lib/sessionCorrection.js, which
+ * writes with the logger's own set writers, recomputes the stored totals from
+ * the stored rows and pushes through the existing sync paths. Nothing is
+ * calculated here.
+ *
+ * The screen is built from the approved kit's parts (header, hairline rows, the
+ * three text faces through Type, the one button hierarchy, the shared Icon) and
+ * sits beside History and Summary, which it opens from. No approved frame exists
+ * for it (register F-172, F-228: "not shown in approved PNGs").
+ */
+import { SET_TYPE_OPTIONS } from '../lib/setTypes';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
+import { useShallow } from 'zustand/react/shallow';
+import { format } from 'date-fns/format';
+import { redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+import useTheme from '../hooks/useTheme';
+import ScreenHeader from '../components/ScreenHeader';
+import { PageSideContext, usePageSide } from '../components/Page';
+import Press from '../components/Press';
+import Type from '../components/Type';
+import Icon from '../components/Icon';
+import Button from '../components/Button';
+import TextField from '../components/TextField';
+import SectionLabel from '../components/SectionLabel';
+import PeekMenu from '../components/PeekMenu';
+import PhotoDatePicker from '../components/PhotoDatePicker';
+import ExercisePickerModal from '../components/ExercisePickerModal';
+import { appAlert } from '../components/AppAlert';
+import { useToast } from '../components/Toast';
+import useAppStore from '../store/useAppStore';
+import { getWorkoutById, getWorkoutSetsForWorkout, getExerciseLookup, uid } from '../lib/database';
+import { exerciseTypeOf } from '../lib/exercise/lookup';
+import {
+  draftFromRows, validateSessionDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
+} from '../lib/sessionCorrection';
+import { logError } from '../lib/errorLog';
+
+const S = redesignTokens.space;
+
+const TYPE_LABELS = Object.fromEntries(SET_TYPE_OPTIONS.map((o) => [o.value, o.label]));
+
+// Which boxes a set of this exercise type has, and what each is called.
+function fieldsFor(exerciseType, units) {
+  switch (exerciseType) {
+    case 'reps_only': return { weight: null, reps: 'Reps' };
+    case 'duration': return { weight: null, reps: 'Seconds' };
+    case 'distance': return { weight: `Distance (${units === 'kg' ? 'm' : 'yd'})`, reps: 'Seconds' };
+    default: return { weight: `Weight (${units === 'lbs' ? 'lb' : 'kg'})`, reps: 'Reps' };
+  }
+}
+
+// The picked day at the session's own time of day (so editing the date never moves the clock time), or midday for a
+// workout logged from scratch.
+function withTimeOfDay(dayMs, timeMs) {
+  const day = new Date(dayMs);
+  const time = timeMs ? new Date(timeMs) : null;
+  day.setHours(time ? time.getHours() : 12, time ? time.getMinutes() : 0, 0, 0);
+  return day.getTime();
+}
+
+export default function SessionEditScreen({ navigation, route }) {
+  const { workoutId = null, mode: modeParam = null } = route?.params || {};
+  const mode = modeParam === 'log' || !workoutId ? 'log' : 'edit';
+  const { user, session, units = 'kg' } = useAppStore(useShallow(s => ({ user: s.user, session: s.session, units: s.units })));
+  const t = useTheme();
+  const side = usePageSide();
+  const toast = useToast();
+  const menuRef = useRef(null);
+
+  const [loadState, setLoadState] = useState(mode === 'edit' ? 'loading' : 'ready'); // loading | ready | missing | failed
+  const [workout, setWorkout] = useState(null);
+  const [originalRows, setOriginalRows] = useState([]);
+  const [lookup, setLookup] = useState(null);
+  const [startedAt, setStartedAt] = useState(() => withTimeOfDay(Date.now(), null));
+  const [notes, setNotes] = useState('');
+  const [sets, setSets] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const lk = await getExerciseLookup().catch(() => null);
+        if (cancelled) return;
+        setLookup(lk);
+        if (mode !== 'edit') return;
+        setLoadState('loading');
+        const w = await getWorkoutById(workoutId);
+        if (cancelled) return;
+        if (!w) { setLoadState('missing'); return; }
+        const rows = (await getWorkoutSetsForWorkout(workoutId))
+          .sort((a, b) => (Number(a.createdAt) - Number(b.createdAt)) || (Number(a.setNumber) - Number(b.setNumber)));
+        if (cancelled) return;
+        setWorkout(w);
+        setOriginalRows(rows);
+        setStartedAt(Number(w.startedAt) || Date.now());
+        setNotes(typeof w.notes === 'string' ? w.notes : '');
+        setSets(draftFromRows(rows));
+        setLoadState('ready');
+      } catch (e) {
+        logError('SessionEdit.load', e, { workoutId });
+        if (!cancelled) setLoadState('failed');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [mode, workoutId, retryTick]);
+
+  // The exercises in the order the person did them, each with its sets in order.
+  const groups = useMemo(() => {
+    const order = [];
+    const byEx = new Map();
+    for (const s of sets) {
+      if (!byEx.has(s.exerciseId)) { byEx.set(s.exerciseId, { exerciseId: s.exerciseId, name: s.exerciseName, rows: [] }); order.push(s.exerciseId); }
+      byEx.get(s.exerciseId).rows.push(s);
+    }
+    return order.map((id) => {
+      const g = byEx.get(id);
+      const ex = lookup?.resolve?.({ exerciseId: id, exerciseName: g.name });
+      return { ...g, name: ex?.name || g.name || 'Exercise', exerciseType: ex ? exerciseTypeOf(ex) : (g.rows[0]?.exerciseType || 'weight_reps') };
+    });
+  }, [sets, lookup]);
+
+  function patchSet(key, patch) {
+    setSets((prev) => prev.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  }
+
+  function addSet(group) {
+    const last = group.rows[group.rows.length - 1];
+    setSets((prev) => {
+      const at = prev.map((s) => s.exerciseId).lastIndexOf(group.exerciseId);
+      const next = {
+        id: null, key: uid(), exerciseId: group.exerciseId, exerciseName: group.name,
+        exerciseType: group.exerciseType, setType: 'straight', weight: last?.weight ?? '', actualReps: last?.actualReps ?? '',
+      };
+      return [...prev.slice(0, at + 1), next, ...prev.slice(at + 1)];
+    });
+  }
+
+  function addExercise(exercise) {
+    if (!exercise?.id) return;
+    setSets((prev) => [...prev, {
+      id: null, key: uid(), exerciseId: exercise.id, exerciseName: exercise.name ?? null,
+      exerciseType: exerciseTypeOf(exercise), setType: 'straight', weight: '', actualReps: '',
+    }]);
+  }
+
+  function openTypeMenu(s, position, exName) {
+    menuRef.current?.open({
+      title: `${exName}, set ${position}`,
+      items: SESSION_SET_TYPES.map((type) => ({
+        icon: s.setType === type ? 'checkmark' : 'ellipse-outline',
+        label: TYPE_LABELS[type],
+        onPress: () => patchSet(s.key, { setType: type }),
+      })),
+    });
+  }
+
+  function removeSet(s) {
+    setSets((prev) => prev.filter((x) => x.key !== s.key));
+  }
+
+  async function save() {
+    if (saving) return;
+    const draft = { startedAt, notes, sets };
+    const check = validateSessionDraft(draft, { lookup, units });
+    if (!check.ok) { appAlert(check.title, check.message); return; }
+    setSaving(true);
+    try {
+      const supabaseUserId = session?.user?.id ?? null;
+      let id = workoutId;
+      if (mode === 'edit') {
+        await applySessionCorrection({ userId: user.id, supabaseUserId, workout, originalRows, draft });
+      } else {
+        id = (await logPastWorkout({ userId: user.id, supabaseUserId, draft })).id;
+      }
+      toast.show(mode === 'edit' ? 'Session saved.' : 'Workout logged.', { variant: 'success' });
+      leave(id);
+    } catch (e) {
+      logError('SessionEdit.save', e, { workoutId, mode });
+      appAlert('Could not save', 'Your changes were not saved. Try Save again. If it keeps happening, tell us from Settings > Help.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Leave the screen. Opened from a past session's summary, that summary is shown again from the stored rows (its
+  // numbers, sets and records were read when it opened, before the correction).
+  function leave(id) {
+    navigation.dispatch((state) => {
+      const routes = state.routes.slice(0, -1);
+      const last = routes[routes.length - 1];
+      if (mode === 'edit' && last?.name === 'WorkoutSummary') {
+        routes[routes.length - 1] = { name: 'WorkoutSummary', params: { workoutId: id, readOnly: true } };
+      }
+      return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+    });
+  }
+
+  const title = mode === 'edit' ? 'Edit session' : 'Log a past workout';
+  const line = { borderBottomColor: t.colors.borderSubtle };
+
+  let body;
+  if (loadState === 'loading') {
+    body = <Type role="sub" tone="muted">Loading the session.</Type>;
+  } else if (loadState === 'missing' || loadState === 'failed') {
+    body = (
+      <View style={styles.stack}>
+        <Type role="body">{loadState === 'missing' ? 'That session is not on this phone any more.' : 'Could not open that session.'}</Type>
+        {loadState === 'failed' ? <Button title="Try again" variant="secondary" onPress={() => setRetryTick((n) => n + 1)} /> : null}
+      </View>
+    );
+  } else {
+    body = (
+      <View style={styles.stack}>
+        <Press label={`Date, ${format(startedAt, 'EEEE d MMMM yyyy')}. Change`} onPress={() => setDateOpen(true)} style={[styles.row, line]}>
+          <Type role="label">Date</Type>
+          <View style={styles.rowEnd}>
+            <Type role="label" tone="muted">{format(startedAt, 'EEE d MMM yyyy')}</Type>
+            <Icon name="chevron" role="inline" color={t.colors.textSecondary} />
+          </View>
+        </Press>
+
+        {groups.map((g) => {
+          const f = fieldsFor(g.exerciseType, units);
+          let working = 0;
+          let warm = 0;
+          return (
+            <View key={g.exerciseId} style={styles.group}>
+              <SectionLabel heading>{g.name}</SectionLabel>
+              {g.rows.map((s) => {
+                const isWarm = s.setType === 'warmup';
+                const position = isWarm ? (warm += 1) : (working += 1);
+                const label = `${isWarm ? 'Warm-up ' : 'Set '}${position}`;
+                return (
+                  <View key={s.key} style={[styles.setRow, line]}>
+                    <View style={styles.setHead}>
+                      <Press label={`${label} type, ${TYPE_LABELS[s.setType]}. Change`} onPress={() => openTypeMenu(s, position, g.name)} style={styles.typeTarget}>
+                        <Type role="labelStrong">{label}</Type>
+                        <Type role="detail" tone="muted">{TYPE_LABELS[s.setType]}</Type>
+                      </Press>
+                      <Press label={`Remove ${label} of ${g.name}`} onPress={() => removeSet(s)} style={styles.iconTarget}>
+                        <Icon name="close" role="control" color={t.colors.textSecondary} />
+                      </Press>
+                    </View>
+                    <View style={styles.fields}>
+                      {f.weight ? (
+                        <View style={styles.field}>
+                          <TextField
+                            label={f.weight}
+                            value={String(s.weight ?? '')}
+                            onChangeText={(v) => patchSet(s.key, { weight: v })}
+                            keyboardType="decimal-pad"
+                            labelNumberOfLines={1}
+                            accessibilityLabel={`${label} of ${g.name}, ${f.weight}`}
+                          />
+                        </View>
+                      ) : null}
+                      <View style={styles.field}>
+                        <TextField
+                          label={f.reps}
+                          value={String(s.actualReps ?? '')}
+                          onChangeText={(v) => patchSet(s.key, { actualReps: v })}
+                          keyboardType="number-pad"
+                          labelNumberOfLines={1}
+                          accessibilityLabel={`${label} of ${g.name}, ${f.reps}`}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+              <Button title="Add a set" variant="tertiary" size="sm" icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
+            </View>
+          );
+        })}
+
+        <Button title="Add an exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
+
+        <TextField
+          label="Session note"
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+          placeholder="How it went"
+          accessibilityLabel="Session note"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <PageSideContext.Provider value={side}>
+        <ScreenHeader variant="stack" title={title} onBack={() => navigation?.goBack?.()} />
+        <KeyboardAwareScrollView
+          contentContainerStyle={[styles.content, { paddingHorizontal: side }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {body}
+        </KeyboardAwareScrollView>
+        {loadState === 'ready' ? (
+          <View style={[styles.footer, { paddingHorizontal: side }]}>
+            <Button
+              title={mode === 'edit' ? 'Save changes' : 'Save workout'}
+              onPress={save}
+              loading={saving}
+            />
+          </View>
+        ) : null}
+      </PageSideContext.Provider>
+      <PeekMenu ref={menuRef} />
+      <PhotoDatePicker
+        visible={dateOpen}
+        valueMs={startedAt}
+        onChange={(ms) => { setStartedAt(withTimeOfDay(ms, mode === 'edit' ? startedAt : null)); setDateOpen(false); }}
+        onClose={() => setDateOpen(false)}
+      />
+      <ExercisePickerModal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={addExercise}
+        saveLabel="Add to workout"
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { paddingTop: S.md, paddingBottom: S.xl },
+  stack: { gap: S.lg },
+  row: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: touchTarget.minimum, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  group: { gap: S.sm },
+  setRow: { gap: S.sm, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  setHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  typeTarget: { minHeight: touchTarget.minimum, justifyContent: 'center', flexShrink: 1 },
+  iconTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  fields: { flexDirection: 'row', gap: S.md },
+  field: { flex: 1 },
+  footer: { paddingTop: S.sm, paddingBottom: S.md },
+});

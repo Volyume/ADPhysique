@@ -102,6 +102,7 @@ const ActiveWorkoutScreen = lazyScreen(() => require('../screens/ActiveWorkoutSc
 const BuildWorkoutScreen = lazyScreen(() => require('../screens/BuildWorkoutScreen').default);
 const WorkoutHistoryScreen = lazyScreen(() => require('../screens/WorkoutHistoryScreen').default);
 const WorkoutSummaryScreen = lazyScreen(() => require('../screens/WorkoutSummaryScreen').default);
+const SessionEditScreen = lazyScreen(() => require('../screens/SessionEditScreen').default);
 const ExerciseDetailScreen = lazyScreen(() => require('../screens/ExerciseDetailScreen').default);
 const VolumeHeatmapScreen = lazyScreen(() => require('../screens/VolumeHeatmapScreen').default);
 const SettingsScreen = lazyScreen(() => require('../screens/SettingsScreen').default);
@@ -500,6 +501,7 @@ function HomeStack({ navigation }) {
       <Stack.Screen name="BuildWorkout" component={BuildWorkoutScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
@@ -629,6 +631,7 @@ function PlansStack({ navigation }) {
           summary opened from Train must still share. */}
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
@@ -679,6 +682,7 @@ function ProgressStack({ navigation }) {
       <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="BodyMetrics" component={BodyMetricsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ProgressPhotos" component={ProgressPhotosScreen} options={{ headerShown: false }} />
@@ -778,6 +782,7 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
       <Stack.Screen name="YearOfLifts" component={YearOfLiftsScreen} options={{ headerShown: false }} />
