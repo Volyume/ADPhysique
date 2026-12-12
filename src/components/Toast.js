@@ -25,7 +25,7 @@
 //     read).
 
 import { createContext, useContext, useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Animated, Easing, AccessibilityInfo } from 'react-native';
+import { View, StyleSheet, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
@@ -81,6 +81,13 @@ export function ToastProvider({ children }) {
   // root layer below. Owners attach by token so each slot detaches only itself.
   const slotOwnersRef = useRef(new Set());
   const [hasSlot, setHasSlot] = useState(false);
+  // LOC-1074 (M1): the height the toast takes in a slot, reported by the slot, so the screen can leave that much
+  // room at the foot of its scroll content while the toast shows (toastSlot.js useToastSlotInset).
+  const [slotHeight, setSlotHeight] = useState(0);
+  const reportSlotHeight = useCallback((h) => setSlotHeight((prev) => (prev === h ? prev : h)), []);
+  // LOC-1074 (M1): the toast aligns to the page margin (24, or 16 at 360 wide and under), not 8 dp wider each side.
+  const { width: windowWidth } = useWindowDimensions();
+  const sideMargin = t.redesign ? redesignTokens.space.pageSide(windowWidth) : spacing.lg;
   const attachSlot = useCallback((owner) => {
     slotOwnersRef.current.add(owner);
     setHasSlot(true);
@@ -372,7 +379,13 @@ export function ToastProvider({ children }) {
 
   // Rebuilt each render on purpose: the element closes over the live toast, theme and animated values, and its
   // only consumers are the mounted slots.
-  const slotValue = { attach: attachSlot, element: current ? renderToast(styles.slotHost) : null };
+  const slotValue = {
+    attach: attachSlot,
+    element: current ? renderToast([styles.slotHost, { paddingHorizontal: sideMargin }]) : null,
+    report: reportSlotHeight,
+    // The room the toast takes over the foot of the scroll area while it shows in a slot; 0 otherwise.
+    inset: current && hasSlot ? slotHeight : 0,
+  };
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -381,6 +394,7 @@ export function ToastProvider({ children }) {
       </ToastSlotContext.Provider>
       {current && !hasSlot ? renderToast([
         styles.host,
+        { paddingHorizontal: sideMargin },
         // D2: clear the real tab bar plus a small visible gap, rather
         // than the fixed `bottom: 80` that used to sit inside it.
         { bottom: TAB_BAR_CONTENT_HEIGHT + insets.bottom + spacing.sm },
@@ -402,14 +416,12 @@ const styles = StyleSheet.create({
     // inset (see render), a fixed value here previously sat inside the tab
     // bar on notched iPhones and Android three-button nav (D2).
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
     zIndex: 9999,
   },
   // In a screen's slot (LOC-1016): the same centred, padded row as the root host, minus its absolute pin, with
   // the gap above the controls the slot sits on.
   slotHost: {
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
   toast: {

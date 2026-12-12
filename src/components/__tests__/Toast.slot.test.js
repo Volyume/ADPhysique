@@ -29,6 +29,12 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: mockInset.bottom, left: 0, right: 0 }),
 }));
 
+// The redesign is on in the app: the toast's margin is the page side only under it (Toast.js sideMargin).
+jest.mock('../../hooks/useTheme', () => {
+  let theme;
+  return { __esModule: true, default: () => theme || (theme = require('../../styles/theme').resolveTheme({ redesign: true, theme: 'light' })) };
+});
+
 const ReactNative = require('react-native');
 ReactNative.AccessibilityInfo = {
   isScreenReaderEnabled: jest.fn(() => Promise.resolve(false)),
@@ -253,5 +259,53 @@ describe('every screen with docked bottom controls puts a slot directly above th
     for (const f of ['screens/ActiveWorkoutScreen.js', 'screens/WorkoutSummaryScreen.js', 'screens/BuildWorkoutScreen.js', 'screens/HowYouTrainAddScreen.js', 'screens/ScanBarcodeScreen.js', 'screens/FoodSearchScreen.js', 'screens/DiaryScreen.js', 'screens/CommunityConversationScreen.js', 'screens/ClipCameraScreen.js']) {
       expect(read(f)).not.toMatch(/useToastDock|toastDock|loggerDockHeight/);
     }
+  });
+});
+
+// LOC-1074 (M1, pass 4): the toast aligns to the page margin and never leaves a button under it unreachable.
+// Written to fail on 4378fb54d: the host padded by 16 at every width (8 dp inside the 24 dp page margin at 412),
+// and nothing told a screen how much room the toast takes at the foot of its scroll area.
+describe('M1: the toast sits on the page margin and the scroll content leaves room for it', () => {
+  const { useToastSlotInset } = require('../toastSlot');
+  const { redesignTokens } = require('../../styles/theme');
+  const withWidth = (width, fn) => {
+    const spy = jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 });
+    try { return fn(); } finally { spy.mockRestore(); }
+  };
+  const sidePadding = (tree) => {
+    // The outermost host with a side padding is the toast's host (the toast's own inner padding is deeper).
+    const hosts = tree.root.findAll((n) => typeof n.type === 'string' && hasMessage(n) && typeof flat(n.props.style).paddingHorizontal === 'number');
+    return flat(hosts[0].props.style).paddingHorizontal;
+  };
+
+  test.each([[412, 24], [361, 24], [360, 16], [320, 16]])('at %i wide the toast host pads by the page side, %i dp, in the slot and in the root layer', (width, side) => {
+    expect(redesignTokens.space.pageSide(width)).toBe(side);
+    withWidth(width, () => {
+      const inSlot = mount(); show(inSlot);
+      expect(sidePadding(inSlot)).toBe(side);
+      const inRoot = mount({ withSlot: false }); show(inRoot);
+      expect(sidePadding(inRoot)).toBe(side);
+    });
+  });
+
+  test('the slot reports the toast\'s height and useToastSlotInset hands it to the screen only while it shows', () => {
+    let inset = -1;
+    function Reader() { inset = useToastSlotInset(); return null; }
+    let tree;
+    act(() => { tree = create(<ToastProvider><Probe /><View><Reader /><ToastSlot /></View></ToastProvider>); });
+    mounted.push(tree);
+    expect(inset).toBe(0);
+    show(tree);
+    const [slot] = slotNodes(tree);
+    act(() => { slot.props.onLayout({ nativeEvent: { layout: { height: 64, width: 360, x: 0, y: 0 } } }); });
+    expect(inset).toBe(64);
+    act(() => { jest.advanceTimersByTime(10000); });
+    expect(inset).toBe(0);
+  });
+
+  test('the logger adds the toast\'s room under its scroll content, so "Next exercise" can be scrolled clear of it', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8');
+    expect(src).toMatch(/const toastInset = useToastSlotInset\(\);/);
+    expect(src).toMatch(/toastInset > 0 \? \{ paddingBottom: \(inputOpen && barHeight > 0 \? barHeight : spacing\.xl\) \+ toastInset \} : null\]\}/);
   });
 });

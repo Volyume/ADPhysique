@@ -35,6 +35,16 @@ import { spacing } from '../styles/theme';
 // null outside a ToastProvider: a slot then draws nothing.
 export const ToastSlotContext = createContext(null);
 
+/**
+ * The room a screen's scroll content leaves at its foot while the toast shows in this screen's slot (0 when none
+ * shows). The toast lies over the bottom of the scroll area and never moves it, so a button that has scrolled or sits
+ * in that band would be covered; with this much bottom padding it can be scrolled clear (LOC-1074, M1).
+ */
+export function useToastSlotInset() {
+  const slot = useContext(ToastSlotContext);
+  return slot?.inset || 0;
+}
+
 export function ToastSlot({ inline = false, navigation = null }) {
   const slot = useContext(ToastSlotContext);
   const owner = useRef({}).current;
@@ -59,7 +69,12 @@ export function ToastSlot({ inline = false, navigation = null }) {
 
   if (!slot || !focused || !slot.element) return null;
   return (
-    <View pointerEvents="box-none" style={inline ? styles.inline : styles.overlay} testID="toast-slot">
+    <View
+      pointerEvents="box-none"
+      style={inline ? styles.inline : styles.overlay}
+      testID="toast-slot"
+      onLayout={inline ? undefined : (e) => slot.report?.(Math.round(e?.nativeEvent?.layout?.height ?? 0))}
+    >
       {slot.element}
     </View>
   );

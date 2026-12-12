@@ -50,7 +50,7 @@ import {
 import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import { LabelValuePair } from '../components/LabelValueRow';
 import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
 import Card from '../components/Card';
@@ -137,25 +137,24 @@ function Question({ label, hint, children }) {
 /**
  * One line of the quick check-in's summary, as the approved check-in draws it (`src/preview/b/coach/CheckIn.js`):
  * the name in the label type, its value one muted line in the detail type beside it, never bold and never in a
- * second column of its own. At large text the value drops under its name (hooks/useStackAtLargeText.js, the one
- * pairing rule). A tick, when the row is a good outcome, follows the value (item 12).
+ * second column of its own. The pair is the one label-and-value layout (components/LabelValueRow.js, LabelValuePair):
+ * one row at every text size, the value under its name only when the two do not fit. A tick, when the row is a good outcome, follows the value (item 12).
  */
 function SummaryLine({ label, value, good }) {
   const t = useTheme();
-  const stacked = useStackAtLargeText();
   return (
-    <View
-      style={[styles.summaryRow, stacked && styles.summaryRowStacked]}
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-    >
-      <Type role="label" style={styles.summaryKey}>{label}</Type>
-      <View style={[styles.summaryValueWrap, stacked && styles.summaryValueStacked]}>
-        <Type role="detail" tone="muted" style={[styles.summaryValue, stacked && styles.summaryValueTextStacked]}>{value}</Type>
-        {/* Item 12: a tick means a good outcome, and only that. */}
-        {good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
-      </View>
-    </View>
+    <LabelValuePair
+      spoken={`${label}, ${value}`}
+      style={styles.summaryRow}
+      label={<Type role="label">{label}</Type>}
+      value={(
+        <View style={styles.summaryValueWrap}>
+          <Type role="detail" tone="muted" style={styles.summaryValue}>{value}</Type>
+          {/* Item 12: a tick means a good outcome, and only that. */}
+          {good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
+        </View>
+      )}
+    />
   );
 }
 
@@ -2069,14 +2068,10 @@ const styles = StyleSheet.create({
   flexText: { flex: 1 },
 
   summary: { marginTop: spacing.lg },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md, paddingVertical: spacing.xs },
-  summaryRowStacked: { flexDirection: 'column', alignItems: 'flex-start', rowGap: spacing.xs },
-  summaryKey: { flexShrink: 0 },
-  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', columnGap: spacing.xs },
-  summaryValueStacked: { alignSelf: 'stretch' },
+  summaryRow: { paddingVertical: spacing.xs },
+  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: spacing.xs },
   // Figures in the value keep their width from row to row (P107: a value column draws its figures tabular).
   summaryValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  summaryValueTextStacked: { textAlign: 'left' },
   provenance: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
 
   backstopAction: { alignSelf: 'flex-start', marginTop: spacing.sm },

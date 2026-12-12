@@ -96,13 +96,15 @@ describe('WeekRow', () => {
 });
 
 describe('WeekRow at the largest text size (F-135: "Coachin..." and "M..." at 200%)', () => {
-  test('at 2.0x the value drops under its label and both are drawn whole', () => {
+  test('at 2.0x the pair is one wrapping row (value under the label only when it does not fit) and both are drawn whole', () => {
     const RN = require('react-native');
     const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 2 });
     try {
       const tree = render(<WeekRow label="Coaching trend" value="+0.28 lbs a week" first />);
-      const stacked = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'column' && styleOf(n).alignItems === 'flex-start');
-      expect(stacked.length).toBeGreaterThan(0);
+      const rows = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'row' && styleOf(n).flexWrap === 'wrap');
+      expect(rows.length).toBeGreaterThan(0);
+      const columns = tree.root.findAll((n) => n.type === 'View' && styleOf(n).flexDirection === 'column' && styleOf(n).alignItems === 'flex-start');
+      expect(columns).toHaveLength(0);
       expect(texts(tree)).toContain('Coaching trend');
       expect(tree.root.findAllByType(Text).filter((n) => n.props.numberOfLines != null)).toHaveLength(0);
     } finally {

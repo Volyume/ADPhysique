@@ -9,7 +9,7 @@
  *   ScalePicker       F-222, F-322  one picker, balanced rows, one selected state
  *   selected grammar  F-322  not colour alone (Chip, OptionCard)
  *   DismissButton     F-160  48 dp
- *   LabelValueRow     F-221  no cut words, restacks at large text
+ *   LabelValueRow     F-221  no cut words, one row, wraps by fit
  *   Page, States      F-324, F-316  side padding from the token; AttentionLine
  *   Button            F-448, F-423  a disabled main button says why; the kit names
  *   ScreenHeader      F-128, F-129, F-337  one family
@@ -387,11 +387,16 @@ describe('LabelValueRow: no cut words (F-221)', () => {
     expect(hosts(r, (n) => n.props.testID === 'numeral').length).toBe(1);
   });
 
-  test('at 1.3x text and over the value drops under its label; below that it sits beside it', () => {
+  test('the pair is one row at every text size and wraps by fit, the value kept at the right edge (LOC-1074)', () => {
     const row = (scale) => withWindow(360, scale, () => flat(hosts(render(<LabelValueRow label="Coaching style" value="Steady" testID="r" />), (n) => n.props.testID === 'r')[0]));
-    expect(row(1).flexDirection).toBe('row');
-    expect(row(1.3).flexDirection).toBe('column');
-    expect(row(2).flexDirection).toBe('column');
+    for (const scale of [1, 1.3, 2]) {
+      expect(row(scale)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    }
+    const valueBox = withWindow(360, 2, () => {
+      const r = render(<LabelValueRow label="Coaching style" value="Steady" testID="r" />);
+      return flat(hosts(r, (n) => n.props.testID === 'r')[0].children[1]);
+    });
+    expect(valueBox.marginLeft).toBe('auto');
   });
 });
 

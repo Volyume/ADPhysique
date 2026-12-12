@@ -82,7 +82,7 @@ import {
 } from '../lib/exercise/intent';
 import { familyLabel } from '../lib/exercise/movementFamily';
 import { useToast } from '../components/Toast';
-import { ToastSlot } from '../components/toastSlot';
+import { ToastSlot, useToastSlotInset } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
 import { SWAP_BLOCKED } from '../lib/structure/messages';
 import { enqueueSyncOp } from '../lib/syncQueue';
@@ -5706,6 +5706,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // plate; a time well steps by 5 s inside the bar.
   const activeStep = activeField === 'weight' ? (setTableKind === 'distance' ? 1 : weightStepKg) : 1;
   const inputOpen = activeField != null;
+  // LOC-1074 (M1): room at the foot of the scroll content while the toast shows, so "Next exercise" is never covered.
+  const toastInset = useToastSlotInset();
   useEffect(() => {
     if (!inputOpen) {
       barHeightRef.current = 0;
@@ -6601,7 +6603,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={[styles.sessionScrollContent, { paddingHorizontal: pageSide }, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null]}
+          contentContainerStyle={[styles.sessionScrollContent, { paddingHorizontal: pageSide }, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null, toastInset > 0 ? { paddingBottom: (inputOpen && barHeight > 0 ? barHeight : spacing.xl) + toastInset } : null]}
           onLayout={(e) => {
             scrollViewportRef.current = e?.nativeEvent?.layout?.height ?? 0;
             // The keyboard resizes this view after the bar has laid out, so

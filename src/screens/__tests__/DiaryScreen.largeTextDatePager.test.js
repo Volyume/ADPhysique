@@ -1,5 +1,12 @@
 /**
- * N7 (LOC-855 corrective, LOC-1017, render pass 3): the Nutrition date row at large text.
+ * N7 (LOC-855 corrective, LOC-1074, render pass 4): the Nutrition date row at large text stays ONE row.
+ *
+ * LOC-1017 had moved the arrows and tools to a second row under the date at 2.0x; the pass 4 render check
+ * restored the approved frame ("‹ Today, 24 Nov ›" on one row): the date may wrap inside the row, the arrows
+ * never drop to a second row. Written to fail on `4378fb54d`, where at 2.0x the date and the day tools had a
+ * column as their common parent.
+ *
+ * (Earlier text, LOC-1017:)
  *
  * At 360 wide and 2.0x text the date "Today, Thu 17 Sep" sat on one row between three 48 dp targets (the previous
  * and next day and the day tools), so it wrapped to 2 lines, and the calendar glyph beside it stayed 16 dp while
@@ -223,17 +230,28 @@ const hostByLabelStart = (tree, start) => tree.root.find(
 const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
 
 describe('N7: the date row at large text', () => {
-  test.each([[1.0, 'row', 16], [1.29, 'row', 21], [2.0, 'column', 32]])(
-    'at %fx the date and the day tools lay out as a %s, and the calendar glyph is %i dp',
-    async (scale, direction, glyph) => {
+  test.each([[1.0, 16], [1.29, 21], [2.0, 32]])(
+    'at %fx the date, the arrows and the day tools share one row, and the calendar glyph is %i dp',
+    async (scale, glyph) => {
       dayWith({ today: [] });
       const tree = await mountDiaryAt(scale);
       const date = hostByLabelStart(tree, 'Today');
-      const tools = hostByLabelStart(tree, 'Open diary tools');
-      expect(lcaDirection(date, tools)).toBe(direction);
+      for (const l of ['Previous day', 'Next day', 'Open diary tools']) {
+        expect(lcaDirection(date, hostByLabelStart(tree, l))).toBe('row');
+        // The same parent, so one row: the nearest common ancestor is the pager's own row.
+      }
       expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
     },
   );
+
+  test('the date takes the room between the arrows and may shrink', async () => {
+    dayWith({ today: [] });
+    const tree = await mountDiaryAt(2.0);
+    const date = hostByLabelStart(tree, 'Today');
+    const st = flattenStyle(date.props.style);
+    expect(st.flex).toBe(1);
+    expect(st.minWidth).toBe(0);
+  });
 
   test('every pager control is still there at 2.0x: previous, next, tools and the date', async () => {
     dayWith({ today: [] });

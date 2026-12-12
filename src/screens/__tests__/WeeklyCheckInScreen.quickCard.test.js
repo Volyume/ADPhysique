@@ -204,6 +204,36 @@ describe('F-074 and F-075: scales and summary rows', () => {
   });
 });
 
+// LOC-1074 (M3 / M5 / M6, pass 4): at 2.0x a short name and value pair stays ONE row with the value at the right edge,
+// as the approved check-in draws it; the same layout the Decision's "Your week" reads (LabelValuePair). Written to
+// fail on 4378fb54d, where the check-in stacked its value under the name from 1.3x.
+describe('M5: the summary rows are one wrapping row with the value at the right, at every text size', () => {
+  const RN = require('react-native');
+  test.each([1, 1.3, 2])('at %sx text the Training and Weight rows are the shared pair', async (fontScale) => {
+    jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale });
+    const tree = await mount();
+    const rows = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string' && /^(Training|Weight), /.test(n.props.accessibilityLabel) && n.props.accessible);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    const flatten = (st) => (Array.isArray(st) ? Object.assign({}, ...st.map(flatten)) : (st || {}));
+    for (const row of rows) {
+      expect(flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+      expect(flatten(row.props.style).flexDirection).not.toBe('column');
+      const value = row.children.filter((c) => typeof c !== 'string')[1];
+      expect(flatten(value.props.style).marginLeft).toBe('auto');
+    }
+  });
+
+  test('the number under a point is set at the label\'s size (valueSmall, as the approved ScaleRow)', async () => {
+    jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale: 2 });
+    const tree = await mount();
+    const Type = require('../../components/Type').default;
+    const radio = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'radio')[0];
+    const roles = radio.findAllByType(Type).map((n) => n.props.role);
+    expect(roles).toEqual(expect.arrayContaining(['valueSmall']));
+    expect(roles).not.toContain('detail');
+  });
+});
+
 describe('K2: the summary rows are a name and one muted detail line (approved check-in)', () => {
   const Type = require('../../components/Type').default;
   test('each row is the name in the label type and its value in the muted detail type, never bold and never a second column of numerals', async () => {

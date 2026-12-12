@@ -10,14 +10,13 @@
  * onChangeText(''). Input font is >=16 so iOS doesn't zoom on focus.
  */
 
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, StyleSheet, useWindowDimensions } from 'react-native';
 import TextInput from './TextInput';
-import Icon from './Icon';
+import Icon, { textIconScale } from './Icon';
 import Press from './Press';
 import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
-import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 export default function SearchBar({
   value,
@@ -42,7 +41,7 @@ export default function SearchBar({
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const stacked = useStackAtLargeText();
+  const { fontScale } = useWindowDimensions();
   const handleClear = () => (onClear ? onClear() : onChangeText?.(''));
   const trailing = loading ? (
     <ActivityIndicator size="small" color={t.colors.textMuted} />
@@ -57,12 +56,14 @@ export default function SearchBar({
       <Icon name="close" role="inline" color={t.colors.textMuted} />
     </Press>
   ) : null;
-  const glyph = <Icon name="search" role="inline" color={t.colors.textMuted} />;
+  // LOC-1074 (H4 / M2): the glyph is drawn at the text's scale, so it grows with the words beside it.
+  const glyph = <Icon name="search" role="inline" scale={textIconScale(fontScale)} color={t.colors.textMuted} />;
   return (
-    <View style={[styles.bar, live.bar, stacked && styles.barStacked, style]}>
-      {/* LOC-1017 (H4): at large text the glyph (and the clear cross) take a line of their own and the field takes
-          the bar's full width, instead of the words wrapping to 3 lines beside them (hooks/useStackAtLargeText.js). */}
-      {stacked ? <View style={styles.stackedTop}>{glyph}{trailing}</View> : glyph}
+    <View style={[styles.bar, live.bar, style]}>
+      {/* LOC-1074 (H4 / M2): the glyph, the field and the clear cross are ONE row at every text size, as the approved
+          frames draw a leading icon. The field takes the room between them on one line (never a second line for the
+          icon, never a wrapped placeholder); it is the field's text, not the bar, that has to fit. */}
+      {glyph}
       <TextInput
         style={[styles.input, live.input]}
         value={value}
@@ -73,11 +74,13 @@ export default function SearchBar({
         autoCorrect={false}
         autoFocus={autoFocus}
         returnKeyType="search"
+        multiline={false}
+        numberOfLines={1}
         onSubmitEditing={onSubmitEditing}
         accessibilityLabel={accessibilityLabel || placeholder}
         testID={testID}
       />
-      {stacked ? null : trailing}
+      {trailing}
     </View>
   );
 }
@@ -97,8 +100,6 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     minHeight: touchTarget.minimum,
   },
-  barStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: spacing.sm, paddingRight: spacing.md },
-  stackedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   clear: {
     width: touchTarget.minimum,
     height: touchTarget.minimum,
@@ -108,6 +109,7 @@ const styles = StyleSheet.create({
   input: {
     ...type.body,
     flex: 1,
+    minWidth: 0,
     // 16 keeps iOS from auto-zooming the field on focus.
     fontSize: Math.max(16, fontSize.md),
     color: colors.textPrimary,
