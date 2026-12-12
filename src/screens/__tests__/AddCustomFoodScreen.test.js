@@ -1168,3 +1168,90 @@ describe('AddCustomFoodScreen in recipe pick mode', () => {
     expect(nav.navigate).toHaveBeenCalledWith('Diary');
   });
 });
+
+// LOC-1024 (LOC-855 piece 20b, p10; register F-274): the form can be typed per serving, as UK labels print it.
+// The saved food is always per 100 g. Each of these fails on the form before this change, which had no basis switch.
+describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
+  const { per100Text } = require('../AddCustomFoodScreen');
+  const NEW_FOOD = { params: { mealSlot: 'snack', entryDate: '2026-10-16' } };
+  async function mount(route) {
+    const nav = makeNav();
+    let tree;
+    await act(async () => { tree = create(<AddCustomFoodScreen navigation={nav} route={route} />); });
+    await flush();
+    return { nav, tree };
+  }
+
+  function chooseBasis(tree, value) {
+    const seg = tree.root.findAll((n) => n.props?.accessibilityLabel === 'The label prints its figures' && typeof n.props.onChange === 'function')[0]
+      ?? tree.root.findAll((n) => n.props?.options && n.props.options.some((o) => o.value === 'serving'))[0];
+    act(() => { seg.props.onChange(value); });
+  }
+
+  test('per100Text turns a per-serving figure into per 100 g and leaves everything else alone', () => {
+    expect(per100Text('200', 'serving', '40')).toBe('500');
+    expect(per100Text('3,3', 'serving', '40')).toBe('8.25');
+    expect(per100Text('200', 'per100', '40')).toBe('200');
+    expect(per100Text('', 'serving', '40')).toBe('');
+    expect(per100Text('abc', 'serving', '40')).toBe('abc');
+    expect(per100Text('200', 'serving', '0')).toBe('200');
+    expect(per100Text('200', 'serving', '')).toBe('200');
+  });
+
+  test('a label typed per serving with its weight saves per 100 g, and the serving is kept', async () => {
+    const { tree } = await mount(NEW_FOOD);
+    setInput(tree, 'Name', 'Cereal bar');
+    chooseBasis(tree, 'serving');
+    setInput(tree, 'Serving (g), grams', '40');
+    setInput(tree, 'Calories', '200');
+    setInput(tree, 'Protein, grams', '10');
+    setInput(tree, 'Carbs, grams', '24');
+    setInput(tree, 'Fat, grams', '6');
+    setInput(tree, 'Fibre (optional), grams', '2');
+    setInput(tree, 'Salt (optional), grams', '0,4');
+    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await flush();
+    expect(insertCustomFood.mock.calls[0][1]).toMatchObject({
+      servingG: 40, kcal100g: 500, protein100g: 25, carbs100g: 60, fat100g: 15, fibre100g: 5, sodium100g: 0.4,
+    });
+  });
+
+  test('per serving without a serving weight cannot be saved, and says why under the weight', async () => {
+    const { tree } = await mount(NEW_FOOD);
+    setInput(tree, 'Name', 'Cereal bar');
+    chooseBasis(tree, 'serving');
+    setInput(tree, 'Serving (g), grams', '');
+    setInput(tree, 'Calories', '200');
+    expect(allText(tree)).toContain('Enter the serving');
+    insertCustomFood.mockClear();
+    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await flush();
+    expect(insertCustomFood).not.toHaveBeenCalled();
+  });
+
+  // Review (LOC-1024): a sugars or salt figure fine per serving but over 100 g per 100 g used to save as null with no
+  // message, because only the raw figure was checked. Fails on 63a2c1a3b.
+  test('a sugars figure that converts to more than 100 g per 100 g says why and blocks the save', async () => {
+    const { tree } = await mount(NEW_FOOD);
+    setInput(tree, 'Name', 'Cereal bar');
+    chooseBasis(tree, 'serving');
+    setInput(tree, 'Serving (g), grams', '20');
+    setInput(tree, 'Calories', '80');
+    setInput(tree, 'Sugars (optional), grams', '30');
+    // The Text component sets a unit and its number with a non-breaking space, so the match takes any whitespace.
+    expect(allText(tree)).toMatch(/That works out at more than 100\s+g per 100\s+g of food/);
+    insertCustomFood.mockClear();
+    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await flush();
+    expect(insertCustomFood).not.toHaveBeenCalled();
+  });
+
+  test('the default basis is still per 100 g and saves exactly what is typed', async () => {
+    const { tree } = await mount(NEW_FOOD);
+    setInput(tree, 'Name', 'Rice');
+    setInput(tree, 'Calories', '130');
+    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await flush();
+    expect(insertCustomFood.mock.calls[0][1]).toMatchObject({ kcal100g: 130 });
+  });
+});

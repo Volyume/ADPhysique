@@ -372,7 +372,7 @@ describe('no test in the screen-mount suites carries a budget of its own except 
     // The one test() that takes it is the four 100-tap chunks, and only those.
     expect(logger.src).toMatch(/for \(const \{ seedStart, seedEnd, cpuBudgetMs \} of LOGGER_CHAINS\) \{\n {4}test\(`handles 100-tap chains, seeds \$\{seedStart\}-\$\{seedEnd\}, in a 5-exercise workout`/);
     expect(cpuBudgets(parse(path.join(__dirname, 'screen-mount.twoLevelTap.test.js')), 'TWO_LEVEL_HEAVY'))
-      .toEqual({ CoachingRemindersScreen: 21_000, NutritionTargetsScreen: 22_000 });
+      .toEqual({ NotificationSettingsScreen: 21_000, NutritionTargetsScreen: 22_000 });
     expect(cpuBudgets(parse(path.join(__dirname, 'screen-mount.fuzz.test.js')), 'FUZZ_HEAVY'))
       .toEqual({ MealPlanScreen: 15_000 });
   });

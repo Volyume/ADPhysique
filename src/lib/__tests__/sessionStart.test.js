@@ -132,9 +132,15 @@ describe('one live logger at a time (LOC-1025 review)', () => {
 
 describe('Repeat as-is takes the shared start path (F-295/F-296)', () => {
   test('useSessionOptions no longer creates or starts a workout itself', () => {
+    // RE-POINTED (LOC-1095 combine): LOC-1024 (F-405) moved History's Repeat to the one repeat path
+    // (hooks/useRepeatSession.js), and that hook hands every start to this start path.
     const src = SRC('hooks/useSessionOptions.js');
-    expect(src).toMatch(/sessionStart\.begin\(/);
+    expect(src).toMatch(/useRepeatSession\(/);
     expect(src).not.toMatch(/createWorkout\(/);
-    
+    expect(src).not.toMatch(/startWorkout\(/);
+    const repeat = SRC('hooks/useRepeatSession.js');
+    expect(repeat).toMatch(/sessionStart\.begin\(/);
+    expect(repeat).not.toMatch(/createWorkout\(/);
+    expect(repeat).not.toMatch(/startWorkout\(/);
   });
 });

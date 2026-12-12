@@ -276,8 +276,7 @@ jest.setTimeout(20_000);
 const { pinClock } = require('../../__tests__/helpers/pinClock');
 const restoreClock = pinClock();
 afterAll(restoreClock);
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../HomeScreen'));
+// (The module-scope preload sits below, after every mock; the LOC-1095 combine kept that one, not a second.)
 
 const React = require('react');
 const TestRenderer = require('react-test-renderer');

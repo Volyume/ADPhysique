@@ -124,6 +124,8 @@ export default function FoodRow({
   // preference cycle).
   onEdit,
   editAccessibilityLabel,
+  // LOC-1024 (F-260): a line under the macros when the food's name matches an allergen the person set.
+  allergenLine = null,
 }) {
   const t = useTheme();
   const sourceTag = SOURCE_LABEL[food.source] ?? null;
@@ -157,7 +159,7 @@ export default function FoodRow({
   const mutedLine = isDislike ? t.colors.textMuted : undefined;
   return (
     <Press
-      label={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}`}
+      label={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}${allergenLine ? ` ${allergenLine}.` : ''}`}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityHint={onLongPress ? (longPressHint ?? 'Long-press to cycle favourite, Don\'t suggest again, neutral') : undefined}
@@ -180,6 +182,12 @@ export default function FoodRow({
         </View>
         <Type role="detail" tone="muted" numberOfLines={2} style={styles.rowLine}>{metaLine}</Type>
         <Type role="detail" tone="muted" numberOfLines={1} style={styles.rowLine}>{`${p} P · ${c} C · ${f} F`}</Type>
+        {allergenLine ? (
+          <View style={styles.allergenLine}>
+            <Icon name="warning-outline" role="inline" color={t.colors.textPrimary} />
+            <Type role="detail" style={styles.allergenText}>{allergenLine}</Type>
+          </View>
+        ) : null}
       </View>
       {pref === 'dislike' ? (
         <View style={styles.rowChevron} importantForAccessibility="no" accessibilityElementsHidden>
@@ -225,6 +233,8 @@ const styles = StyleSheet.create({
   rowName: { flexShrink: 1 },
   star: { flexShrink: 0 },
   rowLine: { marginTop: spacing.xxs },
+  allergenLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
+  allergenText: { flexShrink: 1 },
   // The add and edit glyphs are bare ink or muted glyphs on a full 48 dp target (no pill).
   glyph: {
     width: touchTarget.minimum,

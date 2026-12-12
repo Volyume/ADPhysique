@@ -68,6 +68,13 @@ import { requestNotificationPermissions, getNotificationPermissionStatus, schedu
 import { logError, logWarn } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
+// LOC-1024 (F-060): the authored plan's legs question asks about training, not about how the body looks. "Yes" is the
+// answer that has always meant "add the set" (recordAuthoredLegsAnswer 'yes' -> authoredCoach's +1 quad and hamstring
+// set, once a block), so the stored value and the coaching are unchanged; only the words are. The question is asked when
+// NEXT week is a Growth week and a "yes" adds the sets to that week (authoredLegsQuestionDue), so it says exactly that.
+export const LEGS_QUESTION = 'Do you want more quad and hamstring work in your next Growth week?';
+export const LEGS_QUESTION_HINT = 'If you do, your plan adds 1 set each to quads and hamstrings, once a block';
+
 // COMP-023: the first-check-in gate constants live in trialActivation.js as the
 // single source of truth, so the day-3 unlock date this screen gates on and the
 // date the trial moment promises can never drift apart.
@@ -1568,7 +1575,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         )}
 
         {legsQuestionDue ? (
-          <Question label="Do your legs look flat in your shorts?" hint="If they do, your plan adds 1 set each to quads and hamstrings, once a block">
+          <Question label={LEGS_QUESTION} hint={LEGS_QUESTION_HINT}>
             <Choices
               options={[
                 { value: 'no', label: 'No' },
@@ -1576,7 +1583,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               ]}
               value={legsFlat}
               onChange={setLegsFlat}
-              label="Do your legs look flat in your shorts?"
+              label={LEGS_QUESTION}
             />
           </Question>
         ) : null}
@@ -1783,9 +1790,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }
 
   // --- Setup gate (founder brief 2026-10-19) ---------------------------------
+  // F-262: the page says plainly that coaching is not set up, with a title and a way back, so it is not a bare line.
   if (!coachingSetUp) {
     return (
-      <CheckInPage>
+      <CheckInPage header={<ScreenHeader variant="stack" title="Weekly check-in" onBack={() => navigation.goBack()} />}>
         <CoachingSetupCard surface="checkin" onPress={() => navigation.navigate('CoachingSetup')} />
       </CheckInPage>
     );
@@ -1812,7 +1820,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         icon="calendar"
         heading={`Come back on ${dayName}`}
         primary={{ title: 'Got it', onPress: leave }}
-        quiet={{ title: 'Change check-in day', onPress: () => navigation.navigate('CoachingReminders') }}
+        quiet={{ title: 'Change check-in day', onPress: () => navigation.navigate('NotificationSettings', { section: 'checkin' }) }}
       >
         <Type role="body" tone="muted">
           Your check-in day is {dayName}. Coaching runs on a weekly rhythm tied to that day, so the numbers compare like for like each time.

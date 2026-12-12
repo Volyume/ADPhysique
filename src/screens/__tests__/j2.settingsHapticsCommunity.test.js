@@ -25,7 +25,7 @@ describe('item 11 Settings landing', () => {
     const labels = [...src.matchAll(/label="([^"]+)"/g)].map((m) => m[1]);
     expect(labels).toEqual([
       'Coaching', 'Workout', 'Dietary needs',
-      'Notifications', 'Coaching reminders', 'Display', 'Units', 'Home screen widget',
+      'Reminders', 'Display', 'Units', 'Home screen widget',
       'Your data', 'Privacy and legal', 'Community', 'Account', 'Profile', 'Help and about',
     ]);
   });

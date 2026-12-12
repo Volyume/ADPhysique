@@ -116,7 +116,7 @@ session/auth, tier, userProfile, units, consent flags, sync status. Screens
 select with `useShallow`. Persistent prefs go to AsyncStorage or SQLite, not
 the store alone.
 
-**Data flow.** UI (src/screens: about 105 registered screens; six registered tabs since the 4.0.0 redesign, five drawn on the bar: Today, Train, Nutrition, Progress, Coach, with Community registered and opened from Today and Coach, defined in `src/navigation/shellTabs.js`; the full
+**Data flow.** UI (src/screens: about 105 registered screens; six registered tabs since the 4.0.0 redesign, five drawn on the bar: Today, Train, Nutrition, Progress, Coach, with Community registered and opened from Today and Coach (D232), defined in `src/navigation/shellTabs.js`; D233 in the decisions register records which rule governs where it and this file disagreed; the full
 code-derived map is `CURRENT-APP-MAP.md`; src/components) → domain logic in
 `src/lib/*` → `database.js`/`food/db.js` (SQLite, device truth) → sync layer →
 Supabase. Store holds session/derived state, never bypasses the DB. Navigation:

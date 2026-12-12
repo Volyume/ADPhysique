@@ -2438,7 +2438,10 @@ const useAppStore = create((set, get) => ({
   accessibility: {
     largerText: false,    // applies a 1.2× multiplier to the fontSize tokens in applyAccessibility (theme.js)
     higherContrast: false, // brightens muted text + thickens borders via theme tokens
-    colorBlindSafe: false, // swaps red/green success/error to blue/orange
+    // LOC-1024 (F-368): on by default. The redesign palette is the colour-vision-safe one
+    // (theme.js redesignColors) whatever this holds; this default is what the flag-off
+    // path and a first install read. An explicit saved choice is never overridden.
+    colorBlindSafe: true,  // swaps red/green success/error to blue/orange
     // AX-09 (launch accessibility audit): `reduceMotion` is the EFFECTIVE
     // value every existing consumer reads (haptics.js, RestTimer, PRCelebration,
     // App.js's own spring gating, etc) - systemReduceMotion || reduceMotionUserPref.

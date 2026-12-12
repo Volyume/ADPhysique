@@ -12,6 +12,9 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// LOC-1024 (F-405): the history screen now reaches the shared repeat hook, which draws the readiness sheet (haptics).
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn(), error: jest.fn() }));
+jest.mock('../../lib/sessionAdjustments', () => ({ computeAndLogSessionAdjustments: jest.fn(() => Promise.resolve([])) }));
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
   // R9 (D70): the repeat menu moved onto PeekMenu, which imports the
@@ -68,7 +71,7 @@ jest.mock('../../components/Skeleton', () => {
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@shopify/flash-list', () => ({
   FlashList: ({ data = [], ListEmptyComponent, ListHeaderComponent, refreshControl }) => {
     const React = require('react');
@@ -125,7 +128,7 @@ import SearchBar from '../../components/SearchBar';
 
 // The screen plus the hook that holds its row actions (LOC-976 D9: Repeat as-is, View in Plans and Delete are one
 // producer read by the History row and by the summary), so the copy guards below still read the strings the person sees.
-const WORKOUT_HISTORY_SOURCE = ['../WorkoutHistoryScreen.js', '../../hooks/useSessionOptions.js'].map((f) => require('fs').readFileSync(
+const WORKOUT_HISTORY_SOURCE = ['../WorkoutHistoryScreen.js', '../../hooks/useSessionOptions.js', '../../hooks/useRepeatSession.js'].map((f) => require('fs').readFileSync(
   require('path').resolve(__dirname, f),
   'utf8',
 )).join('\n');
@@ -487,9 +490,10 @@ describe('WorkoutHistoryScreen summary polish', () => {
     );
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The session and all its sets are removed');
-    // The three menu entries, named for what they do.
-    expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'Repeat as-is'");
-    expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'View in Plans'");
+    // The two menu entries, named for what they do. RE-POINTED (LOC-1024, F-405): "Repeat as-is" is "Repeat" (the app's
+    // one repeat path) and "View in Plans", which was not a repeat, is gone.
+    expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'Repeat'");
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain("label: 'View in Plans'");
     expect(WORKOUT_HISTORY_SOURCE).toMatch(/label: 'Delete', destructive: true/);
   });
 

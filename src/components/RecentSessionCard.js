@@ -14,8 +14,7 @@
  * LOC-768 item 7; LOC-976 D9), and it does not list the session's exercises
  * (the summary it opens does).
  *
- *   `onOptions` (All sessions): the screen's options menu (Repeat as-is, View in
- *   Plans, Delete), opened by a hold on the row and by the screen reader's
+ *   `onOptions` (All sessions): the screen's options menu (Repeat, Delete), opened by a hold on the row and by the screen reader's
  *   "Options" action. It used to be a "..." control beside the chevron.
  *   `onRepeat` (Train only, on the most recent row): a "Repeat" text action under
  *   the row, doing what the Today last-session row's Repeat did. It is a SIBLING

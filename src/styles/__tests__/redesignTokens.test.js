@@ -140,13 +140,17 @@ describe('type', () => {
     expect([...families].sort()).toEqual(['Inter-Medium', 'Inter-Regular', 'Inter-SemiBold']);
   });
 
-  test('reading roles and figures honour text size up to 2x, titles up to 1.3x, fixed-column chrome up to 1.15x', () => {
+  // LOC-1024 (F-310): navigation text (the screen title and the tab labels) now honours the
+  // full 2x like the reading roles; only the fixed-geometry switch segments and axis labels keep
+  // the numeral cap. The 1.3 chrome cap is no longer used by any role, only by the kcal ring,
+  // the camera overlay and the share card, which cannot reflow.
+  test('reading roles, titles and tab labels honour text size up to 2x, fixed-column switch segments up to 1.15x', () => {
     expect(dt.cap).toBe(fontScaleCaps);
     expect(dt.cap).toEqual({ reading: 2, chrome: 1.3, numeral: 1.15 });
-    expect(new Set(Object.values(dt.text).map((r) => r.cap))).toEqual(new Set([1.3, 2, 1.15]));
-    expect(dt.text.screenTitle.cap).toBe(1.3);
-    expect(dt.text.tab.cap).toBe(1.15);
-    expect(dt.text.tabActive.cap).toBe(1.15);
+    expect(new Set(Object.values(dt.text).map((r) => r.cap))).toEqual(new Set([2, 1.15]));
+    expect(dt.text.screenTitle.cap).toBe(2);
+    expect(dt.text.tab.cap).toBe(2);
+    expect(dt.text.tabActive.cap).toBe(2);
     expect(dt.text.switchLabel.cap).toBe(1.15);
     expect(dt.text.body.cap).toBe(2);
     // Review item 3: a figure scales as far as the label beside it.

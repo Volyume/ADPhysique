@@ -328,8 +328,14 @@ const darkCVD = {
   volumeMinimum: '#009E73',
 };
 const lightCVD = {
-  success:   '#0072B2',
-  successBg: 'rgba(0, 114, 178, 0.10)',
+  // LOC-1095 (LOC-1098 ruling A): the Okabe-Ito blue #0072B2 and bluish green
+  // #009E73 darkened by one uniform RGB scale (hue unchanged) so each clears
+  // 4.5:1 on every redesign surface step (surface3 #DFE1E2 is the lowest: 4.56
+  // and 4.59), the LOC-873 text bar, while keeping the LOC-1024 colour-blind
+  // gaps (success to error at least 62.8, "just enough" to success at least
+  // 49.1 under normal, protan and deutan vision).
+  success:   '#0068A3',
+  successBg: 'rgba(0, 104, 163, 0.10)',
   error:     '#9C4D76',
   errorBg:   'rgba(156, 77, 118, 0.10)',
   // AX-06: same deeper magenta as the button fill (already 5.36:1 with white).
@@ -337,8 +343,8 @@ const lightCVD = {
   onSuccessBg: '#006096',
   onErrorBg:   '#854164',
   // D214: light CVD success is the Okabe-Ito blue, so "Just enough" takes
-  // the Okabe-Ito bluish green (3.4:1 on white, 1.5:1 lighter than success).
-  volumeMinimum: '#009E73',
+  // the Okabe-Ito bluish green, darkened as above (6.03:1 on white).
+  volumeMinimum: '#007152',
 };
 
 // ─── LOC-742 redesign: the one light palette ───────────────────────────────
@@ -427,8 +433,19 @@ const redesignColors = Object.freeze({
   // light table above is the flag-off palette and is unchanged. The tints (`errorBg`,
   // `successBg`) and `errorFill` keep their values: they are fills, not ink.
   error: '#BF2727',
-  success: '#2A722E',
-  volumeMinimum: '#1A699D',
+  // LOC-1024 (F-314, F-368): the one palette is the colour-vision-safe one.
+  // Success was a green (#2E7D32) that sat 1.10:1 from the error red and was
+  // told apart by hue alone, which a red-green colour-blind user cannot do,
+  // and the safe palette that fixes it was an opt-in switch that was off. The
+  // success family is now the Okabe-Ito blue the opt-in palette already used
+  // (lightCVD), with its bluish-green "just enough" band so the bands still
+  // differ from success. Error keeps its red: blue against red stays apart
+  // under normal, protan and deutan vision (pinned in designSystemRules.test.js).
+  // A status is still carried by its words and a glyph, never by hue alone.
+  success: lightCVD.success,
+  successBg: lightCVD.successBg,
+  onSuccessBg: lightCVD.onSuccessBg,
+  volumeMinimum: lightCVD.volumeMinimum,
 });
 
 // Inter at the three weights the design uses: 600 headings, values and
@@ -445,8 +462,8 @@ const designLine = (size, ratio) => Math.round(size * ratio);
  * The design's type roles. Sizes and tracking are the approved prototype's;
  * line heights are its ratios as absolute numbers. `cap` is the largest
  * system text scale a role honours, from `fontScaleCaps` (D104-1): reading
- * text and figures 2.0x, screen titles 1.3x, fixed-column chrome (the tab
- * labels, switch segments) 1.15x. A figure honours 2.0 like the label beside
+ * text and figures 2.0x, screen titles and the tab labels 2.0x (LOC-1024,
+ * F-310), fixed-column switch segments 1.15x. A figure honours 2.0 like the label beside
  * it, so it is never smaller than its own label at large text (review item 3).
  * Defined after `fontScaleCaps` below.
  */
@@ -455,7 +472,7 @@ function buildDesignText(cap) {
     fontFamily: family, fontSize: size, lineHeight: designLine(size, ratio), ...extra,
   });
   return Object.freeze({
-    screenTitle: t(designFace.semibold, 25, 1.2, { letterSpacing: -0.9, cap: cap.chrome }),
+    screenTitle: t(designFace.semibold, 25, 1.2, { letterSpacing: -0.9, cap: cap.reading }),
     pageTitle: t(designFace.semibold, 24, 1.24, { letterSpacing: -0.75, cap: cap.reading }),
     subject: t(designFace.semibold, 26, 1.18, { letterSpacing: -1.03, cap: cap.reading }),
     section: t(designFace.semibold, 18, 1.25, { letterSpacing: -0.4, cap: cap.reading }),
@@ -475,10 +492,12 @@ function buildDesignText(cap) {
     action: t(designFace.semibold, 14, 1.3, { cap: cap.reading }),
     link: t(designFace.medium, 13, 1.3, { cap: cap.reading }),
     button: t(designFace.semibold, 16, 1.25, { cap: cap.reading }),
-    // S1: five tabs leave room for 11. Chrome sized to a fixed column, capped
-    // at 1.15 so five labels never touch at 360 wide and 2.0x text.
-    tab: t(designFace.medium, 11, 1.15, { cap: cap.numeral }),
-    tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.numeral }),
+    // S1: five tabs leave room for 11 at the default text size. LOC-1024
+    // (F-310): the labels follow the phone's text size to 2.0x like every
+    // other label; the bar re-flows (VolyumeTabBar, three cells to a row once
+    // the text is scaled) instead of capping the text so five labels fit.
+    tab: t(designFace.medium, 11, 1.15, { cap: cap.reading }),
+    tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.reading }),
     // Chart axis labels (value gutter and day row). Drawn by react-native-svg,
     // which does not follow the phone's text size, so the size is fixed and
     // the gutter is sized from it (VolyumeChart, review items 45, 57, 58).
@@ -1084,8 +1103,13 @@ export const hitSlop = { top: 12, bottom: 12, left: 12, right: 12 };
 //            up to 2.0x, Apple's own "at least 200%" bar. The house Text and
 //            TextInput primitives (components/Text.js, components/TextInput.js)
 //            carry it by default.
-//   chrome   chips, tab labels, stat tiles, section labels, buttons, column
-//            labels: 1.3x, through the shared primitives.
+//   chrome   chrome in fixed geometry that cannot reflow (the kcal ring's
+//            planned line, the camera overlay and the share card): 1.3x.
+//            LOC-1024 (F-310): navigation and buttons moved off this cap to
+//            `reading` (2.0x): tab labels, screen titles, Button, Chip and
+//            SectionLabel, on the redesign and the legacy path alike. The
+//            old 1.3 cap fell short of the 200% text enlargement the
+//            platform guidance and the owner's ruling ask for.
 //   numeral  numerals in fixed geometry (the rest readout, the session clock,
 //            the set wells, the kcal ring, share heroes): 1.15x.
 export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral: 1.15 });

@@ -44,6 +44,9 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// LOC-1024 (F-405): the history screen now reaches the shared repeat hook, which draws the readiness sheet (haptics).
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn(), error: jest.fn() }));
+jest.mock('../../lib/sessionAdjustments', () => ({ computeAndLogSessionAdjustments: jest.fn(() => Promise.resolve([])) }));
 const mockPeekOpen = jest.fn();
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
@@ -101,7 +104,7 @@ jest.mock('../../components/Skeleton', () => {
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 // A3(b)/A4/A5: unlike the loadState.test.js mock (which only needs the
 // header/empty text and never inspects an individual row), this one also
 // renders ListFooterComponent AND actually calls renderItem per row --

@@ -215,3 +215,34 @@ describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (
     expect(copy.indexOf('Not now')).toBeLessThan(copy.indexOf("Don't ask again"));
   });
 });
+
+// F-453: the summary's one prompt slot reads the invitation's answer (src/lib/summaryPromptSlot.js).
+describe('ProgressPhotoPrompt reports its answer to the summary prompt slot (F-453)', () => {
+  test('showing: true, once', async () => {
+    const onDecided = jest.fn();
+    await render({ onDecided });
+    expect(onDecided.mock.calls).toEqual([[true]]);
+  });
+
+  test('already shown today, opted out, or seen for this milestone: false', async () => {
+    const dayKey = require('../../lib/dayKey').todayLocalKey();
+    for (const setup of [
+      async () => AsyncStorage.setItem(SHOWN_KEY, JSON.stringify({ day: dayKey, ids: [] })),
+      async () => AsyncStorage.setItem(OPTOUT_KEY, '1'),
+      async () => AsyncStorage.setItem(SHOWN_KEY, JSON.stringify({ day: '2000-01-01', ids: ['milestone:sessions_50'] })),
+    ]) {
+      AsyncStorage.__reset();
+      await setup();
+      const onDecided = jest.fn();
+      await render({ onDecided });
+      expect(onDecided.mock.calls).toEqual([[false]]);
+    }
+  });
+
+  test('the safety gate closed: it never answers, so nothing waits on a prompt that cannot show', async () => {
+    usePhotoSuppression.mockReturnValue(true);
+    const onDecided = jest.fn();
+    await render({ onDecided });
+    expect(onDecided).not.toHaveBeenCalled();
+  });
+});

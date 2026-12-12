@@ -512,14 +512,17 @@ describe('the order, top to bottom', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  test('the tools are Meal builder and Higher-calorie day; there is no Copy yesterday row, even on an empty day after a logged one', async () => {
-    // The old row appeared exactly here: nothing logged today, food yesterday.
+  // RE-POINTED (LOC-1024, F-279; owner answer p10 "copy a day", 11 Dec 2026): the tools list still has no
+  // Copy yesterday ROW (D231), but an empty day whose yesterday has food now offers one named, one-tap text
+  // action above the meals (it was three taps behind an unlabelled icon). The old assertion that the words
+  // appear nowhere on that day is what the owner has overruled.
+  test('the tools are Meal builder and Higher-calorie day; Copy yesterday is not a tools row, it is the one text action above the meals', async () => {
     dayWith({ [TODAY]: [], [shiftDate(TODAY, -1)]: [entry({ id: 'y1', entry_date: shiftDate(TODAY, -1) })] });
     const tree = await mountDiary();
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
     expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(1);
     expect(byLabel(tree, "Copy yesterday's entries")).toHaveLength(0);
-    expect(textOf(tree)).not.toContain('Copy yesterday');
+    expect(byLabel(tree, 'Copy everything you ate yesterday into this day')).toHaveLength(1);
   });
 
   test('an open ED flag removes the Higher-calorie day tool and leaves Meal builder (the gate is unchanged)', async () => {
@@ -528,6 +531,59 @@ describe('the order, top to bottom', () => {
     const tree = await mountDiary();
     expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(0);
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
+  });
+});
+
+// LOC-1024 (LOC-855 piece 20b, p10; register F-279): copying yesterday. Each fails on the screen before this
+// change, where the per-meal chip vanished at the first entry and copying a day was three taps behind an icon.
+describe('Copy yesterday (F-279)', () => {
+  const YDAY = shiftDate(TODAY, -1);
+  const yEntry = (id, slot, ref) => entry({ id, entry_date: YDAY, meal_slot: slot, food_ref: ref });
+  const { logFoodEntries } = require('../../lib/food/db');
+
+  test('an empty day whose yesterday has food shows one named "Copy yesterday" and one tap copies the whole day', async () => {
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats'), yEntry('y2', 'meal_2', 'global:rice')] });
+    const tree = await mountDiary();
+    const door = byLabel(tree, 'Copy everything you ate yesterday into this day');
+    expect(door).toHaveLength(1);
+    expect(textOf(tree)).toContain('Copy yesterday');
+    await act(async () => { door[0].props.onPress(); });
+    await flush();
+    expect(logFoodEntries).toHaveBeenCalledTimes(1);
+    const written = logFoodEntries.mock.calls[0][1];
+    expect(written).toHaveLength(2);
+    expect(written.every((e) => e.entryDate === TODAY || e.entry_date === TODAY)).toBe(true);
+  });
+
+  test('it is not offered once the day has entries, or when yesterday has none', async () => {
+    dayWith({ [TODAY]: [entry({ id: 't1' })], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')] });
+    expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(0);
+    dayWith({ [TODAY]: [], [YDAY]: [] });
+    expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(0);
+  });
+
+  test('the per-meal chip stays while yesterday\'s meal has a food today\'s does not, and copies only those foods', async () => {
+    dayWith({
+      [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],
+      [YDAY]: [yEntry('y1', 'meal_1', 'global:oats'), yEntry('y2', 'meal_1', 'global:rice')],
+    });
+    const tree = await mountDiary();
+    const chip = byLabelStart(tree, "Yesterday's");
+    expect(chip).toHaveLength(1);
+    expect(chip[0].props.accessibilityLabel).toContain('copy 1 entry');
+    await act(async () => { chip[0].props.onPress(); });
+    await flush();
+    const written = logFoodEntries.mock.calls[0][1];
+    expect(written).toHaveLength(1);
+    expect(written[0].foodRef ?? written[0].food_ref).toBe('global:rice');
+  });
+
+  test('the chip is gone once today\'s meal already holds every food of yesterday\'s', async () => {
+    dayWith({
+      [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],
+      [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')],
+    });
+    expect(byLabelStart(await mountDiary(), "Yesterday's")).toHaveLength(0);
   });
 });
 

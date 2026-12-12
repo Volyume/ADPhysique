@@ -57,10 +57,9 @@ describe('the readers', () => {
     }
   });
 
-  test('Coaching reminders is the reminders glyph on the landing, the search index and its own screens', () => {
-    expect(read('screens/SettingsScreen.js')).toMatch(/icon=\{ICON_MEANING\.reminders\}\s+label="Coaching reminders"/);
-    expect(read('screens/NotificationSettingsScreen.js')).toMatch(/icon=\{ICON_MEANING\.reminders\}\s+label="Coaching reminders"/);
-    expect(read('screens/CoachingRemindersScreen.js')).toMatch(/icon=\{ICON_MEANING\.reminders\}\s+label="Weekly check-in reminder"/);
+  test('Reminders is the reminders glyph on the landing, the search index and its own screen (F-039: one screen)', () => {
+    expect(read('screens/SettingsScreen.js')).toMatch(/icon=\{ICON_MEANING\.reminders\}\s+label="Reminders"/);
+    expect(read('screens/NotificationSettingsScreen.js')).toMatch(/icon=\{ICON_MEANING\.reminders\}\s+label="Weekly check-in reminder"/);
     expect(read('lib/settingsSearchIndex.js')).not.toMatch(/pulse/);
   });
 

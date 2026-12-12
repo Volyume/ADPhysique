@@ -29,6 +29,9 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+// LOC-1024 (F-405): the history screen now reaches the shared repeat hook, which draws the readiness sheet (haptics).
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn(), error: jest.fn() }));
+jest.mock('../../lib/sessionAdjustments', () => ({ computeAndLogSessionAdjustments: jest.fn(() => Promise.resolve([])) }));
 const mockPeekOpen = jest.fn();
 jest.mock('../../components/PeekMenu', () => {
   const React = require('react');
@@ -68,7 +71,7 @@ jest.mock('../../components/Skeleton', () => {
 });
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@shopify/flash-list', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -223,10 +226,9 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([{ name: 'options', label: 'Options for Session w1' }]);
     await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[0][0];
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
+    // RE-POINTED (LOC-1024, F-405): the menu is Repeat and Delete; "View in Plans" was not a repeat and is gone.
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Delete']);
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
-    await act(async () => { menu.items.find((i) => i.label === 'View in Plans').onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab');
   });
 
   test('F-212: a row prints each fact once, in one line ("50 min · 20 sets · 17,192 kg lifted"), with no repeated word', async () => {

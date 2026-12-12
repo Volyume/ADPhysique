@@ -32,9 +32,9 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import InjuryLines from '../components/InjuryLines';
 import SessionIntentSheet from '../components/SessionIntentSheet';
 import useSessionStart from '../hooks/useSessionStart';
+import useRepeatSession from '../hooks/useRepeatSession';
 import useTrainWeek from '../hooks/useTrainWeek';
 import useInjuryLines from '../hooks/useInjuryLines';
-import { prepareRepeatSession } from '../lib/repeatSession';
 import { sessionSummaryParams } from '../lib/sessionReport';
 import PeekMenu from '../components/PeekMenu';
 import BottomSheet from '../components/BottomSheet';
@@ -153,6 +153,8 @@ export default function PlansScreen({ navigation }) {
     userProfile: s.userProfile,
     setSessionAdjustments: s.setSessionAdjustments,
   })));
+  // LOC-1024 (F-405): the one repeat path the whole app shares (the readiness ask, the start, the adjustments).
+  const repeatSession = useRepeatSession({ navigation });
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders plan/folder/template lists via .map.
   const t = useTheme();
@@ -487,22 +489,8 @@ export default function PlansScreen({ navigation }) {
     setRefreshing(false);
   }
 
-  // ── Repeat (D231, moved from Today's last-session row, behaviour unchanged) ──
-  // R2-1: one start flow at a time. The ref is synchronous so a rapid double-tap
-  // cannot queue a second sheet-open that would resolve after the workout began.
-  async function handleRepeatSession(session) {
-    if (!session || !user?.id) return;
-    try {
-      const { routineId, initialExercises, leftOutNote } = await prepareRepeatSession(session);
-      // D218 (F-2, P7): anything left out is said, calmly and exactly; the repeat
-      // proceeds either way.
-      if (leftOutNote) toast.show(leftOutNote, { variant: 'info', duration: 5000 });
-      await sessionStart.begin({ routineId, initialExercises });
-    } catch (e) {
-      logError('PlansScreen.handleRepeatSession', e, { userId: user?.id, lastSessionId: session?.id });
-      toast.show('Could not load your last session. Please try again.', { variant: 'error' });
-    }
-  }
+  // ── Repeat (D231; LOC-1024, F-405): one repeat path for the whole app, useRepeatSession. ──
+  const handleRepeatSession = repeatSession.repeat;
 
   // ── D139: "Start with a plan", in two steps (same shape as HomeScreen's
   // own no-plan CTA, so the app's one route to a first plan behaves
@@ -1669,9 +1657,12 @@ export default function PlansScreen({ navigation }) {
       </ScrollView>
       <PeekMenu ref={peekRef} />
 
-      {/* D231 (batch 2): the readiness ask for Repeat, the same sheet Today's own
-          Start workout uses. */}
+      {/* F-296: the readiness ask for every Train start (the plan's next workout, a saved
+          workout), the same sheet Today's own Start workout uses. */}
       <SessionIntentSheet {...sessionStart.sheetProps} />
+      {/* D231 (batch 2), LOC-1024 (F-405): the readiness ask for Repeat belongs to the one
+          repeat path, which runs the same start path. */}
+      {repeatSession.sheet}
 
       {/* D139: the first plan is previewed before it is built. The sheet
           shows the prospective week, what a block is, and what happens to

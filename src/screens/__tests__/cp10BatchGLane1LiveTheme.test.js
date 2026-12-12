@@ -260,7 +260,7 @@ preloadModuleGraph(require.resolve('../CascadeGateScreen'));
 preloadModuleGraph(require.resolve('../SubscriptionScreen'));
 preloadModuleGraph(require.resolve('../NutritionEducationScreen'));
 preloadModuleGraph(require.resolve('../CoachHeldHistoryScreen'));
-preloadModuleGraph(require.resolve('../CoachingRemindersScreen'));
+preloadModuleGraph(require.resolve('../NotificationSettingsScreen')); // RE-POINTED (LOC-1095 combine): LOC-1027 retired CoachingRemindersScreen; this suite mounts NotificationSettingsScreen
 
 describe('CP-10 batch G lane 1: flag on, one light palette, a theme choice does not change the chrome (same instance, no remount)', () => {
   test('CascadeGateScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
@@ -285,8 +285,8 @@ describe('CP-10 batch G lane 1: flag on, one light palette, a theme choice does 
     await expectSafeAreaFlips(Screen);
   });
 
-  test('CoachingRemindersScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
-    const Screen = require('../CoachingRemindersScreen').default;
+  test('NotificationSettingsScreen (the Reminders screen): safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
+    const Screen = require('../NotificationSettingsScreen').default;
     await expectSafeAreaFlips(Screen);
   });
 });
@@ -330,7 +330,7 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     expect(source).toMatch(/import \{[^}]*SettingsPage[^}]*useSettingsStyles[^}]*\} from '\.\.\/components\/SettingsPrimitives';/);
     expect(source).toMatch(/const live = useSettingsStyles\(\);/);
     // LOC-865 (F-282): the page also takes the `scrollRef` the Diary's "Set up reminders" door scrolls with.
-    expect(source).toMatch(/<SettingsPage title="Notifications"[^>]*>/);
+    expect(source).toMatch(/<SettingsPage title="Reminders"[^>]*>/);
     expect(source).toMatch(/import useTheme from '\.\.\/hooks\/useTheme';/);
     expect(source).toMatch(/const t = useTheme\(\);/);
     expect(source).not.toMatch(/import \{[^}]*\b(colors|fontSize|type)\b[^}]*\} from '\.\.\/styles\/theme';/);

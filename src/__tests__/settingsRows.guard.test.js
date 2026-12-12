@@ -24,7 +24,8 @@ describe('Settings landing row details', () => {
   const subs = [...landing.matchAll(/\bsub=(?:"([^"]*)"|'([^']*)')/g)].map((m) => m[1] ?? m[2]);
 
   test('the landing has its row details to check', () => {
-    expect(subs.length).toBeGreaterThanOrEqual(12);
+    // 11: F-039 made Notifications and Coaching reminders one "Reminders" row.
+    expect(subs.length).toBeGreaterThanOrEqual(11);
   });
 
   test('none ends in a full stop', () => {

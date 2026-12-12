@@ -10,7 +10,7 @@ Owner: "5 tabs, Progress in Coach (Recommended)", "Remove both (Recommended)", "
 32,066 passed, 17 skipped). What's new 3.2.0 video line is the founder's
 plain-words ruling ("PR is fine, technical terms is not"). The code-derived
 map is `CURRENT-APP-MAP.md` (repo root), screenshots in `screenshots/current/`
-from `scripts/paper-render` (six-tab bar fixed; screens 20-23 added). Old maps
+from `scripts/paper-render` (six-tab bar fixed; screens 20-23 added; the current tab bar is five tabs per D232, see D233). Old maps
 carry superseded headers. Open founder question: the iPhone challenge link
 text (universal links off), options A/B/C as put in chat.
 

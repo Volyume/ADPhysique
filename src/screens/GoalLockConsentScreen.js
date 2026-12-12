@@ -1,17 +1,16 @@
 import { useState, useEffect } from 'react';
-import {
-  View, StyleSheet, ScrollView, Pressable,
-} from 'react-native';
-import Text from '../components/Text';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, circle, letterSpacing, fontFamily } from '../styles/theme';
+import { circle, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { selectedChoice } from '../styles/selected';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { setGoalLockAdvanced, getGoalLockAdvanced, recordEngineTelemetry } from '../lib/database';
 import BackHeader from '../components/BackHeader';
-import { PageHeader } from '../components/Page';
+import Page from '../components/Page';
+import Press from '../components/Press';
+import Type from '../components/Type';
 import Button from '../components/Button';
 
 /**
@@ -52,13 +51,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
   const editMode = route?.params?.editMode === true;
   const [choice, setChoice] = useState(null);
   const [busy, setBusy] = useState(false);
-  // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
-  // screen never renders a FlatList/FlashList/SectionList row (a single
-  // ScrollView), so an unmemoised call matches AddCustomFoodScreen's own
-  // precedent (batch D). Consent gate logic, ordering and copy below are
-  // untouched -- colours only.
   const t = useTheme();
-  const live = buildLiveStyles(t);
 
   // In edit mode we want to show the current value as the default.
   useEffect(() => {
@@ -94,172 +87,110 @@ export default function GoalLockConsentScreen({ navigation, route }) {
     }
   }
 
+  // F-142 (LOC-1027): layout only. The radio sits LEFT of its words, in one row, and the long intro is short
+  // paragraphs. Every word is what it was (goalLockConsent.lockedCopy.guard.test.js pins them): this is an ED-safety
+  // screen and the register says a wording change needs safety-owner sign-off, which has not been given. The two
+  // phrases the register called out ("You" for the tab, "Precision Coaching") are a question for ceo-fable-1.
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title="Goal lock" /></PageHeader>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
-        <Text style={[styles.title, live.title]}>A note on aggressive cuts</Text>
-        {/* Voice: Surface 4 register (COACHING_VOICE_SYNTHESIS_LOCKED §5):
-            Precision Coaching named as the decider, signals named plainly,
-            no vague personification. */}
-        <Text style={[styles.body, live.body]}>
-          You picked a goal that involves an aggressive cut. Precision Coaching can support that, with one tradeoff you should know about. Volyume has safety checks: if signs of under-eating and rapid weight loss show up together, Precision Coaching holds the calorie target so the cut doesn't get sharper.
-        </Text>
+    <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+      <Page header={<BackHeader title="Goal lock" />}>
+        <Type role="section" style={styles.title}>A note on aggressive cuts</Type>
+        <Type role="body" tone="muted" paragraph style={styles.para}>
+          You picked a goal that involves an aggressive cut. Precision Coaching can support that, with one tradeoff you should know about.
+        </Type>
+        <Type role="body" tone="muted" paragraph style={styles.para}>
+          Volyume has safety checks: if signs of under-eating and rapid weight loss show up together, Precision Coaching holds the calorie target so the cut doesn't get sharper.
+        </Type>
         {/* Founder device order 2026-08-18: plain understandable British
             English throughout this screen - "threshold"/"signals" jargon
             replaced with warning-sign counts a user can picture. The
             MECHANISM is unchanged (the detector's 2-signal gate moves to 3
             on the experienced choice; the FFM floor never moves). Locked
             doc amended in the same commit. */}
-        <Text style={[styles.body, live.body]}>
-          These checks are there for the at-risk users that calorie-tracking apps have historically harmed. If you know what you are doing, you can ask Volyume to wait for one more warning sign before it steps in, so a planned hard cut is not paused earlier than it needs to be.
-        </Text>
+        <Type role="body" tone="muted" paragraph style={styles.para}>
+          These checks are there for the at-risk users that calorie-tracking apps have historically harmed.
+        </Type>
+        <Type role="body" tone="muted" paragraph style={styles.para}>
+          If you know what you are doing, you can ask Volyume to wait for one more warning sign before it steps in, so a planned hard cut is not paused earlier than it needs to be.
+        </Type>
 
-        <Text style={[styles.fieldLabel, live.fieldLabel]}>Confirm one of these</Text>
+        <Type role="labelStrong" style={styles.fieldLabel}>Confirm one of these</Type>
 
-        <View accessibilityRole="radiogroup" accessibilityLabel="Confirm your experience with aggressive cuts">
-        <Pressable
-          onPress={() => setChoice('advanced')}
-          style={({ pressed }) => [styles.optionCard, live.optionCard, choice === 'advanced' && [styles.optionCardActive, live.optionCardActive], pressed && { opacity: 0.7 }]}
-          accessibilityRole="radio"
-          accessibilityLabel={OPTION_ADVANCED}
-          accessibilityState={{ selected: choice === 'advanced' }}
-        >
-          <View style={[styles.radio, live.radio, choice === 'advanced' && [styles.radioActive, live.radioActive]]}>
-            {choice === 'advanced' ? <View style={[styles.radioDot, live.radioDot]} /> : null}
-          </View>
-          <Text style={[styles.optionText, live.optionText]}>{OPTION_ADVANCED}</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setChoice('standard')}
-          style={({ pressed }) => [styles.optionCard, live.optionCard, choice === 'standard' && [styles.optionCardActive, live.optionCardActive], pressed && { opacity: 0.7 }]}
-          accessibilityRole="radio"
-          accessibilityLabel={OPTION_STANDARD}
-          accessibilityState={{ selected: choice === 'standard' }}
-        >
-          <View style={[styles.radio, live.radio, choice === 'standard' && [styles.radioActive, live.radioActive]]}>
-            {choice === 'standard' ? <View style={[styles.radioDot, live.radioDot]} /> : null}
-          </View>
-          <Text style={[styles.optionText, live.optionText]}>{OPTION_STANDARD}</Text>
-        </Pressable>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Confirm your experience with aggressive cuts" style={styles.options}>
+          <RadioChoice
+            t={t}
+            selected={choice === 'advanced'}
+            onPress={() => setChoice('advanced')}
+            label={OPTION_ADVANCED}
+          />
+          <RadioChoice
+            t={t}
+            selected={choice === 'standard'}
+            onPress={() => setChoice('standard')}
+            label={OPTION_STANDARD}
+          />
         </View>
 
-        <Text style={[styles.body, live.body]}>
+        <Type role="body" tone="muted" paragraph style={styles.para}>
           Whichever you choose, one limit never moves: Volyume will never coach you below the minimum amount of food your body needs.
-        </Text>
+        </Type>
 
-        <View style={styles.note}>
-          <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
-          <Text style={[styles.noteText, live.noteText]}>
-            You can change this any time from You → Goal lock.
-          </Text>
-        </View>
+        <Type role="sub" tone="muted" paragraph style={styles.para}>
+          You can change this any time from You → Goal lock.
+        </Type>
 
         <Button variant="emphatic"
           title={editMode ? 'Save' : 'Continue'}
           onPress={save}
           disabled={!choice}
+          disabledReason="Choose one of the two options above."
           loading={busy}
           size="lg"
           style={styles.cta}
           accessibilityLabel={editMode ? 'Save' : 'Continue'}
         />
-      </ScrollView>
+      </Page>
     </SafeAreaView>
   );
 }
 
+// One choice: the radio on the left, the words beside it, in a single row. The chosen one carries the shared
+// selected grammar (ink edge, SemiBold words), and the filled dot, so colour is never the only cue.
+function RadioChoice({ t, selected, onPress, label }) {
+  const choice = selectedChoice(t, selected, { horizontal: redesignTokens.space.lg, vertical: redesignTokens.space.lg });
+  return (
+    <Press
+      label={label}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={[styles.choice, choice.box]}
+    >
+      <View style={[styles.radio, { borderColor: selected ? t.colors.textPrimary : t.colors.border }]}>
+        {selected ? <View style={[styles.radioDot, { backgroundColor: t.colors.textPrimary }]} /> : null}
+      </View>
+      <Type role={choice.labelRole} style={styles.choiceText}>{label}</Type>
+    </Press>
+  );
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl },
-  // Demoted from type.h2 (audit 2026-07-04 §2.3): the BackHeader now carries
-  // the page title ("Goal lock"), so this in-body heading for the specific
-  // content below reads as a section lead, not a rival second header.
-  title: {
-    ...type.title,
-    color: colors.textPrimary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  body: {
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-    lineHeight: 22,
-    marginBottom: spacing.md,
-  },
-  fieldLabel: {
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: letterSpacing.overline,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  optionCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  optionCardActive: {
-    borderColor: colors.primary,
-  },
-  optionText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textPrimary,
-  },
+  safe: { flex: 1 },
+  title: { marginBottom: redesignTokens.space.xs },
+  // a gap under each paragraph and a larger one above the choice, so the short paragraphs read as paragraphs
+  para: { marginBottom: redesignTokens.space.md },
+  fieldLabel: { marginTop: redesignTokens.space.sm },
+  options: { gap: redesignTokens.space.sm, marginBottom: redesignTokens.space.md },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
+  choiceText: { flex: 1 },
+  // sweep-allow container-border: the radio ring is a control the size of its dot, not a container
   radio: {
     width: 22, height: 22,
     borderRadius: circle(22),
     borderWidth: 2,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.hair,
   },
-  radioActive: { borderColor: colors.primary },
-  radioDot: {
-    width: 10, height: 10, borderRadius: circle(10),
-    backgroundColor: colors.primary,
-  },
-  note: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.sm,
-  },
-  noteText: { ...type.caption, color: colors.textMuted, flex: 1 },
-  cta: { marginTop: spacing.lg },
+  radioDot: { width: 10, height: 10, borderRadius: circle(10) },
+  cta: { marginTop: redesignTokens.space.lg },
 });
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/lineHeight/textTransform/letterSpacing,
-// no token) and fontWeight (not part of useTheme()'s shape) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D). Consent gate logic,
-// ordering and copy are untouched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    title: { ...t.type.title, color: t.colors.textPrimary },
-    body: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
-    fieldLabel: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    optionCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    optionCardActive: { borderColor: t.colors.primary },
-    optionText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    radio: { borderColor: t.colors.border },
-    radioActive: { borderColor: t.colors.primary },
-    radioDot: { backgroundColor: t.colors.primary },
-    noteText: { ...t.type.caption, color: t.colors.textMuted },
-  };
-}

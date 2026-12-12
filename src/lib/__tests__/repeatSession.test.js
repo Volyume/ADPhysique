@@ -8,8 +8,8 @@
  * Today screen (HomeScreen.d218Reporting.test.js), now against the module, with
  * the same fixtures and the same expectations:
  *
- *  - a session with a routine repeats the FULL routine, with its superset and
- *    circuit stamps;
+ *  - LOC-1024 (F-405): a session with a routine repeats what was PERFORMED, each exercise keeping
+ *    its routine row (and superset or circuit stamps) when the routine still holds it;
  *  - a session with no routine keeps the exercises of its own sets, in the order
  *    first logged, each with the previous session's working-set count (a warm-up
  *    is not one), and a minted slot id (R13-1);
@@ -74,20 +74,47 @@ const SETS_ONE_MISSING = (id) => [
   named(id, 'id-gone', 'Mystery Move', 20, 12),
 ];
 
-describe('a session with a routine repeats the full routine', () => {
-  test('every routine exercise, with its superset and circuit stamps, and no sets yet', async () => {
-    mockDb.getRoutineExercisesWithDetails.mockResolvedValue([
-      { exercise: BENCH, routineExercise: { id: 're1', supersetGroupId: 'ss1', groupKind: null, roundRestSeconds: null } },
-      { exercise: DB_CURL, routineExercise: { id: 're2', supersetGroupId: null, groupKind: 'circuit', roundRestSeconds: 45 } },
-    ]);
+// LOC-1024 (F-405, owner answer p5): a repeat starts from what was PERFORMED, whether or not the session had a routine.
+// It used to repeat the routine's current exercises, which is not what the person did if the plan had moved on. Where the
+// routine still holds a performed exercise, the new slot keeps that routine row (rep range, rest, superset or circuit).
+describe('F-405: a session with a routine repeats what was performed, with the routine rows it still has', () => {
+  const ROW_BENCH = { exercise: BENCH, routineExercise: { id: 're1', supersetGroupId: 'ss1', groupKind: null, roundRestSeconds: null } };
+  const ROW_CURL = { exercise: DB_CURL, routineExercise: { id: 're2', supersetGroupId: null, groupKind: 'circuit', roundRestSeconds: 45 } };
+
+  test('only the performed exercises repeat, each keeping its routine row and its superset and circuit stamps', async () => {
+    mockDb.getRoutineExercisesWithDetails.mockResolvedValue([ROW_BENCH, ROW_CURL]);
+    // The person did the bench only; the routine also holds the curl.
+    mockDb.getWorkoutSetsForWorkout.mockResolvedValue([setRow('w-last', 'ex-bench', 100, 8), setRow('w-last', 'ex-bench', 100, 8)]);
     const out = await prepareRepeatSession({ id: 'w-last', routineId: 'r1' });
     expect(mockDb.getRoutineExercisesWithDetails).toHaveBeenCalledWith('r1');
-    expect(mockDb.getWorkoutSetsForWorkout).not.toHaveBeenCalled();
     expect(out.routineId).toBe('r1');
     expect(out.leftOutNote).toBeNull();
+    expect(out.initialExercises).toHaveLength(1);
+    expect(out.initialExercises[0]).toMatchObject({ exercise: BENCH, routineExercise: ROW_BENCH.routineExercise, supersetGroupId: 'ss1', sets: [] });
+  });
+
+  test('an exercise swapped in that the routine does not hold repeats with a minted slot and its working-set count', async () => {
+    mockDb.getRoutineExercisesWithDetails.mockResolvedValue([ROW_CURL]);
+    mockDb.getWorkoutSetsForWorkout.mockResolvedValue([setRow('w-last', 'ex-bench', 100, 8), warmUp('w-last', 'ex-bench'), setRow('w-last', 'ex-bench', 100, 8)]);
+    const out = await prepareRepeatSession({ id: 'w-last', routineId: 'r1' });
+    expect(out.initialExercises).toHaveLength(1);
+    expect(out.initialExercises[0].exercise).toBe(BENCH);
+    expect(out.initialExercises[0].routineExercise).toEqual({ id: 'slot-1', recommendedSets: 2 });
+  });
+
+  test('the order is the order performed, not the routine\'s order', async () => {
+    mockDb.getRoutineExercisesWithDetails.mockResolvedValue([ROW_BENCH, ROW_CURL]);
+    mockDb.getExerciseById.mockImplementation(async (id) => ({ 'ex-bench': BENCH, 'ex-db-curl': DB_CURL }[id] ?? null));
+    mockDb.getWorkoutSetsForWorkout.mockResolvedValue([setRow('w-last', 'ex-db-curl', 20, 10), setRow('w-last', 'ex-bench', 100, 8)]);
+    const out = await prepareRepeatSession({ id: 'w-last', routineId: 'r1' });
+    expect(out.initialExercises.map((e) => e.exercise.id)).toEqual(['ex-db-curl', 'ex-bench']);
+  });
+
+  test('a session that logged nothing repeats its routine\'s exercises, as before', async () => {
+    mockDb.getRoutineExercisesWithDetails.mockResolvedValue([ROW_BENCH, ROW_CURL]);
+    const out = await prepareRepeatSession({ id: 'w-last', routineId: 'r1' });
     expect(out.initialExercises).toHaveLength(2);
-    expect(out.initialExercises[0]).toMatchObject({ exercise: BENCH, supersetGroupId: 'ss1', groupKind: null, roundRestSeconds: null, sets: [] });
-    expect(out.initialExercises[1]).toMatchObject({ exercise: DB_CURL, supersetGroupId: null, groupKind: 'circuit', roundRestSeconds: 45, sets: [] });
+    expect(out.initialExercises[1]).toMatchObject({ exercise: DB_CURL, groupKind: 'circuit', roundRestSeconds: 45, sets: [] });
   });
 
   test('a snake_case routine id (a raw row) is read the same way', async () => {
@@ -96,9 +123,11 @@ describe('a session with a routine repeats the full routine', () => {
     expect(out.routineId).toBe('r9');
   });
 
-  test('a routine that cannot be read throws, for the caller to say calmly', async () => {
+  test('a routine that cannot be read does not fail the repeat: the performed exercises still repeat', async () => {
     mockDb.getRoutineExercisesWithDetails.mockRejectedValue(new Error('unreadable'));
-    await expect(prepareRepeatSession({ id: 'w-last', routineId: 'r1' })).rejects.toThrow('unreadable');
+    mockDb.getWorkoutSetsForWorkout.mockResolvedValue([setRow('w-last', 'ex-bench', 100, 8)]);
+    const out = await prepareRepeatSession({ id: 'w-last', routineId: 'r1' });
+    expect(out.initialExercises.map((e) => e.exercise.id)).toEqual(['ex-bench']);
   });
 });
 

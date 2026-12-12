@@ -38,8 +38,8 @@
  * RE-POINTED (D231, app layout rework batch 1, docs/app-rework-2026-10/SPEC.md
  * "Batch 1: Today" item 3): the activation banner LEFT the shared banner slot
  * for the one offer slot under the main card (src/lib/home/offerSlot.js:
- * coaching setup, the injuries question, "See who is training", the
- * getting-started nudge, one at a time). The plateau note stays at the bottom
+ * the injuries question, "See who is training", the getting-started nudge,
+ * one at a time; "Set up coaching" left it under F-262). The plateau note stays at the bottom
  * on its own. So pins 1-3 below now say that: no BANNER_PRIORITY and no
  * shownBannerKey cap, one offer chosen by resolveOfferSlot, the plateau note
  * shown whenever it is eligible. Pin 4 (no ED/calm read in the triggers) is
@@ -66,8 +66,9 @@ describe('D14 + Campaign 22 Phase 2 Stage 1 + D231: the old banner cap is gone, 
     expect(HOME).not.toMatch(/overflowBannerKeys/);
     expect(HOME).not.toMatch(/overflowBannerCount/);
     expect(HOME).not.toMatch(/topBannerKeys/);
-    // The four offers render from a plain equality check against the one key.
-    for (const key of ['coachingSetup', 'howYouTrain', 'communityIntro', 'activation']) {
+    // The three offers render from a plain equality check against the one key
+    // (F-262: "Set up coaching" left the slot; the Coach screen's row is its one place).
+    for (const key of ['howYouTrain', 'communityIntro', 'activation']) {
       expect(HOME).toMatch(new RegExp(`shownOfferKey === '${key}'`));
     }
   });
@@ -199,8 +200,8 @@ describe('D14: no P3 trigger is ED-safety/wellbeing/calm-mode, so none is exempt
     expect(activationLoader.slice(0, 1000)).toMatch(/deriveSafetyState\(\{ mode: wellbeing, edFlag \}\)\.suppressed/);
   });
 
-  test('the offer slot governs only the four offers, and no ED/wellbeing surface was funnelled into it', () => {
-    const declared = ['coachingSetup', 'howYouTrain', 'communityIntro', 'activation'];
+  test('the offer slot governs only the three offers, and no ED/wellbeing surface was funnelled into it', () => {
+    const declared = ['howYouTrain', 'communityIntro', 'activation'];
     const gated = HOME.match(/shownOfferKey === '(\w+)'/g) || [];
     expect(gated.length).toBeGreaterThan(0);
     for (const line of gated) {

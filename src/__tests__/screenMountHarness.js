@@ -657,7 +657,6 @@ const SCREENS_TO_SWEEP = [
   'CoachHeldHistoryScreen',
   'CoachOutputScreen',
   'CoachReviewScreen',
-  'CoachingRemindersScreen',
   'ConsistencyScreen',
   'DebugLogScreen',
   // FirstRunScreen and FreeStarterScreen were deleted (founder decision:

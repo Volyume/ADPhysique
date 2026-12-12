@@ -90,12 +90,14 @@ describe('VolyumeTabBar, redesign shell', () => {
     expect(nav.navigate).toHaveBeenCalledWith('ProfileTab', undefined);
   });
 
-  test('labels cap at the tab-and-numeral text size', () => {
+  // LOC-1024 (F-310): the tab labels follow the phone's text size to 2.0x; the bar re-flows
+  // (cellsPerRow) instead of capping the text so five labels fit in one row.
+  test('labels follow the phone text size to the reading cap', () => {
     setStore();
     const texts = render(0).root.findAll((n) => n.props?.maxFontSizeMultiplier !== undefined && typeof n.props.children === 'string');
     expect(texts.length).toBeGreaterThanOrEqual(5);
-    for (const t of texts) expect(t.props.maxFontSizeMultiplier).toBe(fontScaleCaps.numeral);
-    expect(fontScaleCaps.numeral).toBe(1.15);
+    for (const t of texts) expect(t.props.maxFontSizeMultiplier).toBe(fontScaleCaps.reading);
+    expect(fontScaleCaps.reading).toBe(2);
   });
 
   test('the active label is ink at weight 600 and the others are muted at 500, from the design roles', () => {

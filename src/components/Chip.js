@@ -37,14 +37,12 @@ export default function Chip({
   numberOfLines,
   // Text-size cap. AX-05 (launch accessibility audit, 2026-07-12) removed the
   // old 1.3 default so low-vision users got their requested size. D104-1
-  // (phase 2b) then put a cap back by design: a chip is chrome, so it defaults
-  // to the table's chrome value (fontScaleCaps.chrome, 1.3), and a caller may
-  // pass its own. The label otherwise scales with the system like any Text.
+  // (phase 2b) put a cap back by design (a chip is chrome), and LOC-1024
+  // (F-310) moved it to the reading cap (2.0) so a chip label follows the
+  // phone's text size to 200% on either path; a caller may still pass its own.
   // LOC-976 (D8): under the redesign the approved kit chip draws its label in
-  // the `label` type role, which the kit caps at the reading value
-  // (fontScaleCaps.reading, 2.0), so the redesign default is that value and a
-  // chip label scales with the page at 2.0x. Left unset here so the live theme
-  // picks the default; the legacy path keeps the chrome cap.
+  // the `label` type role at the reading cap (fontScaleCaps.reading, 2.0);
+  // left unset here so the live theme picks the default.
   maxFontSizeMultiplier,
   testID,
 }) {
@@ -68,7 +66,7 @@ export default function Chip({
   // (the 10 button radius, not a pill) and "selected" is the one shared
   // grammar: SemiBold ink label, a tick that is not a colour, an ink edge
   // (`styles/selected.js`). The legacy look below stays as it was.
-  const labelCap = maxFontSizeMultiplier ?? (t.redesign ? fontScaleCaps.reading : fontScaleCaps.chrome);
+  const labelCap = maxFontSizeMultiplier ?? fontScaleCaps.reading;
   const choice = t.redesign ? selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.sm }) : null;
 
   return (

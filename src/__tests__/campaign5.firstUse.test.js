@@ -1965,7 +1965,7 @@ describe('NOTIFICATIONS: a denied permission produces no fake scheduled state (C
     // `actionLabel`; the literal accessibilityLabel stays on the ghost capture.
     expect(read('components/ProgressGhostCapture.js')).toMatch(/Linking\.openSettings\(\)/);
     expect(read('components/ProgressGhostCapture.js')).toMatch(/accessibilityLabel="Open Settings"/);
-    const reminders = read('screens/CoachingRemindersScreen.js');
+    const reminders = read('screens/NotificationSettingsScreen.js'); // F-039: the one Reminders screen
     expect(reminders).toMatch(/<AttentionLine actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
   });
 });
@@ -1979,7 +1979,7 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
       .toEqual({ hour: 7, minute: 0, shifted: true });
     expect(shiftHourMinuteOutOfQuietHours(8, 0, DEFAULT_QUIET_HOURS))
       .toEqual({ hour: 8, minute: 0, shifted: false });
-    for (const f of ['screens/CoachingRemindersScreen.js', 'screens/ProOnboardingScreen.js']) {
+    for (const f of ['screens/NotificationSettingsScreen.js', 'screens/ProOnboardingScreen.js']) {
       const src = read(f);
       expect(src).toMatch(/morningShift\.shifted/);
       expect(src).toMatch(/Quiet hours currently run to/);
@@ -1987,7 +1987,7 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
   });
 
   test('the second daily weight prompt is named on the surface that owns the morning one', () => {
-    for (const f of ['screens/CoachingRemindersScreen.js', 'screens/ProOnboardingScreen.js']) {
+    for (const f of ['screens/NotificationSettingsScreen.js', 'screens/ProOnboardingScreen.js']) {
       expect(read(f)).toMatch(/7\.30 pm/);
     }
   });
@@ -2033,7 +2033,7 @@ describe('TIER: a Pro feature never fails silently on a Free phone (FM-01, FM-04
   test('one canonical check-in day default across every reader', () => {
     // CoachingReminders alone defaulted to Monday, so touching any control
     // silently moved a user whose blob lacks the key to a different day.
-    expect(read('screens/CoachingRemindersScreen.js')).toMatch(/useState\(0\); \/\/ Sun/);
+    expect(read('components/reminders/useCoachingReminders.js')).toMatch(/useState\(0\); \/\/ Sun/);
     expect(read('screens/WeeklyCheckInScreen.js')).toMatch(/let scheduledDay = 0; \/\/ default Sunday/);
   });
 

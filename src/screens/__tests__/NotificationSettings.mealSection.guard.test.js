@@ -20,14 +20,18 @@ describe('F-282: the meal reminder offer opens Notifications at Meal reminders',
   });
 
   test('the screen reads the param, records the section\'s place and scrolls to it', () => {
-    expect(SETTINGS).toMatch(/export default function NotificationSettingsScreen\(\{ navigation, route \}\)/);
-    expect(SETTINGS).toMatch(/const wantsMealSection = route\?\.params\?\.section === 'meals';/);
-    expect(SETTINGS).toMatch(/<View onLayout=\{\(e\) => setMealSectionY\(e\.nativeEvent\.layout\.y\)\}>\s*<SectionHeader title="Meal reminders" \/>/);
-    expect(SETTINGS).toMatch(/scrollRef\.current\?\.scrollTo\?\.\(\{ y: Math\.max\(0, mealSectionY - 8\), animated: false \}\)/);
-    expect(SETTINGS).toMatch(/<SettingsPage title="Notifications" scrollRef=\{scrollRef\}>/);
+    expect(SETTINGS).toMatch(/export default function NotificationSettingsScreen\(\{ route \}\)/);
+    // LOC-1027 (F-039): the one Reminders screen takes any of its sections by name (`meals` is the Diary's), records
+    // each section's place as it is laid out, and scrolls to the one asked for.
+    expect(SETTINGS).toMatch(/const wantedSection = route\?\.params\?\.section;/);
+    expect(SETTINGS).toMatch(/const sec = \(key\) => \(\{ onLayout: markSection\(key\) \}\);/);
+    expect(SETTINGS).toMatch(/<View \{\.\.\.sec\('meals'\)\}><SectionHeader title="Meals" \/>/);
+    expect(SETTINGS).toMatch(/scrollRef\.current\?\.scrollTo\?\.\(\{ y: Math\.max\(0, y - 8\), animated: false \}\)/);
+    expect(SETTINGS).toMatch(/<SettingsPage title="Reminders" scrollRef=\{scrollRef\}>/);
   });
 
   test('without the param nothing scrolls (every other door is unchanged)', () => {
-    expect(SETTINGS).toMatch(/if \(wantsMealSection && mealSectionY != null\)/);
+    // The scroll runs only when a section was asked for and its place is known.
+    expect(SETTINGS).toMatch(/const y = wantedSection \? sectionY\[wantedSection\] : null;\s*\n\s*if \(y != null\) scrollRef/);
   });
 });

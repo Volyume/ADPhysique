@@ -620,7 +620,6 @@ function completedWorkout(id, daysAgo = 1) {
 
 // ─── D231 fixtures and helpers ─────────────────────────────────────────────
 const UID = 'u-state-matrix';
-const { COACHING_SETUP_COPY } = require('../../lib/coachingSetup');
 const { NUDGE_STAGE, activationBannerLine } = require('../../lib/activationNudge');
 
 beforeEach(() => {
@@ -959,7 +958,8 @@ describe('D231: one offer at a time, directly under the main card', () => {
   const NEW_ACCOUNT = { session: { user: { id: UID, created_at: new Date().toISOString() } } };
   const stalled = () => ({ resolveActivationNudge: () => ({ stage: NUDGE_STAGE.STALLED_1 }) });
   const OFFER = {
-    coaching: (tree) => flattenText(tree).includes(COACHING_SETUP_COPY.body),
+    // the old full card's body, as it read before F-262 (the Coach screen's row says only the title and one line)
+    coaching: (tree) => flattenText(tree).includes('Set up coaching to get weekly adjustments and nutrition targets.'),
     coachingRow: (tree) => findByLabel(tree, "Coaching isn't set up yet. Set up coaching").length > 0,
     injuries: (tree) => flattenText(tree).includes('Any injuries or limitations?'),
     community: (tree) => flattenText(tree).includes('See who is training'),
@@ -969,13 +969,16 @@ describe('D231: one offer at a time, directly under the main card', () => {
     coaching: OFFER.coaching(tree), injuries: OFFER.injuries(tree), community: OFFER.community(tree), nudge: OFFER.nudge(tree),
   }).filter(([, on]) => on).map(([k]) => k);
 
-  test('all four eligible: only the full Set up coaching card shows', async () => {
+  // F-262 (11 Dec 2026): a person who has not set coaching up is not offered it on Today, full card or row; the
+  // offer slot goes to the next eligible offer exactly as it does for a person who has set coaching up.
+  test('all four eligible, coaching not set up: no Set up coaching on Today; the injuries question holds the slot', async () => {
     useAppStore.setState({ ...NO_COACHING, ...NEW_ACCOUNT });
     mockCapNothingSetUp = true;
     established({}, stalled());
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(shown(tree)).toEqual(['coaching']);
+    expect(shown(tree)).toEqual(['injuries']);
+    expect(OFFER.coachingRow(tree)).toBe(false);
   });
 
   test('coaching set up, the other three eligible: only the injuries question shows', async () => {
@@ -1041,15 +1044,15 @@ describe('D231: one offer at a time, directly under the main card', () => {
     expect(txt).not.toMatch(/Last session/);
   });
 
-  test('the quiet "Coaching isn\'t set up yet" row is not an offer: it shows alongside the next offer', async () => {
+  test('the quiet "Coaching isn\'t set up yet" row is gone from Today too, whatever the stored card state says (F-262)', async () => {
     useAppStore.setState({ ...NO_COACHING, ...NEW_ACCOUNT });
     mockCapNothingSetUp = true;
-    // The full card already showed today, so Today carries the quiet row (the card's own once-a-day rule).
+    // An install that already showed the old once-a-day card keeps its stored record; Today still draws nothing.
     await AsyncStorage.setItem(`@volyume_coaching_card_${UID}`, JSON.stringify({ fullDay: require('../../lib/dayKey').localDayKey(Date.now()) }));
     established();
     const { tree } = await mountHome({});
     expect(OFFER.coaching(tree)).toBe(false);
-    expect(OFFER.coachingRow(tree)).toBe(true);
+    expect(OFFER.coachingRow(tree)).toBe(false);
     expect(OFFER.injuries(tree)).toBe(true);
   });
 

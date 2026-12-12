@@ -28,11 +28,11 @@ export const LOAD_ERROR_TEXT = 'Some of Today did not load.';
 
 /**
  * @param {{ navigation: any, loading: boolean, line: any, hero: any, weighIn: any,
- *   offer: any, quietOffer: any, week: any, coaching: any, lastWorkout: any, community: any, plateau: any,
+ *   offer: any, week: any, coaching: any, lastWorkout: any, community: any, plateau: any,
  *   loadError?: boolean, onRetry?: (() => void)|null, now?: Date }} props
  */
 export default function TodayRedesignBody({
-  navigation, loading, line, hero, weighIn, offer, quietOffer, week, coaching, lastWorkout, community, plateau, loadError = false, onRetry = null, now,
+  navigation, loading, line, hero, weighIn, offer, week, coaching, lastWorkout, community, plateau, loadError = false, onRetry = null, now,
 }) {
   return (
     <View testID="today-redesign">
@@ -55,7 +55,6 @@ export default function TodayRedesignBody({
       {hero ? <View style={line ? styles.afterLine : styles.top}>{hero}</View> : null}
       {weighIn ? <View style={styles.gap}>{weighIn}</View> : null}
       {offer ? <View style={styles.gap}>{offer}</View> : null}
-      {quietOffer ? <View style={styles.gap}>{quietOffer}</View> : null}
       {plateau ? <View style={styles.gap}>{plateau}</View> : null}
       {community ? <View style={styles.gap}>{community}</View> : null}
       {week ? <View style={styles.gapLg}>{week}</View> : null}

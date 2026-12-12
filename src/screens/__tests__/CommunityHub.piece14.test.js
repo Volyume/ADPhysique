@@ -223,7 +223,8 @@ describe('F-341: one join door, notices in one place', () => {
       expect(view.text).toContain(words);
     }
     // Every action stays, as a text action (a hairline row's own action, or a tertiary button).
-    for (const action of ['Community rules', 'Read the rules', 'Change who sees this', 'Dismiss']) {
+    // RE-POINTED (LOC-1024, F-359): the restriction notice's action is now "Ask us to look again" (the appeal route, which links on to the rules).
+    for (const action of ['Ask us to look again', 'Read the rules', 'Change who sees this', 'Dismiss']) {
       expect(view.text).toContain(action);
     }
     expect(primaries(view)).toHaveLength(0);
@@ -233,6 +234,8 @@ describe('F-341: one join door, notices in one place', () => {
     // Their navigation is unchanged.
     await pressLabel(view, 'The Community rules have changed. Your training at your gym stops updating until you read and accept them. Read the rules');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityRules', { mustAccept: true });
+    await pressLabel(view, 'Some of your Community access is restricted. Ask us to look again');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityAppeal');
   });
 });
 

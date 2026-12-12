@@ -119,8 +119,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../../store/useAppStore';
 import { resolveTheme } from '../../styles/theme';
 
+// Loaded once here, not inside the first test: the cold first load of this screen's module graph is the slow part and
+// is not what the test measures (the house preload rule, src/__tests__/screenMountHarness.js).
+const RemindersScreen = require('../NotificationSettingsScreen').default;
+
 const read = (name) => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
-const SCREENS = ['NotificationSettingsScreen.js', 'CoachingRemindersScreen.js'];
+// LOC-1027 (F-039): one Reminders screen; the Coaching reminders screen it used to be read beside is part of it.
+const SCREENS = ['NotificationSettingsScreen.js'];
 
 function makeNav() {
   const nav = {
@@ -172,7 +177,7 @@ describe.each(SCREENS)('F-041 %s: shared settings rows', (file) => {
   });
 
   test('the page is the shared Settings page', () => {
-    expect(src).toMatch(/<SettingsPage title="(Notifications|Coaching reminders)">/);
+    expect(src).toMatch(/<SettingsPage title="Reminders"/);
   });
 });
 
@@ -181,8 +186,7 @@ describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never am
 
   test.each([
     ['NotificationSettingsScreen', '../NotificationSettingsScreen'],
-    ['CoachingRemindersScreen', '../CoachingRemindersScreen'],
-  ])('%s', async (_name, rel) => {
+  ])('%s', async (_name) => {
     useAppStore.setState({
       user: { id: 'u-1', email: 't@e.com', isLocal: false },
       session: { user: { id: 'u-1' } },
@@ -196,8 +200,7 @@ describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never am
       missedCheckinEnabled: false,
       activationNudgeEnabled: false,
     }));
-    const Screen = require(rel).default;
-    const tree = await mount(Screen);
+    const tree = await mount(RemindersScreen);
     const switches = tree.root.findAllByType(Switch);
     expect(switches.length).toBeGreaterThan(2);
     const seen = new Set();
@@ -230,6 +233,5 @@ describe('F-041 marketing wording agrees with Privacy', () => {
 
   test('no em dash in the screen copy', () => {
     expect(src).not.toMatch(/—/);
-    expect(read('CoachingRemindersScreen.js')).not.toMatch(/—/);
   });
 });

@@ -1,8 +1,9 @@
 /**
  * offerSlot - D231 (app layout rework, batch 1, docs/app-rework-2026-10/SPEC.md
  * "Batch 1: Today" item 4): Today shows ONE offer at a time, directly under the
- * main card, in this order: the full "Set up coaching" card, the injuries
- * question, "See who is training", the getting-started nudge.
+ * main card, in this order: the injuries question, "See who is training",
+ * the getting-started nudge. (F-262, 11 Dec 2026: the "Set up coaching" card left
+ * the slot; the Coach screen's row is the one place it is offered.)
  *
  * Written to fail if the order is changed, if two offers can show together, or
  * if a waiting offer is treated as dismissed. HomeScreen computes each offer's
@@ -13,8 +14,8 @@
 import { resolveOfferSlot, OFFER_SLOT_ORDER } from '../offerSlot';
 
 describe('offerSlot: the fixed priority order', () => {
-  it('is coaching setup, the injuries question, "See who is training", the getting-started nudge', () => {
-    expect([...OFFER_SLOT_ORDER]).toEqual(['coachingSetup', 'howYouTrain', 'communityIntro', 'activation']);
+  it('is the injuries question, "See who is training", the getting-started nudge', () => {
+    expect([...OFFER_SLOT_ORDER]).toEqual(['howYouTrain', 'communityIntro', 'activation']);
   });
 
   it('is frozen, so a stray edit cannot reorder it at runtime', () => {
@@ -26,22 +27,22 @@ describe('offerSlot: at most one offer shows', () => {
   it('shows nothing when nothing is eligible, or when called with nothing', () => {
     expect(resolveOfferSlot({})).toBeNull();
     expect(resolveOfferSlot()).toBeNull();
-    expect(resolveOfferSlot({ coachingSetup: false, howYouTrain: false, communityIntro: false, activation: false })).toBeNull();
+    expect(resolveOfferSlot({ howYouTrain: false, communityIntro: false, activation: false })).toBeNull();
   });
 
   it('with every offer eligible, exactly the first one wins', () => {
-    expect(resolveOfferSlot({ coachingSetup: true, howYouTrain: true, communityIntro: true, activation: true })).toBe('coachingSetup');
+    expect(resolveOfferSlot({ howYouTrain: true, communityIntro: true, activation: true })).toBe('howYouTrain');
   });
 
   it('walking the ladder: each win, once resolved, hands the slot to the next, and the last leaves it empty', () => {
-    const eligible = { coachingSetup: true, howYouTrain: true, communityIntro: true, activation: true };
+    const eligible = { howYouTrain: true, communityIntro: true, activation: true };
     const seen = [];
     for (let i = 0; i < OFFER_SLOT_ORDER.length + 1; i++) {
       const won = resolveOfferSlot(eligible);
       seen.push(won);
       if (won) eligible[won] = false;
     }
-    expect(seen).toEqual(['coachingSetup', 'howYouTrain', 'communityIntro', 'activation', null]);
+    expect(seen).toEqual(['howYouTrain', 'communityIntro', 'activation', null]);
   });
 
   it('every senior offer beats every junior one, for every pair', () => {
@@ -58,10 +59,10 @@ describe('offerSlot: at most one offer shows', () => {
   });
 
   it('only a real true is eligible: a truthy non-boolean never claims the slot', () => {
-    expect(resolveOfferSlot({ coachingSetup: 'yes', howYouTrain: 1, communityIntro: {}, activation: true })).toBe('activation');
+    expect(resolveOfferSlot({ howYouTrain: 1, communityIntro: {}, activation: true })).toBe('activation');
   });
 
-  it('an unknown key never wins', () => {
-    expect(resolveOfferSlot({ plateau: true, quietRow: true })).toBeNull();
+  it('an unknown key never wins, and the retired coaching-setup key never claims the slot', () => {
+    expect(resolveOfferSlot({ plateau: true, quietRow: true, coachingSetup: true })).toBeNull();
   });
 });

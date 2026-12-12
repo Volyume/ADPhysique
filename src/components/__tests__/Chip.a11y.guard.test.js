@@ -26,11 +26,10 @@ describe('Chip meets the 44dp minimum touch target and never reintroduces a defa
   test('maxFontSizeMultiplier defaults come from the theme table, never a numeric literal (D104-1, LOC-976 D8)', () => {
     // D104-1 (Campaign 27 phase 2b): chips are chrome; the default comes from
     // theme.js's one table. A numeric default here would be the scattered
-    // policy EP-14 removed coming back. LOC-976 (D8): the legacy path keeps the
-    // chrome cap and the redesign path takes the reading cap the approved kit's
-    // `label` role carries, both read from the table.
+    // policy EP-14 removed coming back. LOC-976 (D8): LOC-1024 (F-310): both paths take
+    // the reading cap (2.0), read from the table.
     expect(src).not.toMatch(/maxFontSizeMultiplier\s*=\s*[\d.]+/);
-    expect(src).toMatch(/maxFontSizeMultiplier \?\? \(t\.redesign \? fontScaleCaps\.reading : fontScaleCaps\.chrome\)/);
+    expect(src).toMatch(/maxFontSizeMultiplier \?\? fontScaleCaps\.reading/);
   });
 
   test('no blanket 1.3x JSX-prop cap either (belt and braces alongside the app-wide guard)', () => {

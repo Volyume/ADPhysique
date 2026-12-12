@@ -90,6 +90,7 @@ import {
   listMyGroups, acceptGroupInvite, declineGroupInvite,
   readShareSettings, sessionShareGateState, sessionsSharingSentence,
 } from '../lib/community';
+import { HUB_SEGMENT_KEY, subscribeHubSegmentReset } from '../lib/community/hubSegment';
 import { defaultFeedScope } from '../lib/community/trainingProfile';
 import { countLine, inboxMarks } from '../lib/community/hubDisplay';
 // D228 item 1 (option C): the one-time receipt's seen-flag. A direct import,
@@ -104,7 +105,7 @@ import { daysLeftLine, scoreLine } from '../lib/challenges/display';
 const PAGE = 20;
 
 /** The chosen segment, per device (build spec 2.3). */
-export const HUB_SEGMENT_KEY = 'community.hub.segment';
+export { HUB_SEGMENT_KEY };
 const SEGMENTS = Object.freeze([
   { key: 'feed', label: 'Feed' },
   { key: 'people', label: 'People' },
@@ -258,6 +259,14 @@ export default function CommunityHubScreen({ navigation, route }) {
     chooseSegment(segmentParam);
     navigation?.setParams?.({ segment: undefined });
   }, [segmentReady, segmentParam, chooseSegment, navigation]));
+
+  // LOC-1024 (F-342): a Community notification tap resets the remembered segment to Feed (RootNavigator's onTap, through
+  // lib/community/hubSegment.js). This hub may already be mounted underneath the screen the tap opened, so it follows the
+  // reset. An explicit `segment` param on a later arrival still wins.
+  useEffect(() => subscribeHubSegmentReset((key) => {
+    pickedRef.current = true;
+    setSegmentState(key);
+  }), []);
 
   // The You line's own device counters (lead ruling 2026-09-10): shown
   // whenever the ED gate allows, independent of the "Share my consistency"
@@ -812,7 +821,9 @@ export default function CommunityHubScreen({ navigation, route }) {
   const notices = (moderated || rulesBehind || (joinReceipt && !consistencyGated)) ? (
     <View style={styles.notices}>
       {moderated ? (
-        <AttentionLine actionLabel="Community rules" onAction={() => navigation.navigate('CommunityRules')}>
+        // LOC-1024 (F-359): the notice's one action is the appeal route (a restricted or suspended person can ask for the
+        // decision to be looked at again); that page links on to the Community rules, which the notice used to open.
+        <AttentionLine actionLabel="Ask us to look again" onAction={() => navigation.navigate('CommunityAppeal')}>
           {`${status.status === 'suspended'
             ? 'Your Community access is suspended.'
             : 'Some of your Community access is restricted.'}${status.reason_class && REPORT_REASONS[status.reason_class]

@@ -173,7 +173,7 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
   if (variant === 'sheet') return <SheetHeader title={title} onClose={onClose} closePosition={closePosition} rightAccessory={rightAccessory} />;
   if (t.redesign) {
     // LOC-742 Step 2 (kit ScreenHeader): the screen title in its own role
-    // (25 semibold, capped at 1.3x so it never crowds the date), an optional
+    // (25 semibold, follows the phone's text size to 2.0x and wraps rather than crowding the date), an optional
     // muted date and the caller's own trailing control. The compact V chip is
     // not part of the approved header. A long title wraps to a second line
     // rather than being cut, so the whole title is read.

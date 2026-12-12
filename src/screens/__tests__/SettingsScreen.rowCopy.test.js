@@ -45,8 +45,8 @@ const APPROVED = {
   Coaching: 'Calmer coaching, session readiness and coaching preferences',
   Workout: 'Session length, default rest timer and rest alerts',
   'Dietary needs': 'Diet, allergies and foods to avoid',
-  Notifications: 'Training reminder, getting-started nudges, welcome-back note, Community alerts, meal-log reminders and quiet hours',
-  'Coaching reminders': 'Morning weigh-in, weekly check-in, missed check-in follow-up and planned-meal confirmation',
+  // LOC-1027 (F-039/F-040): the two reminder rows became one Reminders row.
+  Reminders: 'Every reminder in one place',
   Units: 'Body weight and food energy',
   'Home screen widget': 'Your next session, right on your home screen',
   'Your data': 'Sync, backup, import, export',

@@ -416,7 +416,8 @@ describe('F-031 the morning reminder needs a chosen hour at write time', () => {
   test('the fresh safety verdict is combined with "an hour was chosen" before anything is written', () => {
     expect(src).toMatch(/const offerWeight = \(await mayPromptWeightReminders\(user\?\.id, \{ scoffScore: userProfile\?\.scoffScore \}\)\)\s*&& morningHour != null;/);
     // Every later use of the hour sits behind that value.
-    expect(src).toMatch(/\.\.\.\(offerWeight \? \{ morningEnabled: true, morningHour, morningMinute: 0 \} : \{\}\)/);
+    // RE-POINTED (LOC-1095 combine): LOC-876 (F-144) writes the explicit yes (`wanted`) where this read `true`.
+    expect(src).toMatch(/\.\.\.\(offerWeight \? \{ morningEnabled: wanted, morningHour, morningMinute: 0 \} : \{\}\)/);
     expect(src).toMatch(/if \(offerWeight\) await setPrefRow\(user\.id, 'morning_weight'/);
     expect(src).toMatch(/if \(weightOfferedRef\.current\) \{\s*\n\s*await scheduleMorningWeightNotification\(morningHour, 0\);/);
   });
@@ -437,6 +438,8 @@ describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
       && /^Keep my current plan/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0]
       ?? tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
     await press(withLabel(tree, 'Check in on Monday')[0]);
+    // RE-POINTED (LOC-1095 combine): LOC-876 (F-144) asks for reminders; only an explicit yes turns them on.
+    await press(withLabel(tree, 'Yes, remind me')[0]);
     await press(withLabel(tree, 'Continue')[0]);
     return tree;
   }
@@ -465,6 +468,7 @@ describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
     try {
       await press(tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.accessibilityLabel ?? n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
       await press(withLabel(tree, 'Check in on Monday')[0]);
+      await press(withLabel(tree, 'Yes, remind me')[0]); // LOC-876 F-144: the explicit yes
       await press(withLabel(tree, 'Continue')[0]);
       const prefs = JSON.parse(await AS().getItem('@volyume_notification_prefs'));
       expect(prefs.morningEnabled).toBe(true);

@@ -294,6 +294,15 @@ export default function CommunityRulesScreen({ navigation, route }) {
         <SectionHeader title={text.contact.heading} />
         <BandBody>
           <Type role="sub" tone="muted">{text.contact.body}</Type>
+          {/* LOC-1024 (F-359): the route for asking a moderation decision to be looked at again. */}
+          <Button
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            title="Ask us to look at a decision again"
+            onPress={() => navigation?.navigate?.('CommunityAppeal')}
+            accessibilityLabel="Ask us to look at a decision again"
+          />
           <Button
             variant="secondary"
             size="sm"

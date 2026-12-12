@@ -46,7 +46,8 @@ const HAND_PLURAL = /[=!]==? ?1\)? \? ['"`][^'"`$]*['"`] : ['"`][^'"`$]*['"`]/g;
 const LANE_FILES = [
   'lib/displayFormat.js', 'lib/sessionSetFormat.js', 'lib/planFit.js',
   'screens/AddCustomFoodScreen.js', 'screens/WorkoutHistoryScreen.js',
-  'components/workout/session/HistorySheet.js', 'screens/ExerciseDetailScreen.js',
+  // RE-POINTED (LOC-1095 combine): main (LOC-970) retired HistorySheet.js; its successor is exerciseDetail/HistoryBody.js.
+  'components/workout/exerciseDetail/HistoryBody.js', 'screens/ExerciseDetailScreen.js',
   'screens/BlockReflectionScreen.js', 'screens/LiftProgressScreen.js',
 ];
 
@@ -62,7 +63,7 @@ describe('F-424: hand-written plurals do not return in this lane', () => {
   });
 
   test('the sites that had one now call the shared helper', () => {
-    for (const f of ['lib/sessionSetFormat.js', 'screens/LiftProgressScreen.js', 'components/workout/session/HistorySheet.js', 'lib/planFit.js']) {
+    for (const f of ['lib/sessionSetFormat.js', 'screens/LiftProgressScreen.js', 'components/workout/exerciseDetail/HistoryBody.js', 'lib/planFit.js']) {
       expect(read(f)).toMatch(/\bplural\(/);
     }
   });

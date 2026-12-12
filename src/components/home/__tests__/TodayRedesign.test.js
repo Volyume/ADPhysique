@@ -66,7 +66,6 @@ const HomeChangeWorkoutSheet = require('../../HomeChangeWorkoutSheet').default;
 const HomeCommunityTodayRow = require('../../HomeCommunityTodayRow').default;
 const HomeCommunityIntroCard = require('../../HomeCommunityIntroCard').default;
 const HomeHowYouTrainOfferCard = require('../../HomeHowYouTrainOfferCard').default;
-const CoachingSetupCard = require('../../CoachingSetupCard').default;
 const { resolveEvidencePanel } = require('../../../lib/home/evidencePanel');
 const { redesignTokens: dt } = require('../../../styles/theme');
 
@@ -157,7 +156,7 @@ describe('the Community icon (S14)', () => {
 
 describe('loading and offline (S11)', () => {
   const body = (props) => (
-    <TodayRedesignBody navigation={{}} loading={false} line={null} hero={null} weighIn={null} offer={null} quietOffer={null} evidence={null} community={null} plateau={null} {...props} />
+    <TodayRedesignBody navigation={{}} loading={false} line={null} hero={null} weighIn={null} offer={null} evidence={null} community={null} plateau={null} {...props} />
   );
   test('while loading the skeleton stands in and no hero is drawn', () => {
     const r = render(body({ loading: true, hero: null }));
@@ -354,18 +353,8 @@ describe('offers and Community are plain rows, never a second dark button', () =
     act(() => byLabel(r, 'Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up')[0].props.onPress());
     expect(hyt.onSetUp).toHaveBeenCalled();
 
-    const setup = { onPress: jest.fn(), onNotNow: jest.fn() };
-    r = render(<CoachingSetupCard surface="home" mode="full" {...setup} />);
-    expect(filledInk(r)).toHaveLength(0);
-    act(() => byLabel(r, 'Set up coaching')[0].props.onPress());
-    expect(setup.onPress).toHaveBeenCalled();
-    r = render(<CoachingSetupCard surface="home" mode="compact" onPress={setup.onPress} />);
-    expect(byLabel(r, "Coaching isn't set up yet. Set up coaching")).toHaveLength(1);
-  });
-
-  test('the coaching card keeps its look on the other surfaces until their own steps', () => {
-    const r = render(<CoachingSetupCard surface="nutrition" mode="full" onPress={() => {}} />);
-    expect(filledInk(r).length).toBeGreaterThan(0); // the shared card and its main button, unchanged here
+    // F-262: Today no longer offers "Set up coaching" at all (full card or quiet row); the Coach screen's row does.
+    expect(read('components/home/TodayRedesign.js')).not.toMatch(/CoachingSetupCard|snoozeCoachingCard|coachingSetupCardShown/);
   });
 });
 
@@ -392,7 +381,6 @@ describe('source guards', () => {
       expect(src).toMatch(/\bt\.redesign\b/);
       expect(src).not.toMatch(/REDESIGN_ENABLED/);
     }
-    expect(read('components/CoachingSetupCard.js')).toMatch(/redesign && surface === 'home'/);
     expect(read('screens/HomeScreen.js')).toMatch(/t\.redesign \? redesignContent/);
   });
 

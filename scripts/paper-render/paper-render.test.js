@@ -442,8 +442,14 @@ async function clearRecordsReset(seed) {
   await saveRecordsResets(EMPTY_RECORDS_RESETS, seed.userId);
   await clearWorkoutDetailContext();
 }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset };
 const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset };
+// LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
+// isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
+async function prepareCoachingNotSet() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingDeferred: true } });
+}
+
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -869,7 +875,12 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     // eslint-disable-next-line no-await-in-loop
     REPORT.screens.push(await processScreen(config, seed, A11Y.prefs.theme));
     for (const v of config.variants) {
-      const prepare = VARIANT_PREPARE[v.prepareKey] || config.prepare;
+      // The not-set-up state is a profile change on top of the screen's own set-up (its decision fixture, say), not
+      // instead of it: run the screen's own prepare first.
+      const own = VARIANT_PREPARE[v.prepareKey];
+      const prepare = own && v.prepareKey === 'coachingNotSet' && config.prepare
+        ? async (seed2) => { await config.prepare(seed2); await own(seed2); }
+        : (own || config.prepare);
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(
         { ...config, route: v.route || config.route, cleanup: VARIANT_CLEANUP[v.prepareKey] || config.cleanup },

@@ -7,8 +7,8 @@
  * Built from the Community group page's own pieces (CommunityGroupScreen):
  * `BackHeader`, a summary `Band` (label line, 2 dp neutral bar), `SectionHeader`
  * bands, `EntryRow` rows, `PersonRow` for the board and the house skeleton.
- * The coaching rows are replaced by the existing `CoachingSetupCard` while
- * coaching is not set up.
+ * The coaching rows are replaced by one plain line while coaching is not set
+ * up (F-262: the set-up offer itself is made on the Coach screen only).
  *
  * Safety (SPEC 3.3, CLAUDE.md section 2): a withheld caller (open ED flag or
  * calm mode, decided by the server OR by this device's own gate, whichever
@@ -25,7 +25,6 @@ import Text from '../components/Text';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import EmptyState from '../components/EmptyState';
-import CoachingSetupCard from '../components/CoachingSetupCard';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap, BandLine } from '../components/community/Band';
 import EntryRow from '../components/community/EntryRow';
@@ -35,7 +34,7 @@ import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import { useToast } from '../components/Toast';
 import { appAlert } from '../components/AppAlert';
 import useTheme from '../hooks/useTheme';
-import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
+import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import { spacing, radius, fontScaleCaps } from '../styles/theme';
@@ -254,8 +253,8 @@ export default function ChallengeScreen({ navigation, route }) {
         {coachingCard ? (
           <>
             <BandGap />
-            <View style={{ marginHorizontal: t.screenPadding }}>
-              <CoachingSetupCard body={COACHING_CARD_BODY} surface="challenge" onPress={() => openCoachingSetup(navigation)} />
+            <View style={{ marginHorizontal: t.screenPadding }} testID="challenge-coaching-note">
+              <Text style={[t.type.body, { color: t.colors.textSecondary }]}>{COACHING_CARD_BODY}</Text>
             </View>
           </>
         ) : null}

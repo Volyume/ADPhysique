@@ -1261,7 +1261,7 @@ export default function MealPlanScreen({ navigation, route }) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Meal builder" onBack={() => navigation.goBack()} />}>
-          <CoachingSetupCard surface="meal_plan" variant="nutrition" onPress={() => openCoachingSetup(navigation)} />
+          <CoachingSetupCard surface="meal_plan" onPress={() => openCoachingSetup(navigation)} />
         </Page>
       </SafeAreaView>
     );

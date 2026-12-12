@@ -61,11 +61,21 @@ jest.mock('../../components/PeekMenu', () => {
 });
 const mockAppAlert = jest.fn();
 jest.mock('../../components/AppAlert', () => ({ appAlert: (...a) => mockAppAlert(...a) }));
+const mockRepeat = jest.fn();
+jest.mock('../../hooks/useRepeatSession', () => ({ __esModule: true, default: () => ({ repeat: (...a) => mockRepeat(...a), sheet: null }) }));
 jest.mock('../../lib/syncQueue', () => ({ enqueueSyncOp: jest.fn() }));
 jest.mock('../../components/BottomSheet', () => () => null);
 jest.mock('../../components/TextField', () => () => null);
 jest.mock('../../components/PRCelebration', () => ({ MilestoneBurst: () => null }));
-jest.mock('../../components/ProgressPhotoPrompt', () => () => null);
+// F-453: the photo invitation answers the summary's one prompt slot; this stand-in says it is not showing.
+let mockPhotoPromptShowing = false;
+jest.mock('../../components/ProgressPhotoPrompt', () => {
+  const { useEffect } = require('react');
+  return function MockPhotoPrompt({ onDecided }) {
+    useEffect(() => { onDecided?.(mockPhotoPromptShowing); }, [onDecided]);
+    return null;
+  };
+});
 jest.mock('../../components/clips/HistoryClipsRow', () => {
   const { Text } = require('react-native');
   return ({ workoutId }) => <Text>{`clips-row:${workoutId}`}</Text>;
@@ -140,6 +150,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import WorkoutSummaryScreen from '../WorkoutSummaryScreen';
 import * as database from '../../lib/database';
 import * as community from '../../lib/community';
+import * as sync from '../../lib/sync';
 import { claimMilestones } from '../../lib/milestones';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 
@@ -508,6 +519,22 @@ describe('the fresh finish', () => {
     expect(lines(tree)).toEqual(expect.arrayContaining(['14,120', 'kg', '52', 'min']));
   });
 
+  test('F-453: the photo milestone invitation and the share-days offer never share the slot; the offer waits unseen', async () => {
+    setUpFresh();
+    mockPhotoPromptShowing = true;
+    try {
+      const { tree } = await renderScreen(fresh());
+      expect(byLabel(tree, 'Show people who follow you which days you trained')).toHaveLength(0);
+      expect(text(tree)).not.toContain('Show people who follow you which days you trained');
+      // Held back, not answered: nothing marked it seen, so it comes back on the next summary.
+      expect(community.recordSessionShareOfferSeen).not.toHaveBeenCalled();
+    } finally {
+      mockPhotoPromptShowing = false;
+    }
+    const { tree: later } = await renderScreen(fresh());
+    expect(byLabel(later, 'Show people who follow you which days you trained').length).toBeGreaterThan(0);
+  });
+
   test('F-211: the share offer\'s accept is the solid primary, listed first, and its decline is the quiet tertiary', async () => {
     setUpFresh();
     const { tree } = await renderScreen(fresh());
@@ -528,6 +555,40 @@ describe('the fresh finish', () => {
     await flush();
     expect(database.updateWorkout).toHaveBeenCalledWith('w1', expect.objectContaining({ notes: 'Slept badly, left shoulder tight.' }));
     expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  });
+
+  // LOC-1024 review (F-405): Repeat on a fresh finish must run the same save as Done first. Written to fail on
+  // 63a2c1a3b, where Repeat went straight to the new workout and lost the notes, the next-time note, the adaptation
+  // events and the sync.
+  describe('F-405: Repeat on a fresh finish saves the session first', () => {
+    const repeatButton = (tree) => tree.root.findAll((n) => n.props?.testID === 'summary-repeat' && typeof n.props.onPress === 'function')[0];
+
+    test('the save and the sync happen before the repeat starts, and a later Done does not write twice', async () => {
+      setUpFresh();
+      const { tree, navigation } = await renderScreen(fresh());
+      await act(async () => { await repeatButton(tree).props.onPress(); });
+      await flush();
+      expect(database.updateWorkout).toHaveBeenCalledWith('w1', expect.objectContaining({ notes: 'Slept badly, left shoulder tight.' }));
+      expect(sync.syncWorkout).toHaveBeenCalledWith('u1', 'w1');
+      expect(mockRepeat).toHaveBeenCalledWith({ id: 'w1', routineId: 'r1' });
+      expect(database.updateWorkout.mock.invocationCallOrder[0]).toBeLessThan(mockRepeat.mock.invocationCallOrder[0]);
+      expect(sync.syncWorkout.mock.invocationCallOrder[0]).toBeLessThan(mockRepeat.mock.invocationCallOrder[0]);
+      expect(navigation.popToTop).not.toHaveBeenCalled();
+      await act(async () => { byLabel(tree, 'Done')[0].props.onPress(); });
+      await flush();
+      expect(database.updateWorkout).toHaveBeenCalledTimes(1);
+      expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    test('a save that fails stays on the summary and does not repeat', async () => {
+      setUpFresh();
+      database.updateWorkout.mockRejectedValueOnce(new Error('disk full'));
+      const { tree } = await renderScreen(fresh());
+      await act(async () => { await repeatButton(tree).props.onPress(); });
+      await flush();
+      expect(mockRepeat).not.toHaveBeenCalled();
+      expect(mockToastShow).toHaveBeenCalledWith('Could not save your session yet. Try Close again.', { variant: 'error' });
+    });
   });
 
   // LOC-868 review: the header back and the footer Done both run the finish
@@ -623,22 +684,24 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     expect(tree.root.findAll((n) => n.props?.testID === 'summary-options')).toHaveLength(0);
   });
 
-  test('it opens the three actions: Repeat as-is, View in Plans and Delete (destructive)', async () => {
+  // RE-POINTED (LOC-1024, F-405): the menu holds Repeat and Delete. "View in Plans" was not a repeat and is gone; the
+  // summary also offers Repeat itself, on a fresh finish as well as a past session.
+  test('it opens the two actions: Repeat and Delete (destructive)', async () => {
     const { tree } = await renderScreen(pastParams());
     await act(async () => { options(tree)[0].props.onPress(); });
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const menu = mockPeekOpen.mock.calls[0][0];
     expect(menu.title).toBe('Back Width A');
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat as-is', 'View in Plans', 'Delete']);
-    expect(menu.items[2].destructive).toBe(true);
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Delete']);
+    expect(menu.items[1].destructive).toBe(true);
   });
 
-  test('View in Plans goes to the Plans tab', async () => {
-    const { tree } = await renderScreen(pastParams());
-    await act(async () => { options(tree)[0].props.onPress(); });
-    const item = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'View in Plans');
-    await act(async () => { item.onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab');
+  test('F-405: the summary offers Repeat itself (it had none), on a past session and on a fresh finish', async () => {
+    for (const readOnly of [true, false]) {
+      const { tree } = await renderScreen(pastParams({ readOnly, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', recommendedSets: 3, repsMin: 8, repsMax: 12, loggedSets: [] }] }));
+      const repeat = tree.root.findAll((n) => n.props?.testID === 'summary-repeat' && typeof n.props.onPress === 'function');
+      expect([readOnly, repeat.length > 0]).toEqual([readOnly, true]);
+    }
   });
 
   test('Delete asks first, removes the session, and goes back to the list', async () => {
@@ -667,15 +730,16 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
-  test('History and the summary read ONE producer: the hook holds the three actions and neither screen re-declares them', () => {
+  test('History and the summary read ONE producer: the hook holds the actions and neither screen re-declares them', () => {
     const fs = require('fs');
     const path = require('path');
     const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
     const hook = read('hooks', 'useSessionOptions.js');
-    for (const label of ['Repeat as-is', 'View in Plans', 'Delete']) expect(hook).toContain(`label: '${label}'`);
+    for (const label of ['Repeat', 'Delete']) expect(hook).toContain(`label: '${label}'`);
+    expect(hook).not.toContain("label: 'View in Plans'");
     for (const screen of [read('screens', 'WorkoutHistoryScreen.js'), read('screens', 'WorkoutSummaryScreen.js')]) {
       expect(screen).toContain("from '../hooks/useSessionOptions'");
-      expect(screen).not.toMatch(/label: 'Repeat as-is'|deleteWorkoutAndSets\(/);
+      expect(screen).not.toMatch(/label: 'Repeat'|deleteWorkoutAndSets\(/);
     }
   });
 });

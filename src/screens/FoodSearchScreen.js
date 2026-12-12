@@ -64,6 +64,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
 // Campaign 17A job 6: the ONE exclusion predicate, at the food-ref level.
 import { foodRefExcluded } from '../lib/food/foodRoles';
+import { LOOKUP_DISCLOSURE } from '../lib/food/lookupDisclosure';
+import {
+  allergenHits, allergenRowLine, allergenConfirmCopy, splitByAllergen,
+  ALLERGEN_SEARCH_NOTE_FILTERED, ALLERGEN_SEARCH_NOTE_PLAIN,
+} from '../lib/food/allergenMatch';
+import { appAlert } from '../components/AppAlert';
 import { audit } from '../lib/observability';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -107,13 +113,10 @@ const EMPTY_ICON = {
 // only), so a habit counts while it is still a habit.
 const AROUND_LOOKBACK_DAYS = 60;
 
-// LOC-865 (F-258, F-260), wording only: said under a typed search's results, where it matters.
-// F-258: lib/food/sources/liveOff.js and usda.js send the typed words or the barcode and a fixed app name, nothing
-// that names the person (no user id, no account), and only when the food is not already on the phone.
-export const LOOKUP_DISCLOSURE = 'Foods not already on this phone are looked up online at Open Food Facts in France, then USDA FoodData Central in the United States. The words or barcode you search are sent. Your name and account are not.';
-// F-260: the typed search lists everything it finds (the waterfall is untouched); the standing exclusions steer
-// the Suggested tab, the shortcuts above and the meal plans (foodRefExcluded).
-export const ALLERGEN_SEARCH_NOTE = 'Search shows every food it finds. The allergens you set under Dietary needs steer suggestions and meal plans, so always check the label.';
+// LOC-865 (F-258): the lookup sentence lives in lib/food/lookupDisclosure.js so the barcode scanner says the same
+// thing (LOC-1024); re-exported here for the callers that import it from the screen.
+export { LOOKUP_DISCLOSURE };
+// LOC-1024 (F-260): the typed search now hides foods whose name matches an allergen the person set, and says so.
 
 export default function FoodSearchScreen({ navigation, route }) {
   const { user, userProfile, energyUnit } = useAppStore(useShallow((s) => ({
@@ -162,6 +165,8 @@ export default function FoodSearchScreen({ navigation, route }) {
   // initialTab: 'suggested' to land on the deterministic suggestion list).
   const [activeTab, setActiveTab] = useState(route?.params?.initialTab ?? 'recents');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // LOC-1024 (F-260): a typed search hides foods whose name matches an allergen the person set; this shows them.
+  const [showAllergenMatches, setShowAllergenMatches] = useState(false);
   const quickSavedRef = useRef(false);
   // Multi-add plate: tap a row's + to drop a default serving here, then
   // log the whole plate in one pass. Disabled in recipe pick mode (which
@@ -366,6 +371,11 @@ export default function FoodSearchScreen({ navigation, route }) {
     excludeFoodKeys: userProfile?.mealPlanExcludeFoods,
     excludeTags: userProfile?.mealPlanExcludeTags,
   }), [userProfile?.mealPlanExcludeFoods, userProfile?.mealPlanExcludeTags]);
+  // LOC-1024 (F-260): the person's allergen tags, [] when none are set.
+  const allergenTags = useMemo(
+    () => (Array.isArray(userProfile?.mealPlanExcludeTags) ? userProfile.mealPlanExcludeTags : []),
+    [userProfile?.mealPlanExcludeTags],
+  );
 
   const suggestFoodCandidates = useMemo(() => {
     const seen = new Set();
@@ -544,7 +554,23 @@ export default function FoodSearchScreen({ navigation, route }) {
   // "Add again" recents list does), so one-tap re-add uses the remembered
   // portion, matching the prefill the detail sheet already shows, instead of a
   // generic serving. Falls back to the default serving, then 100 g.
-  function addToPlate(food) {
+  // LOC-1024 (F-260): a food whose name matches an allergen the person set is confirmed before it is
+  // logged or added. Resolves true to go on. The wording says it is the name that matched, never that
+  // a food without a match is safe.
+  function confirmAllergen(food) {
+    const hits = allergenHits(food, allergenTags);
+    if (hits.length === 0) return Promise.resolve(true);
+    const copy = allergenConfirmCopy(food, hits);
+    return new Promise((resolve) => {
+      appAlert(copy.title, copy.message, [
+        { text: copy.cancel, style: 'cancel', onPress: () => resolve(false) },
+        { text: copy.confirm, onPress: () => resolve(true) },
+      ], { onDismiss: () => resolve(false) });
+    });
+  }
+
+  async function addToPlate(food) {
+    if (!(await confirmAllergen(food))) return;
     const servingG = resolveServingG(food);
     const macros = scaleMacros(food, servingG); // { kcal, proteinG, carbsG, fatG, fibreG }
     const item = {
@@ -859,6 +885,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   async function confirmLog({ quantityG, mealSlot: chosenSlot, entryDate: chosenDate, weightState, note }) {
     if (!picker?.food) return;
     const food = picker.food;
+    if (route?.params?.pickMode !== 'recipe' && !(await confirmAllergen(food))) return;
     // Recipe builder reuse: hand the picked food back instead of logging.
     if (route?.params?.pickMode === 'recipe') {
       const returnTo = route?.params?.returnTo ?? 'RecipeBuilder';
@@ -1117,9 +1144,16 @@ export default function FoodSearchScreen({ navigation, route }) {
         out.push({ type: 'cta', key: 'cta-my-meals', label: 'Saved meals', icon: 'fast-food-outline', action: 'meals' });
       }
     }
-    for (const f of tabRows) out.push({ type: 'row', key: `${activeTab}-${f.food_ref}`, food: f });
+    // F-260: only a typed search on the foods tabs is filtered; the person's own Custom tab and the
+    // browse lists are theirs and are never hidden (a row there still carries its warning line).
+    const filterTyped = activeTab !== 'custom' && query.trim().length >= 2 && allergenTags.length > 0;
+    const { shown, hidden } = filterTyped
+      ? splitByAllergen(tabRows, allergenTags)
+      : { shown: tabRows, hidden: [] };
+    for (const f of (showAllergenMatches ? tabRows : shown)) out.push({ type: 'row', key: `${activeTab}-${f.food_ref}`, food: f });
+    if (hidden.length > 0) out.push({ type: 'allergenNote', key: 'allergen-note', count: hidden.length });
     return out;
-  }, [activeTab, tabRows, route?.params?.pickMode, isRecipePick]);
+  }, [activeTab, tabRows, route?.params?.pickMode, isRecipePick, query, allergenTags, showAllergenMatches]);
 
   // LOC-865 (F-270): Quick add calories has its own door on the add screen's top area (below the
   // search box, always visible, and by name); its sheet is unchanged.
@@ -1144,6 +1178,25 @@ export default function FoodSearchScreen({ navigation, route }) {
             return navigation.navigate('MyRecipes', { mealSlot, entryDate });
           }}
         />
+      );
+    }
+    if (item.type === 'allergenNote') {
+      return (
+        <View style={styles.allergenNote}>
+          <Type role="detail" tone="muted">
+            {showAllergenMatches
+              ? `${item.count} ${item.count === 1 ? 'food matches' : 'foods match'} an allergen you set. They are shown, each with a note.`
+              : `${item.count} ${item.count === 1 ? 'food is' : 'foods are'} hidden because the name matches an allergen you set.`}
+          </Type>
+          <Button
+            title={showAllergenMatches ? 'Hide them again' : 'Show them'}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setShowAllergenMatches((v) => !v)}
+            accessibilityLabel={showAllergenMatches ? 'Hide the foods that match an allergen you set' : 'Show the foods that match an allergen you set'}
+          />
+        </View>
       );
     }
     return renderFoodRow(item.food);
@@ -1193,6 +1246,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         key={key}
         food={food}
         preference={preference}
+        allergenLine={allergenRowLine(allergenHits(food, allergenTags))}
         onPress={() => openPicker(food)}
         onLongPress={() => onLongPress(food)}
         onAdd={isRecipePick ? undefined : () => addToPlate(food)}
@@ -1463,7 +1517,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         ListFooterComponent={
           activeTab !== 'custom' && query.trim().length >= 2 && results.length > 0 ? (
             <View style={styles.footerNotes}>
-              <Type role="detail" tone="muted">{ALLERGEN_SEARCH_NOTE}</Type>
+              <Type role="detail" tone="muted">{allergenTags.length > 0 ? ALLERGEN_SEARCH_NOTE_FILTERED : ALLERGEN_SEARCH_NOTE_PLAIN}</Type>
               <Type role="detail" tone="muted">{LOOKUP_DISCLOSURE}</Type>
               <Button
                 title="Add custom food"
@@ -1674,6 +1728,7 @@ const styles = StyleSheet.create({
   suggestMacros: { marginTop: spacing.xxs },
 
   // Under a list of results: the two notes (F-258, F-260), then the fallback, the outlined secondary button.
+  allergenNote: { paddingVertical: spacing.md, gap: spacing.xs, alignItems: 'flex-start' },
   footerNotes: { gap: spacing.sm, paddingTop: spacing.md },
   footer: {
     marginTop: spacing.md,

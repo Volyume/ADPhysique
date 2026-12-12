@@ -8,8 +8,7 @@
  * sets · 17,192 kg lifted"), a note icon when the session has notes, a chevron.
  * A tap opens the read-only Workout Summary with the payload Train sends
  * (`sessionSummaryParams`). Repeat and Delete are not buttons on every row: one
- * named options control at each row's end opens the menu (Repeat as-is, View in
- * Plans, Delete). Exercises, set lines, notes and videos are on the summary,
+ * named options control at each row's end opens the menu (Repeat, Delete). Exercises, set lines, notes and videos are on the summary,
  * the one place that shows a session in full.
  *
  * Search reads the loaded page only; when more sessions exist the screen says
@@ -173,7 +172,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
   // (viewMode/month/user.id) -- specifically after a delete, so a session
   // removed while its month is open drops both its dot and its row.
   const [monthReloadKey, setMonthReloadKey] = useState(0);
-  // Repeat as-is, View in Plans and Delete, from a hold on a row (and the screen reader's Options action) and from the
+  // Repeat and Delete, from a hold on a row (and the screen reader's Options action) and from the
   // summary a row opens: one producer (LOC-976 D9). After a delete the list and the open calendar month are reloaded.
   const sessionOptions = useSessionOptions({
     navigation,

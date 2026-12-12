@@ -43,8 +43,8 @@ jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
 import SettingsScreen from '../SettingsScreen';
 import { SETTINGS_SEARCH_INDEX, searchSettings } from '../../lib/settingsSearchIndex';
 
-// 13 rows plus the Android-only Home screen widget row (the jest platform is Android).
-const ROWS = 14;
+// 12 rows plus the Android-only Home screen widget row (the jest platform is Android).
+const ROWS = 13; // F-039: Notifications and Coaching reminders are one Reminders row now (was 14)
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
 

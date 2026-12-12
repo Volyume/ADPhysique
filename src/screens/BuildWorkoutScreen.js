@@ -20,7 +20,9 @@ import Stepper from '../components/Stepper';
 import TextField from '../components/TextField';
 import BottomSheet from '../components/BottomSheet';
 import Chip from '../components/Chip';
-import { getAllExercises, createWorkout, getActiveBlock, uid } from '../lib/database';
+import { getAllExercises, createWorkout, getActiveBlock, uid, createWorkoutTemplateFromWorkout } from '../lib/database';
+import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
+import { builderTemplateRows, builderTemplateName } from '../lib/builderWorkout';
 import { loadExerciseIntentState } from '../lib/exercise/intent';
 import { filterLibraryForGeneration } from '../lib/exercise/generation';
 import { muscleDisplayName } from '../lib/algorithms';
@@ -66,6 +68,10 @@ export default function BuildWorkoutScreen({ navigation }) {
   const [showPicker, setShowPicker] = useState(false);
   const [allExercises, setAllExercises] = useState([]);
   const [starting, setStarting] = useState(false);
+  // LOC-1024 (F-400): the builder itself can save the workout it is building as a saved workout, so reuse no
+  // longer depends on noticing "Save this workout to reuse" at the foot of the summary.
+  const [saveSheetOpen, setSaveSheetOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
   const [showTravelModal, setShowTravelModal] = useState(false);
   // D156: an equipment INVENTORY (which kinds the person has to hand
   // today), not a single-select profile - replaces travelEquipment.
@@ -214,6 +220,27 @@ export default function BuildWorkoutScreen({ navigation }) {
       toast.show("Couldn't start workout, try again", { variant: 'error' });
     } finally {
       setStarting(false);
+    }
+  }
+
+  function openSaveAsWorkout() {
+    if (exercises.length === 0) return;
+    setSaveName(builderTemplateName(exercises));
+    setSaveSheetOpen(true);
+  }
+
+  async function confirmSaveAsWorkout() {
+    const name = saveName.trim();
+    if (!name) return;
+    setSaveSheetOpen(false);
+    try {
+      // The same write the summary's "Save this workout to reuse" makes: a saved workout (a template routine) that
+      // appears under Plans, Saved workouts. Planned sets and rep range only; nothing about weights is saved.
+      await createWorkoutTemplateFromWorkout(user.id, name, builderTemplateRows(exercises));
+      toast.show(`"${name}" saved to Saved workouts`, { variant: 'success' });
+    } catch (e) {
+      logError('BuildWorkoutScreen.saveAsWorkout', e, { userId: user?.id, exerciseCount: exercises.length });
+      toast.show('Could not save this workout. Try again.', { variant: 'error' });
     }
   }
 
@@ -509,7 +536,27 @@ export default function BuildWorkoutScreen({ navigation }) {
             onPress={handleStartTraining}
           />
         )}
+        {/* F-400: a quiet text action under the one main button, never a second filled button. */}
+        {exercises.length > 0 ? (
+          <Button
+            testID="volyume-btn-save-workout"
+            title="Save as a workout to reuse"
+            variant="tertiary"
+            size="sm"
+            icon="bookmark-outline"
+            fullWidth={false}
+            onPress={openSaveAsWorkout}
+            accessibilityLabel="Save this workout to reuse"
+          />
+        ) : null}
       </View>
+      <SaveWorkoutSheet
+        visible={saveSheetOpen}
+        name={saveName}
+        onChangeName={setSaveName}
+        onClose={() => setSaveSheetOpen(false)}
+        onConfirm={confirmSaveAsWorkout}
+      />
       </KeyboardAvoidingView>
 
       {/* Quick full-body session equipment picker (D156: an inventory over

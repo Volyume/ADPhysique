@@ -37,8 +37,10 @@ import useTheme from '../../hooks/useTheme';
  *                                  only its hours/minutes are read)
  * @param {Function} props.onChange called with the chosen Date
  * @param {Function} props.onClose  called to dismiss the picker
+ * @param {string}   [props.title]  the iOS sheet's heading (the food sheet's question by default; the Reminders
+ *                                  screen uses this same picker for every reminder time, F-040)
  */
-export default function EatenTimePicker({ visible, value, onChange, onClose }) {
+export default function EatenTimePicker({ visible, value, onChange, onClose, title = 'What time did you eat this?' }) {
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
@@ -83,7 +85,7 @@ export default function EatenTimePicker({ visible, value, onChange, onClose }) {
       <Modal transparent visible animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
         <View style={[styles.backdrop, live.backdrop]}>
           <View style={[styles.sheet, live.sheet]}>
-            <Text style={[styles.title, live.title]}>What time did you eat this?</Text>
+            <Text style={[styles.title, live.title]}>{title}</Text>
             <DateTimePicker
               value={pending ?? current}
               mode="time"

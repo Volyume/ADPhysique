@@ -1,8 +1,9 @@
 /**
- * Pins the calm coaching-setup card (founder brief 2026-10-19, coaching-first
- * onboarding with an optional quick start): it shows the locked copy from
- * src/lib/coachingSetup.js, the coach variant uses `body`, the nutrition
- * variant uses `nutritionBody`, and the one action fires onPress.
+ * Pins the calm coaching-setup offer (founder brief 2026-10-19, coaching-first
+ * onboarding with an optional quick start; F-262, 11 Dec 2026: one quiet row on
+ * the Coach screen only): it shows the copy from src/lib/coachingSetup.js and
+ * the one row fires onPress. A closed page shows one plain line, anything else
+ * nothing.
  */
 import { create, act } from 'react-test-renderer';
 jest.mock('expo-haptics', () => ({
@@ -22,61 +23,41 @@ function texts(tree) {
 }
 
 describe('CoachingSetupCard', () => {
-  it('shows the title, the coach body and the action by default', () => {
+  it('on the Coach screen it is one quiet row: the title, one calm line, no body and no button', () => {
     let tree;
-    act(() => { tree = create(<CoachingSetupCard onPress={() => {}} />); });
+    act(() => { tree = create(<CoachingSetupCard surface="coach_home" onPress={() => {}} />); });
     const all = texts(tree);
     expect(all).toContain(COACHING_SETUP_COPY.title);
-    expect(all).toContain(COACHING_SETUP_COPY.body);
-    expect(all).not.toContain(COACHING_SETUP_COPY.nutritionBody);
-    expect(all).toContain(COACHING_SETUP_COPY.action);
-  });
-
-  it('uses the nutrition body for the nutrition variant', () => {
-    let tree;
-    act(() => { tree = create(<CoachingSetupCard variant="nutrition" onPress={() => {}} />); });
-    const all = texts(tree);
-    expect(all).toContain(COACHING_SETUP_COPY.nutritionBody);
-    expect(all).not.toContain(COACHING_SETUP_COPY.body);
-  });
-
-  it('labels the action for screen readers and calls onPress', () => {
-    const onPress = jest.fn();
-    let tree;
-    act(() => { tree = create(<CoachingSetupCard onPress={onPress} />); });
-    const btn = tree.root.find((n) => n.props.accessibilityLabel === 'Set up coaching' && typeof n.props.onPress === 'function');
-    act(() => { btn.props.onPress(); });
-    expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
-  it('compact renders one labelled row that fires onPress', () => {
-    const onPress = jest.fn();
-    let tree;
-    act(() => { tree = create(<CoachingSetupCard mode="compact" onPress={onPress} />); });
-    const all = texts(tree);
     expect(all).toContain(COACHING_SETUP_COPY.compact);
-    expect(all).toContain(COACHING_SETUP_COPY.compactAction);
-    expect(all).not.toContain(COACHING_SETUP_COPY.body);
-    const row = tree.root.find((n) => n.props.testID === 'coaching-setup-row' && typeof n.props.onPress === 'function');
-    expect(row.props.accessibilityRole).toBe('button');
-    expect(row.props.accessibilityLabel).toBe("Coaching isn't set up yet. Set up coaching");
+    expect(all).not.toContain('Not now');
+    expect(tree.root.findAll((n) => n.props.testID === 'coaching-setup-card')).toHaveLength(0);
+  });
+
+  it('is labelled for screen readers and fires onPress once', () => {
+    const onPress = jest.fn();
+    let tree;
+    act(() => { tree = create(<CoachingSetupCard surface="coach_home" onPress={onPress} />); });
+    const row = tree.root.find((n) => n.props.accessibilityLabel === "Coaching isn't set up yet. Set up coaching" && typeof n.props.onPress === 'function');
     act(() => { row.props.onPress(); });
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('full with onNotNow shows a Not now action that fires it', () => {
-    const onNotNow = jest.fn();
-    let tree;
-    act(() => { tree = create(<CoachingSetupCard onPress={() => {}} onNotNow={onNotNow} />); });
-    expect(texts(tree)).toContain(COACHING_SETUP_COPY.notNow);
-    const btn = tree.root.find((n) => n.props.accessibilityLabel === 'Not now' && typeof n.props.onPress === 'function');
-    act(() => { btn.props.onPress(); });
-    expect(onNotNow).toHaveBeenCalledTimes(1);
+  // F-262: the offer is made on the Coach screen row only.
+  it('on a page coaching has closed it is one plain line with nothing to press', () => {
+    const onPress = jest.fn();
+    for (const surface of ['checkin', 'targets', 'goal_setup', 'coach_output', 'meal_plan']) {
+      let tree;
+      act(() => { tree = create(<CoachingSetupCard surface={surface} onPress={onPress} />); });
+      expect(new Set(texts(tree))).toEqual(new Set([COACHING_SETUP_COPY.closedNote]));
+      expect(tree.root.findAll((n) => n.props.accessibilityRole === 'button')).toHaveLength(0);
+    }
   });
 
-  it('full without onNotNow has no Not now', () => {
-    let tree;
-    act(() => { tree = create(<CoachingSetupCard onPress={() => {}} />); });
-    expect(texts(tree)).not.toContain(COACHING_SETUP_COPY.notNow);
+  it('on Today, Nutrition, the challenge and any surface it does not know it draws nothing', () => {
+    for (const surface of ['home', 'nutrition', 'challenge', 'unknown', undefined]) {
+      let tree;
+      act(() => { tree = create(<CoachingSetupCard surface={surface} onPress={() => {}} />); });
+      expect(tree.toJSON()).toBeNull();
+    }
   });
 });

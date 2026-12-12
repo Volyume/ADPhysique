@@ -342,13 +342,15 @@ describe('D230 R1: the workspace is the same on every day', () => {
   // RE-POINTED (D231, batch 3): the "Copy yesterday" row left the screen.
   // Nothing on any day offers it; the Meal builder door stays; copying
   // yesterday is Day tools -> Copy from another day, yesterday first.
-  test('no "Copy yesterday" row on any day; copying yesterday is the first row of Copy from another day', async () => {
+  test('no "Copy yesterday" tools row on any day; the picker still lists yesterday first', async () => {
     // Empty day, yesterday has food: no row, the meal builder is still a door.
     const yEntries = [entry({ id: 'y1', entry_date: YESTERDAY }), entry({ id: 'y2', entry_date: YESTERDAY, meal_slot: 'meal_2' })];
     dayWith({ today: [], yesterday: yEntries });
     const withYesterday = await mountDiary();
     expect(byLabel(withYesterday, "Copy yesterday's entries")).toHaveLength(0);
-    expect(textOf(withYesterday)).not.toContain('Copy yesterday');
+    // RE-POINTED (LOC-1024, F-279; owner answer p10, 11 Dec 2026): still no ROW in the tools list, but the empty
+    // day now carries the one named text action above the meals (pinned in DiaryScreen.batch3Nutrition.test.js).
+    expect(byLabel(withYesterday, 'Copy everything you ate yesterday into this day')).toHaveLength(1);
     expect(byLabel(withYesterday, 'Open meal builder for this day or week')).toHaveLength(1);
 
     // Copy from another day lists yesterday FIRST, and a tap copies it with

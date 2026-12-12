@@ -24,6 +24,8 @@ const OWN_VALUE = {
   'components/workout/session/SetTable.js': 'reads SetRow\'s LARGE_TEXT; moves with SetRow in the sibling logger task',
   'components/exercise/DetailParts.js': 'the in-workout exercise detail is one of the four LOC-960 parts, judged against the PDF later',
   'screens/WorkoutSummaryScreen.js': 'the four-stat grid stacks from 1.5x (LOC-742 Step 11, S2, commented there): half-width cells, not a text-and-action pair',
+  // LOC-1095 combine: LOC-1024 (F-310) was built before this guard landed (LOC-1017); its tab bar reflow is listed here.
+  'components/VolyumeTabBar.js': 'the tab bar moves to two rows of cells above 1.15x (LOC-1024, F-310, TAB_REFLOW_FONT_SCALE): five tab cells, not a text-and-action pair',
   'styles/theme.js': 'a colour switch for text-scaled users (`fontScale > 1.05`), not a layout stacking rule',
 };
 

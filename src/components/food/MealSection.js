@@ -162,7 +162,10 @@ export default function MealSection({
   // D138: the copy-yesterday chip lives in the same row and under the same
   // conditions (empty slot, writable, not a selection target), so the row can
   // appear for it alone on a slot with no recents yet.
-  const showYesterdayCopy = !hasEntries && !selectionMode && !readOnly
+  // LOC-1024 (F-279): the chip is no longer tied to an empty meal. The Diary passes `yesterdayCopy` only while
+  // yesterday's same meal has a food today's does not, so it stays on a meal that has some of those foods and
+  // goes when none are left to copy.
+  const showYesterdayCopy = !selectionMode && !readOnly
     && !!yesterdayCopy && typeof onCopyYesterday === 'function';
   const showUsualsRow = showUsuals || showYesterdayCopy;
   // Founder must-fix #6 phase 2: a genuine curated-meal suggestion for an

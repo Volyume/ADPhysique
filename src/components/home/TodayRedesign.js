@@ -24,7 +24,6 @@
 import { View } from 'react-native';
 import EmptyState from '../EmptyState';
 import TodayStrip from '../TodayStrip';
-import CoachingSetupCard from '../CoachingSetupCard';
 import HomeHowYouTrainOfferCard from '../HomeHowYouTrainOfferCard';
 import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
@@ -40,8 +39,6 @@ import { activationBannerLine } from '../../lib/activationNudge';
 import { inviteMessage } from '../../lib/community/earlyDays';
 import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
-import { openCoachingSetup } from '../../hooks/useCoachingSetUp';
-import { snoozeCoachingCard } from '../../lib/coachingSetup';
 import { localWeekStartMs } from '../../lib/dayKey';
 import { formatDate, joinSep, plural } from '../../lib/displayFormat';
 import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
@@ -89,13 +86,10 @@ export default function TodayRedesign({ v }) {
     handleLogWeight,
     hasEverLoggedWeight,
     shownOfferKey,
-    setCoachingCardModeState,
     dismissHytOffer,
     dismissCommunityIntro,
     activationNudge,
     dismissActivationNudge,
-    coachingSetupCardShown,
-    coachingCardModeState,
     evidencePanelItem,
     openFirstReviewSurface,
     communityRowVisible,
@@ -330,16 +324,7 @@ export default function TodayRedesign({ v }) {
 
   // The one offer under the main card (resolveOfferSlot's choice), each a plain row.
   let offer = null;
-  if (shownOfferKey === 'coachingSetup') {
-    offer = (
-      <CoachingSetupCard
-        surface="home"
-        mode="full"
-        onPress={() => openCoachingSetup(navigation)}
-        onNotNow={() => { snoozeCoachingCard(user.id); setCoachingCardModeState('compact'); }}
-      />
-    );
-  } else if (shownOfferKey === 'howYouTrain') {
+  if (shownOfferKey === 'howYouTrain') {
     offer = (
       <HomeHowYouTrainOfferCard
         onSetUp={() => { haptics.selection(); dismissHytOffer(); navigation.navigate('HowYouTrainAdd'); }}
@@ -369,15 +354,6 @@ export default function TodayRedesign({ v }) {
       </View>
     );
   }
-  // A person with no plan is already being asked to start one, in the empty
-  // block above: "Set up coaching" is not said a second and third time there
-  // (F-088). Elsewhere the quiet "Coaching isn't set up yet" row is not an offer
-  // (D231) and may stand beside the one offer; the full card is never drawn with it.
-  const noPlan = !activePlan && !initialLoading && !hasActiveWorkout;
-  if (noPlan && shownOfferKey === 'coachingSetup') offer = null;
-  const quietOffer = !noPlan && coachingSetupCardShown && coachingCardModeState === 'compact' ? (
-    <CoachingSetupCard surface="home" mode="compact" onPress={() => openCoachingSetup(navigation)} />
-  ) : null;
   // The weekly facts, gated as the legacy pane is (a signed-in person with
   // coaching set up) and withheld as Home's own derivation says: calm mode, an
   // open flag, a failed read, a positive screening score, or no facts yet all
@@ -480,7 +456,6 @@ export default function TodayRedesign({ v }) {
       hero={hero}
       weighIn={panel}
       offer={offer}
-      quietOffer={quietOffer}
       week={week}
       coaching={coaching}
       lastWorkout={lastWorkout}

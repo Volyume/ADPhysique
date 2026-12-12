@@ -25,6 +25,7 @@ import VolyumeChart from '../../VolyumeChart';
 import useTheme from '../../../hooks/useTheme';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { CHART_RANGES, paddedScale, withEdgeLabels } from '../../../lib/exerciseDetailModel';
+import { plural } from '../../../lib/displayFormat';
 import {
   Panel, Hairline, Section, Choice, TextBtn, SetCell, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
@@ -68,7 +69,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
   const best = session.sets.find((s) => s.isBest) || session.sets[0];
   const large = useLargeText();
   const summary = best
-    ? `${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'} · best ${setText(best.weight, best.reps, units)}`
+    ? `${session.sets.length} ${plural(session.sets.length, 'set')} · best ${setText(best.weight, best.reps, units)}`
     : `${session.sets.length} sets`;
   return (
     <View onLayout={(e) => onLayoutY?.(session.sessionKey, e.nativeEvent.layout.y)} testID={`volyume-history-session-${session.sessionKey}`}>
@@ -205,7 +206,7 @@ export default function HistoryBody({
 
       <Section
         title="Last session"
-        right={<Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${workingCount === 1 ? 'set' : 'sets'}`}</Type>}
+        right={<Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type>}
       >
         <View style={{ marginTop: pv.space.xs }}>
           <SetGrid session={last} units={units} focused={lastFocus} large={large} keyPrefix="last" />

@@ -7,7 +7,10 @@ const fs = require('fs');
 const path = require('path');
 
 const OB = fs.readFileSync(path.join(__dirname, '../ProOnboardingScreen.js'), 'utf8');
-const CR = fs.readFileSync(path.join(__dirname, '../CoachingRemindersScreen.js'), 'utf8');
+// RE-POINTED (LOC-1095 combine): LOC-1027 (F-039, F-040) folded CoachingRemindersScreen into the one Reminders
+// screen; its reading of the stored switches lives in the shared hook, its laying in the shared schedule module.
+const CR = fs.readFileSync(path.join(__dirname, '../../components/reminders/useCoachingReminders.js'), 'utf8');
+const SCHED = fs.readFileSync(path.join(__dirname, '../../lib/notifications/coachingReminderSchedule.js'), 'utf8');
 
 describe('F-144: reminders are asked for, never assumed', () => {
   test('onboarding offers an equal-weight choice with nothing pre-selected', () => {
@@ -29,5 +32,11 @@ describe('F-144: reminders are asked for, never assumed', () => {
     expect(CR).not.toMatch(/(morning|checkin)Enabled !== false/);
     expect(CR).toMatch(/setMorningEnabled\(prefs\.morningEnabled === true\)/);
     expect(CR).toMatch(/setCheckinEnabled\(prefs\.checkinEnabled === true\)/);
+  });
+
+  test('the shared schedule lays a reminder only on an explicit yes', () => {
+    expect(SCHED).not.toMatch(/(morning|checkin)Enabled !== false/);
+    expect(SCHED).toMatch(/const morningOn = prefs\.morningEnabled === true;/);
+    expect(SCHED).toMatch(/const checkinOn = prefs\.checkinEnabled === true;/);
   });
 });

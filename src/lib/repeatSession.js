@@ -6,12 +6,14 @@
  * newest card in Train's Recent sessions, so the assembly it does lives here
  * once. The behaviour is the handler's, unchanged:
  *
- *  - a session with a routine repeats the FULL routine (not just what was done
- *    last time);
- *  - a session with no routine falls back to the exercises of its own sets, in
- *    the order they were first logged, each carrying the previous session's
- *    working-set count (3 when that session had only warm-ups), with a minted
- *    slot id so the per-slot machinery never degrades (R13-1);
+ *  - LOC-1024 (F-405, owner answer p5): every repeat starts from the exercises that were PERFORMED, in the
+ *    order they were first logged. It used to repeat the routine's CURRENT exercises when the session had a
+ *    routine, which is not what the person did if the plan had moved on or they swapped something. When the
+ *    routine still has a performed exercise, the new slot keeps that routine row (its rep range, rest and
+ *    superset or circuit grouping); an exercise the routine no longer holds gets a minted slot id carrying the
+ *    previous session's working-set count (3 when that session had only warm-ups), so the per-slot machinery
+ *    never degrades (R13-1). A session with no logged sets at all (nothing performed to repeat) falls back to
+ *    its routine's exercises, as before;
  *  - D218 (founder order 2026-10-03, audit F-2, P7): an exercise whose id
  *    getExerciseById cannot find (an id never seeded here, another device's
  *    custom exercise before its pull) is no longer dropped in silence. It is
@@ -42,20 +44,14 @@ export async function prepareRepeatSession(session) {
   let initialExercises;
   let leftOutNote = null;
 
-  if (routineId) {
-    // Load the FULL routine, not just what was done last time
-    const withExercises = await getRoutineExercisesWithDetails(routineId);
-    initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
-      exercise, routineExercise, sets: [],
-      supersetGroupId: routineExercise?.supersetGroupId ?? null,
-      // EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
-      // hydrate the circuit stamp + round rest alongside the superset id.
-      groupKind: routineExercise?.groupKind ?? null,
-      roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
-    }));
-  } else {
-    // No routine linked, fall back to exercises from the session's sets
-    const prevSets = await getWorkoutSetsForWorkout(session.id);
+  const prevSets = await getWorkoutSetsForWorkout(session.id);
+  // The routine, when there is one, is read for its row settings and as the fallback for a session that logged
+  // nothing. A failed routine read is not a failed repeat: the performed exercises still repeat without it.
+  const routineRows = routineId
+    ? await getRoutineExercisesWithDetails(routineId).catch(() => [])
+    : [];
+
+  {
     const seenIds = [];
     const orderedExerciseIds = [];
     const setCounts = {};
@@ -112,11 +108,38 @@ export async function prepareRepeatSession(session) {
         leftOut += 1;
       }
     }
-    initialExercises = repeatable.map(exercise => ({
-      exercise,
-      routineExercise: { id: uid(), recommendedSets: setCounts[exercise.id] || 3 },
-      sets: [],
-    }));
+    if (repeatable.length === 0 && leftOut === 0 && routineRows.length > 0) {
+      // Nothing was logged in that session, so there is nothing performed to repeat: its routine's exercises.
+      initialExercises = routineRows.map(({ exercise, routineExercise }) => ({
+        exercise, routineExercise, sets: [],
+        supersetGroupId: routineExercise?.supersetGroupId ?? null,
+        // EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
+        // hydrate the circuit stamp + round rest alongside the superset id.
+        groupKind: routineExercise?.groupKind ?? null,
+        roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
+      }));
+    } else {
+      const routineById = new Map();
+      for (const row of routineRows) {
+        if (row?.exercise?.id && !routineById.has(row.exercise.id)) routineById.set(row.exercise.id, row.routineExercise);
+      }
+      initialExercises = repeatable.map((exercise) => {
+        const routineExercise = routineById.get(exercise.id);
+        if (routineExercise) {
+          return {
+            exercise, routineExercise, sets: [],
+            supersetGroupId: routineExercise?.supersetGroupId ?? null,
+            groupKind: routineExercise?.groupKind ?? null,
+            roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
+          };
+        }
+        return {
+          exercise,
+          routineExercise: { id: uid(), recommendedSets: setCounts[exercise.id] || 3 },
+          sets: [],
+        };
+      });
+    }
     const leftOutMissing = leftOut - leftOutUnread;
     const leftOutLines = [];
     if (leftOutMissing > 0) {

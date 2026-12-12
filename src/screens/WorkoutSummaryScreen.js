@@ -49,6 +49,7 @@ import { claimMilestones } from '../lib/milestones';
 import { selection as hapticSelection, prAchieved as hapticMilestone } from '../lib/haptics';
 import { MilestoneBurst } from '../components/PRCelebration';
 import ProgressPhotoPrompt from '../components/ProgressPhotoPrompt';
+import { resolveSummaryPromptSlot } from '../lib/summaryPromptSlot';
 import { calculateWeeklyVolume, calculateExcludedWeeklyVolume, VOLUME_LANDMARKS, runAdaptiveEngine, muscleDisplayName } from '../lib/algorithms';
 import { getEffectiveLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import { getVolumeInsight, getVolumeWhy } from '../lib/volumeInsightCopy';
@@ -240,8 +241,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     stickyFooter: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide },
   };
   const toast = useToast();
-  // LOC-976 (D9): the All sessions row is two lines and a chevron, so a past session's actions (Repeat as-is, View in
-  // Plans, Delete) are offered here, on the summary the row opens, by one visible "Options" action. It reads the same
+  // LOC-976 (D9): the All sessions row is two lines and a chevron, so a past session's actions (Repeat,
+  // Delete) are offered here, on the summary the row opens, by one visible "Options" action. It reads the same
   // producer as the hold on the History row. After a delete the session is gone, so the screen goes back to the list.
   const sessionOptions = useSessionOptions({ navigation, onDeleted: () => navigation.goBack() });
   // D229: the video row's videos, primer and sheet. The camera is opened with
@@ -334,6 +335,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // Community read never blocks the rest of this screen's first paint.
   const [shareOfferEligible, setShareOfferEligible] = useState(false);
   const [showShareOffer, setShowShareOffer] = useState(false);
+  // F-453: null until the photo invitation's own gates have answered, then whether it is showing.
+  const [photoPromptShown, setPhotoPromptShown] = useState(null);
   // The auto session item's own id and payload, once genuinely created
   // (never for a queued-offline or gated/skipped attempt, which has no
   // row yet): "Add a note" opens compose already pointed at this row.
@@ -1203,7 +1206,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // the sync a second time. It stays latched once the screen is leaving and is
   // released only when a save failed and the person can try again.
   const doneInFlightRef = useRef(false);
+  // LOC-1024 review (F-405): Repeat on a session that still has something to save runs the SAME save as Done and
+  // only then starts the repeat, so a note, the ratings, the adaptation events and the sync are never lost. Once
+  // that save has gone through, a later Done only leaves (the writes must not run twice).
+  const savedForRepeatRef = useRef(false);
   async function handleDone() {
+    if (savedForRepeatRef.current) { navigation.popToTop(); return; }
     if (doneInFlightRef.current) return;
     doneInFlightRef.current = true;
     let stay = true;
@@ -1214,7 +1222,25 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     }
   }
 
-  async function finishAndLeave() {
+  async function handleRepeat() {
+    const target = { id: workoutId, routineId: routineId ?? null };
+    // A plain history view has nothing to save.
+    if (readOnly && !allowRating) { sessionOptions.repeat(target); return; }
+    if (savedForRepeatRef.current) { sessionOptions.repeat(target); return; }
+    if (doneInFlightRef.current) return;
+    doneInFlightRef.current = true;
+    let stay = true;
+    try {
+      stay = (await finishAndLeave(() => {
+        savedForRepeatRef.current = true;
+        sessionOptions.repeat(target);
+      })) === 'retry';
+    } finally {
+      if (stay) doneInFlightRef.current = false;
+    }
+  }
+
+  async function finishAndLeave(afterSave) {
     // allowRating (D200-2/P3(a) section 3(iv)): a "Rate your last session"
     // reopen. Saves ONLY the touched rating keys through the same
     // updateWorkout call the live path uses below, never a notes key
@@ -1241,7 +1267,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         return 'retry';
       }
       setSaving(false);
-      navigation.goBack();
+      if (afterSave) afterSave(); else navigation.goBack();
       return;
     }
     if (readOnly) {
@@ -1372,7 +1398,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     }).catch(() => {});
 
     setSaving(false);
-    navigation.popToTop();
+    if (afterSave) afterSave(); else navigation.popToTop();
   }
 
   function handleShareCard() {
@@ -1629,6 +1655,18 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         ? `pb:${workoutId}`
         : null;
 
+  // F-453 / F-454: the summary has ONE prompt slot (src/lib/summaryPromptSlot.js, L17). A photo invitation
+  // that is showing, or has not yet been told it will not, holds the Community offer back; the offer is
+  // not marked seen by waiting, so it returns on the next summary that qualifies. The Goal lock, the
+  // Wellbeing check and Beat UK are not prompts and are not decided here.
+  // Under calm mode or an open flag the photo invitation never draws and never answers (ProgressPhotoPrompt stays
+  // silent), so a suppressed summary must not let it hold the slot: the same calm/ED read that gates the share strip.
+  const photoInviteWaiting = !!photoPromptMilestoneId && !(calmKnown && calmSuppressed) && photoPromptShown !== false;
+  const promptSlot = resolveSummaryPromptSlot({
+    photoMilestone: photoInviteWaiting,
+    shareDaysOffer: !readOnly && showShareOffer,
+  });
+
   // The records this screen draws: the finish flow's own list on the live path,
   // the workout's records worked out again on a past session (sharePRs, one
   // per lift). LOC-868 (F-226): both are rows now, the past session's no longer
@@ -1776,7 +1814,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               title="Options"
               testID="summary-options"
               accessibilityLabel={`Options for ${headerTitle}`}
-              accessibilityHint="Repeat as-is, view in Plans or delete this session"
+              accessibilityHint="Repeat or delete this session"
               onPress={() => sessionOptions.openOptions({ id: workoutId, routineId: routineId ?? null, routineName })}
             />
           ) : undefined}
@@ -1967,7 +2005,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             (its own express act, with its own full wording); never shown
             again once answered either way. F-211: "Show them" is the solid
             primary, listed first; "Not now" the quiet text action. */}
-        {!readOnly && showShareOffer ? (
+        {!readOnly && promptSlot === 'shareDaysOffer' ? (
           <RevealSection delay={1130}>
             <ShareOfferRow
               text="Would you like people who follow you to see which days you trained? Your weight, food and photos are never shared."
@@ -2139,6 +2177,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             <ProgressPhotoPrompt
               milestoneId={photoPromptMilestoneId}
               onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
+              onDecided={setPhotoPromptShown}
             />
           </RevealSection>
         ) : null}
@@ -2534,6 +2573,23 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   : clipFlow.openRecorder({ source: 'summary' }))}
               />
             </NavGroup>
+          </RevealSection>
+        ) : null}
+
+        {/* LOC-1024 (F-405): the summary offers Repeat itself (it had none), through the app's one repeat path. */}
+        {workoutId && sessionReady && (readOnly || exerciseData.length > 0) ? (
+          <RevealSection delay={1650}>
+            <Button
+              title="Repeat this workout"
+              variant="tertiary"
+              size="sm"
+              icon="repeat-outline"
+              fullWidth={false}
+              testID="summary-repeat"
+              onPress={handleRepeat}
+              accessibilityLabel="Repeat this workout"
+              accessibilityHint="Starts a new workout with the exercises you did in this one"
+            />
           </RevealSection>
         ) : null}
 

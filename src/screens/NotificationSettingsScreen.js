@@ -5,6 +5,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { requestNotificationPermissions, getNotificationPermissionStatus } from '../lib/notifications';
+import ScalePicker from '../components/ScalePicker';
+import useCoachingReminders from '../components/reminders/useCoachingReminders';
+import { useReminderTimePicker } from '../components/reminders/ReminderTimePicker';
+import { formatClock, formatNextFire } from '../lib/reminderClock';
 import {
   scheduleTrainingReminders,
   cancelTrainingReminders,
@@ -30,6 +34,7 @@ import { setCommunityQuietHours } from '../lib/community';
 import useAppStore from '../store/useAppStore';
 import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import { AttentionLine } from '../components/States';
+import SettingsChoice from '../components/SettingsChoice';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import { ICON_MEANING } from '../lib/iconMeaning';
@@ -37,34 +42,20 @@ import { trackNow } from '../lib/telemetry/growth';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
-const TRAINING_PRESET_TIMES = ['06:00', '07:00', '08:00', '09:00', '10:00', '17:00', '18:00', '19:00', '20:00'];
-
-// Opt-in meal-log reminders (gap #4). Default OFF, convenience-only. Times are
-// chosen from a preset list (same lightweight picker as training reminders).
+// Opt-in meal-log reminders (gap #4). Default OFF, convenience-only. Every reminder time on this screen is
+// chosen with a real time picker (F-040), not from a preset list.
 // Campaign 1 P0-5: the key constant now lives in the scheduler (its restore
 // path reads it to re-lay reminders after the launch wipe); imported below.
-const MEAL_PRESET_TIMES = ['07:00', '08:00', '09:00', '12:00', '12:30', '13:00', '17:00', '18:00', '18:30', '19:00', '20:00', '21:00'];
 const DEFAULT_MEAL_REMINDERS = [
   { id: 'breakfast', label: 'Breakfast', hour: 8, minute: 0, enabled: false },
   { id: 'lunch', label: 'Lunch', hour: 12, minute: 30, enabled: false },
   { id: 'dinner', label: 'Dinner', hour: 18, minute: 30, enabled: false },
 ];
 
-// E2.2 (dossier C18): quiet hours had a setter but no settings UI. Same
-// lightweight preset picker as the reminder times above; the window itself is
-// enforced by every scheduler helper via quietHours.js.
-const QUIET_START_PRESETS = ['20:00', '21:00', '21:30', '22:00', '22:30', '23:00', '00:00'];
-const QUIET_END_PRESETS = ['05:00', '06:00', '06:30', '07:00', '07:30', '08:00', '09:00'];
+// E2.2 (dossier C18): quiet hours had a setter but no settings UI. The window itself is enforced by every scheduler
+// helper via quietHours.js; its two times are chosen with the same real time picker as every other reminder (F-040).
 
-// Community quiet hours (community product audit `40-GAP-CLOSURE.md` §1,
-// "Quiet hours" BUILD row): every 30-minute step across the day, unlike
-// the shorter evening/morning preset lists above -- a social push has no
-// natural bedtime window the way a training reminder does.
-const HALF_HOUR_STEPS = Array.from({ length: 48 }, (_, i) => {
-  const h = Math.floor(i / 2);
-  const m = i % 2 === 0 ? 0 : 30;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-});
+// Community quiet hours (community product audit `40-GAP-CLOSURE.md` §1, "Quiet hours" BUILD row).
 const COMMUNITY_QUIET_HOURS_CATEGORY = 'community_quiet_hours';
 const DEFAULT_COMMUNITY_QUIET_HOURS = Object.freeze({
   enabled: false, startHour: 22, startMinute: 0, endHour: 7, endMinute: 0,
@@ -77,23 +68,35 @@ const DEFAULT_COMMUNITY_QUIET_HOURS = Object.freeze({
 // applyNotifications and its debounced scheduleApply wrapper lived here,
 // unreachable since a half-finished refactor removed their handlers. Every
 // responsibility they held has a live owner (D94-1, SETTINGS-OWNERSHIP.md
-// ruling #3): CoachingRemindersScreen.applyScheduled re-lays the morning
-// weight, evening backstop and weekly check-in reminders and writes both the
-// blob and the SQLite rows, and persistTrainingPreference below owns the
-// training_reminder mirror. Deleted under D95 (AUDIT-DEFERRED-TELEMETRY P3-1);
+// ruling #3): applyCoachingReminders (src/lib/notifications/coachingReminderSchedule.js)
+// re-lays the morning weight, evening backstop and weekly check-in reminders and
+// writes both the blob and the SQLite rows, and persistTrainingPreference below
+// owns the training_reminder mirror. Deleted under D95 (AUDIT-DEFERRED-TELEMETRY P3-1);
 // the dead path also wrote the prefs blob WHOLESALE, so re-wiring it would
 // have silently dropped every key it did not know about.
 
 // Growth telemetry: a reminder category switched OFF. Mapping to the schema's
 // categories: training reminder -> training; meal reminders -> meals; the three
 // Community toggles -> community; the return and getting-started nudges -> other.
-// This screen has no weigh-in, check-in or master switch, so those values are
-// emitted nowhere here. Never blocks the toggle.
+// The two coaching reminders (weigh-in, check-in) are reported by their own switches' telemetry, as they always
+// were (growth.js), not here. Never blocks the toggle.
 function trackReminderOff(category) {
   try { trackNow('reminders_turned_off', { category }); } catch (_) { /* telemetry never blocks */ }
 }
 
-export default function NotificationSettingsScreen({ navigation, route }) {
+/**
+ * The one Reminders screen (F-039, F-040; owner-approved 11 Dec 2026, LOC-1027). Two screens used to split one
+ * mental model, "Notifications" and "Coaching reminders", each pointing at the other, so a lifter wanting to stop
+ * the 7 a.m. buzz had to guess where it lived. Now one screen, in the order a person thinks of them: Weigh-in,
+ * Check-in, Training, Meals, Community, Quiet hours. Both route names open it ('NotificationSettings' and
+ * 'CoachingReminders'), so every link, deep link and button that reached either still arrives; the route's
+ * `section` param (weighin, checkin, training, meals, community, quiet) scrolls to a section.
+ *
+ * Every reminder time is chosen with a real time picker (src/components/reminders/ReminderTimePicker.js).
+ * Nothing here decides whether a reminder may be sent: calm mode, an open ED flag and the screening verdict are
+ * the scheduler's and safetyState's, and this screen only states what they hold (weighInHeld).
+ */
+export default function NotificationSettingsScreen({ route }) {
   // Volyume is fully free (founder ruling): morning weight, weekly check-in
   // and meal reminders are coaching inputs available to everyone, same as
   // the general-utility training reminders. No tier read on this screen.
@@ -103,25 +106,21 @@ export default function NotificationSettingsScreen({ navigation, route }) {
   const live = useSettingsStyles();
   const toast = useToast();
   // F-282 (LOC-865): the Diary's "Set up reminders" opens this screen with `section: 'meals'`, and the screen scrolls
-  // to the Meal reminders section once its place is known, instead of leaving the person at the top to find it. Any
-  // other entry (no param) is unchanged.
+  // to that section once its place is known, instead of leaving the person at the top to find it. F-039 gives every
+  // section the same: `section` is weighin, checkin, training, meals, community or quiet. No param: unchanged.
   const scrollRef = useRef(null);
-  const [mealSectionY, setMealSectionY] = useState(null);
-  const wantsMealSection = route?.params?.section === 'meals';
+  const [sectionY, setSectionY] = useState({});
+  const wantedSection = route?.params?.section;
   useEffect(() => {
-    if (wantsMealSection && mealSectionY != null) scrollRef.current?.scrollTo?.({ y: Math.max(0, mealSectionY - 8), animated: false });
-  }, [wantsMealSection, mealSectionY]);
-  const [morningEnabled, setMorningEnabled] = useState(false);
-  const [morningHour, setMorningHour] = useState(7);
-  const [morningMinute, setMorningMinute] = useState(0);
-  const [checkinEnabled, setCheckinEnabled] = useState(false);
-  const [checkinDay, setCheckinDay] = useState(0);
-  const [checkinHour, setCheckinHour] = useState(18);
-  const [checkinMinute, setCheckinMinute] = useState(0);
-  // Last check-in timestamp in ms, used to enforce the 7-day minimum gap
-  // when the user switches their check-in day, so the next reminder
-  // doesn't fire only 2-3 days after the previous check-in.
-  const [lastCheckinMs, setLastCheckinMs] = useState(0);
+    const y = wantedSection ? sectionY[wantedSection] : null;
+    if (y != null) scrollRef.current?.scrollTo?.({ y: Math.max(0, y - 8), animated: false });
+  }, [wantedSection, sectionY]);
+  const markSection = (key) => (e) => {
+    const y = e.nativeEvent.layout.y;
+    setSectionY((prev) => (prev[key] === y ? prev : { ...prev, [key]: y }));
+  };
+  // F-040: one real time picker for every time row on the screen.
+  const timePicker = useReminderTimePicker();
   const [trainingEnabled, setTrainingEnabled] = useState(false);
   // S6: the early-activation nudge is tier-blind with its own one-tap disable.
   // Blob-backed (the source the scheduler reads); default on.
@@ -195,26 +194,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           if (rows.length > 0) {
             for (const r of rows) {
               sqliteCategories.add(r.category);
-              if (r.category === 'morning_weight') {
-                setMorningEnabled(!!r.enabled);
-                if (typeof r.time_pref === 'string' && r.time_pref.includes(':')) {
-                  const [h, m] = r.time_pref.split(':').map(n => parseInt(n, 10));
-                  if (Number.isFinite(h)) setMorningHour(h);
-                  if (Number.isFinite(m)) setMorningMinute(m);
-                }
-              } else if (r.category === 'weekly_checkin_reminder') {
-                setCheckinEnabled(!!r.enabled);
-                if (typeof r.time_pref === 'string' && r.time_pref.includes('_')) {
-                  const [dow, hm] = r.time_pref.split('_');
-                  const dowIdx = ['sun','mon','tue','wed','thu','fri','sat'].indexOf(dow);
-                  if (dowIdx >= 0) setCheckinDay(dowIdx);
-                  if (hm && hm.includes(':')) {
-                    const [h, m] = hm.split(':').map(n => parseInt(n, 10));
-                    if (Number.isFinite(h)) setCheckinHour(h);
-                    if (Number.isFinite(m)) setCheckinMinute(m);
-                  }
-                }
-              } else if (r.category === 'training_reminder') {
+              if (r.category === 'training_reminder') {
                 setTrainingEnabled(!!r.enabled);
                 if (typeof r.time_pref === 'string' && r.time_pref.includes(':')) {
                   const [h, m] = r.time_pref.split(':').map(n => parseInt(n, 10));
@@ -234,17 +214,6 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           // Apply legacy AsyncStorage values only when SQLite was
           // missing that category. Otherwise SQLite wins (it is the
           // synced source).
-          if (!sqliteCategories.has('morning_weight')) {
-            if (prefs.morningEnabled !== undefined) setMorningEnabled(prefs.morningEnabled);
-            if (prefs.morningHour !== undefined) setMorningHour(prefs.morningHour);
-            if (prefs.morningMinute !== undefined) setMorningMinute(prefs.morningMinute);
-          }
-          if (!sqliteCategories.has('weekly_checkin_reminder')) {
-            if (prefs.checkinEnabled !== undefined) setCheckinEnabled(prefs.checkinEnabled);
-            if (prefs.checkinDay !== undefined) setCheckinDay(prefs.checkinDay);
-            if (prefs.checkinHour !== undefined) setCheckinHour(prefs.checkinHour);
-            if (prefs.checkinMinute !== undefined) setCheckinMinute(prefs.checkinMinute);
-          }
           if (!sqliteCategories.has('training_reminder')) {
             if (prefs.trainingEnabled !== undefined) {
               fallbackTrainingEnabled = !!prefs.trainingEnabled;
@@ -319,21 +288,6 @@ export default function NotificationSettingsScreen({ navigation, route }) {
         }
       }
 
-      // Load the user's last check-in so we can enforce the 7-day minimum
-      // gap when they change their check-in day, and so the UI can show
-      // an honest "next reminder fires on ..." preview.
-      try {
-        // eslint-disable-next-line global-require
-        const { getLatestCheckin } = require('../lib/database');
-        // eslint-disable-next-line global-require
-        const { default: store } = require('../store/useAppStore');
-        const userId = store.getState().user?.id;
-        if (userId) {
-          const latest = await getLatestCheckin(userId);
-          if (latest?.weekStart) setLastCheckinMs(latest.weekStart);
-        }
-      } catch (_) {}
-
       // C5-P27-01 (D96): a mount-time STATUS read, never a prompt.
       // requestNotificationPermissions() returns early only when the status is
       // already granted and otherwise shows the OS dialog, so a Free user who
@@ -364,30 +318,26 @@ export default function NotificationSettingsScreen({ navigation, route }) {
     init();
   }, []);
 
+  // The blob keys this screen writes beside the training reminder. The two coaching reminders' values come from
+  // their own hook (they were once read here from a different source and written back, so a training save could
+  // overwrite them with this screen's stale copy).
   function getPrefs({
-    me = morningEnabled,
-    mh = morningHour,
-    mm = morningMinute,
-    ce = checkinEnabled,
-    cd = checkinDay,
-    ch = checkinHour,
-    cmin = checkinMinute,
     te = trainingEnabled,
     th = trainingHour,
     tm = trainingMinute,
   } = {}) {
     return {
-      morningEnabled: me,
-      morningHour: mh,
-      morningMinute: mm,
-      checkinEnabled: ce,
-      checkinDay: cd,
-      checkinHour: ch,
-      checkinMinute: cmin,
+      morningEnabled: coaching.morningEnabled,
+      morningHour: coaching.morningHour,
+      morningMinute: coaching.morningMinute,
+      checkinEnabled: coaching.checkinEnabled,
+      checkinDay: coaching.checkinDay,
+      checkinHour: coaching.checkinHour,
+      checkinMinute: coaching.checkinMinute,
       trainingEnabled: te,
       trainingHour: th,
       trainingMinute: tm,
-      lastCheckinMs,
+      lastCheckinMs: coaching.lastCheckinMs,
     };
   }
 
@@ -519,28 +469,25 @@ export default function NotificationSettingsScreen({ navigation, route }) {
     }
   }
 
+  // F-040: any time, to the minute (it was nine presets, 06:00 to 20:00).
   function handleTrainingTimePick() {
-    const currentLabel = `${String(trainingHour).padStart(2, '0')}:${String(trainingMinute).padStart(2, '0')}`;
-    appAlert(
-      'Reminder time',
-      `Current: ${currentLabel}`,
-      TRAINING_PRESET_TIMES.map((label) => ({
-        text: label,
-        onPress: async () => {
-          const [h, m] = label.split(':').map(Number);
-          const nextPrefs = getPrefs({ th: h, tm: m });
-          setTrainingHour(h);
-          setTrainingMinute(m);
-          try {
-            await AsyncStorage.setItem(REMINDER_TIME_KEY, JSON.stringify({ hour: h, minute: m }));
-            await persistTrainingPreference(nextPrefs);
-            if (trainingEnabled) {
-              await scheduleTrainingReminders();
-            }
-          } catch (_) {}
-        },
-      })),
-    );
+    timePicker.open({
+      title: 'What time should the training reminder arrive?',
+      hour: trainingHour,
+      minute: trainingMinute,
+      onPick: async ({ hour: h, minute: m }) => {
+        const nextPrefs = getPrefs({ th: h, tm: m });
+        setTrainingHour(h);
+        setTrainingMinute(m);
+        try {
+          await AsyncStorage.setItem(REMINDER_TIME_KEY, JSON.stringify({ hour: h, minute: m }));
+          await persistTrainingPreference(nextPrefs);
+          if (trainingEnabled) {
+            await scheduleTrainingReminders();
+          }
+        } catch (_) {}
+      },
+    });
   }
 
   // Load saved meal reminders on mount (default OFF).
@@ -559,6 +506,10 @@ export default function NotificationSettingsScreen({ navigation, route }) {
   useEffect(() => {
     getQuietHours().then(setQuietHoursState).catch(() => {});
   }, []);
+
+  // The two coaching reminders (weigh-in, check-in) and their follow-ups, moved here from the old Coaching
+  // reminders screen (F-039): the same state, the same one debounced apply.
+  const coaching = useCoachingReminders({ toast, permissionStatus, quietHours });
 
   // Community quiet hours (40-GAP-CLOSURE.md §1, "Quiet hours"): off by
   // default, stored as a row in the existing local notification
@@ -605,22 +556,14 @@ export default function NotificationSettingsScreen({ navigation, route }) {
 
   function pickCommunityQuietTime(edge) {
     const isStart = edge === 'start';
-    const h = isStart ? communityQuietHours.startHour : communityQuietHours.endHour;
-    const m = isStart ? communityQuietHours.startMinute : communityQuietHours.endMinute;
-    const currentLabel = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    appAlert(
-      isStart ? 'Community quiet hours start' : 'Community quiet hours end',
-      `Current: ${currentLabel}`,
-      HALF_HOUR_STEPS.map((label) => ({
-        text: label,
-        onPress: () => {
-          const [nh, nm] = label.split(':').map(Number);
-          persistCommunityQuietHours(isStart
-            ? { startHour: nh, startMinute: nm }
-            : { endHour: nh, endMinute: nm });
-        },
-      })),
-    );
+    timePicker.open({
+      title: isStart ? 'When do Community quiet hours start?' : 'When do Community quiet hours end?',
+      hour: isStart ? communityQuietHours.startHour : communityQuietHours.endHour,
+      minute: isStart ? communityQuietHours.startMinute : communityQuietHours.endMinute,
+      onPick: ({ hour: nh, minute: nm }) => persistCommunityQuietHours(isStart
+        ? { startHour: nh, startMinute: nm }
+        : { endHour: nh, endMinute: nm }),
+    });
   }
 
   // Persist the window, then re-lay everything already scheduled so existing
@@ -646,22 +589,14 @@ export default function NotificationSettingsScreen({ navigation, route }) {
 
   function pickQuietTime(edge) {
     const isStart = edge === 'start';
-    const h = isStart ? quietHours.startHour : quietHours.endHour;
-    const m = isStart ? quietHours.startMinute : quietHours.endMinute;
-    const currentLabel = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    appAlert(
-      isStart ? 'Quiet hours start' : 'Quiet hours end',
-      `Current: ${currentLabel}`,
-      (isStart ? QUIET_START_PRESETS : QUIET_END_PRESETS).map((label) => ({
-        text: label,
-        onPress: () => {
-          const [nh, nm] = label.split(':').map(Number);
-          persistQuietHours(isStart
-            ? { startHour: nh, startMinute: nm }
-            : { endHour: nh, endMinute: nm });
-        },
-      })),
-    );
+    timePicker.open({
+      title: isStart ? 'When do quiet hours start?' : 'When do quiet hours end?',
+      hour: isStart ? quietHours.startHour : quietHours.endHour,
+      minute: isStart ? quietHours.startMinute : quietHours.endMinute,
+      onPick: ({ hour: nh, minute: nm }) => persistQuietHours(isStart
+        ? { startHour: nh, startMinute: nm }
+        : { endHour: nh, endMinute: nm }),
+    });
   }
 
   async function persistMealReminders(next) {
@@ -687,20 +622,29 @@ export default function NotificationSettingsScreen({ navigation, route }) {
 
   function pickMealReminderTime(id) {
     const r = mealReminders.find((x) => x.id === id);
-    const currentLabel = r ? `${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}` : '';
-    appAlert('Reminder time', `Current: ${currentLabel}`, MEAL_PRESET_TIMES.map((label) => ({
-      text: label,
-      onPress: () => {
-        const [h, m] = label.split(':').map(Number);
+    if (!r) return;
+    timePicker.open({
+      title: `What time should the ${r.label.toLowerCase()} reminder arrive?`,
+      hour: r.hour,
+      minute: r.minute,
+      onPick: ({ hour: h, minute: m }) => {
         persistMealReminders(mealReminders.map((x) => (x.id === id ? { ...x, hour: h, minute: m } : x)));
       },
-    })));
+    });
   }
 
-  const trainingTime = fmt(trainingHour, trainingMinute);
+  function askPermission() {
+    requestNotificationPermissions()
+      .then((status) => setPermissionStatus(status))
+      .catch(() => setPermissionStatus('denied'));
+  }
+
+  const clock = (h, m) => formatClock(h, m);
+  const weighInTime = clock(coaching.morningHour, coaching.morningMinute);
+  const sec = (key) => ({ onLayout: markSection(key) });
 
   return (
-    <SettingsPage title="Notifications" scrollRef={scrollRef}>
+    <SettingsPage title="Reminders" scrollRef={scrollRef}>
       {/* F-041: the marketing line used to say every notification was local,
           which is false for Community alerts and sat beside Privacy's "News
           by email". It now says what is true and where email lives. */}
@@ -719,26 +663,131 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           Notifications are currently disabled. Enable them in your device settings to use these features.
         </AttentionLine>
       )}
+      {/* F-039: the old Coaching reminders screen asked for permission on opening, the one place a person who had
+          not yet been asked could grant it. This screen only reads the status on opening (C5-P27-01), so that
+          grant is now an explicit tap here, never a surprise dialog. */}
+      {permissionStatus === 'undetermined' && (
+        <AttentionLine actionLabel="Allow notifications" onAction={askPermission}>
+          Volyume has not been allowed to send reminders yet. Allow notifications for these reminders to arrive.
+        </AttentionLine>
+      )}
 
-      {/* Morning weight + weekly check-in reminders moved to a dedicated
-          screen (Settings > Coaching reminders). The toggles here
-          were misleading. Those reminders are non-optional inputs to
-          the Coach, so flipping them off broke the coaching
-          loop. CoachingRemindersScreen exposes the day + hour pickers
-          without toggles; both reminders are always scheduled. This
-          screen now only handles training reminders. */}
+      {/* Weigh-in (moved here from Coaching reminders, F-039). Optional, default on: turning it off stops the
+          nudge, never the logging. */}
+      <View {...sec('weighin')}><SectionHeader title="Weigh-in" /></View>
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="scale-outline"
+          label="Morning weight reminder"
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
+              value={coaching.morningEnabled}
+              onValueChange={coaching.handleMorningToggle}
+              accessibilityLabel="Morning weight reminder toggle"
+            />
+          )}
+        />
+        {coaching.morningEnabled && (
+          <>
+            {coaching.weighInHeld ? (
+              <Type role="sub" accessibilityLiveRegion="polite" style={local.heldNote}>
+                Weigh-in reminders are paused for now, so none will be sent. Your choices here are kept.
+              </Type>
+            ) : null}
+            <SettingRow
+              label="Reminder time"
+              // F-143: while the reminder is held no time is stated; the row stays so the choice is still kept.
+              value={coaching.weighInHeld ? undefined : weighInTime}
+              onPress={() => timePicker.open({
+                title: 'What time should the weigh-in reminder arrive?',
+                hour: coaching.morningHour,
+                minute: coaching.morningMinute,
+                onPick: coaching.setMorningTime,
+              })}
+              accessibilityLabel="Set morning weight reminder time"
+            />
+            {coaching.morningShift.shifted && !coaching.weighInHeld ? (
+              <Type role="sub" tone="muted" style={local.heldNote}>
+                Quiet hours currently run to {formatClock(coaching.morningShift.hour, coaching.morningShift.minute)}, so a {weighInTime} reminder waits until then. You can change quiet hours below.
+              </Type>
+            ) : null}
+          </>
+        )}
+      </View>
+      <SectionNote>
+        Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
+      </SectionNote>
+      {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder
+          and was named on no screen the user could reach. Disclosure
+          only; what is scheduled, and its ED gates, are unchanged. */}
+      <SectionNote>
+        If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.
+      </SectionNote>
+
+      {/* Check-in (moved here from Coaching reminders, F-039). */}
+      <View {...sec('checkin')}><SectionHeader title="Check-in" /></View>
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon={ICON_MEANING.reminders}
-          label="Coaching reminders"
-          onPress={() => navigation.navigate('CoachingReminders')}
-          accessibilityLabel="Coaching reminders"
-          sub="Weigh-in and check-in times, check-in follow-ups and meal-plan reminders."
+          label="Weekly check-in reminder"
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
+              value={coaching.checkinEnabled}
+              onValueChange={coaching.handleCheckinToggle}
+              accessibilityLabel="Weekly check-in reminder toggle"
+            />
+          )}
+        />
+        {coaching.checkinEnabled && (
+          <>
+            <SettingsChoice label="Day">
+              <ScalePicker
+                options={DAYS.map((d, i) => ({ value: i, label: d, accessibilityLabel: `Check-in day ${d}` }))}
+                value={coaching.checkinDay}
+                onChange={coaching.handleCheckinDay}
+                accessibilityLabel="Check-in day"
+              />
+            </SettingsChoice>
+            <SettingRow
+              label="Reminder time"
+              value={clock(coaching.checkinHour, coaching.checkinMinute)}
+              onPress={() => timePicker.open({
+                title: 'What time should the check-in reminder arrive?',
+                hour: coaching.checkinHour,
+                minute: coaching.checkinMinute,
+                onPick: coaching.setCheckinTime,
+              })}
+              accessibilityLabel="Set check-in reminder time"
+            />
+          </>
+        )}
+        <SettingRow
+          icon="hand-left-outline"
+          label="Follow up if a check-in slips by"
+          sub="If a check-in day passes without one, you'll get a gentle nudge that evening and a look at your weekly trend two days later. Never more than that, and never a guilt trip."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
+              value={coaching.missedEnabled}
+              onValueChange={coaching.handleMissedToggle}
+              accessibilityLabel="Check-in follow-up toggle"
+            />
+          )}
         />
       </View>
+      {coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? (
+        <SectionNote>
+          Your next check-in will be {formatNextFire(coaching.nextFire)}{coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.
+        </SectionNote>
+      ) : null}
+      <SectionNote>
+        You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.
+      </SectionNote>
 
-      {/* Section 3, Training reminders */}
-      <SectionHeader title="Training reminders" />
+      {/* Training, with the two gentle nudges about starting and coming back. */}
+      <View {...sec('training')}><SectionHeader title="Training" /></View>
       <View style={[styles.section, live.section]}>
         {/* Helper text. FM-02 / C5-P18-05 (D96): the schedule is derived
             from at least two FULL weeks of logged sessions
@@ -766,16 +815,12 @@ export default function NotificationSettingsScreen({ navigation, route }) {
         {trainingEnabled && (
           <SettingRow
             label="Reminder time"
-            value={trainingTime}
+            value={clock(trainingHour, trainingMinute)}
             onPress={handleTrainingTimePick}
             accessibilityLabel="Set reminder time"
           />
         )}
-      </View>
-
-      {/* S6: the early-activation nudge (tier-blind). Its own one-tap disable. */}
-      <SectionHeader title="Getting started" />
-      <View style={[styles.section, live.section]}>
+        {/* S6: the early-activation nudge (tier-blind). Its own one-tap disable. */}
         <SettingRow
           icon="rocket-outline"
           label="Getting-started nudges"
@@ -807,10 +852,65 @@ export default function NotificationSettingsScreen({ navigation, route }) {
         />
       </View>
 
+      {/* Meal-log reminders (opt-in, gap #4): convenience-only, never a
+          streak. Volyume is fully free (founder ruling), so this is
+          available to everyone; the diary it points at carries no tier
+          gate either. */}
+      <View {...sec('meals')}><SectionHeader title="Meals" /></View>
+      <View style={[styles.section, live.section]}>
+        {mealReminders.map((r) => (
+          <View key={r.id}>
+            <SettingRow
+              icon="restaurant-outline"
+              label={r.label}
+              showArrow={false}
+              rightElement={(
+                <ReminderSwitch
+                  value={r.enabled}
+                  onValueChange={(v) => toggleMealReminder(r.id, v)}
+                  accessibilityLabel={`${r.label} reminder toggle`}
+                />
+              )}
+            />
+            {r.enabled && (
+              <SettingRow
+                label="Reminder time"
+                value={clock(r.hour, r.minute)}
+                onPress={() => pickMealReminderTime(r.id)}
+                accessibilityLabel={`Set ${r.label} reminder time`}
+              />
+            )}
+          </View>
+        ))}
+        {/* F3: planned-meal confirm reminder (moved here from Coaching reminders). Optional, default on. */}
+        <SettingRow
+          icon="restaurant-outline"
+          label="Remind me to confirm planned meals"
+          sub="If you have planned meals you've not marked as eaten, you'll get one gentle nudge in the evening so you can confirm them and keep your coach accurate."
+          showArrow={false}
+          rightElement={(
+            <ReminderSwitch
+              value={coaching.plannedConfirmEnabled}
+              onValueChange={coaching.handlePlannedConfirmToggle}
+              accessibilityLabel="Meal-plan reminder toggle"
+            />
+          )}
+        />
+      </View>
+      <SectionNote>
+        Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
+        {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
+            persists a switch as on even when permission is denied, but
+            never actually schedules anything -- so the switch looked
+            live with no explanation nearby. One honest line, no
+            behaviour change. */}
+        {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
+      </SectionNote>
+
       {/* SD-15: Community's two notification categories, blob-backed,
           default on -- same row/toggle components and persistence calls
           as the sections above. */}
-      <SectionHeader title="Community" />
+      <View {...sec('community')}><SectionHeader title="Community" /></View>
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="people-outline"
@@ -868,13 +968,13 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           <>
             <SettingRow
               label="Starts"
-              value={fmt(communityQuietHours.startHour, communityQuietHours.startMinute)}
+              value={clock(communityQuietHours.startHour, communityQuietHours.startMinute)}
               onPress={() => pickCommunityQuietTime('start')}
               accessibilityLabel="Set Community quiet hours start time"
             />
             <SettingRow
               label="Ends"
-              value={fmt(communityQuietHours.endHour, communityQuietHours.endMinute)}
+              value={clock(communityQuietHours.endHour, communityQuietHours.endMinute)}
               onPress={() => pickCommunityQuietTime('end')}
               accessibilityLabel="Set Community quiet hours end time"
             />
@@ -885,51 +985,8 @@ export default function NotificationSettingsScreen({ navigation, route }) {
         These arrive when something happens, and never while a wellbeing check is open.
       </SectionNote>
 
-      {/* Meal-log reminders (opt-in, gap #4): convenience-only, never a
-          streak. Volyume is fully free (founder ruling), so this is
-          available to everyone; the diary it points at carries no tier
-          gate either. */}
-      <View onLayout={(e) => setMealSectionY(e.nativeEvent.layout.y)}>
-        <SectionHeader title="Meal reminders" />
-      </View>
-      <View style={[styles.section, live.section]}>
-        {mealReminders.map((r) => (
-          <View key={r.id}>
-            <SettingRow
-              icon="restaurant-outline"
-              label={r.label}
-              showArrow={false}
-              rightElement={(
-                <ReminderSwitch
-                  value={r.enabled}
-                  onValueChange={(v) => toggleMealReminder(r.id, v)}
-                  accessibilityLabel={`${r.label} reminder toggle`}
-                />
-              )}
-            />
-            {r.enabled && (
-              <SettingRow
-                label="Reminder time"
-                value={fmt(r.hour, r.minute)}
-                onPress={() => pickMealReminderTime(r.id)}
-                accessibilityLabel={`Set ${r.label} reminder time`}
-              />
-            )}
-          </View>
-        ))}
-      </View>
-      <SectionNote>
-        Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
-        {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
-            persists a switch as on even when permission is denied, but
-            never actually schedules anything -- so the switch looked
-            live with no explanation nearby. One honest line, no
-            behaviour change. */}
-        {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
-      </SectionNote>
-
       {/* Quiet hours (E2.2): the window every reminder respects. */}
-      <SectionHeader title="Quiet hours" />
+      <View {...sec('quiet')}><SectionHeader title="Quiet hours" /></View>
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="moon-outline"
@@ -948,13 +1005,13 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           <>
             <SettingRow
               label="Starts"
-              value={fmt(quietHours.startHour, quietHours.startMinute)}
+              value={clock(quietHours.startHour, quietHours.startMinute)}
               onPress={() => pickQuietTime('start')}
               accessibilityLabel="Set quiet hours start time"
             />
             <SettingRow
               label="Ends"
-              value={fmt(quietHours.endHour, quietHours.endMinute)}
+              value={clock(quietHours.endHour, quietHours.endMinute)}
               onPress={() => pickQuietTime('end')}
               accessibilityLabel="Set quiet hours end time"
             />
@@ -968,13 +1025,12 @@ export default function NotificationSettingsScreen({ navigation, route }) {
       <Type role="sub" tone="muted" style={local.bottomNote}>
         {`Volyume never sends marketing notifications. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
       </Type>
+      {timePicker.element}
     </SettingsPage>
   );
 }
 
-function fmt(hour, minute) {
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // The switch every row on this screen carries. F-041: the thumb is the
 // primary colour only while the switch is ON and the muted ink when it is off
@@ -1001,6 +1057,8 @@ function SectionNote({ children }) {
 
 const local = StyleSheet.create({
   intro: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  // A held or shifted weigh-in note sits inside the panel under its switch row, on the panel's own side padding.
+  heldNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   sectionNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
   bottomNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg },
 });
