@@ -306,11 +306,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 // Local native modules, referenced by package.json file: deps.
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
@@ -416,6 +411,9 @@ afterEach(() => {
 // unchanged in source at ProOnboardingScreen.js:1396-1400 and :856.
 
 // ── The Pro route ───────────────────────────────────────────────────────────
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
+
 describe('ProOnboardingScreen (Pro onboarding)', () => {
   const Screen = () => require('../ProOnboardingScreen').default;
 

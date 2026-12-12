@@ -194,8 +194,8 @@ describe('MyRecipesScreen — recipe inspect sheet (Campaign 24 Wave B)', () => 
     // Ingredient rows, resolved names.
     expect(text).toContain('Chicken breast');
     expect(text).toContain('White rice');
-    expect(text).toContain('400g');
-    expect(text).toContain('300g');
+    expect(text).toMatch(/400\sg/);
+    expect(text).toMatch(/300\sg/);
     // Per-serving total (whole 800/4 = 200) and whole-recipe total (800),
     // both labelled so neither can be mistaken for the other.
     expect(text).toContain('Per serving');

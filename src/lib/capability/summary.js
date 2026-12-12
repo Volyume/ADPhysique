@@ -19,6 +19,7 @@
 import { CONSTRAINT_RULE_KIND, EPISODE_STATUS } from './model';
 import { subjectPhrase } from './phrase';
 import { shortDate } from './addFlow';
+import { plural } from '../displayFormat';
 
 /** The invitation shown when nothing is set up: an offer, never a question
  *  that asks the person to classify themselves (banked research, DfE). */
@@ -54,7 +55,7 @@ export function howYouTrainSummary(state, { nameOf = () => null } = {}) {
     const liveCount = restrictions(live).length;
     const head = subject
       ? `Working around ${subject}`
-      : `Working around ${liveCount} temporary ${liveCount === 1 ? 'limitation' : 'limitations'}`;
+      : `Working around ${liveCount} temporary ${plural(liveCount, 'limitation')}`;
     const tail = awaiting ? 'still needed?' : (until != null ? `until about ${shortDate(until)}` : 'until you end it');
     parts.push(`${head}, ${tail}`);
     if (episodes.length > 1) parts.push(`${episodes.length - 1} more`);
@@ -69,7 +70,7 @@ export function howYouTrainSummary(state, { nameOf = () => null } = {}) {
       else if (subject) parts.push(`Leaves out ${subject}`);
       else parts.push(`${kept.length} ${kept.length === 1 ? 'injury or limitation' : 'injuries or limitations'} saved. Used when Volyume picks exercises and builds your plan.`);
     } else if (kept.length) {
-      parts.push(`${kept.length} long-term ${kept.length === 1 ? 'limitation' : 'limitations'} saved`);
+      parts.push(`${kept.length} long-term ${plural(kept.length, 'limitation')} saved`);
     }
   }
   return { sub: parts.join(' · '), attention, empty: false };

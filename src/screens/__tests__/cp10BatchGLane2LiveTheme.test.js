@@ -240,6 +240,13 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   await act(async () => { tree.unmount(); });
 }
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../WelcomeScreen'));
+preloadModuleGraph(require.resolve('../PlanUpdateScreen'));
+preloadModuleGraph(require.resolve('../ImportScreen'));
+preloadModuleGraph(require.resolve('../GoalChangeSummaryScreen'));
+preloadModuleGraph(require.resolve('../MesocycleBuilderScreen'));
+
 describe('CP-10 batch G lane 2: screen chrome follows the live theme, no remount (flag on: one light palette)', () => {
   test('WelcomeScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../WelcomeScreen').default;

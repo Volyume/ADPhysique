@@ -68,6 +68,7 @@ export default function Dropdown({ label, hint, value, options, onChange, placeh
               onPress={() => { onChange(opt.value); setOpen(false); }}
               activeOpacity={0.75}
               accessibilityRole="button"
+              accessibilityLabel={opt.sub ? `${opt.label}. ${opt.sub}` : opt.label}
               accessibilityState={{ selected: value === opt.value }}
             >
               <View style={{ flex: 1 }}>

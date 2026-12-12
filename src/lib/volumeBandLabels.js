@@ -30,7 +30,7 @@ import { WEEKLY_BANDS } from './plan/science';
 export const VOLUME_BAND_LABELS = Object.freeze({
   below_maintenance: 'Too few to hold size',
   maintenance: 'Holds your size',
-  between: 'Holds size, some growth',
+  between: 'Holds your size, some growth',
   normal_growth: 'Usual range for growth',
   focus_range: 'Higher range for a focus',
   above_normal: 'Above the usual range',
@@ -39,7 +39,7 @@ export const VOLUME_BAND_LABELS = Object.freeze({
 });
 
 // Item 14: four words that appear in NO group label above, so a word never
-// means two things (a list's "Holds size, some growth" is 6 to 10 sets only; the
+// means two things (a list's "Holds your size, some growth" is 6 to 10 sets only; the
 // legend's old tone word of the same name was 2 to 10).
 export const VOLUME_TONE_LABELS = Object.freeze({
   below: 'Low',

@@ -519,7 +519,7 @@ export default function HowYouTrainAddScreen() {
     exercises: d.exercises.some((x) => x.id === ex.id) ? d.exercises.filter((x) => x.id !== ex.id) : [...d.exercises, { id: ex.id, name: ex.name }],
   }));
 
-  const screenTitle = edit ? 'Change this' : 'Add something';
+  const screenTitle = edit ? 'Change this' : 'Add an injury or limitation';
   if (!step || !draft) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
@@ -529,7 +529,7 @@ export default function HowYouTrainAddScreen() {
             <>
               <Card>
                 <Text style={[styles.body, { color: t.colors.textPrimary }]}>
-                  Volyume could not load your exercise list just now. Nothing has changed.
+                  Volyume could not load your exercise list. Nothing has changed.
                 </Text>
               </Card>
               <View style={styles.retryWrap}>
@@ -727,6 +727,7 @@ export default function HowYouTrainAddScreen() {
             </Card>
             {plan.lines.length ? (
               <PressableCard onPress={() => { haptics.selection(); setShowLines((v) => !v); }} accessibilityRole="button"
+                accessibilityLabel={showLines ? 'Hide each exercise' : 'Choose per exercise'}
                 accessibilityState={{ expanded: showLines }} style={styles.disclosure}>
                 <Text style={[styles.changeText, { color: t.colors.primary }]}>{showLines ? 'Hide each exercise' : 'Choose per exercise'}</Text>
                 <Ionicons name={showLines ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.primary} />
@@ -906,7 +907,7 @@ function footerFor({ step, draft, plan, busy, showLines, t, onNext, onSave, onAg
         if (plan.substitutable === 0) return <Button title="Continue" onPress={onKeepPlan} />;
         return (
           <>
-            <Button title="Update my plan" onPress={onApplyRewrite} loading={busy} />
+            <Button title="Update your plan" onPress={onApplyRewrite} loading={busy} />
             <Button title="Leave it as it is" variant="secondary" onPress={onKeepPlan} />
             {hint('Leaving it means the affected exercises show a quiet note with a swap shortcut.')}
           </>
@@ -914,7 +915,7 @@ function footerFor({ step, draft, plan, busy, showLines, t, onNext, onSave, onAg
       }
       return (
         <>
-          <Button title={showLines && plan?.lines?.some((l) => !l.apply) ? 'Save my choices' : 'Apply while it lasts'} onPress={onApply} loading={busy} />
+          <Button title={showLines && plan?.lines?.some((l) => !l.apply) ? 'Save your choices' : 'Apply while it lasts'} onPress={onApply} loading={busy} />
           <Button title="Not now" variant="secondary" onPress={declineNow} />
           {hint('Not now means your sessions keep showing these, each with a quiet note and a swap shortcut.')}
         </>

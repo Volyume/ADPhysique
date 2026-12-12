@@ -22,16 +22,19 @@ import { redesignTokens } from '../styles/theme';
 export { STACK_AT_FONT_SCALE };
 
 /**
- * @param {{ label: string, value: string|number, muted?: boolean, plain?: boolean, note?: string|null, testID?: string }} props
- *   `note` is read after the value by a screen reader and never drawn (a row's status word).
+ * `note` is read after the value by a screen reader and never drawn (a row's status word).
+ * `accessibilityLabel` is optional: the default reads "label, value", and a row
+ * whose value needs a fuller spoken form (a unit read as "a day on average")
+ * passes its own.
+ * @param {{ label: string, value: string|number, muted?: boolean, plain?: boolean, note?: string|null, testID?: string, accessibilityLabel?: string }} props
  */
-export default function LabelValueRow({ label, value, muted = false, plain = false, note = null, testID }) {
+export default function LabelValueRow({ label, value, muted = false, plain = false, note = null, testID, accessibilityLabel }) {
   const stacked = useStackAtLargeText();
   return (
     <View
       testID={testID}
       accessible
-      accessibilityLabel={note ? `${label}, ${value}, ${note}` : `${label}, ${value}`}
+      accessibilityLabel={accessibilityLabel || (note ? `${label}, ${value}, ${note}` : `${label}, ${value}`)}
       style={[styles.row, stacked && styles.stacked]}
     >
       <Type role="label" tone={muted ? 'muted' : 'ink'} style={styles.label}>{label}</Type>

@@ -31,17 +31,17 @@ import ClampedName from '../components/ClampedName';
 import { NavRow, NavGroup } from '../components/NavRow';
 import InjuryLines from '../components/InjuryLines';
 import SessionIntentSheet from '../components/SessionIntentSheet';
+import useSessionStart from '../hooks/useSessionStart';
 import useTrainWeek from '../hooks/useTrainWeek';
 import useInjuryLines from '../hooks/useInjuryLines';
 import { prepareRepeatSession } from '../lib/repeatSession';
 import { sessionSummaryParams } from '../lib/sessionReport';
-import { computeAndLogSessionAdjustments } from '../lib/sessionAdjustments';
 import PeekMenu from '../components/PeekMenu';
 import BottomSheet from '../components/BottomSheet';
 import {
   getActivePlan, getAllPlansForUser, getArchivedPlansForUser,
   getWorkoutTemplates, getPlanWorkoutCounts, getAllRoutineExerciseCounts,
-  activatePlanWithBlock, getRoutinesForPlan, createWorkout, getRoutineExercisesWithDetails, isAuthoredBlockRunning,
+  activatePlanWithBlock, getRoutinesForPlan, getRoutineExercisesWithDetails, isAuthoredBlockRunning,
   archivePlan, unarchivePlan, softDeleteRoutine, getActiveBlock,
   getPlanFolders, createPlanFolder, renamePlanFolder, deletePlanFolder, setPlanFolder, getAllExercises,
   getProgrammePlanFacts } from '../lib/database';
@@ -257,9 +257,11 @@ export default function PlansScreen({ navigation }) {
   // Repeat on the newest Recent session: the same flow Today's last-session row
   // had. The rows are assembled first (a calm toast names anything left out),
   // then the same readiness sheet asks, then the workout starts.
-  const [showRepeatIntent, setShowRepeatIntent] = useState(false);
-  const pendingRepeatRef = useRef(null); // ({ routineId, initialExercises })
-  const repeatFlowRef = useRef(false);
+  // F-296: every Train start (Repeat, the plan's next workout, a saved workout)
+  // runs the one start path Today uses (src/lib/sessionStart.js).
+  const sessionStart = useSessionStart({
+    navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast,
+  });
 
   useEffect(() => {
     return navigation.getParent()?.addListener('tabPress', () => {
@@ -490,60 +492,15 @@ export default function PlansScreen({ navigation }) {
   // cannot queue a second sheet-open that would resolve after the workout began.
   async function handleRepeatSession(session) {
     if (!session || !user?.id) return;
-    if (repeatFlowRef.current || showRepeatIntent) return;
-    repeatFlowRef.current = true;
     try {
       const { routineId, initialExercises, leftOutNote } = await prepareRepeatSession(session);
       // D218 (F-2, P7): anything left out is said, calmly and exactly; the repeat
       // proceeds either way.
       if (leftOutNote) toast.show(leftOutNote, { variant: 'info', duration: 5000 });
-      pendingRepeatRef.current = { routineId, initialExercises };
-      // D2 (Option A), as Today's Start does: a person who turned the
-      // readiness ask off starts at once with no readiness signal (the exact
-      // Skip path). Re-read each time so the Settings toggle applies at once.
-      const promptOff = await AsyncStorage.getItem('@volyume_intent_prompt_off').catch(() => null);
-      if (promptOff === 'true') {
-        repeatFlowRef.current = false;
-        await confirmRepeatStart(null, { soreness24hBefore: null, sleepQuality: null, energyScore: null });
-        return;
-      }
-      setShowRepeatIntent(true);
+      await sessionStart.begin({ routineId, initialExercises });
     } catch (e) {
       logError('PlansScreen.handleRepeatSession', e, { userId: user?.id, lastSessionId: session?.id });
       toast.show('Could not load your last session. Please try again.', { variant: 'error' });
-    } finally {
-      repeatFlowRef.current = false;
-    }
-  }
-
-  // COMP-008: an intent tap carries whatever readiness chips were set; Skip passes
-  // intent null and no readiness (SessionIntentSheet). The values flow straight into
-  // createWorkout, which writes them to the workout row.
-  async function confirmRepeatStart(intent, readinessAnswers) {
-    setShowRepeatIntent(false);
-    const pending = pendingRepeatRef.current;
-    if (!pending || repeatFlowRef.current) return;
-    repeatFlowRef.current = true;
-    try {
-      const workout = await createWorkout(user.id, pending.routineId, {
-        intent,
-        ...readinessAnswers,
-      });
-      startWorkout(workout, pending.initialExercises);
-      // Always pass starterSession explicitly so a normal start can never inherit
-      // a stale starterSession:true param on a reused ActiveWorkout instance.
-      navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false, params: { starterSession: false } });
-      // COMP-015: compute + log this session's adjustments in the background so it
-      // never delays the session opening.
-      computeAndLogSessionAdjustments({ userId: user.id, workout, exercises: pending.initialExercises })
-        .then(setSessionAdjustments)
-        .catch(() => {});
-    } catch (e) {
-      logError('PlansScreen.confirmRepeatStart', e, { userId: user?.id, routineId: pending?.routineId, intent });
-      toast.show('Could not start that workout. Please try again.', { variant: 'error' });
-    } finally {
-      pendingRepeatRef.current = null;
-      repeatFlowRef.current = false;
     }
   }
 
@@ -984,9 +941,6 @@ export default function PlansScreen({ navigation }) {
         ? Math.max(0, routines.findIndex((r) => r.id === next.routineId))
         : 0;
       const routine = routines[idx];
-      const workout = await createWorkout(user.id, routine.id, {
-        mesocycleWeekId: position?.activeWeekId,
-      });
       const withExercises = await getRoutineExercisesWithDetails(routine.id);
       const initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
         exercise, routineExercise, sets: [],
@@ -996,8 +950,12 @@ export default function PlansScreen({ navigation }) {
         groupKind: routineExercise?.groupKind ?? null,
         roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
       }));
-      startWorkout(workout, initialExercises);
-      navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false });
+      await sessionStart.begin({
+        routineId: routine.id,
+        initialExercises,
+        routineName: routine.name,
+        mesocycleWeekId: position?.activeWeekId,
+      });
     } catch (e) {
       logError('PlansScreen.handleStartNextWorkout', e, { userId: user?.id, planId: plan?.id });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
@@ -1333,7 +1291,6 @@ export default function PlansScreen({ navigation }) {
 
   async function handleStartTemplate(routine) {
     try {
-      const workout = await createWorkout(user.id, routine.id);
       const withExercises = await getRoutineExercisesWithDetails(routine.id);
       const initialExercises = withExercises.map(({ exercise, routineExercise }) => ({
         exercise, routineExercise, sets: [],
@@ -1343,8 +1300,7 @@ export default function PlansScreen({ navigation }) {
         groupKind: routineExercise?.groupKind ?? null,
         roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
       }));
-      startWorkout(workout, initialExercises);
-      navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false });
+      await sessionStart.begin({ routineId: routine.id, initialExercises, routineName: routine.name });
     } catch (e) {
       logError('PlansScreen.handleStartTemplate', e, { userId: user?.id, routineId: routine?.id });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
@@ -1715,11 +1671,7 @@ export default function PlansScreen({ navigation }) {
 
       {/* D231 (batch 2): the readiness ask for Repeat, the same sheet Today's own
           Start workout uses. */}
-      <SessionIntentSheet
-        visible={showRepeatIntent}
-        onClose={() => { setShowRepeatIntent(false); pendingRepeatRef.current = null; }}
-        onConfirm={confirmRepeatStart}
-      />
+      <SessionIntentSheet {...sessionStart.sheetProps} />
 
       {/* D139: the first plan is previewed before it is built. The sheet
           shows the prospective week, what a block is, and what happens to

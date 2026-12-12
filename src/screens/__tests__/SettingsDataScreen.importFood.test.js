@@ -119,8 +119,7 @@ describe('the row', () => {
     const r = row(tree, 'Import food history');
     // Wave 4 review, item 10b: MyFitnessPal emails a zip, so the row says to
     // unzip it and which file inside to choose; true for Cronometer too.
-    expect(r.props.sub).toBe('Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip: unzip it, then choose the file starting Nutrition-Summary');
-    expect(r.props.sub).not.toMatch(/\.$/);
+    expect(r.props.sub).toBe('Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip file. Unzip it, then choose the file whose name starts with Nutrition-Summary.');
     expect(r.props.icon).toBe('restaurant-outline');
     expect(typeof r.props.onPress).toBe('function');
     expect(r.props.showArrow).not.toBe(false);

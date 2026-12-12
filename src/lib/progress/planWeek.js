@@ -37,6 +37,7 @@
 import { localWeekStartMs, localWeekEndMs, localDayKeysEndingAt } from '../dayKey';
 import { sessionDisplayName, SESSION_STATE } from '../blockProgression';
 import { RECOVERY_STATE } from '../recoveryState';
+import { plural } from '../displayFormat';
 
 // Day keys in the vocabulary `src/components/community/DayDots.js` draws
 // ('mon'..'sun', Monday first); getDay() is Sunday-first, hence the two lists.
@@ -222,6 +223,6 @@ export function buildPlanWeekSummary({
     headlineNumber: `${done} of ${required}`,
     headlineWords: required === 1 ? 'session' : 'sessions',
     subline,
-    accessibilityLabel: `${done} of ${required} ${required === 1 ? 'session' : 'sessions'} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}`,
+    accessibilityLabel: `${done} of ${required} ${plural(required, 'session')} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}`,
   };
 }

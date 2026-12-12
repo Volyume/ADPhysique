@@ -17,11 +17,12 @@ import Text from '../Text';
 import { spacing, type } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
+import { plural } from '../../lib/displayFormat';
 
 // "3 planned meals" / "1 planned meal"
 export function plannedMealsText(count) {
   const n = Number(count) || 0;
-  return `${n} planned ${n === 1 ? 'meal' : 'meals'}`;
+  return `${n} planned ${plural(n, 'meal')}`;
 }
 
 function Dot({ colour }) {

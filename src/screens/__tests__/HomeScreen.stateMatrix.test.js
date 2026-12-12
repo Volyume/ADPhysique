@@ -294,11 +294,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 
@@ -309,6 +304,21 @@ if (typeof global.requestAnimationFrame === 'undefined') {
 }
 
 jest.setTimeout(20_000);
+
+// LOC-948: two things that used to differ from run to run.
+// 1. The clock. The fixtures read Date.now() and new Date(), so every run saw
+//    its own day and week. It is pinned to one fixed instant (override with
+//    TEST_CLOCK_NOW to sweep the weekdays; see helpers/pinClock.js).
+// 2. The screen's first load. The first mount used to require HomeScreen inside
+//    the test, so a cold transform cache spent that test's 20 s on loading the
+//    module graph; the timed-out act() then overlapped the next test's and 65 of
+//    86 failed. It is now loaded at module scope with preloadModuleGraph
+//    (src/__tests__/mountGuards.js), outside every test's budget.
+const { pinClock } = require('../../__tests__/helpers/pinClock');
+const restoreClock = pinClock();
+afterAll(restoreClock);
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
 
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
@@ -1025,14 +1035,15 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
 
 // ─── S17 — brand-new user, plan not yet generated ──────────────────────────
 describe('State matrix — S17: brand-new user, plan not yet generated', () => {
-  test('the no-plan EmptyState renders; the weigh-in strip does not (the empty Today is the approved frame, LOC-975 D11)', async () => {
+  test('the no-plan EmptyState renders, and the weigh-in strip with it (F-127 supersedes LOC-975 D11 for the log rows)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.heroNoPlan(tree)).toBe(true);
-    // Was: the strip still renders with no plan. The CEO ruled the empty Today shows "Choose your programme" only.
-    expect(REGION.todayStrip(tree)).toBe(false);
+    // LOC-975 D11 hid the strip with no plan; the CEO ruling on LOC-1025 (12 Dec, F-127) puts the one
+    // persistent log entry back in every Today state.
+    expect(REGION.todayStrip(tree)).toBe(true);
   });
 });
 

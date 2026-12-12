@@ -102,6 +102,10 @@ async function mount(Component, props = {}) {
   return renderer;
 }
 
+const { preloadModuleGraph } = require('./mountGuards');
+preloadModuleGraph(require.resolve('../screens/CascadeGateScreen'));
+preloadModuleGraph(require.resolve('../screens/SubscriptionScreen'));
+
 describe('TierComparisonStrip', () => {
   test('renders with default props', async () => {
     const Strip = require('../components/TierComparisonStrip').default;

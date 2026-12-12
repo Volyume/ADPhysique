@@ -38,7 +38,7 @@ const SETTINGS_OPENS = new Set([
 // one a person meets: Settings first, then the sign-in-to-first-plan flow.
 const FLOW_ORDER = [
   'SettingsScreen',
-  'WelcomeScreen', 'LoginScreen', 'Article9ConsentScreen', 'StartChoiceScreen', 'ProOnboardingScreen', 'ProSetupCompleteScreen',
+  'WelcomeScreen', 'Article9ConsentScreen', 'StartChoiceScreen', 'ProOnboardingScreen', 'ProSetupCompleteScreen',
 ];
 
 // The setup wizard is one component registered twice (ProOnboarding in the
@@ -211,7 +211,7 @@ function buildPlan(ctx) {
     'SettingsDataScreen', 'SettingsDietaryScreen', 'SnapshotsScreen', 'SettingsPrivacyScreen',
     'SettingsAboutScreen', 'SettingsFaqScreen', 'NotificationSettingsScreen', 'ImportScreen',
     'CoachingRemindersScreen', 'PrivacyPolicyScreen', 'DebugLogScreen', 'CreditsScreen', 'ProOnboardingScreen',
-    'WelcomeScreen', 'LoginScreen', 'Article9ConsentScreen', 'StartChoiceScreen', 'ProSetupCompleteScreen',
+    'WelcomeScreen', 'Article9ConsentScreen', 'StartChoiceScreen', 'ProSetupCompleteScreen',
   ]);
 
   // Extra states of a screen, rendered as `NN-ScreenName-variant`.
@@ -253,8 +253,8 @@ function buildPlan(ctx) {
     ScanLabelScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },
     ],
-    LoginScreen: [
-      { suffix: 'signup', params: { intent: 'pro_signup' }, note: 'the sign-up sheet' },
+    WelcomeScreen: [
+      { suffix: 'signup', params: { sheet: 'signup' }, note: 'the sign-up sheet' },
     ],
     ProOnboardingScreen: [
       { suffix: 'coaching', route: 'CoachingSetup', tabBarStack: 'ProfileStack', params: { mode: 'coaching' }, note: 'the coaching set-up (CoachingSetup route, Coach stack)' },

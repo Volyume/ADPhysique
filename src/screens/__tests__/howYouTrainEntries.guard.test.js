@@ -65,7 +65,10 @@ describe('1. Train tab: a row in Manage programme, always shown', () => {
 // need it.
 describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
   test('the Coach screen has no Injuries & limitations row, no "Your body" group and no door to HowYouTrain', () => {
-    expect(coach).not.toContain('label="Injuries & limitations"');
+    // RE-POINTED (LOC-872, F-429): the redesigned row now carries the feature's one
+    // name, "Injuries & limitations" (the approved Coach frame's spelling), so the
+    // literal may appear once, and only inside the gated row checked below.
+    expect(coach.split('label="Injuries & limitations"')).toHaveLength(2);
     expect(coach).not.toContain('<SectionLabel>Your body</SectionLabel>');
     // RE-POINTED (LOC-847 combine of Step 8): the redesigned Coach draws one
     // "Injuries and limitations" row (suggestion S7), only when a limitation is
@@ -76,6 +79,7 @@ describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
     const gateAt = coach.lastIndexOf('{limitationsLine(limitationCount) ? (', door);
     expect(gateAt).toBeGreaterThan(-1);
     expect(coach.slice(gateAt, door)).not.toContain(') : null}');
+    expect(coach.indexOf('label="Injuries & limitations"')).toBeGreaterThan(gateAt);
     expect(coach).not.toContain('hytSummary');
     expect(coach).not.toContain('howYouTrainSummary');
   });

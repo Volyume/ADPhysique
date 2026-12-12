@@ -30,7 +30,7 @@
  * throw (a failed read is the could-not-check line, never a crash).
  */
 import { getCurrentMesocycleWeek, getPlannedMuscleVolume } from '../database';
-import { MUSCLE_DISPLAY_NAMES } from '../algorithms';
+import { muscleDisplayName } from '../algorithms';
 import { logError } from '../errorLog';
 import { rampMusclesFromPlannedRows, reintroductionRampLine } from './reintroduction';
 import { capabilityKnown, loadCapabilityResolveState } from './resolve';
@@ -111,7 +111,7 @@ export async function readRampLine(userId) {
     const planned = await getPlannedMuscleVolume(week.id);
     const rampMuscles = rampMusclesFromPlannedRows(planned);
     return rampMuscles.length
-      ? reintroductionRampLine(rampMuscles.map((m) => MUSCLE_DISPLAY_NAMES[m] || m))
+      ? reintroductionRampLine(rampMuscles.map((m) => muscleDisplayName(m)))
       : null;
   } catch (e) {
     logError('injuryLines.readRampLine', e, { userId });

@@ -431,7 +431,8 @@ describe('the screen shows ONE best: the estimated-max line, the goal row and th
     });
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain('Est. max:');
-    expect(text).toContain('60\u00a0kg\u2009×\u20095, 50\u00a0kg\u2009×\u200927 (myo-reps)');
+    // RE-POINTED (LOC-872, F-229): chips are joined with the one separator (a chip may carry several reps).
+    expect(text).toContain('60\u00a0kg\u2009×\u20095 · 50\u00a0kg\u2009×\u200927 (myo-reps)');
     // The only estimated figure is the genuine best's.
     expect(text).toContain(e1(calculate1RM(60, 5)));
     expect(text).not.toContain(e1(calculate1RM(50, 27)));

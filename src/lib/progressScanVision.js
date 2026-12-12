@@ -913,9 +913,9 @@ export function retakeCopyForVisionResult(result) {
   const reasons = new Set(result?.abstentionReasons || []);
   const actionable = [...reasons].some((r) => RETAKE_REASONS.has(r) || UNAVAILABLE_RETAKE_REASONS.has(r));
   if (!actionable) return null;
-  if (reasons.has('no_person_detected')) return 'I could not find one clear person in the photo. Step into the frame on your own and retake this pose.';
+  if (reasons.has('no_person_detected')) return 'Volyume could not find one clear person in the photo. Step into the frame on your own and retake this pose.';
   if (reasons.has('native_preprocess_unavailable') || reasons.has('native_preprocess_shape_unusable') || reasons.has('mask_shape_unusable')) {
-    return 'I could not read this image clearly enough for scan analysis. Try a new photo for this pose.';
+    return 'Volyume could not read this image clearly enough for scan analysis. Try a new photo for this pose.';
   }
   if (reasons.has('too_dark')) return 'The photo is too dark for a reliable scan. Move into brighter, even light and take this pose again.';
   if (reasons.has('too_blurry')) return 'The photo is too blurred for a reliable scan. Keep the phone still and use the timer before retaking.';

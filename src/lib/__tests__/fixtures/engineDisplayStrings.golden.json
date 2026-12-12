@@ -1,0 +1,1521 @@
+{
+ "coach": {
+  "cutKg": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "poor",
+       "value": -0.57,
+       "coverage": 28,
+       "source": "robust_trend",
+       "detail": "not moving as intended"
+      },
+      "shortfall": 1
+     },
+     "intent": {
+      "goalPhase": "cut",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "insufficient_evidence",
+      "because": "intake_coverage_unknown"
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "insufficient_evidence",
+       "because": "intake_coverage_unknown"
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [
+      "nutrition"
+     ],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "cut",
+     "weight": "poor",
+     "ratePct": -0.57,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 81.94,
+     "delta": -0.37,
+     "onTarget": false,
+     "inBand": false,
+     "coachingRatePct": -0.57,
+     "coachingRateLabel": "losing 0.57%/wk"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "holding_off_target"
+    },
+    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "cut",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "-0.37kg this week",
+   "rateLabel": "losing 0.37kg/wk"
+  },
+  "cutLbs": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "poor",
+       "value": -0.57,
+       "coverage": 28,
+       "source": "robust_trend",
+       "detail": "not moving as intended"
+      },
+      "shortfall": 1
+     },
+     "intent": {
+      "goalPhase": "cut",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "insufficient_evidence",
+      "because": "intake_coverage_unknown"
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "insufficient_evidence",
+       "because": "intake_coverage_unknown"
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [
+      "nutrition"
+     ],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "cut",
+     "weight": "poor",
+     "ratePct": -0.57,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 81.94,
+     "delta": -0.37,
+     "onTarget": false,
+     "inBand": false,
+     "coachingRatePct": -0.57,
+     "coachingRateLabel": "losing 0.57%/wk"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "holding_off_target"
+    },
+    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "cut",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "-0.37lbs this week",
+   "rateLabel": "losing 0.37lbs/wk"
+  },
+  "gainKg": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "poor",
+       "value": 0.71,
+       "coverage": 28,
+       "source": "robust_trend",
+       "detail": "not moving as intended"
+      },
+      "shortfall": -1
+     },
+     "intent": {
+      "goalPhase": "lean_gain",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "insufficient_evidence",
+      "because": "intake_coverage_unknown"
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "insufficient_evidence",
+       "because": "intake_coverage_unknown"
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [
+      "nutrition"
+     ],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "lean_gain",
+     "weight": "poor",
+     "ratePct": 0.71,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 81.32,
+     "delta": 0.46,
+     "onTarget": false,
+     "inBand": false,
+     "coachingRatePct": 0.71,
+     "coachingRateLabel": "gaining 0.71%/wk"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "holding_off_target"
+    },
+    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "lean_gain",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "+0.46kg this week",
+   "rateLabel": "gaining 0.46kg/wk"
+  },
+  "flatKg": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "good",
+       "value": 0,
+       "coverage": 28,
+       "source": "robust_trend",
+       "detail": "moving as intended"
+      },
+      "shortfall": 0
+     },
+     "intent": {
+      "goalPhase": "maintain",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "plan",
+      "because": "on_target",
+      "onTarget": true
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "plan",
+       "because": "on_target",
+       "onTarget": true
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "maintain",
+     "weight": "good",
+     "ratePct": 0,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 80,
+     "delta": 0,
+     "onTarget": true,
+     "inBand": true,
+     "coachingRatePct": 0,
+     "coachingRateLabel": "holding steady"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range.",
+     "Your weight trend is on target (holding steady)."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "on_target_holding"
+    },
+    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "maintain",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "+0kg this week",
+   "rateLabel": "stable"
+  },
+  "smallKg": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "good",
+       "value": -0.09,
+       "coverage": 28,
+       "source": "robust_trend",
+       "detail": "moving as intended"
+      },
+      "shortfall": 1
+     },
+     "intent": {
+      "goalPhase": "cut",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "plan",
+      "because": "on_target",
+      "onTarget": true
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "plan",
+       "because": "on_target",
+       "onTarget": true
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "cut",
+     "weight": "good",
+     "ratePct": -0.09,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 79.84,
+     "delta": -0.06,
+     "onTarget": true,
+     "inBand": true,
+     "coachingRatePct": -0.09,
+     "coachingRateLabel": "losing 0.09%/wk"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range.",
+     "Your weight trend is on target (losing 0.09%/wk)."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "on_target_holding"
+    },
+    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "cut",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "-0.06kg this week",
+   "rateLabel": "losing 0.06kg/wk"
+  },
+  "afterGapKg": {
+   "rest": {
+    "hasEnoughData": true,
+    "dataNote": null,
+    "context": {
+     "training": {
+      "execution": {
+       "signal": "good",
+       "value": 0.75,
+       "coverage": 4,
+       "source": "session_log",
+       "detail": "3 of 4 sessions"
+      },
+      "progress": {
+       "signal": "good",
+       "value": 1,
+       "coverage": null,
+       "source": "session_log",
+       "detail": "personal records this week"
+      },
+      "plateauedExerciseCount": 0,
+      "blockWeekIndex": null,
+      "blockAccumWeeks": null,
+      "physicalConstraint": null
+     },
+     "recovery": {
+      "systemic": {
+       "signal": "good",
+       "value": 0,
+       "coverage": null,
+       "source": "checkin",
+       "detail": "energy and soreness in range",
+       "scope": "systemic"
+      }
+     },
+     "nutrition": {
+      "coverage": {
+       "signal": "unknown",
+       "value": 0,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "only 0 of the last 7 days logged"
+      },
+      "intake": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days and no reported adherence",
+       "direction": 0
+      },
+      "protein": {
+       "signal": "unknown",
+       "value": null,
+       "coverage": null,
+       "source": "food_rollups",
+       "detail": "not enough logged days to judge protein"
+      },
+      "targetKcal": 2600
+     },
+     "weight": {
+      "trend": {
+       "signal": "good",
+       "value": 0.04,
+       "coverage": 26,
+       "source": "robust_trend",
+       "detail": "moving as intended"
+      },
+      "shortfall": -1
+     },
+     "intent": {
+      "goalPhase": "lean_gain",
+      "trainingGoal": null,
+      "division": null,
+      "manualVolumeMuscles": [],
+      "excludedExerciseIds": [],
+      "excludedFoodKeys": [],
+      "persistentFoodReplacements": 0,
+      "pinnedMealIds": [],
+      "calorieBankActive": false,
+      "source": "user_choice"
+     }
+    },
+    "limiters": {
+     "nutrition": {
+      "limiter": "plan",
+      "because": "on_target",
+      "onTarget": true
+     },
+     "training": {
+      "limiter": "plan",
+      "because": "progressing",
+      "progressing": true
+     }
+    },
+    "claims": {
+     "limiters": {
+      "nutrition": {
+       "limiter": "plan",
+       "because": "on_target",
+       "onTarget": true
+      },
+      "training": {
+       "limiter": "plan",
+       "because": "progressing",
+       "progressing": true
+      }
+     },
+     "mayChange": [],
+     "mustHold": [],
+     "mayClaim": [
+      "weight_direction",
+      "training_execution",
+      "recovery"
+     ],
+     "mustRemainUnknown": [
+      "nutrition_interpretation"
+     ],
+     "neverClaim": [
+      "nutrition_caused_training_outcome",
+      "training_caused_weight_outcome",
+      "capability_caused_recovery_outcome",
+      "constraint_justified_nutrition_change"
+     ]
+    },
+    "evidenceSignature": {
+     "goalPhase": "lean_gain",
+     "weight": "good",
+     "ratePct": 0.04,
+     "intake": "unknown",
+     "coverage": "unknown",
+     "training": "good",
+     "recovery": "good"
+    },
+    "returningAfterDecline": null,
+    "holdReinforcement": null,
+    "doseEscalated": null,
+    "confidence": "high",
+    "weekLabel": "Week 6 · Maintenance",
+    "trend": {
+     "ewma7": 81.67,
+     "delta": 1.64,
+     "onTarget": true,
+     "inBand": true,
+     "coachingRatePct": 0.04,
+     "coachingRateLabel": "gaining 0.04%/wk"
+    },
+    "cyclePhaseNote": null,
+    "whatWorking": [
+     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You set 1 new PR this week.",
+     "Your recovery overall was in range.",
+     "Your weight trend is on target (gaining 0.04%/wk)."
+    ],
+    "adjustments": {
+     "training": {
+      "signal": "hold",
+      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+     },
+     "calories": null,
+     "steps": {
+      "target": 8000,
+      "change": 0,
+      "note": "Steps target stays the same this week."
+     }
+    },
+    "primary": {
+     "domain": null,
+     "reasonKey": "on_target_holding"
+    },
+    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "deloadSuggested": false,
+    "deloadNote": null,
+    "dietBreakSuggested": false,
+    "dietBreakNote": null,
+    "dietBreakWeeksInDeficit": 0,
+    "dietBreakContinuityEvidenced": true,
+    "heldDecisions": [],
+    "rapidWeightLossFlag": false,
+    "rapidLossCorrectionApplied": false,
+    "ffmFloorHeld": false,
+    "ffmFloorContext": null,
+    "edPatternFired": false,
+    "edPatternSignals": null,
+    "edPatternClearedThisWeek": false,
+    "goalLockAdvanced": false,
+    "adherenceNote": null,
+    "prsThisWeek": 1,
+    "sessionsCompleted": 3,
+    "sessionsPlanned": 4,
+    "volumeSignal": 0,
+    "loadSignal": "hold",
+    "recoveryFlag": "normal",
+    "volumeMemoryHeld": null,
+    "volumeEscalationBlocked": false,
+    "coordination": {
+     "calorieHeld": null,
+     "volumeHeld": null,
+     "bothIndependentlyJustified": false
+    },
+    "exceededEscalationApplied": false,
+    "peakWeekContextApplied": false,
+    "jointPainFlagged": false,
+    "safetyHold": false,
+    "noteFlags": {
+     "travel": false,
+     "illness": false,
+     "injury": false,
+     "missedLogging": false,
+     "menstrual": false
+    },
+    "goalPhase": "lean_gain",
+    "autoApplyHoldActive": false,
+    "differential_output": {
+     "shown": false
+    },
+    "stepModifier": {
+     "gain": 0.5,
+     "active": false,
+     "direction": 0,
+     "reason": "not_evaluated"
+    },
+    "stepTrendApplied": false,
+    "effectiveMaintenance": {
+     "authority": null,
+     "adaptiveObservation": {
+      "adjustmentKcal": 0,
+      "confidence": "insufficient_data"
+     },
+     "learningStatus": "held"
+    }
+   },
+   "deltaLabel": "+1.64kg since you last logged regularly",
+   "rateLabel": "up 1.64kg across the gap"
+  }
+ },
+ "prs": {
+  "heaviestKg": {
+   "rest": [
+    {
+     "type": "1rm_estimate",
+     "value": 92.00360036003602,
+     "previousValue": 87.96533399553016,
+     "reps": 5,
+     "weight": 80
+    },
+    {
+     "type": "heaviest_weight",
+     "weight": 80,
+     "value": 80,
+     "previousValue": 75,
+     "reps": 5
+    }
+   ],
+   "labels": [
+    "New estimated max: 92.0kg",
+    "New heaviest weight: 80kg × 5 reps"
+   ]
+  },
+  "heaviestLbs": {
+   "rest": [
+    {
+     "type": "1rm_estimate",
+     "value": 212.75832583258324,
+     "previousValue": 201.25787578757877,
+     "reps": 5,
+     "weight": 185
+    },
+    {
+     "type": "heaviest_weight",
+     "weight": 185,
+     "value": 185,
+     "previousValue": 175,
+     "reps": 5
+    }
+   ],
+   "labels": [
+    "New estimated max: 212.8lbs",
+    "New heaviest weight: 185lbs × 5 reps"
+   ]
+  },
+  "plate": {
+   "rest": [
+    {
+     "type": "1rm_estimate",
+     "value": 85.58562137049942,
+     "previousValue": 82.92032520325203,
+     "reps": 6,
+     "weight": 72.25
+    },
+    {
+     "type": "heaviest_weight",
+     "weight": 72.25,
+     "value": 72.25,
+     "previousValue": 70,
+     "reps": 6
+    }
+   ],
+   "labels": [
+    "New estimated max: 85.6kg",
+    "New heaviest weight: 72.25kg × 6 reps"
+   ]
+  },
+  "mostReps": {
+   "rest": [
+    {
+     "type": "most_reps_at_weight",
+     "weight": 60,
+     "value": 12,
+     "previousValue": 10,
+     "reps": 12
+    }
+   ],
+   "labels": [
+    "Most reps at 60kg: 12 reps"
+   ]
+  },
+  "assisted": {
+   "rest": [
+    {
+     "type": "least_assistance",
+     "weight": 30,
+     "value": 30,
+     "previousValue": 35,
+     "reps": 8
+    }
+   ],
+   "labels": [
+    "New best: 30kg assistance × 8 reps"
+   ]
+  },
+  "assistedReps": {
+   "rest": [
+    {
+     "type": "most_reps_at_weight",
+     "weight": 40,
+     "value": 10,
+     "previousValue": 8,
+     "reps": 10
+    }
+   ],
+   "labels": [
+    "Most reps at 40kg assistance: 10 reps"
+   ]
+  }
+ }
+}

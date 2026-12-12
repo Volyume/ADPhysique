@@ -10,7 +10,7 @@
  * A1: WeightTrendChart's plotted value/min/max and its axis/tooltip unit
  * LABEL must agree. THE DEFECT: the chart always plotted canonical kg but
  * labelled the axis/tooltip straight from bodyWeightUnits -- for a pounds
- * user that put "lbs" on a true kg number (a true 82.5 kg read "82.5 lbs").
+ * user that put "lb" on a true kg number (a true 82.5 kg read "82.5 lb").
  *
  * A2: the snapshot header used to default to the literal string "Today" for
  * ANY unparseable stored date -- a claim about the CURRENT day for a date
@@ -23,9 +23,9 @@ import { kgToLbs } from '../units';
 
 describe('A1: weightChartUnitLabel / weightChartValue / weightChartTooltipTitle', () => {
   test('lbs: converts the number (one decimal, units.js kgToLbs) so the number and its label agree', () => {
-    expect(weightChartUnitLabel('lbs')).toBe('lbs');
+    expect(weightChartUnitLabel('lbs')).toBe('lb');
     expect(weightChartValue(82.5, 'lbs')).toBeCloseTo(parseFloat(kgToLbs(82.5).toFixed(1)), 5);
-    expect(weightChartTooltipTitle(82.5, 'lbs')).toBe('181.9 lbs');
+    expect(weightChartTooltipTitle(82.5, 'lbs')).toBe('181.9 lb');
   });
 
   test('st: unchanged -- kg values with an honest kg label (stone is not a useful decimal chart axis)', () => {
@@ -48,7 +48,7 @@ describe('A1: weightChartUnitLabel / weightChartValue / weightChartTooltipTitle'
   test('a whole-number lbs conversion still reads with one decimal place', () => {
     // 45.359237 kg is exactly 100.0000... lbs -- toFixed(1) must keep the
     // trailing zero rather than reading as a bare "100".
-    expect(weightChartTooltipTitle(45.359237, 'lbs')).toBe('100 lbs');
+    expect(weightChartTooltipTitle(45.359237, 'lbs')).toBe('100 lb');
     expect(weightChartValue(45.359237, 'lbs').toFixed(1)).toBe('100.0');
   });
 });
@@ -114,17 +114,17 @@ describe('amounts and rates in the person\'s units (BM-28)', () => {
   test('formatWeightAmount: kilograms, pounds, and stones once it is a stone or more', () => {
     expect(formatWeightAmount(0.3, 'kg')).toBe('0.3 kg');
     expect(formatWeightAmount(54, 'kg')).toBe('54 kg');
-    expect(formatWeightAmount(0.3, 'lbs')).toBe('0.7 lbs');
-    expect(formatWeightAmount(0.3, 'st')).toBe('0.7 lbs');
-    expect(formatWeightAmount(54, 'lbs')).toBe('119 lbs');
-    expect(formatWeightAmount(54, 'st')).toBe('8 st 7 lbs');
+    expect(formatWeightAmount(0.3, 'lbs')).toBe('0.7 lb');
+    expect(formatWeightAmount(0.3, 'st')).toBe('0.7 lb');
+    expect(formatWeightAmount(54, 'lbs')).toBe('119 lb');
+    expect(formatWeightAmount(54, 'st')).toBe('8 st 7 lb');
     expect(formatWeightAmount(-0.4, 'kg')).toBe('0.4 kg'); // a magnitude, the verb carries the sign
   });
 
-  test('formatWeightRatePerWeek reads "a week" and "lbs a week" for stone and pound users', () => {
+  test('formatWeightRatePerWeek reads "a week" and "lb a week" for stone and pound users', () => {
     expect(formatWeightRatePerWeek(0.15, 'kg')).toBe('0.15 kg a week');
-    expect(formatWeightRatePerWeek(0.15, 'lbs')).toBe('0.33 lbs a week'); // two decimals: the number shown is the number judged (closing review S1)
-    expect(formatWeightRatePerWeek(0.15, 'st')).toBe('0.33 lbs a week');
+    expect(formatWeightRatePerWeek(0.15, 'lbs')).toBe('0.33 lb a week'); // two decimals: the number shown is the number judged (closing review S1)
+    expect(formatWeightRatePerWeek(0.15, 'st')).toBe('0.33 lb a week');
     expect(formatWeightRatePerWeek(-0.6, 'kg')).toBe('0.6 kg a week');
   });
 
@@ -173,7 +173,7 @@ describe('This week card lines (section 3 item 2)', () => {
     expect(twoWeekVerdictLine({ ...down, deltaKg: 0.5, ratePerWeek: 0.25 }, 'kg'))
       .toBe('Up 0.5 kg over the last 2 weeks, about 0.25 kg a week.');
     expect(twoWeekVerdictLine({ ...down, deltaKg: -0.6, ratePerWeek: -0.6 }, 'st'))
-      .toBe('Down 1.3 lbs over the last 2 weeks, about 1.32 lbs a week.');
+      .toBe('Down 1.3 lb over the last 2 weeks, about 1.32 lb a week.');
   });
 
   test('steady is the ONE steady rule: a rate under 0.2 kg a week holds steady, 0.2 does not', () => {
@@ -237,7 +237,7 @@ describe('This week card lines (section 3 item 2)', () => {
 
   test('the noise line: "Day to day your weight usually moves within 0.4 kg."', () => {
     expect(noiseLine(0.4, 'kg')).toBe('Day to day your weight usually moves within 0.4 kg.');
-    expect(noiseLine(0.4, 'st')).toBe('Day to day your weight usually moves within 0.9 lbs.');
+    expect(noiseLine(0.4, 'st')).toBe('Day to day your weight usually moves within 0.9 lb.');
     expect(noiseLine(null, 'kg')).toBeNull();
   });
 
@@ -297,7 +297,7 @@ describe('the Trend card (section 3 item 4)', () => {
 
   test('the (i) says what the line, the dots and "steady" are, in the person\'s units; without "steady" under a withhold', () => {
     expect(trendInfo('kg')).toBe('The line is your trend, a smoothed average of your weigh-ins. The dots are the weigh-ins themselves. Steady means the trend moves by less than 0.2 kg a week and by less than 0.5 kg in all.');
-    expect(trendInfo('st')).toMatch(/less than 0\.44 lbs a week and by less than 1\.1 lbs in all\.$/); // the amount floor too (review S7); 0.2 kg is 0.44 lbs (closing review S1)
+    expect(trendInfo('st')).toMatch(/less than 0\.44 lb a week and by less than 1\.1 lb in all\.$/); // the amount floor too (review S7); 0.2 kg is 0.44 lb (closing review S1)
     expect(trendInfo('kg', { includeSteady: false })).not.toMatch(/Steady|week/);
   });
 
@@ -480,7 +480,7 @@ describe('History (section 3 item 8)', () => {
 
   test('the row: "Tue 16 Sep · 82.5 kg" with the note, the setup marker read as what it is', () => {
     expect(historyRowTitle({ metric_date: '2026-09-15', body_weight: 82.5 }, 'kg')).toBe('Tue 15 Sep · 82.5 kg');
-    expect(historyRowTitle({ metric_date: '2026-09-15', body_weight: 82.3 }, 'st')).toBe('Tue 15 Sep · 12 st 13.5 lbs');
+    expect(historyRowTitle({ metric_date: '2026-09-15', body_weight: 82.3 }, 'st')).toBe('Tue 15 Sep · 12 st 13.5 lb');
     expect(historyRowTitle({ metric_date: '2026-09-15', body_weight: null }, 'kg')).toBe('Tue 15 Sep · Measurements');
     expect(noteForDisplay({ notes: '  after the holiday ' })).toBe('after the holiday');
     expect(noteForDisplay({ notes: 'enrolment' })).toBe('Starting weight from setup');

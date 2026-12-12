@@ -1,5 +1,7 @@
 # Volyume: current app map
 
+> **Tab model corrected 2026-12-05 (F-392).** The redesign flag (`src/lib/redesign.js`, `REDESIGN_ENABLED`) has been on since 4.0.0, so the live app registers **six tabs**: Today, Train, Nutrition, Progress, Coach and Community. **Five are drawn on the bar** (Today, Train, Nutrition, Progress, Coach); Community stays registered so every `CommunityTab` link and notification keeps working, and opens from the people icon on Today and a row on Coach. The one definition is `src/navigation/shellTabs.js`; where this file's tab sections disagree with it, shellTabs wins. The tab labelled Coach keeps its historical internal ids (route `ProfileTab`, stack `ProfileStack`, root screen `You`) so deep links and pushes keep working. The Login route and `LoginScreen` shim are gone (sign-in is the `AuthSheet` over Welcome). Do not copy screen or registration counts from the tables below; they are 3.2.0 figures. Count from `src/navigation/RootNavigator.js` instead.
+
 > **Superseded in part (2026-10-23, D231 app layout rework).** The app now has five tabs (Today, Train, Nutrition, Coach, Community); Progress lives inside Coach and Train, the Athlete profile is retired, and Today, Train, Nutrition, Coach, Community and Settings were restructured. Sections 2.4, 3, 4, 5.1, 6, 7 and 10.5 below describe 3.2.0. The source for the new layout is `docs/app-rework-2026-10/SPEC.md` and the D231 entries in the decisions register.
 
 Built 2026-10-20 from the code on `main` at version 3.2.0. It was derived

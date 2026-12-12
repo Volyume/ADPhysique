@@ -47,7 +47,7 @@ import {
 } from '../lib/capability/directory';
 import { PROFILE_KIND, QUESTION_KIND } from '../lib/capability/directory/schema';
 
-const kindChip = (p) => (p.kind === PROFILE_KIND.INJURY ? 'Injury' : 'Long-term');
+const kindChip = (p) => (p.kind === PROFILE_KIND.INJURY ? 'Injury' : 'Long-term condition');
 
 // Icon per profile kind, from the vocabulary already used elsewhere in the
 // app. The OTHER route is not a condition, so it never wears a condition icon.
@@ -215,7 +215,7 @@ export default function TrainingConsiderationsScreen() {
 
   // ── Search and list mode ────────────────────────────────────────────
   return (
-    <SettingsPage title="Training considerations">
+    <SettingsPage title="Find a condition or injury">
       <View style={styles.intro}>
         <Text style={[styles.introBody, { color: t.colors.textPrimary }]}>
           Entirely optional. If a condition or an injury shapes your training, finding it here brings up the questions that matter for it.

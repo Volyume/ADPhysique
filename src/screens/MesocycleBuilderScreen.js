@@ -1,3 +1,11 @@
+/**
+ * MesocycleBuilderScreen: the "Training blocks" screen (F-396).
+ *
+ * Despite the file and route name (`MesocycleBuilder`, kept so deep links and
+ * every navigate() call keep working) this is NOT a builder: it is a read-only
+ * list of the active block and past blocks, with tonnage bars. Blocks are
+ * created by the plan flow (`activatePlanWithBlock`, 6 weeks), never here.
+ */
 import { useState, useCallback, useMemo } from 'react';
 import {
   View, StyleSheet,
@@ -510,7 +518,7 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
                 with ReadinessCards.js's own corrected tooltip (T21/O9 fix). */}
             <InfoTooltip
               size={13}
-              text="Scored 1-5, where lower is better for Soreness and Fatigue (1 = fresh, 5 = very sore or tired). Joints is the same scale, where 1 = comfortable. It is an average in which your most recent week counts most and older sessions count less and less."
+              text="Scored 1–5, where lower is better for Soreness and Fatigue (1 = fresh, 5 = very sore or tired). Joints is the same scale, where 1 = comfortable. It is an average in which your most recent week counts most and older sessions count less and less."
             />
           </View>
           <View style={styles.recovRow}>

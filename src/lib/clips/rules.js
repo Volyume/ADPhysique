@@ -37,6 +37,7 @@
  */
 
 import { CAMERA_TIPS } from './cameraTips';
+import { plural } from '../displayFormat';
 
 /** The most videos one workout can hold. */
 
@@ -194,7 +195,7 @@ export const CLIP_STRINGS = Object.freeze({
   settingsKeepPR: 'A video of a PR set is kept for you.',
   settingsDeleteAllLabel: 'Delete all videos',
   settingsDeleteAllSub: 'Deletes every workout video from this phone. The workouts themselves stay.',
-  settingsDeleteAllNone: 'No videos on this phone.',
+  settingsDeleteAllNone: 'There are no videos to delete.',
   settingsDeletingLabel: 'Deleting...',
   settingsWorkingOut: 'Working it out...',
   deleteAllConfirmTitle: 'Delete all videos?',
@@ -304,11 +305,11 @@ export function lengthA11yLabel(lengthSeconds) {
     : `Recording length, ${n} seconds`;
 }
 
-/** The keep setting's words: "7 days", "30 days", "90 days", "Until I delete them". */
+/** The keep setting's words: "7 days", "30 days", "90 days", "Until deleted". */
 export function keepLabel(days) {
   const n = Number(days);
   if (!KEEP_OPTIONS.includes(n)) return keepLabel(DEFAULT_KEEP_DAYS);
-  return n === 0 ? 'Until I delete them' : `${n} days`;
+  return n === 0 ? 'Until deleted' : `${n} days`;
 }
 
 /** The saved toast in the person's own keep setting: "Saved for 30 days
@@ -365,15 +366,15 @@ export function primerBody(keepDays) {
 export function settingsKeepSub(keepDays) {
   const n = parseKeepDays(keepDays);
   if (n === 0) return `Videos stay on this phone until you delete them. ${CLIP_STRINGS.settingsKeepPR}`;
-  return `Older videos are removed from this phone. Tap Keep on a video, in Your videos under the exercise's three dots during a workout or under the workout in History, and it stays until you delete it. ${CLIP_STRINGS.settingsKeepPR}`;
+  return `Older videos are removed from this phone. To keep a video, tap Keep on it. During a workout, find it in Your videos under the exercise's three dots. Afterwards, find it under the workout in History. A kept video stays until you delete it. ${CLIP_STRINGS.settingsKeepPR}`;
 }
 
 /** The confirm before a shorter window removes videos now. */
 export function removeNowTitle(count) {
-  return `Remove ${count} ${count === 1 ? 'video' : 'videos'} now?`;
+  return `Remove ${count} ${plural(count, 'video')} now?`;
 }
 export function removeNowBody(count, days) {
-  return `${count} ${count === 1 ? 'video' : 'videos'} older than ${days} days will be removed from this phone. ${CLIP_STRINGS.removeNowStay}`;
+  return `${count} ${plural(count, 'video')} older than ${days} days will be removed from this phone. ${CLIP_STRINGS.removeNowStay}`;
 }
 
 /** The confirm before releasing Keep on a video already past the window. */
@@ -392,7 +393,7 @@ export function formatBytes(bytes) {
 export function storageLine(count, bytes) {
   const n = Number(count) || 0;
   if (n === 0) return 'No videos on this phone.';
-  return `${n} ${n === 1 ? 'video' : 'videos'}, ${formatBytes(bytes)}`;
+  return `${n} ${plural(n, 'video')}, ${formatBytes(bytes)}`;
 }
 
 /** Whether a video is due to be cleared: not kept, and older than the window
@@ -523,7 +524,7 @@ export function clipRowTitle(clip) {
 /** "1 video" / "2 videos" for the history row's second line. */
 export function clipCountLabel(count) {
   const n = Math.max(0, Math.floor(Number(count)) || 0);
-  return `${n} ${n === 1 ? 'video' : 'videos'}`;
+  return `${n} ${plural(n, 'video')}`;
 }
 
 /**

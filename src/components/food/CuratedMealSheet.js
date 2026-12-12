@@ -10,6 +10,7 @@ import { CURATED_MEALS, mealItems } from '../../lib/food/curatedMeals';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO, ADDITIONS_FOOTNOTE } from '../../lib/food/mealAdditions';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
+import { formatGrams } from '../../lib/displayFormat';
 
 /**
  * CuratedMealSheet, "visit" a suggested curated meal before logging it
@@ -52,7 +53,7 @@ export default function CuratedMealSheet({
           <Text style={[styles.title, live.title]}>{meal.name}</Text>
           {macros ? (
             <Text style={[styles.subtitle, live.subtitle]}>
-              {joinDot('Adds to your diary', `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(macros.protein)}g protein`, `${Math.round(macros.carbs)}g carbs`, `${Math.round(macros.fat)}g fat`)}
+              {joinDot('Adds to your diary', `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(Math.round(macros.protein))} protein`, `${formatGrams(Math.round(macros.carbs))} carbs`, `${formatGrams(Math.round(macros.fat))} fat`)}
             </Text>
           ) : null}
 
@@ -64,7 +65,7 @@ export default function CuratedMealSheet({
                   <View key={it.foodRef} style={styles.itemRow}>
                     <Text style={[styles.itemName, live.itemName]} numberOfLines={1}>{it.name}</Text>
                     <Text style={[styles.itemMeta, live.itemMeta]}>
-                      {joinDot(`${Math.round(it.quantityG)}g`, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                      {joinDot(`${formatGrams(Math.round(it.quantityG))}`, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
                     </Text>
                   </View>
                 ))}

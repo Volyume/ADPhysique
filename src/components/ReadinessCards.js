@@ -62,7 +62,7 @@ import RecoveryLearningCard from './RecoveryLearningCard';
 import FatigueTrendCard from './FatigueTrendCard';
 import { SkeletonCard } from './Skeleton';
 import { computeRecoveryEMAs } from '../lib/recoveryEMA';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
 import { sessionSummaryParams } from '../lib/sessionReport';
 import {
@@ -99,6 +99,7 @@ import { recommendNextWorkout } from '../lib/recovery/nextWorkoutRecommendation'
 // D219 (lane B4): the "Next in your plan" card's model and the week's sets per muscle.
 import { buildNextInPlanCard } from '../lib/recovery/nextInPlan';
 import { weekFigures as buildWeekFigures } from '../lib/recovery/muscleDetail';
+import { plural } from '../lib/displayFormat';
 
 const DAY_MS = 86400000;
 
@@ -153,7 +154,7 @@ export function sessionsMilestoneLine({ count, sinceMs = null, now = Date.now() 
   if (!Number.isFinite(n) || n < 1) return null;
   const since = Number.isFinite(Number(sinceMs)) && sinceMs !== null ? sinceDateText(Number(sinceMs), now) : null;
   const next = nextMilestone(n);
-  return `${n} ${n === 1 ? 'session' : 'sessions'} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
+  return `${n} ${plural(n, 'session')} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
 }
 
 /**
@@ -297,8 +298,8 @@ const RECOVERY_ROW_STATUS_RANK = Object.freeze({ recovering: 0, nearly: 1, recov
 // this app does not link -- a plain compare is exact for this alphabet and
 // carries no ICU risk on-device.
 function compareMuscleNames(a, b) {
-  const nameA = MUSCLE_DISPLAY_NAMES[a] || a;
-  const nameB = MUSCLE_DISPLAY_NAMES[b] || b;
+  const nameA = muscleDisplayName(a);
+  const nameB = muscleDisplayName(b);
   if (nameA === nameB) return 0;
   return nameA < nameB ? -1 : 1;
 }

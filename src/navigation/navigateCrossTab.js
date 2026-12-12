@@ -80,3 +80,30 @@ export function navigateInStackOrCrossTab(navigation, tab, screen, params) {
   }
   navigateCrossTab(navigation, tab, screen, params);
 }
+
+/**
+ * openLiveWorkout (F-295)
+ *
+ * ActiveWorkout is registered in the Today stack and in Train's, so a session
+ * started from Train lives in Train. The ways back to a running session (the
+ * mini bar, Today's "Return to workout") must open the copy that is already
+ * mounted, never push a second one beside it. Climbs from `navigation` to the
+ * tab navigator, opens Train's copy when that stack holds one, and Today's
+ * otherwise (the existing behaviour).
+ */
+export function openLiveWorkout(navigation) {
+  let nav = navigation;
+  for (let i = 0; i < 4 && nav; i += 1) {
+    const routes = nav.getState?.()?.routes ?? [];
+    if (routes.some((r) => r.name === 'HomeTab' || r.name === 'PlansTab')) {
+      const inTrain = routes.some((r) => r.name === 'PlansTab'
+        && Array.isArray(r.state?.routes)
+        && r.state.routes.some((x) => x.name === 'ActiveWorkout'));
+      nav.navigate(inTrain ? 'PlansTab' : 'HomeTab', { screen: 'ActiveWorkout', initial: false });
+      return;
+    }
+    nav = nav.getParent?.();
+  }
+  // No tab navigator to read (a test double): the Today copy, as before.
+  navigation?.navigate?.('HomeTab', { screen: 'ActiveWorkout', initial: false });
+}

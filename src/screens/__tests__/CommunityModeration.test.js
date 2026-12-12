@@ -392,7 +392,7 @@ describe('the guard', () => {
 
     const tree = await mount();
 
-    expect(texts(tree)).toContain('The moderator queue is only open to moderators.');
+    expect(texts(tree)).toContain('Only moderators can open this.');
     expect(moderationQueue).not.toHaveBeenCalled();
     act(() => { tree.unmount(); });
   });

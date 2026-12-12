@@ -12,7 +12,7 @@ import useTheme from '../hooks/useTheme';
 import { gramText } from '../lib/food/gramText';
 import DisplayFigure from '../components/DisplayFigure';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, formatGrams } from '../lib/displayFormat';
 import BackHeader from '../components/BackHeader';
 import Card from '../components/Card';
 import Type from '../components/Type';
@@ -1493,9 +1493,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 let windowHint = null;
                 if (mealsPerDay !== null && weightKg) {
                   if (perMealPerKg > 0.55) {
-                    windowHint = `${perMeal}g is over the per-meal sweet spot. ${recommended} meals (${Math.round(results.proteinG / recommended)}g each) hits it better.`;
+                    windowHint = `${formatGrams(perMeal)} is over the per-meal sweet spot. ${recommended} meals (${formatGrams(Math.round(results.proteinG / recommended))} each) hits it better.`;
                   } else if (perMealPerKg < 0.4 && results.proteinG / Math.max(3, effectiveMeals - 1) <= weightKg * 0.55) {
-                    windowHint = `${perMeal}g is below the per-meal threshold that maximises growth. Try fewer meals.`;
+                    windowHint = `${formatGrams(perMeal)} is below the per-meal threshold that maximises growth. Try fewer meals.`;
                   }
                 }
 
@@ -1650,7 +1650,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const proteinWhy = results.proteinBasis === 'lbm'
                   ? (() => {
                       const estimatedLabel = results.confidence === 'low' ? 'about' : 'roughly';
-                      const lbmLine = `You have ${estimatedLabel} ${lbmKg} kg of muscle and bone. At ${oneDp(results.proteinGPerKgLbm)} g per kg of that muscle mass, ${results.proteinG}g is based on ${approachLabel}. `;
+                      const lbmLine = `You have ${estimatedLabel} ${lbmKg} kg of muscle and bone. At ${oneDp(results.proteinGPerKgLbm)} g per kg of that muscle mass, ${formatGrams(results.proteinG)} is based on ${approachLabel}. `;
                       const scalingLine = results.confidence === 'low'
                         ? `Because this uses a best estimate, treat it as a sensible starting point rather than an exact measurement. `
                         : `Your coach scales to muscle mass rather than total weight because fat tissue does not need protein to maintain itself. This gives a more precise target regardless of your body fat level. `;
@@ -1665,8 +1665,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     })()
                   : (() => {
                       const bwLine = safeProteinGPerKg != null
-                        ? `At ${oneDp(safeProteinGPerKg)} g/kg bodyweight (${results.proteinG}g), your target is based on ${approachLabel}. `
-                        : `Your target of ${results.proteinG}g is based on ${approachLabel}. `;
+                        ? `At ${oneDp(safeProteinGPerKg)} g/kg bodyweight (${formatGrams(results.proteinG)}), your target is based on ${approachLabel}. `
+                        : `Your target of ${formatGrams(results.proteinG)} is based on ${approachLabel}. `;
                       const tipLine = `Tip: entering a body-fat estimate or measured figure lets your coach scale closer to your lean mass instead of total weight. A measured source is stronger, but even a good estimate can improve the starting point. `;
                       const purposeLine = isGain
                         ? `Protein is the raw material muscles rebuild with after every session. At this target you are above the threshold where muscle repair and growth is fully supported.`
@@ -1678,14 +1678,14 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       return bwLine + tipLine + purposeLine;
                     })();
 
-                const fatWhy = `Fat does two essential jobs: it supports hormone production, and lets your body absorb vitamins A, D, E, and K. Your ${results.fatG}g target is set by your phase rather than a fixed percentage of calories. ${isGain ? 'In a surplus fat is kept moderate so carbs can take the lion\'s share and fuel hard training.' : isCut ? 'In a deficit fat holds reasonably steady while carbs come down first, since carbs are easier to reduce without affecting hormonal recovery.' : isMaintain ? 'At maintenance fat sits at a comfortable middle, leaving carbs as your main training fuel.' : 'Fat is held moderate so carbs can cover most of your training fuel needs.'} The hard floor is ${fatFloorG}g. Sustained drops below that can disrupt hormonal recovery.`;
+                const fatWhy = `Fat does two essential jobs: it supports hormone production, and lets your body absorb vitamins A, D, E, and K. Your ${formatGrams(results.fatG)} target is set by your phase rather than a fixed percentage of calories. ${isGain ? 'In a surplus fat is kept moderate so carbs can take the lion\'s share and fuel hard training.' : isCut ? 'In a deficit fat holds reasonably steady while carbs come down first, since carbs are easier to reduce without affecting hormonal recovery.' : isMaintain ? 'At maintenance fat sits at a comfortable middle, leaving carbs as your main training fuel.' : 'Fat is held moderate so carbs can cover most of your training fuel needs.'} The hard floor is ${formatGrams(fatFloorG)}. Sustained drops below that can disrupt hormonal recovery.`;
 
                 const carbWhy = isGain
-                  ? `Carbs are your main training fuel. Glycogen (the carbohydrate stored in muscle) powers you through your sets. By the fourth or fifth set it is almost exclusively glycogen being used. Your ${results.carbsG}g gives you plenty to top up between sessions and arrive at every workout ready to push hard. Better-fuelled sessions mean better training, which means more muscle growth.`
+                  ? `Carbs are your main training fuel. Glycogen (the carbohydrate stored in muscle) powers you through your sets. By the fourth or fifth set it is almost exclusively glycogen being used. Your ${formatGrams(results.carbsG)} gives you plenty to top up between sessions and arrive at every workout ready to push hard. Better-fuelled sessions mean better training, which means more muscle growth.`
                   : isCut
-                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because, unlike protein and fat, they do not have critical structural roles in the body. Your ${results.carbsG}g still provides meaningful glycogen for training. If performance drops significantly late in your cut, that is a sign to bring calories up slightly. Timing carbs around your sessions (before and after training) will give you the most out of each gram.`
+                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because, unlike protein and fat, they do not have critical structural roles in the body. Your ${formatGrams(results.carbsG)} still provides meaningful glycogen for training. If performance drops significantly late in your cut, that is a sign to bring calories up slightly. Timing carbs around your sessions (before and after training) will give you the most out of each gram.`
                   : isMaintain
-                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${results.carbsG}g keeps glycogen full so every session has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
+                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${formatGrams(results.carbsG)} keeps glycogen full so every session has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
                   : `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. When holding muscle while losing fat, carbs are kept moderate: enough to fuel your sessions and top up your energy stores, but not so many that they cancel the small deficit needed for fat loss. Eat most of your carbs around your training sessions. The rest of the day can be lower-carb without affecting performance.`;
 
 
@@ -1703,9 +1703,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     {whyExpanded && (
                       <View style={styles.whyBody}>
                         <WhySection icon="flame-outline" title={`Calories: ${formatEnergy(results.targetKcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`} body={calorieWhy} />
-                        <WhySection icon="barbell-outline" title={`Protein: ${results.proteinG}g`} body={proteinWhy} />
-                        <WhySection icon="water-outline" title={`Fat: ${results.fatG}g`} body={fatWhy} />
-                        <WhySection icon="leaf-outline" title={`Carbs: ${results.carbsG}g`} body={carbWhy} />
+                        <WhySection icon="barbell-outline" title={`Protein: ${formatGrams(results.proteinG)}`} body={proteinWhy} />
+                        <WhySection icon="water-outline" title={`Fat: ${formatGrams(results.fatG)}`} body={fatWhy} />
+                        <WhySection icon="leaf-outline" title={`Carbs: ${formatGrams(results.carbsG)}`} body={carbWhy} />
 
                         {/* The working (formerly its own "How was this calculated?" row). */}
                         <View>

@@ -13,6 +13,7 @@
 const {
   useAppStore,
   mountScreen,
+  requireScreen,
   unmountTree,
   STATE_VARIANTS,
   interleavedFormBash,
@@ -42,14 +43,11 @@ describe('Form-driven screens: interleaved input + tap × 3 cycles', () => {
   for (const screenName of FORM_SCREENS) {
     test(`${screenName}: 3 cycles of fill-and-tap`, async () => {
       useAppStore.setState(STATE_VARIANTS[0].state);
-      let Screen;
-      try { Screen = require(`../screens/${screenName}`).default; } catch (_) { return; }
-      if (!Screen) return;
+      const Screen = requireScreen(screenName);
       let tree = null;
       try {
         const result = await mountScreen(Screen);
         tree = result.tree;
-        if (!tree) return;
         const failures = await interleavedFormBash(tree, 3);
         const real = failures.filter(f => !/getState|dispatch|navigation\.navigate|getParent/i.test(f.error));
         if (real.length) console.log(`[${screenName} form] failures:`, JSON.stringify(real.slice(0, 5), null, 2));

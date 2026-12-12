@@ -1,0 +1,666 @@
+{
+  "set": "412-redesign",
+  "count": 132,
+  "screens": {
+    "ActiveWorkoutScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 750
+    },
+    "AddCustomFoodScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1420
+    },
+    "Article9ConsentScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1546
+    },
+    "AvoidedMovementsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 311
+    },
+    "BlockReflectionScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1453
+    },
+    "BodyMetricsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3167
+    },
+    "BuildWorkoutScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 512
+    },
+    "ChallengeJoinScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1265
+    },
+    "ChallengeScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1411
+    },
+    "ClipCameraScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 278
+    },
+    "CoachHeldHistoryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 313
+    },
+    "CoachingRemindersScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1902
+    },
+    "CoachOutputScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2092
+    },
+    "CoachReviewScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1711
+    },
+    "CommunityActivityScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 314
+    },
+    "CommunityBoardScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 578
+    },
+    "CommunityComposeScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 853
+    },
+    "CommunityConnectionsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 254
+    },
+    "CommunityConversationScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 148
+    },
+    "CommunityConversationsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 334
+    },
+    "CommunityDimensionScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 353
+    },
+    "CommunityEditProfileScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2733
+    },
+    "CommunityFindPeopleScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 659
+    },
+    "CommunityFollowersScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 254
+    },
+    "CommunityGroupChatScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 248
+    },
+    "CommunityGroupCreateScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 659
+    },
+    "CommunityGroupMembersScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 234
+    },
+    "CommunityGroupScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 264
+    },
+    "CommunityGymAddScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 801
+    },
+    "CommunityHubScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 609
+    },
+    "CommunityHubScreen|feed": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 609
+    },
+    "CommunityHubScreen|groups": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 450
+    },
+    "CommunityHubScreen|people": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 442
+    },
+    "CommunityHubScreen|you": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 482
+    },
+    "CommunityJoinScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3138
+    },
+    "CommunityModerationScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 260
+    },
+    "CommunityPeopleListScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 308
+    },
+    "CommunityPostScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 345
+    },
+    "CommunityPrivacyScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1303
+    },
+    "CommunityProfileScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 220
+    },
+    "CommunityRulesScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2196
+    },
+    "CommunitySearchScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 372
+    },
+    "CommunityTrainingProfileScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 900
+    },
+    "ConsistencyScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 831
+    },
+    "ConsistencyScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3159
+    },
+    "ConsistencyScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3159
+    },
+    "CreditsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1015
+    },
+    "DebugLogScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 289
+    },
+    "DiaryScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1480
+    },
+    "DiaryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2210
+    },
+    "DiaryScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2210
+    },
+    "DiaryScreen|planned": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3052
+    },
+    "ExerciseDetailScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3226
+    },
+    "FoodInsightsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1635
+    },
+    "FoodSearchScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 388
+    },
+    "GoalChangeSummaryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 988
+    },
+    "GoalLockConsentScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 863
+    },
+    "HomeScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 593
+    },
+    "HomeScreen|decision": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1047
+    },
+    "HomeScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1047
+    },
+    "HomeScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1047
+    },
+    "HowYouTrainAddScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 746
+    },
+    "HowYouTrainScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 632
+    },
+    "ImportScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 553
+    },
+    "LiftProgressScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 4421
+    },
+    "LoginScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 947
+    },
+    "LoginScreen|signup": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 813
+    },
+    "ManualBuilderScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 572
+    },
+    "MealPlanScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2762
+    },
+    "MesocycleBuilderScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1534
+    },
+    "MethodologyScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 891
+    },
+    "MyMealsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 285
+    },
+    "MyRecipesScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 265
+    },
+    "NotificationSettingsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1515
+    },
+    "NutritionEducationScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2806
+    },
+    "NutritionTargetsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1763
+    },
+    "PlanDetailScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1411
+    },
+    "PlanLibraryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 8692
+    },
+    "PlansScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 519
+    },
+    "PlansScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1654
+    },
+    "PlanUpdateScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2376
+    },
+    "PrivacyPolicyScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 5125
+    },
+    "ProGoalSetupScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1134
+    },
+    "ProgressPhotosScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2749
+    },
+    "ProgressScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1444
+    },
+    "ProOnboardingScreen|coaching": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2538
+    },
+    "ProOnboardingScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2562
+    },
+    "ProSetupCompleteScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 928
+    },
+    "RecipeBuilderScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 908
+    },
+    "RecoveryScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1645
+    },
+    "RecoveryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3045
+    },
+    "RecoveryScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3045
+    },
+    "RoutineDetailScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1912
+    },
+    "ScanBarcodeScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 383
+    },
+    "ScanBarcodeScreen|permission": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 383
+    },
+    "ScanLabelScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 159
+    },
+    "ScanLabelScreen|permission": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 159
+    },
+    "SetNewPasswordScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 482
+    },
+    "SettingsAboutScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 493
+    },
+    "SettingsAccountScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 448
+    },
+    "SettingsCoachingScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 842
+    },
+    "SettingsDataScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1340
+    },
+    "SettingsDietaryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1147
+    },
+    "SettingsDisplayScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 829
+    },
+    "SettingsFaqScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1117
+    },
+    "SettingsPrivacyScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 834
+    },
+    "SettingsProfileScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 910
+    },
+    "SettingsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1127
+    },
+    "SettingsSignInMethodsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 330
+    },
+    "SettingsUnitsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 473
+    },
+    "SettingsWorkoutScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 749
+    },
+    "ShareCardScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1630
+    },
+    "SnapshotsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 243
+    },
+    "StartChoiceScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 519
+    },
+    "TrainingConsiderationsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2804
+    },
+    "VolumeHeatmapScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 2407
+    },
+    "VolumeHeatmapScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3447
+    },
+    "VolumeHeatmapScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3447
+    },
+    "WeeklyCheckInScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1280
+    },
+    "WeeklyStoryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 689
+    },
+    "WelcomeScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 408
+    },
+    "WellbeingCheckScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 1023
+    },
+    "WorkoutHistoryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 4195
+    },
+    "WorkoutSummaryScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 4200
+    },
+    "WorkoutSummaryScreen|history": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 3065
+    },
+    "YearOfLiftsScreen|block": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 574
+    },
+    "YearOfLiftsScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 558
+    },
+    "YearOfLiftsScreen|month": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 558
+    },
+    "YouScreen|day0": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 865
+    },
+    "YouScreen|decision": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 926
+    },
+    "YouScreen|default": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 945
+    },
+    "YouScreen|light": {
+      "state": "content",
+      "drew": true,
+      "heightPx": 945
+    }
+  }
+}

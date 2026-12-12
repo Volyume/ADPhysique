@@ -110,7 +110,7 @@ export default function SettingsFaqScreen() {
   const live = buildLiveStyles(t);
 
   return (
-    <SettingsPage title="Help & FAQ">
+    <SettingsPage title="Help and FAQ">
       <Text style={[styles.intro, live.intro]}>
         Answers to what people ask most. Nothing here needs a connection.
       </Text>

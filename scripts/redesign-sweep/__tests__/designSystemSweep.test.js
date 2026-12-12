@@ -159,6 +159,52 @@ describe('the shared kit files this piece adds return zero', () => {
   });
 });
 
+// LOC-873: the exit code is the check. A sweep that prints violations and exits 0 cannot
+// gate CI or an integration spec (found by qa-haiku-1 on LOC-865).
+describe('exit code: non-zero whenever a violation is reported', () => {
+  const os = require('node:os');
+  const SWEEP = path.join(ROOT, 'scripts/redesign-sweep/design-system-sweep.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-exit-'));
+  const dirty = path.join(dir, 'Dirty.js');
+  const clean = path.join(dir, 'Clean.js');
+  const allowed = path.join(dir, 'Allowed.js');
+  fs.writeFileSync(dirty, 'const s = { padding: 14, color: "#fff" };\n');
+  fs.writeFileSync(clean, 'const s = { padding: 16 };\n');
+  fs.writeFileSync(allowed, '// sweep-allow off-token-spacing: matches the native control\nconst s = { padding: 14 };\n');
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => {
+    try { return { status: 0, out: execFileSync('node', [SWEEP, ...args], { cwd: ROOT, encoding: 'utf8' }) }; }
+    catch (e) { return { status: e.status, out: String(e.stdout) }; }
+  };
+
+  test('a file with a violation exits 1 with no flag at all', () => {
+    const r = run(dirty);
+    expect(r.out).toContain('Total: 2 violations');
+    expect(r.status).toBe(1);
+  });
+  test('a clean file exits 0, and a site allowed with a reason is not a violation', () => {
+    expect(run(clean).status).toBe(0);
+    const r = run(allowed);
+    expect(r.out).toContain('1 site allowed by sweep-allow');
+    expect(r.status).toBe(0);
+  });
+  test('one dirty file among clean ones still fails the run, in text and in --json', () => {
+    expect(run(clean, dirty, clean).status).toBe(1);
+    const r = run('--json', dirty);
+    expect(JSON.parse(r.out).counts['off-token-spacing']).toBe(1);
+    expect(r.status).toBe(1);
+  });
+  test('--report-only prints the same report and exits 0; --strict is the same as the default', () => {
+    const report = run('--report-only', dirty);
+    expect(report.out).toContain('Total: 2 violations');
+    expect(report.status).toBe(0);
+    expect(run('--strict', dirty).status).toBe(1);
+  });
+  test('no file given is exit 2, not a pass', () => {
+    expect(run().status).toBe(2);
+  });
+});
+
 describe('sweep-allow: an allowance is visible and needs a reason', () => {
   const sweepFile = (src) => sweepSource('src/components/X.js', src);
   test('a marked site moves from hits to allowed, with its reason', () => {

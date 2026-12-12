@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
 } from 'react-native';
@@ -62,6 +62,7 @@ import HomeBlockShapeSheet from '../components/HomeBlockShapeSheet';
 import HomeChangeWorkoutSheet from '../components/HomeChangeWorkoutSheet';
 import BottomSheet from '../components/BottomSheet';
 import SessionIntentSheet from '../components/SessionIntentSheet';
+import useSessionStart from '../hooks/useSessionStart';
 import * as haptics from '../lib/haptics';
 import { buildCoachBrief } from '../lib/homeCoachBrief';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
@@ -86,7 +87,6 @@ import {
   FIRST_CHECKIN_MIN_DAYS,
   MIN_WEIGH_INS,
 } from '../lib/trialActivation';
-import { computeAndLogSessionAdjustments } from '../lib/sessionAdjustments';
 // D224 (founder order 2026-10-11: "Remove the recovery data from today. I
 // don't want it there full stop."): Today reads no recovery estimate, no
 // soreness, sleep, energy or fatigue reading and no recovery-driven
@@ -94,7 +94,7 @@ import { computeAndLogSessionAdjustments } from '../lib/sessionAdjustments';
 // recovery week stays (the plan's own calendar, not a reading).
 import { heroPlanLabel, weekCompleteLine } from '../lib/planDisplay';
 import { resolveActivationNudge, activationBannerLine, NUDGE_STAGE, NUDGE_WINDOW_GRACE_MS } from '../lib/activationNudge';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateCrossTab, openLiveWorkout } from '../navigation/navigateCrossTab';
 import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
@@ -359,7 +359,6 @@ export default function HomeScreen({ navigation, route }) {
   const [planAllWorkouts, setPlanAllWorkouts] = useState([]);
   const [selectedWorkoutOverride, setSelectedWorkoutOverride] = useState(null);
   const [showChangeWorkout, setShowChangeWorkout] = useState(false);
-  const [isStartingWorkout, setIsStartingWorkout] = useState(false);
   const [lastSession, setLastSession] = useState(null);
   // The WorkoutSummary params for that session, from the shared producer and the shared
   // exercise lookup (the same ones Train and History open the summary with), so the
@@ -441,7 +440,6 @@ export default function HomeScreen({ navigation, route }) {
   const [hytNothingSetUp, setHytNothingSetUp] = useState(false);
   const [showCoachingNudge, setShowCoachingNudge] = useState(false);
   const [totalSessions, setTotalSessions] = useState(0);
-  const [showIntentPrompt, setShowIntentPrompt] = useState(false);
   // R2-1: single-flight guard across every start surface (the start button
   // here; Repeat starts from Train since D231). Synchronous ref, so a
   // double-tap or a second surface can never queue a second intent-sheet open
@@ -462,7 +460,6 @@ export default function HomeScreen({ navigation, route }) {
   // guard, which stays for the same-render double-entry protection this
   // state cannot provide by itself.
   const [preparingPlan, setPreparingPlan] = useState(false);
-  const startFlowRef = useRef(false);
   // COMP-008: the three "walked-in-with" readiness facts are captured by the
   // pre-workout prompt (SessionIntentSheet, D231: shared with Train's Repeat),
   // which hands them to confirmStart with the intent.
@@ -510,7 +507,12 @@ export default function HomeScreen({ navigation, route }) {
 
   // Fatigue trend mini-graph
 
-  const pendingStartRef = React.useRef(null); // ({ routineId, initialExercises })
+  // F-296: Today's Start and every Train door run this one start path (readiness
+  // ask, createWorkout, session adjustments); see src/lib/sessionStart.js.
+  const sessionStart = useSessionStart({
+    navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast,
+  });
+  const isStartingWorkout = sessionStart.starting;
 
   const scrollRef = useRef(null);
   useScrollToTop(scrollRef);
@@ -534,7 +536,7 @@ export default function HomeScreen({ navigation, route }) {
     useCallback(() => {
       // Reset starting flag when screen regains focus (prevents "Session in Progress"
       // flashing during the navigation transition away to ActiveWorkout)
-      setIsStartingWorkout(false);
+      sessionStart.resetStarting();
       if (user?.id) {
         if (!seeded) {
           seedRoutinesIfNeeded(user.id).catch((e) => logWarn('HomeScreen.seedRoutines', e?.message));
@@ -1772,14 +1774,9 @@ export default function HomeScreen({ navigation, route }) {
     // between the two.
     const target = selectedWorkoutOverride || nextWorkout;
     if (!target?.routine) return;
-    // R2-1 (founder defect, build 2684): a second trigger while the routine
-    // was still loading (or the sheet already up / a start committing) queued
-    // a second prompt-open that resolved AFTER the workout began - and the
-    // shared BottomSheet floats above the navigator, so the ask re-appeared
-    // over the live session. One start flow at a time; the ref is synchronous
-    // so a rapid double-tap can't race the state reads.
-    if (startFlowRef.current || showIntentPrompt || isStartingWorkout) return;
-    startFlowRef.current = true;
+    // R2-1 (founder defect, build 2684): one start flow at a time. The shared
+    // start path refuses a second trigger while the routine is still loading,
+    // the sheet is up or a start is committing.
     try {
       const routine = target.routine;
       const withExercises = await getRoutineExercisesWithDetails(routine.id);
@@ -1793,7 +1790,7 @@ export default function HomeScreen({ navigation, route }) {
         groupKind: routineExercise?.groupKind ?? null,
         roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
       }));
-      pendingStartRef.current = {
+      await sessionStart.begin({
         routineId: routine.id,
         initialExercises,
         starter,
@@ -1803,65 +1800,11 @@ export default function HomeScreen({ navigation, route }) {
         // choice may resolve another routine in this week but cannot move the
         // workout into the calendar's later week.
         mesocycleWeekId: programmePosition?.activeWeekId,
-      };
-      // D2 (founder decision 2026-07-03, Option A): a user who opted out of
-      // the readiness ask starts immediately with NO readiness signal, the
-      // exact Skip path, all-null inputs. Coaching input is never fabricated;
-      // with nothing stated, session adjustments simply do not fire
-      // (READINESS_RULES has no null key). Re-read each start so flipping the
-      // Settings toggle takes effect on the very next session.
-      const promptOff = await AsyncStorage.getItem('@volyume_intent_prompt_off').catch(() => null);
-      if (promptOff === 'true') {
-        confirmStart(null, { soreness24hBefore: null, sleepQuality: null, energyScore: null });
-        return;
-      }
-      // The sheet clears any readiness from a previously-cancelled prompt each
-      // time it opens, so each session starts from blank chips.
-      setShowIntentPrompt(true);
+      });
     } catch (e) {
-      setIsStartingWorkout(false);
       logError('HomeScreen.handleStartNextWorkout', e, { userId: user?.id, routineId: target?.routine?.id });
       toast.show('Could not load that workout. Please try again.', { variant: 'error' });
-    } finally {
-      startFlowRef.current = false;
     }
-  }
-
-  // COMP-008: an intent tap carries whatever readiness chips were set; Skip
-  // passes intent null and no readiness (see SessionIntentSheet). The values
-  // flow straight into createWorkout, which writes them to the workout row.
-  async function confirmStart(intent, readinessOverride) {
-    setShowIntentPrompt(false);
-    const pending = pendingStartRef.current;
-    if (!pending) return;
-    setIsStartingWorkout(true);
-    try {
-      const workout = await createWorkout(user.id, pending.routineId, {
-        intent,
-        ...readinessOverride,
-        mesocycleWeekId: pending.mesocycleWeekId,
-      });
-      startWorkout(workout, pending.initialExercises);
-      // Always pass starterSession explicitly so a normal start can never inherit
-      // a stale starterSession:true param on a reused ActiveWorkout instance.
-      navigation.navigate('ActiveWorkout', {
-        starterSession: !!pending.starter,
-        starterRoutineName: pending.routineName,
-      });
-      // COMP-015 (FOUNDER DECISION: fully free, applies to everyone now):
-      // compute + log this session's adjustments in the background so it
-      // never delays the session opening. The line appears a moment later
-      // once the local reads resolve. Runs once per start; a crash-recovery
-      // restore rehydrates the result instead of recomputing.
-      computeAndLogSessionAdjustments({ userId: user.id, workout, exercises: pending.initialExercises })
-        .then(setSessionAdjustments)
-        .catch(() => {});
-    } catch (e) {
-      setIsStartingWorkout(false);
-      logError('HomeScreen.confirmStart', e, { userId: user?.id, routineId: pending?.routineId, intent });
-      toast.show('Could not start that workout. Please try again.', { variant: 'error' });
-    }
-    pendingStartRef.current = null;
   }
 
   // Blank session: no plan, no routine, no preloaded exercises. The
@@ -2677,7 +2620,7 @@ export default function HomeScreen({ navigation, route }) {
         {hasActiveWorkout ? (
           <PressableCard
             style={[styles.continueCard, live.continueCard]}
-            onPress={() => navigation.navigate('ActiveWorkout')}
+            onPress={() => openLiveWorkout(navigation)}
             accessibilityLabel="Continue active workout"
           >
             <View style={styles.continueInner}>
@@ -3232,11 +3175,7 @@ export default function HomeScreen({ navigation, route }) {
           EP-06/UI-01 `scroll`) moved verbatim to SessionIntentSheet so Train's
           Repeat asks the same question the same way. What a choice does stays
           here: confirmStart. */}
-      <SessionIntentSheet
-        visible={showIntentPrompt}
-        onClose={() => { setShowIntentPrompt(false); pendingStartRef.current = null; }}
-        onConfirm={confirmStart}
-      />
+      <SessionIntentSheet {...sessionStart.sheetProps} />
       {/* Sharpener: one dismissible what's-new sheet per update. */}
       {/* D139: the first plan is previewed before it is built. The sheet
           shows the prospective week, what a block is, and what happens to

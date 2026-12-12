@@ -40,6 +40,110 @@ const hyphenJoinRules = [
   },
 ];
 
+// The design-system rule lists, written once. Flat config replaces a repeated
+// rule key per file rather than merging it, so each file group spreads the
+// lists it needs instead of keeping its own copy (copies drift: the HomeScreen
+// block once lacked the clipped-drama tails).
+const tokenRules = [
+  {
+    selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
+    message: 'No hardcoded hex colours in screens/components. Use a theme token (colors.*) or withAlpha().',
+  },
+  {
+    selector: "Literal[value=/^rgba?\\(/]",
+    message: 'No hardcoded rgba()/rgb() in screens/components. Use a theme token or withAlpha(colors.*, a).',
+  },
+  {
+    // A2-047: the `colors.primary + '50'` hex-alpha concat. Slips past the
+    // literal guards (the '50' is not a colour literal) but breaks the
+    // moment a token becomes rgba(). Use withAlpha(token, alpha) instead.
+    selector: "BinaryExpression[operator='+'] > Literal.right[value=/^[0-9a-fA-F]{2}$/]",
+    message: "No hex-alpha concat (token + '50'). Use withAlpha(token, alpha) so it survives rgba() tokens.",
+  },
+  {
+    // A2-047: the `${token}50` template form of the same hex-alpha concat.
+    selector: "TemplateElement[tail=true][value.cooked=/^[0-9a-fA-F]{2}$/]",
+    message: 'No hex-alpha template (`${token}50`). Use withAlpha(token, alpha).',
+  },
+  {
+    selector: "Property[key.name='fontSize'] > Literal[raw=/^[0-9]/]",
+    message: 'No raw fontSize literal. Use a type role (type.body, type.h2…) or fontSize.* token. (Intentional hero/display sizes: add a scoped eslint-disable with a reason.)',
+  },
+  {
+    selector: "Property[key.name='fontWeight'] > Literal",
+    message: 'No raw fontWeight literal. Use a type role or fontWeight.* token.',
+  },
+  {
+    // D3 (design campaign 2026-07-09): letterSpacing stays neutral (0)
+    // everywhere except two named tokens. Raw literals drifted to 7
+    // different ad-hoc values on uppercase labels alone. Use
+    // letterSpacing.overline for uppercase section/eyebrow micro-labels,
+    // letterSpacing.wordmark for the two named brand-wordmark sites
+    // (SettingsAbout app name, PRCelebration hero), or omit the
+    // property entirely (0 is the RN default).
+    selector: "Property[key.name='letterSpacing'] > Literal[raw=/^-?[0-9]/]",
+    message: 'No raw letterSpacing literal. Use letterSpacing.overline, letterSpacing.wordmark, or omit the property (0 is the default).',
+  },
+];
+
+// Voice-rule copy gate (CLAUDE.md "Voice and copy" + "No AI fingerprint").
+// Guards displayed copy the way the token rules guard colour: no em dashes, no
+// spaced-hyphen joins, no machine-tell marketing words, no clipped-drama
+// tails. Strings + JSX text only, so code comments are out of scope. If a
+// flagged word is ever genuinely needed in copy, add a scoped eslint-disable
+// with a reason (same escape hatch as the hero numerals).
+const copyRules = [
+  {
+    selector: "Literal[value=/\\u2014/]",
+    message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
+  },
+  {
+    selector: "JSXText[value=/\\u2014/]",
+    message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
+  },
+  ...hyphenJoinRules,
+  {
+    selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
+    message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
+  },
+  {
+    selector: "JSXText[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
+    message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
+  },
+  // Clipped-drama tails (founder rule 2026-07-11, R-campaign): copy like
+  // "Yours free, always" / "No ads, ever" reads as AI-register marketing, not
+  // plain British English. Ban the ", always/ever/forever" tail at a sentence
+  // or string end; state the fact plainly ("No ads", "What stays free").
+  {
+    selector: "Literal[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
+    message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
+  },
+  {
+    selector: "JSXText[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
+    message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
+  },
+];
+
+// F-384 (LOC-873): a touchable with no accessibilityLabel, an ERROR in every
+// screen and component (it was HomeScreen.js only, a warning elsewhere).
+// eslint-plugin-react-native-a11y's has-valid-accessibility-descriptors is
+// satisfied by ANY of role/accessibilityRole/accessibilityLabel/
+// accessibilityActions/accessible, so a bare accessibilityRole="button" with no
+// label passes it even on an icon-only button TalkBack cannot describe (audit
+// item 10, 2026-07-08). A spread is not read (what it carries is unknown).
+const touchableLabelRule = {
+  // A touchable that is explicitly out of the accessibility tree (accessible={false},
+  // accessibilityElementsHidden, importantForAccessibility="no") is a layout
+  // container or a visual duplicate of a labelled control: a screen reader never
+  // lands on it, so it needs no label.
+  selector: "JSXOpeningElement[name.name=/^(TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback|Pressable|PressableCard)$/]"
+    + ":not(:has(JSXAttribute[name.name='accessibilityLabel'])):not(:has(JSXSpreadAttribute))"
+    + ":not(:has(JSXAttribute[name.name='accessible'][value.expression.value=false]))"
+    + ":not(:has(JSXAttribute[name.name='accessibilityElementsHidden']:not([value.expression.value=false])))"
+    + ":not(:has(JSXAttribute[name.name='importantForAccessibility'][value.value=/^no/]))",
+  message: 'Touchable is missing accessibilityLabel (audit item 10: TalkBack cannot describe it without one). Add one, or accessibilityRole alone only where the visible text already says everything TalkBack needs.',
+};
+
 // React Native / Hermes runtime globals, so `no-undef` does not fire on them.
 const rnGlobals = {
   __DEV__: 'readonly',
@@ -211,7 +315,10 @@ module.exports = [
     // The F3/F5 cleanup cleared every violation, so these are now CI errors
     // and drift is blocked. The handful of intentional large hero/display
     // numerals (e.g. the 96px Year-of-Lifts number) carry a scoped
-    // eslint-disable with a reason.
+    // eslint-disable with a reason. The rule lists are the constants above,
+    // so a rule added once reaches every screen and component (LOC-873: the
+    // old copy for HomeScreen alone had drifted and lacked the clipped-drama
+    // tails).
     files: ['src/screens/**/*.js', 'src/components/**/*.js'],
     ignores: [
       '**/__tests__/**',
@@ -222,196 +329,18 @@ module.exports = [
       'src/screens/ShareCardScreen.js',
     ],
     rules: {
-      'no-restricted-syntax': ['error',
-        {
-          selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
-          message: 'No hardcoded hex colours in screens/components. Use a theme token (colors.*) or withAlpha().',
-        },
-        {
-          selector: "Literal[value=/^rgba?\\(/]",
-          message: 'No hardcoded rgba()/rgb() in screens/components. Use a theme token or withAlpha(colors.*, a).',
-        },
-        {
-          // A2-047: the `colors.primary + '50'` hex-alpha concat. Slips past the
-          // literal guards (the '50' is not a colour literal) but breaks the
-          // moment a token becomes rgba(). Use withAlpha(token, alpha) instead.
-          selector: "BinaryExpression[operator='+'] > Literal.right[value=/^[0-9a-fA-F]{2}$/]",
-          message: "No hex-alpha concat (token + '50'). Use withAlpha(token, alpha) so it survives rgba() tokens.",
-        },
-        {
-          // A2-047: the `${token}50` template form of the same hex-alpha concat.
-          selector: "TemplateElement[tail=true][value.cooked=/^[0-9a-fA-F]{2}$/]",
-          message: 'No hex-alpha template (`${token}50`). Use withAlpha(token, alpha).',
-        },
-        {
-          selector: "Property[key.name='fontSize'] > Literal[raw=/^[0-9]/]",
-          message: 'No raw fontSize literal. Use a type role (type.body, type.h2…) or fontSize.* token. (Intentional hero/display sizes: add a scoped eslint-disable with a reason.)',
-        },
-        {
-          selector: "Property[key.name='fontWeight'] > Literal",
-          message: 'No raw fontWeight literal. Use a type role or fontWeight.* token.',
-        },
-        {
-          // D3 (design campaign 2026-07-09): letterSpacing stays neutral (0)
-          // everywhere except two named tokens. Raw literals drifted to 7
-          // different ad-hoc values on uppercase labels alone. Use
-          // letterSpacing.overline for uppercase section/eyebrow micro-labels,
-          // letterSpacing.wordmark for the two named brand-wordmark sites
-          // (SettingsAbout app name, PRCelebration hero), or omit the
-          // property entirely (0 is the RN default).
-          selector: "Property[key.name='letterSpacing'] > Literal[raw=/^-?[0-9]/]",
-          message: 'No raw letterSpacing literal. Use letterSpacing.overline, letterSpacing.wordmark, or omit the property (0 is the default).',
-        },
-        // Voice-rule copy gate (CLAUDE.md "Voice and copy" + "No AI
-        // fingerprint"). Guards displayed copy the way the rules above guard
-        // colour: no em dashes, no machine-tell marketing words. Strings +
-        // JSX text only, so code comments are out of scope. If a flagged word
-        // is ever genuinely needed in copy, add a scoped eslint-disable with a
-        // reason (same escape hatch as the hero numerals).
-        {
-          selector: "Literal[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        {
-          selector: "JSXText[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        ...hyphenJoinRules,
-        {
-          selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        {
-          selector: "JSXText[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        // Clipped-drama tails (founder rule 2026-07-11, R-campaign): copy
-        // like "Yours free, always" / "No ads, ever" reads as AI-register
-        // marketing, not plain British English. Ban the ", always/ever/
-        // forever" tail at a sentence or string end; state the fact plainly
-        // ("No ads", "What stays free") instead.
-        {
-          selector: "Literal[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
-          message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
-        },
-        {
-          selector: "JSXText[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
-          message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...tokenRules, ...copyRules, touchableLabelRule],
     },
   },
   {
-    // Ultimate audit item 10 (2026-07-08): a11y touchable-without-label.
-    // eslint-plugin-react-native-a11y's has-valid-accessibility-descriptors
-    // rule (registered above as a repo-wide WARN) is satisfied by ANY of
-    // role/accessibilityRole/accessibilityLabel/accessibilityActions/
-    // accessible, so a bare accessibilityRole="button" with no label already
-    // passes it, even on an icon-only button TalkBack cannot describe. Repo-
-    // wide errors were measured and rejected: forcing accessibilityLabel
-    // across src/screens + src/components trips 53 pre-existing violations
-    // today (counted 2026-07-08, same selector as below) and would break the
-    // lint gate outright. Scoped
-    // here to HomeScreen.js only, now that it is clean, so it cannot
-    // regress; widen file-by-file as each screen is swept (see audit item 10
-    // for the repo-wide backlog this intentionally leaves for a founder
-    // decision on scope/scheduling). This block must repeat every selector
-    // from the design-system guard block above (same files), because flat
-    // config replaces a repeated rule key per file rather than merging it.
-    files: ['src/screens/HomeScreen.js'],
-    rules: {
-      'no-restricted-syntax': ['error',
-        {
-          selector: "Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]",
-          message: 'No hardcoded hex colours in screens/components. Use a theme token (colors.*) or withAlpha().',
-        },
-        {
-          selector: "Literal[value=/^rgba?\\(/]",
-          message: 'No hardcoded rgba()/rgb() in screens/components. Use a theme token or withAlpha(colors.*, a).',
-        },
-        {
-          selector: "BinaryExpression[operator='+'] > Literal.right[value=/^[0-9a-fA-F]{2}$/]",
-          message: "No hex-alpha concat (token + '50'). Use withAlpha(token, alpha) so it survives rgba() tokens.",
-        },
-        {
-          selector: "TemplateElement[tail=true][value.cooked=/^[0-9a-fA-F]{2}$/]",
-          message: 'No hex-alpha template (`${token}50`). Use withAlpha(token, alpha).',
-        },
-        {
-          selector: "Property[key.name='fontSize'] > Literal[raw=/^[0-9]/]",
-          message: 'No raw fontSize literal. Use a type role (type.body, type.h2…) or fontSize.* token. (Intentional hero/display sizes: add a scoped eslint-disable with a reason.)',
-        },
-        {
-          selector: "Property[key.name='fontWeight'] > Literal",
-          message: 'No raw fontWeight literal. Use a type role or fontWeight.* token.',
-        },
-        {
-          selector: "Property[key.name='letterSpacing'] > Literal[raw=/^-?[0-9]/]",
-          message: 'No raw letterSpacing literal. Use letterSpacing.overline, letterSpacing.wordmark, or omit the property (0 is the default).',
-        },
-        {
-          selector: "Literal[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        {
-          selector: "JSXText[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        ...hyphenJoinRules,
-        {
-          selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        {
-          selector: "JSXText[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        {
-          selector: "JSXOpeningElement[name.name=/^(TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback|Pressable)$/]:not(:has(JSXAttribute[name.name='accessibilityLabel'])):not(:has(JSXSpreadAttribute))",
-          message: 'Touchable is missing accessibilityLabel (audit item 10: TalkBack cannot describe it without one). Add one, or accessibilityRole alone only where the visible text already says everything TalkBack needs.',
-        },
-      ],
-    },
-  },
-  {
-    // The copy half of the gate above also applies to ShareCardScreen, which
-    // is exempt from the block above only for its legitimately-literal offline
-    // HTML palette. Scoped to that one file so it does not collide with the
-    // block above (different files, so no-restricted-syntax does not override).
+    // The copy and label half of the gate above also applies to
+    // ShareCardScreen, which is exempt from the block above only for its
+    // legitimately-literal offline HTML palette. Scoped to that one file so it
+    // does not collide with the block above (different files, so
+    // no-restricted-syntax does not override).
     files: ['src/screens/ShareCardScreen.js'],
     rules: {
-      'no-restricted-syntax': ['error',
-        {
-          selector: "Literal[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        {
-          selector: "JSXText[value=/\\u2014/]",
-          message: 'No em dash (—) in user-facing copy. Use a full stop, comma, or colon (CLAUDE.md voice rule).',
-        },
-        ...hyphenJoinRules,
-        {
-          selector: "Literal[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        {
-          selector: "JSXText[value=/\\b(?:delve|leverage|utili[sz]e|facilitate|seamless(?:ly)?|streamlin(?:e|es|ed|ing)|robust|comprehensive)\\b/i]",
-          message: 'Machine-tell word in copy (CLAUDE.md "No AI fingerprint"). Rewrite in plain spoken voice.',
-        },
-        // Clipped-drama tails (founder rule 2026-07-11, R-campaign): copy
-        // like "Yours free, always" / "No ads, ever" reads as AI-register
-        // marketing, not plain British English. Ban the ", always/ever/
-        // forever" tail at a sentence or string end; state the fact plainly
-        // ("No ads", "What stays free") instead.
-        {
-          selector: "Literal[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
-          message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
-        },
-        {
-          selector: "JSXText[value=/,\\s*(?:always|ever|forever)(?:[.!]|\\s*$)/i]",
-          message: 'Clipped-drama tail (", always" / ", ever" / ", forever") in copy. State the fact plainly (founder voice rule 2026-07-11).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...copyRules, touchableLabelRule],
     },
   },
   {

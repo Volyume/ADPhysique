@@ -71,6 +71,7 @@ import { audit } from '../lib/observability';
 import { logError } from '../lib/errorLog';
 import { mealSlotLabel } from '../lib/food/mealSlots';
 import * as haptics from '../lib/haptics';
+import { plural } from '../lib/displayFormat';
 
 export default function MyMealsScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
@@ -354,7 +355,7 @@ export default function MyMealsScreen({ navigation, route }) {
         <View style={styles.rowText}>
           <T role="label" numberOfLines={1}>{item.name}</T>
           <T role="detail" tone="muted">
-            {joinDot(`${item.itemCount} ${item.itemCount === 1 ? 'food' : 'foods'}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`)}
+            {joinDot(`${item.itemCount} ${plural(item.itemCount, 'food')}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`)}
           </T>
         </View>
         <View style={styles.rowActions}>

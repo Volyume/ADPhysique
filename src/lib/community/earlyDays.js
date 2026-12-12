@@ -6,6 +6,7 @@
  */
 
 import { profileUrl } from './links';
+import { plural } from '../displayFormat';
 
 /**
  * The founder's real Community handle: the one person shown as the host on
@@ -101,11 +102,11 @@ export function cohortCountLine({ own, others, rosterMode = false, trainedToday 
   const n = Math.max(0, Number(others) || 0);
   const k = Math.max(0, Number(trainedToday) || 0);
   if (!own) {
-    const base = `${n} ${n === 1 ? 'member' : 'members'}`;
+    const base = `${n} ${plural(n, 'member')}`;
     return rosterMode ? `${base} · ${k} trained today` : base;
   }
   if (n === 0) return 'Just you so far';
-  const base = `You and ${n} ${n === 1 ? 'other' : 'others'}`;
+  const base = `You and ${n} ${plural(n, 'other')}`;
   return rosterMode ? `${base} · ${k} trained today` : base;
 }
 

@@ -26,7 +26,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'HowYouTrainAddScreen.js'
 
 describe('every step shares one shape', () => {
   test('title, step count, announced and focused heading', () => {
-    expect(src).toContain("const screenTitle = edit ? 'Change this' : 'Add something';");
+    expect(src).toContain("const screenTitle = edit ? 'Change this' : 'Add an injury or limitation';");
     expect(src).toMatch(/Step \$\{pos\.index\} of \$\{pos\.total\}/);
     expect(src).toContain('AccessibilityInfo.announceForAccessibility(`${where}${stepTitle}`)');
     expect(src).toContain('AccessibilityInfo.setAccessibilityFocus(node)');
@@ -75,7 +75,7 @@ describe('honesty at the end (adversarial review 2026-09-03)', () => {
   test('a failed library load shows a retry, never a blank screen', () => {
     expect(src).toContain("libraryStatus === 'failed'");
     expect(src).toContain('<Button title="Try again" onPress={loadLibrary} />');
-    expect(src).toContain('Volyume could not load your exercise list just now. Nothing has changed.');
+    expect(src).toContain('Volyume could not load your exercise list. Nothing has changed.');
   });
   test('the consent grant has an error path', () => {
     expect(src).toMatch(/try \{ ok = await grantCapabilityConsent\(userId, \{\}\); \} catch \(e\) \{/);

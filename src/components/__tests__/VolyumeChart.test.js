@@ -126,7 +126,8 @@ describe('LT-6: gridline contrast', () => {
     const r2 = ratio(colors.border, colors.background);
     expect(r2).toBeGreaterThanOrEqual(3);
     // Pin the computed value so a token change is a deliberate, visible diff.
-    expect(r2).toBeCloseTo(3.44, 1);
+    // 3.44 until LOC-873 (F-313) darkened the outline #858B91 to #7A8187 so it clears 3:1 on the grey steps too.
+    expect(r2).toBeCloseTo(3.95, 1);
   });
 
   test('flag on: theme.border clears the 3:1 non-text bar against surface', () => {

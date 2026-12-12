@@ -13,6 +13,7 @@
 const {
   useAppStore,
   mountScreen,
+  requireScreen,
   unmountTree,
   SCREENS_TO_SWEEP,
   STATE_VARIANTS,
@@ -61,9 +62,7 @@ describe('Fuzz: 20-tap chains across 10 seeds on every Pro screen', () => {
   for (const screenName of SCREENS_TO_SWEEP) {
     test(`${screenName}: random 20-tap chains × 10 seeds`, async () => {
       useAppStore.setState(PRO_LOADED);
-      let Screen;
-      try { Screen = require(`../screens/${screenName}`).default; } catch (_) { return; }
-      if (!Screen) return;
+      const Screen = requireScreen(screenName);
       let tree = null;
       try {
         const heavy = FUZZ_HEAVY[screenName];
@@ -72,7 +71,6 @@ describe('Fuzz: 20-tap chains across 10 seeds on every Pro screen', () => {
           : null;
         const result = await mountScreen(Screen, {}, { commitCounter });
         tree = result.tree;
-        if (!tree) return;
         const allFailures = [];
         for (let seed = 1; seed <= 10; seed++) {
           const rand = seedRand(seed * 1000 + screenName.length);

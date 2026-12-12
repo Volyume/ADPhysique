@@ -264,11 +264,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 
@@ -537,7 +532,14 @@ async function plansStarts() {
   let routineId = null;
   if (button) {
     spies.createWorkout.mockClear();
-    await TestRenderer.act(async () => { button.props.onPress(); });
+    // F-296: Train's Start runs the readiness ask like Today's. This test is about WHICH
+    // session each surface names, so the standing opt-out answers the ask (the Skip path).
+    await AsyncStorage.setItem('@volyume_intent_prompt_off', 'true');
+    await TestRenderer.act(async () => {
+      button.props.onPress();
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    });
+    await AsyncStorage.removeItem('@volyume_intent_prompt_off');
     routineId = spies.createWorkout.mock.calls.map((c) => c[1])[0] ?? null;
   }
   return { routineId, weekComplete, hasStartButton: !!button, tree };

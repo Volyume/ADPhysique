@@ -54,6 +54,7 @@ import { recoveryHours, recoveryBandHours, REFERENCE_SETS } from './constants';
 import { muscleVerb } from './nextWorkoutRecommendation';
 import { readyWindow, readyHoursAfterOneSession } from './muscleRecoveryModel';
 import { readyByClause } from './nextInPlan';
+import { plural } from '../displayFormat';
 
 const HOUR_MS = 3600000;
 
@@ -290,7 +291,7 @@ export function durationText(hours) {
   if (!Number.isFinite(hours) || hours < 1) return 'less than an hour';
   if (hours < 36) {
     const h = Math.round(hours);
-    return `${h} ${h === 1 ? 'hour' : 'hours'}`;
+    return `${h} ${plural(h, 'hour')}`;
   }
   const d = daysText(hours);
   return `${d} ${d === '1' ? 'day' : 'days'}`;

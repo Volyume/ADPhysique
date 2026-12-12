@@ -27,7 +27,7 @@ describe('recordDetailText', () => {
   });
 
   test('the person\'s unit is printed', () => {
-    expect(norm(recordDetailText({ type: 'heaviest_weight', weight: 70, reps: 8 }, 'lbs'))).toBe('New best: 70 lbs × 8');
+    expect(norm(recordDetailText({ type: 'heaviest_weight', weight: 70, reps: 8 }, 'lbs'))).toBe('New best: 70 lb × 8');
   });
 
   test('a most-reps record says reps, not a heavier lift', () => {

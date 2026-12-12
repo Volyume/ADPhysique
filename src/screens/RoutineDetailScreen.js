@@ -19,6 +19,7 @@ import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
+import { formatRange } from '../lib/displayFormat';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import { getCurrentWeekPlanSets } from '../lib/sessionAdjustments';
 import {
@@ -28,7 +29,7 @@ import {
 import SegmentedControl from '../components/SegmentedControl';
 import {
   getRoutineById, getRoutineExercisesWithDetails, getAllExercises,
-  addExerciseToRoutine, removeExerciseFromRoutine, createWorkout, updateRoutineExercise,
+  addExerciseToRoutine, removeExerciseFromRoutine, updateRoutineExercise,
   updateRoutineExerciseExercise, updateRoutineExerciseOrder, getActivePlan, getProgrammeById,
   getProgrammePlanFacts, setExerciseIntent, clearExerciseIntent, setExerciseSlotDefault,
   getActiveBlock, EXERCISE_INTENT, recordTypedSetCount,
@@ -45,7 +46,7 @@ import {
   computeDivisionCoverage, divisionCoverageLine,
 } from '../lib/divisionDiff';
 import { buildPlanInputs } from '../lib/planAutoGen';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import { getExerciseWhyThis, getSplitRationale } from '../lib/whyThisTemplates';
 import { explainSelection } from '../lib/planRationale';
 import { rankSwaps } from '../lib/swapEngine';
@@ -58,6 +59,8 @@ import { audit } from '../lib/observability';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
+import SessionIntentSheet from '../components/SessionIntentSheet';
+import useSessionStart from '../hooks/useSessionStart';
 import {
   confirmStructureChange, structureSwapFilter, saveStructureAdd, saveStructureRemove, restoreStructureRemove,
   keepTypedStructureCount,
@@ -71,7 +74,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { kg } from '../lib/format';
+import { kg, unitLabel } from '../lib/format';
 
 /**
  * T2-32 (D112 R5, closes audit T2-32): the plan-view marker for one routine
@@ -168,9 +171,7 @@ function MuscleTagRow({ exercises }) {
       {/* F-418: the chips wrap onto the next line instead of running off the card's edge. */}
       <View style={tagStyles.chipRow}>
         {coverage.map(({ muscle, count }) => {
-          const displayName =
-            MUSCLE_DISPLAY_NAMES[muscle] ||
-            muscle.charAt(0).toUpperCase() + muscle.slice(1).replace(/_/g, ' ');
+          const displayName = muscleDisplayName(muscle);
           const chipStyle = count >= 3
             ? [tagStyles.chipHigh, tagLive.chipHigh]
             : count === 2
@@ -202,13 +203,18 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const toast = useToast();
   const { routineId } = route.params || {};
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, userProfile, startWorkout, reduceMotion, units } = useAppStore(useShallow(s => ({
+  const { user, userProfile, startWorkout, setSessionAdjustments, reduceMotion, units } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
     startWorkout: s.startWorkout,
+    setSessionAdjustments: s.setSessionAdjustments,
     reduceMotion: s.accessibility?.reduceMotion,
     units: s.units,
   })));
+  // F-296: this routine's Start runs the one start path Today uses.
+  const sessionStart = useSessionStart({
+    navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast,
+  });
   const [routine, setRoutine] = useState(null);
   const [exercises, setExercises] = useState([]);
   const [showAddExercise, setShowAddExercise] = useState(false);
@@ -1234,7 +1240,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
       return;
     }
     try {
-      const workout = await createWorkout(user.id, routineId);
       // D219 lane A4 (design 4.12): a "Just this session" swap made here reaches
       // this workout, with the slot's sets and reps carried; the plan's own rows
       // are never changed.
@@ -1249,20 +1254,25 @@ export default function RoutineDetailScreen({ navigation, route }) {
         groupKind: routineExercise?.groupKind ?? null,
         roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
       }));
-      startWorkout(workout, initialExercises);
-      // The one-offs happened in a session now: log each as a session swap (never
-      // preference evidence), best-effort, and let them go.
-      for (const row of exercises) {
-        const held = sessionSwaps[row?.routineExercise?.id];
-        if (held?.exercise?.id && held.exercise.id !== row.exercise?.id) {
-          applyExerciseSwap({
-            userId: user.id, scope: SWAP_SCOPE.SESSION, routineId,
-            fromExercise: row.exercise, toExercise: held.exercise,
-          }).catch(() => { /* best effort: a failed log never fails the start */ });
-        }
-      }
-      setSessionSwaps({});
-      navigation.navigate('HomeTab', { screen: 'ActiveWorkout', initial: false });
+      await sessionStart.begin({
+        routineId,
+        initialExercises,
+        routineName: routine?.name,
+        // The one-offs happened in a session now: log each as a session swap (never
+        // preference evidence), best-effort, and let them go.
+        afterStart: () => {
+          for (const row of exercises) {
+            const held = sessionSwaps[row?.routineExercise?.id];
+            if (held?.exercise?.id && held.exercise.id !== row.exercise?.id) {
+              applyExerciseSwap({
+                userId: user.id, scope: SWAP_SCOPE.SESSION, routineId,
+                fromExercise: row.exercise, toExercise: held.exercise,
+              }).catch(() => { /* best effort: a failed log never fails the start */ });
+            }
+          }
+          setSessionSwaps({});
+        },
+      });
     } catch (e) {
       logError('RoutineDetailScreen.handleStartWorkout', e, { userId: user?.id, routineId });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
@@ -1437,13 +1447,13 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 {routineExercise?.groupKind === 'circuit' ? (
                   <>
                     {routineExercise.recommendedSets} round{routineExercise.recommendedSets === 1 ? '' : 's'} ·{' '}
-                    {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
+                    {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                     {routineExercise.roundRestSeconds ? ` · ${routineExercise.roundRestSeconds}s between rounds` : ''}
                   </>
                 ) : (
                   <>
                     {servedSets?.[routineExercise.id] ?? routineExercise.recommendedSets} sets ·{' '}
-                    {routineExercise.recommendedRepsMin}-{routineExercise.recommendedRepsMax} reps
+                    {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                     {routineExercise.restSeconds ? ` · ${routineExercise.restSeconds}s rest` : ''}
                   </>
                 )}
@@ -1454,9 +1464,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 </Text>
               ) : null}
               <Type role="detail" tone="muted">
-                {MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ||
-                  (exercise.primaryMuscle || '').charAt(0).toUpperCase() +
-                  (exercise.primaryMuscle || '').slice(1).replace(/_/g, ' ')}
+                {exercise.primaryMuscle ? muscleDisplayName(exercise.primaryMuscle) : ''}
               </Type>
               <View style={styles.exerciseNotes}>
                 {(() => {
@@ -1739,7 +1747,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 value={editStartWeight}
                 onChangeText={setEditStartWeight}
                 keyboardType="decimal-pad"
-                placeholder={units === 'lbs' ? 'lbs' : 'kg'}
+                placeholder={unitLabel(units)}
                 maxLength={6}
                 placeholderTextColor={t.colors.textMuted}
               />
@@ -1922,6 +1930,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         saveLabel="Swap in"
       />
       <PeekMenu ref={rowMenuRef} />
+      <SessionIntentSheet {...sessionStart.sheetProps} />
     </SafeAreaView>
   );
 }

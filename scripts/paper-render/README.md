@@ -84,6 +84,38 @@ because the first tap on suggested numbers only confirms them, and mounts the ap
 record line or the toast is missing, so the render shows as FAIL instead of a picture of a state not reached.
 `loggerPrState.test.js` pins the wiring. The weight in the toast is the seeded persona's, not the approved frame's
 sample figure.
+## The stored reference, and what a run deletes (LOC-873, F-385, F-386)
+
+**A stored reference.** `docs/design/render-reference/412-redesign.json` is the Jest
+stage's result for every registered screen at 412 wide, text scale 1, the redesign on
+(the shipped look), recorded from main `ad4a66da3` plus the LOC-873 branch: per screen,
+did it mount, what kind of page it is (content, loading, error) and how tall the page
+the converter built is. `scripts/paper-render/referenceCheck.js` records and compares:
+
+```
+# the Jest stage alone (about four minutes, no Chromium), then:
+node scripts/paper-render/referenceCheck.js compare <scratch>/paper-render-work/report-data.json docs/design/render-reference/412-redesign.json
+node scripts/paper-render/referenceCheck.js record  <report-data.json or phone manifest.json> <reference.json> --set=<conditions>
+```
+
+compare exits 1 when a screen is missing, stopped mounting, changed kind of page, or
+changed height by more than 8%. It reads what the run records and nothing else: not a
+pixel, colour or alignment. Run it before and after a screen change to see WHICH
+screens moved, then look at those. **Not stored:** a 360 wide or 2.0x text reference (a
+variant run is limited to `PAPER_RENDER_ONLY` or `PAPER_RENDER_SET` by design, so there
+is no every-screen variant run to record), light or dark under the old flag-off look,
+the four suppressed personas (calm mode, positive SCOFF, open flag, failed read), and a
+performance baseline (render time on a shared server is load; cold start, keystroke
+cost and frame timing are device measurements, register row F-118).
+
+**What a run deletes.** `shoot.js` used to remove its whole output folder first. It now
+removes only the PNGs of its own set (`outputClean.js`): a 2.0x text run no longer
+deletes the 412 set beside it, and a folder with other files in it is not emptied. A
+screen that stopped drawing still leaves no stale picture of its own set.
+
+**Large text in a test.** `src/__tests__/helpers/fontScale.js` (`withFontScale(2, () => ...)`)
+renders a component at the phone's largest text size inside a Jest test; this harness
+does the same for a picture with `PAPER_RENDER_FONT_SCALE=2`.
 
 ## The kit trial
 
@@ -203,7 +235,7 @@ lists every navigator that registers the screen.
 | `history` | WorkoutSummaryScreen | a finished session reopened from history (readOnly) |
 | `month`, `block` | YearOfLiftsScreen | the RecapStory route's monthly and block recaps |
 | `coaching` | ProOnboardingScreen | the CoachingSetup route in the Coach stack |
-| `signup` | LoginScreen | the sign-up sheet |
+| `signup` | WelcomeScreen | the sign-up sheet |
 | `day0` | Today, Coach, Nutrition, Train, Recovery, Consistency, VolumeHeatmap | a brand-new account |
 | `light` | Today, Coach, Nutrition, Recovery, Consistency, VolumeHeatmap | the light theme |
 | `planned` | DiaryScreen | the day has a generated meal plan |

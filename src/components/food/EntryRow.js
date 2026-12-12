@@ -11,6 +11,7 @@ import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
 import { displayFoodNote } from '../../lib/food/entryNote';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
+import { plural } from '../../lib/displayFormat';
 
 const pv = redesignTokens;
 
@@ -64,7 +65,7 @@ export function EntryRow({
   // spoken label says the same thing in words, never the letters. Food Diary
   // audit 2026-10-16, item 12: "1 gram of protein" (never "1 grams
   // protein") and the energy as a word ("265 calories", never "265 kcal").
-  const spokenMacros = `${p} ${p === 1 ? 'gram' : 'grams'} of protein, ${c} carbs, ${f} fat`;
+  const spokenMacros = `${p} ${plural(p, 'gram')} of protein, ${c} carbs, ${f} fat`;
   const energyValue = toEnergy(kcal, energyUnit);
   const energyWord = energyUnit === 'kj'
     ? (energyValue === 1 ? 'kilojoule' : 'kilojoules')

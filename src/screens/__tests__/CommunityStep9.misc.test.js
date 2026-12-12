@@ -99,7 +99,8 @@ describe('source guards', () => {
     const src = read('CommunityGroupScreen.js');
     expect(src).toMatch(/groupLine\(group, !!t\.redesign\)/);
     expect(src).toMatch(/if \(redesign\) return groupAccessLine\(group\)/);
-    expect(src).toMatch(/\$\{n\} \$\{n === 1 \? 'member' : 'members'\} · \$\{access\}/);
+    // RE-POINTED (LOC-872, F-424): the plural comes from the shared helper.
+    expect(src).toMatch(/\$\{n\} \$\{plural\(n, 'member'\)\} · \$\{access\}/);
     expect(src).not.toMatch(/REDESIGN_ENABLED/);
   });
 

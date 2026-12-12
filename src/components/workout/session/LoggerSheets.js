@@ -28,6 +28,7 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { StatusMark } from '../../WorkoutMarks';
 import { redesignTokens } from '../../../styles/theme';
+import { plural } from '../../../lib/displayFormat';
 
 const pv = redesignTokens;
 
@@ -101,9 +102,9 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, onJump })
   const rows = items.map((it) => {
     let detail;
     if (it.skipped) detail = 'Left out for time';
-    else if (it.complete) detail = `${it.done} ${it.done === 1 ? 'set' : 'sets'} done`;
+    else if (it.complete) detail = `${it.done} ${plural(it.done, 'set')} done`;
     else if (it.done > 0) detail = `${it.done} of ${it.total} sets`;
-    else detail = `${it.total} ${it.total === 1 ? 'set' : 'sets'}`;
+    else detail = `${it.total} ${plural(it.total, 'set')}`;
     if (it.groupLabel) detail = `${it.groupLabel} · ${detail}`;
     const state = it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'left out' : 'to do';
     return {

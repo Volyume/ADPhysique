@@ -189,7 +189,7 @@ describe('CC-D27: the family/exercise/allow add surfaces (CC27)', () => {
   test('the kind step offers all three rule kinds, and an allowance is always baseline', () => {
     expect(flow).toMatch(/A movement pattern/);
     expect(flow).toMatch(/A specific exercise/);
-    expect(flow).toMatch(/always fine for me/);
+    expect(flow).toMatch(/always fine for you/);
     // An allowance never asks permanent-or-temporary: baseline by construction.
     expect(flow).toMatch(/const role = draft\.kind === ADD_KIND\.ALLOW \? CONSTRAINT_ROLE\.BASELINE : draft\.role/);
     expect(flow).toMatch(/if \(!allow\) steps\.push\(ADD_STEP\.WHEN\)/);

@@ -120,7 +120,7 @@ export default function SettingsScreen({ navigation }) {
           onPress={() => { haptics.selection(); navigation.navigate('CoachingReminders'); }}
         />
       </View>
-      <SectionHeader title="Display & accessibility" />
+      <SectionHeader title="Display and accessibility" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="contrast-outline"
@@ -147,7 +147,7 @@ export default function SettingsScreen({ navigation }) {
           />
         )}
       </View>
-      <SectionHeader title="Privacy & data" />
+      <SectionHeader title="Privacy and data" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="cloud-outline"
@@ -175,7 +175,7 @@ export default function SettingsScreen({ navigation }) {
           onPress={() => { haptics.selection(); navigation.navigate('CommunityPrivacy'); }}
         />
       </View>
-      <SectionHeader title="Account & help" />
+      <SectionHeader title="Account and help" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="person-circle-outline"

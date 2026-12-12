@@ -97,6 +97,44 @@
  * scenarios.*.data.js file (other agents own them).
  */
 
+// The platform modules the screen cannot load without. One place, so the
+// preload below warms the screen's graph under the same mocks the test uses.
+function mockPlatformModules() {
+  jest.doMock('expo-haptics', () => ({
+    impactAsync: jest.fn(() => Promise.resolve()),
+    notificationAsync: jest.fn(() => Promise.resolve()),
+    selectionAsync: jest.fn(() => Promise.resolve()),
+    ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+    NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  }));
+  jest.doMock('@react-navigation/native', () => ({
+    useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
+    useFocusEffect: jest.fn(),
+  }));
+  jest.doMock('expo-notifications', () => ({
+    setNotificationHandler: jest.fn(),
+    scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
+    cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+    cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
+    getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+    getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+    requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+    setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
+    addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
+    addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
+    SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar' },
+    AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
+    AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
+  }));
+  jest.doMock('@shopify/react-native-skia', () => ({
+    Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
+    useFont: () => null, useImage: () => null,
+  }));
+}
+
+const { preloadForResettingSuite } = require('../mountGuards');
+preloadForResettingSuite(() => { mockPlatformModules(); require('../../screens/CoachOutputScreen'); });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // GAP C(i): CoachOutputScreen Apply-training tap persists the CLAMPED value
 // ═══════════════════════════════════════════════════════════════════════════
@@ -127,43 +165,26 @@
 describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped value', () => {
   jest.setTimeout(15000);
 
-  test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
+  // Everything that loads the CoachOutputScreen graph happens here, in a hook with its own
+  // budget, not inside the 15 s of the test: jest.resetModules() throws away the isolated
+  // preload above, so the load must be paid again, and under machine load it overran the
+  // test's timer (QA, 5 Dec, cold cache). The timed body below only mounts, taps and asserts.
+  let mockRunWeeklyCoach;
+  let mockApplyCoachTrainingAdjustmentAtomically;
+  let React;
+  let TestRenderer;
+  let useAppStore;
+  let Screen;
+  let realResult;
+
+  beforeAll(async () => {
     jest.resetModules();
-    jest.doMock('expo-haptics', () => ({
-      impactAsync: jest.fn(() => Promise.resolve()),
-      notificationAsync: jest.fn(() => Promise.resolve()),
-      selectionAsync: jest.fn(() => Promise.resolve()),
-      ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
-      NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
-    }));
-    jest.doMock('@react-navigation/native', () => ({
-      useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
-      useFocusEffect: jest.fn(),
-    }));
-    jest.doMock('expo-notifications', () => ({
-      setNotificationHandler: jest.fn(),
-      scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
-      cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
-      cancelAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve()),
-      getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
-      getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
-      requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
-      setNotificationChannelAsync: jest.fn(() => Promise.resolve()),
-      addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
-      addNotificationReceivedListener: jest.fn(() => ({ remove: () => {} })),
-      SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', YEARLY: 'yearly', DATE: 'date', TIME_INTERVAL: 'timeInterval', CALENDAR: 'calendar' },
-      AndroidImportance: { MAX: 5, HIGH: 4, DEFAULT: 3, LOW: 2, MIN: 1, NONE: 0 },
-      AndroidNotificationPriority: { MAX: 'max', HIGH: 'high', DEFAULT: 'default' },
-    }));
-    jest.doMock('@shopify/react-native-skia', () => ({
-      Canvas: 'Canvas', Path: 'Path', Skia: { Path: { Make: () => ({ moveTo: () => {}, lineTo: () => {}, close: () => {} }) } },
-      useFont: () => null, useImage: () => null,
-    }));
+    mockPlatformModules();
 
     // Mock ONLY runWeeklyCoach on the weeklyCoach module; every other export
     // (mapCalsAdherence, corroborateConfidenceLevel) stays real, since the
     // load effect calls those directly too.
-    const mockRunWeeklyCoach = jest.fn();
+    mockRunWeeklyCoach = jest.fn();
     jest.doMock('../../lib/weeklyCoach', () => {
       const actual = jest.requireActual('../../lib/weeklyCoach');
       return { ...actual, runWeeklyCoach: (...a) => mockRunWeeklyCoach(...a) };
@@ -189,7 +210,7 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
       { muscle: 'chest', planned_sets: 21, mev: 6, mav: 14, mrv: 22 },
       { muscle: 'shoulders', planned_sets: 22, mev: 6, mav: 14, mrv: 22 },
     ]));
-    const mockApplyCoachTrainingAdjustmentAtomically = jest.fn(() => Promise.resolve('receipt-id'));
+    mockApplyCoachTrainingAdjustmentAtomically = jest.fn(() => Promise.resolve('receipt-id'));
 
     jest.doMock('../../lib/database', () => {
       const actual = jest.requireActual('../../lib/database');
@@ -214,9 +235,13 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
       global.cancelAnimationFrame = (id) => clearTimeout(id);
     }
 
-    const React = require('react');
-    const TestRenderer = require('react-test-renderer');
-    const useAppStore = require('../../store/useAppStore').default;
+    React = require('react');
+    TestRenderer = require('react-test-renderer');
+    useAppStore = require('../../store/useAppStore').default;
+    Screen = require('../../screens/CoachOutputScreen').default;
+    // The screen also requires modules lazily (at mount, by a relative path): load those here too, under the
+    // mocks registered above, so the test's own timer does not pay for them.
+    require('../mountGuards').preloadModuleGraph(require.resolve('../../screens/CoachOutputScreen'));
 
     useAppStore.setState({
       user: { id: 'u1', email: 't@e.com', isLocal: false },
@@ -241,7 +266,7 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
       for (let i = 0; i < n; i++) out.push({ loggedAt: NOW - (n - 1 - i) * DAY, weightKg: startKg });
       return out;
     };
-    const realResult = actualWeeklyCoach.runWeeklyCoach({
+    realResult = actualWeeklyCoach.runWeeklyCoach({
       checkin: {
         weekStart: NOW - 7 * DAY, energyScore: 3, sorenessScore: 2, stressScore: 3,
         calsAdherence: 'hit', trainingPerformance: 'hit', jointPain: false, notes: null,
@@ -256,7 +281,39 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
     expect(realResult.volumeSignal).toBe(2); // sanity: the fixture still produces the delta this test's rows are designed around
     mockRunWeeklyCoach.mockReturnValue(realResult);
 
-    const Screen = require('../../screens/CoachOutputScreen').default;
+    // One throwaway mount, here: the first render of this screen runs its whole load effect and
+    // loads what that effect requires (about 6 s of processor time, cold), which the test's
+    // 15 s timer must not pay for. The test mounts it again and taps.
+    let warm;
+    await TestRenderer.act(async () => {
+      warm = TestRenderer.create(
+        React.createElement(Screen, {
+          navigation: { navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) },
+          route: { params: { weekStart: 0 } },
+        }),
+      );
+    });
+    await TestRenderer.act(async () => {
+      for (let i = 0; i < 25; i++) await Promise.resolve();
+      await new Promise((r) => setImmediate(r));
+    });
+    TestRenderer.act(() => { warm.unmount(); });
+    mockApplyCoachTrainingAdjustmentAtomically.mockClear();
+  }, 300_000);
+
+  afterAll(() => {
+    jest.dontMock('expo-haptics');
+    jest.dontMock('@react-navigation/native');
+    jest.dontMock('expo-notifications');
+    jest.dontMock('@shopify/react-native-skia');
+    jest.dontMock('../../lib/weeklyCoach');
+    jest.dontMock('../../lib/database');
+    jest.resetModules();
+  });
+
+  test('the atomic apply receives per-muscle CLAMPED plannedSets, never the raw uniform delta', async () => {
+
+
     let tree;
     await TestRenderer.act(async () => {
       tree = TestRenderer.create(
@@ -312,13 +369,6 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
     expect(atomicCall.changes.some((change) => change.muscle === 'shoulders')).toBe(false);
 
     TestRenderer.act(() => { tree.unmount(); });
-    jest.dontMock('expo-haptics');
-    jest.dontMock('@react-navigation/native');
-    jest.dontMock('expo-notifications');
-    jest.dontMock('@shopify/react-native-skia');
-    jest.dontMock('../../lib/weeklyCoach');
-    jest.dontMock('../../lib/database');
-    jest.resetModules();
   });
 });
 

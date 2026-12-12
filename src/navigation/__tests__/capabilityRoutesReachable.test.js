@@ -211,3 +211,44 @@ describe('capability-lane routes are registered in every stack that navigates to
     });
   });
 });
+
+/**
+ * F-295 closure sweep (LOC-1025 review finding 1): Train's stack carries its own
+ * ActiveWorkout, which finishes into WorkoutSummary. Every route either screen
+ * can navigate to, followed transitively through the screens reached, must be
+ * registered in that stack, or the tap is dropped in silence. A route counts as
+ * real when some stack registers it (tab names such as HomeTab are not routes
+ * of a stack and are resolved by the tab navigator).
+ */
+function closureGaps(stackName, roots) {
+  const registrations = parseRegistrations(stackBodies[stackName]);
+  const everyRegistered = new Set();
+  stackNames.forEach((n) => Object.keys(parseRegistrations(stackBodies[n])).forEach((r) => everyRegistered.add(r)));
+  const seen = new Set();
+  const queue = [...roots];
+  const gaps = [];
+  while (queue.length) {
+    const route = queue.shift();
+    if (seen.has(route)) continue;
+    seen.add(route);
+    const relative = componentFiles[registrations[route]];
+    if (!relative) continue;
+    const file = path.join(NAV_DIR, `${relative}.js`);
+    if (!fs.existsSync(file)) continue;
+    parseNavigationTargets(file).forEach((target) => {
+      if (!everyRegistered.has(target)) return;
+      if (!registrations[target]) gaps.push({ from: route, missing: target });
+      else queue.push(target);
+    });
+  }
+  return { gaps, seen };
+}
+
+describe('Train stack: the live logger and its summary have every outbound route', () => {
+  it('registers every route reachable from ActiveWorkout and WorkoutSummary in PlansStack', () => {
+    const { gaps, seen } = closureGaps('PlansStack', ['ActiveWorkout', 'WorkoutSummary']);
+    expect(seen.size).toBeGreaterThanOrEqual(5); // vacuity: the walk reached real screens
+    const report = gaps.map((g) => `  PlansStack: ${g.from} navigates to '${g.missing}', not registered`).join('\n');
+    expect(gaps.length === 0 ? '' : `\n${report}\n`).toBe('');
+  });
+});

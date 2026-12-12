@@ -86,12 +86,7 @@ describe('fit rule 4: the JS-thread Animated API is a frozen allowlist', () => {
     'components/RestTimer.js',
     'components/Skeleton.js',
     'components/Toast.js',
-    // RE-PINNED (LOC-863, piece 6): ExerciseSection.js is deleted (the page is
-    // one focused exercise). Its one-shot 1.8 s auto-advance track moved, as
-    // the same single Animated.timing (a 2 dp line, static under reduce-motion),
-    // into CountdownLine.js, drawn on top of the Next exercise button. A move of
-    // the same surface, so the list does not grow (one file out, one in).
-    'components/workout/session/CountdownLine.js',
+    // F-183: the one-shot 1.8 s auto-advance track (CountdownLine.js) is gone with the auto-advance.
     // LOC-1016 (L2): the record line of the exercise card (D220 addendum 36) is gone with its enter
     // animation, so its file left this list; the module that remains draws and animates nothing.
     // components/food/MacroRings.js left this list in E15-4 (RollingNumber

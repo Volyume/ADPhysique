@@ -4,6 +4,7 @@ import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
+import { plural } from '../lib/displayFormat';
 
 /**
  * "This week's plan": planned vs actual weekly sets per muscle for the current
@@ -47,7 +48,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   const finishedText = currentMesoWeek?.awaitingDecision ? 'Block finished' : null;
   const required = Number.isFinite(planWeek?.required) && planWeek.required > 0 ? planWeek.required : null;
   const sessionsText = required != null && Number.isFinite(planWeek?.done)
-    ? `${planWeek.done} of ${required} ${required === 1 ? 'session' : 'sessions'} done`
+    ? `${planWeek.done} of ${required} ${plural(required, 'session')} done`
     : null;
   const headerText = sessionsText
     ? `Sets done so far this plan week · ${sessionsText}`

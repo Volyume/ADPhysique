@@ -36,6 +36,9 @@
  * no movement families. "Sophisticated underneath, obvious on the surface."
  */
 
+import { TIMES } from './format';
+import { plural } from './displayFormat';
+
 /**
  * Internal fit states. NEVER rendered directly - `fitCopy` translates them.
  */
@@ -200,7 +203,7 @@ export function fitCopy(state, ctx = {}) {
   const {
     daysPerWeek, sessionLengthMinutes, typicalSessionMinutes, alternatives = [],
   } = ctx;
-  const sessions = daysPerWeek === 1 ? '1 workout' : `${daysPerWeek} workouts`;
+  const sessions = `${daysPerWeek} ${plural(daysPerWeek, 'workout')}`;
   switch (state) {
     case PLAN_FIT.EXTRA_HEADROOM:
       return {
@@ -254,7 +257,7 @@ export function alternativeCopy(alt) {
   if (!alt) return null;
   if (alt.kind === 'longer_sessions') {
     return {
-      label: `${alt.daysPerWeek} x ${alt.sessionLengthMinutes} min`,
+      label: `${alt.daysPerWeek}${TIMES}${alt.sessionLengthMinutes} min`,
       detail: 'Gives your coach room for the full plan you would normally start on.',
     };
   }
@@ -262,12 +265,12 @@ export function alternativeCopy(alt) {
   // smaller day count that builds with the person's equipment.
   if (alt.kind === 'fewer_sessions') {
     return {
-      label: `${alt.daysPerWeek} x ${alt.sessionLengthMinutes} min`,
+      label: `${alt.daysPerWeek}${TIMES}${alt.sessionLengthMinutes} min`,
       detail: 'A full plan builds over this many sessions with your equipment.',
     };
   }
   return {
-    label: `${alt.daysPerWeek} x ${alt.sessionLengthMinutes} min`,
+    label: `${alt.daysPerWeek}${TIMES}${alt.sessionLengthMinutes} min`,
     detail: 'Spreading the same work over another session gives it more room.',
   };
 }
@@ -284,7 +287,7 @@ export function keepChoiceCopy({
   const overruns = state === PLAN_FIT.INSUFFICIENT_FOR_VALID_PLAN
     && longestSessionMinutes > sessionLengthMinutes;
   return {
-    label: `${daysPerWeek} x ${sessionLengthMinutes} min`,
+    label: `${daysPerWeek}${TIMES}${sessionLengthMinutes} min`,
     detail: overruns
       ? `Keep this. Your longest workout should take around ${roundToFive(longestSessionMinutes)} minutes.`
       : 'The best plan your coach can build around the time you have.',

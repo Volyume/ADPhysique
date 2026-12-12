@@ -17,6 +17,7 @@ import {
   findCanonicalNameMatch, normaliseExerciseName,
 } from '../exerciseFuzzySearch';
 import { tierRank } from '../exercise/canonicality';
+import { measureCpu, measureCpuBest } from '../../__tests__/helpers/cpuBudget';
 
 describe('tokenize', () => {
   test('lower-cases and splits on non-alphanumeric boundaries', () => {
@@ -361,24 +362,25 @@ describe('fuzzySearch performance (EL-20)', () => {
     const getAliases = (item) => item.aliases;
     const getTier = (item) => tierRank(item.name);
 
-    const buildStart = Date.now();
-    fuzzySearch(big, 'i', e => e.name, { getAliases, getTier }); // builds + caches the index
-    const buildMs = Date.now() - buildStart;
+    // Processor time, not wall time (F-377, LOC-873): the same call took 574 and 704 ms on a
+    // busy server and a few ms on an idle one, so a wall-clock bound measured the other jobs.
+    const { cpuMs: buildMs } = measureCpu(() => fuzzySearch(big, 'i', e => e.name, { getAliases, getTier })); // builds + caches the index
 
     const queries = ['in', 'inc', 'incl', 'incli', 'inclin', 'incline', 'incline ', 'incline p', 'incline pr', 'incline press'];
     const timings = queries.map((q) => {
-      const start = Date.now();
-      const result = fuzzySearch(big, q, e => e.name, { getAliases, getTier });
-      return { q, ms: Date.now() - start, hits: result.length };
+      // Best of five: a single 5 to 20 ms reading also counts whatever the process's other threads
+      // (garbage collection, JIT) did inside it. The ceiling is not raised.
+      const { result, cpuMs } = measureCpuBest(() => fuzzySearch(big, q, e => e.name, { getAliases, getTier }), 5);
+      return { q, ms: cpuMs, hits: result.length };
     });
     const worstMs = Math.max(...timings.map(t => t.ms));
 
     expect(timings.some(t => t.hits > 0)).toBe(true);
     // Generous ceiling (task brief): the per-keystroke cost, index warm.
-    expect(worstMs).toBeLessThan(30);
+    expect(worstMs).toBeLessThan(30); // the ceiling the test always had, now in processor milliseconds
     // eslint-disable-next-line no-console
-    console.log(`[perf] fuzzySearch, 1,600 rows: one-off index build ${buildMs}ms; `
-      + `worst of ${queries.length} subsequent keystrokes ${worstMs}ms `
-      + `(all: ${timings.map(t => `${t.q || '(empty)'}=${t.ms}ms`).join(', ')})`);
+    console.log(`[perf] fuzzySearch, 1,600 rows, processor time: one-off index build ${buildMs.toFixed(1)}ms; `
+      + `worst of ${queries.length} subsequent keystrokes ${worstMs.toFixed(1)}ms `
+      + `(all: ${timings.map(t => `${t.q || '(empty)'}=${t.ms.toFixed(1)}ms`).join(', ')})`);
   });
 });

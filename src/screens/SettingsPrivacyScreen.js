@@ -126,7 +126,7 @@ export default function SettingsPrivacyScreen({ navigation }) {
         <SettingRow
           icon="bar-chart-outline"
           label="Share usage data"
-          sub="Helps us see which features get used and where the app is slow. Never your training, food, or body data. Turn it off any time."
+          sub="Volyume uses this to see which features get used and where the app is slow. It never includes your training, food or body data. Turn it off any time."
           showArrow={false}
           rightElement={
             <Switch
@@ -156,11 +156,11 @@ export default function SettingsPrivacyScreen({ navigation }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="finger-print-outline"
-          label="App lock (Face ID / fingerprint)"
+          label="App lock"
           sub={
             !checkingLock && !biometricAvailable
               ? 'Set up Face ID, fingerprint or a passcode on this device to use this.'
-              : 'Off by default. When on, Volyume asks for Face ID, your fingerprint, or your device passcode every time you open the app or return to it.'
+              : 'Volyume asks for Face ID, your fingerprint or your device passcode every time you open the app or return to it.'
           }
           showArrow={false}
           rightElement={

@@ -52,7 +52,7 @@ export function conversationsErrorLine(code) {
   if (restrictionLine(code)) return restrictionLine(code);
   if (code === 'offline') return CONVERSATIONS_OFFLINE_LINE;
   if (code === 'no_profile') return 'Create your Community profile first, then your messages appear here.';
-  return 'Volyume could not open your messages just now. Try again in a moment.';
+  return 'Volyume could not open your messages. Try again.';
 }
 
 export default function CommunityConversationsScreen({ navigation }) {

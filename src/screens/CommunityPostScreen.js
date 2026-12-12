@@ -50,6 +50,7 @@ import {
 } from '../lib/community';
 import { restrictionLine } from '../lib/community/restriction';
 
+export const POST_OPEN_OFFLINE_LINE = 'Volyume could not open this post. Check your connection and try again.';
 export const POST_OFFLINE_LINE = 'Volyume could not reach Community just now. Check your connection and try again.';
 
 /** The calm line when a comment or a Respect is refused. A reader with no
@@ -64,12 +65,17 @@ export function postActionErrorLine(code) {
   return 'That comment did not send. Please try again.';
 }
 
+/** The empty state's heading: a connection fault is named as one, anything else says the post cannot be shown. */
+export function postErrorTitle(code) {
+  return code === 'offline' ? 'You are offline' : 'This post is not available';
+}
+
 export function postErrorLine(code) {
   if (restrictionLine(code)) return restrictionLine(code);
-  if (code === 'offline') return POST_OFFLINE_LINE;
+  if (code === 'offline') return POST_OPEN_OFFLINE_LINE;
   if (code === 'not_found') return 'This post is no longer here.';
   if (code === 'not_allowed') return "This post is only shared with the author's followers.";
-  return 'Volyume could not open this post just now. Try again in a moment.';
+  return 'Volyume could not open this post. Try again.';
 }
 
 export default function CommunityPostScreen({ navigation, route }) {
@@ -320,7 +326,7 @@ export default function CommunityPostScreen({ navigation, route }) {
         <View style={[styles.centre, { paddingHorizontal: t.screenPadding }]}>
           <EmptyState
             icon="cloud-offline-outline"
-            title="This is not available right now"
+            title={postErrorTitle(errorCode)}
             text={postErrorLine(errorCode)}
             actionLabel="Try again"
             onAction={load}

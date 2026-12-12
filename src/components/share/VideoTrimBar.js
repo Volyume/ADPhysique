@@ -34,6 +34,7 @@ import useTheme from '../../hooks/useTheme';
 import { colors, radius, spacing, type, withAlpha } from '../../styles/theme';
 import { formatClipDuration } from '../../lib/clips/rules';
 import { videoStripUris } from '../../lib/shareVideo/videoFrame';
+import { plural } from '../../lib/displayFormat';
 
 export const STRIP_HEIGHT = 56;
 export const FRAME_BOX = 48;
@@ -94,7 +95,7 @@ function round100(ms) {
 /** "Start 0:02 to 0:14, 12 seconds" */
 export function windowCaption(startMs, endMs) {
   const secs = Math.max(0, Math.round((endMs - startMs) / 1000));
-  return `Start ${formatClipDuration(startMs)} to ${formatClipDuration(endMs)}, ${secs} ${secs === 1 ? 'second' : 'seconds'}`;
+  return `Start ${formatClipDuration(startMs)} to ${formatClipDuration(endMs)}, ${secs} ${plural(secs, 'second')}`;
 }
 
 export const WHOLE_VIDEO_CAPTION = 'The whole video goes on the share.';

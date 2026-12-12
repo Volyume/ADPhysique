@@ -271,7 +271,7 @@ describe('F-034 the header and the group', () => {
     const { tree } = await mountWizard();
     try {
       const text = textOf(tree);
-      expect(text).toContain('Sets: Calorie baseline, Weight trend');
+      expect(text).toContain('Sets: Starting calories, Weight trend');
       expect(text).not.toContain('This step sets');
     } finally { unmountTree(tree); }
   });

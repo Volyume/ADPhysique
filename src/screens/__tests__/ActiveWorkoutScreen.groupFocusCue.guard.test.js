@@ -108,7 +108,7 @@ describe('D44: group-driven focus change gets a cue (source guard)', () => {
     );
   });
 
-  test('round-return sits in the else-if AFTER the justHitTarget auto-advance, so justHitTarget still wins when the group\'s own target completes on this set', () => {
+  test('round-return sits in the else-if AFTER the justHitTarget branch, so justHitTarget still wins when the group\'s own target completes on this set', () => {
     const justHitTargetIdx = fn.indexOf('if (justHitTarget && !isLastExercise) {');
     const roundReturnIdx = fn.indexOf('} else if (sgi != null && pairIdx < 0) {');
     expect(justHitTargetIdx).toBeGreaterThan(-1);

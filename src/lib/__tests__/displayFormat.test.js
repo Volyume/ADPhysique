@@ -8,7 +8,7 @@
 import {
   SEP, DASH, MINUS, formatLoad, formatGrams, formatCount, formatSet, joinSep, formatRange,
   formatDateRange, formatSigned, formatNegative, formatDate, joinFigureUnit, breakAtDots,
-  shapeInline, splitDisplayFigure,
+  shapeInline, splitDisplayFigure, plural,
 } from '../displayFormat';
 import { NBSP } from '../format';
 
@@ -110,5 +110,33 @@ describe('displayFormat: a figure kept with its unit (items 60 and 61)', () => {
     expect(splitDisplayFigure('Week 3 of 8')).toBeNull();
     expect(splitDisplayFigure('30 grams')).toBeNull();
     expect(splitDisplayFigure(null)).toBeNull();
+  });
+});
+
+// LOC-872 (F-424): the one plural helper, so a count never reads "1 sets" or
+// "2 person" and a screen never writes its own `n === 1 ? 'x' : 'xs'`.
+describe('plural (F-424)', () => {
+  test.each([
+    [1, 'set', undefined, 'set'],
+    [0, 'set', undefined, 'sets'],
+    [2, 'set', undefined, 'sets'],
+    [12, 'session', undefined, 'sessions'],
+    [1.5, 'week', undefined, 'weeks'],
+    [1, 'person', 'people', 'person'],
+    [3, 'person', 'people', 'people'],
+    [0, 'person', 'people', 'people'],
+    [2, 'workout', undefined, 'workouts'],
+  ])('plural(%p, %p, %p) is %p', (n, word, irregular, expected) => {
+    expect(plural(n, word, irregular)).toBe(expected);
+  });
+
+  test('a count and its word read as the sentence does', () => {
+    expect(`${1} ${plural(1, 'rep')}`).toBe('1 rep');
+    expect(`${8} ${plural(8, 'rep')}`).toBe('8 reps');
+  });
+
+  test('a string count is read as a number', () => {
+    expect(plural('1', 'rep')).toBe('rep');
+    expect(plural('8', 'rep')).toBe('reps');
   });
 });

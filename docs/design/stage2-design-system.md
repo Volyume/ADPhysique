@@ -10,7 +10,7 @@ LOC-764 (LOC-742 stage 2, piece 1). Written 2026-11-28. Builds to the approved p
 | `muted` | `#5c6269` | eyebrows, details, links, inactive tabs | 6.2:1 on white, 5.6:1 on panel |
 | `surface` | `#f4f5f5` | grey panel, skeleton blocks | |
 | `line` / `lineInPanel` | `#e7e8e9` / `#dedfe0` | hairlines (decoration only) | 1.2:1, never defines a control |
-| `outline` | `#858b91` | outlined button border (Scan), S9 | at least 3:1 on white and on surface |
+| `outline` | `#7a8187` | outlined button border (Scan), S9, and the `border` token | at least 3:1 on white, on surface and on both grey steps (was `#858b91`, 2.81 and 2.62 on the grey steps; LOC-873, F-313) |
 | `amber` | `#f5a623` | marker only: arc, current segment, bar fill, tab bar, icon inside the primary button | 2.03:1 on white, 8.5:1 on ink |
 | `amberTint` | `#fff4df` | attention line background | |
 | `track`, `ringTrack` | `#dfe1e2`, `#e7e8e9` | empty bar and ring | |
@@ -143,14 +143,15 @@ Written 1 Dec 2026 on `origin/main` `541118a9e` (redesign flag on). The kit abov
 10. **Colour.** Amber is a marker, never text. The warning ink `#574D00` is a **palette addition made under F-315**: the approved palette has no warning ink, and with the amber ink retired from text the old warning yellow and the trophy ink were the pair a colour-blind user could not tell apart (6.5 apart under protanopia). The new ink is at least 13 from the trophy, error and success inks under normal, protan and deutan vision and clears 7:1 on white (pinned in `designSystemRules.test.js`); it is open to the owner to replace. The trophy ink beside the error ink (deutan, 6.7) and beside success (protan, 11.9) is a separate pair that this piece did not change; it is reported to ceo-fable-1. The warning ink is not a status carrier on its own; `AttentionLine` is the approved attention row. The status inks are told apart under protan and deutan vision (`designSystemRules.test.js`).
 11. **Text size.** Reading roles follow the phone to 2.0x, titles 1.3x, tab and switch labels 1.15x (`fontScaleCaps`); label and value rows restack at 1.3x and never cut a word (`LabelValueRow`).
 12. **Headers.** One family: `ScreenHeader` (tab, stack, sheet). The title is printed once, as the screen's heading; a body heading with the same words is a duplicate. The stack and sheet headers pad their sides by one rule: inside a `Page` (its `header` prop) the page token (24, or 16 at 360 and under), so header and content share one edge; outside a `Page` a fixed 16 at every width, exactly what they drew before. They do not follow `t.screenPadding` there: it is width-dependent (12 under 390) and the screens under these headers do not all pad with it. A screen whose content pads with `t.screenPadding` keeps the offset it has at narrow widths, and a screen that pads a fixed 16 stays aligned, until each adopts `Page` in pieces 6 to 14; this piece moves no screen's header. The old look keeps its 16. A tab header has no settings gear or other trailing control of its own.
-13. **Doors (F-335, F-337).** One door per destination: a screen reaches a destination from its owning tab, and any other entry is a contextual link that returns to where it came from. **Settings has one door, a row on Coach** (`YouScreen`); no tab header carries a gear. `node scripts/redesign-sweep/design-system-sweep.js --doors` lists every file that opens each destination and fails (with `--strict`) if a second file opens Settings. Moving the doors of plan library, nutrition targets, weekly check-in and the rest belongs to the screen pieces; the list tells them what is left.
+13. **Doors (F-335, F-337).** One door per destination: a screen reaches a destination from its owning tab, and any other entry is a contextual link that returns to where it came from. **Settings has one door, a row on Coach** (`YouScreen`); no tab header carries a gear. `node scripts/redesign-sweep/design-system-sweep.js --doors` lists every file that opens each destination and exits 1 if a second file opens Settings. Moving the doors of plan library, nutrition targets, weekly check-in and the rest belongs to the screen pieces; the list tells them what is left.
 
 ### Running the sweep (every piece, on its changed files)
 
 ```
 node scripts/redesign-sweep/design-system-sweep.js --changed          # files changed against origin/main, plus the working tree
 node scripts/redesign-sweep/design-system-sweep.js src/screens/X.js src/components/Y.js
-node scripts/redesign-sweep/design-system-sweep.js --strict <files>   # exit 1 on any violation
+node scripts/redesign-sweep/design-system-sweep.js <files>             # exit 1 on any violation (0 clean, 2 no files)
+node scripts/redesign-sweep/design-system-sweep.js --report-only <files>  # print, always exit 0
 node scripts/redesign-sweep/design-system-sweep.js --json <files>
 node scripts/redesign-sweep/design-system-sweep.js --doors            # F-335 and F-337
 ```

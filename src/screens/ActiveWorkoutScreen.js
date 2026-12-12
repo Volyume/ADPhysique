@@ -18,7 +18,7 @@ import { PrimaryButton, TextAction } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, plural, formatRange } from '../lib/displayFormat';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
@@ -30,7 +30,6 @@ import StatusStrip, { Notice } from '../components/workout/StatusStrip';
 // docs/logger-rebuild-2026-07-12/BEHAVIOURAL-CONTRACT.md.
 import LoggerTopBar from '../components/workout/session/LoggerTopBar';
 import ExerciseHeader from '../components/workout/session/ExerciseHeader';
-import CountdownLine from '../components/workout/session/CountdownLine';
 import { LeaveSheet, ExercisesSheet, ExerciseMenu } from '../components/workout/session/LoggerSheets';
 import RestSheet from '../components/workout/session/RestSheet';
 import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
@@ -163,7 +162,7 @@ import HintCaption from '../components/HintCaption';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kg, kgByReps } from '../lib/format';
+import { joinDot, kg, kgByReps, unitLabel } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -257,8 +256,8 @@ const REST_NOTIF_ASKED_KEY = '@volyume_rest_notif_asked';
 
 // B8: keep-awake tag so this screen's activate/deactivate can never release
 // a keep-awake hold some other surface owns. Per-INSTANCE suffix because the
-// screen is registered in three stacks (Home, FirstRun, ProOnboarding) and
-// expo-keep-awake tags are a set, not ref-counted, with a shared tag, two
+// screen is registered in the Today stack (HomeStack) today, and a second
+// registration must stay safe: expo-keep-awake tags are a set, not ref-counted, with a shared tag, two
 // mounted instances would trade one hold and blur ordering would decide who
 // wins.
 const KEEP_AWAKE_TAG = 'volyume-active-workout';
@@ -849,11 +848,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // notes (by id) the user has expanded to their full text on this screen.
   const [expandedNoteIds, setExpandedNoteIds] = useState(() => new Set());
   // Cluster counter for myo-reps / rest-pause: 0 = activation set, 1+ = mini-set N+1
-  const autoAdvanceRef = useRef(null);
-  // C3 (audit 2026-07-03): mirrors autoAdvanceRef so the screen can show the
-  // countdown, not just silently run it. Kept in lockstep by cancelAutoAdvance
-  // below, the single place that clears the ref.
-  const [autoAdvanceArmed, setAutoAdvanceArmed] = useState(false);
   const sessionSetsRef = useRef([]);   // tracks sets in this session, used for PR detection
   const warmupHintSeenRef = useRef(false); // show one-liner warmup note only on first warmup of this session
   const finishingRef = useRef(false); // gates handleFinishWorkout so a rapid double-tap can't double-finish
@@ -931,15 +925,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setWarmupQueue(null);
   }, [currentExerciseIndex]);
 
-  // C3: a countdown armed on one exercise must never fire against another,
-  // and must never outlive the screen. handleNextExercise and
-  // handleRemoveExercise already cancel it explicitly for their own
-  // navigation; this is the backstop for every other way currentExerciseIndex
-  // can change (nav-strip tap, swipe), and for unmount.
-  useEffect(() => {
-    return () => cancelAutoAdvance();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentExerciseIndex]);
 
   // First-use info tip highlight
   const [showInfoTipPulse, setShowInfoTipPulse] = useState(false);
@@ -1489,16 +1474,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     ? (partnerNames[0] ?? '')
     : `${partnerNames.slice(0, -1).join(', ')} and ${partnerNames[partnerNames.length - 1]}`;
 
-  // C3: the one place that clears the auto-advance ref, so its "armed" state
-  // (drives the "Stay here" row) never drifts from the timer it describes.
-  function cancelAutoAdvance() {
-    if (autoAdvanceRef.current) {
-      clearTimeout(autoAdvanceRef.current);
-      autoAdvanceRef.current = null;
-    }
-    setAutoAdvanceArmed(false);
-  }
-
   // Logger redesign phase 2 (single-CTA state machine): the explicit
   // SECONDARY extra-set action. Arms extraSetArmed (CL-6.1 prepare-not-
   // commit: the commit still happens on the Log set tap that follows) and
@@ -1518,7 +1493,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // to do less"): drops one UNLOGGED row from this exercise's target. Logged
   // sets are never touched here (their own sheet deletes them, with Undo).
   function handleRemoveSet() {
-    cancelAutoAdvance();
     if (!canRemovePendingSet(targetSets, workingLogged)) return;
     hapticsVocab.selection();
     adjustTargetSets(-1);
@@ -1528,7 +1502,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
 
   function armExtraSet() {
-    cancelAutoAdvance();
     hapticsVocab.selection();
     if (!targetComplete) { adjustTargetSets(+1); return; }
     setExtraSetArmed(true);
@@ -1699,7 +1672,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!(count > 0) || saving) return;
     appAlert(
       'Log the remaining sets?',
-      `Logs the ${count} remaining ${count === 1 ? 'set' : 'sets'} with the numbers shown, one after another.`,
+      `Logs the ${count} remaining ${plural(count, 'set')} with the numbers shown, one after another.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -1761,7 +1734,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       hapticsVocab.commit();
       if (total > 0) {
         try {
-          AccessibilityInfo.announceForAccessibility(`${total} ${total === 1 ? 'set' : 'sets'} logged.`);
+          AccessibilityInfo.announceForAccessibility(`${total} ${plural(total, 'set')} logged.`);
         } catch (_) { /* announcement is best-effort */ }
       }
     }
@@ -1816,7 +1789,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
 
   function handleNextExercise() {
-    cancelAutoAdvance();
     // WK-5: skip over exercises Time Crunch dropped (_timeCrunchSkipped). They
     // stay in the list so the action can be reverted, but advancing onto one
     // would let the user log against a slot they were told was dropped. Stop at
@@ -2032,7 +2004,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 }
               })();
             }
-            cancelAutoAdvance();
             const store = useAppStore.getState();
             const updated = workoutExercises.filter((_, i) => i !== currentExerciseIndex);
             store.setWorkoutExercises(updated);
@@ -2385,7 +2356,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     workAroundSwapRef.current = false;
     swapScopeOfferedRef.current = false;
     chooseSwapScope(SWAP_SCOPE.SESSION);
-    cancelAutoAdvance();
     setSwapCandidates([]);
     setSwapStylePoolKey(null);
     setSwapStyleShowAll(false);
@@ -3534,7 +3504,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // A2 (audit CL-3): logging ANOTHER set cancels any pending auto-advance.
     // Previously "Log another set" within the 1.8s window still yanked the
     // screen to the next exercise, stranding the extra set's context.
-    cancelAutoAdvance();
     const validation = validateSetEntryValue({
       value: currentSet,
       exercise,
@@ -4043,19 +4012,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const everythingDone = !!justHitTarget && missedAfterLog.length === 0 && everyExerciseHasWorkingSet(afterLog);
       const leftSomething = !!justHitTarget && isLastExercise && missedAfterLog.length > 0;
       if (justHitTarget && !isLastExercise) {
-        if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
-        autoAdvanceRef.current = setTimeout(() => {
-          handleNextExercise();
-        }, 1800);
-        // C3 (re-anchored, logger redesign phase 2): the countdown's visual
-        // is now the primary CTA's own progress track (WorkoutBottomBar),
-        // never a separate floating row. autoAdvanceArmed drives that track
-        // for exactly as long as the countdown runs; announce the arm ONCE
-        // for screen readers (the track itself is decorative).
-        setAutoAdvanceArmed(true);
-        try {
-          AccessibilityInfo.announceForAccessibility('Next exercise in a moment');
-        } catch (_) { /* announcement is best-effort */ }
+        // F-183 (owner, 11 Dec): hitting the target no longer moves the screen
+        // on by itself. The lifter presses Next exercise (the button under the
+        // table) when they are done, so one more set never needs a race. The
+        // branch stays so that, as before, the group round-return below does
+        // not fire on the set that finishes this exercise's own target.
       } else if (sgi != null && pairIdx < 0) {
         // D44 round-return: this set was the LAST member of its group (no
         // member with a later index shares supersetGroupId, so the forward
@@ -4548,7 +4509,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting the cluster.`);
+      appAlert('Weight needed', `Add the weight you used (in ${unitLabel(units)}) before starting the cluster.`);
       return;
     }
     setCluster({
@@ -4704,7 +4665,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${units}) before starting your first side.`);
+      appAlert('Weight needed', `Add the weight you used (in ${unitLabel(units)}) before starting your first side.`);
       return;
     }
     // R4 (D64): pressing "Log set" IS side one's confirmation - the user
@@ -4914,7 +4875,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const key = `${kind}|${exercise?.id ?? ''}|${missed.map((m) => m.id).join(',')}`;
     if (endPromptKeyRef.current === key) return;
     endPromptKeyRef.current = key;
-    cancelAutoAdvance();
     if (kind === 'done') {
       appAlert(
         'That is everything',
@@ -5776,7 +5736,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     hapticsVocab.selection();
     setInputActivity((n) => n + 1);
     // Typing is staying: a pending auto-advance would carry the pad away.
-    cancelAutoAdvance();
     if (set && editingSet && set.id === editingSet.id) {
       // The row already being edited: only the field moves, the typed
       // values stay (audit D2: re-opening the edit re-seeded them from the
@@ -6109,7 +6068,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function rangeText(band) {
     if (!band) return null;
-    return band.min === band.max ? `${band.min}` : `${band.min}-${band.max}`;
+    return formatRange(band.min, band.max);
   }
   // Section 2b: previous sessions for the History segment (today's sets are
   // on the table already) and the records over everything on record for the
@@ -6128,7 +6087,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Past the target the next row is hidden: using a set arms the extra
     // set so the row appears with it (audit D14), instead of writing into
     // a row nobody can see.
-    if (targetComplete && !extraSetArmed) { cancelAutoAdvance(); setExtraSetArmed(true); }
+    if (targetComplete && !extraSetArmed) { setExtraSetArmed(true); }
     // A reps-only or timed set has no weight to use (D220 addendum 34).
     const noWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
     setCurrentSet((cs) => {
@@ -6235,7 +6194,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const warmNum = loggedSets.slice(0, i + 1).filter((x) => !isWorkingSetRow(x)).length;
     const editingThis = editingSet != null && editingSet.id === s.id;
     const rowRecord = detectedPRs.find((pr) => pr.setId === s.id && pr.type !== 'first_lift') ?? null;
-    const openLoggedRowSheet = () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
+    const openLoggedRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
     const values = editingThis && editValue ? editValue : { weight: s.weight, reps: s.actualReps ?? s.reps };
     const lc = warm ? lastWarmupCellFor(warmNum - 1) : lastCellFor(progressNum - 1);
     setTableRows.push({
@@ -6423,7 +6382,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // rep range the coach prescribes, for the kinds that count reps.
   const prescribedBand = bandFor(0);
   const prescriptionText = joinSep(
-    targetSets ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
+    targetSets ? `${targetSets} ${plural(targetSets, 'set')}` : null,
     (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand ? `${rangeText(prescribedBand)} reps` : null,
   ) || null;
   // LOC-960 (D4): the two figures under the card's three buttons. "Estimated 1RM" (calculated from the last session's
@@ -7018,18 +6977,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             </Notice>
           ) : null}
 
-          {/* Next exercise: the prominent advance of the approved layout. One
-              press moves on (the same handler the auto-advance runs, whose
-              first act cancels its timer), so the 1.8 s countdown is only a
-              ceiling. The countdown is a 2 dp line on top of the button, never
-              a second control. On the last exercise there is nothing to move
+          {/* Next exercise: the prominent advance of the approved layout. The
+              lifter presses it to move on; nothing moves the screen for them
+              (F-183). On the last exercise there is nothing to move
               on to and Finish is the top bar's, so no second finish control is
               drawn (the R3 law). */}
           {!isLastExercise ? (
             <View style={styles.advance}>
-              {autoAdvanceArmed && targetComplete && !extraSetArmed ? (
-                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />
-              ) : null}
               <PrimaryButton
                 label="Next exercise"
                 onPress={handleNextExercise}
@@ -7063,8 +7017,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <RestTimer controlsHidden={inputOpen} />
 
         {/* Stage B (D220): the bottom bar is retired. Its jobs: Log set is the
-            next row's check; Next exercise is the button under the table or the
-            1.8 s auto-advance; Finish is the top bar's; Log another set is Add
+            next row's check; Next exercise is the button under the table;
+            Finish is the top bar's; Log another set is Add
             set under the table. The safe-area inset the bar absorbed is a
             spacer here while no well is open; the keyboard's step bar carries
             it while one is. */}

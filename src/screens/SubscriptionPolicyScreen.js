@@ -1,6 +1,12 @@
 /**
  * SubscriptionPolicyScreen
  *
+ * DORMANT SINCE D137 (F-396): Volyume is fully free (CLAUDE.md section 1), so this
+ * file is not registered in any navigator and nothing reaches it at runtime.
+ * It stays on disk on purpose: re-arming monetisation is a deliberate two-step
+ * (flip FULL_ACCESS_FOR_ALL and re-register the billing surfaces). Do not delete
+ * it or design against it.
+ *
  * The plain-English policy on what's free, what Pro adds, and what
  * happens to your data if you ever switch from Pro back to Free.
  *

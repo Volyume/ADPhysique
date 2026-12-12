@@ -30,6 +30,7 @@ import TextField from './TextField';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
+import { unitLabel } from '../lib/format';
 import { appAlert } from './AppAlert';
 import { TodayPanel, TodayRow, TodayTextAction, DesignText } from './home/TodayDesign';
 import {
@@ -220,17 +221,17 @@ export default function TodayStrip({
         ) : (
           <View style={styles.kgField}>
             <TextField
-              accessibilityLabel={`Morning weight in ${bwu}`}
+              accessibilityLabel={`Morning weight in ${unitLabel(bwu)}`}
               containerStyle={styles.weightFieldContainer}
               fieldStyle={styles.weightField}
               inputStyle={styles.weightInput}
               value={weightInput}
               onChangeText={setWeightInput}
-              placeholder={bwu}
+              placeholder={unitLabel(bwu)}
               placeholderTextColor={t.colors.textMuted}
               keyboardType="decimal-pad"
             />
-            <Text style={[styles.unit, live.unit]}>{bwu}</Text>
+            <Text style={[styles.unit, live.unit]}>{unitLabel(bwu)}</Text>
           </View>
         )}
         <Button

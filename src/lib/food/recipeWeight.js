@@ -10,6 +10,7 @@
  * Pure. The one bound is shared by the builder, the local write and the pull.
  */
 import { parseDecimalInput } from '../parseDecimalInput';
+import { plural } from '../displayFormat';
 
 // A whole pot, not one portion (one entry is capped at MAX_ENTRY_GRAMS, 5000).
 export const MAX_COOKED_WEIGHT_G = 50000;
@@ -57,7 +58,7 @@ export function recipeEntryPortion(entry, food) {
   if (sameBasis || !(servingKcal > 0)) return null;
   const n = Math.round((kcal / servingKcal) * 10) / 10;
   if (!(n > 0)) return null;
-  return `${n} ${n === 1 ? 'serving' : 'servings'}`;
+  return `${n} ${plural(n, 'serving')}`;
 }
 
 /**

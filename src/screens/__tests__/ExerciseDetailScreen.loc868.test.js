@@ -270,7 +270,8 @@ describe('F-233: a set is described one way, by sessionSetFormat', () => {
     expect(text).toContain('(drop set)');
     expect(text).not.toMatch(/, Warm-up|, Drop set/);
     // logged order: the working set first, then the drop set, warm-ups folded at the end
-    expect(text).toContain('100 kg × 5, 100 kg × 5 (drop set), 2 warm-up sets');
+    // RE-POINTED (LOC-872, F-229): chips are joined with the one separator; the same weight under another set type stays its own chip.
+    expect(text).toContain('100 kg × 5 · 100 kg × 5 (drop set) · 2 warm-up sets');
   });
 
   test('a timed set reads as a time, never "BW × 45"', async () => {
@@ -352,13 +353,13 @@ describe('F-195: "Edit target" is a 48 dp control with its label kept', () => {
 });
 
 describe('kept: a lbs person\'s loads are never converted a second time, the empty state offers a workout', () => {
-  test('100 lbs reads 100 lbs everywhere (the gym load is already in their unit)', async () => {
+  test('100 lb reads 100 lb everywhere (the gym load is already in their unit)', async () => {
     mockUnits = 'lbs';
     const { tree } = await mount({ sets: FOUR() });
     const text = flattenText(tree.toJSON());
-    expect(host(tree, 'pr-hero-figure').props.accessibilityLabel).toBe('100 lbs × 5');
+    expect(host(tree, 'pr-hero-figure').props.accessibilityLabel).toBe('100 lb × 5');
     expect(text).not.toMatch(/22\d/);
-    expect(text).toContain('100 lbs');
+    expect(text).toContain('100 lb');
   });
 
   test('with no sets the empty state keeps its "Start workout" action', async () => {

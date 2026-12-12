@@ -13,8 +13,8 @@
  * Buffer keeps last MAX_ENTRIES entries (most recent first).
  * Viewable on-device via DebugLogScreen (Settings → Debug logs).
  *
- * Coexists with the existing single-slot @volyume_crash_log so the
- * LoginScreen banner continues to work.
+ * Coexists with the existing single-slot @volyume_crash_log, which
+ * DebugLogScreen reads (getCrashLog) and clears (clearCrashLog).
  */
 
 // Master verbose toggle (audit SC-6). Gated on the build channel: dev
@@ -333,7 +333,7 @@ export async function clearCrashLog() {
  * rejections. Call once at app startup (App.js).
  *
  * Preserves any previously-installed handler so the existing crash UI
- * (LoginScreen banner) keeps working.
+ * (the single-slot crash log DebugLogScreen reads) keeps working.
  */
 export function installGlobalHandlers() {
   // Uncaught JS exceptions
@@ -341,8 +341,8 @@ export function installGlobalHandlers() {
     const prev = global.ErrorUtils.getGlobalHandler && global.ErrorUtils.getGlobalHandler();
     global.ErrorUtils.setGlobalHandler((error, isFatal) => {
       logError('global', error, { isFatal: !!isFatal });
-      // Mirror to the legacy single-slot crash log so the LoginScreen banner
-      // continues to surface the most recent fatal error.
+      // Mirror to the legacy single-slot crash log so DebugLogScreen
+      // continues to show the most recent fatal error.
       if (isFatal) {
         AsyncStorage.setItem(CRASH_LOG_KEY, JSON.stringify({
           message: error?.message || String(error),

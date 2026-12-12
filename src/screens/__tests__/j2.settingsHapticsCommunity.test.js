@@ -16,7 +16,7 @@ describe('item 11 Settings landing', () => {
   const src = read('screens/SettingsScreen.js');
   test('six headings in the owner order', () => {
     const heads = [...src.matchAll(/<SectionHeader title="([^"]+)"/g)].map((m) => m[1]);
-    expect(heads).toEqual(['Training', 'Nutrition', 'Reminders', 'Display & accessibility', 'Privacy & data', 'Account & help']);
+    expect(heads).toEqual(['Training', 'Nutrition', 'Reminders', 'Display and accessibility', 'Privacy and data', 'Account and help']);
   });
   // RE-POINTED (D231, app layout rework batch 5; the owner amended item 11):
   // "Injuries & limitations" and "Nutrition targets" left Settings (the owner

@@ -45,52 +45,52 @@ const Q = QUESTION_KIND;
 // differs; these cover the recurring functional asks).
 const qSeated = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'standing',
-  wording: 'I train seated or from my chair',
+  wording: 'You train seated or from your chair',
   whyAsked,
 });
 const qFloor = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'floor_access',
-  wording: 'Getting down to or up from the floor does not work for me',
+  wording: 'Getting down to or up from the floor does not work for you',
   whyAsked,
 });
 const qGrip = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'grip_bar',
-  wording: 'Gripping a bar or handle firmly is limited for me',
+  wording: 'Gripping a bar or handle firmly is limited for you',
   whyAsked,
 });
 const qBalance = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'balance_high',
-  wording: 'I need support for balance while I train',
+  wording: 'You need support for balance while you train',
   whyAsked,
 });
 const qOverhead = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'overhead_position',
-  wording: 'Overhead positions do not work for me',
+  wording: 'Overhead positions do not work for you',
   whyAsked,
 });
 const qOneArm = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'bilateral_upper',
-  wording: 'I train with one arm, or one arm does much more of the work',
+  wording: 'You train with one arm, or one arm does much more of the work',
   whyAsked,
 });
 const qOneLeg = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'bilateral_lower',
-  wording: 'I train with one leg, or one leg does much more of the work',
+  wording: 'You train with one leg, or one leg does much more of the work',
   whyAsked,
 });
 const qImpact = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'impact',
-  wording: 'Jumping and impact work is not for me',
+  wording: 'Jumping and impact work is not for you',
   whyAsked,
 });
 const qAxial = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'axial_load',
-  wording: 'I keep loading off my spine',
+  wording: 'You keep loading off your spine',
   whyAsked,
 });
 const qWrists = (id, whyAsked) => ({
   id, kind: Q.DEMAND, demandId: 'weight_bearing_hands',
-  wording: 'Taking weight through my hands and wrists does not work for me',
+  wording: 'Taking weight through your hands and wrists does not work for you',
   whyAsked,
 });
 
@@ -568,7 +568,7 @@ export const CONDITION_PROFILES = Object.freeze([
       qGrip('oa_q3', 'Hand involvement varies; grip-light equipment keeps pulling and pressing available.'),
       {
         id: 'oa_q4', kind: Q.FAMILY, familyKeys: ['squat_press'],
-        wording: 'Deep squatting and pressing through the legs is something I keep out at the moment',
+        wording: 'Deep squatting and pressing through the legs is something you keep out at the moment',
         whyAsked: 'Knee and hip involvement often makes this a per-movement choice; you can allow back specific ones that work.',
       },
     ],

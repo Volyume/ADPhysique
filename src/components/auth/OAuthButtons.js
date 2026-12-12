@@ -19,8 +19,8 @@ if (Platform.OS === 'ios') {
 }
 
 // The "Continue with Apple / Google" block plus the "or with email" divider.
-// Shared by the LoginScreen and the Pro onboarding account step so the two
-// auth surfaces stay byte-identical. Presentational only: the screens pass the
+// Shared by the Welcome sign-in sheet (AuthSheet), the Pro onboarding account
+// step and the dormant ProUpgradeScreen so the auth surfaces stay byte-identical. Presentational only: the screens pass the
 // handlers and the disabled state; no auth logic lives here. Both providers show
 // on both platforms (App Store rule: any social sign-in needs Sign in with Apple).
 //
@@ -33,7 +33,7 @@ if (Platform.OS === 'ios') {
 // any more and the divider would dangle under the OAuth buttons. Pass a label
 // only if a future screen reintroduces an alternative below the buttons.
 // `raised`: one surface up (surface2) for a button that sits on a surface-
-// coloured sheet (LoginScreen, D145), where the default surface fill would
+// coloured sheet (the sign-in sheet, D145), where the default surface fill would
 // vanish into its parent.
 export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, raised = false }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.

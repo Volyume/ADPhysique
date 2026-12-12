@@ -139,8 +139,6 @@ const baseColors = {
 
   // Trophy tier
   gold: '#FFD700',
-  silver: '#C0C0C0',
-  bronze: '#CD7F32',
 
   // Brand-locked OAuth button colours per Apple's Sign in with Apple
   // guidelines. Not part of the visual system; required for store
@@ -272,8 +270,6 @@ const lightColors = {
   tabBarBorder: '#E4E4DF',
   inputBg: '#EFEFEA',
   gold: '#8A6D00',             // trophy INK (bright gold is a fill, keeps onPrimary)
-  silver: '#6E6E6E',
-  bronze: '#8C5318',
   chartLine: '#B45309',        // clears the 3:1 non-text graphical bar
   chartFill: 'rgba(180, 83, 9, 0.10)',
   // Macro CATEGORY colours, darkened for the light track (≥3:1 graphical on the
@@ -360,8 +356,9 @@ const lightCVD = {
 //    links, is therefore the charcoal; the amber lives in `marker` only;
 //  - one charcoal fill per screen: `primaryFill` is the charcoal, `onPrimary`
 //    is white on it;
-//  - the Scan/field outline is `#858B91` (>= 3:1 on white and on surface); the hairline
-//    `line` is decoration and is not;
+//  - the control outline is `#7A8187` (>= 3:1 on white, on surface and on both grey steps
+//    `line` and `track`; it was `#858B91`, which fell to 2.81 and 2.62 on those two, F-313);
+//    the hairline `line` is decoration and is not;
 //  - the macro bars are one ink, named by their labels, not by hue.
 // Status colours (success, warning, error and their tints, trophy, recovery,
 // volume bands) keep the existing light values: the design system defines no
@@ -374,7 +371,7 @@ const designColor = Object.freeze({
   surface: '#F4F5F5',
   paper: '#FFFFFF',
   amber: '#F5A623',
-  outline: '#858B91',
+  outline: '#7A8187',
   outlineQuiet: '#CFD1D3',
   track: '#DFE1E2',
   ringTrack: '#E7E8E9',
@@ -421,6 +418,17 @@ const redesignColors = Object.freeze({
   // designSystemRules.test.js), and clears 7:1 on white. A warning is still
   // carried by its words and a glyph, never by this colour alone.
   warning: '#574D00',
+  // LOC-873 (F-312, F-313): the three status inks that fell under the bar on the grey
+  // steps (surface2 `#E7E8E9`, surface3 `#DFE1E2`), each darkened by the smallest step
+  // that clears it with the hue unchanged (HSL lightness only): error `#C62828` was 4.29
+  // on surface3, success `#2E7D32` was 4.18 and 3.91, and the volume "building" blue
+  // `#1E78B4` (read as badge text by CoachReviewScreen) was 3.89 and 3.64. Now every one
+  // is at least 4.5:1 on all five surfaces, and `border` (above) at least 3:1. The base
+  // light table above is the flag-off palette and is unchanged. The tints (`errorBg`,
+  // `successBg`) and `errorFill` keep their values: they are fills, not ink.
+  error: '#BF2727',
+  success: '#2A722E',
+  volumeMinimum: '#1A699D',
 });
 
 // Inter at the three weights the design uses: 600 headings, values and
