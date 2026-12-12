@@ -22,6 +22,14 @@ const TAB_HOME = { name: 'HomeTab', title: 'Today', stack: 'HomeStack', icon: 't
 const TAB_PLANS = { name: 'PlansTab', title: 'Train', stack: 'PlansStack', icon: 'train' };
 const TAB_DIARY = { name: 'DiaryTab', title: 'Nutrition', stack: 'DiaryStack', icon: 'nutrition' };
 const TAB_PROGRESS = { name: 'ProgressTab', title: 'Progress', stack: 'ProgressStack', icon: 'progress' };
+// The Coach tab's internal ids are historical and stay as they are (F-336):
+// the tab people see is "Coach", its route is `ProfileTab`, its stack is
+// `ProfileStack` and its root screen is `You` (YouScreen.js). The old names
+// are the ones deep links (the linking config), notification routes
+// (notificationRoute.js), navigateCrossTab and the saved-state of an upgraded
+// install all use, so renaming them would break links already in people's
+// messages and the tap targets of pushes already in the tray. Read
+// `ProfileTab` as "the Coach tab". shellTabs.test.js pins the mapping.
 const TAB_COACH = { name: 'ProfileTab', title: 'Coach', stack: 'ProfileStack', icon: 'coach' };
 const TAB_COMMUNITY = { name: 'CommunityTab', title: 'Community', stack: 'CommunityStack', icon: 'community' };
 

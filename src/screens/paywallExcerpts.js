@@ -1,8 +1,8 @@
 /**
  * paywallExcerpts.js: COMP-007 Stage B: verified Play-review excerpts.
  *
- * Consumer: src/screens/ProUpgradeScreen.js (the single live upgrade
- * surface). Was previously consumed by PaywallScreen.js too; that orphaned
+ * Consumer: src/screens/ProUpgradeScreen.js, a DORMANT billing surface since
+ * D137 (unregistered, kept on disk; F-396). Was previously consumed by PaywallScreen.js too; that orphaned
  * surface was deleted under C3/D71 (2026-07-11) and its excerpt card ported
  * onto ProUpgradeScreen, so this module survives with its test suite.
  *

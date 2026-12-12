@@ -30,7 +30,7 @@ describe('detailDate: one format, the year only when it is not this year', () =>
 describe('lockupSet: the one description of a set, with plain spaces for the lockup', () => {
   test.each([
     [{ weight: 100, reps: 5 }, {}, '100 kg × 5'],
-    [{ weight: 100, reps: 5 }, { units: 'lbs' }, '100 lbs × 5'],
+    [{ weight: 100, reps: 5 }, { units: 'lbs' }, '100 lb × 5'],
     [{ weight: 100, reps: 5 }, { repsWord: true }, '100 kg × 5 reps'],
     [{ weight: 30, reps: 10 }, { assisted: true }, '30 kg assistance × 10'],
     [{ weight: 50, reps: 12 }, { assisted: true, repsWord: true }, '50 kg assistance × 12 reps'],

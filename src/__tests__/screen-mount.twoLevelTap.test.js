@@ -13,6 +13,7 @@
 const {
   useAppStore,
   mountScreen,
+  requireScreen,
   unmountTree,
   STATE_VARIANTS,
   bashTwoLevels,
@@ -86,9 +87,7 @@ describe('Two-level tap: bash, then bash again after each tap re-renders', () =>
   for (const screenName of HOT_SCREENS) {
     test(`${screenName}: two-level tap stress`, async () => {
       useAppStore.setState(PRO_LOADED);
-      let Screen;
-      try { Screen = require(`../screens/${screenName}`).default; } catch (_) { return; }
-      if (!Screen) return;
+      const Screen = requireScreen(screenName);
       let tree = null;
       try {
         const heavy = TWO_LEVEL_HEAVY[screenName];
@@ -97,7 +96,6 @@ describe('Two-level tap: bash, then bash again after each tap re-renders', () =>
           : null;
         const result = await mountScreen(Screen, {}, { commitCounter });
         tree = result.tree;
-        if (!tree) return;
         const { failures } = await bashTwoLevels(tree, commitCounter);
         const real = failures.filter(f => !/getState|dispatch|navigation\.navigate|getParent/i.test(f.error));
         if (real.length) console.log(`[${screenName} two-level] failures:`, JSON.stringify(real.slice(0, 5), null, 2));

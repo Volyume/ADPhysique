@@ -67,9 +67,12 @@ describe('WeeklyStory panels', () => {
     const tree = await mount();
     const headings = tree.root.findAll((n) => n.props.accessibilityRole === 'header' && typeof n.type !== 'string')
       .map((n) => flattenText(n.props.children));
-    for (const h of ['Training', 'Eating', 'Weighing in', "This week's decision"]) {
+    for (const h of ['Training', 'Eating', 'Weighing in']) {
       expect(headings).toContain(h);
     }
+    // RE-POINTED (LOC-872, F-426): a decision from an earlier week is headed "Your
+    // last decision" instead of being pasted behind "From your last coaching decision:".
+    expect(headings.some((h) => h === "This week's decision" || h === 'Your last decision')).toBe(true);
   });
 
   test('under an open ED flag the weigh-in chapter is direction only, with no figure', async () => {

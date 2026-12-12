@@ -56,7 +56,7 @@ describe('getVolumeInsight', () => {
     expect(words).toEqual([
       'Too few to hold size',
       'Holds your size',
-      'Holds size, some growth',
+      'Holds your size, some growth',
       'Usual range for growth',
       'Above the usual range',
       'Close to the upper limit',

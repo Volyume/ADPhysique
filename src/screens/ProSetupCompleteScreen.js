@@ -329,7 +329,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.routineTitle, live.routineTitle]}>1. Log your weight</Text>
                 <Text style={[styles.routineBody, live.routineBody]}>
-                  Every morning before food, after the bathroom. Three seconds. Feeds your weight trend so Coach can make calmer weekly decisions.
+                  Weigh yourself every morning before food and after the bathroom. It takes about three seconds, and it feeds your weight trend so Coach can make steadier weekly decisions.
                 </Text>
               </View>
             </View>
@@ -461,7 +461,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
             closed). Neutral by design: it must never imply Standard is
             unsafe or that safety rules differ between modes. */}
         <Text style={[styles.calmPointer, live.calmPointer]}>
-          Prefer gentler coaching? You can switch to Calm anytime in Settings, under Coaching.
+          Prefer gentler coaching? You can turn on Calmer coaching any time in Settings, under Coaching.
         </Text>
 
         <Animated.View entering={(reduceMotion || motionSuppressed) ? undefined : FadeInUp.duration(motion.enter).delay(5 * motion.micro)}>
@@ -585,7 +585,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
             </Animated.View>
           ) : null}
 
-          {/* 4. Check in once a week */}
+          {/* 3 or 4. Check in once a week: numbered after the targets card only when that card shows, so the steps never skip a number. */}
           <Animated.View entering={stage(4)}>
           <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
             <View style={styles.routineHeader}>
@@ -593,7 +593,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>4. Check in once a week</Text>
+                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Check in once a week`}</Text>
                 <Text style={[styles.routineBody, live.routineBody]}>
                   {firstReviewLabel
                     ? `Keep logging your morning weight. Your first weekly check-in opens on ${firstReviewLabel} and takes about two minutes. That first review mostly sets your baseline; your coach then explains any calorie or training change before you apply it.`
@@ -619,17 +619,18 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 </Text>
               </View>
             </View>
-            {/* Wave A B3: Precision Coaching is named twice on this screen;
-                this link means it is explained BEFORE it ever acts. */}
+            {/* Wave A B3: this link means how the coaching works is
+                explained BEFORE it ever acts. LOC-872 (F-446): named in plain
+                words, not by the product term. */}
             <TouchableOpacity
               style={[styles.eduLearnRow, live.eduLearnRow]}
               onPress={() => navigation.navigate('Methodology', { source: 'setup_complete' })}
               activeOpacity={0.7}
               accessibilityRole="button"
-                accessibilityLabel="How Precision Coaching works"
+                accessibilityLabel="How your coaching works"
             >
               <Ionicons name="bulb-outline" size={14} color={t.colors.primary} />
-              <Text style={[styles.eduLearnText, live.eduLearnText]}>How Precision Coaching works</Text>
+              <Text style={[styles.eduLearnText, live.eduLearnText]}>How your coaching works</Text>
               <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
             </TouchableOpacity>
           </Card>
@@ -676,7 +677,7 @@ const styles = StyleSheet.create({
   },
   readyItem: {
     flexGrow: 1,
-    flexBasis: 150,
+    flexBasis: '100%',
     minHeight: touchTarget.minimum,
     flexDirection: 'row',
     alignItems: 'center',

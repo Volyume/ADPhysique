@@ -70,7 +70,10 @@ describe('the check-in screen', () => {
 
   test('every inline option set is either all-numeric or all word-valued', () => {
     const sets = SCREEN.match(/scalePickerOptions\(\[[\s\S]*?\]\);/g) || [];
-    expect(sets.length).toBeGreaterThanOrEqual(4);
+    // LOC-872 (F-079): the calorie answer's set is built from the vocabulary module
+    // (words pinned in checkinVocabulary.guard.test.js), so it is not an inline literal.
+    const fromVocabulary = SCREEN.match(/scalePickerOptions\(CALORIE_CHIP_OPTIONS\)/g) || [];
+    expect(sets.length + fromVocabulary.length).toBeGreaterThanOrEqual(4);
     for (const set of sets) {
       const values = [...set.matchAll(/value: ('[a-z]+'|\d+)/g)].map((m) => m[1]);
       const numeric = values.filter((v) => /^\d+$/.test(v)).length;

@@ -34,6 +34,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { WORK_DIR, OUT_DIR, CHROME, CHROME_FLAGS } = require('./paths');
 const { stageWidth, DEFAULT_WIDTH } = require('./stageWidth');
+const { cleanOwnedOutput } = require('./outputClean');
+const { readA11yParams } = require('./a11yParams');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const REPORT_JSON = path.join(WORK_DIR, 'report-data.json');
@@ -109,9 +111,10 @@ async function main() {
 
   // Clean start every run -- a screen that mounted last run but fails to
   // mount this run must never leave a stale, now-inaccurate PNG sitting
-  // there looking current.
-  fs.rmSync(OUT_DIR, { recursive: true, force: true });
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+  // there looking current. Only this run's OWN set is removed (outputClean.js,
+  // F-386): the folder used to be wiped whole, taking the 412 set with a 2.0x
+  // run and anything else the operator had pointed the run at.
+  cleanOwnedOutput(OUT_DIR, readA11yParams().suffix);
   fs.mkdirSync(path.join(WORK_DIR, 'raw'), { recursive: true });
 
   const gap = await probeWindowGap();

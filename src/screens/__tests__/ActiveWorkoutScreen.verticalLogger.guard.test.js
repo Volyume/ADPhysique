@@ -81,8 +81,10 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     expect(SRC).not.toContain('<WorkoutOutline');
   });
 
-  test('an armed auto-advance countdown cannot outlive a jump: the index-change backstop cancels it', () => {
-    expect(SRC).toMatch(/return \(\) => cancelAutoAdvance\(\);\s*\/\/ eslint-disable-next-line react-hooks\/exhaustive-deps\s*\}, \[currentExerciseIndex\]\);/);
+  // RE-PINNED (F-183): the auto-advance and its index-change backstop are gone, so
+  // a jump has no pending countdown to outlive.
+  test('a jump has no pending auto-advance to outlive: there is no timer and no backstop', () => {
+    expect(SRC).not.toMatch(/cancelAutoAdvance|autoAdvanceRef/);
   });
 
   test('_timeCrunchSkipped is written ONLY by the time-crunch/starter machinery, never by navigation', () => {

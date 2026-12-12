@@ -62,6 +62,7 @@ import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
 import { challengeStartsLine } from '../lib/community/challenges';
 import { groupAccessLine } from '../lib/community/hubDisplay';
 import { localDayKey } from '../lib/dayKey';
+import { plural } from '../lib/displayFormat';
 
 const PAGE = 20;
 
@@ -85,7 +86,7 @@ function groupLine(group, redesign = false) {
   if (redesign) return groupAccessLine(group);
   const n = Number(group?.memberCount ?? 0);
   const access = group?.access === 'invite' ? 'invite only' : 'open';
-  return `${n} ${n === 1 ? 'member' : 'members'} · ${access}`;
+  return `${n} ${plural(n, 'member')} · ${access}`;
 }
 
 export default function CommunityGroupScreen({ navigation, route }) {
@@ -622,7 +623,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
                     person={{
                       user_id: m.userId, handle: m.handle, display_name: m.displayName, avatar_preset: m.avatarPreset, isYou: m.me,
                     }}
-                    metric={`${m.sessions} ${m.sessions === 1 ? 'session' : 'sessions'}`}
+                    metric={`${m.sessions} ${plural(m.sessions, 'session')}`}
                     onPress={() => openProfile({ handle: m.handle })}
                   />
                 ))}

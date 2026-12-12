@@ -214,7 +214,7 @@ describe('recompLines: the sentences, in the person\'s units (BM-11, BM-30)', ()
 
   test('a pounds gym reads pounds only, never kilograms under "lbs" and never both units for one amount', () => {
     const lines = recompLines(vm(), 'lbs');
-    expect(lines[0]).toBe('Estimated one-rep max on Barbell Bench Press up 13\u00a0lbs over the last 6 weeks.');
+    expect(lines[0]).toBe('Estimated one-rep max on Barbell Bench Press up 13\u00a0lb over the last 6 weeks.');
   });
 
   test('the lift is an estimate and says so; body fat reads from one figure to the other, never as a percent change', () => {
@@ -280,10 +280,10 @@ describe('buildRecompShareParams, share-card privacy gate (S4, "Make a card")', 
     expect(params.stats).toEqual([]); // ...but no per-field stat carries a body reading.
   });
 
-  test('BM-11: a pounds user\'s card carries the pounds figure under its lbs label', () => {
+  test('BM-11: a pounds user\'s card carries the pounds figure under its lb label', () => {
     const vm = derive(flatSix(), liftGainSets, EXERCISES);
     const params = buildRecompShareParams(vm, 'lbs');
-    expect(params.heroUnit).toBe('lbs added to your estimated one-rep max');
+    expect(params.heroUnit).toBe('lb added to your estimated one-rep max');
     expect(params.heroValue).toBe(String(vm.lift.deltaLb));
     expect(params.heroValue).not.toBe(String(vm.lift.deltaKg));
   });

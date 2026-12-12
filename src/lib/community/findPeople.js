@@ -21,6 +21,7 @@
  */
 
 import { callCommunity, CommunityError } from './transport';
+import { plural } from '../displayFormat';
 
 export const DEFAULT_PAGE_SIZE = 20;
 
@@ -149,7 +150,7 @@ export function doorLine(door, count = null, scope = null) {
   if (n === null) return door.subtitle;
   switch (door.mode) {
     case 'gym':
-      return `Trains at ${door.key} · ${n} ${n === 1 ? 'other' : 'others'}`;
+      return `Trains at ${door.key} · ${n} ${plural(n, 'other')}`;
     case 'area':
       return `Lifters in ${door.key} · ${n}`;
     case 'partners':

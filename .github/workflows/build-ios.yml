@@ -243,6 +243,19 @@ jobs:
           exit [lindex $result 3]
           EOF
 
+      # F-389 (LOC-873): the commit this build was cut from, as the row to add
+      # to docs/release/store-builds.md. Printed, never committed: a workflow
+      # does not push to main. Advisory, so it never fails a build.
+      - name: Print the build record row
+        continue-on-error: true
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          {
+            echo "### Build record row (add to docs/release/store-builds.md)"
+            echo
+            echo "| ${VERSION} | iOS | \`${GITHUB_SHA}\` | (the version-bump commit) | workflow run ${GITHUB_RUN_ID}, $(date -u +%F) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Resolve the finished EAS build for this exact Git SHA
         if: ${{ inputs.submit }}
         run: |

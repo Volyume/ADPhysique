@@ -14,6 +14,12 @@
  */
 // C6 (audit 2026-10-17): the screen reloads on focus; outside a navigator the
 // focus hook runs its effect once on mount.
+// LOC-1025: Repeat as-is takes the shared start path (useSessionStart + the readiness
+// sheet); this suite is about the history list, so both are stubbed here and the
+// start path has its own suite (src/lib/__tests__/sessionStart.test.js).
+const mockBegin = jest.fn();
+jest.mock('../../hooks/useSessionStart', () => ({ __esModule: true, default: () => ({ begin: (...a) => mockBegin(...a), sheetProps: {} }) }));
+jest.mock('../../components/SessionIntentSheet', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));
@@ -127,7 +133,6 @@ import {
   getRecentCompletedWorkouts, getWorkoutSetsForWorkoutIds, getAllExercises,
   createWorkout, getWorkoutSetsForWorkout,
 } from '../../lib/database';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 
 const EXERCISES = [
   { id: 'ex-bench', name: 'Bench Press', primaryMuscle: 'chest' },
@@ -209,12 +214,13 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     await act(async () => { await repeatAsIsItem.onPress(); });
     await flush();
 
-    expect(createWorkout).toHaveBeenCalledWith('u1', null);
     expect(getWorkoutSetsForWorkout).toHaveBeenCalledWith('w1');
 
-    expect(mockStartWorkout).toHaveBeenCalledTimes(1);
-    const [newWorkoutArg, initialExercises] = mockStartWorkout.mock.calls[0];
-    expect(newWorkoutArg).toEqual({ id: 'new-w1', userId: 'u1' });
+    // The one start path creates the workout and opens the logger (F-296); the
+    // screen hands it the routine id and the rebuilt exercises.
+    expect(mockBegin).toHaveBeenCalledTimes(1);
+    const [{ routineId, initialExercises }] = mockBegin.mock.calls[0];
+    expect(routineId).toBeNull();
 
     // The empty-session regression: this must be non-empty.
     expect(initialExercises.length).toBe(2);
@@ -234,10 +240,5 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     ]);
     expect(initialExercises[0].routineExercise.id).not.toBe(initialExercises[1].routineExercise.id);
 
-    expect(navigateCrossTab).toHaveBeenCalledWith(
-      expect.objectContaining({ navigate: expect.any(Function) }),
-      'HomeTab',
-      'ActiveWorkout',
-    );
   });
 });

@@ -40,14 +40,14 @@ describe('IDENTITY_AND_OWNERSHIP_LOCKED.md anti-patterns', () => {
     expect(src).not.toMatch(/^\s*initLocalUser\s*:\s*async/m);
   });
 
-  test('LoginScreen.js has no handleContinueLocally', () => {
-    const src = read('src/screens/LoginScreen.js') + read('src/components/auth/AuthSheet.js');
+  test('the sign-in surface (WelcomeScreen, AuthSheet) has no handleContinueLocally', () => {
+    const src = read('src/screens/WelcomeScreen.js') + read('src/components/auth/AuthSheet.js');
     expect(src).not.toMatch(/function\s+handleContinueLocally\b/);
     expect(src).not.toMatch(/Continue locally/);
   });
 
-  test('LoginScreen.js does not import or call migrateLocalUserId', () => {
-    const src = read('src/screens/LoginScreen.js') + read('src/components/auth/AuthSheet.js');
+  test('the sign-in surface (WelcomeScreen, AuthSheet) does not import or call migrateLocalUserId', () => {
+    const src = read('src/screens/WelcomeScreen.js') + read('src/components/auth/AuthSheet.js');
     // Comments referencing the deleted symbol (for context) are fine.
     // Reject import/require/function-call shapes.
     expect(src).not.toMatch(/import\s+\{[^}]*migrateLocalUserId[^}]*\}/);

@@ -50,7 +50,7 @@ describe('the band words come from the one judgement', () => {
     expect(SECTION).toContain('${volumeToneLine()}');
     const lines = volumeGroupLines();
     for (const band of Object.values(VOLUME_BAND_LABELS)) expect(lines).toContain(`${band}: `);
-    expect(lines).toContain('Holds size, some growth: 6 to 10 sets');
+    expect(lines).toContain('Holds your size, some growth: 6 to 10 sets');
     expect(lines).toContain('More than needed: over 42 sets');
     expect(lines).toContain('Higher range for a focus: 20 to 30 sets, for a muscle you picked to bring up in your plan');
     expect(lines).toContain('Above the usual range: 20 to 30 sets, for a muscle your plan did not raise');

@@ -14,6 +14,7 @@
  * Pure. No I/O, no store, no clock.
  */
 
+import { plural } from './displayFormat';
 /**
  * At-a-glance insight line for a muscle row: the set count, "27 sets". The
  * band's word ("Focus range") is the row's status and is printed once, by the
@@ -27,7 +28,7 @@
 export function getVolumeInsight(judgement) {
   if (!judgement) return null;
   const n = Math.round(judgement.sets);
-  return `${n} ${n === 1 ? 'set' : 'sets'}`;
+  return `${n} ${plural(n, 'set')}`;
 }
 
 /**

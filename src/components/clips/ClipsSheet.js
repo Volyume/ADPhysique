@@ -50,6 +50,7 @@ import {
   stopKeepBody,
   storageLine,
 } from '../../lib/clips/rules';
+import { plural } from '../../lib/displayFormat';
 
 // The player decodes video through Skia and the worklet runtime: required
 // only when a row is played, so the sheet (and the screens that list it)
@@ -62,7 +63,7 @@ function LazyClipPlayer(props) {
 
 function secondsSpoken(ms) {
   const s = Math.round(Math.max(0, Number(ms) || 0) / 1000);
-  return `${s} ${s === 1 ? 'second' : 'seconds'}`;
+  return `${s} ${plural(s, 'second')}`;
 }
 
 // `notice` is an optional line shown above the list, used when the sheet opens

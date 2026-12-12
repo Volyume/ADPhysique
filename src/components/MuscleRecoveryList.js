@@ -102,7 +102,7 @@ import Icon from './Icon';
 import Press from './Press';
 import { TextAction } from './Button';
 import LabelValueRow from './LabelValueRow';
-import { MUSCLE_DISPLAY_NAMES, allocateExerciseVolume, calculateWeeklyVolume } from '../lib/algorithms';
+import { MUSCLE_DISPLAY_NAMES, allocateExerciseVolume, calculateWeeklyVolume, muscleDisplayName } from '../lib/algorithms';
 import { trainingRecency } from '../lib/trainingRecency';
 import { safeFormatDate } from '../lib/safeFormat';
 import { RECOVERY_ESTIMATE_LABEL, LOOKBACK_DAYS } from '../lib/recovery/constants';
@@ -161,7 +161,7 @@ export const MUSCLE_PLAIN_WORDS = Object.freeze({
  * back" (a gloss that is itself a list follows a colon, so the muscle is not
  * read as the list's first item); "Chest" alone, which has no gloss. */
 export function musclePlainWord(muscleKey) {
-  const name = MUSCLE_DISPLAY_NAMES[muscleKey] || muscleKey;
+  const name = muscleDisplayName(muscleKey);
   const gloss = MUSCLE_PLAIN_WORDS[muscleKey];
   if (!gloss) return name;
   return gloss.includes(',') ? `${name}: ${gloss}` : `${name}, ${gloss}`;
@@ -200,7 +200,7 @@ export function muscleRecoveryRowMeta(entry, nowMs, lastTrainedAt) {
  * PERCENT recovered, the ready-by phrase, the trained-ago fact) as one
  * sentence, "percent" spelled out for a reliable screen-reader read. */
 export function muscleRecoveryRowA11yLabel(entry, nowMs, lastTrainedAt) {
-  const name = MUSCLE_DISPLAY_NAMES[entry.muscle] || entry.muscle;
+  const name = muscleDisplayName(entry.muscle);
   const percent = entry.recoveredPercent;
   const recency = trainingRecency(lastTrainedAt ?? entry.lastSessionEndMs, nowMs);
   return `${name}, ${RECOVERY_ESTIMATE_LABEL} ${percent} percent recovered, ${muscleReadyClause(entry, nowMs)}, ${recency.label}`;
@@ -233,14 +233,14 @@ function plural(n, word) {
 // words, and Hermes' localeCompare needs full-icu to sort correctly, which
 // this app does not link.
 function compareNames(a, b) {
-  const nameA = MUSCLE_DISPLAY_NAMES[a] || a;
-  const nameB = MUSCLE_DISPLAY_NAMES[b] || b;
+  const nameA = muscleDisplayName(a);
+  const nameB = muscleDisplayName(b);
   if (nameA === nameB) return 0;
   return nameA < nameB ? -1 : 1;
 }
 
 function joinNames(keys) {
-  const names = keys.map((k) => MUSCLE_DISPLAY_NAMES[k] || k);
+  const names = keys.map((k) => muscleDisplayName(k));
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -278,7 +278,7 @@ export function noSessionNamesLine(rows, freshness, nowMs) {
   if (!list.length && !dated.length) return null;
   dated.sort((a, b) => (a.days - b.days) || compareNames(a.key, b.key));
   undated.sort(compareNames);
-  const parts = dated.map((d) => `${MUSCLE_DISPLAY_NAMES[d.key] || d.key} (${daysAgoText(d.days)})`);
+  const parts = dated.map((d) => `${muscleDisplayName(d.key)} (${daysAgoText(d.days)})`);
   if (undated.length) parts.push(`${joinNames(undated)} (none in the last ${RECENCY_READ_DAYS} days)`);
   return `No session in the last 14 days: ${parts.join(', ')}.`;
 }
@@ -490,7 +490,7 @@ export function MuscleDetail({
 function MuscleRecoveryRow({
   entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra,
 }) {
-  const name = MUSCLE_DISPLAY_NAMES[entry.muscle] || entry.muscle;
+  const name = muscleDisplayName(entry.muscle);
   const percent = Number.isFinite(entry.recoveredPercent)
     ? Math.max(0, Math.min(100, Math.round(entry.recoveredPercent)))
     : 0;
@@ -634,7 +634,7 @@ export default function MuscleRecoveryList({
             <GroupHeader label={group.label} count={group.rows.length} />
             {open ? group.rows.map(renderRow) : (
               <Type role="sub" tone="muted">
-                {group.rows.map((r) => MUSCLE_DISPLAY_NAMES[r.muscle] || r.muscle).join(', ')}
+                {group.rows.map((r) => muscleDisplayName(r.muscle)).join(', ')}
               </Type>
             )}
             {/* F-432: the one shared tertiary text action, not a one-off underlined link. */}

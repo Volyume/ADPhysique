@@ -1,3 +1,5 @@
+> **Partly stale (banner added 2026-12-05, F-393).** Written for moves #0 to #5 in May 2026, when the app had four tabs, an amber of `#F59E0B` and a Free/Pro split. Today the product is fully free, the colours are whatever `src/styles/theme.js` resolves (amber `#F5A623`, one light palette under the 4.0.0 redesign) and the tabs are the ones in `src/navigation/shellTabs.js`. The screen specifications below describe behaviour, not the current look; the live design rules are `docs/design/stage2-design-system.md`.
+
 # UI flows (locked)
 
 Screen-by-screen specification for every new and modified surface
@@ -6,7 +8,7 @@ introduced across moves #0 to #5. Locked 2026-05-23.
 ## Design system reuse
 
 Theme: existing `src/styles/theme.js` (dark `#0D0D0D` background,
-amber `#F59E0B` accent, sans-serif typography). No new colours; new
+amber accent (`#F59E0B` when this was written; `#F5A623` in `theme.js` today), sans-serif typography). No new colours; new
 component variants reuse existing tokens.
 
 Existing components reused verbatim:

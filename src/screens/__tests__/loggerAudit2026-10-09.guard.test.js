@@ -68,7 +68,7 @@ describe('the second logger audit stays fixed', () => {
   // The hold that opened a logged set's sheet is gone (founder, 2026-10-11:
   // notes popped up unasked); the set's tick opens it, and still cancels a
   // pending auto-advance.
-  test('D4, D15: the reset is keyed on the exercise and closes the sheet; opening a set\'s sheet cancels the advance', () => {
+  test('D4, D15: the reset is keyed on the exercise and closes the sheet; opening a set\'s sheet dismisses the keyboard (no auto-advance exists, F-183)', () => {
     // Re-pinned 2026-10-17: the reset no longer zeroes a single extra-set count
     // (Add set / Remove set are kept per exercise in a map and survive a
     // change); it still closes the sheet on every exercise change.
@@ -78,7 +78,7 @@ describe('the second logger audit stays fixed', () => {
     // auto-advance and opens the logged row's sheet. The tick is still the
     // button for the set's sheet (onCheck), and the set number is now a second
     // button for the same sheet (onPressMarker, F-181); both use that function.
-    expect(SRC).toContain("const openLoggedRowSheet = () => { Keyboard.dismiss(); cancelAutoAdvance(); setRowSheet({ kind: 'logged'");
+    expect(SRC).toContain("const openLoggedRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'logged'");
     expect(SRC).toContain('onCheck: openLoggedRowSheet,');
     expect(SRC).toContain('onPressMarker: openLoggedRowSheet,');
     expect(SRC).not.toContain('onLongPressRow:');
@@ -125,7 +125,7 @@ describe('the second logger audit stays fixed', () => {
   });
 
   test('D14, P8: Use arms the extra set past the target and never invents a weight', () => {
-    expect(SRC).toMatch(/function handleUseHistorySet\(\{ weight, reps \}\) \{[\s\S]{0,600}?if \(targetComplete && !extraSetArmed\) \{ cancelAutoAdvance\(\); setExtraSetArmed\(true\); \}/);
+    expect(SRC).toMatch(/function handleUseHistorySet\(\{ weight, reps \}\) \{[\s\S]{0,600}?if \(targetComplete && !extraSetArmed\) \{ setExtraSetArmed\(true\); \}/);
     // D228 item 9: the Last cell's tap and "Use last session" share one writer;
     // the no-weight rule moved with it, unchanged.
     expect(SRC).toContain("weight: lastNoWeight ? '' : String(lc.set.weight ?? 0)");

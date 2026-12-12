@@ -39,6 +39,7 @@ import EatenTimePicker from './EatenTimePicker';
 import MicronutrientDetail from './MicronutrientDetail';
 import { touchTarget } from '../../styles/layout';
 import { trackNow } from '../../lib/telemetry/growth';
+import { plural } from '../../lib/displayFormat';
 
 // Ultimate-Audit item 12 (raw/cooked basis toggle): the curated food key
 // behind a food_ref, or null for anything that isn't a curated staple
@@ -333,7 +334,7 @@ export default function FoodDetailSheet({
     // "times". A typed label is not pluralised: "1 tbsp" or "1 glass of milk"
     // has no reliable plural.
     if (unitKey.startsWith('portion:')) return `${n} × ${unit.label}`;
-    if (isServing) return `${n} ${n === 1 ? 'serving' : 'servings'}`;
+    if (isServing) return `${n} ${plural(n, 'serving')}`;
     return `${n} g`;
   }
 

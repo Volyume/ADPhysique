@@ -20,6 +20,6 @@ describe('RoutineDetailScreen "Start weight" placeholder follows the units store
 
   test('reads units from the store and derives the placeholder from it', () => {
     expect(ROUTINE_DETAIL).toMatch(/units:\s*s\.units/);
-    expect(ROUTINE_DETAIL).toMatch(/placeholder=\{units === 'lbs' \? 'lbs' : 'kg'\}/);
+    expect(ROUTINE_DETAIL).toMatch(/placeholder=\{unitLabel\(units\)\}/);
   });
 });

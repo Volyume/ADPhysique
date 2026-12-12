@@ -28,6 +28,7 @@
  */
 
 import { trendInBand } from './trendInBand';
+import { unitLabel } from './format';
 import { checkJargon } from './whyThisTemplates';
 import { getLatestEwma, getEwmaSevenDaysAgo } from './weeklyCoach';
 import { pairAppliedWithOutcome } from './coachOutcome';
@@ -182,7 +183,7 @@ function buildInterpretation({ output, history, units, suppress, showScience = f
     return clean('Not enough weigh-ins yet to see a clear trend in your weight. A few more mornings on the scales will make the trend clearer.');
   }
 
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   const abs = Math.abs(delta);
   // T15: the "Show the science" opt-in brackets the technical name after the
   // plain one, exactly as the Settings toggle promises. Off by default.

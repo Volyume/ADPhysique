@@ -173,8 +173,13 @@ function outlineColour() {
 // source of truth is mirrored here rather than imported: a non-breaking space
 // between a number and its unit so the pair never wraps mid-token.
 const NBSP = '\u00A0';
+// The word a person reads for a stored unit (LOC-872, F-424): the stored 'lbs'
+// is written "lb", singular and plural, as format.js unitLabel() does.
+function unitWord(unit) {
+  return unit === 'lbs' ? 'lb' : unit;
+}
 function withUnit(value, unit) {
-  return `${value}${NBSP}${unit}`;
+  return `${value}${NBSP}${unitWord(unit)}`;
 }
 
 // The brand lockup is a fixed fraction of the canvas width on every format, so
@@ -1287,7 +1292,7 @@ function sessionHeroInfo(p, unit) {
     };
   }
   if (p.showVolume && (p.tonnage || 0) > 0) {
-    return { value: Math.round(p.tonnage).toLocaleString('en-GB'), unit, label: 'Total lifted' };
+    return { value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit), label: 'Total lifted' };
   }
   return { value: String(p.workingSets || 0), unit: '', label: 'Working sets' };
 }
@@ -1345,7 +1350,7 @@ function sessionParts(Skia, W, p, s, font) {
   // Below one minute there is no honest time to show, so the column is
   // omitted rather than faked as "0 min".
   if ((p.duration || 0) >= 1) stats.push({ label: 'Time', value: String(p.duration), unit: 'min' });
-  if (p.showVolume && (p.tonnage || 0) > 0 && p.prCount > 0) stats.push({ label: 'Total lifted', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit });
+  if (p.showVolume && (p.tonnage || 0) > 0 && p.prCount > 0) stats.push({ label: 'Total lifted', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit) });
   else if (p.exerciseCount > 0) stats.push({ label: 'Exercises', value: String(p.exerciseCount) });
 
   // The lifts the athlete chose on the share screen, in the screen's order

@@ -88,6 +88,9 @@ const staleColours = (r) => {
 // Static keys only SettingRow reads (it renders its own redesign branch), or that carry no colour.
 const ROW_INTERNAL = new Set(['settingIconDestructive', 'settingLabelDestructive', 'settingValue', 'settingRight']);
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../SettingsProfileScreen'));
+
 describe('useSettingsStyles with the redesign on: no key falls back to a static dark colour', () => {
   test('every colour-bearing static key a caller layers has a redesign override', () => {
     const live = liveStyles();

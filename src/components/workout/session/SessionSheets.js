@@ -14,6 +14,7 @@ import DragReorderList from '../../DragReorderList';
 import Button from '../../Button';
 import Card from '../../Card';
 import { SWAP_SCOPE } from '../../../lib/exercise/swapScope';
+import { formatRange } from '../../../lib/displayFormat';
 import { SWAP_SCOPE_OPTIONS, swapScopeHint, slotMuscleChange, swapMuscleNote } from '../../../lib/exercise/swapCarry';
 import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';

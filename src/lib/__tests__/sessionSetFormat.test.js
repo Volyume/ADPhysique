@@ -3,7 +3,7 @@
  * prints for what it is, set types are words, warm-ups fold into one line, and
  * a non-weight set never prints "BW ×".
  */
-import { describeSet, describeExerciseSets, setTypeWord, summariseExerciseSets } from '../sessionSetFormat';
+import { describeSet, describeExerciseSets, setTypeWord, summariseExerciseSets, groupSetRuns } from '../sessionSetFormat';
 
 describe('describeSet (F-233)', () => {
   test('a load and reps set can be drawn as the lockup and reads "60 kg × 8"', () => {
@@ -94,6 +94,75 @@ describe('describeExerciseSets', () => {
 
   test('summariseExerciseSets writes one text line with the warm-up fold', () => {
     const line = summariseExerciseSets(sets, { units: 'kg', exerciseType: 'weight_reps' }).replace(/\s/g, ' ');
-    expect(line).toBe('60 kg × 8, 50 kg × 10 (drop set), 2 warm-up sets');
+    // LOC-872 (F-229): chips are joined with the one separator, because a chip may itself carry
+    // several reps ("80 kg × 8, 8"), so a comma between chips would read as one more rep.
+    expect(line).toBe('60 kg × 8 · 50 kg × 10 (drop set) · 2 warm-up sets');
+  });
+});
+
+// LOC-872 (F-229): the history line used to read "3 x 100kg/80kg x 5, 8, 8", so the
+// reader could not tell which reps went with which weight. One chip per run of equal
+// weight, every set still visible, weight and reps paired.
+describe('groupSetRuns and the history line (F-229)', () => {
+  const flat = (t) => t.replace(/\s/g, ' ');
+  const top = [
+    { id: '1', weight: 100, reps: 5 },
+    { id: '2', weight: 80, reps: 8 },
+    { id: '3', weight: 80, reps: 8 },
+  ];
+
+  test('a top set then back-offs reads "100 kg × 5 · 80 kg × 8, 8"', () => {
+    expect(flat(summariseExerciseSets(top, { units: 'kg', exerciseType: 'weight_reps' }))).toBe('100 kg × 5 · 80 kg × 8, 8');
+  });
+
+  test('each chip keeps its own reps with its own weight', () => {
+    const groups = groupSetRuns(describeExerciseSets(top, { units: 'kg', exerciseType: 'weight_reps' }).lines);
+    expect(groups.map((g) => flat(g.text))).toEqual(['100 kg × 5', '80 kg × 8, 8']);
+    expect(groups.map((g) => g.reps)).toEqual([[5], [8, 8]]);
+    expect(groups.map((g) => g.load.weight)).toEqual([100, 80]);
+  });
+
+  test('every set stays visible: the reps across chips are the logged reps in order', () => {
+    const sets = [
+      { id: 'a', weight: 60, reps: 10 }, { id: 'b', weight: 60, reps: 9 }, { id: 'c', weight: 70, reps: 6 },
+      { id: 'd', weight: 60, reps: 8 },
+    ];
+    const groups = groupSetRuns(describeExerciseSets(sets, { units: 'kg', exerciseType: 'weight_reps' }).lines);
+    expect(groups.flatMap((g) => g.reps)).toEqual([10, 9, 6, 8]);
+    // equal weights that are not next to each other are not merged: order is the session's
+    expect(groups.map((g) => g.load.weight)).toEqual([60, 70, 60]);
+  });
+
+  test('the same weight under a different set type is its own chip', () => {
+    const sets = [
+      { id: 'a', setType: 'straight', weight: 50, reps: 10 },
+      { id: 'b', setType: 'dropset', weight: 50, reps: 8 },
+    ];
+    const groups = groupSetRuns(describeExerciseSets(sets, { units: 'kg', exerciseType: 'weight_reps' }).lines);
+    expect(groups).toHaveLength(2);
+    expect(flat(summariseExerciseSets(sets, { units: 'kg', exerciseType: 'weight_reps' }))).toBe('50 kg × 10 · 50 kg × 8 (drop set)');
+  });
+
+  test('sets with no load (a plank, reps only) are never merged', () => {
+    const sets = [{ id: 'a', weight: 0, reps: 45 }, { id: 'b', weight: 0, reps: 45 }];
+    const groups = groupSetRuns(describeExerciseSets(sets, { units: 'kg', exerciseType: 'duration' }).lines);
+    expect(groups.map((g) => g.text)).toEqual(['0:45', '0:45']);
+  });
+
+  test('pounds read the same way (the logged figures are already in the person\'s unit)', () => {
+    expect(flat(summariseExerciseSets(top, { units: 'lbs', exerciseType: 'weight_reps' }))).toBe('100 lb × 5 · 80 lb × 8, 8');
+  });
+
+  test('the line never carries a slash between weights', () => {
+    expect(summariseExerciseSets(top, { units: 'kg', exerciseType: 'weight_reps' })).not.toMatch(/\//);
+  });
+});
+
+describe('the warm-up fold uses the shared plural (F-424)', () => {
+  test('singular and plural', () => {
+    expect(describeExerciseSets([{ id: 'w', setType: 'warmup', weight: 20, reps: 10 }], {}).warmupLine).toBe('1 warm-up set');
+    expect(describeExerciseSets([
+      { id: 'w', setType: 'warmup', weight: 20, reps: 10 }, { id: 'x', setType: 'warmup', weight: 30, reps: 8 },
+    ], {}).warmupLine).toBe('2 warm-up sets');
   });
 });

@@ -204,9 +204,12 @@ async function flush() {
     });
   }
 }
-// The tone is read a moment after the window settles (debounced).
+// The tone is read a moment after the window settles (debounced, 350 ms). The
+// timers are held (see beforeEach) so the reading lands when the test lets it
+// and not when a loaded machine happens to run out the real 350 ms: that race
+// made "Play before the tone" see the export already called (LOC-948).
 async function settleTone() {
-  await TestRenderer.act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+  await TestRenderer.act(async () => { jest.advanceTimersByTime(450); });
   await flush();
 }
 function deferred() {
@@ -273,6 +276,7 @@ const rowOf = (uri) => [CLIP_SET, CLIP_LONG].find((c) => c.uri === uri) || CLIP_
 const BUSY_LINE = 'A video is still being made. Try again in a moment.';
 
 afterEach(async () => {
+  jest.useRealTimers();
   while (mockOpenTrees.length) {
     const tree = mockOpenTrees.pop();
     try { await TestRenderer.act(async () => { tree.unmount(); }); } catch (_e) { /* already closed by the test */ }
@@ -280,6 +284,9 @@ afterEach(async () => {
 });
 
 beforeEach(() => {
+  // Timers are held; the promise queue, the macrotask flush and the clock run
+  // for real. Time moves only when a test advances it.
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'Date', 'performance'] });
   jest.clearAllMocks();
   mockClipListeners.clear();
   Object.keys(mockAsyncStore).forEach((k) => { delete mockAsyncStore[k]; });

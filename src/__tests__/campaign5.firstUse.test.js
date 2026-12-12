@@ -102,8 +102,8 @@ describe('QUIZ-FIRST ONBOARDING: removed, and it stays removed (founder 2026-10-
 describe('ACCOUNT: no anonymous flow (identity invariant, standing)', () => {
   test('the account sheet offers no way in without an account', () => {
     // D145 (third pass): the auth surface is components/auth/AuthSheet.js,
-    // a sheet over Welcome; LoginScreen.js is the route that opens it.
-    for (const f of ['components/auth/AuthSheet.js', 'screens/LoginScreen.js']) {
+    // a sheet over Welcome (the Login route that once opened it is gone).
+    for (const f of ['components/auth/AuthSheet.js', 'screens/WelcomeScreen.js']) {
       const src = stripComments(read(f));
       expect(src).not.toMatch(/[Cc]ontinue without an account/);
       expect(src).not.toMatch(/anonymous|isLocal|guest|skip sign|local user/i);
@@ -118,10 +118,11 @@ describe('ACCOUNT: no anonymous flow (identity invariant, standing)', () => {
 });
 
 describe('ACCOUNT: the sign-up CTA opens a sign-up form (E-1, D96)', () => {
-  test('the Login route reads the intent param and Welcome opens the sheet in sign-up mode', () => {
-    const src = read('screens/LoginScreen.js');
-    expect(src).toMatch(/route\?\.params\?\.intent === 'pro_signup' \? 'signup' : 'signin'/);
-    // And Welcome's CTA opens create-account, not sign-in.
+  test('there is no Login route or shim: Welcome opens the sheet in sign-up mode', () => {
+    // F-396: the Login route and LoginScreen shim are gone; nothing navigated to them.
+    expect(fs.existsSync(path.join(__dirname, '..', 'screens', 'LoginScreen.js'))).toBe(false);
+    expect(read('navigation/RootNavigator.js')).not.toMatch(/name="Login"/);
+    // Welcome's CTA opens create-account, not sign-in.
     expect(stripComments(read('screens/WelcomeScreen.js'))).toMatch(/setSheet\('signup'\)/);
   });
 
@@ -621,7 +622,8 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     // Re-pinned 2026-08-18 (founder device order): the "It is ready on
     // Today whenever you are" tail read as nonsense on device and was cut.
     // The law - the first summary names what comes next - is unchanged.
-    expect(src).toContain('Next up: {nextSessionName}.');
+    expect(src).toContain('Next up: {nextSessionName}');
+    expect(src).not.toContain('Next up: {nextSessionName}.');
     // C5-P17-03: the purpose sentence renders OUTSIDE the expander.
     const card = src.slice(src.indexOf('Workout feedback'), src.indexOf('{feedbackExpanded &&'));
     expect(card).toContain('Your answers shape how your recovery is read');
@@ -636,9 +638,9 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     expect(sheet.indexOf('GLOSSARY.mesocycle')).toBeLessThan(sheet.indexOf('seedLines.map'));
     // C5-P11-07: the countdown carries its unit noun.
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K3 and 6.14): the plan's own form, "Week 2 of 6 ·
-    // Build · recovery week in 4 weeks", so "recovery week" is lower case mid-sentence. The pinned
+    // Build · recovery week in 4 weeks", so "Recovery week" is sentence case after the dot (LOC-872, F-223). The pinned
     // rule (the countdown carries its unit noun) is unchanged.
-    expect(read('components/BlockShapeCard.js')).toMatch(/recovery week in \$\{weeksToRecovery\} \$\{weeksToRecovery === 1 \? 'week' : 'weeks'\}/);
+    expect(read('components/BlockShapeCard.js')).toMatch(/Recovery week in \$\{weeksToRecovery\} \$\{plural\(weeksToRecovery, 'week'\)\}/);
   });
 
   test('nothing describes a block as an optional layer the user configures', () => {
@@ -1273,7 +1275,7 @@ describe('DENSITY: the wizard explains each step once (C5-P36-01/02/03, D96)', (
     }
     // Every header sub, and therefore every step's purpose, is still stated.
     for (const sub of [
-      'These details let the app set a safe starting baseline without guessing.',
+      'These details let Volyume set a safe starting point without guessing.',
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       // RE-ANCHORED (LOC-870, F-035): the skip instruction left the header sub; it is
       // said once, on the field hint, in words that match the Skip for now button.
@@ -2147,7 +2149,7 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
     const a = src.indexOf('>2. Train your split<');
     const b = src.indexOf('title="Start training"');
     const c = src.indexOf('>3. Hit your daily targets<');
-    const d = src.indexOf('>4. Check in once a week<');
+    const d = src.indexOf('Check in once a week`');
     expect(a).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);
@@ -2166,9 +2168,9 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
   });
 
   // RA-8 (trial thread on the pro_signup sign-in screen) removed: Volyume
-  // is fully free (founder ruling), so LoginScreen.js carries no trial
+  // is fully free (founder ruling), so the sign-in surface carries no trial
   // copy any more. The pro_signup param still opens create-account mode
-  // (LoginScreen.test.js E-1 pins that behaviour).
+  // (WelcomeSignInSheet.test.js E-1 pins that behaviour).
 });
 
 describe('REVIEW B: the interruption and state findings stay fixed (RB-1..RB-12, D96)', () => {

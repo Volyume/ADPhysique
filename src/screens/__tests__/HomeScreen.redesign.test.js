@@ -253,11 +253,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 
@@ -268,6 +263,21 @@ if (typeof global.requestAnimationFrame === 'undefined') {
 }
 
 jest.setTimeout(20_000);
+
+// LOC-948: two things that used to differ from run to run.
+// 1. The clock. The fixtures read Date.now() and new Date(), so every run saw
+//    its own day and week. It is pinned to one fixed instant (override with
+//    TEST_CLOCK_NOW to sweep the weekdays; see helpers/pinClock.js).
+// 2. The screen's first load. The first mount used to require HomeScreen inside
+//    the test, so a cold transform cache spent that test's 20 s on loading the
+//    module graph; the timed-out act() then overlapped the next test's and 65 of
+//    86 failed. It is now loaded at module scope with preloadModuleGraph
+//    (src/__tests__/mountGuards.js), outside every test's budget.
+const { pinClock } = require('../../__tests__/helpers/pinClock');
+const restoreClock = pinClock();
+afterAll(restoreClock);
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
 
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
@@ -600,7 +610,7 @@ describe('Today, redesigned: the main card in each state', () => {
 
   // LOC-975 (D11): the CEO ruled the empty Today matches the approved frame, which shows "Choose your programme"
   // and nothing else. The render check found four blocks production added to it; this fails if any comes back.
-  test('D11: the empty Today draws "Choose your programme" only: no "Build a plan for me", no "Start a blank workout", no weight and nutrition panel, no "Your week"', async () => {
+  test('D11: the empty Today draws "Choose your programme" only: no "Build a plan for me", no "Start a blank workout", no "Your week" (the weight and nutrition panel is drawn: F-127)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree, errors } = await mountHome({});
@@ -612,11 +622,10 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(text).not.toContain('Start a blank workout');
     expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
     expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
-    // 3: the panel with the weigh-in row (and its hint) and the Nutrition row.
-    expect(byTestID(tree, 'today-panel')).toHaveLength(0);
-    expect(byTestID(tree, 'today-log-food')).toHaveLength(0);
-    expect(text).not.toContain('Log weight');
-    expect(text).not.toContain('Log food');
+    // 3: F-127 (CEO ruling on LOC-1025, 12 Dec) supersedes D11 for the panel only: the weigh-in row and the
+    // Nutrition row are the one persistent log entry on Today, so they are drawn here too.
+    expect(byTestID(tree, 'today-panel')).toHaveLength(1);
+    expect(byTestID(tree, 'today-log-food')).toHaveLength(1);
     // 4: "Your week", and the Coaching and last-workout blocks that sit under it in the approved non-empty frame.
     expect(byTestID(tree, 'today-week')).toHaveLength(0);
     expect(text).not.toContain('Your week');
@@ -714,6 +723,7 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(txt).toContain('Start a blank workout');
     expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
+    expect(byTestID(tree, 'today-log-food')).toHaveLength(1); // F-127: the log entry in this state too
   });
 });
 
@@ -831,12 +841,24 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
   // ruling for LOC-894 (2 Dec, item 8): the shortcut opens FOOD SEARCH and shows the
   // figure the Nutrition tab shows, or it is not a shortcut.
   const TARGETS = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
-  test('a "Log food" row shows in every state that has a plan or a session (not the empty Today, D11) and opens food search for today, not the diary', async () => {
+  test('a "Log food" row shows in every Today state (F-127: no plan, a plan, a workout in progress, an open flag) and opens food search for today, not the diary', async () => {
     const cases = [
       ['a training day', () => { useAppStore.setState(PRO_USER); trainingFixture(); }],
       ['a workout in progress', () => { useAppStore.setState({ ...PRO_USER, activeWorkout: { id: 'aw1', startedAt: Date.now() } }); trainingFixture(); }],
       ['today\'s weight already logged (the weigh-in row stays, with Edit)', () => { useAppStore.setState(PRO_USER); trainingFixture({ getMorningWeightToday: async () => ({ weightKg: 82 }) }); }],
       ['an open ED flag', () => { useAppStore.setState(PRO_USER); trainingFixture({ getOpenEdPatternFlag: async () => true }); }],
+      // F-127: the log entry is in EVERY Today state, so no plan and a complete week draw it too.
+      ['no plan', () => { useAppStore.setState(PRO_USER); trainingFixture({ getActivePlan: async () => null }); }],
+      // A rest day: the plan has no session left to start this week, so Today shows "Week complete".
+      ['a rest day (no session left to start)', () => {
+        useAppStore.setState(PRO_USER);
+        applyFixture({
+          db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
+          lib: { resolveProgrammePosition: async () => withExecution({
+            nextSession: null, sessions: [{ routineId: 'r1', state: 'completed' }], activeWeekId: 'w1', blockId: 'b1', recoveryState: null, weekResolved: true,
+          }) },
+        });
+      }],
     ];
     for (const [name, arrange] of cases) {
       arrange();

@@ -235,6 +235,7 @@ export function ProLocked({ feature = 'This' }) {
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel="Upgrade to Pro"
           style={[styles.lockedBtn, live.lockedBtn]}
           onPress={() => navigation.navigate('ProUpgrade', { source: 'pro_gate' })}
           activeOpacity={0.88}
@@ -243,6 +244,7 @@ export function ProLocked({ feature = 'This' }) {
           <Text style={[styles.lockedBtnText, live.lockedBtnText]}>Upgrade to Pro</Text>
         </TouchableOpacity>
         <TouchableOpacity accessibilityRole="button"
+          accessibilityLabel="Not now"
           style={styles.lockedBack}
           onPress={() => {
             // "Not now" must always lead somewhere. If the user deep-linked

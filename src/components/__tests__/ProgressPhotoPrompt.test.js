@@ -7,7 +7,7 @@
  *   - usePhotoSuppression() true → NEVER renders (calm mode / open ED flag /
  *     any read failure all suppress);
  *   - a persisted opt-out ('photo_prompt_optout') → NEVER renders;
- *   - "Do not ask again" persists the opt-out flag, and it then holds;
+ *   - "Don't ask again" persists the opt-out flag, and it then holds;
  *   - the ≤1/day + never-twice-per-milestone frequency ceiling holds;
  *   - the copy is verbatim and carries none of the banned appearance/body
  *     vocabulary (it is a TRAINING moment, not the body).
@@ -99,11 +99,11 @@ describe('ProgressPhotoPrompt, renders on a competence milestone', () => {
     const copy = flattenText(tree.toJSON());
     expect(copy).toContain('Mark the moment');
     expect(copy).toContain(
-      "You have just hit a milestone. If you would like, add a photo. Your own pace, always private to this phone.",
+      "If you would like, add a photo. Your own pace, always private to this phone.",
     );
     expect(copy).toContain('Add a photo');
     expect(copy).toContain('Not now');
-    expect(copy).toContain("Do not ask again");
+    expect(copy).toContain("Don't ask again");
     // An impression fires the shown telemetry (feature key only).
     expect(track).toHaveBeenCalledWith('u1', 'photo_prompt_shown');
   });
@@ -147,7 +147,7 @@ describe('ProgressPhotoPrompt, opt-out persistence', () => {
   test('"Don\'t ask again" persists the opt-out flag and then never renders', async () => {
     const first = await render();
     expect(isRendered(first.tree)).toBe(true);
-    await press(first.tree, "Do not ask again");
+    await press(first.tree, "Don't ask again");
     // Flag persisted under the spec-mandated key.
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(OPTOUT_KEY, '1');
     expect(first.tree.toJSON()).toBeNull();
@@ -187,7 +187,7 @@ describe('ProgressPhotoPrompt, frequency ceiling', () => {
 });
 
 // LOC-868 (F-211): one primary and two quiet text actions, all through Button. The bespoke
-// TouchableOpacity "Do not ask again" and the three pill tiers are gone; the gates are unchanged
+// TouchableOpacity "Don't ask again" and the three pill tiers are gone; the gates are unchanged
 // (pinned above). Failed before: the opt-out was a TouchableOpacity with its own bordered pill style.
 describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (F-211)', () => {
   const fs = require('fs');
@@ -199,10 +199,10 @@ describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (
     expect(SRC).not.toMatch(/optOutBtn|actionButton|radius\.full/);
   });
 
-  test('"Add a photo" is the only primary; "Not now" and "Do not ask again" are tertiary Buttons', () => {
+  test('"Add a photo" is the only primary; "Not now" and "Don\'t ask again" are tertiary Buttons', () => {
     expect(SRC.match(/<Button\b/g)).toHaveLength(3);
     expect(SRC).toMatch(/title="Not now"\s+variant="tertiary"/);
-    expect(SRC).toMatch(/title="Do not ask again"\s+variant="tertiary"/);
+    expect(SRC).toMatch(/title="Don't ask again"\s+variant="tertiary"/);
     expect(SRC).not.toMatch(/title="Add a photo"\s+variant=/);
   });
 
@@ -212,6 +212,6 @@ describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (
     const { tree } = await render();
     const copy = flattenText(tree.toJSON());
     expect(copy.indexOf('Add a photo')).toBeLessThan(copy.indexOf('Not now'));
-    expect(copy.indexOf('Not now')).toBeLessThan(copy.indexOf('Do not ask again'));
+    expect(copy.indexOf('Not now')).toBeLessThan(copy.indexOf("Don't ask again"));
   });
 });

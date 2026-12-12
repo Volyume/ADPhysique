@@ -11,7 +11,6 @@
  *   LoggerSheets   the leave sheet (Skip, Minimise, Finish now, Discard), the
  *                  Exercises sheet (how an earlier exercise is revisited) and
  *                  the exercise menu (the secondary actions off the main table)
- *   CountdownLine  the auto-advance track on top of Next exercise
  *
  * The behaviours behind each callback are the screen's and are pinned by the
  * screen suites; this file pins what each part draws and calls.
@@ -38,7 +37,6 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 
 const LoggerTopBar = require('../LoggerTopBar').default;
 const ExerciseHeader = require('../ExerciseHeader').default;
-const CountdownLine = require('../CountdownLine').default;
 const { LeaveSheet, ExercisesSheet, ExerciseMenu } = require('../LoggerSheets');
 
 const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
@@ -320,16 +318,5 @@ describe('LoggerSheets', () => {
     expect(swap).not.toHaveBeenCalled();
     act(() => { jest.runAllTimers(); });
     expect(swap).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('CountdownLine', () => {
-  test('is decorative, hidden from a reader, and drawn full at once under reduce motion', () => {
-    const tree = render(<CountdownLine ms={1800} reduceMotion />);
-    const line = byId(tree, 'volyume-countdown-line');
-    expect(line.props.accessibilityElementsHidden).toBe(true);
-    expect(line.props.importantForAccessibility).toBe('no-hide-descendants');
-    const fill = line.children[0];
-    expect(flat(fill.props.style).width).toBe('100%');
   });
 });

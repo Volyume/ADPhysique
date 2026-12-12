@@ -39,7 +39,6 @@ describe('All reachable screens, mount + bash every touchable + every text input
         try {
           const result = await mountScreen(Screen);
           tree = result.tree;
-          if (!tree) return;
           const tapResult = await bashTappables(tree);
           const inputResult = await bashTextInputs(tree);
           // Filter out failures that are clearly the test harness's

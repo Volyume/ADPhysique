@@ -38,17 +38,17 @@ import {
   getLifetimeTonnage, getLifetimeWorkoutStats,
 } from '../lib/database';
 import { safeDate } from '../lib/safeFormat';
-import { formatDate } from '../lib/displayFormat';
+import { formatDate, plural } from '../lib/displayFormat';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
 import { buildRecapMilestoneData } from '../lib/shareCard/recapPayload';
-import GradientCard from '../components/GradientCard';
+import Card from '../components/Card';
 import { VolyumeMark } from '../components/BrandMark';
 import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
-import { joinDot, int, kg } from '../lib/format';
+import { joinDot, int, kg, unitLabel } from '../lib/format';
 
 // How long each story card holds before auto-advancing (Instagram-story feel).
 const STORY_MS = 5000;
@@ -87,8 +87,8 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
   // WAVE-D-FINDINGS.md UNIT_DEFECT (systemic, 7 sites): every tonnage/volume
   // figure hard-coded 'kg', ignoring `units`, unlike every PR value in this
   // same function. Mirrors the already-fixed share-card sibling exactly
-  // (recapPayload.js:51, `const u = units === 'lbs' ? 'lbs' : 'kg';`).
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  // (recapPayload.js:51, `const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');`).
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
 
   // 1. Intro: period framing
   cards.push({
@@ -239,7 +239,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
   if (!data) return [];
   const cards = [];
   // WAVE-D-FINDINGS.md UNIT_DEFECT: see buildCards' identical fix above.
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   cards.push({
     type: 'intro', icon: 'sparkles', tone: 'gold',
     headline: `${label}, in numbers.`,
@@ -307,7 +307,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
   if (content.length < 3) {
     const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${data.totalSessions === 1 ? 'session' : 'sessions'} logged this month, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this month, and every one counts.`;
       cards.push(sessions);
     }
   } else {
@@ -332,7 +332,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
   if (!data || !(data.totalSessions > 0)) return [];
   const cards = [];
   // WAVE-D-FINDINGS.md UNIT_DEFECT: see buildCards' identical fix above.
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   cards.push({
     type: 'intro', icon: 'sparkles', tone: 'gold',
     headline: `${label}, in numbers.`,
@@ -398,7 +398,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
   if (content.length < 3) {
     const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${data.totalSessions === 1 ? 'session' : 'sessions'} logged this week, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this week, and every one counts.`;
       cards.push(sessions);
     }
   } else {
@@ -418,7 +418,7 @@ export function buildBlockCards(data, units) {
   if (!data) return [];
   const cards = [];
   // WAVE-D-FINDINGS.md UNIT_DEFECT: see buildCards' identical fix above.
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   const name = data.meso?.name || 'Training block';
   const startMs = parseDateText(data.startDate);
   const endMs = parseDateText(data.endDate);
@@ -487,9 +487,8 @@ function StoryCard({ card, width }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   return (
     <View style={[styles.cardWrap, live.cardWrap, { width }]}>
-      <GradientCard
+      <Card
         tone={card.tone || 'primary'}
-        intensity={0.28}
         style={styles.card}
       >
         <View style={[styles.iconWrap, live.iconWrap]}>
@@ -528,7 +527,7 @@ function StoryCard({ card, width }) {
             </View>
           </View>
         )}
-      </GradientCard>
+      </Card>
     </View>
   );
 }

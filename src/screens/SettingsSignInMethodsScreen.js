@@ -106,7 +106,7 @@ export default function SettingsSignInMethodsScreen({ navigation }) {
               key={m}
               icon={ICONS[m]}
               label={METHOD_LABELS[m]}
-              sub={on ? (removable ? 'On. Tap to remove.' : 'On. This is your only way in, so it cannot be removed.') : 'Off. Tap to add.'}
+              sub={on ? (removable ? 'You can sign in this way. Tap to remove.' : 'You can sign in this way. It is your only way in, so it cannot be removed.') : 'Tap to add.'}
               showArrow={false}
               destructive={removable}
               onPress={on ? (removable ? () => remove(m) : undefined) : () => add(m)}

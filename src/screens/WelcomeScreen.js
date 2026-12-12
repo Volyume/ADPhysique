@@ -35,8 +35,9 @@ const FIRST_SCREEN = {
 
 export default function WelcomeScreen({ navigation, route }) {
   // D145 (third pass): the account step is a sheet over this screen. Get
-  // started opens it in create-account mode, Sign in in sign-in mode; the
-  // Login route arrives with `sheet` set so it opens at once.
+  // started opens it in create-account mode, Sign in in sign-in mode. A
+  // `sheet` route param opens it at once (the paper-render tool and the
+  // sign-in tests use it); no route in the app passes one.
   const [sheet, setSheet] = useState(route?.params?.sheet ?? null);
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
@@ -50,8 +51,8 @@ export default function WelcomeScreen({ navigation, route }) {
 
   function closeSheet() {
     setSheet(null);
-    // Arrived on the Login route from elsewhere in the app: closing the
-    // sheet is the way back there, not a Welcome screen with nothing open.
+    // Opened at once by a `sheet` param: closing the sheet is the way back,
+    // not a Welcome screen with nothing open.
     if (route?.params?.sheet && navigation?.canGoBack?.()) navigation.goBack();
   }
 

@@ -62,7 +62,7 @@ describe('Q5-A: no step of the wizard asks for a recovery level', () => {
   test('the step no longer promises recovery guardrails or carries the recovery title', () => {
     const outcomes8 = SRC.slice(SRC.indexOf('  8: ['), SRC.indexOf('];', SRC.indexOf('  8: [')));
     expect(outcomes8).not.toMatch(/Recovery guardrails/);
-    expect(outcomes8).toMatch(/Check-in rhythm/);
+    expect(outcomes8).toMatch(/Check-in day/);
     expect(SRC).toContain('title="Your reminders"');
     expect(SRC).not.toContain('title="Recovery and reminders"');
   });

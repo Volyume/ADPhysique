@@ -383,7 +383,7 @@ describe('trainingPillarCopy: the ladder', () => {
 
   test('the evidence follows the person\'s units', () => {
     const lbs = copy({ unitsLabel: 'lbs', summary: summary({ featuredBest: { ...best, weight: 185 } }) });
-    expect(lbs.evidence).toBe('Bench press 185 lbs for 5 reps, a new personal best.');
+    expect(lbs.evidence).toBe('Bench press 185 lb for 5 reps, a new personal best.');
   });
 
   test('the window is a rolling 30 days, never a month (S6-4)', () => {

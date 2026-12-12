@@ -47,9 +47,9 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
 
   test('year deck: tonnage stat + lifetime-totals caption read lbs for an lbs user, kg by default', () => {
     const lbsCards = buildCards(yearData, 'lbs', { lifetime });
-    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lbs moved');
+    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lb moved');
     const lifetimeCardLbs = lbsCards.find((c) => c.icon === 'infinite');
-    expect(lifetimeCardLbs.caption).toMatch(/lbs lifted/);
+    expect(lifetimeCardLbs.caption).toMatch(/lb lifted/);
     expect(lifetimeCardLbs.caption).not.toMatch(/\bkg\b/);
 
     const kgCards = buildCards(yearData, 'kg', { lifetime });
@@ -76,8 +76,8 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
 
   test('month deck: tonnage stat + best-session stat read lbs for an lbs user', () => {
     const lbsCards = buildMonthCards(monthData, 'lbs');
-    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lbs moved');
-    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lbs, best session');
+    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lb moved');
+    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best session');
 
     const kgCards = buildMonthCards(monthData, 'kg');
     expect(findUnit(kgCards, (c) => c.icon === 'trending-up')).toBe('kg moved');
@@ -88,8 +88,8 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
 
   test('week deck: tonnage stat + best-session stat read lbs for an lbs user', () => {
     const lbsCards = buildWeekCards(weekData, 'lbs');
-    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lbs moved');
-    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lbs, best session');
+    expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lb moved');
+    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best session');
 
     const kgCards = buildWeekCards(weekData, 'kg');
     expect(findUnit(kgCards, (c) => c.icon === 'trending-up')).toBe('kg moved');
@@ -110,7 +110,7 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
   test('block deck: the sessions/sets/tonnage caption reads lbs for an lbs user', () => {
     const lbsCards = buildBlockCards(blockData, 'lbs');
     const sessionsCard = lbsCards.find((c) => c.icon === 'layers');
-    expect(sessionsCard.caption).toMatch(/lbs moved/);
+    expect(sessionsCard.caption).toMatch(/lb moved/);
     expect(sessionsCard.caption).not.toMatch(/\bkg\b/);
 
     const kgCards = buildBlockCards(blockData, 'kg');

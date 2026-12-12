@@ -107,7 +107,7 @@ export function threadErrorLine(code) {
   if (code === 'offline') return CONVERSATION_OFFLINE_LINE;
   if (code === 'not_found') return 'This conversation is no longer here.';
   if (code === 'no_profile') return 'Create your Community profile first.';
-  return 'Volyume could not open this conversation just now. Try again in a moment.';
+  return 'Volyume could not open this conversation. Try again.';
 }
 
 /**
@@ -514,7 +514,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
             <View style={[styles.centre, { paddingHorizontal: side }]}>
               <EmptyState
                 icon="cloud-offline-outline"
-                title="This is not available right now"
+                title={errorCode === 'offline' ? 'You are offline' : 'This conversation is not available'}
                 text={threadErrorLine(errorCode)}
                 actionLabel="Try again"
                 onAction={load}

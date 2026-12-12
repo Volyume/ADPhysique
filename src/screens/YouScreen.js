@@ -478,7 +478,7 @@ export default function YouScreen({ navigation }) {
             {limitationsLine(limitationCount) ? (
               // Suggestion S7: only when one is recorded.
               <NavRow
-                label="Injuries and limitations"
+                label="Injuries & limitations"
                 sub={limitationsLine(limitationCount)}
                 onPress={() => navigation.navigate('HowYouTrain')}
               />

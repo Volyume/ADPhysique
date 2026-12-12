@@ -113,7 +113,8 @@ describe('T1-23: the quick session\'s drops are counted and classified', () => {
     const body = applyQuickSessionBody();
     expect(body).toMatch(/if \(unfilled\.length\) \{/);
     expect(body).toMatch(/Nothing fitted your kit for \$\{unfilledLabels\.join\(', '\)\}\.`/);
-    expect(body).toMatch(/slotKey === 'shoulders' \? 'shoulders' : \(MUSCLE_DISPLAY_NAMES\[slotKey\] \|\| slotKey\)/);
+    // RE-POINTED (LOC-872, F-354): the muscle name now comes from the one producer, muscleDisplayName, which humanises an unknown key instead of printing it raw.
+    expect(body).toMatch(/slotKey === 'shoulders' \? 'shoulders' : \(muscleDisplayName\(slotKey\)\)/);
   });
 
   test('setExercises still runs unconditionally before the toast (the build itself never blocks on the count)', () => {

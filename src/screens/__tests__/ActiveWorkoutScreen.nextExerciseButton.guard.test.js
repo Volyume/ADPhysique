@@ -11,25 +11,19 @@
  *      check (SetRow, volyume-btn-complete-set); the advance is a PrimaryButton
  *      "Next exercise" (volyume-btn-next-exercise) under the table, present on
  *      every exercise EXCEPT the last (`!isLastExercise`). It calls
- *      handleNextExercise, whose first act is cancelAutoAdvance(), so one press
- *      moves on at once: the countdown is a ceiling, not a mandatory delay.
+ *      handleNextExercise. The lifter presses it; nothing moves the screen on
+ *      by itself (F-183, owner 11 Dec 2026: the 1.8 s auto-advance is gone).
  *   2. On the last exercise there is nothing to move on to and no second finish
  *      control is drawn: the top bar's Finish (LoggerTopBar, onFinish) is the
  *      one finish control (the R3 law). The old per-section jump header, the
  *      bottom bar and the "Finish workout" primary stay gone.
- *   3. The 1.8 s auto-advance countdown is <CountdownLine> drawn on top of the
- *      Next exercise button, only while autoAdvanceArmed && targetComplete &&
- *      !extraSetArmed. It is decorative (hidden from assistive tech), static
- *      under reduce motion, and never a second control.
+ *   3. There is no auto-advance and no countdown: no timer, no armed state,
+ *      no CountdownLine (F-183).
  *   4. Extra sets stay reachable as the explicit SECONDARY action: "Add set"
  *      (a TextAction under the table, volyume-btn-extra-set) arms extraSetArmed
- *      (CL-6.1 prepare-not-commit) and cancels the countdown (D8 junk-volume:
+ *      (CL-6.1 prepare-not-commit) (D8 junk-volume:
  *      extra sets are the user's call, never a wall, never a second primary).
- *   5. Auto-advance timing and trigger are UNCHANGED: 1800ms, armed only on
- *      the justHitTarget edge, cancelled by every pre-existing trigger
- *      (logging another set, exercise removal, any index change, unmount,
- *      superset pre-emption) through the single cancelAutoAdvance choke
- *      point.
+ *   5. Hitting the target changes nothing on screen by itself (F-183).
  *
  * ActiveWorkoutScreen.js is a huge screen with a live dependency surface
  * (store, SQLite, notifications, haptics); mounting it is impractical, so -
@@ -43,13 +37,8 @@ const SRC = fs.readFileSync(
   path.join(__dirname, '..', 'ActiveWorkoutScreen.js'),
   'utf8',
 );
-// RE-PINNED (LOC-863, piece 6): ExerciseSection.js is deleted. The countdown
-// track now lives in CountdownLine.js; the Next exercise button and Add set are
-// drawn by the screen itself.
-const COUNTDOWN = fs.readFileSync(
-  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'CountdownLine.js'),
-  'utf8',
-);
+// RE-PINNED (LOC-863, piece 6): ExerciseSection.js is deleted; the Next
+// exercise button and Add set are drawn by the screen itself.
 const SET_ROW = fs.readFileSync(
   path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'SetRow.js'),
   'utf8',
@@ -63,8 +52,6 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(SRC).toContain('const targetSets = (adjustedSetCount || routineExercise?.recommendedSets || DEFAULT_FREEFORM_TARGET_SETS) + extraTargetSets;');
     expect(SRC).toContain('const workingLogged = countProgressSets(loggedSets);');
     expect(SRC).toContain('const targetComplete = targetSets && workingLogged >= targetSets;');
-    // RE-PINNED (LOC-863, piece 6): the same gate, now the condition that mounts <CountdownLine>.
-    expect(SRC).toContain('autoAdvanceArmed && targetComplete && !extraSetArmed ? (\n                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />');
   });
 
   test('Next exercise is a PrimaryButton on every exercise but the last, calling handleNextExercise; the check is still the one logging control', () => {
@@ -97,42 +84,15 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(SRC).not.toContain('onPressHeader={() => handleJumpToExercise(i)}');
   });
 
-  test('handleNextExercise cancels the countdown first, so one press moves on at once', () => {
-    expect(SRC).toMatch(/function handleNextExercise\(\) \{\s*cancelAutoAdvance\(\);/);
-    // The auto-advance runs the very same handler after 1800 ms.
-    expect(SRC).toMatch(/autoAdvanceRef\.current = setTimeout\(\(\) => \{\s*handleNextExercise\(\);\s*\}, 1800\);/);
-  });
-
-  test('the 1.8s countdown renders ON the Next exercise button (CountdownLine), never as a separate floating row', () => {
-    // The old contradictory state is gone: no "Stay here" control, no
-    // floating countdown row anywhere in the screen's render.
-    expect(SRC).not.toContain('accessibilityLabel="Stay on this exercise"');
-    expect(SRC).not.toContain('styles.autoAdvanceRow}');
-    // RE-PINNED (LOC-863, piece 6): the countdown is <CountdownLine> mounted
-    // inside the advance block, before the button, armed by the same gate and
-    // 1.8 s; decorative (hidden from assistive tech), static under reduce motion.
-    const advIdx = SRC.indexOf('<View style={styles.advance}>');
-    const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n          ) : null}', advIdx));
-    expect(advance.indexOf('<CountdownLine ms={1800} reduceMotion={!!reduceMotion} />')).toBeGreaterThan(-1);
-    expect(advance.indexOf('<CountdownLine')).toBeLessThan(advance.indexOf('<PrimaryButton'));
-    expect(COUNTDOWN).toContain('Animated.timing(progress, { toValue: 1, duration: ms, useNativeDriver: false }).start();');
-    expect(COUNTDOWN).toContain('if (reduceMotion) return undefined;');
-    expect(COUNTDOWN).toContain('accessibilityElementsHidden');
-    expect(COUNTDOWN).toContain('testID="volyume-countdown-line"');
-    // Screen readers hear the arm exactly once, at the arm site.
-    expect(SRC).toMatch(/setAutoAdvanceArmed\(true\);\s*try \{\s*AccessibilityInfo\.announceForAccessibility\('Next exercise in a moment'\);/);
-  });
-
-  test('auto-advance timing and trigger are unchanged: 1800ms on the justHitTarget edge, cancelAutoAdvance is the single clearing point', () => {
-    expect(SRC).toContain('const justHitTarget = targetSets && newWorkingCount >= targetSets && workingLogged < targetSets;');
-    expect(SRC).toContain('}, 1800);');
-    expect(SRC).toContain('function cancelAutoAdvance() {');
-    // The pre-existing cancellation triggers all still route through it:
-    // logging another set, removal, next-exercise itself, and the index-
-    // change/unmount backstop effect.
-    expect(SRC).toMatch(/async function handleCompleteSet\(overrides = \{\}\) \{[\s\S]{0,400}?cancelAutoAdvance\(\);/);
-    expect(SRC).toMatch(/function handleNextExercise\(\) \{\s*cancelAutoAdvance\(\);/);
-    expect(SRC).toMatch(/return \(\) => cancelAutoAdvance\(\);/);
+  test('F-183: nothing moves the screen on by itself: no timer, no armed state, no countdown, no announcement', () => {
+    expect(SRC).not.toMatch(/autoAdvance|cancelAutoAdvance|CountdownLine|volyume-countdown-line/);
+    expect(SRC).not.toContain('Next exercise in a moment');
+    // The one place a set that hits the target is handled adds no setTimeout
+    // that calls handleNextExercise.
+    expect(SRC).not.toMatch(/setTimeout\(\(\) => \{\s*handleNextExercise\(\)/);
+    expect(fs.existsSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'CountdownLine.js'))).toBe(false);
+    // handleNextExercise is the lifter's own press and still moves on at once.
+    expect(SRC).toMatch(/function handleNextExercise\(\) \{\s*\/\/ WK-5/);
   });
 });
 
@@ -154,15 +114,10 @@ describe('extra sets beyond the plan stay loggable as an explicit SECONDARY acti
     expect(SRC).not.toContain("onPress: armExtraSet, testID: 'volyume-menu-add-set'");
   });
 
-  test('arming cancels the countdown (prepare-not-commit, CL-6.1)', () => {
+  test('arming prepares the next row, it never commits (CL-6.1)', () => {
     const fn = SRC.match(/function armExtraSet\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(fn).toContain('cancelAutoAdvance();');
     expect(fn).toContain('setExtraSetArmed(true);');
-    // extraSetArmed still gates the SAME countdown condition; once true the
-    // countdown line is gone, and it disarms on the next logged set or any
-    // exercise change (the reset effect).
-    // RE-PINNED (LOC-863, piece 6): the same gate, now the condition that mounts <CountdownLine>.
-    expect(SRC).toContain('autoAdvanceArmed && targetComplete && !extraSetArmed ? (\n                <CountdownLine ms={1800} reduceMotion={!!reduceMotion} />');
+    // extraSetArmed disarms on the next logged set or any exercise change (the reset effect).
     expect(SRC).toContain('const [extraSetArmed, setExtraSetArmed] = useState(false);');
     expect(SRC).toMatch(/setExtraSetArmed\(false\);[\s\S]{0,120}?\}, \[currentExerciseIndex, loggedSets\.length\]\);/);
   });
@@ -196,14 +151,14 @@ describe('the advance state never shows mid-exercise, and never mid a per-side p
     expect(SRC).not.toContain('const isLastExercise = currentExerciseIndex === workoutExercises.length - 1;');
   });
 
-  test('superset pre-emption stays senior: the forward jump returns before the auto-advance arm', () => {
+  test('superset pre-emption stays senior: the forward jump returns before the target-hit handling', () => {
     // In handleCompleteSet the group forward-jump `return`s before the
     // justHitTarget branch, so a superset transition consumes the moment and
-    // the single-exercise countdown never arms for it.
+    // the single-exercise target-hit handling never runs for it.
     const fn = SRC.match(/async function handleCompleteSet\(overrides = \{\}\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
     const jumpIdx = fn.indexOf('announceGroupFocusChange(pairIdx, sgi);');
     const returnIdx = fn.indexOf('return;', jumpIdx);
-    const armIdx = fn.indexOf('if (justHitTarget && !isLastExercise) {');
+    const armIdx = fn.indexOf('const justHitTarget = ');
     expect(jumpIdx).toBeGreaterThan(-1);
     expect(returnIdx).toBeGreaterThan(jumpIdx);
     expect(armIdx).toBeGreaterThan(returnIdx);

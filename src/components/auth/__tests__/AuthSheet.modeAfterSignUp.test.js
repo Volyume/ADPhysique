@@ -1,0 +1,153 @@
+/**
+ * F-456 (LOC-872): which mode the sign-in sheet is in after each way of signing
+ * up, and what it says. The register's words were "email sign-up returns to a
+ * sheet in the wrong mode". The sheet switches an email sign-up that needs
+ * confirming to sign-in mode on purpose (the next thing the person does is sign
+ * in), but it then greeted someone who had just made an account with "Welcome
+ * back / Sign in to pick up where you left off". This suite pins, for every
+ * path that can end a sign-up attempt (Apple, Google, email with a session,
+ * email needing confirmation, email duplicate, and closing and reopening),
+ * the mode the form is in and the heading the person reads.
+ */
+import { create, act } from 'react-test-renderer';
+import { TextInput } from 'react-native';
+
+jest.mock('../../BottomSheet', () => ({ __esModule: true, default: ({ children }) => children }));
+jest.mock('../../Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+jest.mock('../../TextField', () => {
+  const React = require('react');
+  const { TextInput: RNTextInput } = require('react-native');
+  return {
+    __esModule: true,
+    default: React.forwardRef(({ label, value, onChangeText }, ref) => (
+      <RNTextInput ref={ref} accessibilityLabel={label} value={value} onChangeText={onChangeText} />
+    )),
+  };
+});
+jest.mock('../../../lib/supabase', () => ({
+  signInWithGoogle: jest.fn(), signInWithApple: jest.fn(), signInWithEmail: jest.fn(),
+  signUpWithEmail: jest.fn(), resetPassword: jest.fn(),
+}));
+jest.mock('../../../lib/observability', () => ({ audit: jest.fn() }));
+jest.mock('../../../lib/errorLog', () => ({ logInfo: jest.fn(), logError: jest.fn() }));
+jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), impact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() }));
+
+import AuthSheet from '../AuthSheet';
+import { signInWithApple, signInWithGoogle, signUpWithEmail } from '../../../lib/supabase';
+
+const field = (tree, label) => tree.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === label);
+const control = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function')[0]
+  || tree.root.findAll((n) => n.props?.label === label && typeof n.props.onPress === 'function')[0];
+const allText = (tree) => JSON.stringify(tree.toJSON());
+const flush = () => act(async () => { await Promise.resolve(); });
+
+function mount(props) {
+  let tree;
+  act(() => { tree = create(<AuthSheet visible onClose={() => {}} navigation={{}} {...props} />); });
+  return tree;
+}
+
+async function signUpByEmail(tree) {
+  act(() => { control(tree, 'Continue with email').props.onPress(); });
+  act(() => { field(tree, 'Email').props.onChangeText('new@example.com'); });
+  act(() => { field(tree, 'Password').props.onChangeText('a long password'); });
+  await act(async () => { await control(tree, 'Create account with email').props.onPress(); });
+  await flush();
+}
+
+beforeEach(() => { jest.clearAllMocks(); });
+
+test('a sign-up that needs confirming keeps the sign-in form but does not say "Welcome back"', async () => {
+  signUpWithEmail.mockResolvedValue({
+    data: { user: { id: 'u1', identities: [{ provider: 'email' }] }, session: null },
+    error: null,
+  });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+
+  // The form is ready to sign in with (the person confirms, then comes back to it)...
+  expect(control(tree, 'Sign in with email')).toBeDefined();
+  expect(field(tree, 'Password')).toBeDefined();
+  // ...but the sheet says what has just happened, not "Welcome back".
+  expect(allText(tree)).toContain('Check your email');
+  expect(allText(tree)).toContain('Open the link in your email, then sign in here.');
+  expect(allText(tree)).not.toContain('Welcome back');
+  expect(allText(tree)).not.toContain('Sign in to pick up where you left off.');
+  // The confirm instruction stays on screen (E-8).
+  expect(allText(tree)).toContain('Check your email to confirm your account');
+});
+
+test('a duplicate address still lands on sign-in, as "Welcome back": the person does have an account', async () => {
+  signUpWithEmail.mockResolvedValue({
+    data: { user: { id: 'u2', identities: [] }, session: null },
+    error: null,
+  });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+  expect(control(tree, 'Sign in with email')).toBeDefined();
+  expect(allText(tree)).toContain('Welcome back');
+  expect(allText(tree)).not.toContain('Open the link in your email');
+});
+
+test('a sign-up that returns a session changes nothing: still the create-account sheet', async () => {
+  signUpWithEmail.mockResolvedValue({
+    data: { user: { id: 'u3' }, session: { access_token: 'x' } },
+    error: null,
+  });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+  expect(control(tree, 'Create account with email')).toBeDefined();
+  expect(allText(tree)).toContain('Create your account');
+  expect(allText(tree)).not.toContain('Welcome back');
+});
+
+test('Apple and Google, cancelled or refused, leave the create-account sheet as it was', async () => {
+  signInWithApple.mockResolvedValue({ cancelled: true });
+  signInWithGoogle.mockResolvedValue({ error: { message: 'x', code: 'other' } });
+  const tree = mount({ initialMode: 'signup' });
+  const pressed = [];
+  for (const label of ['Continue with Apple', 'Continue with Google']) {
+    const c = control(tree, label);
+    if (c) { pressed.push(label); await act(async () => { await c.props.onPress(); }); }
+  }
+  await flush();
+  // The Google button is a plain control in this harness, so it must have been found and used.
+  expect(pressed).toContain('Continue with Google');
+  expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+  expect(allText(tree)).toContain('Create your account');
+  expect(allText(tree)).not.toContain('Welcome back');
+  expect(allText(tree)).not.toContain('Check your email');
+});
+
+test('switching mode after a pending sign-up clears the pending heading', async () => {
+  signUpWithEmail.mockResolvedValue({
+    data: { user: { id: 'u4', identities: [{ provider: 'email' }] }, session: null },
+    error: null,
+  });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+  expect(allText(tree)).toContain('Check your email');
+  act(() => { control(tree, 'Switch to creating an account').props.onPress(); });
+  expect(allText(tree)).toContain('Create your account');
+  expect(allText(tree)).not.toContain('Open the link in your email, then sign in here.');
+  act(() => { control(tree, 'Switch to signing in').props.onPress(); });
+  expect(allText(tree)).toContain('Welcome back');
+});
+
+test('closing and reopening starts clean in the mode the caller asked for', async () => {
+  signUpWithEmail.mockResolvedValue({
+    data: { user: { id: 'u5', identities: [{ provider: 'email' }] }, session: null },
+    error: null,
+  });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+  act(() => { tree.update(<AuthSheet visible={false} onClose={() => {}} initialMode="signup" />); });
+  act(() => { tree.update(<AuthSheet visible onClose={() => {}} initialMode="signup" />); });
+  expect(allText(tree)).toContain('Create your account');
+  expect(allText(tree)).not.toContain('Check your email to confirm');
+  expect(allText(tree)).not.toContain('Open the link in your email, then sign in here.');
+  // And a caller that asks for sign-in gets "Welcome back".
+  act(() => { tree.update(<AuthSheet visible={false} onClose={() => {}} initialMode="signin" />); });
+  act(() => { tree.update(<AuthSheet visible onClose={() => {}} initialMode="signin" />); });
+  expect(allText(tree)).toContain('Welcome back');
+});

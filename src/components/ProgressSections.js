@@ -6,11 +6,12 @@ import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import InfoTooltip from './InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { formatNumber, formatWithUnit } from '../lib/format';
+import { formatNumber, formatWithUnit, unitLabel } from '../lib/format';
 import { workloadTakeaway } from '../lib/chartWindows';
 import { LOAD_IN_LINE_MIN, LOAD_ABOVE_MIN } from '../lib/trainingLoad';
 import { localDayKey, localDayKeysEndingAt } from '../lib/dayKey';
 import TrainingDaysGrid from './TrainingDaysGrid';
+import { plural } from '../lib/displayFormat';
 
 // Shared section cards for the Consistency surface: the twelve-week grid with
 // its caption, the block card and the load card, plus the one sessions line.
@@ -76,7 +77,7 @@ const GRID_DAYS = 84;
  */
 export function trainingDaysCaption({ trainedDays, firstSessionAt = null, now = Date.now() } = {}) {
   const n = Math.max(0, Math.trunc(Number(trainedDays) || 0));
-  const head = `${n} ${n === 1 ? 'day' : 'days'} trained in the last 12 weeks`;
+  const head = `${n} ${plural(n, 'day')} trained in the last 12 weeks`;
   const first = Number(firstSessionAt);
   const known = firstSessionAt !== null && firstSessionAt !== undefined && Number.isFinite(first) && first > 0 && first <= now;
   const spanDays = known ? Math.min(GRID_DAYS, Math.floor((now - first) / DAY_MS) + 1) : GRID_DAYS;
@@ -85,7 +86,7 @@ export function trainingDaysCaption({ trainedDays, firstSessionAt = null, now = 
   const perWeek = n / (spanDays / 7);
   if (spanDays < 28 || perWeek < 1) return head;
   const rate = Math.round(perWeek);
-  const rateText = `${rate} ${rate === 1 ? 'day' : 'days'}`;
+  const rateText = `${rate} ${plural(rate, 'day')}`;
   return spanDays >= GRID_DAYS
     ? `${head} · about ${rateText} a week`
     : `${head} · about ${rateText} a week since your first session`;
@@ -95,7 +96,7 @@ export function trainingDaysCaption({ trainedDays, firstSessionAt = null, now = 
 export function typicalSessionsLine(minutes) {
   const n = Math.round(Number(minutes));
   if (!Number.isFinite(n) || n <= 0) return null;
-  return `Sessions usually last about ${n} ${n === 1 ? 'minute' : 'minutes'}.`;
+  return `Sessions usually last about ${n} ${plural(n, 'minute')}.`;
 }
 
 // ── Last 12 weeks ───────────────────────────────────────────────────────────
@@ -340,7 +341,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       {/* Census K5: the bars print bare figures ("12,430"), so one line under them
           names what they are and the person's unit. LOC-867 (F-408): "lifted" is said once, by the section heading
           above the card; the headline and this line no longer repeat it. */}
-      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unit}`}</Text>
+      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unitLabel(unit)}`}</Text>
 
       <LoadComparison data={comparison} />
       {showAverage ? (

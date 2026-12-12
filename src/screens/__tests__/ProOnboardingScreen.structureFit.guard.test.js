@@ -36,7 +36,8 @@ test('a refused week has no keep button', () => {
 test('more or fewer sessions are offered, each in plain words', () => {
   expect(SRC).toMatch(/\.find\(a => a\.kind === 'more_sessions' \|\| a\.kind === 'fewer_sessions'\)/);
   const fewer = alternativeCopy({ kind: 'fewer_sessions', daysPerWeek: 4, sessionLengthMinutes: 60 });
-  expect(fewer.label).toBe('4 x 60 min');
+  // RE-POINTED (LOC-872, F-294): a count times a length takes the shared multiplication sign, not the letter x.
+  expect(fewer.label).toBe('4\u2009\u00d7\u200960 min');
   expect(fewer.detail).not.toMatch(/—/);
   expect(fewer.detail).not.toBe(alternativeCopy({ kind: 'more_sessions', daysPerWeek: 4, sessionLengthMinutes: 60 }).detail);
 });

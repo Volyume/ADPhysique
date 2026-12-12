@@ -13,6 +13,7 @@ import * as haptics from '../../lib/haptics';
 import { SwipeableEntryRow } from './EntryRow';
 import AnimatedRow from '../AnimatedRow';
 import { touchTarget } from '../../styles/layout';
+import { plural } from '../../lib/displayFormat';
 
 const pv = redesignTokens;
 
@@ -68,7 +69,7 @@ export function usualPortion(food) {
   if (food?.servings_only === true && servingG > 0) {
     const n = Math.round((grams / servingG) * 10) / 10;
     if (n > 0) {
-      const text = `${n} ${n === 1 ? 'serving' : 'servings'}`;
+      const text = `${n} ${plural(n, 'serving')}`;
       return { text, spoken: text };
     }
   }
@@ -81,7 +82,7 @@ export function usualPortion(food) {
       return { text, spoken: text };
     }
   }
-  return { text: `${grams} g`, spoken: `${grams} ${grams === 1 ? 'gram' : 'grams'}` };
+  return { text: `${grams} g`, spoken: `${grams} ${plural(grams, 'gram')}` };
 }
 
 // "60 g" / "2 slices" / null. Used by the chip label and by the diary's
@@ -112,7 +113,7 @@ export function plannedLine(plannedCount, foodCount) {
   if (plannedCount >= foodCount) {
     return plannedCount === 1 ? 'This meal is planned.' : `All ${plannedCount} foods in this meal are planned.`;
   }
-  return `${plannedCount} ${plannedCount === 1 ? 'food' : 'foods'} planned in this meal.`;
+  return `${plannedCount} ${plural(plannedCount, 'food')} planned in this meal.`;
 }
 
 export default function MealSection({
@@ -227,7 +228,7 @@ export default function MealSection({
               role="detail"
               tone="muted"
               style={styles.detail}
-              accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${eatenEntries.length > 0 ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${slotProtein === 1 ? 'gram' : 'grams'} of protein` : ''}`.trim()}
+              accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${eatenEntries.length > 0 ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
             >
               {detailLine}
             </Type>
@@ -271,7 +272,7 @@ export default function MealSection({
               accessibilityRole="button"
               accessibilityLabel={
                 `${yesterdayCopy.label}, copy ${yesterdayCopy.count} `
-                + `${yesterdayCopy.count === 1 ? 'entry' : 'entries'} into ${slot.label}`
+                + `${plural(yesterdayCopy.count, 'entry', 'entries')} into ${slot.label}`
               }
               numberOfLines={1}
               style={styles.usualChip}

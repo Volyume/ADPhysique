@@ -207,7 +207,6 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   test('exercise swaps reset stale in-progress logger state', () => {
     const swapWindow = ACTIVE_WORKOUT.match(/function handleConfirmSwap\(newExercise\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
 
-    expect(swapWindow).toContain('cancelAutoAdvance();');
     expect(swapWindow).toContain('setCurrentSet({');
     // Same-meaning re-anchor (C5-P14-02, D96). What this line pins is that a
     // swap reseeds the reps stepper from the NEW exercise's own rep band and

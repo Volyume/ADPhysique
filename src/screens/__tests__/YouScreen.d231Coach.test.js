@@ -282,11 +282,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 
@@ -445,6 +440,9 @@ const THIS_WEEK_CARD = /^Weekly check-in|^Open this week's coaching decision$/;
 const cardText = (tree) => byLabel(tree, THIS_WEEK_CARD)[0]?.props.accessibilityLabel;
 
 // ─── 1. The order, and what left ──────────────────────────────────────────
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../YouScreen'));
+
 describe('Coach: top to bottom', () => {
   // Flag on: the status block, the check-in row, Your week, ONE Progress link
   // row (the Progress tab holds Training, Body, Progress photos, Recovery,

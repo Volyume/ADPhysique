@@ -29,6 +29,7 @@ import { muscleDisplayName } from './algorithms';
 import { BLOCK_PLANNED_WEEKS } from './mesocycle';
 // Register D227 lane B (H5): pure data, no imports of its own.
 import { OFFSEASON_ALLAN } from './library/offseasonAllan';
+import { plural } from './displayFormat';
 
 const num = (v, fallback) => {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
@@ -514,7 +515,7 @@ export function buildRampPositionLine({
     const nextS = num(nextWeekSets, null);
     if (thisS != null && nextS != null && nextS > thisS) {
       const climb = nextS - thisS;
-      direction = ` The planned climb adds ${climb} ${climb === 1 ? 'set' : 'sets'} next week.`;
+      direction = ` The planned climb adds ${climb} ${plural(climb, 'set')} next week.`;
     }
   }
   let coachBit = '';

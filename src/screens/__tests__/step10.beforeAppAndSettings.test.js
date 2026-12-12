@@ -88,6 +88,9 @@ const textsOf = (r) => r.root.findAllByType(RNText).map((n) => [].concat(n.props
 
 beforeEach(() => { mockRedesign = false; mockRedesignFlag = false; mockSetUnits.mockClear(); });
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../SettingsScreen'));
+
 describe('Units labels (items 41 and 44, P1)', () => {
   test('the three options read Stone, kg and lb; the stored values are unchanged', () => {
     expect(BODY_WEIGHT_UNIT_OPTIONS).toEqual([

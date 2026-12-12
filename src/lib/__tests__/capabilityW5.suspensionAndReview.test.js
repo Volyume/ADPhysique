@@ -198,7 +198,7 @@ describe('T2-26 - the suspension core exists (section 25)', () => {
   test('the HowYouTrain valve: hold and resume, in plain words', () => {
     const screen = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'HowYouTrainScreen.js'), 'utf8');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(screen).toContain("label=\"Keep my plan as it is\"");
+    expect(screen).toContain("label=\"Keep your plan as it is\"");
     // CC33 close-out: the resume control says what it does in a
     // plain sentence rather than as a bare instruction.
     expect(screen).toContain("label=\"Start working around it again\"");

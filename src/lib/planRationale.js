@@ -33,6 +33,7 @@
 import { SELECTION_REASON } from './planEngine';
 import { SLOT_REASON } from './programmeEpoch';
 import { SLOT_OUTCOME } from './exercise/continuity';
+import { plural, formatRange } from './displayFormat';
 
 // ---------------------------------------------------------------------------
 // Why an exercise is in the plan (job 10)
@@ -151,7 +152,7 @@ export function buildChangeReceipt(decisions = []) {
       why: explainReason(d.reason),
       prescriptionChange: d.prescriptionChange ?? null,
       prescriptionCopy: d.prescriptionChange
-        ? `Rep target changes to ${d.prescriptionChange.repMin}-${d.prescriptionChange.repMax}.`
+        ? `Rep target changes to ${formatRange(d.prescriptionChange.repMin, d.prescriptionChange.repMax)}.`
         : null,
     };
     if (d.outcome === SLOT_OUTCOME.RETAINED) {
@@ -205,7 +206,7 @@ export function buildChangeReceipt(decisions = []) {
  */
 export function receiptHeadline(stayCount, changeCount, prescriptionCount = 0, noLongerInCount = 0, addedCount = 0) {
   const bits = [];
-  if (changeCount > 0) bits.push(`${changeCount} ${changeCount === 1 ? 'exercise' : 'exercises'} would change`);
+  if (changeCount > 0) bits.push(`${changeCount} ${plural(changeCount, 'exercise')} would change`);
   if (addedCount > 0) bits.push(`${addedCount} would be new`);
   if (noLongerInCount > 0) bits.push(`${noLongerInCount} would no longer be in your plan`);
   // When the first spoken count is not the change count, it carries the

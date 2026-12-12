@@ -45,12 +45,15 @@ describe('finish prompts (items 1 and 2)', () => {
     expect(logPath()).toContain('const leftSomething = !!justHitTarget && isLastExercise && missedAfterLog.length > 0;');
   });
 
-  test('a prompt cancels the auto-advance the lines above it armed', () => {
+  // RE-PINNED (F-183, LOC-855 piece 20c-1): there is no auto-advance any more, so
+  // the prompt has nothing to cancel; what stays pinned is that it asks after the
+  // set is logged and the target branch.
+  test('the prompt is raised after the target-hit branch, and nothing auto-advances under it', () => {
     const w = logPath();
     expect(w.indexOf('if (justHitTarget && !isLastExercise) {')).toBeLessThan(w.indexOf('promptAfterFinalExercise('));
     const fn = between('function promptAfterFinalExercise(kind, missed)', 'async function handleFinishWorkout()');
-    expect(fn.indexOf('cancelAutoAdvance();')).toBeGreaterThan(-1);
-    expect(fn.indexOf('cancelAutoAdvance();')).toBeLessThan(fn.indexOf('appAlert('));
+    expect(fn).not.toContain('cancelAutoAdvance');
+    expect(fn.indexOf('appAlert(')).toBeGreaterThan(-1);
   });
 
   test('copy and buttons: the finish prompt', () => {

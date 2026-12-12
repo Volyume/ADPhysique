@@ -1,3 +1,5 @@
+> **SUPERSEDED FOR VISUAL DESIGN (banner added 2026-12-05, F-393).** The live design system is `docs/design/stage2-design-system.md` (LOC-764, built to the approved screens, live since 4.0.0): one light palette, Inter at three weights, one button hierarchy. This file is kept for history. Specific statements below that no longer hold: the "no social feed" line (Community is a registered tab), the "light palette awaits sign-off" line (the redesign resolves one approved light palette), and the tab names in any header table (see `src/navigation/shellTabs.js`). Where this file and `src/styles/theme.js` disagree, the theme wins.
+
 # Volyume Design System
 
 **Status:** Governing document — the single source of truth for visual
@@ -43,7 +45,7 @@ calm, dense, exact tool — not Headspace/Calm softness or gym-bro hype.
 | Fast | Performance is a design value — no heavy effects on mid-range Android |
 | Minimalist but not bland | Hierarchy through contrast, not complexity |
 | Bodybuilding-specific | Terminology, defaults, data models reflect the sport |
-| Private and purposeful | No social feed, no leaderboard, no public profiles |
+| Private and purposeful | Written as "no social feed, no leaderboard, no public profiles". No longer true as written: Community (feed, people, groups) is a registered tab and the gym challenge has a board. Kept as the original intent. |
 
 ---
 
@@ -142,8 +144,9 @@ gradient as the premium-dark position.
 Dark is the default and the designed-for scheme (Whoop/Oura/Robinhood-after-
 hours precedent; functional for early-morning / gym-lighting use). A full
 light palette now ships alongside it (COMP-029, `lightColors` in `theme.js`),
-selectable as dark / light / system; its hues still await the founder's
-on-device brand sign-off. The accessibility contrast / colour-blind /
+selectable as dark / light / system. (Written before the LOC-742 redesign;
+since 4.0.0 one approved light palette is resolved and the dark, match-phone
+and contrast palettes are retired, `src/styles/theme.js` `resolveTheme`.) The accessibility contrast / colour-blind /
 larger-text swaps apply to both. Dark carries elevation through the surface
 ladder; light uses shadow as the primary elevation cue.
 
@@ -432,7 +435,7 @@ cramped: a primary number always has ≥ `md` of clear space.
 | Avoid | Use instead |
 |---|---|
 | "You did it! 🎉 Wrap up your session" | "Finish Workout" |
-| "Oops! Something went wrong." | "Set not saved — try again" |
+| "Oops! Something went wrong." | "Set not saved: try again" |
 | "Great job today!" | (nothing — let the data speak) |
 | "Three Sets for 8 to 12 Repetitions" | "3 sets · 8–12 reps" |
 

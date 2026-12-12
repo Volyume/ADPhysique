@@ -49,8 +49,15 @@
  *   node scripts/redesign-sweep/design-system-sweep.js <file|dir> [...]
  *   node scripts/redesign-sweep/design-system-sweep.js --changed          # files changed against origin/main
  *   node scripts/redesign-sweep/design-system-sweep.js --json <files>     # machine-readable
- *   node scripts/redesign-sweep/design-system-sweep.js --strict <files>   # exit 1 on any violation
+ *   node scripts/redesign-sweep/design-system-sweep.js --report-only <files>  # print, always exit 0
  *   node scripts/redesign-sweep/design-system-sweep.js --doors            # F-335: doors per destination
+ *
+ * Exit code (LOC-873): 0 only when no violation is reported (a site marked
+ * sweep-allow is not a violation); 1 when any is, and for --doors when the
+ * Settings convention is broken; 2 when no file was given. A check that can
+ * gate CI or an integration spec has to say so through its exit code, so this
+ * is the default. `--strict` is kept as an alias of the default for callers
+ * written before; `--report-only` is the explicit way to look without failing.
  *
  * A site that is right on purpose (an input's 3:1 outline, a switch track) is
  * marked in the source: `// sweep-allow <rule>: <reason>` on the line or one or
@@ -318,12 +325,13 @@ function format(results) {
 function main(argv) {
   const args = argv.slice(2);
   const json = args.includes('--json');
-  const strict = args.includes('--strict');
+  // Failing is the default (LOC-873); --strict is the old spelling of it.
+  const failOnViolation = !args.includes('--report-only');
   const root = process.cwd();
   if (args.includes('--doors')) {
     const report = doorsReport(root);
     console.log(json ? JSON.stringify(report, null, 2) : formatDoors(report));
-    return strict && report.violations.length ? 1 : 0;
+    return failOnViolation && report.violations.length ? 1 : 0;
   }
   let files = args.filter((a) => !a.startsWith('--'));
   if (args.includes('--changed')) files = files.concat(changedFiles(root));
@@ -333,7 +341,7 @@ function main(argv) {
   if (json) console.log(JSON.stringify({ results, counts: summarise(results) }, null, 2));
   else console.log(format(results));
   const total = results.reduce((n, r) => n + r.hits.length, 0);
-  return strict && total > 0 ? 1 : 0;
+  return failOnViolation && total > 0 ? 1 : 0;
 }
 
 if (require.main === module) process.exit(main(process.argv));

@@ -352,7 +352,7 @@ export default function GymPicker({
         <Text style={[styles.error, { ...t.type.bodySm, color: t.colors.error }]}>
           {(error ?? nearError) === 'offline'
             ? 'You are offline. Try again when you have a connection.'
-            : 'Could not search just now. Try again in a moment.'}
+            : 'Could not search. Try again.'}
         </Text>
       ) : null}
 

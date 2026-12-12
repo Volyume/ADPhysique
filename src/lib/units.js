@@ -99,10 +99,10 @@ export function formatBodyWeight(kg, bodyWeightUnits) {
   const unit = resolveBodyWeightUnit(bodyWeightUnits);
   if (unit === 'st') {
     const { stone, lbs } = kgToStoneLbs(kg);
-    return lbs > 0 ? `${stone} st ${lbs} ${lbs === 1 ? 'lb' : 'lbs'}` : `${stone} st`;
+    return lbs > 0 ? `${stone} st ${lbs} lb` : `${stone} st`;
   }
   if (unit === 'lbs') {
-    return `${Math.round(kgToLbs(kg))} lbs`;
+    return `${Math.round(kgToLbs(kg))} lb`;
   }
   return `${parseFloat(kg.toFixed(1))} kg`;
 }
@@ -118,28 +118,28 @@ export function formatBodyWeightShort(kg, bodyWeightUnits) {
     return `${stone}st ${lbs > 0 ? `${lbs}lb` : ''}`.trim();
   }
   if (unit === 'lbs') {
-    return `${Math.round(kgToLbs(kg))} lbs`;
+    return `${Math.round(kgToLbs(kg))} lb`;
   }
   return `${parseFloat(kg.toFixed(1))} kg`;
 }
 
 /**
  * Weekly body-weight rate in the user's DISPLAY units (Campaign 23 §15:
- * units stay single-system — never a kg rate beside an lbs weight on one
+ * units stay single-system — never a kg rate beside a pounds weight on one
  * surface). Stone users read small weekly changes in lbs (the stone
  * system's own sub-unit); lbs users read lbs; kg users read kg. One
  * decimal, signed.
  *
  * @param {number} kgPerWeek - signed weekly change in kg
  * @param {'st'|'lbs'|'kg'} bodyWeightUnits
- * @returns {string} e.g. "-0.4 kg a week", "+0.9 lbs a week", "" for bad input (the app's one spelling of a rate, census P10)
+ * @returns {string} e.g. "-0.4 kg a week", "+0.9 lb a week", "" for bad input (the app's one spelling of a rate, census P10)
  */
 export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits) {
   if (kgPerWeek == null || isNaN(kgPerWeek)) return '';
   const chosen = resolveBodyWeightUnit(bodyWeightUnits);
   const inLbs = chosen === 'st' || chosen === 'lbs';
   const value = inLbs ? kgToLbs(kgPerWeek) : kgPerWeek;
-  const unit = inLbs ? 'lbs' : 'kg';
+  const unit = inLbs ? 'lb' : 'kg';
   // Two decimals, trimmed: at one decimal a rate of 0.16 and one of 0.22 both
   // printed "0.2", one beside "Holding steady" and one beside "Trending up"
   // (closing review S1: the number shown must be the number judged).
@@ -151,8 +151,8 @@ export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits) {
  */
 export function bodyWeightUnitLabel(bodyWeightUnits) {
   const unit = resolveBodyWeightUnit(bodyWeightUnits);
-  if (unit === 'st')  return 'st / lbs';
-  if (unit === 'lbs') return 'lbs';
+  if (unit === 'st')  return 'st / lb';
+  if (unit === 'lbs') return 'lb';
   return 'kg';
 }
 

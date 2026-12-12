@@ -36,6 +36,7 @@ const {
   summariseImport, summariseResult, problemLines, PROBLEM, IMPORT_QUICK_REF, columnMap,
 } = require('../importHistory');
 const { FOOD_NOTE_MAX_LENGTH } = require('../entryNote');
+const { measureCpu } = require('../../../__tests__/helpers/cpuBudget');
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', 'importHistory', name), 'utf8');
 const TODAY = '2026-10-16';
@@ -366,10 +367,13 @@ describe('thousands of rows', () => {
       for (let m = 0; m < 5; m += 1) lines.push(`${key},0${7 + m}:00,Breakfast,Food ${m},100.00 g,200,20,2,8,12`);
     }
     const textIn = lines.join('\r\n');
-    const t0 = Date.now();
-    const p = parseHistoryCsv(textIn);
-    const plan = planImport(p, { today: TODAY });
-    const ms = Date.now() - t0;
+    // Processor time, not wall time (F-377, LOC-873): the 1,500 ms ceiling is the one the test
+    // always had, now in the unit that does not move with the server's load.
+    const { result: planned, cpuMs: ms } = measureCpu(() => {
+      const parsed = parseHistoryCsv(textIn);
+      return { p: parsed, plan: planImport(parsed, { today: TODAY }) };
+    });
+    const { p, plan } = planned;
     expect(p.rowsRead).toBe(1825);
     expect(plan.entries).toHaveLength(1825);
     expect(plan.customFoods).toHaveLength(5);

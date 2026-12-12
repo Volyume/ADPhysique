@@ -176,10 +176,9 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
         <View style={styles.headerText}>
           <Type role="labelStrong">Mark the moment</Type>
           <Type role="sub" tone="muted" paragraph>
-            You have just hit a milestone. If you would like, add a photo.
-            Your own pace, always private to this phone.
+            If you would like, add a photo. Your own pace, always private to this phone.
           </Type>
-          <Type role="sub" tone="muted" paragraph>The scale cannot tell muscle from water. Photos can.</Type>
+          <Type role="sub" tone="muted" paragraph>The scale can&apos;t tell muscle from water. Photos can.</Type>
         </View>
       </View>
       <View style={styles.actions}>
@@ -198,11 +197,11 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto }) {
           fullWidth={false}
         />
         <Button
-          title="Do not ask again"
+          title="Don't ask again"
           variant="tertiary"
           size="sm"
           onPress={handleOptOut}
-          accessibilityLabel="Do not ask again"
+          accessibilityLabel="Don't ask again"
           fullWidth={false}
         />
       </View>

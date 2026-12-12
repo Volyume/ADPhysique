@@ -85,7 +85,13 @@ describe('the palette goes through the app\'s own applyAccessibility()', () => {
       expect(Object.keys(retired).some((k) => retired[k] !== dark[k])).toBe(true);
     });
   });
-  test('higher contrast and colour-blind safe change the values theme.js documents', () => {
+  // LOC-873: this test predates the redesign flag (on since 4.0.0, LOC-852), under which
+  // the higher-contrast and colour-blind palettes are retired and every choice resolves
+  // the one light palette. It failed on main for that reason alone and no one ran this
+  // harness suite (it is invisible to npm test). The flag-off tables still exist on disk,
+  // so the harness's wiring is pinned against those, and the flag-on world says what it
+  // does now: the same colours whatever the choice.
+  test('flag off: higher contrast and colour-blind safe change the values theme.js documents', () => {
     jest.isolateModules(() => {
       const theme = require('../../src/styles/theme');
       const dark = theme.resolveTheme(legacy({ theme: 'dark' })).colors;

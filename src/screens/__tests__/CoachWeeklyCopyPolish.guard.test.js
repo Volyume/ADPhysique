@@ -12,7 +12,7 @@ describe('Coach and weekly check-in copy polish', () => {
     expect(coachReviewSource).toContain("`${win.exerciseName}${DOT_JOIN}${win.detail}`");
     // RE-PINNED under D219 lane A5 (design 5.3): the muscle rows read the one judgement, so the
     // row says the band ("Biceps - focus range"), still with an ASCII hyphen, never an upper limit.
-    expect(coachReviewSource).toContain("`${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`");
+    expect(coachReviewSource).toContain("`${muscleDisplayName(muscle)}${DOT_JOIN}${j.label.toLowerCase()}`");
     expect(coachReviewSource).not.toContain('approaching the upper limit');
   });
 

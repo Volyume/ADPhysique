@@ -5,6 +5,13 @@
  * plan with the planner in this folder (`buildPlan`, from the standard
  * catalogue) or with today's generator (`planEngine.generatePlan`).
  *
+ * TODAY IT IS NOT THE PLANNER THAT RUNS (F-396). Since D222 phase 6 the
+ * structure engine (structure/release.js, `STRUCTURE_ENGINE = true`) builds
+ * every plan without a style pool, and planAutoGen returns before it reaches
+ * the PLANNER_V2 branch, so while STRUCTURE_ENGINE is on the PLANNER_V2 save
+ * and preview paths cannot run. They are the fallback for STRUCTURE_ENGINE
+ * being switched off, which is why the flag stays until that is ruled on.
+ *
  * It is on (lead, 2026-10-04, the founder's priority that new plans are
  * built by this planner on the corrected recovery model): the storage home
  * for the plan's facts, prescribe() serving every week, the catalogue, the

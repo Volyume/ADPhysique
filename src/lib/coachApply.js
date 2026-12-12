@@ -3,7 +3,11 @@
  * rows 3-7). Founder direction 2026-05-27: the coach surfaces each
  * adjustment as a suggestion with an Apply button; nothing changes
  * until the user taps. Calories included (founder decision 2026-05-28:
- * uniform model, no silent auto-apply).
+ * uniform model, no silent auto-apply). One later, founder-ruled exception
+ * (D16): a user who chose coachAutonomy 'coached' has the coach apply on their
+ * behalf, never while any safety hold is open (weeklyCoach's
+ * autoApplyHoldActive forces confirm-first), and always through these same
+ * clamps.
  *
  * The screen orchestrates the side effects:
  *   compute new state  →  persist the real write (nutrition_targets,

@@ -39,7 +39,7 @@ import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { spacing, radius, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
+import { muscleDisplayName } from '../lib/algorithms';
 import {
   PERSONAL_FACTOR_MIN, PERSONAL_FACTOR_MAX, PERSONAL_MIN_PAIRS, PERSONAL_MIN_MUSCLE_PAIRS, REFERENCE_SETS, recoveryHours,
 } from '../lib/recovery/constants';
@@ -83,7 +83,7 @@ export function learningExampleMuscle(pairsByMuscle) {
 export function learningExample(personal) {
   const muscle = learningExampleMuscle(personal?.pairsByMuscle);
   if (!muscle) return null;
-  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const name = muscleDisplayName(muscle);
   const yours = recoveryHours(muscle, { sets: REFERENCE_SETS, personalFactor: personal.factor });
   const first = recoveryHours(muscle, { sets: REFERENCE_SETS, personalFactor: personal.prior });
   let now = spokenDuration(yours);

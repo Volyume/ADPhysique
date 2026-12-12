@@ -27,6 +27,7 @@
 
 import { applyMacroDeltaToPlan } from './planEdit';
 import { kcalFloorForSex } from '../nutritionEngine';
+import { plural } from '../displayFormat';
 
 // A bump below this is presentation noise, not a banked day — refuse rather than
 // show a fake "bigger day" (mirrors MIN_MEANINGFUL_CYCLE_KCAL in the assembler).
@@ -303,7 +304,7 @@ export function bankHeadline({ deltaKcal, dayLabel, otherDays = 0 } = {}) {
   const n = Math.abs(Math.round(Number(deltaKcal) || 0));
   if (!n || !dayLabel) return null;
   const from = otherDays > 0
-    ? ` We have taken it from the other ${otherDays} ${otherDays === 1 ? 'day' : 'days'} you chose.`
+    ? ` We have taken it from the other ${otherDays} ${plural(otherDays, 'day')} you chose.`
     : '';
   return `You have moved ${n} calories to ${dayLabel}. Your weekly total has not changed.${from}`;
 }

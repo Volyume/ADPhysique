@@ -16,7 +16,7 @@
  * Gym loads are held in the person's own unit (never converted here): the kg to
  * lb conversion of displayFormat.formatLoad is for values held in kg.
  */
-import { formatDate } from '../../lib/displayFormat';
+import { formatDate, plural } from '../../lib/displayFormat';
 import { safeDate } from '../../lib/safeFormat';
 import { setParts } from '../../lib/format';
 import { describeSet } from '../../lib/sessionSetFormat';
@@ -57,7 +57,7 @@ export function plateauTitle(plateau) {
   const weeks = Number(plateau?.durationWeeks ?? plateau?.weeks);
   if (Number.isFinite(weeks) && weeks >= 1) {
     const n = Math.round(weeks);
-    return `No new best in about ${n} ${n === 1 ? 'week' : 'weeks'}`;
+    return `No new best in about ${n} ${plural(n, 'week')}`;
   }
   return 'No new best lately';
 }

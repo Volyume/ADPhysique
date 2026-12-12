@@ -85,7 +85,7 @@ describe('Workout Summary hero tonnage uses the central formatter (P-15)', () =>
 
 describe('Recap share-card payload aligns tonnage/count formatting to the shared helper (P-15)', () => {
   test('imports and uses formatNumber for every stat value, no direct toLocaleString', () => {
-    expect(RECAP_PAYLOAD).toMatch(/import \{ formatNumber \} from '\.\.\/format';/);
+    expect(RECAP_PAYLOAD).toMatch(/import \{ formatNumber, unitLabel \} from '\.\.\/format';/);
     expect(RECAP_PAYLOAD).not.toMatch(/toLocaleString/);
     // Share-card audit R8/M5: the tonnage stat used to hard-code 'kg lifted'
     // regardless of the user's chosen unit; it now threads `units` (kg|lbs)
@@ -102,7 +102,7 @@ describe('Recap share-card payload aligns tonnage/count formatting to the shared
     const yearCard = buildRecapMilestoneData(data, { variant: 'year' });
     expect(yearCard.stats.find((s) => s.label.endsWith('lifted'))).toMatchObject({ label: 'kg lifted' });
     const lbsCard = buildRecapMilestoneData(data, { variant: 'year', units: 'lbs' });
-    expect(lbsCard.stats.find((s) => s.label.endsWith('lifted'))).toMatchObject({ label: 'lbs lifted' });
+    expect(lbsCard.stats.find((s) => s.label.endsWith('lifted'))).toMatchObject({ label: 'lb lifted' });
   });
 
   test('does not add or expose any field beyond what was already on the card (GDPR share-card rule)', () => {

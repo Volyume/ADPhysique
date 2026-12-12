@@ -18,7 +18,7 @@
  *  - The profile line (S8) is neutral: "Account, settings and privacy".
  */
 import { format } from 'date-fns/format';
-import { joinSep } from './displayFormat';
+import { joinSep, plural } from './displayFormat';
 
 export const PROGRESS_ROW_LABEL = 'Progress';
 /**
@@ -94,7 +94,7 @@ export function progressRowDetail({ known, suppressed }) {
 export function limitationsLine(count) {
   const n = Number(count);
   if (!Number.isFinite(n) || n < 1) return null;
-  return `${n} ${n === 1 ? 'limitation' : 'limitations'} applied`;
+  return `${n} ${plural(n, 'limitation')} applied`;
 }
 
 /**

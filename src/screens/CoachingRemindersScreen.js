@@ -13,7 +13,7 @@
 // This screen exposes day + hour pickers AND a real on/off switch per
 // reminder (`morningEnabled`/`checkinEnabled`, default on so nothing
 // changes for an existing user who never touches the switch). Lives in
-// Settings > Coaching reminders (Pro-only row).
+// Settings > Coaching reminders (open to everyone, no tier gate).
 
 import { useState, useEffect, useRef } from 'react';
 import {

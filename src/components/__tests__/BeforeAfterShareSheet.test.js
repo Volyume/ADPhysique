@@ -177,7 +177,7 @@ describe('buildBeforeAfterParams', () => {
       olderWeightKg: 82.4, newerWeightKg: 78.1,
       showWeight: true, bodyWeightUnits: 'lbs',
     });
-    expect(p.before.weight).toMatch(/lbs/);
+    expect(p.before.weight).toMatch(/\blb\b/);
   });
 
   const scoredScan = (score, band = 'Lean') => ({

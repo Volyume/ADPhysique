@@ -9,6 +9,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { CALORIE_CHIP_OPTIONS } = require('../../lib/coachOutput/checkinVocabulary');
 
 const SCREEN = fs.readFileSync(path.join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
 
@@ -20,7 +21,12 @@ describe('quick check-in, thin diary', () => {
 
   test('the one-tap question has the three answers, stored as yes / no / untracked', () => {
     expect(SCREEN).toContain('Did you mostly eat to your target this week?');
-    expect(SCREEN).toMatch(/\{ value: 'yes', label: 'Yes' \},\s+\{ value: 'no', label: 'No' \},\s+\{ value: 'untracked', label: "Didn't track" \}/);
+    // LOC-872 F-079: the three answers come from the one vocabulary module
+    // (Hit your target / Off target / Not tracked), so the screen no longer
+    // spells the chips out; the stored values are pinned in the module.
+    expect(SCREEN).toMatch(/const EAT_OPTIONS = scalePickerOptions\(CALORIE_CHIP_OPTIONS\)/);
+    expect(SCREEN).toMatch(/<Choices\s+options=\{EAT_OPTIONS\}\s+value=\{calsAdherence\}/);
+    expect(CALORIE_CHIP_OPTIONS.map((o) => o.value)).toEqual(['yes', 'no', 'untracked']);
   });
 
   test('it is asked when the diary is thin, under calm too, never under a flag, a failed read or the unknown state', () => {
@@ -50,7 +56,7 @@ describe('quick check-in, thin diary', () => {
   });
 
   test('the Nutrition summary row is a verdict only with enough days, and a tick only for a hit', () => {
-    expect(SCREEN).toMatch(/value: \(calsAdherence && !quiet && !calsLowCoverage\) \? CALS_TEXT\[calsAdherence\] : null,/);
+    expect(SCREEN).toMatch(/value: \(calsAdherence && !quiet && !calsLowCoverage\) \? CALORIE_ANSWER_WORDS\[calsAdherence\] : null,/);
     expect(SCREEN).toMatch(/good: !quiet && !calsLowCoverage && calsAdherence === 'yes',/);
     // RE-POINTED (LOC-866, F-080; LOC-978, K2): the tick is the kit's check glyph after the value in the
     // summary line, and the unexplained grey dot for "filled in from logs" is gone.

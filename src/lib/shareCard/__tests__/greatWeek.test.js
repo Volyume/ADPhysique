@@ -78,14 +78,14 @@ describe('buildWeeklyRecapParams — ED-safe by construction', () => {
 
   test('the unit follows the user: the body-weight unit, converted from the kg delta (D228 item 3)', () => {
     const p = buildWeeklyRecapParams(out({ goalPhase: 'mild_cut', trend: { onTarget: true, delta: -0.7 } }), { bodyWeightUnits: 'lbs', includeProgress: true });
-    expect(p.hero.value).toBe('1.5 lbs');
-    expect(p.coachLine).toMatch(/lost 1\.5 lbs/);
+    expect(p.hero.value).toBe('1.5 lb');
+    expect(p.coachLine).toMatch(/lost 1\.5 lb/);
   });
 
   test('weight is shown ONLY for a cut goal — a bulk never puts a scale number on the card', () => {
     const bulk = buildWeeklyRecapParams(out({ goalPhase: 'mod_bulk', trend: { onTarget: true, delta: 0.4 } }));
     expect(bulk.hero.heading).not.toBe('weight lost this week');
-    expect(JSON.stringify(bulk.hero)).not.toMatch(/\bkg\b|\blbs\b|weight/i);
+    expect(JSON.stringify(bulk.hero)).not.toMatch(/\bkg\b|\blbs?\b|weight/i);
     expect(bulk.coachLine).not.toMatch(/lost|gained|kg/);
   });
 
@@ -170,12 +170,12 @@ describe('the weight figure follows the body-weight unit (D228 item 3)', () => {
   });
   test('stones print as lbs to one decimal', () => {
     const p = buildWeeklyRecapParams(cutWeek(), { bodyWeightUnits: 'st', includeProgress: true });
-    expect(p.hero.value).toBe('1.5 lbs');
-    expect(p.coachLine).toMatch(/lost 1\.5 lbs/);
+    expect(p.hero.value).toBe('1.5 lb');
+    expect(p.coachLine).toMatch(/lost 1\.5 lb/);
   });
   test('lbs print as lbs', () => {
     const p = buildWeeklyRecapParams(cutWeek(), { bodyWeightUnits: 'lbs', includeProgress: true });
-    expect(p.hero.value).toBe('1.5 lbs');
+    expect(p.hero.value).toBe('1.5 lb');
   });
   test('the default is kg, and the best lift keeps the gym unit', () => {
     const p = buildWeeklyRecapParams({ ...out(), goalPhase: 'lean bulk' }, { bestLift: { exerciseName: 'Squat', weight: 100, reps: 5 } });

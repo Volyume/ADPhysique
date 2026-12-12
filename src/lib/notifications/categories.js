@@ -24,14 +24,19 @@ export const CATEGORY = Object.freeze({
   // (WEEKLY_CHECKIN_REMINDER, below, is live and correct). Behaviour-neutral
   // removal: nothing fired, so no user is affected.
   WEEKLY_CHECKIN_REMINDER: 'weekly_checkin_reminder',
+  // Billing and trial lifecycle (dormant since D137, the product is fully
+  // free). CASCADE_GATE, TRIAL_DAY3 and WINBACK are laid only by the dormant
+  // `src/lib/payments/` code, which stays on disk (CLAUDE.md section 1).
+  // SUBSCRIPTION_PAYMENT_FAILURE is still sent by the `play-billing-rtdn` and
+  // App Store Edge Functions, so a legacy subscriber's push must resolve.
+  // F-042 removed SUBSCRIPTION_EXPIRING and COACH_TRIAL_ENDING: nothing on the
+  // client or the server ever sent either.
   CASCADE_GATE: 'cascade_gate',
   SUBSCRIPTION_PAYMENT_FAILURE: 'subscription_payment_failure',
-  SUBSCRIPTION_EXPIRING: 'subscription_expiring',
   SYNC_ERROR: 'sync_error',
   ED_PATTERN_LOCKOUT: 'ed_pattern_lockout',
   FFM_FLOOR_HOLD: 'ffm_floor_hold',
   WEEKLY_COACH_READY: 'weekly_coach_ready',
-  COACH_TRIAL_ENDING: 'coach_trial_ending',
   // Existing categories that pre-date the locked spec; keep them
   // so historical scheduling code can map onto a category value
   // without lying about its intent.
@@ -130,12 +135,10 @@ export const CATEGORY_CHANNELS = Object.freeze({
   [CATEGORY.WEEKLY_CHECKIN_REMINDER]: [CHANNEL.PUSH],
   [CATEGORY.CASCADE_GATE]: [CHANNEL.PUSH, CHANNEL.IN_APP],
   [CATEGORY.SUBSCRIPTION_PAYMENT_FAILURE]: [CHANNEL.PUSH, CHANNEL.IN_APP],
-  [CATEGORY.SUBSCRIPTION_EXPIRING]: [CHANNEL.PUSH, CHANNEL.IN_APP],
   [CATEGORY.SYNC_ERROR]: [CHANNEL.IN_APP],
   [CATEGORY.ED_PATTERN_LOCKOUT]: [CHANNEL.IN_APP],
   [CATEGORY.FFM_FLOOR_HOLD]: [CHANNEL.IN_APP],
   [CATEGORY.WEEKLY_COACH_READY]: [CHANNEL.PUSH],
-  [CATEGORY.COACH_TRIAL_ENDING]: [CHANNEL.EMAIL],
   [CATEGORY.MORNING_WEIGHT]: [CHANNEL.PUSH],
   // Q1: the evening weigh-in backstop. Push only; delivery-suppressed once the
   // weight is logged and under an open ED flag (handler), scheduled ED-gated.
@@ -262,7 +265,6 @@ export function categoryForDataType(type) {
     case 'rest_end': return CATEGORY.REST_TIMER; // A2: the end-of-rest alert
 
     case 'subscription_payment_failure': return CATEGORY.SUBSCRIPTION_PAYMENT_FAILURE;
-    case 'subscription_expiring': return CATEGORY.SUBSCRIPTION_EXPIRING;
     case 'weekly_coach_ready': return CATEGORY.WEEKLY_COACH_READY;
     // C16 phase C: the block-complete review shares the coaching/review
     // category, so its opt-out, budget rank and telemetry are the ones the

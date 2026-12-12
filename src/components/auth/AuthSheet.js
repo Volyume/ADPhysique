@@ -68,10 +68,16 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // persist here instead, on the form, dismissible. Transient failures keep
   // the toast.
   const [notice, setNotice] = useState(null); // { text } | null
+  // F-456 (LOC-872): after an email sign-up that needs confirming, the form
+  // stays in sign-in mode (the next thing the person does is sign in), but the
+  // sheet must not greet someone who has just made an account with "Welcome
+  // back". This flag gives that one state its own heading. It never changes
+  // the mode, and it clears on any mode switch and on every fresh open.
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [resetSubmitting, setResetSubmitting] = useState(false);
   // A5 (pre-release sweep 2026-07-27): the password field had no show/hide
-  // toggle, though EmailPasswordFields.js (unused here, ruled fix-in-place
-  // per the blast-radius ruling) implements exactly this. Mirrored below.
+  // toggle. The sheet draws it here, fix-in-place per the blast-radius ruling
+  // (the old unused shared email and password fields component was deleted, LOC-874).
   const [showPassword, setShowPassword] = useState(false);
   // F-027: the sheet has two pages. 'policy' shows the privacy policy inside the
   // same sheet, so reading it never closes the sheet or loses what was typed:
@@ -94,6 +100,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
     setEmailMode(initialMode);
     setEmailFormOpen(initialMode !== 'signup');
     setNotice(null);
+    setAwaitingConfirmation(false);
     setShowPassword(false);
     setPage('form');
   }, [visible, initialMode]);
@@ -255,6 +262,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
         }
         setNotice({ text: AUTH_COPY.unconfirmed });
         setEmailMode('signin');
+        setAwaitingConfirmation(true);
         return;
       }
       // A session is present: RootNavigator's onAuthStateChange takes over and
@@ -312,6 +320,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   function switchEmailMode(next) {
     setEmailMode(next);
     setEmailFormOpen(next !== 'signup');
+    setAwaitingConfirmation(false);
   }
 
   const fieldsOpen = emailMode === 'signin' || emailFormOpen;
@@ -354,7 +363,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
       onClose={onClose}
       keyboardAvoiding
       scroll
-      accessibilityLabel={emailMode === 'signup' ? 'Create your account' : 'Sign in'}
+      accessibilityLabel={emailMode === 'signup' ? 'Create your account' : (awaitingConfirmation ? 'Check your email' : 'Sign in')}
     >
       <View style={styles.content}>
         {/* Inside the email form, a way back to the provider choice, so the
@@ -376,12 +385,14 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             that asks; the full data story stays in the Article 9 gate. */}
         <View style={styles.headingBlock}>
           <Text style={[styles.heading, live.heading]} accessibilityRole="header">
-            {emailMode === 'signup' ? 'Create your account' : 'Welcome back'}
+            {emailMode === 'signup' ? 'Create your account' : (awaitingConfirmation ? 'Check your email' : 'Welcome back')}
           </Text>
           <Text style={[styles.support, live.support]}>
             {emailMode === 'signup'
               ? 'Keep your training, nutrition and progress synced across devices.'
-              : 'Sign in to pick up where you left off.'}
+              : (awaitingConfirmation
+                ? 'Open the link in your email, then sign in here.'
+                : 'Sign in to pick up where you left off.')}
           </Text>
         </View>
 
@@ -398,7 +409,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
         {/* Founder ruling (Batch 4, item 2): no remote switch and no account
             merge on sign-in; Supabase joins a same verified email, and this
             line covers the rest. Sign-in mode only. */}
-        {emailMode === 'signin' ? (
+        {emailMode === 'signin' && !awaitingConfirmation ? (
           <Text style={[styles.oauthWaiting, live.oauthWaiting]}>
             Sign in the same way you signed up.
           </Text>

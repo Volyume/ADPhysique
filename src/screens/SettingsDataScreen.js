@@ -31,6 +31,7 @@ import {
   CLIP_STRINGS, KEEP_OPTIONS, DEFAULT_KEEP_DAYS, keepLabel, storageLine, settingsKeepSub,
   removeNowTitle, removeNowBody,
 } from '../lib/clips/rules';
+import { plural } from '../lib/displayFormat';
 
 // L05-SL1 (design audit 2026-07-09): the global "skip the name step" flag
 // ScanLabelScreen.js sets when a label scan's "Skip name" is tapped
@@ -333,7 +334,7 @@ export default function SettingsDataScreen({ navigation }) {
         return;
       }
       if (res?.unavailable) {
-        toast.show('PDF export is not available on this device.', { variant: 'error', duration: 5000 });
+        toast.show('The report is not available on this device.', { variant: 'error', duration: 5000 });
         return;
       }
       if (!res?.shared) {
@@ -466,7 +467,7 @@ export default function SettingsDataScreen({ navigation }) {
           <SettingRow
             icon="alert-circle-outline"
             label={retryingFailed ? 'Retrying...' : 'Retry now'}
-            sub={`${syncSnapshot.failed} ${syncSnapshot.failed === 1 ? 'change' : 'changes'} could not sync`}
+            sub={`${syncSnapshot.failed} ${plural(syncSnapshot.failed, 'change')} could not sync`}
             onPress={retryingFailed ? null : handleRetryFailedOps}
             showArrow={!retryingFailed}
           />
@@ -483,8 +484,8 @@ export default function SettingsDataScreen({ navigation }) {
             icon="text-outline"
             label="Skip name on label scans"
             sub={scanSkipName
-              ? 'On. Scanning a label goes straight to the nutrition panel, no name step. Turn off to be asked for a name again.'
-              : 'Off. Scanning a label asks for a name first.'}
+              ? 'Scanning a label goes straight to the nutrition panel, with no name step.'
+              : 'Scanning a label asks for a name first.'}
             showArrow={false}
             rightElement={
               <Switch
@@ -508,20 +509,20 @@ export default function SettingsDataScreen({ navigation }) {
           // Wave 4 review, item 10b: MyFitnessPal emails a zip, which the
           // picker cannot open, so the row says what to do first. Cronometer's
           // servings export is a plain CSV.
-          sub="Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip: unzip it, then choose the file starting Nutrition-Summary"
+          sub="Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip file. Unzip it, then choose the file whose name starts with Nutrition-Summary."
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />
         <SettingRow
           icon="save-outline"
           label="Back up your data to a file"
-          sub="Database records; photo image files stay on this device"
+          sub="Everything you have logged. Your photo image files stay on this device."
           onPress={handleFullBackup}
         />
         <SettingRow
           icon="cloud-upload-outline"
           label="Restore from backup"
-          sub="Choose a Volyume JSON backup and replace current app data"
+          sub="Choose a Volyume backup to replace the data on this phone"
           onPress={handleRestoreBackup}
         />
         <SettingRow
@@ -532,14 +533,14 @@ export default function SettingsDataScreen({ navigation }) {
         />
         <SettingRow
           icon="download-outline"
-          label="Export workout log (CSV)"
-          sub="Workout sets only"
+          label="Export workout log"
+          sub="Workout sets only, as a spreadsheet file"
           onPress={exportData}
         />
         <SettingRow
           icon="document-text-outline"
-          label={buildingReport ? 'Preparing the report...' : 'Coach handover report (PDF)'}
-          sub="Training, trend, targets and coaching decisions, for a coach or GP"
+          label={buildingReport ? 'Preparing the report...' : 'Coach handover report'}
+          sub="Your training, trends, targets and coaching decisions in one document, for a coach or GP"
           onPress={buildingReport ? null : exportCoachReport}
           showArrow={!buildingReport}
         />
@@ -618,7 +619,7 @@ export default function SettingsDataScreen({ navigation }) {
         />
       ) : null}
       <Text style={[styles.dataPrivacyNote, live.dataPrivacyNote]}>
-        Export workout sets, create a JSON database backup, or restore a safety snapshot any time. Photo image files stay on this device unless you share or export them yourself.
+        Export your workout sets, back up your data to a file, or restore an earlier copy any time. Your photo image files stay on this device unless you share or export them yourself.
       </Text>
     </SettingsPage>
   );

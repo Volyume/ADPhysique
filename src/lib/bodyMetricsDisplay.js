@@ -22,15 +22,15 @@ import { STEADY_AMOUNT_KG } from './chartWindows';
 //
 // THE DEFECT: the chart always plotted canonical kg (e.body_weight, min/max
 // from raw kg) but labelled the axis/tooltip straight from bodyWeightUnits --
-// for a pounds user that put "lbs" on a true kg number (82.5 kg read
-// "82.5 lbs"). 'st' is unchanged by design (kg values, an honest ' kg' label
+// for a pounds user that put "lb" on a true kg number (82.5 kg read
+// "82.5 lb"). 'st' is unchanged by design (kg values, an honest ' kg' label
 // -- stone itself is not a useful decimal chart axis); 'lbs' converts every
 // plotted number with the existing units.js conversion (one decimal,
 // matching formatBodyWeightRate's own rounding) so the number and its label
 // agree; 'kg' (or anything else) is unchanged.
 
 export function weightChartUnitLabel(bodyWeightUnits) {
-  return bodyWeightUnits === 'lbs' ? 'lbs' : 'kg';
+  return bodyWeightUnits === 'lbs' ? 'lb' : 'kg';
 }
 
 export function weightChartValue(kg, bodyWeightUnits) {
@@ -89,7 +89,7 @@ export function trimDecimals(value, maxDp = 1) {
 
 /**
  * An amount of weight (a change, a difference, a swing) in the person's
- * units, always positive: "0.3 kg", "0.7 lbs", "8 st 7 lbs". Stones appear once
+ * units, always positive: "0.3 kg", "0.7 lb", "8 st 7 lb". Stones appear once
  * the amount is a stone or more.
  */
 export function formatWeightAmount(kg, bwu = 'st') {
@@ -99,21 +99,21 @@ export function formatWeightAmount(kg, bwu = 'st') {
   const lbs = kgToLbs(n);
   if (bwu === 'st' && lbs >= 14) {
     const { stone, lbs: rest } = kgToStoneLbs(n);
-    return rest > 0 ? `${stone} st ${trimDecimals(rest, 1)} ${rest === 1 ? 'lb' : 'lbs'}` : `${stone} st`;
+    return rest > 0 ? `${stone} st ${trimDecimals(rest, 1)} lb` : `${stone} st`;
   }
   const shown = trimDecimals(lbs, lbs < 10 ? 1 : 0);
-  return `${shown} ${shown === '1' ? 'lb' : 'lbs'}`;
+  return `${shown} lb`;
 }
 
-/** A weekly rate in the person's units, always positive: "0.15 kg a week", "0.3 lbs a week" (the app's one spelling, units.js). */
+/** A weekly rate in the person's units, always positive: "0.15 kg a week", "0.3 lb a week" (the app's one spelling, units.js). */
 export function formatWeightRatePerWeek(kgPerWeek, bwu = 'st') {
   const n = Math.abs(Number(kgPerWeek));
   if (!Number.isFinite(n)) return '';
   return bwu === 'kg'
     ? `${trimDecimals(n, 2)} kg a week`
-    // Two decimals in pounds too (0.2 kg is 0.44 lbs; at one decimal 0.18 and
-    // 0.2 kg both read "0.4 lbs", one steady and one not; closing review S1).
-    : `${trimDecimals(kgToLbs(n), 2)} ${trimDecimals(kgToLbs(n), 2) === '1' ? 'lb' : 'lbs'} a week`;
+    // Two decimals in pounds too (0.2 kg is 0.44 lb; at one decimal 0.18 and
+    // 0.2 kg both read "0.4 lb", one steady and one not; closing review S1).
+    : `${trimDecimals(kgToLbs(n), 2)} lb a week`;
 }
 
 /** A local day key as text in a date-fns pattern; '' for an unreadable key. */

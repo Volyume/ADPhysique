@@ -70,7 +70,7 @@ describe('every gated step surfaces its gaps the same way', () => {
   });
 
   test('the late bounce-back to the baseline step highlights the gaps on arrival', () => {
-    expect(SRC).toMatch(/setAttempted2\(true\);\s*setStep\(2\);\s*appAlert\(\s*'Baseline needs checking'/);
+    expect(SRC).toMatch(/setAttempted2\(true\);\s*setStep\(2\);\s*appAlert\(\s*'Please check your details'/);
   });
 
   test('the old under-button alerts for missing fields are gone', () => {

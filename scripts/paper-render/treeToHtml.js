@@ -604,7 +604,7 @@ function renderUnknown(node, ctx) {
 }
 
 // A presented BottomSheetModal (the mock only renders one once the screen has
-// called present(); LoginScreen opens its sheet on mount). On a device it is a
+// called present(); WelcomeScreen opens its sheet on mount when given a `sheet` param). On a device it is a
 // portal above everything, the tab bar included: a scrim over the whole
 // screen and the sheet anchored to the bottom. It is collected here and
 // emitted as the last, absolutely positioned child of the page.

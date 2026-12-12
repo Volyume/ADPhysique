@@ -8,6 +8,7 @@ import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import { mealSlotLabel, slotOrder } from '../../lib/food/mealSlots';
+import { plural } from '../../lib/displayFormat';
 
 /**
  * Sum each meal slot's macros from the day's enriched food_entries.
@@ -86,7 +87,7 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit }) {
     <View style={styles.macroCell}>
       <Text
         style={[styles.rowMacros, live.rowMacros]}
-        accessibilityLabel={`${formatEnergy(kcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'calories'}, ${formatNumber(protein)} ${protein === 1 ? 'gram' : 'grams'} of protein, ${formatNumber(carbs)} carbs, ${formatNumber(fat)} fat`}
+        accessibilityLabel={`${formatEnergy(kcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'calories'}, ${formatNumber(protein)} ${plural(protein, 'gram')} of protein, ${formatNumber(carbs)} carbs, ${formatNumber(fat)} fat`}
       >
         {formatEnergy(kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {formatNumber(protein)} P · {formatNumber(carbs)} C · {formatNumber(fat)} F
       </Text>

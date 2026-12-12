@@ -46,14 +46,14 @@ export default function CreditsScreen() {
       <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
 
         <Text style={[styles.intro, live.intro]}>
-          The food data Volyume uses comes from open datasets and APIs published by the people and organisations below. Where their licence calls for it, the required attribution is shown verbatim.
+          The food data Volyume uses comes from open data published by the people and organisations below. Where their licence calls for it, the required attribution is shown verbatim.
         </Text>
 
         {/* OpenFoodFacts */}
         <Card borderless style={styles.card}>
           <Text style={[styles.cardTitle, live.cardTitle]}>Open Food Facts</Text>
           <Text style={[styles.body, live.body]}>
-            Branded UK food data, both bundled (weekly snapshot) and live (barcode misses fall through to OFF's API).
+            Branded UK food data. Some is stored in Volyume and refreshed weekly. A barcode that is not found there is looked up in Open Food Facts.
           </Text>
           <Text style={[styles.attribution, live.attribution]}>
             Data licensed under the Open Database License (ODbL) 1.0. Derivative works are licensed under the same terms.
@@ -85,7 +85,7 @@ export default function CreditsScreen() {
         <Card borderless style={styles.card}>
           <Text style={[styles.cardTitle, live.cardTitle]}>USDA FoodData Central</Text>
           <Text style={[styles.body, live.body]}>
-            North-American food data, hit only when both the bundled snapshot and Open Food Facts miss. Used for imported items and occasional UK gaps.
+            North-American food data, looked up only when neither the data stored in Volyume nor Open Food Facts has a match. Used for imported items and occasional UK gaps.
           </Text>
           <Text style={[styles.attribution, live.attribution]}>
             Public domain data published by the U.S. Department of Agriculture, Agricultural Research Service.

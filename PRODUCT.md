@@ -124,7 +124,7 @@ user-facing copy. No em dash in user-facing copy.
 
 ## Evidence on Hand
 
-- The shipped app: 85 screens, 94 components, a mature token system in
+- The shipped app: about 105 registered screens (counted 2026-12-05; an earlier version said 85 screens and 94 components), a mature token system in
   `src/styles/theme.js`, and 1,112 test suites / ~15,240 tests.
 - `docs/DESIGN_SYSTEM.md` — the governing visual document.
 - Real production users on Google Play.

@@ -17,7 +17,7 @@
  *   3. Review item 27: Community sits in "Community and profile", not under
  *      "Safety checks"; the profile line (S8) is the neutral "Account,
  *      settings and privacy"; the header gear is gone with it.
- *   4. Suggestion S7: "Injuries and limitations" only when one is recorded.
+ *   4. Suggestion S7: "Injuries & limitations" only when one is recorded.
  *   5. The status block: "View coaching review" opens CoachReview and states no
  *      verdict about the person's training.
  *
@@ -269,11 +269,6 @@ jest.mock('../../components/BodyDiagramHeatmap', () => {
   return { __esModule: true, default: props => React.createElement('BodyDiagramHeatmap', props) };
 });
 
-jest.mock('../../components/GradientCard', () => {
-  const React = require('react');
-  return { __esModule: true, default: props => React.createElement('GradientCard', props, props.children) };
-});
-
 jest.mock('rest-timer-live', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 jest.mock('live-activity', () => ({ start: jest.fn(), stop: jest.fn(), update: jest.fn() }));
 
@@ -428,6 +423,9 @@ async function arrange({
 
 const flat = (tree) => flattenText(tree);
 
+const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../YouScreen'));
+
 // ─── 1. One Progress row on Coach, none of Progress's figures ─────────────
 // RE-PINNED (LOC-978, render pass 2, C2): the approved Coach frame keeps the Progress row beside the Progress
 // tab (src/preview/b/coach/Home.js: "Progress / Training, body, photos and recovery"). LOC-866 had removed it
@@ -573,27 +571,27 @@ describe('Coach home, redesigned: Community and profile (item 27, S8)', () => {
 });
 
 // ─── 4. Injuries line only if recorded ────────────────────────────────────
-describe('Coach home, redesigned: Injuries and limitations only when recorded (S7)', () => {
+describe('Coach home, redesigned: Injuries & limitations only when recorded (S7)', () => {
   const store = () => require('../../lib/capability/store');
   test('none recorded: no line', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [], episodes: [], history: [], unavailable: false }));
     const { tree } = await mountCoach();
-    expect(flat(tree)).not.toContain('Injuries and limitations');
+    expect(flat(tree)).not.toContain('Injuries & limitations');
   });
   test('one recorded: the line says so and opens its screen', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [{ id: 'a' }], episodes: [], history: [], unavailable: false }));
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, 'Injuries and limitations. 1 limitation applied')).toHaveLength(1);
-    press(tree, /^Injuries and limitations\./);
+    expect(byLabel(tree, 'Injuries & limitations. 1 limitation applied')).toHaveLength(1);
+    press(tree, /^Injuries & limitations\./);
     expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
   });
   test('a failed read draws no line', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [], episodes: [], history: [], unavailable: true }));
     const { tree } = await mountCoach();
-    expect(flat(tree)).not.toContain('Injuries and limitations');
+    expect(flat(tree)).not.toContain('Injuries & limitations');
   });
 });
 

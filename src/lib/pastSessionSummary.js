@@ -86,7 +86,7 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
       verdict,
       icon: 'trophy-outline',
       headline: 'Strongest workout in 4 weeks',
-      sub: `Top of ${total} sessions logged for this routine.`,
+      sub: `The most weight you lifted across your ${total} sessions on this routine.`,
     };
   }
   const signed = `${pct < 0 ? MINUS : '+'}${Math.abs(pct)}%`;

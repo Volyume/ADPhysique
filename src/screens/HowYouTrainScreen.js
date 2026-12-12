@@ -171,7 +171,7 @@ export default function HowYouTrainScreen() {
       // notice on iOS too (ARCHITECTURE section 27 names both mechanisms).
       if (st.unavailable) {
         AccessibilityInfo.announceForAccessibility(
-          'Volyume could not read this right now. Nothing has changed.',
+          'Volyume could not read this. Nothing has changed.',
         );
       }
       // T1-06 (closes audit): a rule that arrived by sync, or was left
@@ -913,7 +913,7 @@ export default function HowYouTrainScreen() {
             },
           },
           {
-            text: 'Update my plan',
+            text: 'Update your plan',
             onPress: async () => {
               const res = await applyCapabilityPlanRewrite(userId, rw.lines);
               if (res.applied > 0) {
@@ -1186,7 +1186,7 @@ export default function HowYouTrainScreen() {
             </View>
           </View>
         ))}
-        <Choice label="Save my choices" onPress={saveLineReview} t={t} primary />
+        <Choice label="Save your choices" onPress={saveLineReview} t={t} primary />
         <Choice label="Cancel" onPress={() => setLineReview(null)} t={t} />
       </Card>
     );
@@ -1248,7 +1248,7 @@ export default function HowYouTrainScreen() {
       {state.unavailable ? (
         <Text style={[styles.hint, { color: t.colors.textSecondary, margin: spacing.lg }]}
           accessibilityLiveRegion="polite">
-          Volyume could not read this right now. Nothing has changed. Please try again in a moment.
+          Volyume could not read this. Nothing has changed. Try again.
         </Text>
       ) : null}
 
@@ -1266,9 +1266,9 @@ export default function HowYouTrainScreen() {
       </View>
       <View style={styles.addWrap}>
         <Button
-          title="Add something"
+          title="Add an injury or limitation"
           onPress={() => { haptics.selection(); navigation.navigate('HowYouTrainAdd'); }}
-          accessibilityLabel="Add something Volyume should build your training around"
+          accessibilityLabel="Add an injury or limitation for Volyume to build your training around"
         />
       </View>
 
@@ -1433,9 +1433,9 @@ export default function HowYouTrainScreen() {
             copy says that plainly instead of over-claiming. */}
         <SettingRow
           icon="battery-half-outline"
-          label="My energy varies, or I keep sessions short"
+          label="Your energy varies, or you keep sessions short"
           sub="Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch."
-          accessibilityLabel="My energy varies, or I keep sessions short. Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch. Opens Workout."
+          accessibilityLabel="Your energy varies, or you keep sessions short. Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch. Opens Workout."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
 
@@ -1550,7 +1550,7 @@ export default function HowYouTrainScreen() {
                     sub="Volyume works around this again from your next session."
                     onPress={() => after(async () => { haptics.selection(); await setEpisodeAdaptationMode(userId, ep.groupId, 'propose'); toast.show('Volyume will work around this again from your next session.'); refresh(); })} />
                 ) : (
-                  <SettingRow icon="pause-outline" label="Keep my plan as it is"
+                  <SettingRow icon="pause-outline" label="Keep your plan as it is"
                     sub="Volyume changes nothing for this until you say so. Your plan runs exactly as it is."
                     onPress={() => after(async () => { haptics.selection(); await setEpisodeAdaptationMode(userId, ep.groupId, 'hold'); toast.show('Volyume is keeping your plan as it is for this. Changes for it are paused; your training is not.'); refresh(); })} />
                 )}

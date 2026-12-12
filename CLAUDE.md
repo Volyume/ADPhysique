@@ -84,7 +84,7 @@ are paying. Every change affects them. Work accordingly.
 **Stack.** React Native 0.81.5 + Expo SDK 54 (managed workflow, never eject;
 native modules only via Expo config plugins — see `modules/live-activity`,
 `modules/rest-timer-live`, `modules/progress-scan-image`, and the home-screen
-widget surface `plugins/withVolyumeWidget.js` (the plugin exists but is not wired in app.json; the iOS extension is parked, see liveActivity.wiring.test.js) + `src/widgets/`). React 19.1.
+widget surface: the Android widgets (NextSession, WeeklyConsistency) are wired in app.json through `react-native-android-widget` with `src/widgets/`; the iOS WidgetKit plugin `plugins/withVolyumeWidget.js` exists but is not wired in app.json and the iOS extension is parked, see liveActivity.wiring.test.js). React 19.1.
 JavaScript, not TypeScript
 (`tsc --noEmit` runs over JSDoc for checking only).
 
@@ -116,7 +116,7 @@ session/auth, tier, userProfile, units, consent flags, sync status. Screens
 select with `useShallow`. Persistent prefs go to AsyncStorage or SQLite, not
 the store alone.
 
-**Data flow.** UI (src/screens: about 105 registered screens, five tabs since D231: Today, Train, Nutrition, Coach, Community; the full
+**Data flow.** UI (src/screens: about 105 registered screens; six registered tabs since the 4.0.0 redesign, five drawn on the bar: Today, Train, Nutrition, Progress, Coach, with Community registered and opened from Today and Coach, defined in `src/navigation/shellTabs.js`; the full
 code-derived map is `CURRENT-APP-MAP.md`; src/components) → domain logic in
 `src/lib/*` → `database.js`/`food/db.js` (SQLite, device truth) → sync layer →
 Supabase. Store holds session/derived state, never bypasses the DB. Navigation:

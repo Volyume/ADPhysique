@@ -1,6 +1,7 @@
 /**
  * weeklyCoach.js
- * Core algorithm for Volyume Pro weekly coaching output.
+ * Core algorithm for the weekly coaching output (every user: Volyume is fully
+ * free, so there is no Pro tier to scope it to).
  * Pure functions only, no side effects, no DB calls, no I/O.
  *
  * Translates check-in data + weight trend + training data into a
@@ -19,6 +20,11 @@ import {
   computeEWMA as nutritionComputeEWMA,
 } from './nutritionEngine';
 import { localDayKey } from './dayKey';
+// LOC-872 (F-165): the weight labels below are written in the one number
+// format (a figure, a no-break space, its unit; the true minus). Text only:
+// weightDelta and every other numeric field are unchanged. No conversion is
+// applied; the figures are already in `units`.
+import { kg as formatKg, signedKg } from './format';
 import { robustTrackingLatest, robustTrackingSevenDaysAgoPoint } from './robustTrend';
 import { detectEdPatternFlag, hasEdPatternCleared } from './edPatternDetector';
 import { detectDifferentialTrigger } from './differentialPaywall';
@@ -1151,7 +1157,7 @@ export function runWeeklyCoach(inputs) {
   // ── Format trend labels ───────────────────────────────────────────────────
   const u = units === 'lbs' ? 'lbs' : 'kg';
   const displayDelta = weightDelta != null
-    ? (weightDelta >= 0 ? `+${Math.abs(weightDelta)}${u}` : `-${Math.abs(weightDelta)}${u}`)
+    ? (weightDelta >= 0 ? `+${formatKg(Math.abs(weightDelta), { units: u })}` : signedKg(weightDelta, { units: u }))
     : null;
 
   // C6 RB6-2 CLAIM half (D97-25, lead-ruled; the safety half is
@@ -1166,10 +1172,10 @@ export function runWeeklyCoach(inputs) {
 
   const rateLabel = weightDelta != null
     ? (comparatorFresh
-      ? (weightDelta > 0.01 ? `gaining ${Math.abs(weightDelta)}${u}/wk` :
-         weightDelta < -0.01 ? `losing ${Math.abs(weightDelta)}${u}/wk` : 'stable')
+      ? (weightDelta > 0.01 ? `gaining ${formatKg(Math.abs(weightDelta), { units: u })}/wk` :
+         weightDelta < -0.01 ? `losing ${formatKg(Math.abs(weightDelta), { units: u })}/wk` : 'stable')
       : (Math.abs(weightDelta) <= 0.01 ? 'little change across the gap'
-        : `${weightDelta > 0 ? 'up' : 'down'} ${Math.abs(weightDelta)}${u} across the gap`))
+        : `${weightDelta > 0 ? 'up' : 'down'} ${formatKg(Math.abs(weightDelta), { units: u })} across the gap`))
     : null;
 
   // ── Week label ────────────────────────────────────────────────────────────

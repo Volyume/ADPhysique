@@ -43,6 +43,26 @@ import { MIN_INTAKE_DAYS } from './coachContext';
 // (outside 5%) -- two verdicts about the same seven days. Reusing the same
 // constant means the two consumers can no longer disagree about "close".
 import { CALS_ADHERENCE_BAND } from './checkinDerive';
+// LOC-872 (F-426): figures and dates in the app's one writing style
+// (displayFormat.js): "1,625 kcal", "Mon 14 Sep – Sun 20 Sep".
+import { formatCount, formatDate, formatDateRange } from './displayFormat';
+
+/**
+ * The week the story covers, as a plain range: "Mon 14 Sep – Sun 20 Sep".
+ * `weekStartMs` is the local Monday (localWeekStartMs); the Sunday is read in
+ * the phone's own days, so a clock change inside the week cannot shift it.
+ * Null when there is no usable start.
+ * @param {number|string|null} weekStartMs
+ * @returns {?string}
+ */
+export function weekRangeText(weekStartMs) {
+  if (weekStartMs == null) return null;
+  const startMs = Number(weekStartMs);
+  if (!Number.isFinite(startMs)) return null;
+  const start = new Date(startMs);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  return formatDateRange(formatDate(start, 'day'), formatDate(end, 'day'));
+}
 
 function chapter(key, icon, heading, body, empty = false) {
   return { key, icon, heading, body, empty };
@@ -68,7 +88,7 @@ function buildEatingChapter({ intake, targetKcal }) {
   if (!Number.isFinite(daysLogged) || daysLogged <= 0 || !Number.isFinite(avgKcal)) {
     return chapter('eating', 'nutrition-outline', 'Eating', 'No meals logged in the last 7 days.', true);
   }
-  let body = `You logged food on ${daysLogged} of the last 7 days, averaging ${avgKcal} kcal a day.`;
+  let body = `You logged food on ${daysLogged} of the last 7 days, averaging ${formatCount(avgKcal)} kcal a day.`;
   // CAMPAIGN 18 JOB 20 (question 7: "is another consumer capable of saying the
   // opposite?"). It was. On two logged days this chapter said "that's below
   // your 3000 kcal target" while the coaching screen, reading the same week,
@@ -91,11 +111,11 @@ function buildEatingChapter({ intake, targetKcal }) {
     // unreconciled second threshold WAVE-C-FINDINGS.md flagged.
     const closeBand = targetKcal * CALS_ADHERENCE_BAND;
     if (Math.abs(diff) <= closeBand) {
-      body += ` That's close to your ${targetKcal} kcal target.`;
+      body += ` That's close to your ${formatCount(targetKcal)} kcal target.`;
     } else if (diff > 0) {
-      body += ` That's above your ${targetKcal} kcal target.`;
+      body += ` That's above your ${formatCount(targetKcal)} kcal target.`;
     } else {
-      body += ` That's below your ${targetKcal} kcal target.`;
+      body += ` That's below your ${formatCount(targetKcal)} kcal target.`;
     }
   }
   return chapter('eating', 'nutrition-outline', 'Eating', body, false);
@@ -140,16 +160,17 @@ function buildDecisionChapter({ coachOutput, isCurrentWeek }) {
   for (const h of held) {
     if (h?.reason) sentences.push(h.reason);
   }
-  let body = sentences.length ? sentences.join(' ') : 'Your coach kept everything the same this week.';
-  if (!isCurrentWeek) {
-    body = `From your last coaching decision: ${body}`;
-  }
-  return chapter('decision', 'compass-outline', "This week's decision", body, false);
+  const body = sentences.length ? sentences.join(' ') : 'Your coach kept everything the same this week.';
+  // LOC-872 (F-426): the decision is said once, in the engine's own words. A
+  // decision from an earlier week used to be pasted behind "From your last
+  // coaching decision:"; the heading now says it is the last one instead.
+  const heading = isCurrentWeek ? "This week's decision" : 'Your last decision';
+  return chapter('decision', 'compass-outline', heading, body, false);
 }
 
 /**
  * @param {object} input
- * @param {?string} input.weekLabel - e.g. "1 Jul to 7 Jul 2026" (weekRangeLabel output), for the screen header.
+ * @param {?string} input.weekLabel - e.g. "Mon 14 Sep – Sun 20 Sep" (weekRangeText output), for the screen header.
  * @param {?{completed:number, planned:number}} input.sessionStats - getWeeklySessionStats result.
  * @param {?number} input.prsThisWeek - getWeeklyPRCount result.
  * @param {?{avgKcal:?number, daysLogged:number}} input.intake - getRecentIntakeSummary result.

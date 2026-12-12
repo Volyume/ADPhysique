@@ -23,6 +23,7 @@ import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 import { describeExerciseSets } from '../../../lib/sessionSetFormat';
 import { TIMES } from '../../../lib/format';
+import { formatRange } from '../../../lib/displayFormat';
 
 function Lines({ exercise, units, setStyle }) {
   const sets = Array.isArray(exercise.loggedSets) ? exercise.loggedSets : [];
@@ -30,7 +31,7 @@ function Lines({ exercise, units, setStyle }) {
   const { lines, warmupLine, isEmpty } = describeExerciseSets(sets, { units, exerciseType });
   if (isEmpty) {
     // An exercise with no logged set prints its plan, if it had one, never a done set.
-    const planned = exercise.recommendedSets ? `${exercise.recommendedSets}${TIMES}${exercise.repsMin}-${exercise.repsMax}` : '';
+    const planned = exercise.recommendedSets ? `${exercise.recommendedSets}${TIMES}${formatRange(exercise.repsMin, exercise.repsMax)}` : '';
     return planned ? <Type role="detail" tone="muted">{planned}</Type> : null;
   }
   return (

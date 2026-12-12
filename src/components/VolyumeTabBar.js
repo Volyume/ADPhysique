@@ -19,8 +19,10 @@
  * screen. On any other tab mid-session the mini-bar docks directly above
  * this bar. Hide-on-scroll deliberately not implemented (jittery on
  * mid-range Android, unpredictable mid-set); no centre action button (the
- * log-food candidate is Pro-gated, and a paywalled centre button violates
- * the free/pro exposure rule).
+ * log-food candidate was Pro-gated when this was written, and a paywalled
+ * centre button violated the free/pro exposure rule; the product is fully
+ * free now, so that reason no longer applies, and the bar has no centre
+ * button today).
  *
  * T2 (world-class-audit-2026-07-03/05-cohesion.md #4), durability fix under
  * Item 6 (D141): the Coach tab (where CoachOutput is registered, see

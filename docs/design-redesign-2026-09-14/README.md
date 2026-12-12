@@ -1,3 +1,5 @@
+> **SUPERSEDED (banner added 2026-12-05, F-393).** The 2026-09-14 direction below (D165, "Ledger, dark") was reverted (commit `35fbdfeb1`, "Revert the app-wide visual redesign") and replaced by the LOC-742 redesign, live since 4.0.0: one light palette, Inter at three weights, the design system in `docs/design/stage2-design-system.md`. The status line below, "DIRECTION RULED (D165), STAGE 1 BUILDING", is history, not current state.
+
 # Design redesign campaign, 2026-09-14
 
 Founder order in chat, 2026-09-14, in two parts. First: "I'd like you to plan a

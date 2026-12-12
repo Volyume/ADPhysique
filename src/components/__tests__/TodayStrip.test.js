@@ -310,7 +310,7 @@ describe('quick entry: the 20 kg floor and the plausibility prompt (BM-40)', () 
     act(() => st.props.onChangeText('9'));
     act(() => lbs.props.onChangeText('0'));
     submit(tree);
-    expect(appAlert.mock.calls[0][1]).toBe('That is 3 st 13.5 lbs below your last weigh-in of 12 st 13.5 lbs. Save it anyway?');
+    expect(appAlert.mock.calls[0][1]).toBe('That is 3 st 13.5 lb below your last weigh-in of 12 st 13.5 lb. Save it anyway?');
   });
 
   test('Home\'s handler holds the same floor, and hands the strip the last REAL weigh-in only', () => {
@@ -369,7 +369,7 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
     expect(kgBox(await open({ prefillLastWeight: false })).props.value).toBe('');
     act(() => { lastTree.unmount(); lastTree = null; });
     const lbs = await open({ prefillLastWeight: false, bwu: 'lbs' });
-    expect(lbs.root.findAll((n) => n.props.placeholder === 'lbs' && typeof n.props.onChangeText === 'function')[0].props.value).toBe('');
+    expect(lbs.root.findAll((n) => n.props.placeholder === 'lb' && typeof n.props.onChangeText === 'function')[0].props.value).toBe('');
     act(() => { lastTree.unmount(); lastTree = null; });
     const st = await open({ prefillLastWeight: false, bwu: 'st' });
     const field = (label) => st.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onChangeText === 'function')[0];

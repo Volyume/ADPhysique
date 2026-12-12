@@ -15,6 +15,7 @@
  * of Community's per-user storage.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { plural } from '../displayFormat';
 
 export const HOME_FRIENDS_ROW_CACHE_PREFIX = '@volyume_community_home_friends_row_';
 
@@ -96,5 +97,5 @@ export function shouldRefreshHomeFriendsRow(cached, today, now = Date.now()) {
 export function friendsTrainedTodayLine(count) {
   const n = Math.max(0, Number(count) || 0);
   if (n === 0) return 'Nobody you follow has trained yet today';
-  return `${n} ${n === 1 ? 'person' : 'people'} you follow trained today`;
+  return `${n} ${plural(n, 'person', 'people')} you follow trained today`;
 }

@@ -11,8 +11,8 @@
 // NULL, so logging — and the add-frequency / revert-memory caps that depend on
 // persisted events — only work within a mesocycle. Gating here guarantees every
 // shown adjustment is also logged and correctly capped. Non-meso sessions stay
-// silent (consistent with "silence is the default"). Pro-gating is the caller's
-// job (HomeScreen has the tier).
+// silent (consistent with "silence is the default"). There is no tier gate any more
+// (fully free since D137); the caller decides whether the reading applies.
 
 import {
   getSessionAdjustmentSignals,
@@ -907,9 +907,9 @@ export function getReEntryEaseTweak() {
  * intent sheet itself did not call for a reduction.
  *
  * NOT tier-gated here: the caller decides whether the intent-sheet reading
- * applies (it is a Pro-only surface), but re-entry easing is the athlete's
- * own explicit answer to a question every tier is asked, and must not
- * become Pro-only merely because it happens to reuse this machinery.
+ * applies, but re-entry easing is the athlete's own explicit answer to a
+ * question every user is asked, and must never be withheld merely because it
+ * happens to reuse this machinery.
  */
 export function resolveSessionEasingTweak({ intent, chips, reEntryEaseActive } = {}) {
   const intentTweak = getReadinessTweak(intent, chips);

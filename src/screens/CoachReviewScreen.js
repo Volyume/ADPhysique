@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup, getCurrentMesocycleWeek } from '../lib/database';
-import { calculateWeeklyVolume, shouldDeload, MUSCLE_DISPLAY_NAMES, summariseWorkoutSets, buildLast4WeekDeloadBuckets } from '../lib/algorithms';
+import { calculateWeeklyVolume, shouldDeload, summariseWorkoutSets, buildLast4WeekDeloadBuckets, muscleDisplayName } from '../lib/algorithms';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
@@ -31,6 +31,7 @@ import { formatWeekRange } from '../lib/checkinDerive';
 // nothing here calls planned focus volume "more than you can recover from".
 import { judgeWeek, roleFor, GROUP } from '../lib/volumeJudgement';
 import { DOT_JOIN } from '../lib/format';
+import { plural } from '../lib/displayFormat';
 
 // --- Helpers -----------------------------------------------------------------
 
@@ -130,9 +131,9 @@ const S = redesignTokens.space;
  * R1, which reverses LOC-866's F-136 regrouping).
  */
 function MuscleRow({ muscle, data, verdict, first }) {
-  const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+  const name = muscleDisplayName(muscle);
   const sets = Math.round(data.workingSets);
-  const setsText = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  const setsText = `${sets} ${plural(sets, 'set')}`;
   return (
     <View
       style={[styles.muscleRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}
@@ -356,7 +357,7 @@ export default function CoachReviewScreen({ route }) {
   const totalSets = weeklySetCount;
 
   const topMuscle = trainedMuscles.length > 0
-    ? (MUSCLE_DISPLAY_NAMES[trainedMuscles[0][0]] || trainedMuscles[0][0])
+    ? muscleDisplayName(trainedMuscles[0][0])
     : null;
 
   // Wave C item 1 (lead ruling, 2026-08-17) / FB-02: identical predicate to
@@ -431,7 +432,7 @@ export default function CoachReviewScreen({ route }) {
   const wellGroups = [];
   for (const [muscle, data] of optimalMuscles) {
     const j = judgeMuscle(muscle, data);
-    const name = MUSCLE_DISPLAY_NAMES[muscle] || muscle;
+    const name = muscleDisplayName(muscle);
     const group = wellGroups.find((g) => g.label === j.label);
     if (group) group.names.push(name); else wellGroups.push({ label: j.label, names: [name] });
   }
@@ -464,7 +465,7 @@ export default function CoachReviewScreen({ route }) {
             <Card padding="md" style={styles.stats}>
               <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'This week' : 'That week'}</Type>
               <View style={styles.statsRow}>
-                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${weeklyWorkouts.length === 1 ? 'session' : 'sessions'}`}>
+                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${plural(weeklyWorkouts.length, 'session')}`}>
                   <Type role="big">{String(weeklyWorkouts.length)}</Type>
                   <Type role="detail" tone="muted">{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Type>
                 </View>
@@ -528,7 +529,7 @@ export default function CoachReviewScreen({ route }) {
                     const rows = [];
                     watchMuscles.forEach(([muscle, data]) => {
                       const j = judgeMuscle(muscle, data);
-                      rows.push({ key: muscle, text: `${MUSCLE_DISPLAY_NAMES[muscle] || muscle}${DOT_JOIN}${j.label.toLowerCase()}`, subtext: j.line });
+                      rows.push({ key: muscle, text: `${muscleDisplayName(muscle)}${DOT_JOIN}${j.label.toLowerCase()}`, subtext: j.line });
                     });
                     if (showDeloadSuggestion) {
                       rows.push({

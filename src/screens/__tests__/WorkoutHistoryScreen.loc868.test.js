@@ -19,6 +19,12 @@
  *   F-235  the empty History has "Start workout"
  * Each test is written to fail against the card list it replaces.
  */
+// LOC-1025: Repeat as-is takes the shared start path (useSessionStart + the readiness
+// sheet); this suite is about the history list, so both are stubbed here and the
+// start path has its own suite (src/lib/__tests__/sessionStart.test.js).
+const mockBegin = jest.fn();
+jest.mock('../../hooks/useSessionStart', () => ({ __esModule: true, default: () => ({ begin: (...a) => mockBegin(...a), sheetProps: {} }) }));
+jest.mock('../../components/SessionIntentSheet', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
 }));

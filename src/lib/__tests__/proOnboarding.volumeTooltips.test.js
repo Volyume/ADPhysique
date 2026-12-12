@@ -41,7 +41,7 @@ describe('ProOnboarding: GLOSSARY.volume wired onto the "volume" jargon sites (A
     const site = src.indexOf('label="Training experience"');
     expect(site).toBeGreaterThan(-1);
     const window = src.slice(site, site + 300);
-    expect(window).toMatch(/hint="This sets your starting volume and how complex the exercises are\."/);
+    expect(window).toMatch(/hint="This sets how much training you start with and how complex the exercises are\."/);
     expect(window).toMatch(/tip=\{GLOSSARY\.volume\}/);
   });
 
@@ -60,12 +60,12 @@ describe('ProOnboarding: GLOSSARY.volume wired onto the "volume" jargon sites (A
     expect(src).not.toContain("label=\"How's your recovery?\"");
     expect(src).not.toContain('Be honest here. This sets how much volume your plan includes, so it can protect your recovery.');
     expect(src).not.toContain('sub="Recovery affects your plan volume');
-    // Every remaining user-facing "volume" string on this screen sits on a
-    // field that carries the gloss itself (step 4's experience Dropdown,
-    // asserted above).
+    // RE-POINTED (LOC-872, F-032): the one remaining hint now says "how much
+    // training you start with" instead of "volume", so no user-facing string
+    // on this screen says "volume" at all. The term stays reachable through
+    // the GLOSSARY.volume tooltip on the experience Dropdown (asserted above).
     const volumeStrings = (src.match(/(hint|sub|label)="[^"\n]*volume[^"\n]*"/g) ?? []);
-    expect(volumeStrings).toHaveLength(1);
-    for (const s of volumeStrings) expect(s.startsWith('hint="')).toBe(true);
+    expect(volumeStrings).toHaveLength(0);
   });
 
   test('Dropdown itself renders the tip as an InfoTooltip beside the label (the shared primitive both sites rely on)', () => {

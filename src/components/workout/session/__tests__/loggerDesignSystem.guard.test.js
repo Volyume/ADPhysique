@@ -30,7 +30,6 @@ const FILES = [
   'src/components/workout/session/LoggerTopBar.js',
   'src/components/workout/session/ExerciseHeader.js',
   'src/components/workout/session/LoggerSheets.js',
-  'src/components/workout/session/CountdownLine.js',
 ];
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 

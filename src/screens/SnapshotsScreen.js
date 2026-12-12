@@ -153,8 +153,8 @@ export default function SnapshotsScreen() {
         )}
       </View>
       <Text style={[localStyles.footer, liveText.footer]}>
-        Snapshots are automatic safety copies of your database, kept on this
-        device only. The most recent few are retained.
+        Snapshots are automatic safety copies of your data, made before an app
+        update and kept on this phone only. Volyume keeps the most recent few.
       </Text>
     </SettingsPage>
   );

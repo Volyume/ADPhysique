@@ -239,7 +239,7 @@ describe('EL-7: ExerciseDetailScreen inline e1RM sites honour evidence classes',
     // RE-POINTED (LOC-970): the PR list no longer filters rows inline (no isBallisticEvidenceRow here); it reads the one
     // records function, whose eligibility is isE1rmEligibleRow (pinned below). The screen keeps the trend and
     // estimated-max predicates for its chart.
-    expect(src).toMatch(/isEstimatedMaxRow, isTrendEligibleRow \} from '\.\.\/lib\/algorithms'/);
+    expect(src).toMatch(/isEstimatedMaxRow, isTrendEligibleRow(?:, muscleDisplayName)? \} from '\.\.\/lib\/algorithms'/);
   });
   test('the chart series and the working-set dates use the trend predicate', () => {
     expect(src).toMatch(/if \(!isTrendEligibleRow\(s\)\) continue;/);

@@ -16,7 +16,7 @@
  *  - deterministic for identical inputs; no score, no traffic-light words,
  *    no em dash (house style).
  */
-import { buildWeeklyStory } from '../weeklyStory';
+import { buildWeeklyStory, weekRangeText } from '../weeklyStory';
 import { CALS_ADHERENCE_BAND } from '../checkinDerive';
 
 const COACH_OUTPUT_BASE = {
@@ -28,8 +28,10 @@ const COACH_OUTPUT_BASE = {
     ewma7: 82.1,
     delta: -0.3,
     onTarget: true,
-    deltaLabel: '-0.3kg this week',
-    rateLabel: 'losing 0.3kg/wk',
+    // The engine's labels, in the one number format (LOC-872, F-165): a true
+    // minus and a space between the figure and its unit.
+    deltaLabel: '\u22120.3\u00A0kg this week',
+    rateLabel: 'losing 0.3\u00A0kg/wk',
   },
 };
 
@@ -76,7 +78,7 @@ describe('buildWeeklyStory', () => {
     });
     const eating = chapters.find(c => c.key === 'eating');
     expect(eating.empty).toBe(false);
-    expect(eating.body).toBe("You logged food on 5 of the last 7 days, averaging 2100 kcal a day. That's below your 2500 kcal target.");
+    expect(eating.body).toBe("You logged food on 5 of the last 7 days, averaging 2,100 kcal a day. That's below your 2,500 kcal target.");
   });
 
   // Wave C item 2 (whole-app coherence campaign 24, 2026-08-17,
@@ -94,7 +96,7 @@ describe('buildWeeklyStory', () => {
       targetKcal: 2500,
     });
     const eating = chapters.find(c => c.key === 'eating');
-    expect(eating.body).toMatch(/close to your 2500 kcal target/);
+    expect(eating.body).toMatch(/close to your 2,500 kcal target/);
   });
 
   test('eating chapter reads "close to" for a week the old 5% band would have called "above" (7% off, inside the shared 10%)', () => {
@@ -103,21 +105,21 @@ describe('buildWeeklyStory', () => {
       targetKcal: 2500,
     });
     const eating = chapters.find(c => c.key === 'eating');
-    expect(eating.body).toMatch(/close to your 2500 kcal target/);
-    expect(eating.body).not.toMatch(/above your 2500 kcal target/);
+    expect(eating.body).toMatch(/close to your 2,500 kcal target/);
+    expect(eating.body).not.toMatch(/above your 2,500 kcal target/);
   });
 
   test('eating chapter omits the target sentence when no target is available', () => {
     const { chapters } = buildWeeklyStory({ intake: { avgKcal: 2100, daysLogged: 5 } });
     const eating = chapters.find(c => c.key === 'eating');
-    expect(eating.body).toBe('You logged food on 5 of the last 7 days, averaging 2100 kcal a day.');
+    expect(eating.body).toBe('You logged food on 5 of the last 7 days, averaging 2,100 kcal a day.');
   });
 
   test('body chapter uses the coach output\'s own trend labels when not suppressed', () => {
     const { chapters } = buildWeeklyStory({ coachOutput: COACH_OUTPUT_BASE });
     const body = chapters.find(c => c.key === 'body');
     expect(body.empty).toBe(false);
-    expect(body.body).toBe('-0.3kg this week, on target for your goal.');
+    expect(body.body).toBe('\u22120.3\u00A0kg this week, on target for your goal.');
   });
 
   test('body chapter under suppress strips to direction-only language, no numbers', () => {
@@ -156,13 +158,39 @@ describe('buildWeeklyStory', () => {
     expect(decision.body).toBe('Calories held. Trend is on target. Calories held. Trend is on target.');
   });
 
-  test('decision chapter flags a stale (last week\'s) decision distinctly from a fresh one', () => {
+  // LOC-872 (F-426): the old stale decision pasted "From your last coaching
+  // decision:" in front of the engine's own sentence. The decision is now said
+  // once, in the engine's words, and the chapter's heading carries that it is
+  // the last one rather than this week's.
+  test('a stale (earlier week) decision is said once, with no pasted prefix; the heading says it is the last one', () => {
     const fresh = buildWeeklyStory({ coachOutput: COACH_OUTPUT_BASE, isCurrentWeek: true })
       .chapters.find(c => c.key === 'decision');
     const stale = buildWeeklyStory({ coachOutput: COACH_OUTPUT_BASE, isCurrentWeek: false })
       .chapters.find(c => c.key === 'decision');
-    expect(stale.body).toMatch(/^From your last coaching decision:/);
-    expect(fresh.body).not.toMatch(/^From your last coaching decision:/);
+    expect(stale.body).toBe(fresh.body);
+    expect(stale.body).not.toMatch(/From your last coaching decision/);
+    expect(fresh.heading).toBe("This week's decision");
+    expect(stale.heading).toBe('Your last decision');
+  });
+
+  test('F-426: thousands separators on every kcal figure the story writes', () => {
+    const { chapters } = buildWeeklyStory({
+      intake: { avgKcal: 1625, daysLogged: 6 },
+      targetKcal: 2400,
+    });
+    const eating = chapters.find(c => c.key === 'eating');
+    expect(eating.body).toContain('averaging 1,625 kcal a day');
+    expect(eating.body).toContain('your 2,400 kcal target');
+    expect(eating.body).not.toMatch(/\d{4} kcal/);
+  });
+
+  test('F-426: the week range reads as a plain date range, Monday to Sunday', () => {
+    // Monday 14 Sep 2026, local.
+    expect(weekRangeText(new Date(2026, 8, 14).getTime())).toBe('Mon 14 Sep \u2013 Sun 20 Sep');
+    // Across a month and a year end.
+    expect(weekRangeText(new Date(2026, 11, 28).getTime())).toBe('Mon 28 Dec \u2013 Sun 3 Jan');
+    expect(weekRangeText(null)).toBeNull();
+    expect(weekRangeText('nope')).toBeNull();
   });
 
   test('decision chapter falls back to a calm line when the engine produced no why/held text', () => {

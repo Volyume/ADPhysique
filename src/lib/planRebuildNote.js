@@ -28,6 +28,7 @@
 import { muscleDisplayName } from './algorithms';
 import { SETS_PER_EXERCISE, BLOCK } from './plan/science';
 import { engineChangesText } from './structure/messages';
+import { plural } from './displayFormat';
 
 export const PLAN_REBUILD_KIND = Object.freeze({
   GENERATED: 'generated',
@@ -67,7 +68,7 @@ function changesLine(changes) {
   const parts = [];
   if (replaced.length) parts.push(listed(replaced.map((r) => `${r.from} is now ${r.to}`)));
   if (removed.length) parts.push(`${listed(removed)} taken out`);
-  if (added.length) parts.push(`${added.length} ${added.length === 1 ? 'exercise' : 'exercises'} added`);
+  if (added.length) parts.push(`${added.length} ${plural(added.length, 'exercise')} added`);
   return {
     id: 'changes',
     text: `${parts.map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`).join(' ')} The plan now chooses from the standard exercise list for your equipment and keeps the exercises you were already training with where they fit.`,

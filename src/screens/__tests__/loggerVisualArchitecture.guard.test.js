@@ -141,15 +141,15 @@ describe('the check is the one control that logs a set; the bar is gone', () => 
     expect(SET_ROW).toContain("const COMPLETE_SET_TEST_ID = 'volyume-btn-complete-set';");
   });
 
-  test('the retired bar\'s other jobs have homes: Add set under the table, Finish in the top bar, the countdown on the Next exercise button', () => {
+  test('the retired bar\'s other jobs have homes: Add set under the table, Finish in the top bar, the Next exercise button with no countdown', () => {
     // RE-PINNED (LOC-863, piece 6): Add set is a TextAction under the table
     // (the card footer is gone), Finish is the labelled control in
-    // LoggerTopBar, and the auto-advance countdown is a line on the advance
-    // button (CountdownLine), shown only while the countdown is armed.
+    // LoggerTopBar, and there is no auto-advance (F-183): the lifter presses
+    // the Next exercise button.
     expect(SRC).toMatch(/<TextAction\s+label="Add set"\s+icon="add"\s+onPress=\{armExtraSet\}\s+testID="volyume-btn-extra-set"/);
     expect(SRC).toContain('onFinish={handleFinishWorkout}');
     expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
-    expect(SRC).toMatch(/\{autoAdvanceArmed && targetComplete && !extraSetArmed \? \(\s*<CountdownLine ms=\{1800\} reduceMotion=\{!!reduceMotion\} \/>\s*\) : null\}/);
+    expect(SRC).not.toContain('CountdownLine');
     expect(SRC).toMatch(/<PrimaryButton\s+label="Next exercise"\s+onPress=\{handleNextExercise\}\s+testID="volyume-btn-next-exercise"/);
   });
 

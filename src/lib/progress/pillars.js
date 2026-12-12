@@ -27,7 +27,7 @@ import {
 } from '../exercise/lookup';
 import { formatBodyWeight, formatBodyWeightRate } from '../units';
 import { localDayKey } from '../dayKey';
-import { formatNumber } from '../format';
+import { formatNumber, unitLabel } from '../format';
 import { twoWeekWindowPhrase } from '../weightTrend';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -265,7 +265,7 @@ export function trainingPillarCopy({ completedWorkoutCount, summary, lastSession
   const evidence = best
     // The weight lifted, never rounded (82.5 kg is what the plates said), and
     // the reps in words: "x 7" did not say what the 7 was (addendum 9, 0.13).
-    ? `${best.exerciseName} ${formatNumber(best.weight)} ${unitsLabel} for ${best.reps} rep${best.reps === 1 ? '' : 's'}, a new personal best.`
+    ? `${best.exerciseName} ${formatNumber(best.weight)} ${unitLabel(unitsLabel)} for ${best.reps} rep${best.reps === 1 ? '' : 's'}, a new personal best.`
     : lastSession;
   return { state, evidence };
 }

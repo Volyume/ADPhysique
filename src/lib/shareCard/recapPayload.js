@@ -1,4 +1,4 @@
-import { formatNumber } from '../format';
+import { formatNumber, unitLabel } from '../format';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -48,7 +48,7 @@ export function buildRecapMilestoneData(data, {
   units = 'kg',
 } = {}) {
   if (!data) return null;
-  const u = units === 'lbs' ? 'lbs' : 'kg';
+  const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
 
   if (variant === 'month') {
     return {

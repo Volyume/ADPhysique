@@ -140,7 +140,7 @@ export function routeForNotificationType(type, data = {}, redesign = REDESIGN_EN
       return { tab: 'CommunityTab', screen: 'Community', params: { source: 'notification' } };
     case 'meal_log_reminder':
       // Campaign 14 job 5: the opt-in meal-log nudge (scheduler.js
-      // scheduleMealReminders, Pro-gated and ED-flag gated at both schedule
+      // scheduleMealReminders, ED-flag gated at both schedule
       // and delivery time) had no mapping, so "a gentle reminder to log it"
       // dead-ended. The Diary IS the thing it names, and it is the same
       // destination the planned-meal confirm nudge already uses. DiaryScreen

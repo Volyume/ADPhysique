@@ -268,9 +268,9 @@ describe('weighInPlausibility and plausibilityMessage (BM-40; the same rule on H
       .toBe('That is 4.5 kg above your last weigh-in of 82.4 kg. Save it anyway?');
     // a stone reader reads stones and pounds on both numbers
     expect(plausibilityMessage({ kg: 28.4, lastKg: 82.4, bwu: 'st' }))
-      .toBe('That is 8 st 7 lbs below your last weigh-in of 12 st 13.5 lbs. Save it anyway?');
+      .toBe('That is 8 st 7 lb below your last weigh-in of 12 st 13.5 lb. Save it anyway?');
     expect(plausibilityMessage({ kg: 72.4, lastKg: 82.4, bwu: 'lbs' }))
-      .toBe('That is 22 lbs below your last weigh-in of 182 lbs. Save it anyway?');
+      .toBe('That is 22 lb below your last weigh-in of 182 lb. Save it anyway?');
   });
 
   test('the floor Home\'s quick entry now shares with the form is 20 kg', () => {

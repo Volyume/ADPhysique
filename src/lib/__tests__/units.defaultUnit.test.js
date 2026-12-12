@@ -38,9 +38,9 @@ describe('an undefined unit follows the unit the person chose in Settings', () =
 
   test('null and an unknown string follow the setting too, not a silent kg', () => {
     mockStore.bodyWeightUnits = 'lbs';
-    expect(formatBodyWeight(KG, null)).toBe('182 lbs');
-    expect(formatBodyWeight(KG, 'banana')).toBe('182 lbs');
-    expect(formatBodyWeightShort(KG, undefined)).toBe('182 lbs');
+    expect(formatBodyWeight(KG, null)).toBe('182 lb');
+    expect(formatBodyWeight(KG, 'banana')).toBe('182 lb');
+    expect(formatBodyWeightShort(KG, undefined)).toBe('182 lb');
   });
 
   test('stone chosen: the stone form, as before', () => {
@@ -51,7 +51,7 @@ describe('an undefined unit follows the unit the person chose in Settings', () =
 
   test('an explicit unit always wins over the setting', () => {
     expect(formatBodyWeight(KG, 'st')).toBe('13 st');
-    expect(formatBodyWeight(KG, 'lbs')).toBe('182 lbs');
+    expect(formatBodyWeight(KG, 'lbs')).toBe('182 lb');
     expect(formatBodyWeight(KG, 'kg')).toBe('82.5 kg');
   });
 

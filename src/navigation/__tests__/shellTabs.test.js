@@ -152,3 +152,26 @@ describe('navigateCrossTab goes through the shell table', () => {
     });
   });
 });
+
+describe('F-336: the Coach tab keeps its historical internal ids', () => {
+  const ROOT = path.resolve(__dirname, '..', '..', '..');
+  const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+  test.each([false, true])('the tab labelled Coach is route ProfileTab on ProfileStack (flag %s)', (flag) => {
+    const coach = getShellTabs(flag).filter((t) => t.title === 'Coach');
+    expect(coach).toEqual([expect.objectContaining({ name: 'ProfileTab', stack: 'ProfileStack', inBar: true })]);
+  });
+
+  test('its root screen is registered as You (YouScreen), and the links that depend on the ids still point at them', () => {
+    const nav = readSrc('src/navigation/RootNavigator.js');
+    expect(nav).toMatch(/<Stack\.Screen name="You" component=\{YouScreen\}/);
+    // The linking config keys the Coach tab by its route name, so a rename would orphan every coach link.
+    expect(nav).toMatch(/\n\s{6}ProfileTab: \{\n\s+screens: \{/);
+    // A weekly-check-in push opens the Coach tab through the same id.
+    expect(readSrc('src/lib/notifications/notificationRoute.js')).toMatch(/tab: 'ProfileTab', screen: 'WeeklyCheckIn'/);
+  });
+
+  test('the file that defines the ids says why they stay', () => {
+    expect(readSrc('src/navigation/shellTabs.js')).toMatch(/`ProfileTab` as "the Coach tab"/);
+  });
+});

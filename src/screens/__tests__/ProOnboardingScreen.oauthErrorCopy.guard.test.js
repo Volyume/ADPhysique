@@ -3,7 +3,7 @@
  * path used to pass the raw provider/SDK error.message straight into
  * appAlert, so a GoTrue/native-SDK string could be the first thing a new
  * user reads. Pins that the provider-error branch shows only the calm
- * fallback sentence (matching LoginScreen's FR-2 fix and the L01-B35
+ * fallback sentence (matching the sign-in sheet's FR-2 fix and the L01-B35
  * pattern), never `result.error.message` interpolated into the alert body,
  * while logError still captures the real error unchanged.
  *
@@ -28,7 +28,7 @@ describe('ProOnboardingScreen OAuth error copy (FR-2)', () => {
     expect(src).not.toMatch(/appAlert\(\s*['"]Sign-in failed['"]\s*,\s*result\.error\.message\s*\)/);
   });
 
-  test('shows the calm fallback sentence, matching LoginScreen\'s fix', () => {
+  test('shows the calm fallback sentence, matching the sign-in sheet\'s fix', () => {
     expect(src).toMatch(/appAlert\(\s*['"]Sign-in failed['"]\s*,\s*"That did not go through\. Please try again\."\s*\)/);
   });
 

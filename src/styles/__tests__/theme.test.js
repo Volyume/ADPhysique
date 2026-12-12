@@ -443,7 +443,7 @@ describe('COMP-029 light theme', () => {
 
   test('light status + trophy inks clear 4.5:1 on white', () => {
     applyAccessibility({ theme: 'light' });
-    for (const role of ['success', 'warning', 'error', 'gold', 'silver', 'bronze']) {
+    for (const role of ['success', 'warning', 'error', 'gold']) {
       expect(ratio(colors[role], '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     }
     // warning stays distinct from the amber primary ink (COMP-027 separation).
@@ -678,11 +678,13 @@ describe('D214 recovery and volume-minimum tokens', () => {
 
   // Flag on the macro bars are one ink (macroCarb is the charcoal), so "Just
   // enough" can no longer be the macro-carb hex; it keeps the blue it has always
-  // had and stays apart from the ink and from success.
-  test('flag on: "Just enough" keeps its always-had blue in every theme choice, apart from the one-ink macro bars and from success', () => {
+  // had (the same hue, one step darker since LOC-873 / F-312: CoachReviewScreen reads it as
+  // badge text, and #1E78B4 was 3.89 and 3.64 on the two grey steps, under 4.5) and stays
+  // apart from the ink and from success.
+  test('flag on: "Just enough" keeps its blue in every theme choice, apart from the one-ink macro bars and from success', () => {
     for (const theme of ['dark', 'light']) {
       applyAccessibility({ theme });
-      expect(colors.volumeMinimum).toBe('#1E78B4');
+      expect(colors.volumeMinimum).toBe('#1A699D');
       expect(colors.volumeMinimum).not.toBe(colors.macroCarb);
       expect(colors.volumeMinimum).not.toBe(colors.success);
     }

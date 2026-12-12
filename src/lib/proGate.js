@@ -3,12 +3,20 @@
  *
  * Single source of truth for tier entitlement.
  *
- * Gating is all-or-nothing (founder decision 2026-05-29): the app is
- * either Pro or Free, enforced by the ProGate component checking
- * store.tier === 'pro'. PRO_BETA_ACTIVE was the closed-test override that
- * forced every signed-in user to 'pro'; it is now false for the
- * production launch (2026-06-06), so tier comes from each user's real
- * trial / subscription state.
+ * CURRENT STATE (F-395): Volyume is fully free (D137), so
+ * FULL_ACCESS_FOR_ALL below is true and every signed-in user resolves to
+ * 'pro', the full-access tier. No route is guarded and no feature is
+ * withheld by tier.
+ *
+ * A note for anyone reading comments elsewhere in the code: where one says
+ * "Pro-gated", "Pro-only" or "Pro surface" next to a tier check that is still
+ * in the code (the scheduler's self-guards, the block ledger's adapted layer,
+ * and similar), it describes the DORMANT check, which always passes while
+ * FULL_ACCESS_FOR_ALL is on. It does not describe what a user sees.
+ *
+ * History: gating was all-or-nothing (founder decision 2026-05-29), enforced
+ * by the ProGate component checking store.tier === 'pro'. PRO_BETA_ACTIVE
+ * was the closed-test override that forced every signed-in user to 'pro'.
  *
  * History: a granular per-feature/per-route entitlement layer
  * (FEATURE_MAP, hasFeature, hasGoalUnlock, PRO_ROUTES, isProRoute,

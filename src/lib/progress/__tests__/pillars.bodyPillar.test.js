@@ -24,7 +24,7 @@ describe('bodyPillarCopy', () => {
     expect(kg.evidence).toMatch(/82\.4 kg/);
     expect(kg.evidence).toMatch(/kg\/week|kg a week/);
     const lbs = bodyPillarCopy(vm, 'lbs');
-    expect(lbs.evidence).toMatch(/lbs/);
+    expect(lbs.evidence).toMatch(/\blb\b/);
     expect(lbs.evidence).not.toMatch(/\bkg\b/);
   });
   test('calm mode: the derivation withholds the figure and the pillar prints none', () => {
@@ -52,7 +52,7 @@ describe('bodyPillarCopy, D214 addendum 4', () => {
   test('the evidence names the referent and the two-week window, in the person\'s units', () => {
     const vm = { render: true, state: 3, ewmaNow: 82.4, showRate: true, weeklyChange: 0.3, insight: 'Trending up over the last 2 weeks.', pillarFigure: true, twoWeek: { enough: true, ratePerWeek: 0.1, deltaKg: 0.2, spanDays: 14, count: 15 } };
     expect(bodyPillarCopy(vm, 'kg').evidence).toBe('Trend 82.4 kg, +0.1 kg a week over the last 2 weeks');
-    expect(bodyPillarCopy(vm, 'lbs').evidence).toMatch(/^Trend 182 lbs, \+0\.22 lbs a week over the last 2 weeks$/); // one spelling of a rate (census P10); two decimals (closing review S1)
+    expect(bodyPillarCopy(vm, 'lbs').evidence).toMatch(/^Trend 182 lb, \+0\.22 lb a week over the last 2 weeks$/); // one spelling of a rate (census P10); two decimals (closing review S1)
   });
   test('too few weigh-ins in the window: the trend weight alone, never the engine\'s bare weekly rate', () => {
     const vm = { render: true, state: 3, ewmaNow: 82.4, showRate: true, weeklyChange: 0.3, insight: 'Not enough weigh-ins in the last 2 weeks for a direction: 5 of 7.', pillarFigure: true, twoWeek: { enough: false, count: 5 } };

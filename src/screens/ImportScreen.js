@@ -195,7 +195,7 @@ export default function ImportScreen({ navigation }) {
             below explains the flow rather than repeating a second heading. */}
         <Text style={[styles.body, live.body]}>
           Import a workout-history CSV from Hevy or Strong. Sessions, sets, weights and reps all
-          come across; unmatched exercises are created in your library so nothing is lost.
+          come across. An exercise Volyume does not recognise is added to your exercise list, so nothing is lost.
         </Text>
 
         {stage === 'idle' && (
@@ -252,14 +252,14 @@ export default function ImportScreen({ navigation }) {
               <View style={styles.breakdownRow}>
                 <BreakdownDot tone="success" />
                 <Text style={[styles.breakdownText, live.breakdownText]}>
-                  {analysis.mappedCount} matched to existing exercises
+                  {analysis.mappedCount} already in your exercise list
                 </Text>
               </View>
               {analysis.unmappedCount > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="warning" />
                   <Text style={[styles.breakdownText, live.breakdownText]}>
-                    {analysis.unmappedCount} will be created as custom exercises
+                    {analysis.unmappedCount} will be added as new exercises
                   </Text>
                 </View>
               )}
@@ -274,11 +274,11 @@ export default function ImportScreen({ navigation }) {
 
               {analysis.unmappedCount > 0 && (
                 <View style={[styles.unmappedBlock, live.unmappedBlock]}>
-                  <Text style={[styles.unmappedHead, live.unmappedHead]}>New custom exercises</Text>
+                  <Text style={[styles.unmappedHead, live.unmappedHead]}>New exercises</Text>
                   <Text style={[styles.unmappedText, live.unmappedText]}>
                     {analysis.unmappedNames.join(', ')}
                     {analysis.unmappedCount > analysis.unmappedNames.length
-                      ? ` +${analysis.unmappedCount - analysis.unmappedNames.length} more`
+                      ? `, and ${analysis.unmappedCount - analysis.unmappedNames.length} more`
                       : ''}
                   </Text>
                   <Text style={[styles.unmappedHint, live.unmappedHint]}>

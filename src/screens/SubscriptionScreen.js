@@ -1,6 +1,12 @@
 /**
  * SubscriptionScreen
  *
+ * DORMANT SINCE D137 (F-396): Volyume is fully free (CLAUDE.md section 1), so this
+ * file is not registered in any navigator and nothing reaches it at runtime.
+ * It stays on disk on purpose: re-arming monetisation is a deliberate two-step
+ * (flip FULL_ACCESS_FOR_ALL and re-register the billing surfaces). Do not delete
+ * it or design against it.
+ *
  * Reached from You > Subscription. Surfaces current tier + cascade
  * stage + locked-in price + days remaining + manage CTAs.
  *

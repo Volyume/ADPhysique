@@ -433,7 +433,7 @@ describe('the once-only offer (source-pinned on WorkoutSummaryScreen.js, matchin
   });
 
   test('the offer copy never claims to show more than day-level facts', () => {
-    expect(SOURCE).toMatch(/Show people who follow you which days you trained\? Never your weight, food or photos\./);
+    expect(SOURCE).toMatch(/Would you like people who follow you to see which days you trained\? Your weight, food and photos are never shared\./);
   });
 });
 

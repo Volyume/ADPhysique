@@ -168,11 +168,12 @@ describe('ActiveWorkoutScreen with active workout state', () => {
       expect(collapsed).not.toMatch(/Target reached/);  // the banner stays folded
       // D220 addendum 9: no Target cell and no coach sentence on the logger.
       // RE-PINNED (LOC-863, piece 6): the approved layout states the prescription once,
-      // as the eyebrow under the exercise name ("2 sets · 8-12 reps"); it still has no
+      // as the eyebrow under the exercise name ("2 sets · 8–12 reps"); it still has no
       // Target column and no coach sentence, and with the target met no pending row
       // repeats the range as a placeholder.
-      expect(collapsed.match(/8\s*-\s*12/g)).toHaveLength(1);
-      expect(collapsed).toMatch(/2\s+sets\s+·\s+8-12\s+reps/);
+      // RE-POINTED (LOC-872, D7): a rep range is written with the en dash, as the approved frames do.
+      expect(collapsed.match(/8\s*–\s*12/g)).toHaveLength(1);
+      expect(collapsed).toMatch(/2\s+sets\s+·\s+8–12\s+reps/);
       expect(collapsed).not.toMatch(/once you reach/);
 
       // Expand: tap the chip; the folded banner content then appears.

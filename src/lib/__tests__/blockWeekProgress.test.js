@@ -108,12 +108,14 @@ describe('buildBlockProgressRows', () => {
     expect(rows.map((r) => r.muscle)).toEqual(['chest']);
   });
 
-  test('falls back to the raw muscle key as the label when it has no display name', () => {
+  // RE-POINTED (LOC-872, F-354): a muscle with no table name is humanised by the one
+  // producer (muscleDisplayName) instead of printing the raw key.
+  test('humanises the muscle key as the label when it has no display name', () => {
     const rows = buildBlockProgressRows(
       [{ muscle: 'obliques', planned_sets: 6 }],
       {},
     );
-    expect(rows[0].label).toBe('obliques');
+    expect(rows[0].label).toBe('Obliques');
   });
 
   test('actual is rounded, including fractional secondary-muscle contributions (0.5 per set)', () => {

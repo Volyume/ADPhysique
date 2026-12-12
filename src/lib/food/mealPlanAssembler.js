@@ -30,6 +30,7 @@ import { solveGramsForKcal, kitchenRoundWithin, kitchenStep } from './gramSolve'
 import { within, ADHERENCE_TOLERANCE } from './adherence';
 // Campaign 17B job 5: structured reasons, stamped as the plan is built.
 import { MEAL_REASON } from './mealRationale';
+import { plural } from '../displayFormat';
 
 const r0 = (n) => Math.round(n);
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -202,7 +203,7 @@ export function diagnoseDayPlan({
     const n = unfilledSlots.length;
     return {
       ok: false, reason: 'unfilled_slots', severity: 'major',
-      hint: `We could not fill ${n} ${n === 1 ? 'meal' : 'meals'} from your current choices. Try fewer meals a day, or relax a food exclusion.`,
+      hint: `We could not fill ${n} ${plural(n, 'meal')} from your current choices. Try fewer meals a day, or relax a food exclusion.`,
     };
   }
   if (pinnedKcal > kcalMax) {

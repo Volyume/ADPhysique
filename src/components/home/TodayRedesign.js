@@ -43,13 +43,14 @@ import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { openCoachingSetup } from '../../hooks/useCoachingSetUp';
 import { snoozeCoachingCard } from '../../lib/coachingSetup';
 import { localWeekStartMs } from '../../lib/dayKey';
-import { formatDate, joinSep } from '../../lib/displayFormat';
+import { formatDate, joinSep, plural } from '../../lib/displayFormat';
 import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
 import { sessionSummaryParams } from '../../lib/sessionReport';
 import { getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../../lib/database';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { todayLocalKey } from '../../lib/dayKey';
 import { logWarn } from '../../lib/errorLog';
+import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 
 export default function TodayRedesign({ v }) {
   const {
@@ -156,7 +157,7 @@ export default function TodayRedesign({ v }) {
         name="Workout in progress"
         plainName
         sub="Tap to return to your workout"
-        primary={{ title: 'Return to workout', icon: 'play', onPress: () => navigation.navigate('ActiveWorkout'), accessibilityLabel: 'Continue active workout' }}
+        primary={{ title: 'Return to workout', icon: 'play', onPress: () => openLiveWorkout(navigation), accessibilityLabel: 'Continue active workout' }}
       />
     );
   } else if (blockAwaitingDecision) {
@@ -196,7 +197,7 @@ export default function TodayRedesign({ v }) {
         name="Week complete"
         plainName
         sub={doneOfWeek
-          ? `${doneOfWeek.done} of ${doneOfWeek.of} ${doneOfWeek.of === 1 ? 'workout' : 'workouts'} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
+          ? `${doneOfWeek.done} of ${doneOfWeek.of} ${plural(doneOfWeek.of, 'workout')} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
           : weekCompleteLine(planAllWorkouts[0]?.name)}
         primary={{
           title: 'Start a blank workout',
@@ -247,8 +248,9 @@ export default function TodayRedesign({ v }) {
     // The approved empty frame (B01, TodayScreens.js:131-132): the title, the one sentence and ONE
     // full-width primary, "Choose programme", which opens the library, and nothing else. CEO ruling
     // (LOC-975, D11): the empty Today matches the approved frame, so "Build a plan for me" and
-    // "Start a blank workout" are not drawn here, and neither is the weight and nutrition panel,
-    // "Your week", "Coaching" or the last workout below it (`emptyToday`, read where each is built).
+    // "Start a blank workout" are not drawn here, and neither are "Your week", "Coaching" or the
+    // last workout below it (`emptyToday`, read where each is built). The weight and nutrition panel
+    // IS drawn (F-127, CEO ruling on LOC-1025, 12 Dec: the logging rows show in every Today state).
     // "Start with a plan" stays on Train's no-plan state.
     emptyToday = true;
     hero = (
@@ -271,13 +273,13 @@ export default function TodayRedesign({ v }) {
   // must not flash up before the plan is read.
   if (initialLoading) hero = null;
 
-  // The weigh-in row: every signed-in person, logged or not (F-092, F-093; it
+  // The weigh-in row: every signed-in person, in every Today state including no plan (F-127), logged or not (F-092, F-093; it
   // was coached users only and vanished once the weight was in). Same prompt rule
   // and the same withhold as the weekly facts: `withholdFigures` is Home's own
   // formula (calm mode, an open flag, a positive screening score, a failed read
   // or no facts yet all read `edFlagOpen !== false`).
   const withheld = firstReviewFacts?.edFlagOpen !== false;
-  const weighIn = !initialLoading && !emptyToday && user?.id ? (
+  const weighIn = !initialLoading && user?.id ? (
     <TodayStrip
       bwu={bwu}
       todayWeight={todayWeight}
@@ -306,7 +308,7 @@ export default function TodayRedesign({ v }) {
   } else if (remainingToday?.eatenKcal > 0) {
     nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
   }
-  const foodRow = !initialLoading && !emptyToday && user?.id ? (
+  const foodRow = !initialLoading && user?.id ? (
     <TodayRow
       first={!weighIn}
       inPanel

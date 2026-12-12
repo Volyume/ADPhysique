@@ -15,6 +15,8 @@ jest.mock('../../../lib/food/sources/localCache', () => ({ resolveFoodRefs: jest
 import { getFoodEntriesForRange } from '../../../lib/food/db';
 import { resolveFoodRefs } from '../../../lib/food/sources/localCache';
 import WeeklyMicronutrientsCard from '../WeeklyMicronutrientsCard';
+import LabelValueRow from '../../LabelValueRow';
+import { StyleSheet } from 'react-native';
 
 async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
@@ -88,6 +90,45 @@ describe('WeeklyMicronutrientsCard', () => {
     // Intro copy present once a nutrient is shown.
     expect(text).toContain('A rough picture from the foods with known values. Gaps mean unknown, not zero.');
     expect(text).toContain('Average over 2 days logged this week.');
+  });
+
+  test('F-208, F-327: the group headings are in-panel titles in sentence case, not an uppercase overline', async () => {
+    getFoodEntriesForRange.mockResolvedValue([
+      { entry_date: '2026-07-01', food_ref: 'global:1', quantity_g: 100, kcal: 200, is_planned: 0 },
+    ]);
+    resolveFoodRefs.mockImplementation(async (_uid, refs) => new Map(refs.map((r) => [r, { iron_100g: 5, vit_c_100g: 10 }])));
+    const tree = await mount({ userId: 'u1', startDate: '2026-07-01', endDate: '2026-07-07' });
+    const text = flatten(tree);
+    expect(text).toContain('Vitamins');
+    expect(text).toContain('Minerals');
+    // The old group label drew `textTransform: 'uppercase'`; no node on this card may now.
+    expect(text).not.toContain('uppercase');
+  });
+
+  test('F-011, F-221: each nutrient is a shared LabelValueRow that stacks at large text and keeps its spoken label', async () => {
+    getFoodEntriesForRange.mockResolvedValue([
+      { entry_date: '2026-07-01', food_ref: 'global:1', quantity_g: 100, kcal: 200, is_planned: 0 },
+    ]);
+    resolveFoodRefs.mockImplementation(async (_uid, refs) => new Map(refs.map((r) => [r, { iron_100g: 5, vit_c_100g: 10 }])));
+    const props = { userId: 'u1', startDate: '2026-07-01', endDate: '2026-07-07' };
+    // Ordinary text: the row sits side by side.
+    const normal = await mount(props);
+    const rowsNormal = normal.root.findAllByType(LabelValueRow);
+    expect(rowsNormal.length).toBeGreaterThan(0);
+    const iron = rowsNormal.find((r) => r.props.label === 'Iron');
+    expect(iron.props.accessibilityLabel).toMatch(/^Iron, .+ mg a day on average$/);
+    const rowStyle = (r) => StyleSheet.flatten(r.findByProps({ accessible: true }).props.style);
+    expect(rowStyle(iron).flexDirection).toBe('row');
+    // Twice the text size: the value drops under the label instead of overflowing the panel.
+    const RN = require('react-native');
+    const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 2 });
+    try {
+      const big = await mount(props);
+      const ironBig = big.root.findAllByType(LabelValueRow).find((r) => r.props.label === 'Iron');
+      expect(rowStyle(ironBig).flexDirection).toBe('column');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('a nutrient below the coverage floor never appears, even though it has some data', async () => {

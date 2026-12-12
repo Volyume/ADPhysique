@@ -377,7 +377,7 @@ const useAppStore = create((set, get) => ({
   // initLocalUser deleted per IDENTITY_AND_OWNERSHIP_LOCKED.md
   // rule 1 ("No anonymous mode") + anti-patterns ("Anonymous local
   // mode of any kind"). Every user must sign up to a real account
-  // via WelcomeScreen → LoginScreen; the bootstrap path in
+  // via the WelcomeScreen sign-in sheet (AuthSheet); the bootstrap path in
   // RootNavigator no longer auto-restores a local-only user.
 
   // Persists userProfile to AsyncStorage so it survives app restarts for local
@@ -1543,8 +1543,8 @@ const useAppStore = create((set, get) => ({
   // (a reconnect, or a background-relaunch) is idempotent. Persisted on WK-1.
   appliedRemoteEventIds: [],
   // COMP-015: this session's per-exercise adjustments, computed once at session
-  // start (Pro-only) and read by ActiveWorkoutScreen. Empty for free users,
-  // non-meso sessions, or when nothing fired.
+  // start and read by ActiveWorkoutScreen. Empty for non-meso sessions, or when
+  // nothing fired.
   sessionAdjustments: [],
 
   // COMP-015: set by HomeScreen after computeAndLogSessionAdjustments resolves.

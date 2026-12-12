@@ -81,7 +81,7 @@ describe('D231: Settings loses two rows', () => {
   test('the six headings stay, in order, and Nutrition keeps Dietary needs', () => {
     const { tree } = mount();
     expect(headingsOf(tree)).toEqual([
-      'Training', 'Nutrition', 'Reminders', 'Display & accessibility', 'Privacy & data', 'Account & help',
+      'Training', 'Nutrition', 'Reminders', 'Display and accessibility', 'Privacy and data', 'Account and help',
     ]);
     expect(rowNamed(tree, 'Dietary needs')).toBeTruthy();
     expect(rowNamed(tree, 'Coaching')).toBeTruthy();

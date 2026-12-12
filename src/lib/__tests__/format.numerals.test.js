@@ -93,7 +93,7 @@ describe('kg / signedKg', () => {
     expect(kg('90.0')).toBe(`90${NBSP}kg`);
     expect(kg(1.25)).toBe(`1.25${NBSP}kg`);
     expect(kg(1625)).toBe(`1,625${NBSP}kg`);
-    expect(kg(72.5, { units: 'lbs' })).toBe(`72.5${NBSP}lbs`);
+    expect(kg(72.5, { units: 'lbs' })).toBe(`72.5${NBSP}lb`);
     expect(kg(123.456, { maxDp: 1 })).toBe(`123.5${NBSP}kg`);
   });
   test('a missing weight prints the fallback, never NaN or undefined', () => {
@@ -114,7 +114,7 @@ describe('kgByReps', () => {
   test('the one way to write a set', () => {
     expect(kgByReps(72.5, 8)).toBe(SET);
     expect(kgByReps('72.5', '8')).toBe(SET);
-    expect(kgByReps(70, 8, { units: 'lbs' })).toBe(`70${NBSP}lbs${TIMES}8`);
+    expect(kgByReps(70, 8, { units: 'lbs' })).toBe(`70${NBSP}lb${TIMES}8`);
   });
   test('bodyweight, assistance, no reps and nothing at all', () => {
     expect(kgByReps(0, 12)).toBe(`BW${TIMES}12`);
@@ -253,8 +253,10 @@ describe('AC-2: the PR share card hero draws the same set (review of e830ac4f3, 
     // space round the ×. They are the one producer for the redesigned Progress
     // screens; folding them into kgByReps is the cross-app number sweep
     // (LOC-855 pieces 4 and 15), not this port.
+    // LOC-872 (F-165): algorithms.js is no longer left. detectPR's labels now come
+    // from kgByReps, so the file is scanned like every other.
     const LEFT = new Set([
-      'lib/format.js', 'lib/algorithms.js', 'components/food/FoodDetailSheet.js',
+      'lib/format.js', 'components/food/FoodDetailSheet.js',
       'lib/displayFormat.js', 'lib/progress/progressHome.js',
     ]);
     const hits = walk(root)
@@ -275,8 +277,8 @@ describe('AC-4: the record wording is unchanged', () => {
     expect(recordText({ ...rec, type: 'least_assistance' })).toBe(`Least assistance ${MIDDLE_DOT} ${SET}`);
   });
   test('the fallback is the engine label, untouched', () => {
-    expect(recordText({ type: 'heaviest_weight', label: 'New heaviest weight: 75kg × 8 reps' }))
-      .toBe('New heaviest weight: 75kg × 8 reps');
+    expect(recordText({ type: 'heaviest_weight', label: 'New heaviest weight: 75 kg × 8 reps' }))
+      .toBe('New heaviest weight: 75 kg × 8 reps');
   });
   test('the live record line still names each record the same way', () => {
     const line = buildRecordLine({
@@ -288,9 +290,13 @@ describe('AC-4: the record wording is unchanged', () => {
     expect(text).toMatch(/Heaviest weight yet · Previous best 72\.5 kg/);
     expect(text).toMatch(/Est\. max ~\d+ kg · Previous best ~\d+ kg/);
   });
-  test('the stored engine labels (detectPR) are not touched by this change', () => {
+  test('the engine labels (detectPR) are written by the one set writer (LOC-872, F-165)', () => {
+    // Re-pointed from "not touched" (the LOC-855 piece 4 port left them for piece 15,
+    // which is this change): the labels now read "80 kg × 5 reps", figure and unit
+    // apart, and the old glued forms must not come back.
     const src = require('fs').readFileSync(require('path').join(__dirname, '../algorithms.js'), 'utf8');
-    expect(src).toContain('label: `New heaviest weight: ${weight}${units} × ${reps} reps`');
-    expect(src).toContain('label: `New best: ${weight}${units} assistance × ${reps} reps`');
+    expect(src).toContain('label: `New heaviest weight: ${kgByReps(weight, `${reps} reps`, { units })}`');
+    expect(src).toContain('label: `New best: ${kgByReps(weight, `${reps} reps`, { units, assisted: true })}`');
+    expect(src).not.toMatch(/label: `[^`]*\$\{weight\}\$\{units\}/);
   });
 });

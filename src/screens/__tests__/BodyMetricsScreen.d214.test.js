@@ -787,8 +787,8 @@ describe('the person\'s units', () => {
     const all = visible(tree);
     expect(all.filter((t) => /\bkg\b/.test(t) && !/chart reads in kilograms/.test(t))).toEqual([]);
     expect(all).toContain('The chart reads in kilograms.');
-    expect(all.some((t) => /^Holding steady over the last 2 weeks, about [\d.]+ lbs a week\.$/.test(t))).toBe(true);
-    expect(all.some((t) => /^\d+ st( \d+(\.\d)? lbs)?$/.test(t))).toBe(true);
+    expect(all.some((t) => /^Holding steady over the last 2 weeks, about [\d.]+ lb a week\.$/.test(t))).toBe(true);
+    expect(all.some((t) => /^\d+ st( \d+(\.\d)? lb)?$/.test(t))).toBe(true);
     expect(mockCaptured.chart.yAxisSuffix).toBe(' kg');
   });
 
@@ -796,8 +796,8 @@ describe('the person\'s units', () => {
     const { tree } = await mount({ bwu: 'lbs' });
     const all = visible(tree);
     expect(all.filter((t) => /\bkg\b/.test(t))).toEqual([]);
-    expect(all.some((t) => /^\d+(\.\d)? lbs$/.test(t))).toBe(true);
-    expect(mockCaptured.chart.yAxisSuffix).toBe(' lbs');
+    expect(all.some((t) => /^\d+(\.\d)? lb$/.test(t))).toBe(true);
+    expect(mockCaptured.chart.yAxisSuffix).toBe(' lb');
   });
 });
 

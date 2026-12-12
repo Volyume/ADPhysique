@@ -18,16 +18,23 @@ const HOME = read('screens/HomeScreen.js');
 // same way. What it pins is unchanged: the opt-out persists the flag and then
 // starts exactly as Skip (null intent, all-null readiness).
 const SHEET = read('components/SessionIntentSheet.js');
+// RE-POINTED (F-296, LOC-855 piece 20c-1): the opt-out read and the Skip answers
+// moved from HomeScreen into the one start path every door shares
+// (lib/sessionStart.js, hooks/useSessionStart.js). What is pinned is unchanged.
+const START_LIB = read('lib/sessionStart.js');
+const START_HOOK = read('hooks/useSessionStart.js');
 const SETTINGS = read('screens/SettingsCoachingScreen.js');
 
 describe('D2: readiness ask opt-out never fabricates coaching input', () => {
   test('the opted-out start path is the Skip path: null intent, all-null readiness', () => {
-    const gate = HOME.indexOf("'@volyume_intent_prompt_off'");
-    expect(gate).toBeGreaterThan(-1);
-    const window = HOME.slice(gate, gate + 400);
-    expect(window).toMatch(
-      /confirmStart\(null,\s*\{\s*soreness24hBefore:\s*null,\s*sleepQuality:\s*null,\s*energyScore:\s*null\s*\}\)/,
+    expect(START_LIB).toContain("'@volyume_intent_prompt_off'");
+    expect(START_LIB).toMatch(
+      /NO_READINESS = Object\.freeze\(\{ soreness24hBefore: null, sleepQuality: null, energyScore: null \}\)/,
     );
+    const gate = START_HOOK.indexOf('await isReadinessAskOff()');
+    expect(gate).toBeGreaterThan(-1);
+    const window = START_HOOK.slice(gate, gate + 200);
+    expect(window).toContain('await confirm(null, NO_READINESS);');
     // No default readiness is ever assumed on this path.
     expect(window).not.toMatch(/'average'|'sharp'|'below_par'/);
   });
@@ -44,8 +51,9 @@ describe('D2: readiness ask opt-out never fabricates coaching input', () => {
     // The Skip path the opt-out mirrors passes the same all-null answers, and
     // that constant is all null.
     expect(SHEET).toMatch(/const NO_READINESS = \{ soreness24hBefore: null, sleepQuality: null, energyScore: null \};/);
-    // Home hands the sheet its own start handler.
-    expect(HOME).toMatch(/<SessionIntentSheet[\s\S]*onConfirm=\{confirmStart\}/);
+    // Home hands the sheet the shared start hook's props (its confirm is the start).
+    expect(HOME).toContain('<SessionIntentSheet {...sessionStart.sheetProps} />');
+    expect(START_HOOK).toContain('onConfirm: confirm,');
   });
 
   // C14 job 2 re-anchor. The toggle still drives the same one key both

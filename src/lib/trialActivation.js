@@ -1,6 +1,10 @@
 /**
  * COMP-023 — trial day-3 "the coach saw you" moment.
  *
+ * DORMANT SINCE D137 (F-396): there is no trial in the fully free product, so
+ * the day-3 moment is never laid or shown. The constants stay because the
+ * weekly check-in gate imports FIRST_CHECKIN_MIN_DAYS and MIN_WEIGH_INS from here.
+ *
  * Pure, dependency-free helpers (no React, no DB, no notifications) so they can
  * be unit-tested against the WeeklyCheckInScreen gate maths and reused by both
  * the scheduler (baking the push copy) and HomeScreen (the live banner).

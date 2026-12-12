@@ -9,7 +9,7 @@
  * derivation makes that defect class unrepresentable.
  */
 
-import { kgByReps } from './format';
+import { kgByReps, unitLabel } from './format';
 
 // Drop sets count for weekly volume but NOT towards the set-target progress.
 // Only straight, amrap, myo-reps, rest-pause and superset sets tick the
@@ -270,7 +270,7 @@ export function validateSetEntryValue({
     return {
       ok: false,
       title: looksLikeRange(repsRaw) ? (isTimed ? 'Time needed' : 'Reps needed') : 'Weight needed',
-      message: 'A range such as 6-10 is the plan, not what you lifted. Type the single number you did, then log the set.',
+      message: 'A range such as 6–10 is the plan, not what you lifted. Type the single number you did, then log the set.',
     };
   }
   const actualReps = typeof repsRaw === 'number' ? repsRaw : parseInt(repsRaw, 10);
@@ -300,7 +300,7 @@ export function validateSetEntryValue({
     return {
       ok: false,
       title: 'Weight needed',
-      message: `Add the weight you used (in ${units}) before ${weightAction}.`,
+      message: `Add the weight you used (in ${unitLabel(units)}) before ${weightAction}.`,
     };
   }
 

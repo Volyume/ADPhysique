@@ -52,6 +52,21 @@ export function formatCount(n) {
   return formatNumber(Math.round(Number(n)));
 }
 
+/**
+ * The word for a count: "set" at 1, "sets" otherwise (zero and fractions are
+ * plural, as "0 sets" and "1.5 weeks" read). Returns the word only, so the
+ * caller keeps its own count format: `${formatCount(n)} ${plural(n, 'set')}`.
+ * `irregular` is the plural form where adding "s" is wrong
+ * (`plural(n, 'person', 'people')`). F-424: a screen never writes its own
+ * one-or-many ternary.
+ * @param {number|string} n
+ * @param {string} word  the singular
+ * @param {string} [irregular]  the plural, when it is not word + "s"
+ */
+export function plural(n, word, irregular) {
+  return Number(n) === 1 ? word : (irregular ?? `${word}s`);
+}
+
 /** "34 kg × 8". `reps` may be a number or text. */
 export function formatSet(kg, reps, units = 'kg') {
   return `${formatLoad(kg, units)} × ${reps}`;
@@ -62,9 +77,13 @@ export function joinSep(...parts) {
   return parts.flat().filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(SEP);
 }
 
-/** A number range such as reps or protein per kilo: "8–10", "2.2–3.0". */
+/**
+ * A number range such as reps or protein per kilo: "8–10", "2.2–3.0". The en
+ * dash, never a hyphen (LOC-872, D7); equal ends collapse to one figure, so a
+ * plan of "8 to 8" reads "8".
+ */
 export function formatRange(a, b) {
-  return `${a}${DASH}${b}`;
+  return String(a) === String(b) ? `${a}` : `${a}${DASH}${b}`;
 }
 
 /** A date range: "Mon 16 Nov – Sun 22 Nov". */

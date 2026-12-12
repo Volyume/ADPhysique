@@ -1,7 +1,7 @@
 /**
  * CP-7 (design-usability audit 2026-07-09,
  * docs/design-usability-audit-2026-07-09/coverage-06-competitive-hps.md) --
- * the opt-in "App lock (Face ID / fingerprint)" toggle on Settings > Privacy.
+ * the opt-in "App lock" toggle on Settings > Privacy.
  * Pins the one rule the task is built around: a user must never be able to
  * enable a lock they cannot satisfy. The switch is disabled (never silently
  * hidden without explanation) whenever a LIVE hardware/enrolment check comes

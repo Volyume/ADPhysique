@@ -73,6 +73,7 @@ import {
 } from '../lib/food/portions';
 import { isValidEntryGrams } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { TIMES } from '../lib/format';
 import { MICRONUTRIENTS } from '../lib/food/micronutrients';
 import CollapsibleSection from '../components/CollapsibleSection';
 
@@ -328,7 +329,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     const label = servingLabel.trim();
     const sG = servingGrams;
     const unitPrefix = (label && Number.isFinite(sG) && sG > 0)
-      ? ` (${round1(qty / sG)} x ${label})`
+      ? ` (${round1(qty / sG)}${TIMES}${label})`
       : '';
     return {
       kcal: Math.round(figureOrZero(kcal) * factor),

@@ -17,9 +17,9 @@
  * The old screens keep their own wording while the redesign flag is off; each
  * caller picks the old or the new line, so these functions never read the flag.
  */
-import { joinSep } from '../displayFormat';
+import { joinSep, plural } from '../displayFormat';
 
-const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
+const members = (n) => `${n} ${plural(n, 'member')}`;
 
 /**
  * @param {number|string|null|undefined} memberCount

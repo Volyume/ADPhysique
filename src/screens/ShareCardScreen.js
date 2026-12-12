@@ -86,6 +86,7 @@ import { clipDisplayName, clipMatchesPR, formatClipDuration, settingsKeepSub, CL
 import useClipRecorder from '../components/clips/useClipRecorder';
 import useAppStore from '../store/useAppStore';
 import { kgByReps } from '../lib/format';
+import { plural } from '../lib/displayFormat';
 
 // A share's video is this long at the longest (D229 addendum 4); a longer
 // recording offers its start.
@@ -219,7 +220,7 @@ function disposeImage(img) {
 // "12 seconds" (spoken), as the trim bar's caption says it.
 function secondsWords(ms) {
   const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-  return `${s} ${s === 1 ? 'second' : 'seconds'}`;
+  return `${s} ${plural(s, 'second')}`;
 }
 
 // One video, whether it came from the clip store (an id) or the gallery

@@ -1,4 +1,6 @@
-﻿# Tier scope (locked)
+﻿> **DORMANT BILLING DESIGN (banner added 2026-12-05, F-393).** Volyume has been a fully free product since the founder decision of 2026-09-03 (D137): no trial, no Free/Pro split, no paywall. This document records the billing design that stays on disk, dormant, behind `FULL_ACCESS_FOR_ALL` in `src/lib/proGate.js` (CLAUDE.md section 1). Nothing below describes what a user sees today. Do not build from it without a founder decision to re-arm monetisation.
+
+# Tier scope (locked)
 
 > **Founder override 2026-06-06 (supersedes the trial + pricing in the
 > 2026-05-25 block below):**
