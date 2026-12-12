@@ -14,7 +14,7 @@ import DisplayFigure from '../../DisplayFigure';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
-import { kg, kgByReps, weightFigure } from '../../../lib/format';
+import { kg, kgByReps } from '../../../lib/format';
 
 /** The layouts stack at the app's one large-text switch (hooks/useStackAtLargeText). */
 export function useLargeText() {
@@ -134,11 +134,10 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
       >
         <Panel style={{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }}>
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
-          {/* The number at figure size and the unit beside it small, so a three-digit weight stays on one line in a third of a 360 wide screen. */}
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Figure text={weightFigure(set.weight)} role="bigCompact" />
-            <Type role="detailSmall" tone="muted">{` ${units}`}</Type>
-          </View>
+          {/* The weight and its unit from the one producer, at the one figure size ("75 kg", as the approved PDF): the
+              unit is no longer set small beside the number (LOC-1083, X3). DisplayFigure wraps the unit under the
+              number in a cell too narrow for both, never clipping it. */}
+          <Figure text={weightText(set.weight, units)} role="bigCompact" />
           <Type role="detailSmall" tone="muted">{`${set.reps}\u00A0${set.reps === 1 ? 'rep' : 'reps'}${rirText}${failedText}`}</Type>
         </Panel>
       </View>

@@ -171,8 +171,9 @@ describe('ActiveWorkoutScreen with active workout state', () => {
       // as the eyebrow under the exercise name ("2 sets · 8-12 reps"); it still has no
       // Target column and no coach sentence, and with the target met no pending row
       // repeats the range as a placeholder.
-      expect(collapsed.match(/8\s*-\s*12/g)).toHaveLength(1);
-      expect(collapsed).toMatch(/2\s+sets\s+·\s+8-12\s+reps/);
+      expect(collapsed.match(/8\s*[-–]\s*12/g)).toHaveLength(1);
+      // RE-PINNED (LOC-1083, X1): "… · 2 × 8–12 reps", the PDF subtitle (sets × range, en dash).
+      expect(collapsed).toMatch(/2\s+×\s+8–12\s+reps/);
       expect(collapsed).not.toMatch(/once you reach/);
 
       // Expand: tap the chip; the folded banner content then appears.

@@ -18,7 +18,8 @@ import { PrimaryButton, TextAction } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, formatRange } from '../lib/displayFormat';
+import { exerciseMetaLine } from '../lib/exerciseDisplay';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
 // src/components/workout/. `export { LoggedSetRow }` below keeps existing
@@ -82,7 +83,7 @@ import {
 } from '../lib/exercise/intent';
 import { familyLabel } from '../lib/exercise/movementFamily';
 import { useToast } from '../components/Toast';
-import { ToastSlot, useToastSlotInset } from '../components/toastSlot';
+import { ToastSlot } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
 import { SWAP_BLOCKED } from '../lib/structure/messages';
 import { enqueueSyncOp } from '../lib/syncQueue';
@@ -5706,8 +5707,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // plate; a time well steps by 5 s inside the bar.
   const activeStep = activeField === 'weight' ? (setTableKind === 'distance' ? 1 : weightStepKg) : 1;
   const inputOpen = activeField != null;
-  // LOC-1074 (M1): room at the foot of the scroll content while the toast shows, so "Next exercise" is never covered.
-  const toastInset = useToastSlotInset();
   useEffect(() => {
     if (!inputOpen) {
       barHeightRef.current = 0;
@@ -6421,12 +6420,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   // LOC-863 (piece 6 of LOC-855): the facts the approved header and its sheets
   // read, all from state the screen already holds.
-  // The prescription line ("3 sets · 8-10 reps"): the sets served today and the
-  // rep range the coach prescribes, for the kinds that count reps.
+  // The subtitle under the name (LOC-960 page 2, LOC-1083 X1): "Back · Barbell · 3 × 6–10 reps", the muscle and
+  // equipment from the producer the exercise detail's header uses, then the sets served today and the rep range the
+  // coach prescribes, for the kinds that count reps (sets alone for the rest).
   const prescribedBand = bandFor(0);
+  const repsPrescribed = (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand;
+  const prescribedReps = repsPrescribed
+    ? (prescribedBand.min === prescribedBand.max ? `${prescribedBand.min}` : formatRange(prescribedBand.min, prescribedBand.max))
+    : null;
   const prescriptionText = joinSep(
-    targetSets ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
-    (setTableKind === 'weight_reps' || setTableKind === 'reps_only') && prescribedBand ? `${rangeText(prescribedBand)} reps` : null,
+    exerciseMetaLine(exercise),
+    targetSets && repsPrescribed ? `${targetSets} × ${prescribedReps} reps` : null,
+    targetSets && !repsPrescribed ? `${targetSets} ${targetSets === 1 ? 'set' : 'sets'}` : null,
+    !targetSets && repsPrescribed ? `${prescribedReps} reps` : null,
   ) || null;
   // LOC-960 (D4): the two figures under the card's three buttons. "Estimated 1RM" (calculated from the last session's
   // best eligible set; opens Records) and "Last session · best set" (opens that session in History with the set
@@ -6603,7 +6609,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={[styles.sessionScrollContent, { paddingHorizontal: pageSide }, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null, toastInset > 0 ? { paddingBottom: (inputOpen && barHeight > 0 ? barHeight : spacing.xl) + toastInset } : null]}
+          contentContainerStyle={[styles.sessionScrollContent, { paddingHorizontal: pageSide }, inputOpen && barHeight > 0 ? { paddingBottom: barHeight } : null]}
           onLayout={(e) => {
             scrollViewportRef.current = e?.nativeEvent?.layout?.height ?? 0;
             // The keyboard resizes this view after the bar has laid out, so

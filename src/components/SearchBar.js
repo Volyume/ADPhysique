@@ -110,6 +110,8 @@ const styles = StyleSheet.create({
     ...type.body,
     flex: 1,
     minWidth: 0,
+    // One line, left-aligned, cut with an ellipsis where it does not fit (LOC-1083, M7), never centred or wrapped.
+    textAlign: 'left',
     // 16 keeps iOS from auto-zooming the field on focus.
     fontSize: Math.max(16, fontSize.md),
     color: colors.textPrimary,

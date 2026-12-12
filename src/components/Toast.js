@@ -81,10 +81,6 @@ export function ToastProvider({ children }) {
   // root layer below. Owners attach by token so each slot detaches only itself.
   const slotOwnersRef = useRef(new Set());
   const [hasSlot, setHasSlot] = useState(false);
-  // LOC-1074 (M1): the height the toast takes in a slot, reported by the slot, so the screen can leave that much
-  // room at the foot of its scroll content while the toast shows (toastSlot.js useToastSlotInset).
-  const [slotHeight, setSlotHeight] = useState(0);
-  const reportSlotHeight = useCallback((h) => setSlotHeight((prev) => (prev === h ? prev : h)), []);
   // LOC-1074 (M1): the toast aligns to the page margin (24, or 16 at 360 wide and under), not 8 dp wider each side.
   const { width: windowWidth } = useWindowDimensions();
   const sideMargin = t.redesign ? redesignTokens.space.pageSide(windowWidth) : spacing.lg;
@@ -382,9 +378,6 @@ export function ToastProvider({ children }) {
   const slotValue = {
     attach: attachSlot,
     element: current ? renderToast([styles.slotHost, { paddingHorizontal: sideMargin }]) : null,
-    report: reportSlotHeight,
-    // The room the toast takes over the foot of the scroll area while it shows in a slot; 0 otherwise.
-    inset: current && hasSlot ? slotHeight : 0,
   };
 
   return (

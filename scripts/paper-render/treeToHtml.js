@@ -501,7 +501,11 @@ function renderTextInput(node, ctx) {
   const hasValue = value !== undefined && value !== null && value !== '';
   if (!hasValue) textCss.color = style.placeholderTextColor || '#5C5C5A';
   const text = hasValue ? String(value) : String(node.props.placeholder || '');
-  return `<div style="${cssToString({ ...containerCss, ...textCss })}">${escapeHtml(text)}</div>`;
+  // A single-line TextInput (no `multiline`) never wraps: it keeps one line and clips what does not fit, which the
+  // placeholder shows as an ellipsis. Drawing it as a wrapping block made a long placeholder run to three lines
+  // (LOC-1083, M7), a layout the app never produces.
+  const oneLine = node.props.multiline ? {} : { 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis', 'min-width': '0' };
+  return `<div style="${cssToString({ ...containerCss, ...textCss, ...oneLine })}">${escapeHtml(text)}</div>`;
 }
 
 const SVG_ATTR_PASSTHROUGH = [

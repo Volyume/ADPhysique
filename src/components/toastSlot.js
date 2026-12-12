@@ -16,13 +16,16 @@
 // focused (it stays mounted under a pushed one) its slot is out of the way and
 // the root layer draws the toast, as before.
 //
-//   <ToastSlot />            overlay (default): put it as the LAST child of a
-//                            plain View that holds the screen's scroll area and
-//                            sits directly above the docked controls. It is
-//                            absolute, pinned to that View's bottom edge, so the
-//                            toast lies over the bottom of the scroll area and
-//                            never moves it, and stays inside its parent so it
-//                            takes touches on Android.
+//   <ToastSlot />            in the flow: put it as the LAST child of a plain
+//                            flex column that holds the screen's scroll area (the
+//                            scroll area is flex: 1) and sits directly above the
+//                            docked controls. The slot takes the toast's own
+//                            height out of the scroll area while the toast shows,
+//                            so the toast never lies over a control that was in
+//                            view (LOC-1083, M1: it used to overlay the foot of
+//                            the scroll area and covered "Next exercise"; padding
+//                            the content only let the button be scrolled out from
+//                            under it, never seen beside it).
 //   <ToastSlot inline />     in the flow of a column that is itself pinned to
 //                            the bottom (the barcode scanner's links), above the
 //                            controls that follow it.
@@ -34,16 +37,6 @@ import { spacing } from '../styles/theme';
 
 // null outside a ToastProvider: a slot then draws nothing.
 export const ToastSlotContext = createContext(null);
-
-/**
- * The room a screen's scroll content leaves at its foot while the toast shows in this screen's slot (0 when none
- * shows). The toast lies over the bottom of the scroll area and never moves it, so a button that has scrolled or sits
- * in that band would be covered; with this much bottom padding it can be scrolled clear (LOC-1074, M1).
- */
-export function useToastSlotInset() {
-  const slot = useContext(ToastSlotContext);
-  return slot?.inset || 0;
-}
 
 export function ToastSlot({ inline = false, navigation = null }) {
   const slot = useContext(ToastSlotContext);
@@ -69,18 +62,13 @@ export function ToastSlot({ inline = false, navigation = null }) {
 
   if (!slot || !focused || !slot.element) return null;
   return (
-    <View
-      pointerEvents="box-none"
-      style={inline ? styles.inline : styles.overlay}
-      testID="toast-slot"
-      onLayout={inline ? undefined : (e) => slot.report?.(Math.round(e?.nativeEvent?.layout?.height ?? 0))}
-    >
+    <View pointerEvents="box-none" style={inline ? styles.inline : styles.flow} testID="toast-slot">
       {slot.element}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 9999 },
+  flow: { alignSelf: 'stretch' },
   inline: { alignSelf: 'stretch', paddingBottom: spacing.sm },
 });

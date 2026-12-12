@@ -42,8 +42,7 @@ import { useLargeText } from '../components/workout/exerciseDetail/parts';
 import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { backLabelFor } from '../navigation/backLabel';
 import { logError } from '../lib/errorLog';
-import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
-import { equipmentDisplayLabel } from '../lib/exerciseDisplay';
+import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { formatSeconds } from '../lib/workoutHelpers';
 import {
   getAllCompletedSetsForExercise, getWorkoutSetsForWorkout, getExerciseById, getRecordsResets, exerciseIdsFor,
@@ -221,12 +220,7 @@ export default function WorkoutExerciseDetailScreen() {
   useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
 
   const name = exercise?.name ?? params.exerciseName ?? '';
-  const meta = [
-    exercise?.primaryMuscle
-      ? (MUSCLE_DISPLAY_NAMES[exercise.primaryMuscle] ?? ((exercise.primaryMuscle || '').charAt(0).toUpperCase() + (exercise.primaryMuscle || '').slice(1).replace('_', ' ')))
-      : null,
-    exercise ? equipmentDisplayLabel(exercise) : null,
-  ].filter(Boolean).join(' · ');
+  const meta = exerciseMetaLine(exercise);
 
   const backLabel = backLabelFor(navigation.getState?.(), route.key);
   const goBack = useCallback(() => { navigation.goBack(); }, [navigation]);

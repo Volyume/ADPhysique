@@ -11,9 +11,10 @@
  * them (toastSlot.js) and the toast is drawn there, laid out against those controls. Jest has no layout engine,
  * so the proof is the structure that makes an overlap impossible at any size, pinned here:
  *   - the toast is drawn INSIDE the slot, not in the root layer, while a focused slot is mounted;
- *   - the slot is pinned to the bottom edge of the View that holds the scroll area, which is the sibling directly
- *     above the docked controls, so the toast's lower edge is the controls' upper edge, with no number in
- *     between that a text size could outgrow;
+ *   - the slot is in the flow of the View that holds the scroll area, after the scroll, and that View is the
+ *     sibling directly above the docked controls, so the toast's lower edge is the controls' upper edge, with no
+ *     number in between that a text size could outgrow, and the toast takes its height out of the scroll area
+ *     instead of lying over it (LOC-1083, M1);
  *   - the slot stays inside its parent (touches reach the toast's actions on Android);
  *   - a screen kept mounted under a pushed one, or unmounted, gives the toast back to the root layer.
  * Each screen with docked controls (nine of them) is pinned to put its slot there. The real frame, rendered, is in
@@ -118,12 +119,13 @@ describe('the toast is drawn in the slot above the docked controls', () => {
     expect(drawn.split(MESSAGE).length - 1).toBe(1);
   });
 
-  test('the slot is pinned to the bottom edge of the scroll area, which sits directly above the rest bar', () => {
+  test('the slot follows the scroll in the flow of the View above the rest bar, and covers nothing', () => {
     const tree = mount();
     show(tree);
     const [slot] = slotNodes(tree);
     const style = flat(slot.props.style);
-    expect(style).toMatchObject({ position: 'absolute', left: 0, right: 0, bottom: 0 });
+    expect(style.position).toBeUndefined();
+    expect(style.alignSelf).toBe('stretch');
     // The slot's parent is the scroll area's own View, whose next sibling is the rest bar: the toast's lower edge
     // is the rest bar's upper edge by construction, with no offset in dp for a text size to outgrow.
     const hostParent = (n) => { let p = n.parent; while (p && typeof p.type !== 'string') p = p.parent; return p; };
@@ -132,6 +134,8 @@ describe('the toast is drawn in the slot above the docked controls', () => {
     const column = hostParent(parent);
     const siblings = column.children.filter((c) => typeof c !== 'string');
     expect(siblings.map((c) => c.props.testID)).toEqual(['scroll-host', 'rest-bar']);
+    // In the flow after the scroll area, so the scroll area gives up the toast's height.
+    expect(parent.children.filter((c) => typeof c !== 'string').map((c) => c.props.testID || (c.type === ToastSlot ? 'toast-slot' : '?'))).toEqual(['scroll', 'toast-slot']);
     // Nothing inside the slot positions itself: the toast cannot hang below the slot's lower edge.
     const positioned = slot.findAll((n) => typeof n.type === 'string' && n !== slot && flat(n.props.style).position === 'absolute');
     expect(positioned).toHaveLength(0);
@@ -146,7 +150,7 @@ describe('the toast is drawn in the slot above the docked controls', () => {
       const tree = mount();
       show(tree);
       const [slot] = slotNodes(tree);
-      expect(flat(slot.props.style)).toMatchObject({ position: 'absolute', left: 0, right: 0, bottom: 0 });
+      expect(flat(slot.props.style).position).toBeUndefined();
       expect(where(tree)).toMatchObject({ inSlot: true, inRoot: false });
     } finally {
       ReactNative.Dimensions.get = orig;
@@ -265,8 +269,7 @@ describe('every screen with docked bottom controls puts a slot directly above th
 // LOC-1074 (M1, pass 4): the toast aligns to the page margin and never leaves a button under it unreachable.
 // Written to fail on 4378fb54d: the host padded by 16 at every width (8 dp inside the 24 dp page margin at 412),
 // and nothing told a screen how much room the toast takes at the foot of its scroll area.
-describe('M1: the toast sits on the page margin and the scroll content leaves room for it', () => {
-  const { useToastSlotInset } = require('../toastSlot');
+describe('M1: the toast sits on the page margin and never lies over the scroll content', () => {
   const { redesignTokens } = require('../../styles/theme');
   const withWidth = (width, fn) => {
     const spy = jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 });
@@ -288,24 +291,24 @@ describe('M1: the toast sits on the page margin and the scroll content leaves ro
     });
   });
 
-  test('the slot reports the toast\'s height and useToastSlotInset hands it to the screen only while it shows', () => {
-    let inset = -1;
-    function Reader() { inset = useToastSlotInset(); return null; }
-    let tree;
-    act(() => { tree = create(<ToastProvider><Probe /><View><Reader /><ToastSlot /></View></ToastProvider>); });
-    mounted.push(tree);
-    expect(inset).toBe(0);
-    show(tree);
+  test('the toast is in the flow after the scroll area, never over it, whatever the screen: no inset to wire, none to forget', () => {
+    // Written to fail on dd306f4b3: the slot was an absolute overlay on the foot of the scroll area, so the
+    // "Next exercise" button under it stayed covered at scroll 0, and only the logger padded its content.
+    const tree = mount(); show(tree);
     const [slot] = slotNodes(tree);
-    act(() => { slot.props.onLayout({ nativeEvent: { layout: { height: 64, width: 360, x: 0, y: 0 } } }); });
-    expect(inset).toBe(64);
-    act(() => { jest.advanceTimersByTime(10000); });
-    expect(inset).toBe(0);
+    expect(flat(slot.props.style).position).not.toBe('absolute');
+    expect(typeof slot.props.onLayout).toBe('undefined');
+    expect(require('../toastSlot').useToastSlotInset).toBeUndefined();
   });
 
-  test('the logger adds the toast\'s room under its scroll content, so "Next exercise" can be scrolled clear of it', () => {
+  test('the logger has no content padding for the toast: the slot shrinks the scroll area instead', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8');
-    expect(src).toMatch(/const toastInset = useToastSlotInset\(\);/);
-    expect(src).toMatch(/toastInset > 0 \? \{ paddingBottom: \(inputOpen && barHeight > 0 \? barHeight : spacing\.xl\) \+ toastInset \} : null\]\}/);
+    expect(src).not.toMatch(/useToastSlotInset|toastInset/);
+  });
+
+  test('every scroll screen that draws a slot over its scroll area has a flex column parent with a flex: 1 scroll', () => {
+    const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
+    expect(read('screens/ActiveWorkoutScreen.js')).toMatch(/scrollHost: \{ flex: 1 \}/);
+    expect(read('screens/ActiveWorkoutScreen.js')).toMatch(/  scroll: \{ flex: 1 \}/);
   });
 });

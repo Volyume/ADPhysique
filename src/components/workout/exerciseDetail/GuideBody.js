@@ -70,10 +70,7 @@ export default function GuideBody({
   return (
     <View testID="volyume-guide-body">
       {prescription ? (
-        <Panel style={{ flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, marginBottom: pv.space.md }}>
-          <Icon name="check" role="inline" />
-          <Type role="label">{prescription}</Type>
-        </Panel>
+        <Type role="label" style={{ marginBottom: pv.space.md }} testID="volyume-guide-prescription">{prescription}</Type>
       ) : null}
 
       {/* COMP-015: Adjusted today, the reason, the plain-words signals and the
