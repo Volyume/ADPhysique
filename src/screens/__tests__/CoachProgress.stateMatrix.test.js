@@ -1232,7 +1232,7 @@ describe('S6-6: trainedCount === 0 evidence reads the honest "Last session ..." 
 // PlansScreen.d231Train.test.js. The Training row and the week strip's lookup
 // pin stays, split between the two places it reads now.
 describe('D218 F-2: the Training row reads the same lookup as the session entries (review of D218)', () => {
-  test('the Training row reads the shared lookup here; the strip reads it in Train\'s hook', () => {
+  test('the Training row reads the shared lookup here; the strip reads it in the Progress tab hook', () => {
     // The pillar resolves through the shared resolvers, which accept the lookup or
     // a plain map; given the plain map it could not name or credit a set whose id
     // this install does not hold by its own name snapshot, which the session
@@ -1243,7 +1243,7 @@ describe('D218 F-2: the Training row reads the same lookup as the session entrie
     expect(src).toContain('const exercisesForSets = exerciseLookup ?? exerciseMap;');
     expect(src).toContain('computeTrainingPillarSummary(allSets, exercisesForSets, { windowDays: 30 })');
     expect(src).not.toContain('computeTrainingPillarSummary(allSets, exerciseMap');
-    const hook = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useTrainWeek.js'), 'utf8');
+    const hook = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useProgressTab.js'), 'utf8');
     expect(hook).toContain('const exercisesForSets = exerciseLookup ?? exerciseMap;');
     expect(hook).toContain('exerciseMap: exercisesForSets,');
   });

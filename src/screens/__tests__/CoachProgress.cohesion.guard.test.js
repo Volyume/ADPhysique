@@ -30,7 +30,6 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coac
 // card (with its difficulty chip) moved out of this screen to components/
 // VolumeStrip.js and components/RecentSessionCard.js, which Train draws. The
 // style rules they carry are unchanged and pinned there.
-const STRIP = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'VolumeStrip.js'), 'utf8');
 const SESSION_CARD = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'RecentSessionCard.js'), 'utf8');
 
 describe('CoachProgress cohesion census (R2)', () => {
@@ -39,8 +38,7 @@ describe('CoachProgress cohesion census (R2)', () => {
     // "8/10" difficulty readout are gone (the chip prints the person's word,
     // PR-1). The strip's line is a sentence of numbers and wears the tabular
     // role; the session meta line keeps its own.
-    expect(STRIP).toMatch(/stripLine:\s*\{\s*\.\.\.type\.num\('bodySm'\)/);
-    expect(STRIP).toMatch(/stripLine:\s*\{\s*\.\.\.t\.type\.num\('bodySm'\)/);
+    // (LOC-1117: the strip view is gone with Train's strip; nothing to pin there.)
     // LOC-868 (piece 11): the session row's facts line is the kit's `detail` role
     // with tabular figures (the row is the shared hairline row, no local style block).
     expect(SESSION_CARD).toMatch(/<Type role="detail" tone="muted" style=\{styles\.tabular\}>/);
