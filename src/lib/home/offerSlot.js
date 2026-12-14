@@ -17,8 +17,8 @@
  * never offers it; the Coach screen's row is the one quiet place
  * (src/lib/coachingSetup.js, coachingSetupSurfaceRole).
  *
- * The plateau note is not an offer: it stays at the bottom of Today on its
- * own.
+ * The plateau note is not an offer. On the redesigned Today it and the Community
+ * row share the one extra row with the offer (`resolveTodayExtra`).
  */
 
 /** The fixed priority order, exported for tests that assert the order itself. */
@@ -37,6 +37,20 @@ export const OFFER_SLOT_ORDER = Object.freeze([
 export function resolveOfferSlot(eligible = {}) {
   for (const key of OFFER_SLOT_ORDER) {
     if (eligible?.[key] === true) return key;
+  }
+  return null;
+}
+
+/** The redesigned Today draws one extra row under the panel: the offer, else the plateau note, else the Community row. */
+export const TODAY_EXTRA_ORDER = Object.freeze(['offer', 'plateau', 'community']);
+
+/**
+ * @param {{ offer?: boolean, plateau?: boolean, community?: boolean }} [present]
+ * @returns {('offer'|'plateau'|'community'|null)}
+ */
+export function resolveTodayExtra(present = {}) {
+  for (const key of TODAY_EXTRA_ORDER) {
+    if (present?.[key] === true) return key;
   }
   return null;
 }

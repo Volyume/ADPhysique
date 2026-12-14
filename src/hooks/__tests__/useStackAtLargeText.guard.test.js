@@ -83,7 +83,7 @@ test('the one module declares the switch and the producers read it', () => {
   for (const rel of [
     'components/LabelValueRow.js', 'components/NextInPlanCard.js', 'components/HintCaption.js', 'components/NavRow.js',
     'components/SearchBar.js', 'components/ScalePicker.js', 'components/TextBesideAction.js', 'components/SettingsPrimitives.js',
-    'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/home/TodayWeek.js',
+    'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/progress/PageParts.js',
     'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'screens/DiaryScreen.js', 'components/ArchetypePicker.js', 'screens/ShareCardScreen.js',
     'components/workout/exerciseDetail/parts.js', 'components/workout/session/ExerciseHeader.js', 'screens/SettingsWorkoutScreen.js',
   ]) {

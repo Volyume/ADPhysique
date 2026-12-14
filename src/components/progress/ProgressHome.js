@@ -272,7 +272,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       <NavGroup>
         {!visualPillar.suppressed ? (
           <NavRow
-            icon="camera-outline"
+            icon="camera"
             label="Progress photos"
             sub={!visualPillar.loading ? visualCopy.row : null}
             onPress={go('ProgressPhotos')}
@@ -291,8 +291,8 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         <NavGroup>
           {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). */}
           <NavRow first icon={ICON_MEANING.consistency} label="Consistency" onPress={go('Consistency')} />
-          <NavRow icon="newspaper-outline" label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
-          <NavRow icon="calendar-outline" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
+          <NavRow label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
+          <NavRow icon="calendar" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
         </NavGroup>
       </View>
     </View>

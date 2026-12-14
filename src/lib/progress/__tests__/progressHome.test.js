@@ -177,13 +177,13 @@ describe('Bodyweight follows the shared derivation in every safety state (S15)',
 describe('Training this week', () => {
   test('with a plan: "2 of 4" and a ring; the sets and the muscles from the strip', () => {
     const f = trainingWeekFigures({ hasPlan: true, done: 2, required: 4 }, { loggedSets: 1624, musclesWorked: 9 });
-    expect(f.workouts).toEqual({ value: '2 of 4', label: 'Workouts done', ring: [2, 4] });
+    expect(f.workouts).toEqual({ value: '2 of 4', label: 'Plan workouts done', ring: [2, 4] });
     expect(f.sets).toEqual({ value: '1,624', label: 'Sets across 9 muscles' });
   });
 
   test('without a plan: the plain count and no ring; one muscle is singular', () => {
     const f = trainingWeekFigures({ hasPlan: false, done: 1, required: null }, { loggedSets: 6, musclesWorked: 1 });
-    expect(f.workouts).toEqual({ value: '1', label: 'Workouts done', ring: null });
+    expect(f.workouts).toEqual({ value: '1', label: 'Workouts this week', ring: null });
     expect(f.sets.label).toBe('Sets across 1 muscle');
   });
 });

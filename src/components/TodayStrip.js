@@ -29,6 +29,7 @@ import Button from './Button';
 import TextField from './TextField';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { designRole } from '../styles/designRole';
 import * as haptics from '../lib/haptics';
 import { unitLabel } from '../lib/format';
 import { appAlert } from './AppAlert';
@@ -231,7 +232,7 @@ export default function TodayStrip({
               placeholderTextColor={t.colors.textMuted}
               keyboardType="decimal-pad"
             />
-            <Text style={[styles.unit, live.unit]}>{unitLabel(bwu)}</Text>
+            <DesignText role="detail" muted style={styles.unit}>{unitLabel(bwu)}</DesignText>
           </View>
         )}
         <Button
@@ -245,7 +246,7 @@ export default function TodayStrip({
           tick
           fullWidth={false}
           style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
-          textStyle={[styles.logBtnText, live.logBtnText]}
+          textStyle={t.redesign ? designRole('action', t.colors.textPrimary).style : [styles.logBtnText, live.logBtnText]}
           onPress={submitWeight}
           disabled={!hasDraft || savingWeight}
           accessibilityLabel={t.redesign ? 'Save weight' : 'Log morning weight'}

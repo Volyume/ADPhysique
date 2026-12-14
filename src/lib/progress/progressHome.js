@@ -189,13 +189,18 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
  * @param {{ done: number, required: number|null, hasPlan: boolean }|null} planWeek
  * @param {{ loggedSets: number, musclesWorked: number }|null} strip
  */
+/** What "N of M" counts, said the same on Today and Progress: sessions of the current plan week (programmePosition). */
+export const PLAN_WORKOUTS_LABEL = 'Plan workouts done';
+/** Without a plan (or once the block is finished) the figure is the calendar week's count, and says so. */
+export const WEEK_WORKOUTS_LABEL = 'Workouts this week';
+
 export function trainingWeekFigures(planWeek, strip) {
   const done = Number(planWeek?.done) || 0;
   const required = planWeek?.hasPlan && Number(planWeek?.required) > 0 ? Number(planWeek.required) : null;
   const sets = Number(strip?.loggedSets) || 0;
   const muscles = Number(strip?.musclesWorked) || 0;
   return {
-    workouts: { value: required ? `${done} of ${required}` : String(done), label: 'Workouts done', ring: required ? [done, required] : null },
+    workouts: { value: required ? `${done} of ${required}` : String(done), label: required ? PLAN_WORKOUTS_LABEL : WEEK_WORKOUTS_LABEL, ring: required ? [done, required] : null },
     sets: {
       value: formatCount(sets),
       label: `Sets across ${muscles} muscle${muscles === 1 ? '' : 's'}`,

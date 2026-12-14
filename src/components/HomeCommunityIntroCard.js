@@ -39,7 +39,7 @@ export default function HomeCommunityIntroCard({ onOpen, onDismiss }) {
       <View testID="home-community-intro">
         <TodayRow
           first
-          leadingIcon="people-outline"
+          leadingIcon="community"
           label={COMMUNITY_INTRO_TITLE}
           detail={COMMUNITY_INTRO_BODY}
           accessibilityLabel={`Have a look at Community. ${COMMUNITY_INTRO_BODY}`}
