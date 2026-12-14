@@ -22,7 +22,8 @@ let Audio;
 let FileSystem;
 import { Platform } from 'react-native';
 
-try { Audio = require('expo-av').Audio; } catch (_) {}
+let ExpoAv;
+try { ExpoAv = require('expo-av'); Audio = ExpoAv.Audio; } catch (_) {}
 try { FileSystem = require('expo-file-system/legacy'); } catch (_) {}
 
 // Lazy cache, populated on first playBeep() call. Survives the whole app
@@ -100,7 +101,11 @@ const BEEP_SPECS = {
   two:   { freq: 770, dur: 110 },
   one:   { freq: 880, dur: 110 },
   go:    { freq: 1100, dur: 280 },
+  // Set logged: shorter and higher than the pips, so it never reads as part
+  // of a countdown. Played quietly (SET_SOUND_VOLUME).
+  set:   { freq: 1320, dur: 60 },
 };
+const SET_SOUND_VOLUME = 0.4;
 
 async function preload() {
   if (!Audio || !FileSystem) return; // expo-av not installed yet
@@ -133,6 +138,12 @@ async function preload() {
         playsInSilentModeIOS: true,
         staysActiveInBackground: Platform.OS === 'android',
         shouldDuckAndroid: true,
+        // Never stop the user's music. iOS: mix with it (0 = MixWithOthers,
+        // the expo-av default, set explicitly so it cannot drift). Android
+        // has no true mixing in expo-av: 2 = DuckOthers lowers the music for
+        // the length of the pip and restores it (1 = DoNotMix would stop it).
+        interruptionModeIOS: ExpoAv?.InterruptionModeIOS?.MixWithOthers ?? 0,
+        interruptionModeAndroid: ExpoAv?.InterruptionModeAndroid?.DuckOthers ?? 2,
         playThroughEarpieceAndroid: false,
         allowsRecordingIOS: false,
       });
@@ -185,6 +196,29 @@ function restSoundsMuted() {
   } catch (_) {
     return false;
   }
+}
+
+/**
+ * Set-completion sound. A new switch, OFF by default: it plays only when the
+ * stored value is exactly true, so an unreadable store stays silent (the
+ * opposite of the rest sounds, which fail open). One short quiet tone from
+ * the same preloaded set; never throws.
+ */
+export function playSetLoggedSound() {
+  let on = false;
+  try {
+    // eslint-disable-next-line global-require
+    on = require('../store/useAppStore').default.getState().setCompleteSoundEnabled === true;
+  } catch (_) { on = false; }
+  if (!on || !Audio) return;
+  (async () => {
+    try {
+      if (!soundsCache) await preload();
+      const sound = soundsCache && soundsCache.set;
+      if (!sound) return;
+      await sound.replayAsync({ volume: SET_SOUND_VOLUME });
+    } catch (_) { /* a failed sound never touches logging */ }
+  })();
 }
 
 export function playRestBeep(key) {
