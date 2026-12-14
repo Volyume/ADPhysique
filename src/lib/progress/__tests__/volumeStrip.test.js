@@ -48,12 +48,12 @@ import { RECOVERY_STATE } from '../../recoveryState';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
 const SOURCE = read('../volumeStrip.js');
-// RE-POINTED (D231, app layout rework batch 2): the strip is built in Train's hook
-// (hooks/useTrainWeek.js) and drawn by components/VolumeStrip.js; the Progress
-// screen no longer reads this module. The rule pinned is unchanged: the screens
-// read this module and the shared one, and recount nothing themselves.
-const SCREEN_SOURCE = read('../../../hooks/useTrainWeek.js');
-const STRIP_VIEW_SOURCE = read('../../../components/VolumeStrip.js');
+// RE-POINTED (LOC-1117): Train no longer builds or draws the strip (its Volume row opens
+// the heatmap), so components/VolumeStrip.js is gone and the Train hook reads none of
+// this module. The one reader left is the Progress tab hook; the rule pinned is
+// unchanged: it reads this module and the shared one, and recounts nothing itself.
+const SCREEN_SOURCE = read('../../../hooks/useProgressTab.js');
+const TRAIN_HOOK_SOURCE = read('../../../hooks/useTrainWeek.js');
 // D231 (batch 4): the Progress rows are components/coach/CoachProgress.js now.
 const PROGRESS_SOURCE = read('../../../components/coach/CoachProgress.js');
 
@@ -323,11 +323,11 @@ describe('the module is pure, shares the one definition and never instructs', ()
 
   test('the screen reads this module and the shared one, and recounts nothing itself', () => {
     expect(SCREEN_SOURCE).toMatch(/from '\.\.\/lib\/progress\/volumeStrip';/);
-    expect(SCREEN_SOURCE).toMatch(/import \{ planTrainedMuscles \} from '\.\.\/lib\/volumeLogged';/);
-    expect(STRIP_VIEW_SOURCE).toMatch(/from '\.\.\/lib\/progress\/volumeStrip';/);
     // (`\.workingSets` is the per-muscle credit read the strip must not do.)
     expect(SCREEN_SOURCE).not.toMatch(/calculateWeeklyVolume|getVolumeStatus|weeklyVolume|\.workingSets\b/);
-    expect(STRIP_VIEW_SOURCE).not.toMatch(/calculateWeeklyVolume|getVolumeStatus|weeklyVolume|\.workingSets\b/);
+    // Train builds and draws none of it (LOC-1117: no dead strip model on every render).
+    expect(TRAIN_HOOK_SOURCE).not.toMatch(/volumeStrip|buildVolumeStrip|stripLegendItems|isStripRecoveryWeek/);
+    expect(fs.existsSync(path.resolve(__dirname, '../../../components/VolumeStrip.js'))).toBe(false);
     // And the Progress screen no longer builds or draws it at all.
     expect(PROGRESS_SOURCE).not.toMatch(/progress\/volumeStrip|buildVolumeStrip|<VolumeStrip/);
   });
