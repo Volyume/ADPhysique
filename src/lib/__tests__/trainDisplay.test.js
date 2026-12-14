@@ -26,10 +26,11 @@ describe('buildWorkoutSequence', () => {
     expect(seq[0].detail).toBe('Done · 6 exercises');
     expect(seq[2].detail).toBe('Next · 5 exercises');
   });
-  test('a skipped or ended-early workout is never done and says so', () => {
+  test('an ended-early workout was finished so it is done and says so; a skipped one is not done', () => {
     const seq = buildWorkoutSequence({ sessions: [S('A', 1, SESSION_STATE.ENDED_EARLY)], nextSession: null });
-    expect(seq[0].state).toBe('todo');
-    expect(seq[0].detail).toBe('Ended early');
+    expect(seq[0].state).toBe('done');
+    expect(seq[0].detail).toBe('Done, ended early');
+    expect(buildWorkoutSequence(position)[1].state).toBe('todo');
     expect(buildWorkoutSequence(position)[1].detail).toBe('Skipped');
   });
   test('no position, no sessions: nothing drawn', () => {

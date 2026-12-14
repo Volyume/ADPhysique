@@ -26,6 +26,7 @@ jest.mock('../../lib/database', () => ({
   }),
   getRecentCheckins: jest.fn(() => Promise.resolve([])),
   getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
+  getWeeklySessionStats: jest.fn(() => Promise.resolve({ completed: 1 })),
 }));
 
 // expo-haptics can't construct its native EventEmitter in the bare test env;
@@ -91,7 +92,7 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     expect(source).toMatch(/const loadRequestRef = useRef\(0\);/);
     expect(source).toMatch(/if \(!isCurrentRequest\(\)\) return;[\s\S]*setLoadError\(true\);/);
     expect(source).toMatch(
-      /<EmptyState[\s\S]*icon="warning-outline"[\s\S]*title="Couldn't load your review"[\s\S]*text="Your sessions are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
+      /<EmptyState[\s\S]*icon="alert"[\s\S]*title="Couldn't load your review"[\s\S]*text="Your sessions are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
     );
   });
 

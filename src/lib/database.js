@@ -9855,6 +9855,21 @@ export async function getWeeklySessionStats(userId, weekStart) {
        ${FULL_SESSION_EVIDENCE}`,
     [userId, weekStartMs, weekEnd],
   );
+  // LOC-1118 (owner, 14 Dec): a session the lifter finished counts as done to the lifter, whether or not
+  // a planned exercise was left out. `completed` above stays the coaching evidence (it drops an ended-early
+  // session, and the engine reads it); `finished` is the lifter's own count, which every screen that prints
+  // "N of M sessions" reads. Same week window and the same one-set evidence test, without the ended-early
+  // exclusion.
+  const finishedRow = await d.getFirstAsync(
+    `SELECT COUNT(*) AS finished FROM workouts
+     WHERE user_id = ? AND is_completed = 1 AND started_at >= ? AND started_at < ?
+       AND EXISTS (SELECT 1 FROM workout_sets ws WHERE ws.workout_id = workouts.id)`,
+    [userId, weekStartMs, weekEnd],
+  ).catch((e) => {
+    // Falls back to `completed`, the lower count this read exists to replace, so the failure is logged.
+    logError('database.getWeeklySessionStats.finished', e);
+    return null;
+  });
   const prev4 = await d.getAllAsync(
     `SELECT COUNT(*) AS wk_count FROM workouts
      WHERE user_id = ? AND is_completed = 1
@@ -9997,6 +10012,7 @@ export async function getWeeklySessionStats(userId, weekStart) {
   return {
     completed, planned, plannedIsEstimate: plannedFromPlan == null,
     constraintExcusedSessions, constraintReshapedSessions,
+    finished: Math.max(completed, finishedRow?.finished ?? completed),
   };
 }
 

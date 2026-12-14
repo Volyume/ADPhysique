@@ -7,7 +7,7 @@ import { isWithinInterval } from 'date-fns/isWithinInterval';
 import { useNavigation } from '@react-navigation/native';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup, getCurrentMesocycleWeek } from '../lib/database';
+import { getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup, getCurrentMesocycleWeek, getWeeklySessionStats } from '../lib/database';
 import { calculateWeeklyVolume, shouldDeload, summariseWorkoutSets, buildLast4WeekDeloadBuckets, muscleDisplayName } from '../lib/algorithms';
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
@@ -199,8 +199,10 @@ export default function CoachReviewScreen({ route }) {
   const hasRequestedWeek = Number.isFinite(requestedWeekStart) && requestedWeekStart > 0;
   const t = useTheme();
   // LOC-742 Step 8 (review item 30): the button that opens this screen says
-  // "View coaching review", so the screen carries the same name.
-  const reviewTitle = 'Coaching review';
+  // "View coaching review", so the screen carries the same name. Recovery's "Weekly volume review"
+  // row opens it with no week and no decision behind it, so there the screen carries that row's own
+  // name and never claims to be the coaching review (LOC-1118, R186).
+  const reviewTitle = hasRequestedWeek ? 'Coaching review' : 'Weekly volume review';
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -215,6 +217,9 @@ export default function CoachReviewScreen({ route }) {
   // a set for every secondary it trains (10 bench sets read as 20 "total
   // sets"). Muscle credit is a volume metric; a set total must count sets.
   const [weeklySetCount, setWeeklySetCount] = useState(0);
+  // LOC-1118 (R203, R231): the session count is the decision's own (getWeeklySessionStats `finished`: every
+  // session the lifter finished that has a set, including one ended early), so this review and the decision read the same figure for one week.
+  const [sessionCount, setSessionCount] = useState(null);
   const [progressionWins, setProgressionWins] = useState([]);
   const [deloadResult, setDeloadResult] = useState(null);
   const [weekRange, setWeekRange] = useState({ start: null, end: null });
@@ -255,7 +260,7 @@ export default function CoachReviewScreen({ route }) {
       const weekStartMs = weekStart.getTime();
       const weekEndMs = weekEnd.getTime();
 
-      const [allWorkouts, allSets, lookup, mesoWeek] = await Promise.all([
+      const [allWorkouts, allSets, lookup, mesoWeek, sessionStats] = await Promise.all([
         getAllWorkouts(user.id),
         getCompletedWorkoutSets(user.id),
         // D218 (founder order 2026-10-03, audit F-3): the review REPORTS logged
@@ -268,6 +273,8 @@ export default function CoachReviewScreen({ route }) {
         // Wave C item 1: getCurrentMesocycleWeek already fails closed (returns
         // null on any read error), so no separate try/catch is needed here.
         getCurrentMesocycleWeek(user.id),
+        // A failed read leaves the figure out rather than falling back to a looser count.
+        Promise.resolve().then(() => getWeeklySessionStats(user.id, weekStartMs)).catch(() => null),
       ]);
       if (!isCurrentRequest()) return;
       setCurrentMesoWeek(mesoWeek);
@@ -278,6 +285,8 @@ export default function CoachReviewScreen({ route }) {
         isWithinInterval(new Date(w.startedAt || w.createdAt || 0), { start: weekStart, end: weekEnd }),
       );
       setWeeklyWorkouts(thisWeekWorkouts);
+      const shown = sessionStats?.finished ?? sessionStats?.completed;
+      setSessionCount(Number.isFinite(Number(shown)) ? Number(shown) : null);
 
       // This week's sets
       const thisWeekSets = allSets.filter(
@@ -412,7 +421,7 @@ export default function CoachReviewScreen({ route }) {
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title={reviewTitle} />}>
           <EmptyState
-            icon="warning-outline"
+            icon="alert"
             title="Couldn't load your review"
             text="Your sessions are safe. This is a loading problem, not lost data."
             actionLabel="Try again"
@@ -447,7 +456,7 @@ export default function CoachReviewScreen({ route }) {
         {/* -- No data state -- */}
         {!hasData && (
           <EmptyState
-            icon="barbell-outline"
+            icon="train"
             title={`No sessions logged ${weekWord}`}
             text={isCurrentWeek
               ? 'Complete a session from Train and this review will show you the pattern.'
@@ -463,12 +472,14 @@ export default function CoachReviewScreen({ route }) {
             {/* -- The week in numbers: whole cells that wrap, so three sit across where they fit and the
                    most trained muscle drops whole to the next row at large text (review item 64). -- */}
             <Card padding="md" style={styles.stats}>
-              <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'This week' : 'That week'}</Type>
+              <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'Week so far' : 'That week'}</Type>
               <View style={styles.statsRow}>
-                <View style={styles.stat} accessible accessibilityLabel={`${weeklyWorkouts.length} ${plural(weeklyWorkouts.length, 'session')}`}>
-                  <Type role="big">{String(weeklyWorkouts.length)}</Type>
-                  <Type role="detail" tone="muted">{weeklyWorkouts.length === 1 ? 'session' : 'sessions'}</Type>
-                </View>
+                {sessionCount != null ? (
+                  <View style={styles.stat} accessible accessibilityLabel={`${sessionCount} ${plural(sessionCount, 'session')}`}>
+                    <Type role="big">{String(sessionCount)}</Type>
+                    <Type role="detail" tone="muted">{sessionCount === 1 ? 'session' : 'sessions'}</Type>
+                  </View>
+                ) : null}
                 <View style={styles.stat} accessible accessibilityLabel={`${Math.round(totalSets)} total sets`}>
                   <Type role="big">{String(Math.round(totalSets))}</Type>
                   <Type role="detail" tone="muted">total sets</Type>
@@ -542,7 +553,7 @@ export default function CoachReviewScreen({ route }) {
                       rows.push({
                         key: 'joint',
                         text: `Joint discomfort noted during sessions ${weekWord}`,
-                        subtext: 'If a movement hurts, swap it for a pain-free one, or add the pain under Injuries & limitations so your plan works around it.',
+                        subtext: 'If a movement hurts, swap it for a pain-free one, or add the pain under Injuries and limitations so your plan works around it.',
                       });
                     }
                     return rows.map((r, i) => <InsightRow key={r.key} first={i === 0} text={r.text} subtext={r.subtext} />);

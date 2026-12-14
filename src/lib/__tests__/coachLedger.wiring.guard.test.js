@@ -70,11 +70,9 @@ describe('A3: CoachOutput hold renders as a full receipt', () => {
     expect(COACH).toMatch(/<NavRow\s*\n\s*first\s*\n\s*label="Plan next week's meals"[\s\S]{0,300}onPress=\{openMealPlanChoice\}/);
     expect(COACH).toMatch(/\{ text: 'Fresh week', onPress: \(\) => handlePlanNextWeek\(false\) \}/);
     expect(COACH).toMatch(/\{ text: 'Repeat last week', onPress: \(\) => handlePlanNextWeek\(true\) \}/);
-    // RE-ANCHORED 2026-09-26 (founder order on the Coaching decision
-    // screen, register D206): every quiet action on the screen spells the
-    // same Button treatment "secondary" now (outline is its alias); the
-    // contract, a contained neutral button, is unchanged.
-    expect(COACH).toMatch(/variant="secondary"[\s\S]{0,300}icon="restaurant-outline"/);
+    // RE-ANCHORED 2026-09-26 (D206): every quiet action spells the Button treatment "secondary". LOC-1118: the
+    // icon is the kit glyph "nutrition" (the old Ionicons "restaurant-outline" was the arbitrary icon, R233).
+    expect(COACH).toMatch(/variant="secondary"[\s\S]{0,300}icon="nutrition"/);
     // The hand-rolled pill styles must not return.
     expect(COACH).not.toMatch(/planEditLink: \{/);
   });

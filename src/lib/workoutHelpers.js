@@ -129,6 +129,23 @@ export function swapCarryWeight({ loggedSets = [], entry = null } = {}) {
   return Number.isFinite(fromEntry) && fromEntry > 0 ? fromEntry : null;
 }
 
+/**
+ * How a finished session reads (LOC-1118). The Finish handler records `ended_early` from this, so it is the
+ * one place that decides it: some planned slot has logged sets and some planned slot has none. Sets logged on
+ * an exercise that was swapped out of a slot (`swappedOutSets`) and extra sets on any slot count as work done,
+ * through `slotAllSets`; a swap or extra sets alone never make a session ended early. With nothing logged at
+ * all it is not an ended-early session either (the ordinary empty-session copy stands).
+ *
+ * @param {Array} workoutExercises  the session's slots
+ * @returns {{performed: Array, unperformed: Array, isEndedEarly: boolean}}
+ */
+export function classifyFinish(workoutExercises) {
+  const slots = Array.isArray(workoutExercises) ? workoutExercises : [];
+  const performed = slots.filter((e) => slotAllSets(e).length > 0);
+  const unperformed = slots.filter((e) => slotAllSets(e).length === 0);
+  return { performed, unperformed, isEndedEarly: performed.length > 0 && unperformed.length > 0 };
+}
+
 export function missedExercises(workoutExercises) {
   const out = [];
   (workoutExercises ?? []).forEach((e, index) => {

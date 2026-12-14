@@ -333,6 +333,9 @@ export function executionSummary(sessions = []) {
     endedEarly: count(SESSION_STATE.ENDED_EARLY),
     outstanding: count(SESSION_STATE.OUTSTANDING),
     resolved: list.filter((s) => isResolved(s.state)).length,
+    // LOC-1118 (owner, 14 Dec): what the lifter trained and finished. An ended-early session was trained, so it
+    // counts here; `completed` stays the coaching evidence (never reads a cut-short session as in full).
+    finished: count(SESSION_STATE.COMPLETED) + count(SESSION_STATE.ENDED_EARLY),
   };
 }
 

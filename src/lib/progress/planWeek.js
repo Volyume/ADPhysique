@@ -10,7 +10,9 @@
  * resolveProgrammePosition's result (or null) and the set rows a screen has
  * already loaded; no I/O, no store, no clock of its own.
  *
- * Two different weeks live here and are named apart on purpose:
+ * Two different weeks live here and are named apart on purpose (and every lit cell and counted session the count
+ * does not show is accounted for in the sentence, "Monday's session counted towards week 3", `weekAccountNotes`,
+ * so the count and the cells never read as a contradiction):
  *   - the PLAN week: completed over required for the week the programme is
  *     on (`position.activeWeekIndex`, `programmePosition.js`), which can lag
  *     the calendar when a session is outstanding; the words "in week 2 of
@@ -118,6 +120,65 @@ export function sessionsThisWeek(sets, now = Date.now()) {
   return ids.size;
 }
 
+const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+
+function dayList(items) {
+  const names = [...new Set(items.map((x) => DAY_NAMES[weekdayKey(x.startedAt)]))];
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Account, in words, for every cell this calendar week lights and every counted session that is not on a cell
+ * (owner req 2: the headline, the sentence and the cells never contradict each other). From the position's own
+ * ledger (`blockWorkouts`, each workout's plan week as the resolver attributes it, never matched by date):
+ *   - a workout in this plan week's sessions: no words, it is the count;
+ *   - a workout the ledger attributes to an EARLIER plan week: "Monday's session counted towards week 3";
+ *   - a blank workout or one of a routine the plan does not hold: "Wednesday's workout was outside your plan"
+ *     (plural: "Tuesday and Thursday's workouts were outside your plan");
+ *   - a repeat of a plan routine already counted: "Thursday's session was an extra session";
+ *   - a counted session whose workout started before this calendar week: "1 session was done before this week".
+ * Returns the parts in that order; empty when the cells and the count already agree.
+ * @param {object} position
+ * @param {number} now
+ * @returns {string[]}
+ */
+export function weekAccountNotes(position, now = Date.now()) {
+  const ledger = (Array.isArray(position?.blockWorkouts) ? position.blockWorkouts : [])
+    .filter((x) => Number.isFinite(x?.startedAt));
+  if (ledger.length === 0) return [];
+  const start = localWeekStartMs(now);
+  const end = localWeekEndMs(start);
+  const counted = new Set((Array.isArray(position?.sessions) ? position.sessions : [])
+    .filter((x) => x?.workoutId && (x.state === SESSION_STATE.COMPLETED || x.state === SESSION_STATE.ENDED_EARLY))
+    .map((x) => x.workoutId));
+  const active = Number(position?.activeWeekIndex);
+  const thisWeek = ledger.filter((x) => x.startedAt >= start && x.startedAt < end).sort((a, b) => a.startedAt - b.startedAt);
+  const earlier = thisWeek.filter((x) => !counted.has(x.id) && Number.isFinite(active) && x.weekIndex != null && x.weekIndex < active);
+  const extra = thisWeek.filter((x) => !counted.has(x.id) && !earlier.includes(x));
+  // A workout of a routine the plan owns that is not counted is a repeat: an extra session. A blank workout, or a
+  // routine the plan does not hold, is outside the plan. The two are different facts, so they are said apart.
+  const planRoutines = new Set((Array.isArray(position?.sessions) ? position.sessions : []).map((x) => x?.routineId).filter(Boolean));
+  const repeats = extra.filter((x) => x.routineId && planRoutines.has(x.routineId));
+  const outside = extra.filter((x) => !repeats.includes(x));
+  const notes = [];
+  if (earlier.length > 0) {
+    const weeks = [...new Set(earlier.map((x) => x.weekIndex))];
+    const noun = earlier.length === 1 ? 'session' : 'sessions';
+    notes.push(weeks.length > 1
+      ? `${earlier.length} sessions this week counted towards earlier plan weeks`
+      : `${dayList(earlier)}'s ${noun} counted towards week ${weeks[0]}`);
+  }
+  if (outside.length > 0) {
+    notes.push(`${dayList(outside)}'s ${outside.length === 1 ? 'workout was' : 'workouts were'} outside your plan`);
+  }
+  if (repeats.length > 0) {
+    notes.push(`${dayList(repeats)}'s ${repeats.length === 1 ? 'session was an extra session' : 'sessions were extra sessions'}`);
+  }
+  const before = ledger.filter((x) => counted.has(x.id) && x.startedAt < start).length;
+  if (before > 0) notes.push(`${before} ${before === 1 ? 'session was' : 'sessions were'} done before this week`);
+  return notes;
+}
+
 /**
  * @typedef {object} PlanWeekSummary
  * @property {boolean} hasPlan - a readable programme position with required sessions
@@ -185,7 +246,11 @@ export function buildPlanWeekSummary({
     };
   }
 
-  const done = sessions.filter((s) => s?.state === SESSION_STATE.COMPLETED).length;
+  // LOC-1118: a session the lifter finished counts as done, in full or ended early (the owner's rule); only a
+  // skipped or outstanding one does not.
+  const endedEarlyCount = sessions.filter((s) => s?.state === SESSION_STATE.ENDED_EARLY).length;
+  const skippedCount = sessions.filter((s) => s?.state === SESSION_STATE.SKIPPED_BY_USER).length;
+  const done = sessions.filter((s) => s?.state === SESSION_STATE.COMPLETED).length + endedEarlyCount;
   const required = sessions.length;
   const next = position.nextSession ?? null;
   const nextName = next ? (sessionDisplayName(next, sessions) || null) : null;
@@ -206,8 +271,20 @@ export function buildPlanWeekSummary({
   }
   let nextWords = null;
   if (nextName) nextWords = `${nextName} is next`;
-  else if (weekComplete) nextWords = 'every session done';
-  const subline = nextWords ? `${weekWords} · ${nextWords}` : weekWords;
+  else if (weekComplete) {
+    // The sentence must agree with the headline: "every session done" only when it is N of N. A week closed
+    // by skips says so, and a session cut short is named.
+    const cutShort = endedEarlyCount > 0 ? `${endedEarlyCount} ended early` : null;
+    if (skippedCount > 0) {
+      nextWords = ['week finished', `${skippedCount} skipped`, cutShort].filter(Boolean).join(', ');
+    } else {
+      nextWords = cutShort ? `every session done, ${cutShort}` : 'every session done';
+    }
+  }
+  // LOC-1118 (owner req 2): account for every lit cell and every counted session that is not on a cell, in words
+  // (weekAccountNotes, from the position's own ledger).
+  const accountNote = weekAccountNotes(position, now).join(' · ') || null;
+  const subline = [weekWords, nextWords, accountNote].filter(Boolean).join(' · ');
 
   return {
     hasPlan: true,
@@ -223,6 +300,7 @@ export function buildPlanWeekSummary({
     headlineNumber: `${done} of ${required}`,
     headlineWords: required === 1 ? 'session' : 'sessions',
     subline,
-    accessibilityLabel: `${done} of ${required} ${plural(required, 'session')} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}`,
+    accountNote,
+    accessibilityLabel: `${done} of ${required} ${plural(required, 'session')} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}${accountNote ? ` ${accountNote[0].toUpperCase()}${accountNote.slice(1)}.` : ''}`,
   };
 }

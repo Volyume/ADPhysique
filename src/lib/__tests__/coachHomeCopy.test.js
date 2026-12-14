@@ -9,24 +9,17 @@
  * state is not known to be clear (calm mode, open ED flag, positive screening score, failed read).
  */
 const {
-  progressRowDetail, limitationsLine, reviewDateLabel, buildCoachHomeCopy,
+  limitationsLine, reviewDateLabel, buildCoachHomeCopy,
   trainingVerdict, decisionVerdictLine, checkinDueLine,
-  PROGRESS_ROW_OPEN, PROGRESS_ROW_QUIET, PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL,
+  PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL,
 } = require('../coachHomeCopy');
 
-describe('progressRowDetail fails closed', () => {
-  test('only a known, clear state names body and photos', () => {
-    expect(progressRowDetail({ known: true, suppressed: false })).toBe(PROGRESS_ROW_OPEN);
-    expect(PROGRESS_ROW_OPEN).toBe('Training, body, photos and recovery');
-  });
-  test.each([
-    ['suppressed (calm, open flag, positive screening, failed read)', { known: true, suppressed: true }],
-    ['not yet known', { known: false, suppressed: false }],
-    ['neither known nor clear', { known: false, suppressed: true }],
-  ])('%s: the quiet line, with neither "body" nor "photos"', (_n, state) => {
-    const line = progressRowDetail(state);
-    expect(line).toBe(PROGRESS_ROW_QUIET);
-    expect(line).not.toMatch(/body|photos/i);
+describe('LOC-1118 (R171, R230): Coach holds no Progress shortcut', () => {
+  test('the Progress row and its constants are gone from the copy module', () => {
+    const copy = require('../coachHomeCopy');
+    for (const name of ['progressRowDetail', 'PROGRESS_ROW_LABEL', 'PROGRESS_ROW_OPEN', 'PROGRESS_ROW_QUIET', 'PROGRESS_TARGET', 'PROGRESS_TAB_ROUTE']) {
+      expect(copy[name]).toBeUndefined();
+    }
   });
 });
 
@@ -123,10 +116,12 @@ describe('reviewDateLabel and the status block', () => {
   });
   test('C2 and the decision: the row lines and the history name are the approved words, in one place', () => {
     const { YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB, COACHING_HISTORY_TITLE } = require('../coachHomeCopy');
-    expect(YOUR_WEEK_ROW_SUB).toBe("Your training, eating, weigh-ins and your coach's decision, in one place.");
-    expect(TARGETS_ROW_SUB).toBe('Your daily calories, protein, carbs and fat, and why they are set where they are.');
-    expect(GOAL_LOCK_ROW_SUB).toBe('Set the conservative limit for cutting goals.');
-    expect(WELLBEING_ROW_SUB).toBe('Update the questions behind your safety checks.');
+    // LOC-1118 (R173, R232): one short line each, the long frame sentences are not restored.
+    expect(YOUR_WEEK_ROW_SUB).toBe('Training, eating and weigh-ins in one place.');
+    expect(TARGETS_ROW_SUB).toBe('Calories, protein, carbs and fat.');
+    expect(GOAL_LOCK_ROW_SUB).toBe('The limit for cutting goals.');
+    expect(WELLBEING_ROW_SUB).toBe('Update your answers.');
+    for (const t of [YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB]) expect(t.length).toBeLessThanOrEqual(50);
     expect(COACHING_HISTORY_TITLE).toBe('Coaching history');
     for (const t of [YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB]) expect(t).not.toContain('—');
   });
@@ -134,7 +129,7 @@ describe('reviewDateLabel and the status block', () => {
     expect(PROFILE_ROW_SUB).toBe('Account, settings and privacy');
   });
   test('no em dash in any user-facing line', () => {
-    const all = [PROGRESS_ROW_OPEN, PROGRESS_ROW_QUIET, PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL, JSON.stringify(buildCoachHomeCopy({ weekStart: 1 }))];
+    const all = [PROFILE_ROW_SUB, REVIEW_BUTTON_LABEL, JSON.stringify(buildCoachHomeCopy({ weekStart: 1 }))];
     for (const t of all) expect(t).not.toContain('—');
   });
 });

@@ -26,17 +26,17 @@ const path = require('path');
 const SRC = path.join(__dirname, '..', '..');
 const SHELL = path.join(SRC, 'navigation', 'shellTabs.js');
 const YOU = fs.readFileSync(path.join(__dirname, '..', 'YouScreen.js'), 'utf8');
-const { PROGRESS_TARGET, COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
+const { COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
 
 const combined = fs.existsSync(SHELL);
 const seam = combined ? test : test.skip;
 
 describe('Coach home rows against the shell (runs on the combined tree)', () => {
-  seam('the Progress row opens a tab the redesigned shell registers, at that tab\'s root screen', () => {
+  seam('Progress is its own tab on the bar, so Coach carries no row that opens it (LOC-1118, R171)', () => {
     const { getShellTabs } = require(SHELL);
     const names = getShellTabs(true).map((t) => t.name);
-    expect(names).toContain(PROGRESS_TARGET.tab);
-    expect(PROGRESS_TARGET.screen).toBe('Progress');
+    expect(names).toContain('ProgressTab');
+    expect(YOU).not.toMatch(/ProgressTab|PROGRESS_TARGET/);
   });
 
   seam('the Community row opens a registered tab at Community\'s root screen', () => {
@@ -54,7 +54,7 @@ describe('Coach home rows against the shell (runs on the combined tree)', () => 
 
 describe('what this branch can check on its own', () => {
   test('the targets are tab-plus-screen pairs', () => {
-    for (const target of [PROGRESS_TARGET, COMMUNITY_TARGET]) {
+    for (const target of [COMMUNITY_TARGET]) {
       expect(typeof target.tab).toBe('string');
       expect(typeof target.screen).toBe('string');
     }
