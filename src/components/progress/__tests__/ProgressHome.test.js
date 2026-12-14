@@ -495,6 +495,22 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
     expect(flat(second).flexBasis).toBe('100%');
   });
 
+  test('LOC-1116 R218/R164: every section Rule is a sibling of its block under the page, so all rules share one spacing', () => {
+    // A Rule drawn inside its own block sits on its heading (5 dp) where the others leave the page's block gap (30 dp).
+    const { Rule } = require('../PageParts');
+    const { r } = mount('normal');
+    const rules = r.root.findAllByType(Rule);
+    expect(rules.length).toBe(3);
+    const parents = new Set(rules.map((x) => x.parent));
+    expect(parents.size).toBe(1);
+    // and each rule's next sibling at that level holds the heading it sets off
+    const page = rules[0].parent;
+    const kids = page.children;
+    const headingOf = (c) => (typeof c === 'object' && c.findAll ? c.findAll((n) => n.props && n.props.title).map((n) => n.props.title)[0] : null);
+    const after = rules.map((x) => headingOf(kids[kids.indexOf(x) + 1]));
+    expect(after).toEqual(['Bodyweight', 'Training this week', 'Looking back']);
+  });
+
   test('the Looking back heading is the list\'s top rule: its first row draws no hairline, the next rows do', () => {
     const { r } = mountAt(1);
     const topRule = (label) => flat(hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label) && typeof n.props.onPress === 'function')[0]).borderTopWidth;

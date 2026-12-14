@@ -33,4 +33,34 @@ describe('Today, LOC-1116 conformance', () => {
     expect(week).toMatch(/from '\.\.\/progress\/PageParts'/);
     expect(read('components/progress/PageParts.js')).toContain('size={40}');
   });
+  test('every row and button glyph on Today and Progress is a kit glyph or a meaning, never an Ionicons name (R233)', () => {
+    const { ICON_NAMES } = require('../../Icon');
+    const files = [
+      'components/home/TodayRedesign.js',
+      'components/progress/ProgressHome.js',
+      'components/HomeCommunityIntroCard.js',
+      'components/HomeCommunityTodayRow.js',
+    ];
+    for (const f of files) {
+      // EmptyState and error-state glyphs are not row glyphs; only the row and button props are read.
+      const src = read(f).replace(/<EmptyState[\s\S]*?\/>/g, '');
+      const names = [...src.matchAll(/\b(?:icon|leadingIcon)="([^"]+)"/g)].map((m) => m[1]);
+      for (const n of names) expect({ f, n, kit: ICON_NAMES.includes(n) }).toEqual({ f, n, kit: true });
+      expect({ f, own: /\b(?:icon|leadingIcon)=\{['"]/.test(src) }).toEqual({ f, own: false });
+    }
+  });
+  test('Progress "Looking back" has its rule as a sibling before the block, like the other two (R218, R164)', () => {
+    // The structure itself is pinned by a render in components/progress/__tests__/ProgressHome.test.js; this reads the source.
+    const p = read('components/progress/ProgressHome.js');
+    expect(p).toMatch(/<Rule \/>\s*<View>\s*<SectionHeader title="Looking back"/);
+  });
+  test('the three "Looking back" rows draw no glyph, as the approved frame has them (R233, ruled 14 Dec)', () => {
+    const p = read('components/progress/ProgressHome.js');
+    const block = p.slice(p.indexOf('title="Looking back"'));
+    for (const label of ['Consistency', 'Recaps', 'Year of lifts']) {
+      const row = block.match(new RegExp('<NavRow[^>]*label="' + label + '"[^>]*/>'));
+      expect({ label, found: !!row }).toEqual({ label, found: true });
+      expect({ label, glyph: /\bicon=/.test(row[0]) }).toEqual({ label, glyph: false });
+    }
+  });
 });

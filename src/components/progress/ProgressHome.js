@@ -286,13 +286,15 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         />
       </NavGroup>
 
+      <Rule />
+
       <View>
         <SectionHeader title="Looking back" />
         <NavGroup>
-          {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). */}
-          <NavRow first icon={ICON_MEANING.consistency} label="Consistency" onPress={go('Consistency')} />
+          {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). The three rows draw no glyph, as the approved frame has them (R233, ruled 14 Dec). */}
+          <NavRow first label="Consistency" onPress={go('Consistency')} />
           <NavRow label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
-          <NavRow icon="calendar" label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
+          <NavRow label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
         </NavGroup>
       </View>
     </View>

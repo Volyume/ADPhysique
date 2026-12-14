@@ -13,8 +13,8 @@
  * the grey panel with the morning weight and the Nutrition row (the remaining
  * calories, opening food search), "Your week", "Coaching" (with the block link,
  * the review rows and the coach's brief) and the last workout. The "Since your
- * check-in" pane is not drawn here: its weigh-in count is under "Your week", its weight is the morning-weight row and the rest is on the readiness
- * surface that row opens.
+ * check-in" pane is not drawn here: its weigh-in count is under "Your week", its weight is the
+ * morning-weight row and the rest is on the readiness surface that row opens.
  *
  * It lives apart from HomeScreen.js so the legacy render stays byte-for-byte
  * what it was, and so the redesigned regions can be tested without mounting
@@ -351,7 +351,7 @@ export default function TodayRedesign({ v }) {
       <View testID="home-activation-offer">
         <TodayRow
           first
-                    label={nudge?.title}
+          label={nudge?.title}
           detail={nudge?.body}
           accessibilityLabel={nudge?.title}
           onPress={() => { haptics.selection(); handleStartNextWorkout(false); }}
@@ -443,7 +443,7 @@ export default function TodayRedesign({ v }) {
     <View testID="home-plateau-note">
       <TodayRow
         first
-                label={plateauBanner.line}
+        label={plateauBanner.line}
         accessibilityLabel={plateauBanner.line}
         onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId }); }}
       />
