@@ -69,7 +69,9 @@ describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
     // RE-POINTED (LOC-872, F-429): the redesigned row now carries the feature's one
     // name, "Injuries & limitations" (the approved Coach frame's spelling), so the
     // literal may appear once, and only inside the gated row checked below.
-    expect(coach.split('label="Injuries & limitations"')).toHaveLength(2);
+    // RE-POINTED (LOC-1118, R226): the Coach row says "Injuries and limitations" (the frame's wording); "&" against
+    // "and" app-wide is an open owner question (owner question 3), so either spelling appears exactly once.
+    expect(coach.split('label="Injuries & limitations"').length - 1 + coach.split('label="Injuries and limitations"').length - 1).toBe(1);
     expect(coach).not.toContain('<SectionLabel>Your body</SectionLabel>');
     // RE-POINTED (LOC-847 combine of Step 8): the redesigned Coach draws one
     // "Injuries and limitations" row (suggestion S7), only when a limitation is
@@ -80,7 +82,7 @@ describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
     const gateAt = coach.lastIndexOf('{limitationsLine(limitationCount) ? (', door);
     expect(gateAt).toBeGreaterThan(-1);
     expect(coach.slice(gateAt, door)).not.toContain(') : null}');
-    expect(coach.indexOf('label="Injuries & limitations"')).toBeGreaterThan(gateAt);
+    expect(coach.indexOf('label="Injuries and limitations"')).toBeGreaterThan(gateAt);
     expect(coach).not.toContain('hytSummary');
     expect(coach).not.toContain('howYouTrainSummary');
   });

@@ -134,6 +134,7 @@ import {
   entryIsLifterInput,
   formatLoggedSet,
   slotAllSets,
+  classifyFinish,
   swapExerciseInSlot,
   swapCarryWeight,
   formatSeconds,
@@ -5330,9 +5331,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Detected from the real session, not assumed: some exercise has logged
     // sets and some planned exercise has none. With nothing logged at all
     // this is not an ended-early session and the existing copy stands.
-    const performed = snapshotExercises.filter((e) => slotAllSets(e).length > 0);
-    const unperformed = snapshotExercises.filter((e) => slotAllSets(e).length === 0);
-    const isEndedEarly = performed.length > 0 && unperformed.length > 0;
+    const { isEndedEarly } = classifyFinish(snapshotExercises);
 
     const endedEarlyWeekId = activeWorkout?.mesocycleWeekId ?? progressionWeekId;
     const endedEarlyRoutineId = activeWorkout?.routineId ?? null;

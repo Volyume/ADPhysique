@@ -176,8 +176,9 @@ describe('RESOLUTION THROUGH PRODUCTION', () => {
     const p = await resolveProgrammePosition('u1');
     expect(p.weekResolved).toBe(true);
     expect(p.execution).toEqual({
-      required: 3, completed: 1, skipped: 1, endedEarly: 1, outstanding: 0, resolved: 3,
+      required: 3, completed: 1, skipped: 1, endedEarly: 1, outstanding: 0, resolved: 3, finished: 2,
     });
+    // RE-POINTED (LOC-1118): `finished` is the lifter's count (completed plus ended early); `completed` is unchanged.
     expect(p.execution.resolved).not.toBe(p.execution.completed);
   });
 });
@@ -394,7 +395,12 @@ describe('THE POINTER IS RETIRED', () => {
     const plans = read('screens/PlansScreen.js');
     expect(home).toMatch(/mesocycleWeekId:\s*programmePosition\?\.activeWeekId/);
     // RE-POINTED (F-296): the pending week reaches createWorkout in the one shared start path.
-    expect(read('lib/sessionStart.js')).toMatch(/mesocycleWeekId:\s*pending\.mesocycleWeekId/);
+    // RE-POINTED (LOC-1118, 14 Dec 2026): a door's own week still wins, and a door with none gets the week that owes
+    // the routine from owedWeekIdForRoutine (pinned in sessionStart.owedWeek.loc1118.test.js), so the week reaching
+    // createWorkout is the `mesocycleWeekId` local of the shared start path.
+    const start = read('lib/sessionStart.js');
+    expect(start).toMatch(/pending\.mesocycleWeekId !== undefined\s*\?\s*pending\.mesocycleWeekId\s*:\s*await owedWeekIdForRoutine/);
+    expect(start).toMatch(/\.\.\.readiness,\s*mesocycleWeekId,/);
     expect(plans).toMatch(/mesocycleWeekId:\s*position\?\.activeWeekId/);
   });
 

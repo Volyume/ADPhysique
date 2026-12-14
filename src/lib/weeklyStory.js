@@ -69,24 +69,24 @@ function chapter(key, icon, heading, body, empty = false) {
 }
 
 function buildTrainingChapter({ sessionStats, prsThisWeek }) {
-  const completed = sessionStats?.completed;
+  const completed = sessionStats?.finished ?? sessionStats?.completed;
   const planned = sessionStats?.planned;
   if (!Number.isFinite(completed) || !Number.isFinite(planned) || planned <= 0) {
-    return chapter('training', 'barbell-outline', 'Training', 'No sessions logged this week yet.', true);
+    return chapter('training', 'train', 'Training', 'No sessions logged this week yet.', true);
   }
   let body = `You trained ${completed} of ${planned} planned session${planned === 1 ? '' : 's'} this week.`;
   const prs = Number.isFinite(prsThisWeek) ? prsThisWeek : 0;
   if (prs > 0) {
     body += ` You set ${prs} new PR${prs === 1 ? '' : 's'}.`;
   }
-  return chapter('training', 'barbell-outline', 'Training', body, false);
+  return chapter('training', 'train', 'Training', body, false);
 }
 
 function buildEatingChapter({ intake, targetKcal }) {
   const daysLogged = intake?.daysLogged;
   const avgKcal = intake?.avgKcal;
   if (!Number.isFinite(daysLogged) || daysLogged <= 0 || !Number.isFinite(avgKcal)) {
-    return chapter('eating', 'nutrition-outline', 'Eating', 'No meals logged in the last 7 days.', true);
+    return chapter('eating', 'nutrition', 'Eating', 'No meals logged in the last 7 days.', true);
   }
   let body = `You logged food on ${daysLogged} of the last 7 days, averaging ${formatCount(avgKcal)} kcal a day.`;
   // CAMPAIGN 18 JOB 20 (question 7: "is another consumer capable of saying the
@@ -118,12 +118,12 @@ function buildEatingChapter({ intake, targetKcal }) {
       body += ` That's below your ${formatCount(targetKcal)} kcal target.`;
     }
   }
-  return chapter('eating', 'nutrition-outline', 'Eating', body, false);
+  return chapter('eating', 'nutrition', 'Eating', body, false);
 }
 
 function buildBodyChapter({ trend, hasEnoughWeightData, suppress }) {
   if (!trend || !hasEnoughWeightData) {
-    return chapter('body', 'trending-up-outline', 'Weighing in', 'Not enough weigh-ins yet to show a trend this week.', true);
+    return chapter('body', 'trendUp', 'Weighing in', 'Not enough weigh-ins yet to show a trend this week.', true);
   }
   if (suppress) {
     // Direction-only, no numbers, no rate label — same contract as
@@ -137,11 +137,11 @@ function buildBodyChapter({ trend, hasEnoughWeightData, suppress }) {
     } else {
       body = 'Your weight trend has been drifting down.';
     }
-    return chapter('body', 'trending-up-outline', 'Weighing in', body, false);
+    return chapter('body', 'trendUp', 'Weighing in', body, false);
   }
   const label = trend.deltaLabel || 'Calculating…';
   const body = trendInBand(trend) ? `${label}, on target for your goal.` : `${label}.`;
-  return chapter('body', 'trending-up-outline', 'Weighing in', body, false);
+  return chapter('body', 'trendUp', 'Weighing in', body, false);
 }
 
 function buildDecisionChapter({ coachOutput, isCurrentWeek }) {

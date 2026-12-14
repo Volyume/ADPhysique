@@ -17,7 +17,7 @@
  *   3. Review item 27: Community sits in "Community and profile", not under
  *      "Safety checks"; the profile line (S8) is the neutral "Account,
  *      settings and privacy"; the header gear is gone with it.
- *   4. Suggestion S7: "Injuries & limitations" only when one is recorded.
+ *   4. Suggestion S7: "Injuries and limitations" only when one is recorded.
  *   5. The status block: "View coaching review" opens CoachReview and states no
  *      verdict about the person's training.
  *
@@ -302,7 +302,7 @@ const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGu
 preloadModuleGraph(require.resolve('../YouScreen'));
 const { localWeekStartMs } = require('../../lib/dayKey');
 const { PHASE_LABELS } = require('../../lib/coachingGoals');
-const { PROGRESS_TARGET, COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
+const { COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
 
 const origConsoleError = console.error;
 beforeAll(() => {
@@ -432,73 +432,53 @@ async function arrange({
 const flat = (tree) => flattenText(tree);
 
 
-// ─── 1. One Progress row on Coach, none of Progress's figures ─────────────
-// RE-PINNED (LOC-978, render pass 2, C2): the approved Coach frame keeps the Progress row beside the Progress
-// tab (src/preview/b/coach/Home.js: "Progress / Training, body, photos and recovery"). LOC-866 had removed it
-// and pinned its absence; the render check found the row missing. The row holds NONE of Progress's figures and
-// its line fails closed (item 26, S15).
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
-describe('Coach home: one Progress row, no Progress figures (owner brief section 7, item 26; render pass 2, C2)', () => {
-  test('the Progress sections are gone and the one Progress row is there, with the approved line', async () => {
+// LOC-1118 (owner brief section 7, R171 and R230): Progress is its own tab, so Coach carries no row that only
+// opens it, and none of Progress's figures or its photos and body words (S15: nothing on Coach says "body" or
+// "photos" under calm mode, an open ED flag, a positive screening score or a failed read).
+describe('Coach home: no Progress shortcut and no Progress figures (owner brief section 7, R171, R230)', () => {
+  test('the Progress row and the Progress sections are gone', async () => {
     await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], daysPerWeek: 4 } });
     const { tree } = await mountCoach();
     const text = flat(tree);
-    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery']) {
+    for (const gone of ['Your progress', 'Looking back', 'Consistency', 'Recaps', 'Year of lifts', 'Progress photos', 'Recovery', 'Training, body, photos and recovery', 'Training and recovery']) {
       expect({ gone, present: text.includes(gone) }).toEqual({ gone, present: false });
     }
-    expect(byLabel(tree, 'Progress. Training, body, photos and recovery')).toHaveLength(1);
-    expect(byLabel(tree, /^Progress/)).toHaveLength(1);
-  });
-
-  test('the row opens the Progress tab at its root screen, and sits after Your week', async () => {
-    await arrange({});
-    const { tree, nav } = await mountCoach();
-    const text = flat(tree);
-    expect(text.indexOf('Your week')).toBeLessThan(text.indexOf('Training, body, photos and recovery'));
-    expect(text.indexOf('Training, body, photos and recovery')).toBeLessThan(text.indexOf('Your coaching setup'));
-    press(tree, /^Progress\./);
-    expect(nav.navigate).toHaveBeenCalledWith(PROGRESS_TARGET.tab, { screen: PROGRESS_TARGET.screen, initial: false });
+    expect(byLabel(tree, /^Progress/)).toHaveLength(0);
   });
 
   test.each([
+    ['normal', {}],
     ['calm mode', { wellbeing: 'calm' }],
     ['an open ED flag', { edFlag: { id: 'f1', userId: 'u1' } }],
     ['a positive screening score', { profile: { scoffScore: 3 } }],
-  ])('%s: the row says only "Training and recovery", and no body figure or photos word is anywhere on Coach', async (_name, opts) => {
+    ['a failed read', { history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], readFails: true }],
+  ])('%s: no body figure or photos word is anywhere on Coach', async (_name, opts) => {
     await arrange(opts);
     const { tree } = await mountCoach();
     const text = flat(tree);
-    expect(byLabel(tree, 'Progress. Training and recovery')).toHaveLength(1);
     expect(text).not.toMatch(/\bkg\b|\bst\b|\blb\b/);
     expect(text).not.toMatch(/photos/i);
     expect(text).not.toMatch(/\bbody\b/i);
   });
-
-  test('a failed read fails closed: the quiet line, never the open one', async () => {
-    await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], readFails: true });
-    const { tree } = await mountCoach();
-    expect(flat(tree)).toContain('Could not refresh Coach');
-    expect(byLabel(tree, 'Progress. Training and recovery')).toHaveLength(1);
-    expect(flat(tree)).not.toMatch(/photos/i);
-  });
 });
 
-// ─── 1b. The row lines the approved frame words (render pass 2, C2) ───────
-describe('Coach home: the row lines are the approved wording, from one place', () => {
-  test('Your week, Nutrition targets, Goal lock and Wellbeing check carry the approved sentences', async () => {
+// ─── 1b. The row lines, one short line each (LOC-1118, R173 and R232) ─────
+describe('Coach home: the row lines are one short line each', () => {
+  test('Your week, Nutrition targets, Goal lock and Wellbeing check carry the short sentences, not the long ones', async () => {
     await arrange({});
     const { tree } = await mountCoach();
     const text = flat(tree);
     for (const line of [
-      "Your training, eating, weigh-ins and your coach's decision, in one place.",
-      'Your daily calories, protein, carbs and fat, and why they are set where they are.',
-      'Set the conservative limit for cutting goals.',
-      'Update the questions behind your safety checks.',
+      'Training, eating and weigh-ins in one place.',
+      'Calories, protein, carbs and fat.',
+      'The limit for cutting goals.',
+      'Update your answers.',
     ]) expect({ line, present: text.includes(line) }).toEqual({ line, present: true });
-    for (const short of ['The limit for cutting goals', 'Update your answers']) {
-      expect({ short, present: text.includes(short) }).toEqual({ short, present: false });
+    for (const long of ["Your training, eating, weigh-ins and your coach's decision, in one place.", 'and why they are set where they are', 'Set the conservative limit', 'Update the questions behind']) {
+      expect({ long, present: text.includes(long) }).toEqual({ long, present: false });
     }
   });
 });
@@ -565,8 +545,8 @@ describe('Coach home, redesigned: Community and profile (item 27, S8)', () => {
     expect(COMMUNITY_TARGET).toEqual({ tab: 'CommunityTab', screen: 'Community' });
   });
 
-  test('the two row targets are tab-plus-screen pairs, so neither is a bare tab name that a stale stack could answer', () => {
-    for (const target of [PROGRESS_TARGET, COMMUNITY_TARGET]) {
+  test('the Community row target is a tab-plus-screen pair, so it is not a bare tab name that a stale stack could answer', () => {
+    for (const target of [COMMUNITY_TARGET]) {
       expect(typeof target.tab).toBe('string');
       expect(typeof target.screen).toBe('string');
     }
@@ -580,27 +560,27 @@ describe('Coach home, redesigned: Community and profile (item 27, S8)', () => {
 });
 
 // ─── 4. Injuries line only if recorded ────────────────────────────────────
-describe('Coach home, redesigned: Injuries & limitations only when recorded (S7)', () => {
+describe('Coach home, redesigned: Injuries and limitations only when recorded (S7)', () => {
   const store = () => require('../../lib/capability/store');
   test('none recorded: no line', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [], episodes: [], history: [], unavailable: false }));
     const { tree } = await mountCoach();
-    expect(flat(tree)).not.toContain('Injuries & limitations');
+    expect(flat(tree)).not.toContain('Injuries and limitations');
   });
   test('one recorded: the line says so and opens its screen', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [{ id: 'a' }], episodes: [], history: [], unavailable: false }));
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, 'Injuries & limitations. 1 limitation applied')).toHaveLength(1);
-    press(tree, /^Injuries & limitations\./);
+    expect(byLabel(tree, 'Injuries and limitations. 1 limitation applied')).toHaveLength(1);
+    press(tree, /^Injuries and limitations\./);
     expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
   });
   test('a failed read draws no line', async () => {
     await arrange({});
     patch(store(), 'loadCapabilityState', async () => ({ baseline: [], episodes: [], history: [], unavailable: true }));
     const { tree } = await mountCoach();
-    expect(flat(tree)).not.toContain('Injuries & limitations');
+    expect(flat(tree)).not.toContain('Injuries and limitations');
   });
 });
 

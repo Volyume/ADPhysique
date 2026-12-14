@@ -14,9 +14,9 @@
  *     screening score and a failed read);
  *   - one grey panel row: the weekly check-in with its real status or due day, or this
  *     week's decision once it exists, with whether the plan changed;
- *   - Your week, Past decisions and the one Progress row (LOC-978, render pass 2, C2: the approved
- *     frame keeps the row that opens the Progress tab as well as the tab itself; it holds none of
- *     Progress's figures and its line fails closed, lib/coachHomeCopy.js `progressRowDetail`);
+ *   - Your week and Past decisions. There is no Progress row: Progress is its own tab, so a Coach row
+ *     that only opened it was a redundant shortcut (LOC-1118, owner brief section 7: "Remove the
+ *     redundant Progress shortcut now that Progress has its own dedicated tab");
  *   - Your coaching setup, Safety checks, Community and profile (compact hairline rows).
  * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
  * navigation/shellRouting.js, so Coach never receives it.
@@ -57,8 +57,8 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
-  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine, progressRowDetail,
-  COMMUNITY_TARGET, PROGRESS_TARGET, PROGRESS_ROW_LABEL, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
+  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine,
+  COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
 } from '../lib/coachHomeCopy';
 
@@ -430,17 +430,6 @@ export default function YouScreen({ navigation }) {
               onPress={() => navigation.navigate('CoachHeldHistory')}
             />
           ) : null}
-          {/* C2 (render pass 2): the approved Coach frame keeps this row beside the Progress tab. Its line
-              names only what the tab shows and fails closed (S15): the quiet words until the state is
-              known and clear, so "body" and "photos" are never said under calm mode, an open ED flag, a
-              positive screening score or a failed read. */}
-          {coachingSetUp ? (
-            <NavRow
-              label={PROGRESS_ROW_LABEL}
-              sub={progressRowDetail({ known: !!coachReadiness && !loadError, suppressed })}
-              onPress={() => navigateCrossTab(navigation, PROGRESS_TARGET.tab, PROGRESS_TARGET.screen)}
-            />
-          ) : null}
         </View>
 
         {/* FOUNDER DECISION (fully free, no tier split): the coaching setup renders for everyone.
@@ -463,7 +452,7 @@ export default function YouScreen({ navigation }) {
             {limitationsLine(limitationCount) ? (
               // Suggestion S7: only when one is recorded.
               <NavRow
-                label="Injuries & limitations"
+                label="Injuries and limitations"
                 sub={limitationsLine(limitationCount)}
                 onPress={() => navigation.navigate('HowYouTrain')}
               />

@@ -124,7 +124,7 @@ export async function gatherWidgetInputs(userId) {
   // the factual session count for the week.
   return {
     nextSession,
-    consistency: { completed: stats?.completed ?? 0, planned },
+    consistency: { completed: stats?.finished ?? stats?.completed ?? 0, planned },
     friends,
     // Review 2026-09-11 finding 6a: the second stage below reads this to
     // skip a network call while today's count is fresh enough.

@@ -75,6 +75,7 @@ jest.mock('../../lib/database', () => ({
   }),
   getRecentCheckins: jest.fn(() => Promise.resolve([])),
   getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
+  getWeeklySessionStats: jest.fn(() => Promise.resolve({ completed: 1 })),
 }));
 
 jest.mock('expo-haptics', () => ({
@@ -101,9 +102,9 @@ const flush = () => act(async () => { await Promise.resolve(); await Promise.res
 // later store update, after the file has ended, and the useTheme mock then `require`s into a torn-down
 // Jest environment: every test passes but Jest exits 1, which fails an in-band CI job.
 const mounted = [];
-async function mount() {
+async function mount(route) {
   let tree;
-  await act(async () => { tree = create(<CoachReviewScreen />); });
+  await act(async () => { tree = create(<CoachReviewScreen route={route} />); });
   mounted.push(tree);
   await flush();
   return tree;
@@ -143,9 +144,15 @@ describe('CoachReviewScreen, redesigned', () => {
   });
 
   test('item 30: the screen carries the name of the button that opens it', async () => {
-    const tree = await mount();
+    const tree = await mount({ params: { weekStart: mockNow } });
     expect(texts(tree)).toContain('Coaching review');
     expect(texts(tree)).not.toContain('Weekly volume review');
+  });
+
+  test('LOC-1118 (R186): opened from Recovery with no week and no decision, it carries that row\'s own name', async () => {
+    const tree = await mount();
+    expect(texts(tree)).toContain('Weekly volume review');
+    expect(texts(tree)).not.toContain('Coaching review');
   });
 
   test('item 64: the stats row wraps whole cells, each sized by its own content, with no divider', async () => {

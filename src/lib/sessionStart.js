@@ -14,6 +14,9 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createWorkout } from './database';
+import { resolveProgrammePosition } from './programmePosition';
+import { SESSION_STATE } from './blockProgression';
+import { logError } from './errorLog';
 import { computeAndLogSessionAdjustments } from './sessionAdjustments';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 
@@ -32,6 +35,32 @@ export async function isReadinessAskOff() {
 }
 
 /**
+ * LOC-1118: the plan week a started routine counts towards, decided in ONE place for every door.
+ *
+ * `createWorkout` attributes a start with no week to the CALENDAR week. When the programme week lags the calendar
+ * (a session is still owed from an earlier week), a door that did not pass the programme's week (Plan detail, the
+ * Plans template start, Routine detail, Repeat) filed the lifter's Lower B under the calendar week, so the
+ * resolver never matched it to the Lower B the plan owed and the Progress card called it "not one of the plan's
+ * sessions". A routine the programme is waiting for now counts in the week that owes it, whichever door started
+ * it. A routine the plan is not waiting for (a repeat of one already counted, a routine outside the plan, a blank
+ * workout) keeps the calendar attribution: it is an extra, and the card says so. An unreadable position is not
+ * evidence, so it also keeps the calendar attribution. Returns a week id, or undefined for "no authoritative week".
+ */
+export async function owedWeekIdForRoutine(userId, routineId) {
+  if (!userId || !routineId) return undefined;
+  try {
+    const position = await resolveProgrammePosition(userId);
+    const owed = (position?.sessions ?? []).some(
+      (s) => s.routineId === routineId && s.state === SESSION_STATE.OUTSTANDING,
+    );
+    return owed ? (position.activeWeekId ?? undefined) : undefined;
+  } catch (e) {
+    logError('sessionStart.owedWeekIdForRoutine', e, { userId, routineId });
+    return undefined;
+  }
+}
+
+/**
  * Create the workout, make it the live one, open the logger and compute the
  * session adjustments in the background (never delaying the session opening).
  * `pending` is { routineId, initialExercises, starter?, routineName?,
@@ -40,10 +69,15 @@ export async function isReadinessAskOff() {
 export async function commitSessionStart({
   userId, pending, intent, readiness, startWorkout, setSessionAdjustments, navigation,
 }) {
+  // A door that already holds the programme's week (Today, Train's next workout) passes it; every other door
+  // leaves it undefined and the producer decides here, so no door can file a session under the wrong week.
+  const mesocycleWeekId = pending.mesocycleWeekId !== undefined
+    ? pending.mesocycleWeekId
+    : await owedWeekIdForRoutine(userId, pending.routineId);
   const workout = await createWorkout(userId, pending.routineId, {
     intent,
     ...readiness,
-    mesocycleWeekId: pending.mesocycleWeekId,
+    mesocycleWeekId,
   });
   startWorkout(workout, pending.initialExercises);
   // Always pass starterSession explicitly so a normal start can never inherit

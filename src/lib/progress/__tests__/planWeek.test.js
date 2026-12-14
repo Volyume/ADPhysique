@@ -35,7 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 import {
-  buildPlanWeekSummary, trainedDayKeys, sessionsThisWeek, weekdayKey, sessionDayKeysThisWeek,
+  buildPlanWeekSummary, weekAccountNotes, trainedDayKeys, sessionsThisWeek, weekdayKey, sessionDayKeysThisWeek,
 } from '../planWeek';
 import { SESSION_STATE } from '../../blockProgression';
 import { RECOVERY_STATE } from '../../recoveryState';
@@ -90,7 +90,7 @@ describe('buildPlanWeekSummary with a plan', () => {
     expect(vm.trainedDays).toEqual(['mon', 'tue', 'wed']);
   });
 
-  test('"done" counts completed sessions only; skipped and ended-early sessions are resolved, not done', () => {
+  test('"done" counts every session the lifter finished (full or ended early); a skipped one is not done', () => {
     const sessions = [
       session('Upper A', 1, SESSION_STATE.COMPLETED),
       session('Lower A', 2, SESSION_STATE.SKIPPED_BY_USER),
@@ -98,9 +98,74 @@ describe('buildPlanWeekSummary with a plan', () => {
       session('Lower B', 4, SESSION_STATE.OUTSTANDING),
     ];
     const vm = buildPlanWeekSummary({ position: position({ sessions }), now: NOW });
-    expect(vm.done).toBe(1);
+    expect(vm.done).toBe(2);
     expect(vm.required).toBe(4);
-    expect(vm.headlineNumber).toBe('1 of 4');
+    expect(vm.headlineNumber).toBe('2 of 4');
+  });
+
+  // LOC-1118, the owner's "2 of 4 sessions" with four trained days: two sessions were finished with a planned
+  // exercise left out (ended early). The headline, the sentence and the day cells must not contradict.
+  test('four finished sessions, two ended early: 4 of 4 and "every session done", never 2 of 4', () => {
+    const sessions = [
+      session('Upper A', 1, SESSION_STATE.COMPLETED),
+      session('Lower A', 2, SESSION_STATE.ENDED_EARLY),
+      session('Upper B', 3, SESSION_STATE.COMPLETED),
+      session('Lower B', 4, SESSION_STATE.ENDED_EARLY),
+    ];
+    const vm = buildPlanWeekSummary({ position: position({ sessions, nextSession: null, weekResolved: true }), now: NOW });
+    expect(vm.headlineNumber).toBe('4 of 4');
+    expect(vm.subline).toContain('every session done');
+    expect(vm.subline).toContain('2 ended early');
+  });
+
+  // LOC-1118 owner req 2: the wording from the position's own ledger (the real resolver is driven in
+  // src/__tests__/planWeek.carriedWeek.loc1118.test.js).
+  test('weekAccountNotes accounts for earlier-week, non-plan and before-this-week workouts, and only those', () => {
+    const sessions = [
+      { ...session('Upper A', 1, SESSION_STATE.COMPLETED), workoutId: 'cur' },
+      { ...session('Lower A', 2, SESSION_STATE.COMPLETED), workoutId: 'old' },
+      session('Upper B', 3, SESSION_STATE.OUTSTANDING),
+    ];
+    const ledger = [
+      { id: 'cur', startedAt: at(1), weekIndex: 2 },
+      { id: 'old', startedAt: at(-3), weekIndex: 2 },
+      { id: 'e3', startedAt: at(0), weekIndex: 1 },
+      { id: 'blank', startedAt: at(2), weekIndex: 2, routineId: null },
+    ];
+    expect(weekAccountNotes(position({ sessions, blockWorkouts: ledger }), NOW)).toEqual([
+      "Monday's session counted towards week 1",
+      "Wednesday's workout was outside your plan",
+      '1 session was done before this week',
+    ]);
+    const withRoutines = [{ routineId: 'r_a', workoutId: 'z', state: 'completed' }];
+    const outsideTwo = [{ id: 'p', startedAt: at(1), weekIndex: 2, routineId: null }, { id: 'q', startedAt: at(3), weekIndex: 2, routineId: null }];
+    expect(weekAccountNotes({ sessions: withRoutines, activeWeekIndex: 2, blockWorkouts: outsideTwo }, NOW))
+      .toEqual(["Tuesday and Thursday's workouts were outside your plan"]);
+    const repeatOne = [{ id: 'p', startedAt: at(1), weekIndex: 2, routineId: 'r_a' }];
+    expect(weekAccountNotes({ sessions: withRoutines, activeWeekIndex: 2, blockWorkouts: repeatOne }, NOW))
+      .toEqual(["Tuesday's session was an extra session"]);
+    const repeatTwo = [...repeatOne, { id: 'q', startedAt: at(3), weekIndex: 2, routineId: 'r_a' }];
+    expect(weekAccountNotes({ sessions: withRoutines, activeWeekIndex: 2, blockWorkouts: repeatTwo }, NOW))
+      .toEqual(["Tuesday and Thursday's sessions were extra sessions"]);
+    const two = [{ id: 'x', startedAt: at(0), weekIndex: 1 }, { id: 'y', startedAt: at(1), weekIndex: 1 }];
+    expect(weekAccountNotes(position({ sessions, blockWorkouts: two }), NOW)[0]).toBe("Monday and Tuesday's sessions counted towards week 1");
+    const mixed = [{ id: 'x', startedAt: at(0), weekIndex: 1 }, { id: 'y', startedAt: at(1), weekIndex: 0 }];
+    expect(weekAccountNotes(position({ sessions, blockWorkouts: mixed }), NOW)[0]).toBe('2 sessions this week counted towards earlier plan weeks');
+    const vm = buildPlanWeekSummary({ position: position({ sessions, blockWorkouts: [{ id: 'e3', startedAt: at(0), weekIndex: 1 }] }), now: NOW });
+    expect(vm.subline).toBe("in week 2 of your plan · Upper B is next · Monday's session counted towards week 1");
+    expect(vm.accessibilityLabel).toContain("Monday's session counted towards week 1.");
+    expect(buildPlanWeekSummary({ position: position({ sessions, blockWorkouts: [] }), now: NOW }).accountNote).toBeNull();
+  });
+
+  test('"every session done" never prints beside a lower count: a week closed by a skip says so', () => {
+    const sessions = [
+      session('Upper A', 1, SESSION_STATE.COMPLETED),
+      session('Lower A', 2, SESSION_STATE.SKIPPED_BY_USER),
+    ];
+    const vm = buildPlanWeekSummary({ position: position({ sessions, nextSession: null, weekResolved: true }), now: NOW });
+    expect(vm.headlineNumber).toBe('1 of 2');
+    expect(vm.subline).not.toContain('every session done');
+    expect(vm.subline).toContain('1 skipped');
   });
 
   test('a duplicate session name is qualified exactly as Home qualifies it (sessionDisplayName)', () => {

@@ -135,7 +135,7 @@ export default function TodayRedesign({ v }) {
   // The week's count is the resolver's own (programmePosition.execution, executionSummary in
   // blockProgression.js), the one Train and Coach read, never counted again here.
   const doneOfWeek = programmePosition?.execution?.required > 0
-    ? { done: programmePosition.execution.completed, of: programmePosition.execution.required }
+    ? { done: programmePosition.execution.finished ?? programmePosition.execution.completed, of: programmePosition.execution.required }
     : null;
   const anotherSession = {
     label: 'Do another session',

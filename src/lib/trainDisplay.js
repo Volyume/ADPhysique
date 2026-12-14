@@ -16,8 +16,8 @@ import { splitLabel } from './planDiff';
 
 /**
  * The week's workouts in programme order for the sequence list.
- * A skipped or ended-early workout is resolved for progression but was NOT done, so it never reads as done:
- * it stays "to do" with its own word.
+ * A workout the lifter finished is done, in full or ended early (owner, 14 Dec: a finished session counts); a
+ * skipped one was not done, so it stays "to do" with its own word.
  * @param {{ sessions?: Array<object>, nextSession?: object|null }|null} position resolveProgrammePosition's result
  * @param {Record<string, number>} [exerciseCounts] exercises per routine id
  * @returns {Array<{ key: string, routineId: string|null, name: string, state: 'done'|'next'|'todo', detail: string }>}
@@ -29,14 +29,14 @@ export function buildWorkoutSequence(position, exerciseCounts = {}) {
     .filter((s) => s && (s.name || s.routineId))
     .map((s, i) => {
       const isNext = !!next && (next.routineId != null ? next.routineId === s.routineId : next.order === s.order);
-      const done = s.state === SESSION_STATE.COMPLETED;
+      const done = s.state === SESSION_STATE.COMPLETED || s.state === SESSION_STATE.ENDED_EARLY;
       let state = 'todo';
       if (done) state = 'done';
       else if (isNext) state = 'next';
       const count = Number(exerciseCounts?.[s.routineId]);
       let detail = Number.isFinite(count) && count > 0 ? `${count} exercise${count === 1 ? '' : 's'}` : '';
       if (s.state === SESSION_STATE.SKIPPED_BY_USER) detail = detail ? `Skipped · ${detail}` : 'Skipped';
-      else if (s.state === SESSION_STATE.ENDED_EARLY) detail = detail ? `Ended early · ${detail}` : 'Ended early';
+      else if (s.state === SESSION_STATE.ENDED_EARLY) detail = detail ? `Done, ended early · ${detail}` : 'Done, ended early';
       else if (done) detail = detail ? `Done · ${detail}` : 'Done';
       else if (isNext) detail = detail ? `Next · ${detail}` : 'Next';
       return {

@@ -43,6 +43,7 @@ jest.mock('../../lib/database', () => ({
   getExerciseLookup: jest.fn(),
   getRecentCheckins: jest.fn(() => Promise.resolve([])),
   getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
+  getWeeklySessionStats: jest.fn(() => Promise.resolve({ completed: 1 })),
 }));
 
 jest.mock('expo-haptics', () => ({
@@ -173,7 +174,7 @@ describe('D218 (F-3): the Training review credits every logged set through the u
   test('a lookup that resolves nothing never crashes the review: the sessions card still renders, never the error state', async () => {
     database.getExerciseLookup.mockImplementation(() => Promise.resolve(undefined));
     const t = texts(await mount());
-    expect(t).toContain('This week'); // RE-PINNED (LOC-866, F-136): the stats panel's heading
+    expect(t).toContain('Week so far'); // RE-PINNED (LOC-1118): the current week says it is not finished
     expect(t).not.toContain("Couldn't load your review");
   });
 
@@ -181,7 +182,7 @@ describe('D218 (F-3): the Training review credits every logged set through the u
     database.getExerciseLookup.mockImplementation(() => Promise.reject(new Error('exercises unreadable')));
     const t = texts(await mount());
     expect(t).toContain("Couldn't load your review");
-    expect(t).not.toContain('This week'); // RE-PINNED (LOC-866, F-136)
+    expect(t).not.toContain('Week so far'); // RE-PINNED (LOC-1118)
   });
 
   test('source guard: the screen reads the lookup and no longer reads the filtered library', () => {

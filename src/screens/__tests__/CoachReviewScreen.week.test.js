@@ -41,6 +41,7 @@ jest.mock('../../lib/database', () => {
     }),
     getRecentCheckins: jest.fn(() => Promise.resolve([])),
     getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
+  getWeeklySessionStats: jest.fn((_u, ws) => Promise.resolve({ completed: global.__reviewWorkouts().filter((w) => w.isCompleted && w.startedAt >= ws && w.startedAt < ws + 604800000).length })),
   };
 });
 jest.mock('../../hooks/useTheme', () => ({
@@ -142,13 +143,36 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     expect(t.some((x) => /this week/i.test(x))).toBe(false);
   });
 
+  test('LOC-1118 (R203): the session figure is the decision\'s own count, not every completed row', async () => {
+    // Two completed rows were stored for last week, but the shared reader (completed, has a set, not ended
+    // early) counts one: the review says one, as the coaching decision for the same week does.
+    const db = require('../../lib/database');
+    db.getWeeklySessionStats.mockImplementationOnce(() => Promise.resolve({ completed: 1 }));
+    const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
+    const t = texts(tree);
+    expect(db.getWeeklySessionStats).toHaveBeenCalledWith(expect.anything(), LAST_MONDAY);
+    expect(t).toContain('session');
+    expect(t).not.toContain('sessions');
+  });
+
+  test('LOC-1118 (R203): a failed session read leaves the figure out rather than showing a looser count', async () => {
+    const db = require('../../lib/database');
+    db.getWeeklySessionStats.mockImplementationOnce(() => Promise.reject(new Error('read fault')));
+    const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
+    const t = texts(tree);
+    expect(t).not.toContain('sessions');
+    expect(t).not.toContain('session');
+    expect(t).toContain('total sets');
+  });
+
   test('with no week (Recovery) the review is the current week, as before, and has no decision row', async () => {
     const tree = await mount({});
     const t = texts(tree);
     expect(t).toContain(rangeFor(THIS_MONDAY));
     expect(t).toContain('session');
     expect(t).toContain('3');
-    expect(t).toContain('This week');
+    expect(t).toContain('Week so far');
+    expect(t).toContain('Weekly volume review');
     expect(t.some((x) => /that week/i.test(x))).toBe(false);
     expect(decisionRow(tree)).toBeUndefined();
   });

@@ -128,7 +128,8 @@ describe('Edge: empty arrays in expected-populated state', () => {
         // RE-POINTED (LOC-866, owner brief section 7), then RE-POINTED AGAIN (LOC-978, render pass 2, C2): the approved
         // Coach frame keeps the one Progress row. It repeats none of Progress's empty state; here the state is
         // known and clear, so the row names what the tab holds (the quiet line is pinned in YouScreen.redesign.test.js).
-        expect(text).toContain('Training, body, photos and recovery');
+        // RE-POINTED (LOC-1118, owner row R171): the Progress shortcut row is gone from Coach, so its line is too.
+        expect(text).not.toContain('Training, body, photos and recovery');
         expect(text).toContain('No weekly review yet');
         expect(text).not.toContain('No sessions logged yet');
         expect(text).not.toContain('No training trends yet');

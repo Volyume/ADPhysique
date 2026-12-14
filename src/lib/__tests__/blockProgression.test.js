@@ -380,8 +380,10 @@ describe('CASE 22: ADHERENCE TRUTH', () => {
     });
     expect(weekProgressionResolved(sessions)).toBe(true);
     expect(executionSummary(sessions)).toEqual({
-      required: 3, completed: 1, skipped: 1, endedEarly: 1, outstanding: 0, resolved: 3,
+      required: 3, completed: 1, skipped: 1, endedEarly: 1, outstanding: 0, resolved: 3, finished: 2,
     });
+    // LOC-1118: the lifter's count is what they finished (full or ended early), never the skipped one.
+    expect(executionSummary(sessions).finished).toBe(2);
     // The number a coaching surface must NOT report as "workouts completed".
     expect(executionSummary(sessions).resolved).not.toBe(executionSummary(sessions).completed);
   });
