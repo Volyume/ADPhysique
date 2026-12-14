@@ -100,7 +100,8 @@ describe('LOC-864: Previous plans and Archived plans are rows that open their li
     const row = source.slice(at, at + 400);
     expect(row).toContain('onPress={() => setPreviousExpanded((v) => !v)}');
     expect(row).toContain('expanded={previousExpanded}');
-    expect(row).toMatch(/\$\{planCountText\(myPlans\.length, 'plan'\)\} you have used before/);
+    // LOC-1117: the approved detail has no count ("Plans you have used before").
+    expect(row).toContain('sub="Plans you have used before"');
   });
 
   test('expanded content is gated on previousExpanded and contains both the folders map and the unfiled list', () => {

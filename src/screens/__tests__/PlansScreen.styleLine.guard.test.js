@@ -11,23 +11,24 @@
 import fs from 'fs';
 import path from 'path';
 
-const plans = fs.readFileSync(path.join(__dirname, '..', 'PlansScreen.js'), 'utf8');
+// LOC-1117: the line moved off the Train overview (the approved frame has none) to the active Plan screen.
+const plans = fs.readFileSync(path.join(__dirname, '..', 'PlanDetailScreen.js'), 'utf8');
 const update = fs.readFileSync(path.join(__dirname, '..', 'PlanUpdateScreen.js'), 'utf8');
 
 describe('PlansScreen training style line', () => {
   test('label derives from the active plan facts and the style lock', () => {
-    expect(plans).toMatch(/getProgrammePlanFacts\(active\.id\)/);
-    expect(plans).toMatch(/planTrainingStyleLabel\(styleFacts, \{ styleLocked: !!styleLockFromTags\(active\?\.tags\) \}\)/);
+    expect(plans).toMatch(/getProgrammePlanFacts\(planId\)/);
+    expect(plans).toMatch(/planTrainingStyleLabel\(styleFacts, \{ styleLocked: !!styleLockFromTags\(p\?\.tags\) \}\)/);
   });
   // RE-POINTED (LOC-864, piece 7; the owner's rules above are unchanged): the line is plain muted text under the
   // week row of the open programme overview, never a tappable row (rule 3, one door per screen: Adjust training
   // plan in Manage programme is the door). It renders only when a label exists.
   test('renders only when a label exists, after the block week row, as plain text', () => {
-    const i = plans.indexOf('{activePlanStyle ? <Type');
+    const i = plans.indexOf('{styleLabel ? <Type');
     expect(i).toBeGreaterThan(plans.indexOf('styles.weekRow'));
     const block = plans.slice(i, i + 260);
     expect(block).toMatch(/testID="active-plan-style"/);
-    expect(block).toMatch(/Training style: \$\{activePlanStyle\}/);
+    expect(block).toMatch(/Training style: \$\{styleLabel\}/);
     expect(block).not.toMatch(/accessibilityRole="button"|onPress|TouchableOpacity|chevron-forward|navigate\(/);
     expect(plans).not.toMatch(/activePlanStyleRow/);
   });

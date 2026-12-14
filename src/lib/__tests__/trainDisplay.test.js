@@ -23,8 +23,8 @@ describe('buildWorkoutSequence', () => {
     const seq = buildWorkoutSequence(position, { r1: 6, r3: 5 });
     expect(seq.map((x) => x.state)).toEqual(['done', 'todo', 'next', 'todo']);
     expect(seq.map((x) => x.name)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
-    expect(seq[0].detail).toBe('Done · 6 exercises');
-    expect(seq[2].detail).toBe('Next · 5 exercises');
+    expect(seq[0].detail).toBe('Completed · 6 exercises');
+    expect(seq[2].detail).toBe('Next workout · 5 exercises');
   });
   test('a skipped or ended-early workout is never done and says so', () => {
     const seq = buildWorkoutSequence({ sessions: [S('A', 1, SESSION_STATE.ENDED_EARLY)], nextSession: null });
@@ -83,8 +83,10 @@ describe('F-158 on the Training blocks screen (source guard: the screen mounts t
     expect(src).not.toMatch(/\{meso\.focus\}<\/Text>/);
     expect(src).not.toMatch(/\.toFixed\(1\)\}<\/Text>/);
     expect(src).not.toContain('>Active</Text>');
-    expect(src).toContain('showIdentity={!activePlan}');
-    expect(src).toContain('recoveryReading(recovery.soreness)');
+    // LOC-1117: the open Current block header carries the name and the week once; no dashboard identity block.
+    expect(src).not.toContain('showIdentity');
+    expect(src).toContain('<SegmentBar total={totalWeeks}');
+    expect(src).toContain('recoveryReading(value)');
   });
 });
 

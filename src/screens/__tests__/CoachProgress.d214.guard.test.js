@@ -79,7 +79,7 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
     expect(TRAIN_HOOK).toContain('const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);');
     const card = PLANS.indexOf('<WorkoutSequence items={sequence}');
     const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");
-    const weekLine = PLANS.indexOf('<InfoTooltip text={BLOCK_DEFINITION}');
+    const weekLine = PLANS.indexOf('testID="train-block-week"');
     expect(weekLine).toBeGreaterThan(-1);
     expect(card).toBeGreaterThan(weekLine);
     expect(start).toBeGreaterThan(card);

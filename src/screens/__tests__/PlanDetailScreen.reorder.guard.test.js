@@ -93,12 +93,13 @@ describe('PlanDetailScreen day-level reorder', () => {
   });
 
   test('the reorder affordance is tier-blind: gated on isLibrary only, not tier', () => {
-    expect(PLAN_DETAIL).toContain('{!isLibrary && workouts.length > 1 && (');
+    // LOC-1117: the toggle is the "Reorder workouts" row of the Plan list (the approved frame), not a header link.
+    expect(PLAN_DETAIL).toContain('{workouts.length > 1 ? (');
     // The reorder toggle/actions must not reference `tier` at all -- unlike
     // the "Manage" section below them, which is deliberately free-tier only.
     const toggleWindow = PLAN_DETAIL.slice(
-      PLAN_DETAIL.indexOf('{!isLibrary && workouts.length > 1 && ('),
-      PLAN_DETAIL.indexOf('{!isLibrary && workouts.length > 1 && (') + 600,
+      PLAN_DETAIL.indexOf('{workouts.length > 1 ? ('),
+      PLAN_DETAIL.indexOf('{workouts.length > 1 ? (') + 400,
     );
     expect(toggleWindow).not.toContain('tier');
   });

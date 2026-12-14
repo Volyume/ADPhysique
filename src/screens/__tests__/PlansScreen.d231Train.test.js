@@ -786,8 +786,8 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
       return at;
     }, 0);
     // The state is in words too: amber is never the only carrier.
-    expect(findByLabel(tree, 'Upper A. Done · 5 exercises')).toHaveLength(1);
-    expect(findByLabel(tree, 'Upper B. Next · 6 exercises')).toHaveLength(1);
+    expect(findByLabel(tree, 'Upper A. Completed · 5 exercises')).toHaveLength(1);
+    expect(findByLabel(tree, 'Upper B. Next workout · 6 exercises')).toHaveLength(1);
     // Flexible and sequence-based: no weekday cells and no fixed days.
     expect(text).not.toContain('M T W T F S S');
     expect(findByLabel(tree, /^Trained so far this week/)).toHaveLength(0);
@@ -800,7 +800,7 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Upper B. Next');
+    pressByLabel(tree, 'Upper B. Next workout');
     expect(nav.navigate).toHaveBeenCalledWith('RoutineDetail', { routineId: 'r3' });
   });
 
@@ -983,7 +983,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const joined = (n) => [].concat(n.props.children).flat(Infinity).filter((c) => typeof c === 'string').join('').replace(/\u00a0/g, ' ');
     const metas = tree.root.findAll((n) => n.type === 'Text' && /· 45 min/.test(joined(n)));
     expect(metas.length).toBeGreaterThan(0);
-    for (const m of metas) expect(joined(m)).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 45 min · \d+ sets?$/);
+    for (const m of metas) expect(joined(m)).toMatch(/^(Today|Yesterday|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}) · 45 min · \d+ sets?$/);
   });
 
   test('a card opens WorkoutSummary with tonnage that excludes a distance exercise\'s metres (S6-2)', async () => {
@@ -1484,17 +1484,17 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
-    expect(findByLabel(tree, 'Previous plans. 1 plan you have used before')).toHaveLength(1);
-    expect(findByLabel(tree, 'Archived plans. 1 plan you have put away')).toHaveLength(1);
+    expect(findByLabel(tree, 'Previous plans. Plans you have used before')).toHaveLength(1);
+    expect(findByLabel(tree, 'Archived plans. Plans you have put away')).toHaveLength(1);
     expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Previous plans'));
     expect(text.indexOf('Previous plans')).toBeLessThan(text.indexOf('Archived plans'));
     // Collapsed: their rows are not listed.
     expect(text).not.toContain('Push Pull Legs');
     expect(text).not.toContain('Old plan');
-    pressByLabel(tree, 'Previous plans. 1 plan you have used before');
+    pressByLabel(tree, 'Previous plans. Plans you have used before');
     expect(flattenText(tree)).toContain('Push Pull Legs');
     expect(findByLabel(tree, 'Set Push Pull Legs as active plan')).toHaveLength(1);
-    pressByLabel(tree, 'Archived plans. 1 plan you have put away');
+    pressByLabel(tree, 'Archived plans. Plans you have put away');
     expect(flattenText(tree)).toContain('Old plan');
     // An archived plan never carries an inline Set active.
     expect(findByLabel(tree, 'Set Old plan as active plan')).toHaveLength(0);
@@ -1510,7 +1510,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(flattenText(tree)).not.toContain('Archived plans');
   });
 
-  test('Saved workouts: the row opens its options (Start, Edit, Delete), a subdued Start is on the row', async () => {
+  test('Saved workouts: the row opens the workout; Options is the one quiet action; with none, one row makes one (LOC-1117)', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: planDb({
@@ -1526,7 +1526,18 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(text).not.toContain('Saved workouts you can start directly.');
     expect(text).toContain('My pull day');
     expect(text).toMatch(/6\s+exercises/);
-    expect(findByLabel(tree, 'Start My pull day')).toHaveLength(1);
     expect(findByLabel(tree, 'My pull day. 6 exercises')).toHaveLength(1);
+    expect(findByLabel(tree, 'Options My pull day')).toHaveLength(1);
+    expect(findByLabel(tree, 'Start My pull day')).toHaveLength(0);
+  });
+
+  test('Saved workouts with none: the section stays, with one row to make one', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb({ getWorkoutTemplates: async () => [] }) });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    expect(flattenText(tree)).toContain('Saved workouts');
+    expect(findByLabel(tree, 'New saved workout')).toHaveLength(1);
   });
 });

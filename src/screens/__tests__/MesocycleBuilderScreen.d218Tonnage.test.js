@@ -37,6 +37,7 @@ jest.mock('../../components/SvgBarSparkline', () => {
   const React = require('react');
   return { __esModule: true, default: (props) => React.createElement('SvgBarSparkline', props) };
 });
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
 jest.mock('../../components/InfoTooltip', () => () => null);
 jest.mock('../../components/Button', () => {
   const { Text, TouchableOpacity } = require('react-native');
