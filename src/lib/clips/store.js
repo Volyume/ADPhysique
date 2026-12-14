@@ -77,6 +77,16 @@ async function excludeClipsFromBackup() {
   } catch (_) { /* best-effort */ }
 }
 
+/** Make the clips folder (and keep it out of an iOS device backup). Used by the media restore. */
+export async function ensureClipsDirectory() {
+  try {
+    await FileSystem.makeDirectoryAsync(CLIPS_DIR, { intermediates: true });
+  } catch (_) {
+    // An existing directory is fine; a real failure surfaces on the write.
+  }
+  await excludeClipsFromBackup();
+}
+
 /** The table name, exported so the guard tests and database.js cannot drift. */
 export const CLIPS_TABLE = 'workout_clips';
 
@@ -488,6 +498,95 @@ export async function listClipFilesForUser(userId) {
     [userId],
   );
   return (Array.isArray(rows) ? rows : []).map((row) => rebase(row.uri)).filter(Boolean);
+}
+
+/**
+ * This account's clip rows as plain objects for the combined backup (F-056):
+ * everything but the user id, with `file` (the file name inside the clips
+ * folder) in place of the device-specific uri. `workout_clips` is not a backup
+ * table (database.js lists it as transient: a row without its file would point
+ * at nothing), so the media folder carries these rows beside the files.
+ */
+export async function listClipRowsForUser(userId) {
+  if (!userId) return [];
+  const d = await db();
+  const rows = await d.getAllAsync(
+    'SELECT * FROM workout_clips WHERE user_id = ? ORDER BY created_at ASC, id ASC',
+    [userId],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => ({
+    id: row.id,
+    workout_id: row.workout_id,
+    exercise_id: row.exercise_id ?? null,
+    exercise_name: row.exercise_name ?? null,
+    set_number: row.set_number ?? null,
+    file: fileNameOf(row.uri),
+    duration_ms: Number(row.duration_ms) || 0,
+    width: row.width ?? null,
+    height: row.height ?? null,
+    created_at: Number(row.created_at) || 0,
+    source: row.source,
+    kept_at: row.kept_at ?? null,
+    kept_reason: row.kept_reason ?? null,
+  })).filter((r) => r.file);
+}
+
+const SAFE_CLIP_FILE = /^[A-Za-z0-9_-]+\.(mp4|mov)$/;
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A clip file name from a backup index that is safe to join onto CLIPS_DIR. */
+export function isSafeClipFileName(name) {
+  return typeof name === 'string' && SAFE_CLIP_FILE.test(name);
+}
+
+/** Where a restored clip file goes. Null for a name that is not a clip file. */
+export function clipDestinationFor(name) {
+  return isSafeClipFileName(name) ? `${CLIPS_DIR}${name}` : null;
+}
+
+/** Does this account already hold a clip with this id? */
+export async function clipRowExists(userId, id) {
+  if (!userId || !id) return false;
+  const d = await db();
+  const row = await d.getFirstAsync('SELECT id FROM workout_clips WHERE id = ?', [id]);
+  return !!row;
+}
+
+/**
+ * Put one restored clip's row back (the media restore has already placed the
+ * file at `clipDestinationFor(entry.file)`). Never replaces a row that exists:
+ * returns true only when a row was added. An entry that does not pass the same
+ * checks a fresh save would (ids, file name, source, numbers) is refused.
+ */
+export async function insertRestoredClip(userId, entry) {
+  const dest = clipDestinationFor(entry?.file);
+  if (!userId || !dest || !SAFE_ID.test(String(entry.id ?? ''))
+    || !SAFE_ID.test(String(entry.workout_id ?? ''))
+    || !CLIP_SOURCES.includes(entry.source)
+    || !Number.isFinite(Number(entry.created_at))) {
+    return false;
+  }
+  const d = await db();
+  const result = await d.runAsync(
+    `INSERT OR IGNORE INTO workout_clips
+       (id, user_id, workout_id, exercise_id, exercise_name, set_number, uri,
+        duration_ms, width, height, created_at, source, kept_at, kept_reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      entry.id, userId, entry.workout_id,
+      entry.exercise_id ?? null,
+      typeof entry.exercise_name === 'string' ? entry.exercise_name.slice(0, 200) : null,
+      intOrNull(entry.set_number),
+      dest,
+      Math.min(MAX_CLIP_MS, Math.max(0, Math.round(Number(entry.duration_ms) || 0))),
+      intOrNull(entry.width), intOrNull(entry.height),
+      Math.round(Number(entry.created_at)), entry.source,
+      entry.kept_at != null ? Math.round(Number(entry.kept_at)) || null : null,
+      entry.kept_reason === 'person' || entry.kept_reason === 'pr' ? entry.kept_reason : null,
+    ],
+  );
+  emitClipsChanged();
+  return (result?.changes ?? 0) > 0;
 }
 
 /**

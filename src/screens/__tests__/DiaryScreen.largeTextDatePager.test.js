@@ -229,6 +229,9 @@ const hostByLabelStart = (tree, start) => tree.root.find(
 );
 const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('N7: the date row at large text', () => {
   test.each([[1.0, 16], [1.29, 21], [2.0, null]])(
     'at %fx the date, the arrows and the day tools share one row, and the calendar glyph is %s dp (dropped at large text)',

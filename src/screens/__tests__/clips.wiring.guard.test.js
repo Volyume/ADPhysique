@@ -17,13 +17,14 @@
  *     the video it names is paired on the share screen with a PR it was given;
  *   - the history row sits in the expanded detail and reads no suppression.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
 const SRC = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
-const NAV = read('navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('navigation/RootNavigator.js'));
 const ACTIVE = read('screens/ActiveWorkoutScreen.js');
 const SUMMARY = read('screens/WorkoutSummaryScreen.js');
 const HISTORY = read('screens/WorkoutHistoryScreen.js');

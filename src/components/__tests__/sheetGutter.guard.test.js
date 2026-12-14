@@ -30,6 +30,8 @@ jest.mock('../../hooks/useTheme', () => {
 import MenuSheet from '../community/MenuSheet';
 import { redesignTokens, spacing } from '../../styles/theme';
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 beforeEach(() => {
   const real = Dimensions.get.bind(Dimensions);
   jest.spyOn(Dimensions, 'get').mockImplementation((k) => (k === 'window' ? { width: mockWidth, height: 800, fontScale: 1, scale: 2 } : real(k)));

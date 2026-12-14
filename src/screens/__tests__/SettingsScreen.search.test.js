@@ -18,6 +18,7 @@
  *     the CEO's ruling to restore the approved copy; the search index still carries
  *     the deeper tasks.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -79,6 +80,9 @@ function textOf(tree) {
 }
 
 beforeEach(() => { jest.clearAllMocks(); });
+
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('the search field on the Settings home', () => {
   test('an empty field leaves the six sections and their rows exactly as they were', () => {
@@ -169,7 +173,7 @@ describe('searchSettings, the index behind the field', () => {
   });
 
   test('every entry opens a screen the Coach stack registers, so a result never goes nowhere', () => {
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const start = nav.indexOf('function ProfileStack(');
     const stack = nav.slice(start, nav.indexOf('\nfunction ', start + 1));
     for (const e of SETTINGS_SEARCH_INDEX) {

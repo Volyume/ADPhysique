@@ -431,14 +431,15 @@ async function arrange({
 
 const flat = (tree) => flattenText(tree);
 
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../YouScreen'));
 
 // ─── 1. One Progress row on Coach, none of Progress's figures ─────────────
 // RE-PINNED (LOC-978, render pass 2, C2): the approved Coach frame keeps the Progress row beside the Progress
 // tab (src/preview/b/coach/Home.js: "Progress / Training, body, photos and recovery"). LOC-866 had removed it
 // and pinned its absence; the render check found the row missing. The row holds NONE of Progress's figures and
 // its line fails closed (item 26, S15).
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Coach home: one Progress row, no Progress figures (owner brief section 7, item 26; render pass 2, C2)', () => {
   test('the Progress sections are gone and the one Progress row is there, with the approved line', async () => {
     await arrange({ profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], daysPerWeek: 4 } });

@@ -37,6 +37,8 @@ const code = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const PresenceBand = require('../components/community/PresenceBand').default;
 const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join(' ') : textOf(n.children));
 
+require('./helpers/autoUnmount').installAutoUnmount();
+
 describe('PresenceBand', () => {
   const NOW = { count: 2, names: ['Sam Jones', 'Priya Rao'] };
   const render = (props) => create(<PresenceBand {...props} />).toJSON();

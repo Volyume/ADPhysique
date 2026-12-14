@@ -154,6 +154,9 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('WorkoutHistoryScreen load states', () => {
   afterEach(() => {
     jest.clearAllMocks();

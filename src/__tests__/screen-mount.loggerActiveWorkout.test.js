@@ -50,6 +50,10 @@ preloadScreens(['ActiveWorkoutScreen']);
 // tap, plus 20 for the mount and the first taps' bursts. A loop multiplies
 // commits per tap; seed-to-seed variation in the measurements stays well
 // inside a factor of two.
+// LOC-1115, CEO ruling of 14 Dec 2026 (ceo-fable-1, comment f6494600): these four 100-tap chain tests are EXEMPT from
+// the 2.5 s per-test target set for the combine. They run 11.8 to 18.9 s wall by design (5 seeds x 100 taps on one
+// mounted logger, processor budgets above); their seeds and taps stay, so the LOC-397 and LOC-426 coverage and the
+// mountGuards.test.js pin are unchanged. Every other test in this file stays under the 2.5 s target.
 const LOGGER_CHAINS = [
   { seedStart: 1, seedEnd: 5, cpuBudgetMs: 60_000 },
   { seedStart: 6, seedEnd: 10, cpuBudgetMs: 55_500 },
@@ -172,9 +176,10 @@ describe('ActiveWorkoutScreen with active workout state', () => {
       // Target column and no coach sentence, and with the target met no pending row
       // repeats the range as a placeholder.
       // RE-POINTED (LOC-872, D7): a rep range is written with the en dash, as the approved frames do.
-      expect(collapsed.match(/8\s*–\s*12/g)).toHaveLength(1);
+      // RE-POINTED (LOC-1085, M8): the dash carries U+2060 either side so the range never breaks at it.
+      expect(collapsed.match(/8\s*\u2060–\u2060\s*12/g)).toHaveLength(1);
       // RE-PINNED (LOC-1083, X1): "… · 2 × 8–12 reps", the PDF subtitle (sets × range, en dash).
-      expect(collapsed).toMatch(/2\s+×\s+8–12\s+reps/);
+      expect(collapsed).toMatch(/2\s+×\s+8\u2060–\u206012\s+reps/);
       expect(collapsed).not.toMatch(/once you reach/);
 
       // Expand: tap the chip; the folded banner content then appears.

@@ -22,6 +22,7 @@
  *    destinations and the rows thread `onPressWithLayout`.
  */
 
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -232,7 +233,7 @@ describe('lane 2B: the components follow the law', () => {
 
 describe('D188 / V12: the origin-aware zoom', () => {
   test('heroZoomOptions is registered on CommunityProfile, CommunityGroup and CommunityPost', () => {
-    const nav = fs.readFileSync(path.join(ROOT, 'src/navigation/RootNavigator.js'), 'utf8');
+    const nav = expandSharedScreens(fs.readFileSync(path.join(ROOT, 'src/navigation/RootNavigator.js'), 'utf8'));
     for (const n of ['CommunityProfile', 'CommunityGroup', 'CommunityPost']) {
       expect(nav).toMatch(new RegExp(`name="${n}" component=\\{\\w+\\} options=\\{heroZoomOptions\\(`));
     }

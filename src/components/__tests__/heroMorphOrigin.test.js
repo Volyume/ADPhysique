@@ -14,6 +14,7 @@
  *     entry behaviour), with the defensive current.progress fallback intact —
  *     a source guard, since the interpolator is internal to the navigator.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -30,6 +31,9 @@ function firstPressHandler(tree, key) {
   const node = tree.root.findAll((n) => n.props && typeof n.props[key] === 'function')[0];
   return node ? node.props[key] : null;
 }
+
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('PressableCard origin-aware measure API', () => {
   test('onPressWithLayout fires (with a null rect) when the handle is unmeasurable — never a lost tap', () => {
@@ -84,10 +88,10 @@ describe('PressableCard origin-aware measure API', () => {
 });
 
 describe('RootNavigator heroZoom origin-aware extension (D31)', () => {
-  const NAV = fs.readFileSync(
+  const NAV = expandSharedScreens(fs.readFileSync(
     path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'),
     'utf8',
-  );
+  ));
 
   test('the defensive current.progress fallback is intact', () => {
     expect(NAV).toContain("if (!current?.progress) {\n      return { cardStyle: { opacity: 1 } };");

@@ -213,9 +213,21 @@ async function renderScreen(params, nav = {}) {
   await act(async () => {
     tree = create(<WorkoutSummaryScreen navigation={navigation} route={{ params }} />);
   });
+  mounted.push(tree);
   await flush();
   return { tree, navigation };
 }
+
+// LOC-1115: a tree left mounted keeps its effects, listeners and timers alive for every later test in the file, so the
+// tests at the end of the file ran slower than the same test alone (a Delete test: 0.14 s alone, over 1 s late in the
+// file) and went past the 5 s budget on a loaded machine. Every tree a test mounted is unmounted when it ends.
+const mounted = [];
+afterEach(async () => {
+  while (mounted.length) {
+    const tree = mounted.pop();
+    await act(async () => { try { tree.unmount(); } catch (_) { /* already unmounted by the test */ } });
+  }
+});
 
 function strings(node, out = []) {
   if (node == null) return out;
@@ -673,7 +685,15 @@ describe('the fresh finish', () => {
 describe('D9 (LOC-976): a past session offers its actions on the summary, where they are visible', () => {
   // The committed delete loads the widget writer on first use. Loaded here, in the hook's own budget, so the first
   // delete test measures the delete and not a cold module load (no timeout is raised).
-  beforeAll(() => { jest.requireActual('../../lib/widgets/writer'); }, 60000);
+  // LOC-1115: the first Delete test is also the first in the file to install fake timers, which loads Jest's
+  // fake-timers module on first use, so it is installed and removed here as well, in the hook's own budget.
+  beforeAll(async () => {
+    const writer = jest.requireActual('../../lib/widgets/writer');
+    // The delete also runs the snapshot write once; run it here too so its first-call work is not in the test's budget.
+    await writer.writeWidgetSnapshot('u1').catch(() => {});
+    jest.useFakeTimers();
+    jest.useRealTimers();
+  }, 60000);
   const options = (tree) => byLabel(tree, 'Options for Back Width A');
 
   test('a past session has one visible Options action, in the header, carrying the session name', async () => {

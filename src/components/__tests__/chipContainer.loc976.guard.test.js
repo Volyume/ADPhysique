@@ -60,6 +60,8 @@ function styleBody(source, key) {
 
 const GRID = /flexGrow|flexBasis|width:\s*'\d+%'/;
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('no chip container style makes a grid of boxes', () => {
   const files = sourceFiles(SRC);
   const withChips = files.filter((f) => /<Chip\b/.test(fs.readFileSync(f, 'utf8')));

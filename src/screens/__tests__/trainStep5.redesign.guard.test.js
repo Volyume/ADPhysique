@@ -39,6 +39,8 @@ jest.mock('../../hooks/useTheme', () => ({
 const SRC = path.join(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('the rest strip does not move the sets (item 14)', () => {
   const src = read('screens/ActiveWorkoutScreen.js');
   test('RestTimer is rendered after the sets\' ScrollView has closed, never inside it', () => {

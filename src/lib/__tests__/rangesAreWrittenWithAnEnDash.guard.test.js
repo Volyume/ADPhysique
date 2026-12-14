@@ -93,9 +93,10 @@ const rangeHits = (text) => [...literals(text), ...jsxRuns(text)].filter((t) => 
 describe('formatRange: the one writer of a number range', () => {
   test('en dash between the ends, collapsed when they are equal', () => {
     expect(DASH).toBe('–');
-    expect(formatRange(6, 10)).toBe('6–10');
+    // LOC-1085 (M8): U+2060 either side of the dash keeps the range from breaking at it; it draws nothing.
+    expect(formatRange(6, 10)).toBe('6\u2060–\u206010');
     expect(formatRange(8, 8)).toBe('8');
-    expect(formatRange('2.2', '3.0')).toBe('2.2–3.0');
+    expect(formatRange('2.2', '3.0')).toBe('2.2\u2060–\u20603.0');
   });
 });
 

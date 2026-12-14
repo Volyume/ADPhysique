@@ -414,6 +414,55 @@ function heroZoomOptions(extra) {
   });
 }
 
+// F-334: every route hosted by more than one stack is defined ONCE here
+// (component and options) and each hosting stack mounts it with
+// sharedScreen('Name'). A shared screen keeps the same options in
+// every stack it appears in, and a new outbound link from it needs one
+// definition and one name per hosting stack, never a copy of the options.
+// Guarded by navigation/__tests__/sharedScreens.guard.test.js.
+const SHARED_SCREENS = {
+  ActiveWorkout: { component: ActiveWorkoutScreen, options: { headerShown: false, ...heroZoomTransition } },
+  WorkoutSummary: { component: WorkoutSummaryScreen, options: { headerShown: false, ...heroZoomTransition } },
+  WorkoutHistory: { component: WorkoutHistoryScreen, options: { headerShown: false } },
+  ShareCard: { component: ShareCardScreen, options: { headerShown: false } },
+  ClipCamera: { component: ClipCameraScreen, options: { headerShown: false, gestureEnabled: false } },
+  CoachReview: { component: CoachReviewScreen, options: { headerShown: false } },
+  HowYouTrain: { component: HowYouTrainScreen, options: { headerShown: false } },
+  HowYouTrainAdd: { component: HowYouTrainAddScreen, options: { headerShown: false } },
+  TrainingConsiderations: { component: TrainingConsiderationsScreen, options: { headerShown: false } },
+  SettingsWorkout: { component: SettingsWorkoutScreen, options: { headerShown: false } },
+  WorkoutExerciseDetail: { component: WorkoutExerciseDetailScreen, options: { headerShown: false } },
+  ManageRecords: { component: ManageRecordsScreen, options: { headerShown: false } },
+  AllRecords: { component: AllRecordsScreen, options: { headerShown: false } },
+  SessionEdit: { component: SessionEditScreen, options: { headerShown: false } },
+  AvoidedMovements: { component: AvoidedMovementsScreen, options: { headerShown: false } },
+  CommunityCompose: { component: CommunityComposeScreen, options: { headerShown: false } },
+  CommunityPost: { component: CommunityPostScreen, options: heroZoomOptions({ headerShown: false }) },
+  ChallengeJoin: { component: ChallengeJoinScreen, options: { headerShown: false } },
+  CommunityRules: { component: CommunityRulesScreen, options: { headerShown: false } },
+  CommunityPrivacy: { component: CommunityPrivacyScreen, options: { headerShown: false } },
+  CommunityGymAdd: { component: CommunityGymAddScreen, options: { headerShown: false } },
+  ExerciseDetail: { component: ExerciseDetailScreen, options: heroZoomOptions({ headerShown: false }) },
+  VolumeHeatmap: { component: VolumeHeatmapScreen, options: { headerShown: false } },
+  BodyMetrics: { component: BodyMetricsScreen, options: { headerShown: false } },
+  ProgressPhotos: { component: ProgressPhotosScreen, options: { headerShown: false } },
+  LiftProgress: { component: LiftProgressScreen, options: { headerShown: false } },
+  Consistency: { component: ConsistencyScreen, options: { headerShown: false } },
+  Recovery: { component: RecoveryScreen, options: { headerShown: false } },
+  YearOfLifts: { component: YearOfLiftsScreen, options: { headerShown: false } },
+  RecapStory: { component: YearOfLiftsScreen, options: { headerShown: false } },
+  NutritionEducation: { component: NutritionEducationScreen, options: { headerShown: false } },
+  Methodology: { component: MethodologyScreen, options: { headerShown: false } },
+  NotificationSettings: { component: NotificationSettingsScreen, options: { headerShown: false } },
+  // F-039 (LOC-1027): the old second door; both names open the one Reminders screen.
+  CoachingReminders: { component: NotificationSettingsScreen, options: { headerShown: false } },
+  PrivacyPolicy: { component: PrivacyPolicyScreen, options: { headerShown: false } },
+};
+function sharedScreen(name) {
+  const def = SHARED_SCREENS[name];
+  return <Stack.Screen key={name} name={name} component={def.component} options={def.options} />;
+}
+
 // Pulled from the store at render time so toggling Reduce Motion takes
 // effect on the next navigation push without an app restart. Returns an
 // override merged into the per-stack screenOptions in each navigator.
@@ -501,14 +550,14 @@ function HomeStack({ navigation }) {
     <Stack.Navigator screenOptions={{ ...useStackOptions(), ...(useStackMotionOverride() || {}) }}>
       <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="BuildWorkout" component={BuildWorkoutScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
+      {sharedScreen('ActiveWorkout')}
+      {sharedScreen('WorkoutSummary')}
+      {sharedScreen('SessionEdit')}
+      {sharedScreen('WorkoutHistory')}
+      {sharedScreen('ShareCard')}
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
-      <Stack.Screen name="ClipCamera" component={ClipCameraScreen} options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
+      {sharedScreen('ClipCamera')}
+      {sharedScreen('CoachReview')}
       {/* ProUpgrade and FreeStarter are removed: ProUpgrade is a dormant
           billing surface (fully-free product, no Free/Pro split); FreeStarter
           and the free-tier no-plan card that linked to it were deleted with
@@ -521,24 +570,24 @@ function HomeStack({ navigation }) {
           tap simply did nothing. All three are free by law (CAP-19) and
           unguarded in the main stack.
           Swept by navigation/__tests__/capabilityRoutesReachable.test.js. */}
-      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('HowYouTrain')}
+      {sharedScreen('HowYouTrainAdd')}
+      {sharedScreen('TrainingConsiderations')}
+      {sharedScreen('SettingsWorkout')}
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
-      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutExerciseDetail')}
+      {sharedScreen('ManageRecords')}
+      {sharedScreen('AllRecords')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
-      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
+      {sharedScreen('AvoidedMovements')}
       {/* D221: Community is its own tab (CommunityStack below). These two are
           deliberate duplicate registrations so the workout summary and the
           share card compose in-stack and Back returns to the summary. */}
-      <Stack.Screen name="CommunityCompose" component={CommunityComposeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityPost" component={CommunityPostScreen} options={heroZoomOptions({ headerShown: false })} />
+      {sharedScreen('CommunityCompose')}
+      {sharedScreen('CommunityPost')}
     </Stack.Navigator>
   );
 }
@@ -568,7 +617,7 @@ function CommunityStack({ navigation }) {
           person, reached by link (https://volyume.app/c/<code>), a typed
           code or the gym invite card. Onboarding has its own registration in
           ProOnboardingStack, after the Article 9 gate. */}
-      <Stack.Screen name="ChallengeJoin" component={ChallengeJoinScreen} options={{ headerShown: false }} />
+      {sharedScreen('ChallengeJoin')}
       <Stack.Screen name="Challenge" component={ChallengeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityEditProfile" component={CommunityEditProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityProfile" component={CommunityProfileScreen} options={heroZoomOptions({ headerShown: false })} />
@@ -579,14 +628,14 @@ function CommunityStack({ navigation }) {
       <Stack.Screen name="CommunityGroup" component={CommunityGroupScreen} options={heroZoomOptions({ headerShown: false })} />
       <Stack.Screen name="CommunityGroupCreate" component={CommunityGroupCreateScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityGroupMembers" component={CommunityGroupMembersScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityRules" component={CommunityRulesScreen} options={{ headerShown: false }} />
+      {sharedScreen('CommunityRules')}
+      {sharedScreen('CommunityPrivacy')}
       <Stack.Screen name="CommunityAppeal" component={CommunityAppealScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityPrivacy" component={CommunityPrivacyScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityModeration" component={CommunityModerationScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityCompose" component={CommunityComposeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityPost" component={CommunityPostScreen} options={heroZoomOptions({ headerShown: false })} />
+      {sharedScreen('CommunityCompose')}
+      {sharedScreen('CommunityPost')}
       {/* Gym directory (gym database blueprint 20-BLUEPRINT.md, "## App"). */}
-      <Stack.Screen name="CommunityGymAdd" component={CommunityGymAddScreen} options={{ headerShown: false }} />
+      {sharedScreen('CommunityGymAdd')}
       {/* Discovery, connections and messaging (discovery blueprint section
           10). Find people and the scored lists are reached from the hub and
           the profile; the two message screens are reached from the hub's
@@ -621,7 +670,7 @@ function PlansStack({ navigation }) {
       <Stack.Screen name="PlanUpdate" component={PlanUpdateScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PlanDetail" component={PlanDetailScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="RoutineDetail" component={RoutineDetailScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
+      {sharedScreen('ExerciseDetail')}
       <Stack.Screen name="ManualBuilder" component={ManualBuilderScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PlanLibrary" component={PlanLibraryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="MesocycleBuilder" component={MesocycleBuilderScreen} options={{ headerShown: false }} />
@@ -642,40 +691,40 @@ function PlansStack({ navigation }) {
           WorkoutSummary's CommunityCompose (the closure sweep in
           capabilityRoutesReachable.test.js pins it).
           openLiveWorkout (navigateCrossTab.js) returns to whichever copy is live. */}
-      <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
+      {sharedScreen('ActiveWorkout')}
+      {sharedScreen('WorkoutHistory')}
+      {sharedScreen('WorkoutSummary')}
+      {sharedScreen('SessionEdit')}
+      {sharedScreen('VolumeHeatmap')}
+      {sharedScreen('ShareCard')}
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
-      <Stack.Screen name="ClipCamera" component={ClipCameraScreen} options={{ headerShown: false, gestureEnabled: false }} />
+      {sharedScreen('ClipCamera')}
       {/* D107-2/D109-3: the movement-pattern constraints list, reached from
           HowYouTrain's "Movements you would rather not do" row (D231: Train's own
           "Avoided movements" row is gone). Set/clear stays on the exercise
           long-press (RoutineDetailScreen); this is the list home with per-row
           removal. */}
-      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
+      {sharedScreen('AvoidedMovements')}
       {/* CC26: capability settings home ("Injuries & limitations"). Free tier, CAP-19. */}
-      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
+      {sharedScreen('HowYouTrain')}
+      {sharedScreen('HowYouTrainAdd')}
       {/* Gap-closure Phase D: free-tier discovery surface (CAP-19), unguarded like HowYouTrain. */}
-      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
+      {sharedScreen('TrainingConsiderations')}
       {/* HowYouTrain (above) links here, so registering it without this one
           only moves the dead tap one screen along. See the sweep in
           navigation/__tests__/capabilityRoutesReachable.test.js. */}
-      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('SettingsWorkout')}
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
-      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutExerciseDetail')}
+      {sharedScreen('ManageRecords')}
+      {sharedScreen('AllRecords')}
       {/* F-295 review: WorkoutSummary's auto-share strip ("Add a note") opens the
           composer. A session started from Train now finishes into this stack's
           WorkoutSummary, so the composer is registered here too (a navigate to a
           sibling tab's route is dropped in silence). */}
-      <Stack.Screen name="CommunityCompose" component={CommunityComposeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityPost" component={CommunityPostScreen} options={heroZoomOptions({ headerShown: false })} />
+      {sharedScreen('CommunityCompose')}
+      {sharedScreen('CommunityPost')}
       {/* ProUpgrade and FreeStarter removed -- see the dormant-screens
           comment near the lazyScreen declarations above. */}
     </Stack.Navigator>
@@ -701,38 +750,38 @@ function ProgressStack({ navigation }) {
   return (
     <Stack.Navigator screenOptions={{ ...useStackOptions(), ...(useStackMotionOverride() || {}) }}>
       <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="BodyMetrics" component={BodyMetricsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ProgressPhotos" component={ProgressPhotosScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="LiftProgress" component={LiftProgressScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Consistency" component={ConsistencyScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutHistory')}
+      {sharedScreen('WorkoutSummary')}
+      {sharedScreen('SessionEdit')}
+      {sharedScreen('VolumeHeatmap')}
+      {sharedScreen('BodyMetrics')}
+      {sharedScreen('ProgressPhotos')}
+      {sharedScreen('LiftProgress')}
+      {sharedScreen('Consistency')}
+      {sharedScreen('Recovery')}
       {/* D228 item 6: the Recovery screen's "Weekly volume review" row opens
           CoachReview, registered here so Back returns to Recovery. */}
-      <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
-      <Stack.Screen name="YearOfLifts" component={YearOfLiftsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="RecapStory" component={YearOfLiftsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
+      {sharedScreen('CoachReview')}
+      {sharedScreen('ExerciseDetail')}
+      {sharedScreen('YearOfLifts')}
+      {sharedScreen('RecapStory')}
+      {sharedScreen('ShareCard')}
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
-      <Stack.Screen name="ClipCamera" component={ClipCameraScreen} options={{ headerShown: false, gestureEnabled: false }} />
+      {sharedScreen('ClipCamera')}
       {/* WorkoutSummary's post-workout "How you train" link and its closure
           (HowYouTrainAdd, TrainingConsiderations, AvoidedMovements,
           SettingsWorkout): transitive closure of its outbound targets, swept by
           navigation/__tests__/capabilityRoutesReachable.test.js. */}
-      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('HowYouTrain')}
+      {sharedScreen('HowYouTrainAdd')}
+      {sharedScreen('TrainingConsiderations')}
+      {sharedScreen('AvoidedMovements')}
+      {sharedScreen('SettingsWorkout')}
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
-      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutExerciseDetail')}
+      {sharedScreen('ManageRecords')}
+      {sharedScreen('AllRecords')}
     </Stack.Navigator>
   );
 }
@@ -754,25 +803,25 @@ function ProfileStack({ navigation }) {
       {/* D231 (app layout rework, batch 4): Settings' Community row opens Community
           privacy and sharing in place (Back returns to Settings), the options it has
           in CommunityStack. A deliberate duplicate registration. */}
-      <Stack.Screen name="CommunityPrivacy" component={CommunityPrivacyScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('CommunityPrivacy')}
+      {sharedScreen('SettingsWorkout')}
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
-      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutExerciseDetail')}
+      {sharedScreen('ManageRecords')}
+      {sharedScreen('AllRecords')}
       {/* SettingsScreen's "Injuries & limitations" row links here, and the 1.3.0
           release note sends users to it by name, so this stack has to carry the
           route rather than rely on PlansStack having it. TrainingConsiderations
           rides along as HowYouTrain's own outbound target (transitive closure).
           Swept by navigation/__tests__/capabilityRoutesReachable.test.js. */}
-      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
+      {sharedScreen('HowYouTrain')}
+      {sharedScreen('HowYouTrainAdd')}
+      {sharedScreen('TrainingConsiderations')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
-      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
+      {sharedScreen('AvoidedMovements')}
       <Stack.Screen name="SettingsAccount" component={SettingsAccountScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsSignInMethods" component={SettingsSignInMethodsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SetNewPassword" component={SetNewPasswordScreen} options={{ headerShown: false }} />
@@ -787,9 +836,9 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="SettingsAbout" component={SettingsAboutScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsFaq" component={SettingsFaqScreen} options={{ headerShown: false }} />
       <Stack.Screen name="NutritionTargets" component={NutritionTargetsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="NutritionEducation" component={NutritionEducationScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="BodyMetrics" component={BodyMetricsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ProgressPhotos" component={ProgressPhotosScreen} options={{ headerShown: false }} />
+      {sharedScreen('NutritionEducation')}
+      {sharedScreen('BodyMetrics')}
+      {sharedScreen('ProgressPhotos')}
       {/* D231 (app layout rework, batch 4): the Progress tab is gone and Coach carries
           its rows (Your progress, Looking back), so every screen that was only in
           the Progress stack is registered here with the options it had there
@@ -799,17 +848,17 @@ function ProfileStack({ navigation }) {
           ShareCard and ClipCamera are registered further down, HowYouTrain and its
           closure above (transitive closure, swept by
           navigation/__tests__/coachStackBatch4.test.js). */}
-      <Stack.Screen name="LiftProgress" component={LiftProgressScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Consistency" component={ConsistencyScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
-      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
-      <Stack.Screen name="YearOfLifts" component={YearOfLiftsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="RecapStory" component={YearOfLiftsScreen} options={{ headerShown: false }} />
+      {sharedScreen('LiftProgress')}
+      {sharedScreen('Consistency')}
+      {sharedScreen('Recovery')}
+      {sharedScreen('CoachReview')}
+      {sharedScreen('WorkoutHistory')}
+      {sharedScreen('WorkoutSummary')}
+      {sharedScreen('SessionEdit')}
+      {sharedScreen('VolumeHeatmap')}
+      {sharedScreen('ExerciseDetail')}
+      {sharedScreen('YearOfLifts')}
+      {sharedScreen('RecapStory')}
       <Stack.Screen name="WeeklyCheckIn" component={WeeklyCheckInScreen} options={{ headerShown: false }} />
       {/* Coaching-first onboarding (founder brief 2026-10-19): the streamlined
           setup a quick-start person reaches from any coach-owned surface's
@@ -818,21 +867,21 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="CoachingSetup" component={ProOnboardingScreen} options={{ headerShown: false }} initialParams={{ mode: 'coaching' }} />
       <Stack.Screen name="CoachOutput" component={CoachOutputScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WeeklyStory" component={WeeklyStoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Methodology" component={MethodologyScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
+      {sharedScreen('Methodology')}
+      {sharedScreen('ShareCard')}
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
-      <Stack.Screen name="ClipCamera" component={ClipCameraScreen} options={{ headerShown: false, gestureEnabled: false }} />
+      {sharedScreen('ClipCamera')}
       <Stack.Screen name="CoachHeldHistory" component={CoachHeldHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="BlockReflection" component={BlockReflectionScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ProGoalSetup" component={ProGoalSetupScreen} options={{ headerShown: false }} />
       <Stack.Screen name="GoalChangeSummary" component={GoalChangeSummaryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="GoalLockConsent" component={GoalLockConsentScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
+      {sharedScreen('NotificationSettings')}
       <Stack.Screen name="Import" component={ImportScreen} options={{ headerShown: false }} />
       {/* F-039: "Coaching reminders" is the old second door; both names open the one Reminders screen. */}
-      <Stack.Screen name="CoachingReminders" component={NotificationSettingsScreen} options={{ headerShown: false }} />
+      {sharedScreen('CoachingReminders')}
       <Stack.Screen name="WellbeingCheck" component={WellbeingCheckScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ headerShown: false }} />
+      {sharedScreen('PrivacyPolicy')}
       <Stack.Screen name="DebugLog" component={DebugLogScreen} options={{ headerShown: false }} />
       {/* SubscriptionPolicy, Subscription, CascadeGate and ProUpgrade are
           dormant billing surfaces (founder decision: fully-free product, no
@@ -951,7 +1000,7 @@ function WelcomeStack() {
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       {/* D145: the account step links to the policy in-app, so the pre-
           account stack carries the same screen the consent gate does. */}
-      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+      {sharedScreen('PrivacyPolicy')}
     </Stack.Navigator>
   );
 }
@@ -977,7 +1026,7 @@ function Article9ConsentStack() {
       {/* Registered here so the consent gate can show the policy in-app
           (native PrivacyPolicyScreen, with its own BackHeader) rather than
           bouncing the user out to the system browser mid-consent. */}
-      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+      {sharedScreen('PrivacyPolicy')}
     </Stack.Navigator>
   );
 }
@@ -995,7 +1044,7 @@ function ProOnboardingStack() {
       initialRouteName={challengePending ? 'ChallengeJoin' : 'StartChoice'}
       screenOptions={{ ...useStackOptions(), headerShown: false, ...(useStackMotionOverride() || {}) }}
     >
-      <Stack.Screen name="ChallengeJoin" component={ChallengeJoinScreen} />
+      {sharedScreen('ChallengeJoin')}
       {/* Founder brief 2026-10-19: coaching-first onboarding with an optional
           quick start. The choice screen is the initial route. */}
       <Stack.Screen name="StartChoice" component={StartChoiceScreen} />
@@ -1006,17 +1055,17 @@ function ProOnboardingStack() {
       <Stack.Screen name="ProSetupComplete" component={ProSetupCompleteScreen} />
       {/* Registered here too so the onboarding hand-off screen can link
           straight into the nutrition guide without leaving the flow. */}
-      <Stack.Screen name="NutritionEducation" component={NutritionEducationScreen} />
+      {sharedScreen('NutritionEducation')}
       {/* Same precedent (Review A F3 / AUDIT-ROUTES §6 row 11): the
           hand-off screen's "Reminders off" tile links here, and without an
           in-stack registration the tap was silently dropped.
           CoachingReminders is the same screen under its old name (F-039: one
           Reminders screen), so a link that still uses it arrives here too. */}
-      <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
-      <Stack.Screen name="CoachingReminders" component={NotificationSettingsScreen} />
+      {sharedScreen('NotificationSettings')}
+      {sharedScreen('CoachingReminders')}
       {/* Wave A B3: the hand-off screen links "How Precision Coaching works"
           so the trial is never a black box before the first check-in. */}
-      <Stack.Screen name="Methodology" component={MethodologyScreen} options={{ headerShown: false }} />
+      {sharedScreen('Methodology')}
       {/* Same fault, same fix: ProOnboarding step 5 offers "Yes, let's set that
           up" and links to HowYouTrain, and without an in-stack registration the
           tap was dropped in silence. TrainingConsiderations and SettingsWorkout
@@ -1025,26 +1074,26 @@ function ProOnboardingStack() {
           instead. All three are free by law (CAP-19), copied unguarded from the
           main stack. Swept by
           navigation/__tests__/capabilityRoutesReachable.test.js. */}
-      <Stack.Screen name="HowYouTrain" component={HowYouTrainScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="HowYouTrainAdd" component={HowYouTrainAddScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="TrainingConsiderations" component={TrainingConsiderationsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SettingsWorkout" component={SettingsWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('HowYouTrain')}
+      {sharedScreen('HowYouTrainAdd')}
+      {sharedScreen('TrainingConsiderations')}
+      {sharedScreen('SettingsWorkout')}
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
-      <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
+      {sharedScreen('WorkoutExerciseDetail')}
+      {sharedScreen('ManageRecords')}
+      {sharedScreen('AllRecords')}
       {/* CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 9): the
           "Your gym" step's finder offers "Can't find your gym? Add it" and
           the profile block links the Community rules. Same fault, same fix
           as HowYouTrain above: without an in-stack registration those taps
           would die in silence. Both are copied unguarded from HomeStack. */}
-      <Stack.Screen name="CommunityGymAdd" component={CommunityGymAddScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CommunityRules" component={CommunityRulesScreen} options={{ headerShown: false }} />
+      {sharedScreen('CommunityGymAdd')}
+      {sharedScreen('CommunityRules')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
-      <Stack.Screen name="AvoidedMovements" component={AvoidedMovementsScreen} options={{ headerShown: false }} />
+      {sharedScreen('AvoidedMovements')}
     </Stack.Navigator>
   );
 }

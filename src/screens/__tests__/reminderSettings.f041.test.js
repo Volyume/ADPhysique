@@ -188,6 +188,9 @@ describe.each(SCREENS)('F-041 %s: shared settings rows', (file) => {
   });
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never amber', () => {
   const colors = resolveTheme({ theme: 'light' }).colors;
 

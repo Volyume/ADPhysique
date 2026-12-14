@@ -167,6 +167,9 @@ async function flush() {
   });
 }
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () => {
   beforeEach(() => {
     jest.clearAllMocks();

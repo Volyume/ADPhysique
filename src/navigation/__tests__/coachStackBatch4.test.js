@@ -43,6 +43,7 @@
  * Source-level (RootNavigator pulls the whole app), reading the stacks the way
  * capabilityRoutesReachable.test.js does.
  */
+const { expandSharedScreens } = require('../expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -51,7 +52,7 @@ const { resolveTabTarget, PROGRESS_ROOT } = require('../shellRouting');
 
 const SRC = path.join(__dirname, '..', '..');
 const NAV_FILE = path.join(SRC, 'navigation', 'RootNavigator.js');
-const source = fs.readFileSync(NAV_FILE, 'utf8');
+const source = expandSharedScreens(fs.readFileSync(NAV_FILE, 'utf8'));
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
 function stackBody(name) {

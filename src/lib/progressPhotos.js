@@ -25,12 +25,36 @@
  *    `ensurePhotoDir` first), which doubles as the "heal existing installs"
  *    requirement. Android has no equivalent attribute; `allowBackup=false`
  *    already covers Android app-wide, and the native module no-ops there.
+ *
+ * Encryption at rest (F-057, owner card e8cd6940 p1, 11 Dec 2026):
+ *  - the file at `progress_photos/users/<id>/<ms>.jpg` holds an AES-256-GCM
+ *    envelope (photoCrypto.js; native module `progress-scan-image`). The name
+ *    does not change, so everything keyed on the name (the timestamp, counts,
+ *    the wipes, photo meta, the backup lists, the scan assets' `photo_name`)
+ *    works as before;
+ *  - THIS module is the only place that writes or reads those files. Anything
+ *    that needs to SEE a photo (an Image, the scan vision, a share card, the
+ *    compare sheet) gets a `uri` from here that points at a plain "view copy"
+ *    in the app CACHE (`<cache>/progress_photo_view/<account>/<ms>.jpg`),
+ *    never the documents folder. The row also carries `storedUri`, the
+ *    encrypted file. The view copies are swept at app start (App.js) and
+ *    before the first one is made in a process, and removed with their photo.
+ *    They stay for the life of the process because a mounted Image needs the
+ *    file; deleting each one the moment it is used needs a screen change;
+ *  - no plain file is ever written at the stored path when encryption works.
+ *    A device whose native module cannot encrypt keeps today's behaviour (the
+ *    plain file at the stored path, logged once) and is migrated later.
  */
 import * as FileSystem from 'expo-file-system/legacy';
-import { logError } from './errorLog';
+import { logError, logInfo } from './errorLog';
+import * as photoCrypto from './photoCrypto';
 
 const BASE_DIR = `${FileSystem.documentDirectory}progress_photos/`;
 const LEGACY_OWNER_FILE = `${BASE_DIR}owner.txt`;
+const CACHE_ROOT = FileSystem.cacheDirectory || '';
+const LEGACY_VIEW_DIR_NAME = '.view';
+const VIEW_ROOT = `${CACHE_ROOT}progress_photo_view/`;
+const TEMP_ROOT = `${CACHE_ROOT}progress_photo_tmp/`;
 
 // ── Pure-JS base64 <-> bytes (no Buffer in RN; house pattern from restSound.js) ──
 
@@ -308,7 +332,269 @@ export async function ensurePhotoDir(userId) {
   } catch (_) { /* best-effort */ }
 }
 
-export async function listProgressPhotos(userId) {
+// ── View copies (the only plain copy of an encrypted photo) ─────────────────
+
+// The view copies live in the app CACHE (never the documents folder), one
+// folder per account. Nothing else reads that folder, the dot-free name never
+// matches timestampFromName, and the OS may evict it at any time (a missing
+// copy is simply decrypted again). They are swept at app start (App.js calls
+// sweepProgressPhotoViewCopies at module scope) and before any view copy is
+// made in a process, so a killed app leaves plaintext on disk only until the
+// next launch.
+function viewDir(userId) {
+  const seg = photoDir(userId).replace(BASE_DIR, '').replace(/\/$/, '').replace(/^users\//, '') || 'shared';
+  return `${VIEW_ROOT}${seg}/`;
+}
+
+let sweepPromise = null;
+/**
+ * Delete every view copy and temp file an earlier process left. One promise
+ * per process: every path that makes a view copy awaits it, so a copy can
+ * never be made and then deleted by a sweep that was still running. Never
+ * throws.
+ */
+export function sweepProgressPhotoViewCopies() {
+  if (sweepPromise) return sweepPromise;
+  sweepPromise = (async () => {
+    try {
+      await FileSystem.deleteAsync(VIEW_ROOT, { idempotent: true });
+      await FileSystem.deleteAsync(TEMP_ROOT, { idempotent: true });
+      // Early candidates kept the copies in the documents folder; remove any.
+      const roots = [BASE_DIR];
+      const usersRoot = `${BASE_DIR}users/`;
+      const info = await FileSystem.getInfoAsync(usersRoot);
+      if (info?.exists) {
+        for (const n of await FileSystem.readDirectoryAsync(usersRoot)) roots.push(`${usersRoot}${n}/`);
+      }
+      for (const root of roots) {
+        // eslint-disable-next-line no-await-in-loop
+        await FileSystem.deleteAsync(`${root}${LEGACY_VIEW_DIR_NAME}/`, { idempotent: true });
+      }
+    } catch (_) { /* best-effort */ }
+  })();
+  return sweepPromise;
+}
+const sweepViewCacheOnce = sweepProgressPhotoViewCopies;
+
+async function ensureDir(dir) {
+  try {
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info?.exists) await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  } catch (_) { /* a real failure surfaces on the write */ }
+}
+
+function nameOfUri(uri) {
+  const clean = String(uri ?? '').split('?')[0];
+  return clean.slice(clean.lastIndexOf('/') + 1);
+}
+
+/**
+ * The stored (encrypted) path of a photo given either its stored path or its
+ * view copy, for this owner. Null when the uri is neither.
+ */
+export function canonicalPhotoUri(userId, uri) {
+  if (typeof uri !== 'string' || !userId) return null;
+  let dir = null;
+  try { dir = photoDir(userId); } catch (_) { return null; }
+  const name = nameOfUri(uri);
+  if (!/^\d+\.jpg$/.test(name)) return null;
+  if (uri.startsWith(dir) && uri.length === dir.length + name.length) return uri;
+  const view = viewDir(userId);
+  if (uri.startsWith(view) && uri.length === view.length + name.length) return `${dir}${name}`;
+  return null;
+}
+
+/**
+ * A uri a viewer or a native reader can open for the stored photo `storedUri`.
+ * An encrypted photo is decrypted into the view cache once; a photo that is
+ * still plain (not migrated yet, or no native crypto) is returned as it is.
+ * A photo that cannot be decrypted (key unreadable) falls back to the stored
+ * uri: never hidden, never deleted.
+ */
+export async function viewUriForStored(userId, storedUri) {
+  await sweepViewCacheOnce();
+  const name = nameOfUri(storedUri);
+  if (!(await photoCrypto.isEncryptedFile(storedUri))) return storedUri;
+  const dir = viewDir(userId);
+  const view = `${dir}${name}`;
+  try {
+    const info = await FileSystem.getInfoAsync(view);
+    if (info?.exists) return view;
+    await ensureDir(dir);
+    if (await photoCrypto.decryptFileTo(storedUri, view)) return view;
+  } catch (e) {
+    logError('progressPhotos.view', e, { name });
+  }
+  logError('progressPhotos.viewUnavailable', new Error('could not decrypt a progress photo for viewing'), { name });
+  return storedUri;
+}
+
+/**
+ * A private plain copy of one stored photo for ONE use (the backup copy). It
+ * is a unique cache file the caller deletes straight after (`discardTempCopy`),
+ * and it is never shared with a viewer. A photo that is still plain is
+ * returned as it is. Returns the stored uri when it cannot be decrypted.
+ */
+export async function plainTempCopyForStored(userId, storedUri) {
+  await sweepViewCacheOnce();
+  if (!(await photoCrypto.isEncryptedFile(storedUri))) return storedUri;
+  const name = nameOfUri(storedUri);
+  const temp = `${TEMP_ROOT}export-${userId}-${name}`;
+  try {
+    await ensureDir(TEMP_ROOT);
+    if (await photoCrypto.decryptFileTo(storedUri, temp)) return temp;
+  } catch (e) {
+    logError('progressPhotos.exportCopy', e, { name });
+  }
+  return storedUri;
+}
+
+/** Delete a plainTempCopyForStored result. Never touches a stored photo. */
+export async function discardTempCopy(uri) {
+  if (typeof uri !== 'string' || !uri.startsWith(TEMP_ROOT)) return;
+  await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next; next += 1;
+      // eslint-disable-next-line no-await-in-loop
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+// ── Migration of plain photos to the encrypted form ─────────────────────────
+//
+// For each plain `<ms>.jpg`: encrypt to `<ms>.jpg.vpe.tmp`, decrypt that to a
+// verify file, compare it to the plain file byte for byte, and only when equal
+// rename to `<ms>.jpg.vpe`. A `.vpe` therefore always means "verified". Then
+// the plain file is deleted and the `.vpe` moved over its name. Every failure
+// leaves the plain file in place and is retried on a later pass. A crash
+// between the delete and the move leaves a verified `.vpe` with no `.jpg`,
+// which the recovery step at the top of the next pass moves into place.
+
+const migratedUsers = new Set();
+const migrating = new Map();
+
+async function bytesEqual(a, b) {
+  const enc = { encoding: FileSystem.EncodingType.Base64 };
+  const [x, y] = await Promise.all([
+    FileSystem.readAsStringAsync(a, enc),
+    FileSystem.readAsStringAsync(b, enc),
+  ]);
+  return typeof x === 'string' && x.length > 0 && x === y;
+}
+
+// Encrypt `plainUri` into `destUri` and prove it decrypts back to the same
+// bytes. False (with the destination removed) on any failure.
+async function encryptAndVerify(plainUri, destUri, verifyUri) {
+  try {
+    if (!(await photoCrypto.encryptFileTo(plainUri, destUri))) return false;
+    if (!(await photoCrypto.decryptFileTo(destUri, verifyUri))) return false;
+    return await bytesEqual(plainUri, verifyUri);
+  } catch (e) {
+    logError('progressPhotos.encryptVerify', e);
+    return false;
+  } finally {
+    await FileSystem.deleteAsync(verifyUri, { idempotent: true }).catch(() => {});
+  }
+}
+
+async function migrateOne(dir, name) {
+  const stored = `${dir}${name}`;
+  const ready = `${stored}.vpe`;
+  const part = `${stored}.vpe.tmp`;
+  if (await photoCrypto.isEncryptedFile(stored)) {
+    await FileSystem.deleteAsync(ready, { idempotent: true }).catch(() => {});
+    await FileSystem.deleteAsync(part, { idempotent: true }).catch(() => {});
+    return true;
+  }
+  const readyInfo = await FileSystem.getInfoAsync(ready);
+  if (!readyInfo?.exists) {
+    await ensureDir(TEMP_ROOT);
+    const verify = `${TEMP_ROOT}verify-${name}`;
+    const ok = await encryptAndVerify(stored, part, verify);
+    if (!ok) {
+      await FileSystem.deleteAsync(part, { idempotent: true }).catch(() => {});
+      return false;
+    }
+    await FileSystem.moveAsync({ from: part, to: ready });
+  }
+  // Verified. Only now does the plain file go.
+  await FileSystem.deleteAsync(stored, { idempotent: true });
+  await FileSystem.moveAsync({ from: ready, to: stored });
+  return true;
+}
+
+/**
+ * Encrypt every plain photo of this account. Returns { migrated, failed }.
+ * Runs at most once at a time per account and, when every photo succeeded,
+ * once per process. Never throws.
+ */
+export async function migrateProgressPhotos(userId) {
+  const result = { migrated: 0, failed: 0, skipped: false };
+  if (!userId || migratedUsers.has(userId)) return { ...result, skipped: true };
+  if (!photoCrypto.isAvailable()) {
+    logInfo('progressPhotos.migrate', 'native photo encryption is not available on this build; photos are left as they are');
+    return { ...result, skipped: true };
+  }
+  if (migrating.has(userId)) return migrating.get(userId);
+  const run = (async () => {
+    try {
+      if (!(await photoCrypto.getKey({ create: true }))) return { ...result, skipped: true };
+      const dir = photoDir(userId);
+      const info = await FileSystem.getInfoAsync(dir);
+      if (!info?.exists) { migratedUsers.add(userId); return result; }
+      const names = await FileSystem.readDirectoryAsync(dir);
+      // Recovery: a verified `.vpe` whose plain file is already gone.
+      for (const n of names) {
+        const m = /^(\d+\.jpg)\.vpe$/.exec(n);
+        if (m && !names.includes(m[1])) {
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            await FileSystem.moveAsync({ from: `${dir}${n}`, to: `${dir}${m[1]}` });
+            result.migrated += 1;
+          } catch (e) { logError('progressPhotos.migrateRecover', e, { name: m[1] }); result.failed += 1; }
+        }
+      }
+      for (const n of names) {
+        if (timestampFromName(n) == null) continue;
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          if (await migrateOne(dir, n)) result.migrated += 1; else result.failed += 1;
+        } catch (e) {
+          logError('progressPhotos.migrateOne', e, { name: n });
+          result.failed += 1;
+        }
+      }
+      if (result.failed === 0) migratedUsers.add(userId);
+      return result;
+    } catch (e) {
+      logError('progressPhotos.migrate', e);
+      return { ...result, failed: result.failed + 1 };
+    } finally {
+      migrating.delete(userId);
+    }
+  })();
+  migrating.set(userId, run);
+  return run;
+}
+
+/** Test seam. */
+export function resetProgressPhotoStateForTests() {
+  sweepPromise = null;
+  migratedUsers.clear();
+  migrating.clear();
+}
+
+// The stored rows (names, stored paths, timestamps) with no decryption.
+async function listStoredPhotos(userId) {
   const dir = photoDir(userId);
   await ensurePhotoDir(userId);
   try {
@@ -316,39 +602,121 @@ export async function listProgressPhotos(userId) {
   } catch (_) { return []; }
 }
 
+/**
+ * This account's photos, newest first. `uri` is what a viewer or native reader
+ * opens (the plain view copy of an encrypted photo; the file itself for one
+ * that is still plain); `storedUri` is the encrypted file. Plain photos are
+ * encrypted on the way (migrateProgressPhotos), never lost.
+ */
+export async function listProgressPhotos(userId) {
+  await sweepViewCacheOnce();
+  const stored = await listStoredPhotos(userId);
+  if (stored.length === 0) return [];
+  if (photoCrypto.isAvailable()) {
+    await migrateProgressPhotos(userId).catch(() => {});
+  }
+  return mapLimit(stored, 4, async (row) => ({
+    ...row,
+    storedUri: row.uri,
+    uri: await viewUriForStored(userId, row.uri),
+  }));
+}
+
+async function freeTimestamp(dir, ts) {
+  let t = ts;
+  try {
+    // eslint-disable-next-line no-await-in-loop
+    while ((await FileSystem.getInfoAsync(`${dir}${t}.jpg`)).exists) t += 1;
+  } catch (_) { /* can't probe; fall through under the current ts */ }
+  return t;
+}
+
 // Copy a picked/captured image into the private dir under a timestamp name.
 // `nowMs` is injectable for tests/determinism.
 export async function saveProgressPhoto(srcUri, nowMs, userId) {
   if (!srcUri) return null;
+  await sweepViewCacheOnce();
   await ensurePhotoDir(userId);
   const dir = photoDir(userId);
-  let ts = Number.isFinite(nowMs) ? nowMs : Date.now();
   // Collision guard (gap #11): the filename IS the photo id, so two saves in
   // the same millisecond would copy to an identical path and silently
   // overwrite the earlier photo. Walk `ts` forward until the path is free; the
   // `<ms>.jpg` scheme and the timestampFromName regex are preserved, the id
   // just lands on the next free millisecond. Best-effort: if existence can't be
   // probed we fall through to the copy (matching the old behaviour).
-  let uri = `${dir}${ts}.jpg`;
-  try {
-    // eslint-disable-next-line no-await-in-loop
-    while ((await FileSystem.getInfoAsync(uri)).exists) {
-      ts += 1;
-      uri = `${dir}${ts}.jpg`;
+  const ts = await freeTimestamp(dir, Number.isFinite(nowMs) ? nowMs : Date.now());
+  const name = `${ts}.jpg`;
+  const uri = `${dir}${name}`;
+
+  if (photoCrypto.isAvailable() && userId && (await photoCrypto.getKey({ create: true }))) {
+    // Sanitise to a cache temp, encrypt into the stored path; the temp then
+    // becomes the view copy. No plain file is written at the stored path.
+    await ensureDir(TEMP_ROOT);
+    const temp = `${TEMP_ROOT}save-${name}`;
+    const verify = `${TEMP_ROOT}verify-save-${name}`;
+    try {
+      await copyPhotoStrippingExif(srcUri, temp);
+      if (await encryptAndVerify(temp, uri, verify)) {
+        const vdir = viewDir(userId);
+        await ensureDir(vdir);
+        const view = `${vdir}${name}`;
+        await FileSystem.moveAsync({ from: temp, to: view });
+        return { name, uri: view, storedUri: uri, ts };
+      }
+      // Encryption or its check failed: keep the photo the way it was kept
+      // before (plain at the stored path, migrated on a later pass).
+      logError('progressPhotos.saveEncrypt', new Error('encryption check failed; photo kept unencrypted for now'), { name });
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+      await FileSystem.moveAsync({ from: temp, to: uri });
+      return { name, uri, ts };
+    } catch (e) {
+      await FileSystem.deleteAsync(temp, { idempotent: true }).catch(() => {});
+      throw e;
     }
-  } catch (_) { /* can't probe; fall through and copy under the current ts */ }
+  }
+
+  logInfo('progressPhotos.saveUnencrypted', 'native photo encryption is not available; photo saved as before');
   await copyPhotoStrippingExif(srcUri, uri);
-  return { name: `${ts}.jpg`, uri, ts };
+  return { name, uri, ts };
+}
+
+/**
+ * Restore one photo from plain JPEG bytes (the media restore). Never
+ * overwrites a photo that is already on the device.
+ * @returns {Promise<'added'|'kept'|'failed'>}
+ */
+export async function importProgressPhotoBytes(userId, name, base64) {
+  if (!userId || !/^\d+\.jpg$/.test(String(name || '')) || !base64) return 'failed';
+  const bytes = base64ToBytes(base64);
+  if (bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return 'failed';
+  await sweepViewCacheOnce();
+  await ensurePhotoDir(userId);
+  const dir = photoDir(userId);
+  const uri = `${dir}${name}`;
+  try {
+    if ((await FileSystem.getInfoAsync(uri)).exists) return 'kept';
+    await ensureDir(TEMP_ROOT);
+    const temp = `${TEMP_ROOT}restore-${name}`;
+    await FileSystem.writeAsStringAsync(temp, base64, { encoding: FileSystem.EncodingType.Base64 });
+    try {
+      if (photoCrypto.isAvailable() && (await photoCrypto.getKey({ create: true }))) {
+        const verify = `${TEMP_ROOT}verify-restore-${name}`;
+        if (await encryptAndVerify(temp, uri, verify)) return 'added';
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+      }
+      await FileSystem.moveAsync({ from: temp, to: uri });
+      return 'added';
+    } finally {
+      await FileSystem.deleteAsync(temp, { idempotent: true }).catch(() => {});
+    }
+  } catch (e) {
+    logError('progressPhotos.importBytes', e, { name });
+    return 'failed';
+  }
 }
 
 export function isProgressPhotoUriForUser(userId, uri) {
-  if (typeof uri !== 'string') return false;
-  if (userId) {
-    let dir = null;
-    try { dir = photoDir(userId); } catch (_) { return false; }
-    if (uri.startsWith(dir) && /^\d+\.jpg$/.test(uri.slice(dir.length))) return true;
-  }
-  return false;
+  return canonicalPhotoUri(userId, uri) != null;
 }
 
 export async function deleteProgressPhoto(userIdOrUri, maybeUri) {
@@ -357,8 +725,24 @@ export async function deleteProgressPhoto(userIdOrUri, maybeUri) {
   const uri = hasUser ? maybeUri : userIdOrUri;
   // A legacy one-argument call has no owner evidence. It may not delete a
   // shared top-level photo merely because its filename looks familiar.
-  if (!hasUser || !userId || !isProgressPhotoUriForUser(userId, uri)) return false;
-  try { await FileSystem.deleteAsync(uri, { idempotent: true }); return true; } catch (_) { return false; }
+  if (!hasUser || !userId) return false;
+  const stored = canonicalPhotoUri(userId, uri);
+  if (!stored) return false;
+  try {
+    await FileSystem.deleteAsync(stored, { idempotent: true });
+    // A half-finished migration may have left its files; a leftover verified
+    // `.vpe` would otherwise be moved back into place and the photo return.
+    for (const left of [`${stored}.vpe`, `${stored}.vpe.tmp`]) {
+      // eslint-disable-next-line no-await-in-loop
+      if ((await FileSystem.getInfoAsync(left))?.exists) await FileSystem.deleteAsync(left, { idempotent: true });
+    }
+    // The plain view copy goes with the photo, when there is one.
+    const view = `${viewDir(userId)}${nameOfUri(stored)}`;
+    try {
+      if ((await FileSystem.getInfoAsync(view))?.exists) await FileSystem.deleteAsync(view, { idempotent: true });
+    } catch (_) { /* swept at the next app start */ }
+    return true;
+  } catch (_) { return false; }
 }
 
 // ── Owner marker (E10 read-only lapse views, hostile review #2) ─────────────
@@ -388,9 +772,9 @@ export async function markPhotosOwner(userId) {
 export async function photosViewableBy(userId) {
   if (!userId) return false;
   try {
-    const scoped = await listProgressPhotos(userId);
+    const scoped = await listStoredPhotos(userId);
     if (scoped.length > 0) return true;
-    const legacy = await listProgressPhotos();
+    const legacy = await listStoredPhotos();
     if (legacy.length === 0) return false;
     const owner = await FileSystem.readAsStringAsync(LEGACY_OWNER_FILE);
     return String(owner).trim() === String(userId);

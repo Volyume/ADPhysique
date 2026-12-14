@@ -21,11 +21,12 @@
  * its own stack, so the duplicate registrations are kept, and they must equal
  * the Progress stack's as well as Coach's (the last test).
  */
+const { expandSharedScreens } = require('../expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', 'RootNavigator.js');
-const source = fs.readFileSync(ROOT, 'utf8');
+const source = expandSharedScreens(fs.readFileSync(ROOT, 'utf8'));
 
 function stackBody(name) {
   const start = source.indexOf(`function ${name}(`);

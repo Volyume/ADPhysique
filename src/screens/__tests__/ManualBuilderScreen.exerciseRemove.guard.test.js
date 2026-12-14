@@ -86,6 +86,8 @@ function press(tree, label) {
   act(() => { node.props.onPress(); });
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 beforeEach(() => {
   jest.clearAllMocks();
   useAppStore.mockImplementation((selector) =>

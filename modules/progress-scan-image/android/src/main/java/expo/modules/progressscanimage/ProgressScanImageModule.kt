@@ -23,6 +23,10 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -30,6 +34,10 @@ import kotlin.math.roundToInt
 
 class ProgressScanImageModule : Module() {
   private val bundledModelMinimumBytes = 100_000L
+  private val photoEnvelopeMagic = byteArrayOf(0x56, 0x50, 0x45, 0x31) // "VPE1"
+
+  private fun pathFromUri(uri: String): String =
+    if (uri.startsWith("file://")) Uri.parse(uri).path ?: uri else uri
 
   private data class DecodedBitmap(
     val bitmap: Bitmap,
@@ -137,6 +145,75 @@ class ProgressScanImageModule : Module() {
     // ensurePhotoDir never needs per-platform branching.
     AsyncFunction("setExcludedFromBackup") { _: String, promise: Promise ->
       promise.resolve(true)
+    }
+
+    // F-057: progress photos are encrypted at rest with the platform's own
+    // AES-256-GCM (javax.crypto), no third-party library. The 32-byte key is
+    // generated on the device by JavaScript and held in expo-secure-store (the
+    // Android Keystore-backed store, the same home as the database key); it is
+    // passed here per call, never logged and never written to a file.
+    // Envelope: "VPE1" | 12-byte random nonce | ciphertext | 16-byte tag.
+    // The destination is written to "<dest>.part" and renamed only when the
+    // whole file is complete, so a crash never leaves a half-written file at
+    // the final path.
+    AsyncFunction("encryptFile") { src: String, dest: String, keyBase64: String, promise: Promise ->
+      try {
+        val key = Base64.decode(keyBase64, Base64.DEFAULT)
+        val plain = File(pathFromUri(src))
+        if (key.size != 32 || !plain.isFile) {
+          promise.resolve(false)
+          return@AsyncFunction
+        }
+        val nonce = ByteArray(12)
+        SecureRandom().nextBytes(nonce)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        val sealed = cipher.doFinal(plain.readBytes())
+        val target = File(pathFromUri(dest))
+        val part = File(target.path + ".part")
+        FileOutputStream(part).use { out ->
+          out.write(photoEnvelopeMagic)
+          out.write(nonce)
+          out.write(sealed)
+          out.fd.sync()
+        }
+        if (target.exists()) target.delete()
+        promise.resolve(part.renameTo(target))
+      } catch (_: Throwable) {
+        promise.resolve(false)
+      }
+    }
+
+    AsyncFunction("decryptFile") { src: String, dest: String, keyBase64: String, promise: Promise ->
+      try {
+        val key = Base64.decode(keyBase64, Base64.DEFAULT)
+        val sealedFile = File(pathFromUri(src))
+        if (key.size != 32 || !sealedFile.isFile) {
+          promise.resolve(false)
+          return@AsyncFunction
+        }
+        val all = sealedFile.readBytes()
+        if (all.size < photoEnvelopeMagic.size + 12 + 16 ||
+          !all.copyOfRange(0, photoEnvelopeMagic.size).contentEquals(photoEnvelopeMagic)) {
+          promise.resolve(false)
+          return@AsyncFunction
+        }
+        val nonce = all.copyOfRange(photoEnvelopeMagic.size, photoEnvelopeMagic.size + 12)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        // A wrong key or a changed byte fails the tag check and throws here.
+        val plain = cipher.doFinal(all, photoEnvelopeMagic.size + 12, all.size - photoEnvelopeMagic.size - 12)
+        val target = File(pathFromUri(dest))
+        val part = File(target.path + ".part")
+        FileOutputStream(part).use { out ->
+          out.write(plain)
+          out.fd.sync()
+        }
+        if (target.exists()) target.delete()
+        promise.resolve(part.renameTo(target))
+      } catch (_: Throwable) {
+        promise.resolve(false)
+      }
     }
 
     AsyncFunction("extractRgb") { uri: String, width: Int, height: Int, promise: Promise ->

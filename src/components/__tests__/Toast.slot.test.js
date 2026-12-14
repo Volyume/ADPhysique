@@ -100,6 +100,9 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('the toast is drawn in the slot above the docked controls', () => {
   test('with no slot on screen the root layer draws it, 49 + the inset + the gap up, as before', () => {
     const tree = mount({ withSlot: false });

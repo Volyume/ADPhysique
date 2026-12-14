@@ -75,6 +75,8 @@ const descriptors = Object.fromEntries(routes.map((r) => [r.key, {
 }]));
 const tabNodes = (tree) => tree.root.findAll((n) => n.type === 'Pressable' && n.props?.accessibilityRole === 'tab');
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('WorkoutSummary footer/tab-band layout model (R2-5/R2-6, render)', () => {
   test('post-finish (activeWorkout cleared) the tab band renders but shows NO mini-bar - no phantom band', () => {
     setStore({ activeWorkout: null });

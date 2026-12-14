@@ -32,6 +32,9 @@ const render = (props) => {
   return tree;
 };
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('SetLockup draws exactly what kgByReps writes', () => {
   const cases = [
     [72.5, 8, {}],

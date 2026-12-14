@@ -418,8 +418,9 @@ const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGu
 preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
 
 // ── The Pro route ───────────────────────────────────────────────────────────
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
+
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('ProOnboardingScreen (Pro onboarding)', () => {
   const Screen = () => {

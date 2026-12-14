@@ -18,6 +18,7 @@
  * Source-level guards (fs + regex), the repo's convention for removals and
  * wiring, written to fail if a route comes back or a link is cut.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -32,7 +33,7 @@ function stripComments(code) {
     .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 }
 
-const NAV = read('navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('navigation/RootNavigator.js'));
 const RECOVERY = read('screens/RecoveryScreen.js');
 const CARDS = read('components/ReadinessCards.js');
 const SETTINGS = read('screens/SettingsScreen.js');

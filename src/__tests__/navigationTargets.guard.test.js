@@ -9,6 +9,7 @@
  * These source guards pin the three fixed sites and canary the bug class for
  * the ProfileStack-only routes most likely to be linked from other tabs.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 
@@ -119,7 +120,7 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
   // ProOnboardingStack (the NutritionEducation precedent) or the tap is
   // silently dropped - onboarding stacks cannot cross-tab.
   test('ProOnboardingStack registers NotificationSettings for the hand-off tile', () => {
-    const nav = read('src/navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
     const start = nav.indexOf('function ProOnboardingStack');
     const end = nav.indexOf('</Stack.Navigator>', start);
     expect(start).toBeGreaterThan(-1);
@@ -153,7 +154,7 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
     // stack -- it stays a dormant screen on disk
     // (src/screens/ProUpgradeScreen.js), re-registered only by a deliberate
     // future monetisation decision.
-    const nav = read('src/navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
     // D231 (batch 4): ProgressStack no longer exists.
     for (const stack of ['DiaryStack', 'HomeStack', 'PlansStack', 'ProfileStack']) {
       const start = nav.indexOf(`function ${stack}(`);
@@ -172,7 +173,7 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
     // side. It must not silently drift behind a Pro gate. Its loader is a plain
     // require with no withProGuard wrapper, and the screen carries no internal
     // tier gate.
-    const nav = read('src/navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
     expect(nav).toMatch(
       /const MesocycleBuilderScreen = lazyScreen\(\(\) => require\('\.\.\/screens\/MesocycleBuilderScreen'\)\.default\);/,
     );

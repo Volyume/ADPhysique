@@ -3,13 +3,13 @@
 // Cloud sync covers the per-table push/pull, but a full local export is still
 // the cleanest way for a user to move everything at once or recover from a
 // critical bug. exportBackup() writes the entire local database plus all
-// Volyume preferences into one JSON file and hands it to the native share
-// sheet (Files app, email, AirDrop, etc.). importBackup() reads such a file
-// back and fully restores the app state.
+// Volyume preferences into one JSON file, together with the progress photos,
+// scan scores and workout videos, into a folder the person picks (F-056, see
+// exportBackup below). importBackup() reads the data file back, asks for the
+// media folder when the backup has one, and fully restores the app state.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 
 import { BACKUP_TABLES, dumpAllTables, restoreAllTables } from './database';
@@ -315,7 +315,7 @@ export async function removeTemporaryBackupFile(fileUri) {
 // to the share sheet; the "Back up first" copy before sign-out
 // (deviceOnlyMediaBackup.js) writes it straight into the folder the lifter
 // chose, so no plaintext copy is left in the app cache.
-export async function buildBackupJson(userId) {
+export async function buildBackupJson(userId, media = null) {
   if (!userId) throw new Error('Sign in before exporting a backup.');
   const { schemaVersion, tables } = await dumpAllTables(userId);
   const prefs = await dumpPrefs(userId);
@@ -331,36 +331,57 @@ export async function buildBackupJson(userId) {
     sqlite: tables,
     prefs,
   };
+  // F-056: a backup made together with its photos and videos says so, and
+  // names the media folder's index by its stamp, so the restore knows to ask
+  // for the folder and can tell it is the right one. Counts only; no file
+  // names, no paths.
+  if (media && typeof media === 'object') {
+    payload.media = {
+      photos: Number(media.photos) || 0,
+      videos: Number(media.videos) || 0,
+      stamp: typeof media.stamp === 'string' ? media.stamp : null,
+    };
+  }
 
   return JSON.stringify(payload);
 }
 
+// ONE BACKUP, DATA AND MEDIA TOGETHER (F-056, owner card e8cd6940 p1, 11 Dec
+// 2026). The Settings "Back up" action runs this. The lifter picks a folder; it
+// receives "Volyume backup <date time>/" holding the data file (the same JSON
+// as before, still read under the 25 MB cap on restore), the progress photos
+// (decrypted: the lifter's own export, like the data file), the workout videos
+// and a small index. Scan scores travel in the data file. Nothing is uploaded
+// by the app, and no plaintext copy is left in the app cache. A backup that
+// could not be proven complete throws, so nobody is told it worked.
 export async function exportBackup(userId) {
-  const json = await buildBackupJson(userId);
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const fileUri = `${FileSystem.cacheDirectory}volyume_backup_${stamp}.json`;
-
-  await FileSystem.writeAsStringAsync(fileUri, json, {
-    encoding: FileSystem.EncodingType.UTF8,
+  if (!userId) throw new Error('Sign in before exporting a backup.');
+  // eslint-disable-next-line global-require
+  const { backUpDeviceOnlyMedia } = require('./deviceOnlyMediaBackup');
+  let bytes = 0;
+  const result = await backUpDeviceOnlyMedia(userId, {
+    buildAppData: async (uid, media) => {
+      const json = await buildBackupJson(uid, media);
+      bytes = utf8ByteLength(json);
+      return json;
+    },
   });
-
-  if (!(await Sharing.isAvailableAsync())) {
-    await removeTemporaryBackupFile(fileUri);
-    throw new Error('Secure sharing is not available on this device.');
+  if (!result.ok) {
+    const failure = new Error(result.reason === 'cancelled'
+      ? 'The backup was cancelled before anything was saved.'
+      : 'The backup could not be completed.');
+    // The screen tells a chosen cancel from a fault by this code, not by text.
+    if (result.reason === 'cancelled') failure.code = 'cancelled';
+    throw failure;
   }
-  try {
-    await Sharing.shareAsync(fileUri, {
-      mimeType: 'application/json',
-      dialogTitle: 'Save Volyume backup',
-      UTI: 'public.json',
-    });
-  } finally {
-    // The chosen target receives its own copy. Do not leave the plaintext
-    // Article 9 dataset behind in the app cache after the share sheet closes.
-    await removeTemporaryBackupFile(fileUri);
-  }
-
-  return { fileUri: null, bytes: utf8ByteLength(json), temporaryFileRemoved: true };
+  return {
+    fileUri: null,
+    bytes,
+    temporaryFileRemoved: true,
+    photos: result.photos,
+    videos: result.videos,
+    missing: result.missing,
+  };
 }
 
 export function assertBackupShape(parsed, currentUserId) {
@@ -518,6 +539,29 @@ export async function importBackup(currentUserId) {
   }
   assertBackupShape(parsed, currentUserId);
 
+  // F-056: a backup made with its photos and videos asks for its folder, and
+  // puts the media back FIRST, so the scan rows that name those photos pass the
+  // file check below instead of being dropped. Nothing is written before the
+  // folder is chosen, and cancelling the folder cancels the whole restore.
+  let media = null;
+  if (parsed.media && ((Number(parsed.media.photos) || 0) > 0 || (Number(parsed.media.videos) || 0) > 0)) {
+    // eslint-disable-next-line global-require
+    const { restoreDeviceOnlyMedia } = require('./deviceOnlyMediaBackup');
+    const restoredMedia = await restoreDeviceOnlyMedia(currentUserId, {
+      expectedStamp: typeof parsed.media.stamp === 'string' ? parsed.media.stamp : undefined,
+    });
+    if (!restoredMedia.ok) {
+      if (restoredMedia.reason === 'cancelled') return { cancelled: true };
+      const wrongFolder = restoredMedia.reason === 'notfound';
+      const failure = new Error(wrongFolder
+        ? 'That folder is not the one this backup was saved with.'
+        : 'The photos and videos in that backup could not be restored.');
+      failure.code = wrongFolder ? 'wrong_folder' : 'media_failed';
+      throw failure;
+    }
+    media = { photos: restoredMedia.photos, videos: restoredMedia.videos };
+  }
+
   // T-17: nothing that names a missing file reaches the database or the
   // preferences. This runs BEFORE the write, not as a clean-up afterwards,
   // so there is no window in which a dead reference exists at all.
@@ -556,5 +600,7 @@ export async function importBackup(currentUserId) {
   }
   const missingFiles = { ...dropped, profile_avatar_uri: avatarsCleared };
   logInfo('dataBackup.importBackup.done', 'restore complete', { missingFiles });
-  return { restored: true, counts, missingFiles, exportedAt: parsed.exportedAt };
+  // `media` says what the media half did, including what was already on the
+  // phone and so was kept, never overwritten (null for a data-only backup).
+  return { restored: true, counts, missingFiles, exportedAt: parsed.exportedAt, media };
 }

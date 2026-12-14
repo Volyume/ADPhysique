@@ -107,6 +107,9 @@ beforeEach(() => {
   database.getWorkoutSetsForWorkout.mockResolvedValue(ROWS.map((r) => ({ ...r })));
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('edit mode', () => {
   test('opens the stored session with its sets in the boxes and its note', async () => {
     const { tree } = await mount({ workoutId: 'w1' });

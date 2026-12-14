@@ -169,6 +169,9 @@ afterEach(async () => {
 const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('F-076: the header and the heading say it once', () => {
   test('"Weekly check-in" once, "Quick check-in" once', async () => {
     const text = textOf(await mount());

@@ -567,8 +567,9 @@ const rowsNamed = (tree, label) => hostNodes(tree, (n) => n.type === 'Text' && [
 // programme list. The redesign flag is on for 4.0.0 and the old look of this screen went with the old card, so the
 // "flag off" cases are retired with it.
 
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../PlansScreen'));
+
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('Train under the redesign: one programme name', () => {
   test('the heading is the shared heading string, drawn once, with no full-name control for a name that fits', async () => {

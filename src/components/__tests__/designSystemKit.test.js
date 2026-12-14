@@ -89,6 +89,9 @@ const live = () => resolveTheme({ redesign: true, theme: 'dark' });
 
 beforeEach(() => { mockRedesign = true; });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Icon: role sizes only (F-325)', () => {
   test('the four roles are 16, 22, 24 and 32', () => {
     expect(ICON_ROLES).toEqual({ inline: 16, row: 22, control: 24, feature: 32 });

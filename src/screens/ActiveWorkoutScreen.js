@@ -19,7 +19,7 @@ import { PrimaryButton, TextAction } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
-import { joinSep, plural, formatRange } from '../lib/displayFormat';
+import { joinSep, plural, formatRange, formatSetsByReps } from '../lib/displayFormat';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
 // D43 S1 (docs/ux-world-class-audit-2026-07-09/D43-LOGGER-REDESIGN-BLUEPRINT.md
 // section 5): LoggedSetRow and EmptyExerciseView extracted verbatim into
@@ -166,7 +166,7 @@ import HintCaption from '../components/HintCaption';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kg, kgByReps, unitLabel } from '../lib/format';
+import { joinDot, kgByReps, unitLabel } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -6432,7 +6432,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     : null;
   const prescriptionText = joinSep(
     exerciseMetaLine(exercise),
-    targetSets && repsPrescribed ? `${targetSets} × ${prescribedReps} reps` : null,
+    targetSets && repsPrescribed ? `${formatSetsByReps(targetSets, prescribedReps)} reps` : null,
     targetSets && !repsPrescribed ? `${targetSets} ${plural(targetSets, 'set')}` : null,
     !targetSets && repsPrescribed ? `${prescribedReps} reps` : null,
   ) || null;

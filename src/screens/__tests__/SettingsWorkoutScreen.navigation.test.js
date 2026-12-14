@@ -14,6 +14,7 @@
  * primitives and native modules with no existing full-render mock scaffold,
  * so the registration and JSX contract are pinned at the source level.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 
@@ -21,7 +22,7 @@ function read(rel) {
   return fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
 }
 
-const NAV = read('navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('navigation/RootNavigator.js'));
 const SETTINGS_ROOT = read('screens/SettingsScreen.js');
 const SETTINGS_WORKOUT = read('screens/SettingsWorkoutScreen.js');
 

@@ -36,6 +36,8 @@ const SegmentedControl = require('../../components/SegmentedControl').default;
 const { TREND_WINDOWS, WEIGHT_WINDOWS } = require('../../lib/chartWindows');
 const WORDS = TREND_WINDOWS.map((w) => ({ label: WEIGHT_WINDOWS.find((x) => x.key === w.key).label, value: w.key }));
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Exercise progress time range (review item 49)', () => {
   test('the range is the Step 2 SegmentedControl over the same windows and handler, and it is the only path', () => {
     expect(SRC).toContain("import SegmentedControl from '../components/SegmentedControl';");

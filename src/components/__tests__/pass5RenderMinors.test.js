@@ -28,6 +28,9 @@ const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 
 const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join('') : textOf(n.children));
 const mount = (el) => { let t; act(() => { t = create(el); }); return t; };
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('X1: the muscle and equipment line has one producer', () => {
   test('"Back · Barbell", the parts left out when unknown', () => {
     expect(exerciseMetaLine({ primaryMuscle: 'back', equipmentCategory: 'barbell' })).toBe('Back · Barbell');
@@ -48,7 +51,10 @@ describe('X1: the muscle and equipment line has one producer', () => {
 
   test('the logger subtitle is sets × range with an en dash, after the muscle and equipment', () => {
     const logger = read('screens/ActiveWorkoutScreen.js');
-    expect(logger).toMatch(/`\$\{targetSets\} × \$\{prescribedReps\} reps`/);
+    // RE-POINTED (LOC-1115): "sets × range" is written by formatSetsByReps (lib/displayFormat.js), the one producer
+    // format.numerals.test.js allows to hold a hand-built "× ${".
+    expect(logger).toMatch(/`\$\{formatSetsByReps\(targetSets, prescribedReps\)\} reps`/);
+    expect(read('lib/displayFormat.js')).toMatch(/`\$\{sets\} × \$\{reps\}`/);
     expect(logger).toMatch(/formatRange\(prescribedBand\.min, prescribedBand\.max\)/);
   });
 });

@@ -149,6 +149,10 @@ const STORED_BEFORE = [
   /\(\s*$/,               // setUnits('lbs')
   /\bformatLoad\([^)]*,\s*$/, // formatLoad(84, 'lbs'): the stored value handed to the approved writer
   /\[[^\]]*$/,            // ['st', 'kg', 'lbs']
+  // LOC-1090 (F-174): the gym unit the logger hands to the one pounds-conversion helpers (lib/gymLoad.js, lib/plateMath)
+  // and the stored `displayUnits` a record carries. The helpers convert kilograms and write "lb" at their producer.
+  /\b(?:kgToEntryText|entryTextToKg|kgToUnit|barKgFor|plateCaption|showLoad|showSet|loadFigure)\(.*,\s*$/,
+  /\bdisplayUnits:\s*(?:[\w.]+\s*\?\s*)?$/,
 ];
 // units === 'lbs' ? 'lbs' : 'kg': the normaliser that maps anything else into
 // the stored domain; its result goes through unitLabel() or a shared writer.
@@ -224,6 +228,10 @@ describe('source guard: no file writes "lbs" as a word a person reads', () => {
     expect(lbsDisplayHits("const u = units === 'lbs' ? 'lbs' : 'kg';")).toEqual([]);
     expect(lbsDisplayHits("['st', 'kg', 'lbs'].includes(x)")).toEqual([]);
     expect(lbsDisplayHits("setUnits('lb')")).toEqual([]);
+    expect(lbsDisplayHits("kgToEntryText(row.weight, 'lbs')")).toEqual([]);
+    expect(lbsDisplayHits("plateCaption(kgToLb(w), kgToLb(barKgFor(bar, 'lbs')), 'lbs')")).toEqual([]);
+    expect(lbsDisplayHits("displayUnits: loadLb ? 'lbs' : null,")).toEqual([]);
+    expect(lbsDisplayHits("label: loadLb ? 'lbs' : null,")).toHaveLength(1);
     expect(lbsDisplayHits("units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')")).toEqual([]);
     expect(lbsDisplayHits("const unit = units === 'lbs' ? 'lbs' : 'kg';")).toEqual([]);
     expect(lbsDisplayHits("{ text: `Lifted ${kg(m, { units: units === 'lbs' ? 'lbs' : 'kg' })}` }")).toEqual([]);

@@ -24,6 +24,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { expandSharedScreens } = require('../../src/navigation/expandSharedScreens');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const NAVIGATOR = path.join(REPO_ROOT, 'src', 'navigation', 'RootNavigator.js');
@@ -34,7 +35,7 @@ const REDESIGN_FLAG = path.join(REPO_ROOT, 'src', 'lib', 'redesign.js');
 const PRE_MAIN_STACKS = new Set(['WelcomeStack', 'Article9ConsentStack', 'ProOnboardingStack']);
 
 function readNavigator() {
-  return fs.readFileSync(NAVIGATOR, 'utf8');
+  return expandSharedScreens(fs.readFileSync(NAVIGATOR, 'utf8'));
 }
 
 function enclosingFunctionStarts(src) {

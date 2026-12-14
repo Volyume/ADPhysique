@@ -13,6 +13,7 @@
  * shell), so the registered tab names come from there as well as from any
  * literal <Tab.Screen> line. Everything else is unchanged.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -22,7 +23,7 @@ const SRC_DIRS = ['src/screens', 'src/components', 'App.js'];
 
 /** Extract every Stack.Screen name="X" registration in RootNavigator. */
 function collectRegisteredScreens() {
-  const text = fs.readFileSync(NAV_PATH, 'utf-8');
+  const text = expandSharedScreens(fs.readFileSync(NAV_PATH, 'utf-8'));
   const names = new Set();
   const stackRe = /Stack\.Screen\s+name=["']([^"']+)["']/g;
   let m;
@@ -149,7 +150,7 @@ describe('navigation integrity', () => {
  * no RN runtime needed) keep the config honest as routes are renamed.
  */
 describe('deep-link linking config', () => {
-  const text = fs.readFileSync(NAV_PATH, 'utf-8');
+  const text = expandSharedScreens(fs.readFileSync(NAV_PATH, 'utf-8'));
   const registered = collectRegisteredScreens();
 
   // Pull the `const linking = { ... };` block out of the source. Brace-match

@@ -68,6 +68,8 @@ function flattenText(node) {
   return flattenText(node.children);
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('SnapshotsScreen load guard', () => {
   beforeEach(() => {
     jest.clearAllMocks();

@@ -191,6 +191,9 @@ beforeEach(() => {
   getAllExercises.mockResolvedValue([{ id: 'ex-bench', name: 'Bench Press', primaryMuscle: 'chest', exerciseType: 'weight_reps' }]);
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('the frame: header, month sections, hairline rows', () => {
   test('the header reads "All sessions" and the count is one quiet line', async () => {
     const tree = await mount();

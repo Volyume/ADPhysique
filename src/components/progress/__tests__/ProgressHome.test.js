@@ -120,6 +120,9 @@ const hosts = (r, pred) => r.root.findAll((n) => typeof n.type === 'string' && p
 const allText = (r) => hosts(r, (n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
 const labelled = (r, label) => hosts(r, (n) => n.props.accessibilityLabel === label);
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Progress state matrix (S15)', () => {
   test('normal: the Bodyweight figure, the Log weight action and the Progress photos row', () => {
     const { r } = mount('normal');

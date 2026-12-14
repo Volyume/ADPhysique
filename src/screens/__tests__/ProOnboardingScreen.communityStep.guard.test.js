@@ -27,12 +27,13 @@
  * founder-locked rules): the screen pulls the whole SQLite/native import
  * graph, and what needs pinning is textual and structural.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 
 const read = (...segs) => fs.readFileSync(path.join(__dirname, ...segs), 'utf8');
 const SRC = read('..', 'ProOnboardingScreen.js');
-const NAV = read('..', '..', 'navigation', 'RootNavigator.js');
+const NAV = expandSharedScreens(read('..', '..', 'navigation', 'RootNavigator.js'));
 const DRAFT = read('..', '..', 'lib', 'proOnboardingDraft.js');
 
 function strip(source) {

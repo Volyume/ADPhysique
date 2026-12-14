@@ -15,7 +15,8 @@ const path = require('path');
 
 const SETTINGS = fs.readFileSync(path.join(__dirname, '..', 'SettingsScreen.js'), 'utf8');
 const REMINDERS = fs.readFileSync(path.join(__dirname, '..', 'NotificationSettingsScreen.js'), 'utf8');
-const ROOT = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'), 'utf8');
+// LOC-1026: shared routes are mounted by name, so the guard reads the expanded source.
+const ROOT = require('../../navigation/expandSharedScreens').expandSharedScreens(fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'), 'utf8'));
 
 describe('Item 9(a): Settings has one reminders row', () => {
   test('one row labelled Reminders opens NotificationSettings; the two old labels are gone', () => {

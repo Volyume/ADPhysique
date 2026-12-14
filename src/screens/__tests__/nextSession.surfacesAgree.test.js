@@ -566,6 +566,9 @@ async function widgetNames() {
 }
 
 // --- The plan states ----------------------------------------------------------
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Home, Plans and the widget name the same next session (D219 A6)', () => {
   test('the first session is done: all three name the second, not the first routine', async () => {
     signedIn();

@@ -55,19 +55,14 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     const comment = String.raw`\s*\{\/\*(?:(?!\*\/\})[\s\S])*\*\/\}\s*\n`;
     const setupRow = String.raw`\s*\{!coachingSetUp \? \(\s*\n\s*<View style=\{styles\.setupRowWrap\}>\s*\n\s*<CoachingSetupCard [^\n]*\/>\s*\n\s*<\/View>\s*\n\s*\) : null\}\s*\n`;
     const afterHeader = new RegExp(
-      String.raw`<ScreenHeader\s+title="Nutrition"\s*\/>\s*\n(?:${comment})*(?:${setupRow}(?:${comment})*)?\s*\{\(\(\) => \{`,
+      String.raw`<ScreenHeader\s+title="Nutrition"\s*\/>\s*\n(?:${comment})*(?:${setupRow}(?:${comment})*)?\s*<View style=\{styles\.dayPagerCard\}>`,
     );
     expect(src).toMatch(afterHeader);
-    // The slice ends at the close of the first function after the header, so a different function placed above
-    // the pager cannot lend its neighbour's returns to this check.
-    const fromHeader = src.slice(src.search(afterHeader));
-    const pager = fromHeader.slice(0, fromHeader.indexOf('})()}') + 5);
-    expect(pager).toMatch(/dayPagerNav/);
-    expect(pager).toMatch(/return \(\s*<View style=\{styles\.dayPagerStack\}/);
-    expect(pager).toMatch(/return \(\s*<View style=\{styles\.dayPagerCard\}>/);
+    // RE-POINTED (LOC-1074, N7): the day pager is one row at every text size, so the first block after the header is
+    // the single dayPagerCard view (the stacked layout and its dayPagerStack are gone); it carries the margin.
+    expect(src).toMatch(/dayPagerNav/);
     // One-line styles: pin the line itself, not a slice to the next closing brace.
     expect(src).toMatch(/^ {2}dayPagerCard: \{[^\n]*marginTop: spacing\.lg,/m);
-    expect(src).toMatch(/^ {2}dayPagerStack: \{[^\n]*marginTop: spacing\.lg,/m);
     // The scroll content has no gap of its own, which is why the margin is
     // needed. If a gap is ever added there, this margin must be revisited.
     expect(src).toMatch(/^ {2}scrollContent: \{ padding: spacing\.lg, paddingBottom:/m);
