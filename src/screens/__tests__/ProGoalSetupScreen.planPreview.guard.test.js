@@ -66,7 +66,7 @@ describe('the two screens link to each other with the owner\'s words', () => {
     expect(coach).toMatch(/Your category, training style, experience, days, equipment and recovery are set on the Train tab\./);
     // RE-PINNED (LOC-866, F-140): the big secondary button mid-form is now a hairline NavRow named
     // after the screen it opens ("Adjust training"); the route is unchanged.
-    expect(coach).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training"/);
+    expect(coach).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training plan"/);
     expect(coach).toMatch(/navigateCrossTab\(navigation, 'PlansTab', 'PlanUpdate'\)/);
   });
 

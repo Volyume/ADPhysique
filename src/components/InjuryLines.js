@@ -17,9 +17,8 @@
  * frozen block carries layout only.
  */
 import { View, StyleSheet } from 'react-native';
-import Text from './Text';
+import Type from './Type';
 import { spacing } from '../styles/theme';
-import useTheme from '../hooks/useTheme';
 import { constraintLineText } from '../lib/homeCoachBrief';
 import { COULD_NOT_CHECK_LINE } from '../lib/capability/injuryLines';
 
@@ -27,7 +26,6 @@ import { COULD_NOT_CHECK_LINE } from '../lib/capability/injuryLines';
  * @param {{ lines: { activeConstraint: boolean, constraintSubject: string|null, rampLine: string|null, checkFailed: boolean }, hasPlan: boolean }} props
  */
 export default function InjuryLines({ lines, hasPlan }) {
-  const t = useTheme();
   const rows = [];
   if (lines?.activeConstraint && hasPlan) {
     rows.push({ key: 'works-around', text: constraintLineText(lines.constraintSubject) });
@@ -38,13 +36,9 @@ export default function InjuryLines({ lines, hasPlan }) {
   return (
     <View style={styles.wrap} testID="injury-lines">
       {rows.map(row => (
-        <Text
-          key={row.key}
-          testID={`injury-line-${row.key}`}
-          style={[t.type.bodySm, { color: t.colors.textSecondary }]}
-        >
+        <Type key={row.key} role="sub" tone="muted" testID={`injury-line-${row.key}`}>
           {row.text}
-        </Text>
+        </Type>
       ))}
     </View>
   );

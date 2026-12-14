@@ -18,8 +18,17 @@ import {
   getProgrammeById, getRoutinesForPlan, getAllRoutineExerciseCounts,
   activatePlanWithBlock, archivePlan, isAuthoredBlockRunning,
   getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
-  updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock,
+  updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock, getActiveBlock,
 } from '../lib/database';
+import { getBlockStatus, BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
+import { blockProgress } from '../lib/trainDisplay';
+import { planTrainingStyleLabel } from '../lib/trainingArchetypes';
+import { styleLockFromTags } from '../lib/exercise/styleLock';
+import { BLOCK_DEFINITION } from '../lib/blockExplain';
+import InfoTooltip from '../components/InfoTooltip';
+import SectionHeader from '../components/SectionHeader';
+import { NavRow, NavGroup } from '../components/NavRow';
+import { SegmentBar } from '../components/WorkoutMarks';
 import { PLAN_WHYTHIS_KEY } from '../lib/planAutoGen';
 import { explainPlan, sessionsFromRoutines } from '../lib/plan/explain';
 import PlanExplainLines from '../components/PlanExplainLines';
@@ -129,6 +138,9 @@ export default function PlanDetailScreen({ navigation, route }) {
   const [compatibility, setCompatibility] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
+  // The active plan's block week words and its training style, for the open header (the approved Plan).
+  const [blockInfo, setBlockInfo] = useState(null);
+  const [styleLabel, setStyleLabel] = useState(null);
   // D35: edge auto-scroll for the workouts drag-reorder list below -- this
   // page's own ScrollView is the drag's scroll container. Harmless when not
   // reordering: the bridge only does anything once a DragReorderList drag
@@ -266,6 +278,21 @@ export default function PlanDetailScreen({ navigation, route }) {
         }
       } catch (e) { logError('PlanDetailScreen.explain', e, { planId }); }
       setExplainLines(explained?.length ? explained : null);
+      // The block week and the training style the Train header used to carry: best-effort, a failure leaves
+      // the header without them.
+      try {
+        if (user?.id && active?.id === planId) {
+          const block = await getActiveBlock(user.id);
+          setBlockInfo(block?.startDate
+            ? blockProgress(getBlockStatus(block.startDate, block.plannedWeeks || block.durationWeeks || BLOCK_PLANNED_WEEKS))
+            : null);
+          const styleFacts = await getProgrammePlanFacts(planId).catch(() => null);
+          setStyleLabel(planTrainingStyleLabel(styleFacts, { styleLocked: !!styleLockFromTags(p?.tags) }));
+        } else {
+          setBlockInfo(null);
+          setStyleLabel(null);
+        }
+      } catch (e) { logError('PlanDetailScreen.blockWeek', e, { planId }); }
       // D222 phase 7 (R79): with the structure engine on, a fixed programme
       // (any plan the engine did not build) is checked with the checks for
       // any plan; a hard failure is said once, calmly, and nothing changes.
@@ -381,6 +408,22 @@ export default function PlanDetailScreen({ navigation, route }) {
       await sessionStart.begin({ routineId: routine.id, initialExercises, routineName: routine.name });
     } catch (e) {
       logError('PlanDetailScreen.handleStartWorkout', e, { userId: user?.id, routineId: routine?.id });
+      toast.show("Could not start your workout. Please try again.", { variant: 'error' });
+    }
+  }
+
+  // The active plan's one primary action: the workout the programme says is next, the authority Train reads.
+  async function handleStartNextWorkout() {
+    try {
+      // eslint-disable-next-line global-require
+      const { resolveProgrammePosition } = require('../lib/programmePosition');
+      const position = await resolveProgrammePosition(user?.id).catch(() => null);
+      const next = position?.nextSession ?? null;
+      const routine = (next && workouts.find((r) => r.id === next.routineId)) || workouts[0];
+      if (!routine) { toast.show('This plan has no workouts yet', { variant: 'warning' }); return; }
+      await handleStartWorkout(routine);
+    } catch (e) {
+      logError('PlanDetailScreen.handleStartNextWorkout', e, { userId: user?.id, planId });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
     }
   }
@@ -505,6 +548,8 @@ export default function PlanDetailScreen({ navigation, route }) {
   }
 
   const isActive = activePlan?.id === planId;
+  // The approved Plan screen is the active programme's open header: eyebrow, name, week line, segment bar.
+  const activeOwn = isActive && !isLibrary;
   // Sum the actual prescribed sets per workout (falling back to 3 per exercise
   // only if a routine has no set-count data), so the estimate reflects the real
   // programme rather than assuming a flat 3 sets per exercise.
@@ -558,6 +603,19 @@ export default function PlanDetailScreen({ navigation, route }) {
 
         {/* Plan header */}
         <AnimatedEntrance index={0}>
+        {activeOwn ? (
+          <View style={styles.activeHeader}>
+            <SectionLabel>Active programme</SectionLabel>
+            <ClampedName testID="plan-detail-name" name={planHeadingName(plan.name)} role="subject" />
+            <View style={styles.weekRow}>
+              {blockInfo ? <Type role="labelStrong" testID="plan-block-week">{blockInfo.label}</Type> : null}
+              {blockInfo ? <InfoTooltip text={BLOCK_DEFINITION} size={13} /> : null}
+              {planDays != null ? <Type role="sub" tone="muted">{`${planDays} workout${planDays !== 1 ? 's' : ''} per week`}</Type> : null}
+            </View>
+            {styleLabel ? <Type role="sub" tone="muted" testID="active-plan-style">{`Training style: ${styleLabel}`}</Type> : null}
+            {blockInfo && blockInfo.total > 0 ? <SegmentBar total={blockInfo.total} done={blockInfo.done} current={blockInfo.current} /> : null}
+          </View>
+        ) : (
         <View style={styles.planHeader}>
           <View style={styles.planHeaderBadgeRow}>
             {isLibrary && (
@@ -658,6 +716,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             )}
           </View>
         </View>
+        )}
         </AnimatedEntrance>
 
         {/* Primary action */}
@@ -672,17 +731,6 @@ export default function PlanDetailScreen({ navigation, route }) {
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <SectionLabel>Workouts</SectionLabel>
-            {!isLibrary && workouts.length > 1 && (
-              <Press
-                onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                label={isReordering ? 'Done reordering workouts' : 'Reorder workouts'}
-              >
-                <Type role={isReordering ? 'labelStrong' : 'label'} tone={isReordering ? 'ink' : 'muted'}>
-                  {isReordering ? 'Done' : 'Reorder'}
-                </Type>
-              </Press>
-            )}
           </View>
           {workouts.length === 0 ? (
             <Card padding="xl" style={styles.emptyCard}>
@@ -774,11 +822,13 @@ export default function PlanDetailScreen({ navigation, route }) {
           )}
         </View>
 
+        {activeOwn && workouts.length > 0 ? (
+          <Button variant="primary" icon="play" title="Start workout" onPress={handleStartNextWorkout} accessibilityLabel="Start workout" />
+        ) : null}
+
         {fixedNote ? (
           <View style={styles.section}>
-            <Card style={styles.whyCard}>
-              <Text style={[styles.whyText, live.whyText]}>{fixedNote}</Text>
-            </Card>
+            <Type role="sub" tone="muted">{fixedNote}</Type>
           </View>
         ) : null}
 
@@ -791,21 +841,16 @@ export default function PlanDetailScreen({ navigation, route }) {
           // other plan.
           <View style={styles.section}>
             <SectionLabel>Why this plan, for you</SectionLabel>
-            <Card style={styles.whyCard}>
-              <PlanExplainLines lines={explainLines} />
-            </Card>
+            <PlanExplainLines lines={explainLines} />
           </View>
         ) : isActive && !isLibrary && whyThis && WHY_ORDER.some(k => whyThis[k]) ? (
           <View style={styles.section}>
             <SectionLabel>Why this plan, for you</SectionLabel>
-            <Card style={styles.whyCard}>
-              {WHY_ORDER.filter(k => whyThis[k]).map((k, i, arr) => (
-                <View key={k} style={[styles.whyItem, i < arr.length - 1 && styles.whyItemGap]}>
-                  <View style={[styles.whyBullet, live.whyBullet]} />
-                  <Text style={[styles.whyText, live.whyText]}>{whyThis[k]}</Text>
-                </View>
+            <View style={styles.whyLines}>
+              {WHY_ORDER.filter(k => whyThis[k]).map((k) => (
+                <Type key={k} role="sub" tone="muted">{whyThis[k]}</Type>
               ))}
-            </Card>
+            </View>
           </View>
         ) : splitRationale ? (
           // D139 (finding: "every preview carries a rationale line"): the
@@ -817,12 +862,7 @@ export default function PlanDetailScreen({ navigation, route }) {
           // that gap for every plan that has a split type.
           <View style={styles.section}>
             <SectionLabel>Why this plan, for you</SectionLabel>
-            <Card style={styles.whyCard}>
-              <View style={styles.whyItem}>
-                <View style={[styles.whyBullet, live.whyBullet]} />
-                <Text style={[styles.whyText, live.whyText]}>{splitRationale}</Text>
-              </View>
-            </Card>
+            <Type role="sub" tone="muted">{splitRationale}</Type>
           </View>
         ) : null}
 
@@ -833,21 +873,17 @@ export default function PlanDetailScreen({ navigation, route }) {
             Duplicate Pro-only. */}
         {!isLibrary && (
           <View style={styles.section}>
-            <SectionLabel>Manage</SectionLabel>
-            <Card padding="none" style={styles.manageCard}>
-              <Press style={[styles.manageRow, live.manageRow]} onPress={handleEditPlan} label="Edit plan">
-                <Icon name="create-outline" role="row" color={t.colors.primary} />
-                <Text style={[styles.manageRowText, live.manageRowText]}>Edit plan</Text>
-                <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-              </Press>
-              {!isActive && (
-                <Press style={[styles.manageRow, live.manageRow, styles.manageRowLast]} onPress={handleArchive} label="Archive plan">
-                  <Icon name="archive-outline" role="row" color={t.colors.error} />
-                  <Text style={[styles.manageRowText, live.manageRowText, { color: t.colors.error }]}>Archive plan</Text>
-                  <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-                </Press>
-              )}
-            </Card>
+            <SectionHeader title="Plan" />
+            <NavGroup>
+              <NavRow first label="Edit plan" onPress={handleEditPlan} />
+              {workouts.length > 1 ? (
+                <NavRow
+                  label={isReordering ? 'Done reordering workouts' : 'Reorder workouts'}
+                  onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
+                />
+              ) : null}
+              {!isActive ? <NavRow label="Archive plan" onPress={handleArchive} /> : null}
+            </NavGroup>
           </View>
         )}
       </ScrollView>
@@ -861,6 +897,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   planHeader: { gap: spacing.md },
+  activeHeader: { gap: spacing.sm },
+  weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  whyLines: { gap: spacing.sm },
   planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   // The tags are borderless rounded-rectangle panels; the active one is told apart by its tinted fill and its words.
   libraryBadge: {

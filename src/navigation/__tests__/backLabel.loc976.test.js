@@ -151,7 +151,7 @@ describe('every registered route has a label', () => {
     expect(withTitle.length).toBeGreaterThan(60);
     expect(literalTitles('HowYouTrain')).toEqual(['Injuries & limitations']);
     expect(literalTitles('SettingsWorkout')).toEqual(['Workout']);
-    expect(literalTitles('ManualBuilder')).toEqual(expect.arrayContaining(['Edit plan', 'Create a plan']));
+    expect(literalTitles('ManualBuilder')).toEqual(expect.arrayContaining(['Edit plan', 'Create your own']));
   });
 
   test('a route\'s label is the title its screen prints: any literal header title differing from the label fails', () => {

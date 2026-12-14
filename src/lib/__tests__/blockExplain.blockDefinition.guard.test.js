@@ -24,16 +24,17 @@ describe('BLOCK_DEFINITION: one shared training-block explanation', () => {
     expect(BLOCK_DEFINITION).toContain('A new block never starts on its own');
   });
 
-  test('MesocycleBuilderScreen reads the shared constant, not an inline copy', () => {
-    const src = read('screens/MesocycleBuilderScreen.js');
+  // LOC-1117: the definition moved from the Training blocks plan card and the Train week line to the one glyph on the
+  // active Plan screen's week line.
+  test('PlanDetailScreen reads the shared constant, not an inline copy', () => {
+    const src = read('screens/PlanDetailScreen.js');
     expect(src).toContain("import { BLOCK_DEFINITION } from '../lib/blockExplain';");
     expect(src).toContain('text={BLOCK_DEFINITION}');
     expect(src).not.toContain('A training block is the multi-week shape of your training: your weekly sets climb');
   });
 
-  test('PlansScreen reads the same shared constant for its active-plan card tooltip', () => {
-    const src = read('screens/PlansScreen.js');
-    expect(src).toContain('BLOCK_DEFINITION');
-    expect(src).toContain('<InfoTooltip text={BLOCK_DEFINITION} size={13} />');
+  test('the Train overview and Training blocks draw no glyph beside the week (the approved frames have none)', () => {
+    expect(read('screens/PlansScreen.js')).not.toContain('InfoTooltip');
+    expect(read('screens/MesocycleBuilderScreen.js')).not.toContain('InfoTooltip');
   });
 });

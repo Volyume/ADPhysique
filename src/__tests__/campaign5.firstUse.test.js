@@ -651,7 +651,7 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     // BLOCK_DEFINITION constant (src/lib/blockExplain.js), consumed here as
     // `text={BLOCK_DEFINITION}` - the contract (what the block definition
     // says, and what it must never say) is pinned against that constant now.
-    const src = stripComments(read('screens/MesocycleBuilderScreen.js'));
+    const src = stripComments(read('screens/PlanDetailScreen.js'));
     expect(src).not.toMatch(/optional layer you add on top/);
     expect(src).not.toMatch(/Set a start date,\s*\n?\s*duration and recovery week/);
     expect(src).toContain('text={BLOCK_DEFINITION}');
@@ -701,7 +701,8 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     // FB-15: a finished block keeps is_active = 1 until the NEXT block is
     // created, so it was in neither Past blocks nor the summary button.
     const src = read('screens/MesocycleBuilderScreen.js');
-    expect(src).toMatch(/\{finished && \(\s*\n\s*<Button\s*\n\s*title="View block summary"/);
+    // RE-POINTED (LOC-1117): the summary is a row of the open Current block header.
+    expect(src).toMatch(/\{finished \? \(\s*\n\s*<>\s*\n\s*<NavGroup>\s*\n\s*<NavRow\s*\n\s*first\s*\n\s*label="View block summary"/);
     // And at the decision itself, where the summary is what informs it.
     const plans = read('screens/PlansScreen.js');
     // RE-POINTED (LOC-864, piece 7): the decision is the compact BlockDecisionPanel, which draws the link when
@@ -2265,7 +2266,7 @@ describe('REVIEW C: the experienced-user findings stay fixed (RC-1..RC-9, D96)',
   test('RC-1: every account can open the editor on its own plan; Duplicate is retired', () => {
     const src = read('screens/PlanDetailScreen.js');
     expect(stripComments(src)).not.toMatch(/!isLibrary && tier !== 'pro' &&/);
-    const manage = src.slice(src.indexOf('<SectionLabel>Manage</SectionLabel>'));
+    const manage = src.slice(src.indexOf('<SectionHeader title="Plan" />'));
     const editAt = manage.indexOf('Edit plan');
     expect(editAt).toBeGreaterThan(-1);
     expect(manage).not.toContain('Duplicate plan');

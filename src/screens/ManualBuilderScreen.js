@@ -23,7 +23,8 @@ import InfoTooltip from '../components/InfoTooltip';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 
-import { colors, fontSize, spacing, radius, type, hitSlop } from '../styles/theme';
+import { colors, fontSize, spacing, radius, hitSlop } from '../styles/theme';
+import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import {
   createProgramme, createRoutine, addExerciseToRoutine,
@@ -1127,7 +1128,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   if (page === 1) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <PageHeader><BackHeader title="Create a plan" /></PageHeader>
+        <PageHeader><BackHeader title="Create your own" /></PageHeader>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             contentContainerStyle={[styles.page1Content, { paddingHorizontal: t.screenPadding }]}
@@ -1207,7 +1208,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title={isEditMode ? 'Edit plan' : 'Create a plan'} /></PageHeader>
+      <PageHeader><BackHeader title={isEditMode ? 'Edit plan' : 'Create your own'} /></PageHeader>
       <ExercisePickerModal
         visible={showPicker}
         onClose={() => setShowPicker(false)}
@@ -1658,7 +1659,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   subtitle: {
-    ...type.bodySm,
+    ...roleText('sub'),
     color: colors.textMuted,
     marginTop: 0,
   },
@@ -1666,7 +1667,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   label: {
-    ...type.label,
+    ...roleText('label'),
     color: colors.textSecondary,
   },
   textField: {
@@ -1674,7 +1675,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   textInput: {
-    ...type.body,
+    ...roleText('body'),
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
@@ -1689,7 +1690,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   pillText: {
-    ...type.label,
+    ...roleText('label'),
   },
   // Coherence pass: label typography and the disabled state come from the
   // shared Button primitive (size="lg"), so only the local margin survives.
@@ -1717,7 +1718,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   planNameInput: {
-    ...type.h2,
+    ...roleText('section'),
     paddingBottom: spacing.sm,
     paddingHorizontal: 0,
     paddingTop: 0,
@@ -1752,7 +1753,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   dayNameInput: {
-    ...type.bodyStrong,
+    ...roleText('labelStrong'),
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
@@ -1870,12 +1871,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   successName: {
-    ...type.title,
+    ...roleText('labelStrong'),
     color: colors.primary,
     textAlign: 'center',
   },
   successSub: {
-    ...type.bodySm,
+    ...roleText('sub'),
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.sm,
@@ -1890,7 +1891,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   successSecondaryText: {
-    ...type.bodyStrong,
+    ...roleText('labelStrong'),
     color: colors.textSecondary,
   },
   successPrimary: {
@@ -1898,7 +1899,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   successPrimaryText: {
-    ...type.bodyStrong,
+    ...roleText('labelStrong'),
     color: colors.textPrimary,
   },
 });
@@ -1914,23 +1915,23 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    subtitle: { ...t.type.bodySm, color: t.colors.textMuted },
-    label: { ...t.type.label, color: t.colors.textSecondary },
+    subtitle: { ...roleText('sub'), color: t.colors.textMuted },
+    label: { ...roleText('label'), color: t.colors.textSecondary },
     textField: { backgroundColor: t.colors.inputBg },
-    textInput: { ...t.type.body },
-    pillText: { ...t.type.label },
+    textInput: { ...roleText('body') },
+    pillText: { ...roleText('label') },
     planNameField: { borderBottomColor: t.colors.borderLight },
-    planNameInput: { ...t.type.h2 },
+    planNameInput: { ...roleText('section') },
     dayHeader: { borderBottomColor: t.colors.border },
-    dayNameInput: { ...t.type.bodyStrong },
+    dayNameInput: { ...roleText('labelStrong') },
     exRow: { borderBottomColor: t.colors.surface3 },
     exRowSelected: { backgroundColor: t.colors.primaryBg },
     reorderStep: { backgroundColor: t.colors.surface2 },
     ssChip: { backgroundColor: t.colors.primaryBg },
-    successName: { ...t.type.title, color: t.colors.primary },
-    successSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    successSecondaryText: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-    successPrimaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    successName: { ...roleText('labelStrong'), color: t.colors.primary },
+    successSub: { ...roleText('sub'), color: t.colors.textSecondary },
+    successSecondaryText: { ...roleText('labelStrong'), color: t.colors.textSecondary },
+    successPrimaryText: { ...roleText('labelStrong'), color: t.colors.textPrimary },
   };
 }
 

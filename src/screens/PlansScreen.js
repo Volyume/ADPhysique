@@ -9,11 +9,13 @@ import { planHeadingName } from '../lib/planDisplay';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, spacing, radius, type } from '../styles/theme';
+import { colors, fontSize, spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import { SkeletonPage, AttentionLine } from '../components/States';
 import Type from '../components/Type';
+import { styleLockFromTags } from '../lib/exercise/styleLock';
+import { designRole } from '../styles/designRole';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide, tabRootContentStyle } from '../components/Page';
@@ -46,14 +48,11 @@ import {
   getPlanFolders, createPlanFolder, renamePlanFolder, deletePlanFolder, setPlanFolder, getAllExercises,
   getProgrammePlanFacts } from '../lib/database';
 import { isAuthoredFacts } from '../lib/library/authored';
-import { planTrainingStyleLabel } from '../lib/trainingArchetypes';
 // D228 Q4-A: the ONE style-lock rule (PlanUpdateScreen and ProGoalSetupScreen
 // read the same module), so a block boundary cannot disagree with them.
-import { styleLockFromTags } from '../lib/exercise/styleLock';
 import { getBlockAdvice, buildNextBlockOptions, applyAdjustEvidence } from '../lib/blockAdvisor';
 import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
-import { ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt, BLOCK_DEFINITION } from '../lib/blockExplain';
-import InfoTooltip from '../components/InfoTooltip';
+import { ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt } from '../lib/blockExplain';
 import { generateAndSavePlan } from '../lib/planAutoGen';
 // D219 lane C1b: the first open of an active plan the new planner did not build rebuilds it.
 import { ensureActivePlanRebuilt } from '../lib/planRebuild';
@@ -203,7 +202,6 @@ export default function PlansScreen({ navigation }) {
   const [blockSnoozed, setBlockSnoozed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // The training style the active plan was built with (display only); null hides the line.
-  const [activePlanStyle, setActivePlanStyle] = useState(null);
   useScreenReady('Plans', loaded);
   // D231 (app layout rework, batch 2): Avoided movements is reached inside
   // Injuries & limitations ("Movements you would rather not do"), so this
@@ -342,13 +340,6 @@ export default function PlansScreen({ navigation }) {
       // free user. Guard EVERY setter: only the newest request paints.
       if (req !== ledgerLoadRef.current) return;
       setActivePlanData(active || null);
-      // One read of the active plan's facts (the same read the screen makes
-      // elsewhere); best-effort, a failure just hides the style line.
-      // Not awaited, so the rest of the screen never waits on it.
-      (active ? getProgrammePlanFacts(active.id).catch(() => null) : Promise.resolve(null)).then((styleFacts) => {
-        if (req !== ledgerLoadRef.current) return;
-        setActivePlanStyle(planTrainingStyleLabel(styleFacts, { styleLocked: !!styleLockFromTags(active?.tags) }));
-      });
       // FB-15 (D96): the finished block's id, so the decision card can offer
       // the summary that informs the decision.
       setActiveBlockId(block?.id ?? null);
@@ -1237,44 +1228,40 @@ export default function PlansScreen({ navigation }) {
     peekRef.current?.open({ title: planHeadingName(plan.name), items });
   }
 
-  async function handleTemplateOptions(routine) {
-    // R9 (D70): the "..." options tap ticks selection(), same as the other
-    // plan/folder options affordances, even though this one opens an
-    // appAlert rather than the shared PeekMenu.
+  // The saved workout's options open the app's own sheet, as the plan options do (one idiom on Train).
+  function handleTemplateOptions(routine) {
     haptics.selection();
-    appAlert(routine.name, undefined, [
-      { text: 'Start', onPress: () => handleStartTemplate(routine) },
-      { text: 'Edit', onPress: () => navigation.navigate('RoutineDetail', { routineId: routine.id }) },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => appAlert(
-          'Delete saved workout?',
-          `"${routine.name}" will be removed.`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Delete',
-              style: 'destructive',
-              // D141 item 4: the sibling folder delete above logs and tells
-              // the user on failure; this one had no handling at all, so a
-              // thrown softDeleteRoutine was an unhandled rejection and the
-              // workout simply failed to disappear with nothing said.
-              onPress: async () => {
-                try {
-                  await softDeleteRoutine(routine.id);
-                  await loadData();
-                } catch (e) {
-                  logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
-                  toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
-                }
+    peekRef.current?.open({
+      title: routine.name,
+      items: [
+        { icon: 'play-outline', label: 'Start workout', onPress: () => handleStartTemplate(routine) },
+        {
+          icon: 'trash-outline',
+          label: 'Delete workout',
+          destructive: true,
+          onPress: () => appAlert(
+            'Delete saved workout?',
+            `"${routine.name}" will be removed.`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await softDeleteRoutine(routine.id);
+                    await loadData();
+                  } catch (e) {
+                    logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
+                    toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
+                  }
+                },
               },
-            },
-          ],
-        ),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+            ],
+          ),
+        },
+      ],
+    });
   }
 
   async function handleStartTemplate(routine) {
@@ -1355,7 +1342,6 @@ export default function PlansScreen({ navigation }) {
   const noPlanWeekText = !activePlan && trainWeek.showPlanWeek ? noPlanWeekLine(trainWeek.planWeekSummary) : null;
   const hasPrevious = myPlans.length > 0;
   const hasArchived = archivedPlans.length > 0;
-  const planCountText = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   const openPlan = (plan) => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: false });
   const planMeta = (plan) => (planWorkoutCounts[plan.id] ? `${planWorkoutCounts[plan.id]} workout${planWorkoutCounts[plan.id] !== 1 ? 's' : ''}` : null);
 
@@ -1411,15 +1397,9 @@ export default function PlansScreen({ navigation }) {
               role="subject"
             />
             <View style={styles.weekRow}>
-              {progress ? (
-                <View style={styles.weekLabel}>
-                  <Type role="label" testID="train-block-week">{progress.label}</Type>
-                  <InfoTooltip text={BLOCK_DEFINITION} size={13} />
-                </View>
-              ) : null}
+              {progress ? <Type role="labelStrong" testID="train-block-week">{progress.label}</Type> : null}
               {perWeek ? <Type role="sub" tone="muted">{`${perWeek} workout${perWeek !== 1 ? 's' : ''} per week`}</Type> : null}
             </View>
-            {activePlanStyle ? <Type role="sub" tone="muted" testID="active-plan-style">{`Training style: ${activePlanStyle}`}</Type> : null}
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
 
@@ -1528,22 +1508,28 @@ export default function PlansScreen({ navigation }) {
           </View>
         ) : null}
 
-        {/* Saved workouts: the row opens its options (Start, Edit, Delete); Start is also on the row. */}
-        {templates.length > 0 ? (
+        {/* Saved workouts: the row opens the workout; Options is the one quiet text action. With none, one row to make one. */}
+        {!planUnknown ? (
           <View style={styles.section}>
             <SectionHeader title="Saved workouts" />
             <NavGroup>
-              {templates.map((routine, i) => (
+              {templates.length > 0 ? templates.map((routine, i) => (
                 <NavRow
                   key={routine.id}
                   first={i === 0}
                   label={routine.name}
                   sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
-                  onPress={() => handleTemplateOptions(routine)}
-                  action="Start"
-                  onAction={() => handleStartTemplate(routine)}
+                  onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
+                  action="Options"
+                  onAction={() => handleTemplateOptions(routine)}
                 />
-              ))}
+              )) : (
+                <NavRow
+                  first
+                  label="New saved workout"
+                  onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
+                />
+              )}
             </NavGroup>
           </View>
         ) : null}
@@ -1577,7 +1563,7 @@ export default function PlansScreen({ navigation }) {
               {hasPrevious ? (
                 <NavRow
                   label="Previous plans"
-                  sub={`${planCountText(myPlans.length, 'plan')} you have used before`}
+                  sub="Plans you have used before"
                   onPress={() => setPreviousExpanded((v) => !v)}
                   expanded={previousExpanded}
                 />
@@ -1620,7 +1606,7 @@ export default function PlansScreen({ navigation }) {
               {hasArchived ? (
                 <NavRow
                   label="Archived plans"
-                  sub={`${planCountText(archivedPlans.length, 'plan')} you have put away`}
+                  sub="Plans you have put away"
                   onPress={() => setArchivedExpanded((v) => !v)}
                   expanded={archivedExpanded}
                 />
@@ -1931,7 +1917,6 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.md },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
-  weekLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 
   // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).
   planList: { paddingLeft: spacing.lg },
@@ -1949,12 +1934,13 @@ const styles = StyleSheet.create({
   compactRowName: { flex: 1 },
 
   // The sheets that open from Train (receipt, next-block review, folder name).
-  folderSheetTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  receiptTitle: { ...type.h3, color: colors.textPrimary, marginBottom: spacing.xs },
-  receiptSub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.lg },
+  // Type and colour come from the approved roles in buildLiveStyles (LOC-1117); these carry layout only.
+  folderSheetTitle: {},
+  receiptTitle: { marginBottom: spacing.xs },
+  receiptSub: { marginBottom: spacing.lg },
   receiptRow: { marginBottom: spacing.md, gap: spacing.xs },
-  receiptRowTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  receiptRowBody: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
+  receiptRowTitle: {},
+  receiptRowBody: { marginBottom: spacing.sm },
   folderInputField: { borderRadius: radius.md },
   folderInput: {
     paddingHorizontal: spacing.md,
@@ -1974,11 +1960,11 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    folderSheetTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    receiptTitle: { ...t.type.h3, color: t.colors.textPrimary },
-    receiptSub: { ...t.type.bodySm, color: t.colors.textMuted },
-    receiptRowTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    receiptRowBody: { ...t.type.bodySm, color: t.colors.textSecondary },
+    folderSheetTitle: designRole('labelStrong', t.colors.textPrimary).style,
+    receiptTitle: designRole('sheetTitle', t.colors.textPrimary).style,
+    receiptSub: designRole('sub', t.colors.textMuted).style,
+    receiptRowTitle: designRole('labelStrong', t.colors.textPrimary).style,
+    receiptRowBody: designRole('sub', t.colors.textSecondary).style,
     folderInput: { fontSize: t.fontSize.md },
   };
 }
