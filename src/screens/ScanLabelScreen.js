@@ -309,7 +309,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   if (permission !== 'granted') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan label" onClose={closeScan} />
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="camera" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>Camera access needed</Type>
@@ -331,7 +331,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   if (!device) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan label" onClose={closeScan} />
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>No camera available</Type>
@@ -351,25 +351,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   const scrimPill = { backgroundColor: t.colors.scrim };
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <ModalHeader
-        title="Scan label"
-        closePosition="left"
-        onClose={closeScan}
-        rightAccessory={(
-        <Press
-          label={torch ? 'Torch on' : 'Torch off'}
-          onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          accessibilityState={{ selected: torch }}
-          style={styles.glyph}
-        >
-          <Icon
-            name={torch ? 'flashlight' : 'flashlight-outline'}
-            role="control"
-            color={t.colors.textPrimary}
-          />
-        </Press>
-        )}
-      />
+      <ModalHeader title="Scan label" onClose={closeScan} />
 
       <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
@@ -397,6 +379,20 @@ export default function ScanLabelScreen({ navigation, route }) {
             </Type>
           </View>
         ) : null}
+        <View style={styles.torchWrap} pointerEvents="box-none">
+          <Press
+            label={torch ? 'Torch on' : 'Torch off'}
+            onPress={() => { hapticSelection(); setTorch(v => !v); }}
+            accessibilityState={{ selected: torch }}
+            style={styles.glyph}
+          >
+            <Icon
+              name={torch ? 'flashlight' : 'flashlight-outline'}
+              role="control"
+              color={t.colors.onPrimary}
+            />
+          </Press>
+        </View>
         {ocrAvailable ? (
           <View style={styles.overlay} pointerEvents="none">
             <View style={[styles.frame, { borderColor: t.colors.onPrimary, width: frameW, height: frameH }]} />
@@ -523,6 +519,8 @@ const styles = StyleSheet.create({
   // A full 48 dp target around each quiet link.
   camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
   linkPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm },
+  // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
+  torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   fallbackTitle: { marginTop: spacing.sm },

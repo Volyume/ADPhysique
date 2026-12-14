@@ -112,7 +112,7 @@ import { audit } from '../lib/observability';
 import { logError } from '../lib/errorLog';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import MacroRings from '../components/food/MacroRings';
+import NutritionSummary from '../components/food/NutritionSummary';
 import ButtonPair from '../components/ButtonPair';
 import MacroBreakdownSheet from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
@@ -1911,72 +1911,36 @@ export default function DiaryScreen({ navigation, route }) {
               <Type role="detail">Today</Type>
             </Press>
           ) : null;
-          // Day tools (Copy from another day, Meals): the approved frame has no entry for them, so the control
-          // stays as the one glyph at the end of the date row.
-          const dayTools = (
-            <Press label="Open diary tools" onPress={() => { haptics.selection(); openDiaryActions(); }} style={styles.dayPagerNav}>
-              <Icon name="settings" role="row" color={t.colors.textMuted} />
-            </Press>
-          );
           if (stackDayPager) {
             return (
               <View style={styles.dayPagerStack} testID="diary-day-pager-stacked">
                 {dateButton}
-                <View style={styles.dayPagerControls}>{prevDay}{jumpToToday}{dayTools}{nextDay}</View>
+                <View style={styles.dayPagerControls}>{prevDay}{jumpToToday}{nextDay}</View>
               </View>
             );
           }
           return (
-            <View style={styles.dayPagerCard}>{prevDay}{dateButton}{nextDay}{jumpToToday}{dayTools}</View>
+            <View style={styles.dayPagerCard}>{prevDay}{dateButton}{nextDay}{jumpToToday}</View>
           );
         })()}
 
         <View style={styles.macroRingsWrap}>
-          {/* MacroRings renders unconditionally, first day included (founder
-              device verdict 2026-07-12, D75: L05-D2's first-food swap
-              REVERTED - a new user must SEE the ring, targets and macros to
-              plan their first day; the meal builder tells them to build from
-              targets they could not see). Never re-propose hiding it.
-              D231 (batch 3): the card's target ("of N kcal") is its own
-              button to Nutrition targets, separate from the card's tap (the
-              by-meal breakdown), and never in totals-only mode (no target
-              there). Audit item 6's quiet coach receipt chip now sits INSIDE
-              the card (its footer): shown only when the coach itself recently
-              changed the calorie target; it links to that exact week's
-              decision in CoachOutputScreen, the real "why". Same condition,
-              same destination, same 48 dp as when it stood above the card. */}
-          {t.redesign && coachingSetUp && effectiveTargets ? (() => {
-            // Required here, not imported at the top: the redesigned parts
-            // load only on the redesigned path, so with the flag off this
-            // screen loads exactly the modules it always did.
-            const NutritionSummary = require('../components/food/NutritionSummary').default;
-            // LOC-742 Step 7 (redesign flag): the approved day panel. Compact
-            // once anything is logged, with the calories and the protein,
-            // carbs and fat REMAINING as numbers (owner requirement 1). With
-            // no target there is nothing remaining, so those cases keep
-            // MacroRings below.
-            return (
+          {/* The day's summary is the one approved panel in every state (LOC-1119, D2): the target form when
+              coaching is set up and targets exist, the totals form (eaten, nothing remaining) otherwise. The
+              legacy rings card is gone from the Diary. Nothing is painted before the day has loaded, so the
+              approved loading frame is the pager and the skeleton only. A new user still sees the ring and the
+              macro figures (founder device verdict 2026-07-12, D75); a no-target user is offered the way out below.
+              The "by meal" breakdown opens from a tap on the panel once anything is logged. */}
+          {loaded ? (
             <NutritionSummary
               rollup={rollup}
-              targets={effectiveTargets}
+              targets={coachingSetUp ? effectiveTargets : null}
               planned={plannedTotals}
-              dayTypeLabel={dayTypeChip}
+              dayTypeLabel={coachingSetUp ? dayTypeChip : null}
               onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
             />
-            );
-          })() : (
-          <MacroRings
-            rollup={rollup}
-            targets={coachingSetUp ? effectiveTargets : null}
-            totalsOnly={!coachingSetUp}
-            planned={plannedTotals}
-            dayTypeLabel={coachingSetUp ? dayTypeChip : null}
-            onPress={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
-            onTargetPress={coachingSetUp && effectiveTargets ? openNutritionTargets : undefined}
-            footer={summaryFooter}
-          />
-          )}
+          ) : null}
           {/* D138 item 4: a user with no nutrition targets sees rings with
               nothing to aim at and, until now, no way out of that state from
               the diary at all. Same copy and same destination as the "no
@@ -2004,7 +1968,7 @@ export default function DiaryScreen({ navigation, route }) {
               education row to the Diary without a founder order. */}
         </View>
 
-        {!selectionMode ? (
+        {loaded && !selectionMode ? (
           // LOC-742 Step 7 (S9): the day's two doors sit under the summary,
           // one charcoal "Log food" and an outlined "Scan". They replace the
           // floating scan button (hidden below) so a food and a scan are
@@ -2037,7 +2001,7 @@ export default function DiaryScreen({ navigation, route }) {
         ) : null}
 
         {!loaded ? (
-          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          <View style={{ gap: spacing.sm }}>
             <SkeletonRow />
             <SkeletonRow />
             <SkeletonRow />
@@ -2047,7 +2011,7 @@ export default function DiaryScreen({ navigation, route }) {
           // this day". Only shown when there is nothing already on screen to
           // preserve (a refresh failure with existing entries keeps showing
           // them, per the loadError branch not gating that case).
-          <View style={{ paddingHorizontal: spacing.lg }}>
+          <View>
             <EmptyState
               icon="cloud-offline-outline"
               title="This day did not load"
@@ -2223,9 +2187,12 @@ export default function DiaryScreen({ navigation, route }) {
             <NavRow
               label="Trends"
               accessibilityLabel="Open nutrition trends and export"
+              first
               onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
             />
             {coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
+            {/* The pager's tools cog, moved (LOC-1119, D4, R233): Copy from another day and Meals, a labelled row. */}
+            <NavRow label="Day tools" sub="Copy from another day, Meals" accessibilityLabel="Open diary tools" onPress={openDiaryActions} />
           </View>
         ) : null}
 

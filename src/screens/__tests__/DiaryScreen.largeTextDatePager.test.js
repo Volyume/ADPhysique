@@ -224,21 +224,21 @@ const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n
 
 describe('N7: the date row at large text', () => {
   test.each([[1.0, 'row', 16], [1.29, 'row', 21], [2.0, 'column', 32]])(
-    'at %fx the date and the day tools lay out as a %s, and the calendar glyph is %i dp',
+    'at %fx the date and the pager arrows lay out as a %s, and the calendar glyph is %i dp',
     async (scale, direction, glyph) => {
       dayWith({ today: [] });
       const tree = await mountDiaryAt(scale);
       const date = hostByLabelStart(tree, 'Today');
-      const tools = hostByLabelStart(tree, 'Open diary tools');
+      const tools = hostByLabelStart(tree, 'Next day');
       expect(lcaDirection(date, tools)).toBe(direction);
       expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
     },
   );
 
-  test('every pager control is still there at 2.0x: previous, next, tools and the date', async () => {
+  test('every pager control is still there at 2.0x: previous, next and the date (the tools are a row near the foot, LOC-1119)', async () => {
     dayWith({ today: [] });
     const tree = await mountDiaryAt(2.0);
-    ['Previous day', 'Next day', 'Open diary tools'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
+    ['Previous day', 'Next day'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
     expect(byLabelStart(tree, 'Today')).toHaveLength(1);
   });
 });

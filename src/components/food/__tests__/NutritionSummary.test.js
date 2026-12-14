@@ -237,3 +237,32 @@ describe('nothing the live card shows is dropped from the full panel (review of 
     expect(macroSplit({ protein: 25, carbs: 25, fat: 0 })).toEqual({ p: 50, c: 50, f: 0 });
   });
 });
+
+describe('LOC-1119 (D2, D8): the totals form with no target, and the approved sub line', () => {
+  test('no targets: the ring has nothing to fill, the figure is what was eaten, the macros are plain totals, nothing "to go"', () => {
+    const r = render({ rollup: LOGGED, targets: null });
+    expect(byId(r, 'nutrition-summary-totals').length).toBeGreaterThan(0);
+    expect(byId(r, 'nutrition-summary-compact')).toHaveLength(0);
+    expect(byId(r, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean)).toBe('1,200');
+    const t = text(r);
+    expect(t).toContain('kcal eaten');
+    expect(t).toContain('Protein');
+    expect(t).toContain('80 g');
+    expect(t).not.toMatch(/to go|remaining|over/);
+    expect(cellLabels(r)).toEqual(['Protein, 80 g', 'Carbs, 120 g', 'Fat, 30 g']);
+  });
+
+  test('no targets and nothing logged: the start tick and "nothing logged yet", zero totals', () => {
+    const r = render({ rollup: null, targets: null });
+    expect(byId(r, 'nutrition-summary-totals').length).toBeGreaterThan(0);
+    expect(text(r)).toContain('nothing logged yet');
+    expect(cellLabels(r)).toEqual(['Protein, 0 g', 'Carbs, 0 g', 'Fat, 0 g']);
+  });
+
+  test('the opened full panel reads "eaten of target kcal" as the approved frame does', () => {
+    const r = render({ rollup: LOGGED });
+    const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    act(() => { press.props.onPress(); });
+    expect(text(r)).toContain('1,200 of 2,600 kcal');
+  });
+});

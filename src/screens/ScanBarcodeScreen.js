@@ -308,7 +308,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   if (permission !== 'granted') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan barcode" onClose={closeScan} />
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="camera" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>Camera access needed</Type>
@@ -335,7 +335,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   if (!device) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan barcode" onClose={closeScan} />
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>No camera available</Type>
@@ -353,25 +353,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <ModalHeader
-        title="Scan barcode"
-        closePosition="left"
-        onClose={closeScan}
-        rightAccessory={(
-        <Press
-          label={torch ? 'Torch on' : 'Torch off'}
-          onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          accessibilityState={{ selected: torch }}
-          style={styles.glyph}
-        >
-          <Icon
-            name={torch ? 'flashlight' : 'flashlight-outline'}
-            role="control"
-            color={t.colors.textPrimary}
-          />
-        </Press>
-        )}
-      />
+      <ModalHeader title="Scan barcode" onClose={closeScan} />
 
       <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
@@ -382,6 +364,20 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           torch={torch ? 'on' : 'off'}
           enableZoomGesture
         />
+        <View style={styles.torchWrap} pointerEvents="box-none">
+          <Press
+            label={torch ? 'Torch on' : 'Torch off'}
+            onPress={() => { hapticSelection(); setTorch(v => !v); }}
+            accessibilityState={{ selected: torch }}
+            style={styles.glyph}
+          >
+            <Icon
+              name={torch ? 'flashlight' : 'flashlight-outline'}
+              role="control"
+              color={t.colors.onPrimary}
+            />
+          </Press>
+        </View>
         <View style={styles.overlay} pointerEvents="none">
           <View style={[styles.reticle, { borderColor: t.colors.onPrimary }]} />
           <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
@@ -494,6 +490,8 @@ const styles = StyleSheet.create({
   },
   // A full 48 dp target around each quiet link.
   camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
+  // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
+  torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   permissionWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   permissionTitle: { marginTop: spacing.sm },

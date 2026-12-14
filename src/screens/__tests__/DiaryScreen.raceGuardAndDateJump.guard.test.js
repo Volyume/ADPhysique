@@ -162,7 +162,7 @@ describe('DiaryScreen empty-day add flow', () => {
 
 describe('DiaryScreen macro detail entry points', () => {
   test('the macro rings open breakdown details without a duplicate day-summary card', () => {
-    expect(SRC).toMatch(/<MacroRings[\s\S]*onPress=\{viewEntries\.length \? \(\) => setBreakdownVisible\(true\) : undefined\}/);
+    expect(SRC).toMatch(/<NutritionSummary[\s\S]*onOpenBreakdown=\{viewEntries\.length \? \(\) => setBreakdownVisible\(true\) : undefined\}/);
     expect(SRC).not.toMatch(/DiaryDaySummaryCard/);
     expect(SRC).not.toMatch(/Today at a glance/);
   });
@@ -182,7 +182,7 @@ describe('DiaryScreen diary tools', () => {
   // one door to a place. The sheet is still one clear tools sheet opened from
   // the day pager, never a generic alert.
   test('copy lives in a clear tools sheet, not a generic alert, and Trends is not repeated in it', () => {
-    expect(SRC).toMatch(/label="Open diary tools"/);
+    expect(SRC).toMatch(/accessibilityLabel="Open diary tools"/);
     expect(SRC).toMatch(/<DayToolsSheet\s+visible=\{diaryToolsOpen\}/);
     expect(DAY_TOOLS_SRC).toMatch(/accessibilityLabel="Diary tools"/);
     expect(DAY_TOOLS_SRC).toMatch(/<SectionLabel heading style=\{styles\.title\}>Day tools<\/SectionLabel>/);
