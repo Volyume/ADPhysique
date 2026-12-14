@@ -3558,11 +3558,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const fireSetHaptic = () => {
       if (!setHapticPending) return;
       setHapticPending = false;
-      if (recordNotedRef.current) return;
+      // Only a stored set gets the tick or the sound, and a record's own
+      // feedback replaces both (one interaction, one feedback).
+      if (!setPersisted || recordNotedRef.current) return;
+      playSetLoggedSound(); // off by default; gated inside
       if ((currentSet.setType ?? 'straight') === 'warmup') hapticsVocab.warmupLogged();
       else hapticsVocab.setLogged();
     };
-    playSetLoggedSound(); // off by default; gated inside
 
     try {
       // WK-3: number sets within their own kind so working sets read 1,2,3
@@ -4152,7 +4154,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         );
       }
     } finally {
-      fireSetHaptic(); // a save or record check that ended early still gets its tick
+      fireSetHaptic(); // a stored set whose record check ended early still gets its tick
       setSaving(false);
     }
   }
