@@ -63,9 +63,9 @@ describe('F-231: the session row', () => {
     expect(text(render(<RecentSessionCard workout={{ ...WORKOUT, routineName: null, name: null }} onPress={() => {}} />))).toContain('Session');
   });
 
-  test('the facts line is "date · minutes · sets · load lifted" with the one separator, no hyphen or dash', () => {
+  test('the facts line is "date · minutes · sets" (the load lifted is on the summary, LOC-1117) with the one separator, no hyphen or dash', () => {
     const tree = render(<RecentSessionCard workout={WORKOUT} stats={STATS} units="kg" onPress={() => {}} />);
-    expect(text(tree)).toContain('Tue 24 Nov · 50 min · 20 sets · 17,192 kg lifted');
+    expect(text(tree)).toContain('Tue 24 Nov · 50 min · 20 sets');
     expect(text(tree)).not.toMatch(/ [-–—] /);
   });
 
@@ -134,7 +134,7 @@ describe('F-231: the session row', () => {
   test('the row names itself for a screen reader: the title, the facts and the notes', () => {
     const tree = render(<RecentSessionCard workout={{ ...WORKOUT, notes: 'x' }} stats={STATS} onPress={() => {}} />);
     const label = byLabel(tree, /^View summary for /)[0].props.accessibilityLabel.replace(/ /g, ' ');
-    expect(label).toBe('View summary for Back Width A, Tue 24 Nov, 50 min, 20 sets, 17,192 kg lifted, has notes');
+    expect(label).toBe('View summary for Back Width A, Tue 24 Nov, 50 min, 20 sets, has notes');
   });
 
   test('Train keeps its labels, the difficulty word and Repeat as a sibling of the row tap', () => {
@@ -168,7 +168,7 @@ describe('F-212: a fact is printed once', () => {
     expect(t).not.toMatch(REPEATED_WORD);
     expect((t.match(/\bmin\b/g) || [])).toHaveLength(1);
     expect((t.match(/\bsets?\b/g) || [])).toHaveLength(1);
-    expect((t.match(/kg lifted/g) || [])).toHaveLength(1);
+    expect((t.match(/lifted/g) || [])).toHaveLength(0);
   });
 });
 

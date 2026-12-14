@@ -24,7 +24,10 @@ describe('PlanUpdateScreen preview + confirm wiring', () => {
     expect(source).toMatch(/<PlanPreviewSheet/);
     expect(source).toMatch(/confirmLabel="Confirm and rebuild"/);
     // The inline sheet it replaced must not creep back.
-    expect(source).not.toMatch(/<BottomSheet/);
+    // LOC-1117 Q13, Q14: the only sheets here are the two pickers (training style, focus muscles), never a preview.
+    expect((source.match(/<BottomSheet/g) || []).length).toBe(2);
+    expect(source).toMatch(/<BottomSheet visible=\{stylePickerOpen\}/);
+    expect(source).toMatch(/<BottomSheet visible=\{focusPickerOpen\}/);
   });
 
   test('the sheet is handed the block position and the plans the commit would archive', () => {

@@ -1143,7 +1143,7 @@ export const redesignTokens = Object.freeze({
   face: designFace,
   text: buildDesignText(fontScaleCaps),
   space: Object.freeze({
-    hair: 1, xs: 4, sm: 8, md: 12, lg: 16, xl: 24,
+    hair: 1, xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24,
     // The approved kit's own insets that are not on the scale (LOC-861 review, finding 2):
     // `panel` is the food panel's inset, `snug` the gap between a figure and its caption,
     // `fine` the gap from a bar to its label and the padding inside a count badge, `row`

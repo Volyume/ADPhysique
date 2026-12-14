@@ -189,7 +189,10 @@ describe('single-resolver guard: no surface computes block week independently', 
     // block length the writer actually creates) for this screen's block
     // copy. The pinned RULE -- the week figure resolves through the shared
     // mesocycle resolver, never a local date calculation -- is unchanged.
-    expect(src).toMatch(/import \{[^}]*getBlockStatus[^}]*\} from '\.\.\/lib\/mesocycle'/);
+    // RE-POINTED (LOC-1117): the screen reads the week through blockWeekFacts (lib/blockWeek.js), which is
+    // getBlockStatus with the one total (plannedWeeks, then durationWeeks), shared with Train and Plan.
+    expect(src).toMatch(/import \{ blockWeekFacts \} from '\.\.\/lib\/blockWeek'/);
+    expect(read('lib/blockWeek.js')).toMatch(/getBlockStatus\(/);
   });
 
   test('useProgressData no longer computes mesoCurrentWeek from raw ms against durationWeeks', () => {

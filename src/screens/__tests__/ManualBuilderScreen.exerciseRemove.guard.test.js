@@ -121,9 +121,9 @@ describe('ManualBuilderScreen exercise row has a visible remove control (render)
       n => n.props && n.props.placeholder === 'e.g. My Push Pull Legs',
     )[0];
     act(() => { nameInput.props.onChangeText('Remove Test'); });
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');

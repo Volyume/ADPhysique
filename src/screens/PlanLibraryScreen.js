@@ -1,8 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { View, StyleSheet, RefreshControl } from 'react-native';
 import Text from '../components/Text';
-// E8 perf: the vertical plans list recycles via FlashList; the small
-// horizontal category chip row stays a FlatList (tiny, no gain).
+// E8 perf: the vertical plans list recycles via FlashList.
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -13,9 +12,9 @@ import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, spacing, radius, type, withAlpha, alpha, circle, redesignTokens } from '../styles/theme';
+import { colors, spacing, type, circle, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows } from '../lib/database';
+import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows, getActivePlan, getAllPlansForUser } from '../lib/database';
 import { estimateWorkoutMinutes } from '../lib/planEngine';
 import { styleKeyFromTags, styleLabelFor } from '../lib/exercise/stylePools';
 import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
@@ -24,7 +23,9 @@ import { getPlanDays, planEquipmentAllows, scorePlanRecommendation } from '../li
 import { SkeletonCard } from '../components/Skeleton';
 import SearchBar from '../components/SearchBar';
 import Card from '../components/Card';
-import Chip from '../components/Chip';
+import { NavRow } from '../components/NavRow';
+import ChoiceSheet from '../components/ChoiceSheet';
+import SectionHeader from '../components/SectionHeader';
 import EmptyState from '../components/EmptyState';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -284,61 +285,6 @@ function PlanBadge({ label, amber }) {
   );
 }
 
-// CP-10 batch G (2026-07-11): sibling function-component scope, own
-// useTheme() call (same reasoning as PlanBadge above), same shared
-// buildLiveStyles(t).
-function DivisionGrid({ selectedDivision, onSelectDivision }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-  return (
-    <View style={[styles.divisionSection, live.divisionSection]}>
-      <Text style={[styles.divisionIntroDesc, live.divisionIntroDesc]}>
-        Plans for stage categories, or anyone training for that shape. Pick a division to narrow the library.
-      </Text>
-      <Type role="action" tone="muted" style={styles.divisionGroupLabel}>Men's divisions</Type>
-      <View style={styles.divisionChips}>
-        {DIVISIONS_MEN.map(d => (
-          <Chip
-            key={d.key}
-            label={d.label}
-            selected={selectedDivision === d.key}
-            onPress={() => onSelectDivision(selectedDivision === d.key ? null : d.key)}
-            style={styles.divisionChip}
-            labelStyle={[styles.divisionChipText, live.divisionChipText]}
-            selectedLabelStyle={[styles.divisionChipTextActive, live.divisionChipTextActive]}
-            accessibilityLabel={d.label}
-          />
-        ))}
-      </View>
-
-      <Type role="action" tone="muted" style={[styles.divisionGroupLabel, { marginTop: spacing.md }]}>Women's divisions</Type>
-      <View style={styles.divisionChips}>
-        {DIVISIONS_WOMEN.map(d => (
-          <Chip
-            key={d.key}
-            label={d.label}
-            selected={selectedDivision === d.key}
-            onPress={() => onSelectDivision(selectedDivision === d.key ? null : d.key)}
-            style={styles.divisionChip}
-            labelStyle={[styles.divisionChipText, live.divisionChipText]}
-            selectedLabelStyle={[styles.divisionChipTextActive, live.divisionChipTextActive]}
-            accessibilityLabel={d.label}
-          />
-        ))}
-      </View>
-
-      {selectedDivision && (() => {
-        const d = ALL_DIVISIONS.find(x => x.key === selectedDivision);
-        return d ? (
-          <Card surface="surface2" radius="md" padding="md" style={styles.divisionDesc}>
-            <Text style={[styles.divisionDescText, live.divisionDescText]}>{d.desc}</Text>
-          </Card>
-        ) : null;
-      })()}
-    </View>
-  );
-}
-
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 // F-16 REVISED point 3 (docs/final-certification-2026-09-05/07-FINDINGS.md):
@@ -379,6 +325,11 @@ export default function PlanLibraryScreen({ navigation, route }) {
     : 'all';
   const [activeCollection, setActiveCollection] = useState(initialCollection);
   const [selectedDivision, setSelectedDivision] = useState(null);
+  // LOC-1117 (ruling a, b): the collection and the division are each one plain row that opens a picker.
+  const [collectionSheet, setCollectionSheet] = useState(false);
+  const [divisionSheet, setDivisionSheet] = useState(false);
+  // The frame's "Your plans": the active plan, then the plans used before.
+  const [yourPlans, setYourPlans] = useState({ active: null, previous: [] });
   const listRef = useRef(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -411,6 +362,12 @@ export default function PlanLibraryScreen({ navigation, route }) {
       const [lib, pwc] = await Promise.all([getLibraryPlans(), getPlanWorkoutCounts()]);
       setPlans(lib);
       setWorkoutCounts(pwc);
+      if (user?.id) {
+        try {
+          const [active, all] = await Promise.all([getActivePlan(user.id), getAllPlansForUser(user.id)]);
+          setYourPlans({ active: active || null, previous: (all || []).filter(p => !active || p.id !== active.id) });
+        } catch (_) { setYourPlans({ active: null, previous: [] }); }
+      }
       // CC28 (section 9.2.5): capability-computed compatibility for the
       // whole library in one read. Best-effort - without it the browse
       // renders exactly as before, no chips, no filter.
@@ -531,7 +488,10 @@ export default function PlanLibraryScreen({ navigation, route }) {
   const filtered = quizResult ? filteredPlans : sortBeginnerFirst(filteredPlans);
 
   const showQuizBanner = !queryLower && activeCollection === 'all' && !quizResult;
-  const showDivisionGrid = !queryLower && activeCollection === 'division';
+  const showDivisionRow = !queryLower && activeCollection === 'division';
+  const showYourPlans = !queryLower && activeCollection === 'all' && (yourPlans.active || yourPlans.previous.length > 0);
+  const activeCollectionLabel = COLLECTIONS.find(c => c.key === activeCollection)?.label ?? 'All plans';
+  const selectedDivisionLabel = ALL_DIVISIONS.find(d => d.key === selectedDivision)?.label ?? 'All divisions';
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
@@ -545,46 +505,26 @@ export default function PlanLibraryScreen({ navigation, route }) {
           value={query}
           onChangeText={setQuery}
           placeholder="Search plans"
+          hairline
           style={styles.searchRow}
         />
-
-        <FlatList
-          horizontal
-          data={visibleCollections}
-          keyExtractor={c => c.key}
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipsList}
-          contentContainerStyle={styles.chipsContent}
-          renderItem={({ item }) => {
-            const active = activeCollection === item.key;
-            return (
-              <Chip
-                label={item.label}
-                icon={item.key === 'division' ? 'trophy-outline' : undefined}
-                selected={active}
-                onPress={() => {
-                  setActiveCollection(item.key);
-                  if (item.key !== 'division') setSelectedDivision(null);
-                  listRef.current?.scrollToOffset({ offset: 0, animated: false });
-                }}
-                accessibilityRole="radio"
-                accessibilityLabel={item.label}
-                style={styles.collectionChip}
-                labelStyle={[styles.collectionChipText, live.collectionChipText]}
-                selectedLabelStyle={[styles.collectionChipTextActive, live.collectionChipTextActive]}
-              />
-            );
-          }}
+        <NavRow
+          first
+          label="Collections"
+          sub={activeCollectionLabel}
+          onPress={() => setCollectionSheet(true)}
+          accessibilityLabel={`Collections: ${activeCollectionLabel}. Opens the list of collections`}
         />
+        {showDivisionRow ? (
+          <NavRow
+            label="Division"
+            sub={selectedDivisionLabel}
+            onPress={() => setDivisionSheet(true)}
+            accessibilityLabel={`Division: ${selectedDivisionLabel}. Opens the list of divisions`}
+          />
+        ) : null}
+
       </View>
-
-      {/* Division grid, shown when Division prep is selected */}
-      {showDivisionGrid && (
-        <DivisionGrid
-          selectedDivision={selectedDivision}
-          onSelectDivision={setSelectedDivision}
-        />
-      )}
 
       <View style={[styles.listBand, live.listBand]}>
         {/* Plans list */}
@@ -596,21 +536,30 @@ export default function PlanLibraryScreen({ navigation, route }) {
         contentContainerStyle={[styles.listContent, live.listContent]}
         ListHeaderComponent={
           <>
+            {/* The approved plain row (LOC-1117, R228/R233): no card, no icon disc; the whole row opens the quiz. */}
             {showQuizBanner ? (
-            <Card
-              style={styles.quizBanner}
+            <NavRow
+              first
+              label="Not sure where to start?"
+              sub="Answer two quick questions and your coach will point you to the right plan."
               onPress={openQuiz}
               accessibilityLabel="Not sure where to start? Answer two quick questions for a plan suggestion"
-            >
-              <View style={[styles.quizBannerIcon, live.quizBannerIcon]}>
-                <Icon name="help-circle-outline" role="row" color={t.colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Type role="labelStrong">Not sure where to start?</Type>
-                <Type role="detail" tone="muted" style={styles.quizBannerBody}>Answer two quick questions and your coach will point you to the right plan.</Type>
-              </View>
-              <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-            </Card>
+            />
+            ) : null}
+            {showYourPlans ? (
+              <>
+                <SectionHeader title="Your plans" style={styles.sectionGap} />
+                {[yourPlans.active, ...yourPlans.previous].filter(Boolean).map((p, i) => (
+                  <NavRow
+                    key={`mine-${p.id}`}
+                    first={i === 0}
+                    label={planHeadingName(p.name)}
+                    sub={yourPlans.active && p.id === yourPlans.active.id ? 'Active' : 'Previous'}
+                    onPress={() => navigation.navigate('PlanDetail', { planId: p.id, isLibrary: false })}
+                  />
+                ))}
+                <SectionHeader title="Library" style={styles.sectionGap} />
+              </>
             ) : null}
           </>
         }
@@ -673,13 +622,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
             // LOC-918 piece 7b: the list is ONE grey panel with hairline-divided rows (the approved Train form),
             // not a card per plan. The list is virtualised, so each row draws its own slice of the panel: the
             // first rounds the top, the last the bottom, and a hairline sits between neighbours.
-            <View style={[
-              styles.planRow,
-              { backgroundColor: t.colors.surface },
-              index === 0 && styles.planRowFirst,
-              index === filtered.length - 1 && styles.planRowLast,
-            ]}>
-              {index > 0 ? <Divider inPanel /> : null}
+            <View style={styles.planRow}>
+              {index > 0 ? <Divider /> : null}
               <Press
                 style={styles.planCardMain}
                 onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
@@ -705,9 +649,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
                       {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
                     </Type>
                   ) : null}
-                {plan.description ? (
-                  <Type role="sub" tone="muted" numberOfLines={3}>{plan.description}</Type>
-                ) : null}
                 {/* F-157: the tags sit in one wrapped row under the text, so card tops are even. */}
                   <View style={styles.badgeRow}>
                     {/* CC28: the computed compatibility chip. Shown only
@@ -740,6 +681,28 @@ export default function PlanLibraryScreen({ navigation, route }) {
         }}
         />
       </View>
+
+      <ChoiceSheet
+        visible={collectionSheet}
+        onClose={() => setCollectionSheet(false)}
+        title="Collections"
+        options={visibleCollections}
+        selectedKey={activeCollection}
+        onSelect={(key) => {
+          setActiveCollection(key);
+          if (key !== 'division') setSelectedDivision(null);
+          listRef.current?.scrollToOffset({ offset: 0, animated: false });
+          setCollectionSheet(false);
+        }}
+      />
+      <ChoiceSheet
+        visible={divisionSheet}
+        onClose={() => setDivisionSheet(false)}
+        title="Divisions"
+        options={[{ key: 'all', label: 'All divisions' }, ...DIVISIONS_MEN.map(d => ({ key: d.key, label: d.label, group: "Men's divisions" })), ...DIVISIONS_WOMEN.map(d => ({ key: d.key, label: d.label, group: "Women's divisions" }))]}
+        selectedKey={selectedDivision || 'all'}
+        onSelect={(key) => { setSelectedDivision(key === 'all' ? null : key); setDivisionSheet(false); }}
+      />
 
       {/* Quiz modal.
           D36a (item 17 modal tails, 2026-07-10): migrated off a hand-rolled
@@ -858,45 +821,12 @@ const styles = StyleSheet.create({
     margin: 0,
   },
 
-  chipsList: { minHeight: 40, maxHeight: 42, flexShrink: 0 },
-  chipsContent: {
-    paddingVertical: spacing.xxs,
-    gap: spacing.sm, alignItems: 'center',
-  },
-  collectionChip: { minHeight: 36, justifyContent: 'center', paddingVertical: spacing.xxs },
-  collectionChipText: { ...type.label, color: colors.textSecondary },
-  collectionChipTextActive: { color: colors.primary },
-
-  // Division grid
-  divisionSection: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  divisionGroupLabel: {
-    marginBottom: spacing.sm,
-  },
-  divisionIntroDesc: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    lineHeight: 18,
-    marginBottom: spacing.md,
-  },
-  divisionChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  divisionChip: {
-    paddingHorizontal: spacing.md, paddingVertical: 6,
-  },
-  divisionChipText: { fontSize: fontSize.xs, color: colors.textSecondary },
-  divisionChipTextActive: { color: colors.primary },
-  // Card owns background/radius/padding/border here.
-  divisionDesc: {
-    marginTop: spacing.md,
-  },
-  divisionDescText: { ...type.bodySm, color: colors.textSecondary },
-
   // Plan list
   listBand: { flex: 1, backgroundColor: colors.background },
   listContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  // The section gap Train draws between its sections (PlansScreen content gap): spacing.lg above each heading.
+  // The full section gap (redesign space.xl) above "Your plans" and "Library".
+  sectionGap: { marginTop: redesignTokens.space.xl },
   listEmptyWrap: {
     minHeight: 340,
     justifyContent: 'center',
@@ -905,33 +835,18 @@ const styles = StyleSheet.create({
   },
 
   // Quiz banner. Card owns background/radius/padding/border here.
-  quizBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  quizBannerIcon: {
-    width: 40, height: 40, borderRadius: radius.xl,
-    backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center',
-  },
-  quizBannerBody: { marginTop: spacing.xxs },
 
   // Plan card. Card owns background/radius/border; overflow clips the
   // footer's top border to the rounded corner.
-  planRow: { paddingHorizontal: spacing.lg },
-  planRowFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  planRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel, overflow: 'hidden' },
+  planRow: {},
   planCardMain: { paddingVertical: spacing.md, gap: spacing.sm },
   planCardTopRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  badgeRow: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
-  badge: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surface2, borderRadius: radius.sm,
-    paddingHorizontal: 6, paddingVertical: spacing.xxs,
-  },
-  // The tag is a borderless panel; the featured one is told apart by its tinted fill and its words.
-  badgeAmber: { backgroundColor: withAlpha(colors.primary, alpha.edge) },
+  // The tags are plain muted words in one wrapped line (no fill, no box); the featured one is told apart by its ink.
+  badgeRow: { flexDirection: 'row', columnGap: spacing.md, rowGap: spacing.xxs, flexWrap: 'wrap' },
+  badge: { flexDirection: 'row', alignItems: 'center' },
+  badgeAmber: {},
 
   skeletonWrap: { gap: spacing.md },
 
@@ -984,18 +899,8 @@ function buildLiveStyles(t) {
   return {
     listContent: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    filterPanel: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.surface, borderBottomColor: t.colors.borderSubtle },
-    collectionChipText: { ...t.type.label, color: t.colors.textSecondary },
-    collectionChipTextActive: { color: t.colors.primary },
-    divisionSection: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.surface, borderBottomColor: t.colors.borderSubtle },
-    divisionIntroDesc: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    divisionChipText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    divisionChipTextActive: { color: t.colors.primary },
-    divisionDescText: { ...t.type.bodySm, color: t.colors.textSecondary },
+    filterPanel: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.background, borderBottomColor: t.colors.borderSubtle },
     listBand: { backgroundColor: t.colors.background },
-    quizBannerIcon: { backgroundColor: t.colors.primaryBg },
-    badge: { backgroundColor: t.colors.surface2 },
-    badgeAmber: { backgroundColor: withAlpha(t.colors.primary, alpha.edge) },
     quizDot: { backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },
     quizResultName: { ...t.type.bodyStrong, color: t.colors.textPrimary },

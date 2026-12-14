@@ -168,7 +168,6 @@ import {
   getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween,
   getWorkoutSetsForWorkoutIds, getAllExercises, getWorkoutSetsForWorkout, deleteWorkoutAndSets,
 } from '../../lib/database';
-import { formatNumber, formatWithUnit } from '../../lib/format';
 
 function flattenText(node) {
   if (node == null) return '';
@@ -430,7 +429,7 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
 describe('A4: tonnage excludes distance/duration sets via exerciseTypeById', () => {
   afterEach(() => jest.clearAllMocks());
 
-  test('a weight_reps set and a distance set together show the correct kg lifted, not the metres x seconds figure', async () => {
+  test('a weight_reps set and a distance set together send the correct kg lifted to the summary, not the metres x seconds figure', async () => {
     getRecentCompletedWorkouts.mockResolvedValue([workout('w1')]);
     getCompletedWorkoutCount.mockResolvedValue(1);
     getWorkoutSetsForWorkoutIds.mockResolvedValue([
@@ -443,12 +442,17 @@ describe('A4: tonnage excludes distance/duration sets via exerciseTypeById', () 
     ]);
     getWorkoutSetsForWorkout.mockResolvedValue([]);
 
-    const tree = await mount();
+    const navigate = jest.fn();
+    const tree = await mount(navigate);
 
-    // The tonnage is on the row itself now (nothing to expand).
+    // LOC-1117 (CEO ruling c): the row no longer prints the load; the figure travels to the summary it opens.
     const text = flattenText(tree.toJSON());
-    expect(text).toContain(`${formatWithUnit(formatNumber(1000), 'kg')} lifted`);
-    expect(text).not.toContain('1,201,000');
+    expect(text).not.toContain('lifted');
+    const row = tree.root.find(
+      (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
+    );
+    await act(async () => { row.props.onPress(); });
+    expect(navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ tonnage: 1000 }));
   });
 });
 
@@ -472,9 +476,9 @@ describe('A5: the row\'s accessibility label carries duration and set count', ()
       (n) => n.type === PressableCard && String(n.props.accessibilityLabel).startsWith('View summary for '),
     );
     // 2 working sets (the warmup is excluded from workingSetCount), 45 min, and
-    // the 960 kg lifted, in the same order the row prints them.
+    // (the load lifted is not on the row, LOC-1117).
     expect(row.props.accessibilityLabel).toMatch(
-      /^View summary for Session w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 45 min, 2 sets, 960\u00a0kg lifted$/,
+      /^View summary for Session w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 45 min, 2 sets$/,
     );
     // And no expand state: the row opens the session, it does not unfold.
     expect(row.props.accessibilityLabel).not.toMatch(/expanded|collapsed/);

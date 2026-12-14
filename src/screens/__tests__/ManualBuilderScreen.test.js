@@ -156,9 +156,9 @@ describe('ManualBuilderScreen — selectable days-per-week', () => {
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
 
     setPlanName(tree, 'My Split');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '3 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     // Page 2: one "Add exercise" affordance per day card.
     expect(pressables(tree, 'Add exercise')).toHaveLength(3);
@@ -170,22 +170,24 @@ describe('ManualBuilderScreen — selectable days-per-week', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Default Plan');
-    const button = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'Button' && n.props.accessibilityLabel === 'Create plan and add workouts')[0];
+    const button = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'Button' && n.props.accessibilityLabel === 'Save plan')[0];
     expect(button.props.disabled).toBe(true);
     expect(button.props.disabledReason).toBe('Choose a goal and the training days to continue.');
     await act(async () => { try { button.props.onPress(); } catch (_) { /* disabled */ } });
     expect(pressables(tree, 'Add exercise')).toHaveLength(0);
-    press(tree, 'Build muscle');
-    const afterGoal = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'Button' && n.props.accessibilityLabel === 'Create plan and add workouts')[0];
+    press(tree, 'Goal'); press(tree, 'Build muscle');
+    const afterGoal = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'Button' && n.props.accessibilityLabel === 'Save plan')[0];
     expect(afterGoal.props.disabledReason).toBe('Choose the training days to continue.');
     press(tree, '4 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
     expect(pressables(tree, 'Add exercise')).toHaveLength(4);
   });
 
   test('goal names use the one verb-phrase form (as onboarding and the quiz do) and days use the same segmented control as Adjust training plan (F-150)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
+    // LOC-1117 Q23: the goal is one plain field; its five options open from it.
+    press(tree, 'Goal');
     const labels = ['Build muscle', 'Build a balanced physique', 'Improve aesthetics', 'Get stronger', 'Lose fat, keep muscle'];
     for (const l of labels) expect(pressables(tree, l)).toHaveLength(1);
     expect(tree.root.findAll((n) => n.props && n.props.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === 'Training days per week').length).toBeGreaterThan(0);
@@ -197,9 +199,9 @@ describe('ManualBuilderScreen — manual superset persistence', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'SS Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     // Add two exercises to day 1 via the picker's onSelect.
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
@@ -239,9 +241,9 @@ describe('ManualBuilderScreen — giant sets (3+ exercises, campaign item 21)', 
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Giant Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -272,9 +274,9 @@ describe('ManualBuilderScreen — giant sets (3+ exercises, campaign item 21)', 
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Ungroup Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -314,9 +316,9 @@ describe('ManualBuilderScreen — circuits (EL-9, docs/exercise-library-expansio
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Circuit Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -351,9 +353,9 @@ describe('ManualBuilderScreen — circuits (EL-9, docs/exercise-library-expansio
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Circuit Rounds Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -384,9 +386,9 @@ describe('ManualBuilderScreen — circuits (EL-9, docs/exercise-library-expansio
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Circuit Ungroup Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -422,9 +424,9 @@ describe('ManualBuilderScreen — target steppers (S5)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Stepper Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -454,9 +456,9 @@ describe('ManualBuilderScreen — duplicate day (S5)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Dup Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -492,9 +494,9 @@ describe('ManualBuilderScreen — editing an existing plan (S5)', () => {
 
     expect(getProgrammeById).toHaveBeenCalledWith('plan-1');
     expect(getRoutinesForPlan).toHaveBeenCalledWith('plan-1');
-    // Page 2 rendered directly: no "Create plan and add workouts" page 1,
+    // Page 2 rendered directly: no "Save plan" page 1,
     // one Add Exercise affordance per loaded day.
-    expect(pressables(tree, 'Create plan and add workouts')).toHaveLength(0);
+    expect(pressables(tree, 'Save plan')).toHaveLength(0);
     expect(pressables(tree, 'Add exercise')).toHaveLength(2);
     // The existing exercise's saved targets came across and are editable.
     expect(pressables(tree, 'Bench Press, 4 sets').length).toBe(1);
@@ -542,9 +544,9 @@ describe('ManualBuilderScreen — Save & Activate uses the current name (PLAN-00
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Original Name');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -595,9 +597,9 @@ describe('ManualBuilderScreen — Save & Activate uses the current name (PLAN-00
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Untouched Name');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -619,9 +621,9 @@ describe('ManualBuilderScreen — reorder exercises (T7)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, planLabel);
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -666,9 +668,9 @@ describe('ManualBuilderScreen — reorder exercises (T7)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Reorder Superset');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -703,9 +705,9 @@ describe('ManualBuilderScreen — deferred programme creation (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Deferred Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '4 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     // Page 2 renders (four empty day cards, the four chosen), but
     // nothing was written to get there.
@@ -718,7 +720,7 @@ describe('ManualBuilderScreen — deferred programme creation (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Abandoned Plan');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
     // No exercises added anywhere; nothing else can happen on this screen
     // that would create the row.
     expect(createProgramme).not.toHaveBeenCalled();
@@ -728,9 +730,9 @@ describe('ManualBuilderScreen — deferred programme creation (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Draft Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -756,9 +758,9 @@ describe('ManualBuilderScreen — deferred programme creation (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Activate Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');
@@ -791,9 +793,9 @@ describe('ManualBuilderScreen — day duration estimate (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Duration Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     // No duration shown before any exercise exists (empty days stay silent
     // rather than claiming a 0-minute session).
@@ -814,9 +816,9 @@ describe('ManualBuilderScreen — day duration estimate (D139)', () => {
     let tree;
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
     setPlanName(tree, 'Summary Plan');
-    press(tree, 'Build muscle');
+    press(tree, 'Goal'); press(tree, 'Build muscle');
     press(tree, '2 training days per week');
-    await act(async () => { press(tree, 'Create plan and add workouts'); });
+    await act(async () => { press(tree, 'Save plan'); });
 
     const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
     press(tree, 'Add exercise');

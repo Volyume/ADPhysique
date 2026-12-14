@@ -470,7 +470,10 @@ describe('T1-04/T1-26 - the clinician decline confirm', () => {
 describe('T2-27 - the session-length row stops over-claiming', () => {
   test('exact copy, no em dash, names the next-plan-build truth', () => {
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(screen).toContain('sub="Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch."');
+    // LOC-1117 Q10 (owner ruling): the Related doors are plain rows with no explanatory line, so the over-claim cannot
+    // return; the row still opens Workout, where the session length lives.
+    expect(screen).toContain('label="Energy and session length"');
+    expect(screen).toContain("navigation.navigate('SettingsWorkout')");
     expect(screen).not.toContain('that actually fits under Workout');
   });
 });
@@ -485,7 +488,8 @@ describe('T1-20 - lanes cross-reference both ways (STOP closed by the lead)', ()
   // and THIS screen carries the preference cross-reference row.
   test('the preference cross-reference row exists, in the lanes\' own words', () => {
     expect(screen).toContain('label="Movements you would rather not do"');
-    expect(screen).toContain('sub="Preferences live under Avoided movements, so they never mix with what your body needs."');
+    // LOC-1117 Q10 (owner ruling): the explanatory line is gone; the row's accessible name still says where it opens.
+    expect(screen).toContain('Movements you would rather not do. Opens Avoided movements.');
     expect(screen).toContain("navigation.navigate('AvoidedMovements')");
   });
 

@@ -259,6 +259,11 @@ function buildPlan(ctx) {
     ProOnboardingScreen: [
       { suffix: 'coaching', route: 'CoachingSetup', tabBarStack: 'ProfileStack', params: { mode: 'coaching' }, note: 'the coaching set-up (CoachingSetup route, Coach stack)' },
     ],
+    // LOC-1117: Training blocks once the block has run its length, and with earlier blocks listed.
+    MesocycleBuilderScreen: [
+      { suffix: 'block-ended', prepareKey: 'blockEnded', note: 'the block has run its length: "Block finished", View block summary and Start next block' },
+      { suffix: 'past-blocks', prepareKey: 'pastBlocks', note: 'two earlier blocks listed under Past blocks' },
+    ],
     CommunityHubScreen: [
       { suffix: 'feed', params: { segment: 'feed' }, prepareKey: 'hubSegment', note: 'segment Feed' },
       { suffix: 'people', params: { segment: 'people' }, prepareKey: 'hubSegment', note: 'segment People' },

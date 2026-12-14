@@ -38,7 +38,8 @@ import Type from '../components/Type';
 import Icon from '../components/Icon';
 import SectionLabel from '../components/SectionLabel';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
+import ChoiceSheet from '../components/ChoiceSheet';
+import { NavRow } from '../components/NavRow';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
 import RecentSessionCard from '../components/RecentSessionCard';
@@ -157,6 +158,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
 
   // Filter + view state
   const [filter, setFilter] = useState('all');
+  const [filterSheet, setFilterSheet] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'calendar'
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(null); // Date | null
@@ -722,6 +724,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
               onChangeText={setSearch}
               placeholder="Search by exercise or workout name"
               accessibilityLabel="Search workout history by exercise or workout name"
+              hairline
             />
           </View>
 
@@ -740,25 +743,15 @@ export default function WorkoutHistoryScreen({ navigation }) {
             </View>
           ) : null}
 
-          {/* Filter chips: the shared Chip as it is, at its own width, wrapping to a new line
-              when a line is full, so none is cut at the page edge. The label scales at
-              the kit's 2.0x because Chip itself caps at the reading value under the redesign, as
-              the placeholder beside it does (LOC-976 D8). No local chip container style: a chip that
-              grows to a third of the row is a box the kit does not draw. */}
-          <View style={[styles.filterRow, { paddingHorizontal: side }]}>
-            {FILTERS.map(f => (
-              <Chip
-                key={f.key}
-                label={f.label}
-                selected={filter === f.key}
-                onPress={() => {
-                  setFilter(f.key);
-                  setSelectedDay(null);
-                }}
-                accessibilityRole="radio"
-                accessibilityLabel={`Filter: ${f.label}`}
-              />
-            ))}
+          {/* LOC-1117 (CEO ruling c): the filter is one plain row that opens a picker, not a row of chips. */}
+          <View style={{ paddingHorizontal: side }}>
+            <NavRow
+              first
+              label="Filter"
+              sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
+              onPress={() => setFilterSheet(true)}
+              accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
+            />
           </View>
         </View>
 
@@ -831,6 +824,14 @@ export default function WorkoutHistoryScreen({ navigation }) {
         />
       </PageSideContext.Provider>
       {sessionOptions.menu}
+      <ChoiceSheet
+        visible={filterSheet}
+        onClose={() => setFilterSheet(false)}
+        title="Filter sessions"
+        options={FILTERS}
+        selectedKey={filter}
+        onSelect={(key) => { setFilter(key); setSelectedDay(null); setFilterSheet(false); }}
+      />
     </SafeAreaView>
   );
 }
@@ -845,7 +846,6 @@ const styles = StyleSheet.create({
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
 
   sectionHead: { paddingTop: S.lg, paddingBottom: S.xs },
   skeletons: { gap: S.md },

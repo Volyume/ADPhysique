@@ -10,8 +10,11 @@ describe('goal setup surfaces use shared section labels', () => {
   ])('%s does not carry local section-label typography', (file) => {
     const source = read(file);
 
-    expect(source).toMatch(/import SectionLabel from '..\/components\/SectionLabel'/);
-    expect(source).toMatch(/<SectionLabel/);
+    // LOC-1117: Adjust training plan labels its fields with the shared FieldLabel (the one field-label role);
+    // Pro goal setup keeps the shared SectionLabel. Neither carries its own label typography.
+    const shared = file === 'PlanUpdateScreen.js' ? 'FieldLabel' : 'SectionLabel';
+    expect(source).toMatch(new RegExp(`import ${shared} from '../components/${shared}'`));
+    expect(source).toMatch(new RegExp(`<${shared}`));
     expect(source).not.toMatch(/<Text style=\{\[styles\.sectionLabel/);
     expect(source).not.toMatch(/<Text style=\{styles\.sectionLabel\}/);
     expect(source).not.toMatch(/sectionLabel:\s*\{[\s\S]*?\.\.\.type\.label/);

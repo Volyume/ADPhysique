@@ -21,8 +21,8 @@ describe('month sections (F-225)', () => {
     expect(monthKeyOf(at(2026, 12, 1, 0))).toBe('2026-12');
   });
 
-  test('"This month" for the current month, the name for another month of the year, name and year for an earlier year', () => {
-    expect(monthTitleOf(at(2026, 12, 1), NOW)).toBe('This month');
+  test('the month name for the current and every other month of the year, name and year for an earlier year', () => {
+    expect(monthTitleOf(at(2026, 12, 1), NOW)).toBe('December');
     expect(monthTitleOf(at(2026, 11, 30), NOW)).toBe('November');
     expect(monthTitleOf(at(2025, 11, 30), NOW)).toBe('November 2025');
     expect(monthTitleOf(at(2025, 12, 4), NOW)).toBe('December 2025');
@@ -31,13 +31,13 @@ describe('month sections (F-225)', () => {
   test('sessions group by month in the order they appear, newest month first, each month keeping its order', () => {
     const rows = [row('a', at(2026, 12, 3)), row('b', at(2026, 12, 1)), row('c', at(2026, 11, 28)), row('d', at(2025, 11, 2))];
     const sections = groupRowsByMonth(rows, NOW);
-    expect(sections.map((s) => s.title)).toEqual(['This month', 'November', 'November 2025']);
+    expect(sections.map((s) => s.title)).toEqual(['December', 'November', 'November 2025']);
     expect(sections.map((s) => s.rows.map((r) => r.workout.id))).toEqual([['a', 'b'], ['c'], ['d']]);
   });
 
   test('a session is dated by the day it ended (the app\'s attributed day), not the day it was created', () => {
     const w = { workout: { id: 'late', startedAt: at(2026, 11, 30, 23), endedAt: at(2026, 12, 1, 1) } };
-    expect(groupRowsByMonth([w], NOW)[0].title).toBe('This month');
+    expect(groupRowsByMonth([w], NOW)[0].title).toBe('December');
   });
 
   test('no sessions gives no sections; the flat list is a header then its rows', () => {
@@ -46,7 +46,7 @@ describe('month sections (F-225)', () => {
     const flat = flattenMonthSections(groupRowsByMonth([row('a', at(2026, 12, 3)), row('c', at(2026, 11, 28))], NOW));
     expect(flat.map((e) => e.type)).toEqual(['header', 'row', 'header', 'row']);
     expect(flat.map((e) => e.key)).toEqual(['month-2026-12', 'a', 'month-2026-11', 'c']);
-    expect(flat[0].title).toBe('This month');
+    expect(flat[0].title).toBe('December');
     expect(plainRowEntries([row('a', at(2026, 12, 3))]).map((e) => e.type)).toEqual(['row']);
   });
 });
@@ -81,9 +81,9 @@ describe('what a calendar day\'s tap means (F-225)', () => {
 describe('the facts of a session row (F-212, F-231, F-234)', () => {
   const REPEATED_WORD = /\b(\w+)\s+\1\b/i;
 
-  test('"50 min · 20 sets · 17,192 kg lifted": each fact once, the one separator', () => {
+  test('"50 min · 20 sets": each fact once (the load lifted is not on the row), the one separator', () => {
     const line = sessionFactLine({ durationMinutes: 50, setCount: 22, workingSetCount: 20, tonnage: 17192 }, 'kg').replace(/ /g, ' ');
-    expect(line).toBe('50 min · 20 sets · 17,192 kg lifted');
+    expect(line).toBe('50 min · 20 sets');
     expect(line).not.toMatch(REPEATED_WORD);
     expect(line).not.toMatch(/ - /);
   });
@@ -93,7 +93,7 @@ describe('the facts of a session row (F-212, F-231, F-234)', () => {
   });
 
   test('an unknown duration is left out, never "0 min"', () => {
-    expect(sessionFactParts({ durationMinutes: 0, setCount: 5, workingSetCount: 5, tonnage: 100 })).toEqual(['5 sets', '100 kg lifted']);
+    expect(sessionFactParts({ durationMinutes: 0, setCount: 5, workingSetCount: 5, tonnage: 100 })).toEqual(['5 sets']);
     expect(sessionFactParts({ durationMinutes: null, setCount: 5, workingSetCount: 5, tonnage: 0 })).toEqual(['5 sets']);
   });
 
@@ -106,8 +106,8 @@ describe('the facts of a session row (F-212, F-231, F-234)', () => {
     expect(sessionFactParts({ durationMinutes: 12, setCount: 3, workingSetCount: 0, tonnage: 0 })).toEqual(['12 min', 'Warm-ups only']);
   });
 
-  test('the load carries the person\'s unit and a no-break space', () => {
-    expect(sessionFactParts({ setCount: 1, workingSetCount: 1, tonnage: 1234.6 }, 'kg')[1]).toBe('1,235 kg lifted');
+  test('the row never carries the load lifted (LOC-1117, CEO ruling c)', () => {
+    expect(sessionFactParts({ setCount: 1, workingSetCount: 1, tonnage: 1234.6 })).toEqual(['1 set']);
   });
 });
 

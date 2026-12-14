@@ -36,12 +36,15 @@ export default function SearchBar({
   // callback that key had nowhere to go before. Optional, so every
   // existing caller is byte-for-byte unchanged.
   onSubmitEditing,
+  // LOC-1117: Plan library and All sessions draw the kit's hairline field in their frames; every other search keeps
+  // the boxed field (the Food search frame draws a boxed one), so the hairline is opt-in, not the redesign default.
+  hairline = false,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const live = buildLiveStyles(t, hairline);
   const stacked = useStackAtLargeText();
   const handleClear = () => (onClear ? onClear() : onChangeText?.(''));
   const trailing = loading ? (
@@ -118,9 +121,14 @@ const styles = StyleSheet.create({
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
 // override for the frozen `styles` block above, same "frozen base + live
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
+function buildLiveStyles(t, hairlineField) {
+  // The approved field is a hairline (a rule under the value), not a boxed control (LOC-1117, R228; the kit Field), where the screen's frame draws one.
+  const hairline = t.redesign && hairlineField ? {
+    backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: 0, paddingLeft: 0, borderColor: t.colors.borderSubtle,
+  } : null;
   return {
-    bar: { backgroundColor: t.colors.inputBg, borderColor: t.colors.border },
+    bar: { backgroundColor: t.colors.inputBg, borderColor: t.colors.border, ...(hairline || {}) },
     input: { ...t.type.body, fontSize: Math.max(16, t.fontSize.md), color: t.colors.textPrimary },
   };
 }
