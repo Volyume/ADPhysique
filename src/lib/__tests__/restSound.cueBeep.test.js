@@ -60,14 +60,15 @@ describe('restSound: the rest pips and the camera cues', () => {
     expect(mockReplay).toHaveBeenCalledTimes(2);
   });
 
-  test('both draw on the one set of four pips, prepared once', async () => {
+  test('both draw on the one preloaded set (four pips plus the set-logged tone), prepared once', async () => {
     playCueBeep('one');
     await flush();
     playRestBeep('go');
     await flush();
-    expect(mockCreate).toHaveBeenCalledTimes(4);
+    // Five: the four pips and the set-logged tone (stage 1 logger enhancements).
+    expect(mockCreate).toHaveBeenCalledTimes(5);
     const paths = mockCreate.mock.calls.map((c) => c[0].uri);
-    for (const key of ['three', 'two', 'one', 'go']) expect(paths.some((p) => p.endsWith(`${key}.wav`))).toBe(true);
+    for (const key of ['three', 'two', 'one', 'go', 'set']) expect(paths.some((p) => p.endsWith(`${key}.wav`))).toBe(true);
     expect(mockReplay).toHaveBeenCalledTimes(2);
   });
 
