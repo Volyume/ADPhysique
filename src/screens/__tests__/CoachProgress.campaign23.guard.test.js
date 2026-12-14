@@ -88,7 +88,8 @@ describe('Week-boundary unification (§6/§28 IA-2)', () => {
     // RE-POINTED (D231, batch 2): the strip is built in Train's hook now
     // (hooks/useTrainWeek.js), not on this screen.
     const TRAIN_HOOK = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useTrainWeek.js'), 'utf8');
-    expect(TRAIN_HOOK).toContain('buildVolumeStrip(');
+    // LOC-1117: Train's hook no longer builds it; the Progress tab hook does.
+    expect(TRAIN_HOOK).not.toContain('buildVolumeStrip(');
     expect(SRC).not.toContain('buildVolumeStrip(');
     const STRIP = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'progress', 'volumeStrip.js'), 'utf8');
     expect(STRIP).toContain('This week so far');

@@ -48,7 +48,8 @@ const SCREEN = read('../../components/coach/CoachProgress.js');
 // D231 batch 2: where the moved parts live now.
 const TRAIN_HOOK = read('../../hooks/useTrainWeek.js');
 const PLANS = read('../PlansScreen.js');
-const STRIP_VIEW = read('../../components/VolumeStrip.js');
+// LOC-1117: Train no longer builds or draws the strip; its one reader is the Progress tab hook.
+const PTAB = read('../../hooks/useProgressTab.js');
 const SESSION_CARD = read('../../components/RecentSessionCard.js');
 const STRIP = read('../../lib/progress/volumeStrip.js');
 const PILLARS = read('../../lib/progress/pillars.js');
@@ -110,12 +111,11 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
 });
 
 describe('2. The strip: the pure model, one tap target, one legend (moved to Train, D231)', () => {
-  const HOOK_CODE = CODE_OF(TRAIN_HOOK);
-  const STRIP_VIEW_CODE = CODE_OF(STRIP_VIEW);
+  const HOOK_CODE = CODE_OF(PTAB);
   test('the strip is built by the pure model and nothing recounts', () => {
-    expect(TRAIN_HOOK).toMatch(/buildVolumeStrip\(\{/);
-    expect(TRAIN_HOOK).toContain("import { planTrainedMuscles } from '../lib/volumeLogged';");
-    for (const src of [HOOK_CODE, STRIP_VIEW_CODE, CODE_OF(PLANS)]) {
+    expect(PTAB).toMatch(/buildVolumeStrip\(\{/);
+    expect(PTAB).toContain("import { planTrainedMuscles } from '../lib/volumeLogged';");
+    for (const src of [HOOK_CODE, CODE_OF(PLANS)]) {
       expect(src).not.toMatch(/calculateWeeklyVolume|getVolumeStatus|VOLUME_LANDMARKS|weeklyVolume|\.workingSets\b|VolumeSummaryStrip/);
     }
   });
@@ -127,13 +127,10 @@ describe('2. The strip: the pure model, one tap target, one legend (moved to Tra
     expect(PLANS).toMatch(/label="Volume"\s+sub="Weekly sets per muscle"\s+onPress=\{\(\) => navigation\.navigate\('VolumeHeatmap', \{ windowWeeks: 1 \}\)\}/);
   });
 
-  test('every colour is named through the shared LegendRow, built from the strip\'s one tone table', () => {
-    expect(STRIP_VIEW).toContain("import LegendRow from './LegendRow';");
-    expect(STRIP_VIEW).toMatch(/<LegendRow\s+items=\{legendItems\}/);
-    expect(TRAIN_HOOK).toMatch(/stripLegendItems\(\{ colors: t\.colors, recoveryWeek \}\)/);
-    expect(STRIP_VIEW).toMatch(/stripToneColors\(t\.colors\)/);
-    // No hand-rolled swatch or flag legend survives.
-    expect(STRIP_VIEW_CODE).not.toMatch(/volLegendDot|volLegendItem|volSummaryFlags|below target|over max|All in range/);
+  test('Train builds and draws no strip, and its legend and tone table live with the model only', () => {
+    expect(read('../../hooks/useTrainWeek.js')).not.toMatch(/volumeStrip|buildVolumeStrip|stripLegendItems|isStripRecoveryWeek|getPlanRoles/);
+    expect(fs.existsSync(path.resolve(__dirname, '../../components/VolumeStrip.js'))).toBe(false);
+    expect(CODE_OF(PLANS)).not.toMatch(/VolumeStrip|LegendRow/);
     // The three tones' words live with the model. RE-PINNED under D219 lane A5
     // (design 5.3): the strip reads the one judgement, so its tones are Below
     // maintenance, Within the studied range and Beyond the studied range; the old
@@ -145,7 +142,7 @@ describe('2. The strip: the pure model, one tap target, one legend (moved to Tra
   });
 
   test('the recovery week is the position\'s GATED state, the calendar flag only the fallback', () => {
-    expect(TRAIN_HOOK).toContain('isStripRecoveryWeek({ position: planContext?.position ?? null, currentMesoWeek })');
+    expect(PTAB).toContain('isStripRecoveryWeek({ position: planContext?.position ?? null, currentMesoWeek })');
     expect(STRIP).toContain('position.recoveryState?.state === RECOVERY_STATE.PLANNED_BLOCK_RECOVERY');
     expect(STRIP).not.toMatch(/isLighterTrainingState/);
   });
@@ -153,9 +150,9 @@ describe('2. The strip: the pure model, one tap target, one legend (moved to Tra
   // RE-PINNED under D219 lane A5: the strip judges by each muscle's role in the
   // active plan (getPlanRoles), no longer by the resolved landmark table.
   test('the plan roles and the plan-trained set are re-read on every focus, not once per user (PR-16)', () => {
-    expect(TRAIN_HOOK).toContain("import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';");
-    expect(TRAIN_HOOK).toContain('getPlanRoles(user.id)');
-    expect(TRAIN_HOOK).toContain('planTrained: planTrainedMuscles(planLayer)');
+    expect(PTAB).toContain("import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';");
+    expect(PTAB).toContain('getPlanRoles(user.id)');
+    expect(PTAB).toContain('planTrained: planTrainedMuscles(planLayer)');
     expect(HOOK_CODE).not.toMatch(/\[user\?\.id, tier\]/);
     expect(HOOK_CODE).not.toMatch(/landmarkResolution/);
     // And the Progress screen reads no plan context at all.
@@ -283,7 +280,6 @@ describe('7. D204: nothing here tells the athlete what to do', () => {
   test.each([
     ['CoachProgress.js (D231: the Progress rows, now on Coach)', SCREEN],
     ['volumeStrip.js', STRIP],
-    ['VolumeStrip.js (D231: moved to Train)', STRIP_VIEW],
     ['RecentSessionCard.js (D231: moved to Train)', SESSION_CARD],
   ])('%s prints no instruction verb', (_name, src) => {
     const offenders = printedStrings(src).filter((s) => INSTRUCTION.test(s));
@@ -316,7 +312,7 @@ describe('D214 addendum 6: wiring pins', () => {
     expect(SRC).not.toMatch(/windowDays: (?!30)\d+/);
   });
   test('the plan roles flow into the strip (PR-16, D219 lane A5)', () => {
-    expect(TRAIN_HOOK).toMatch(/roles: planContext\?\.roles/);
+    expect(PTAB).toMatch(/roles: planContext\?\.roles/);
   });
   test('the Recaps gate text waits for the session read and is withheld on a failed load', () => {
     expect(SRC).toMatch(/const sessionsRead = !loading && !loadError;/);
