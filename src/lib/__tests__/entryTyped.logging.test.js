@@ -215,6 +215,9 @@ describe('the paths that cannot know pass nothing, so their sets are stored NULL
     };
     walk(path.join(__dirname, '..', '..'));
     expect(callers.sort((a, b) => a.file.localeCompare(b.file))).toEqual([
+      // LOC-1091: a set added to a finished session, or to a workout logged afterwards, is typed by the person but
+      // was never compared with a fill, so it passes no fact and is stored NULL (unknown).
+      { file: path.join('lib', 'sessionCorrection.js'), passesFact: false },
       { file: path.join('screens', 'ActiveWorkoutScreen.js'), passesFact: true },
       { file: path.join('store', 'useAppStore.js'), passesFact: false },
     ]);

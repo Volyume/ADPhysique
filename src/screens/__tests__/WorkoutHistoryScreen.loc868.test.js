@@ -226,8 +226,8 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([{ name: 'options', label: 'Options for Session w1' }]);
     await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[0][0];
-    // RE-POINTED (LOC-1024, F-405): the menu is Repeat and Delete; "View in Plans" was not a repeat and is gone.
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Delete']);
+    // RE-POINTED (LOC-1024, F-405): "View in Plans" was not a repeat and is gone; LOC-1091 adds Edit session.
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
   });
 

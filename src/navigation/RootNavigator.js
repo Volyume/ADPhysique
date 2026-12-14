@@ -103,12 +103,14 @@ const ActiveWorkoutScreen = lazyScreen(() => require('../screens/ActiveWorkoutSc
 const BuildWorkoutScreen = lazyScreen(() => require('../screens/BuildWorkoutScreen').default);
 const WorkoutHistoryScreen = lazyScreen(() => require('../screens/WorkoutHistoryScreen').default);
 const WorkoutSummaryScreen = lazyScreen(() => require('../screens/WorkoutSummaryScreen').default);
+const SessionEditScreen = lazyScreen(() => require('../screens/SessionEditScreen').default);
 const ExerciseDetailScreen = lazyScreen(() => require('../screens/ExerciseDetailScreen').default);
 const VolumeHeatmapScreen = lazyScreen(() => require('../screens/VolumeHeatmapScreen').default);
 const SettingsScreen = lazyScreen(() => require('../screens/SettingsScreen').default);
 const SettingsWorkoutScreen = lazyScreen(() => require('../screens/SettingsWorkoutScreen').default);
 const WorkoutExerciseDetailScreen = lazyScreen(() => require('../screens/WorkoutExerciseDetailScreen').default);
 const ManageRecordsScreen = lazyScreen(() => require('../screens/ManageRecordsScreen').default);
+const AllRecordsScreen = lazyScreen(() => require('../screens/AllRecordsScreen').default);
 const SettingsAccountScreen = lazyScreen(() => require('../screens/SettingsAccountScreen').default);
 const SettingsSignInMethodsScreen = lazyScreen(() => require('../screens/SettingsSignInMethodsScreen').default);
 const SetNewPasswordScreen = lazyScreen(() => require('../screens/SetNewPasswordScreen').default);
@@ -501,6 +503,7 @@ function HomeStack({ navigation }) {
       <Stack.Screen name="BuildWorkout" component={BuildWorkoutScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
@@ -526,6 +529,7 @@ function HomeStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}
@@ -641,6 +645,7 @@ function PlansStack({ navigation }) {
       <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ShareCard" component={ShareCardScreen} options={{ headerShown: false }} />
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
@@ -664,6 +669,7 @@ function PlansStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* F-295 review: WorkoutSummary's auto-share strip ("Add a note") opens the
           composer. A session started from Train now finishes into this stack's
           WorkoutSummary, so the composer is registered here too (a navigate to a
@@ -697,6 +703,7 @@ function ProgressStack({ navigation }) {
       <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="BodyMetrics" component={BodyMetricsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ProgressPhotos" component={ProgressPhotosScreen} options={{ headerShown: false }} />
@@ -725,6 +732,7 @@ function ProgressStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }
@@ -752,6 +760,7 @@ function ProfileStack({ navigation }) {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* SettingsScreen's "Injuries & limitations" row links here, and the 1.3.0
           release note sends users to it by name, so this stack has to carry the
           route rather than rely on PlansStack having it. TrainingConsiderations
@@ -796,6 +805,7 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="CoachReview" component={CoachReviewScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutHistory" component={WorkoutHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ headerShown: false, ...heroZoomTransition }} />
+      <Stack.Screen name="SessionEdit" component={SessionEditScreen} options={{ headerShown: false }} />
       <Stack.Screen name="VolumeHeatmap" component={VolumeHeatmapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={heroZoomOptions({ headerShown: false })} />
       <Stack.Screen name="YearOfLifts" component={YearOfLiftsScreen} options={{ headerShown: false }} />
@@ -1023,6 +1033,7 @@ function ProOnboardingStack() {
           records management view Settings > Workout and the detail's Records tab both open. */}
       <Stack.Screen name="WorkoutExerciseDetail" component={WorkoutExerciseDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ManageRecords" component={ManageRecordsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AllRecords" component={AllRecordsScreen} options={{ headerShown: false }} />
       {/* CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 9): the
           "Your gym" step's finder offers "Can't find your gym? Add it" and
           the profile block links the Community rules. Same fault, same fix

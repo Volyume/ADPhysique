@@ -33,6 +33,8 @@ describe('routes', () => {
     expect(settingsStacks).toBeGreaterThanOrEqual(5);
     expect((nav.match(/name="WorkoutExerciseDetail"/g) || []).length).toBe(settingsStacks);
     expect((nav.match(/name="ManageRecords"/g) || []).length).toBe(settingsStacks);
+    // F-237: the all-time records list is registered in every stack that can open it.
+    expect((nav.match(/name="AllRecords"/g) || []).length).toBe(settingsStacks);
     // The workout's own stack (the one that registers ActiveWorkout) has them.
     const home = nav.slice(nav.indexOf('function HomeStack'), nav.indexOf('function CommunityStack'));
     expect(home).toContain('name="ActiveWorkout"');
@@ -44,6 +46,15 @@ describe('routes', () => {
     const labels = read('src/navigation/backLabel.js');
     expect(labels).toMatch(/WorkoutExerciseDetail: 'Exercise'/);
     expect(labels).toMatch(/ManageRecords: 'Manage records'/);
+    expect(labels).toMatch(/AllRecords: 'Personal records'/);
+  });
+
+  test('F-237: the all-time list is full screen over a workout, opens from the Personal best card (LOC-1109) and has no row on Settings or Progress', () => {
+    expect(read('src/components/VolyumeTabBar.js')).toMatch(/nested === 'AllRecords'/);
+    // The owner removed both undrawn entry rows; do not add another without a new ruling.
+    expect(read('src/screens/SettingsWorkoutScreen.js')).not.toMatch(/AllRecords/);
+    // LOC-1109: the whole Personal best card is the one entry (no row or button).
+    expect(read('src/components/progress/ProgressHome.js').match(/AllRecords/g) || []).toHaveLength(1);
   });
 });
 
@@ -165,6 +176,17 @@ describe('scope', () => {
   test('no em dash in anything a person reads on the new screens', () => {
     for (const rel of ['src/screens/WorkoutExerciseDetailScreen.js', 'src/screens/ManageRecordsScreen.js', 'src/components/workout/exerciseDetail/HistoryBody.js', 'src/components/workout/exerciseDetail/RecordsBody.js', 'src/components/workout/exerciseDetail/GuideBody.js']) {
       expect(strip(read(rel))).not.toContain('—');
+    }
+  });
+});
+
+// LOC-1092 review fix: the list and the Records tab read their sets through ONE loader, so they cannot drift.
+describe('one records loader for the list and the Records tab', () => {
+  test('both screens read through exerciseRecordSources and neither reads the sets directly', () => {
+    for (const rel of ['src/screens/AllRecordsScreen.js', 'src/screens/WorkoutExerciseDetailScreen.js']) {
+      const src = strip(read(rel));
+      expect(src).toMatch(/loadExerciseRecordSources/);
+      expect(src).not.toMatch(/getAllCompletedSetsForExercise|getWorkoutSetsForWorkout/);
     }
   });
 });

@@ -214,8 +214,8 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     const config = mockPeekOpen.mock.calls[0][0];
     const repeatItem = config.items.find((i) => i.label === 'Repeat');
     expect(repeatItem).toBeTruthy();
-    // LOC-1024 (F-405): "Repeat as-is" is "Repeat", and "View in Plans" (not a repeat) is gone.
-    expect(config.items.map((i) => i.label)).toEqual(['Repeat', 'Delete']);
+    // LOC-1024 (F-405): "Repeat as-is" is "Repeat", and "View in Plans" (not a repeat) is gone; LOC-1091 adds "Edit session".
+    expect(config.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
 
     await act(async () => { await repeatItem.onPress(); });
     await flush();

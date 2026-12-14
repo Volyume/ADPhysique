@@ -42,6 +42,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'workout', label: 'Workout', words: 'training session settings', route: 'SettingsWorkout', where: 'Settings', icon: 'body-outline' },
   { id: 'rest-timer', label: 'Rest timer', words: 'default rest seconds auto-start sounds alert between sets', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
   { id: 'session-length', label: 'Session length', words: 'minutes how long workout duration time', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
+  { id: 'bar-weight', label: 'Bar weight', words: 'barbell bar kg 15 20 warm-up plates empty bar', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
   { id: 'rest-alerts', label: 'Rest finished alert', words: 'rest alerts vibrate vibration exact sound', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
 
   // Nutrition
