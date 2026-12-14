@@ -665,7 +665,7 @@ export default function VolumeHeatmapScreen({ route }) {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+        <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.loadingStack, { paddingHorizontal: side }]} accessibilityLabel="Loading volume heatmap">
           <SkeletonCard height={220} />
           <SkeletonCard height={92} />
@@ -678,7 +678,7 @@ export default function VolumeHeatmapScreen({ route }) {
   if (loadError) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+        <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: side }]}>
           <EmptyState
             icon="warning-outline"
@@ -696,7 +696,7 @@ export default function VolumeHeatmapScreen({ route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title="Volume heatmap" /></PageHeader>
+      <PageHeader><BackHeader title="Volume" /></PageHeader>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         {/* The window control sits ABOVE the figure it changes (VH-7). F-431: the wrapping picker, so a
             label such as "4 weeks" is never split over two lines; each chip keeps its spoken name. */}

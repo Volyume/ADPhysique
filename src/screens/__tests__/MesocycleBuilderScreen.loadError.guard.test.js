@@ -21,6 +21,7 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => cb(), [cb]); },
 }));
 jest.mock('../../components/SvgBarSparkline', () => () => null);
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
 jest.mock('../../components/InfoTooltip', () => () => null);
 jest.mock('../../components/Button', () => {
   const { Text, TouchableOpacity } = require('react-native');

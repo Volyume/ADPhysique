@@ -89,7 +89,7 @@ describe('D139 item 3: the block position always states, state-aware, with the s
   test('the programme overview renders the block line whenever blockStatus exists, not only on \'continue\'', () => {
     expect(source).not.toMatch(/blockAdvice\?\.action === 'continue' && blockAdvice\.blockStatus/);
     expect(source).toContain('const progress = blockProgress(blockAdvice?.blockStatus);');
-    expect(source).toContain('{progress ? (');
+    expect(source).toContain('{progress ? <Type role="labelStrong" testID="train-block-week">');
   });
 
   test('the three block-position states are named plainly (trainDisplay.blockProgress)', () => {
@@ -102,8 +102,9 @@ describe('D139 item 3: the block position always states, state-aware, with the s
   });
 
   test('the tooltip carries the shared BLOCK_DEFINITION constant', () => {
-    expect(source).toContain("buildSeedReceipt, BLOCK_DEFINITION } from '../lib/blockExplain';");
-    expect(source).toContain('<InfoTooltip text={BLOCK_DEFINITION} size={13} />');
+    // LOC-1117: the glyph moved to the active Plan screen (see blockExplain.blockDefinition.guard.test.js).
+    const planDetail = fs.readFileSync(path.join(__dirname, '..', 'PlanDetailScreen.js'), 'utf8');
+    expect(planDetail).toContain('<InfoTooltip text={BLOCK_DEFINITION} size={13} />');
   });
 });
 

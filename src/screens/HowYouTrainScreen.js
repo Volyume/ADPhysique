@@ -19,8 +19,9 @@ import Text from '../components/Text';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
+import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
-import { type, spacing, radius } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import { useToast } from '../components/Toast';
 import { appAlert } from '../components/AppAlert';
 import PressableCard from '../components/PressableCard';
@@ -1607,9 +1608,9 @@ function Choice({ label, sub, onPress, t, selected, primary, disabled, compact }
 }
 
 const styles = StyleSheet.create({
-  q: { ...type.h3, marginBottom: spacing.sm },
-  body: { ...type.body, marginBottom: spacing.md },
-  hint: { ...type.caption, marginBottom: spacing.sm },
+  q: { ...roleText('labelStrong'), marginBottom: spacing.sm },
+  body: { ...roleText('body'), marginBottom: spacing.md },
+  hint: { ...roleText('detail'), marginBottom: spacing.sm },
   choice: {
     borderWidth: 1,
     borderRadius: radius.md,
@@ -1625,10 +1626,10 @@ const styles = StyleSheet.create({
   // F7 (J3): the non-colour halves of the selected state.
   choiceSelected: { borderWidth: 2 },
   choiceLabelRow: { flexDirection: 'row', alignItems: 'center' },
-  choiceTick: { ...type.label, marginRight: spacing.xs },
+  choiceTick: { ...roleText('label'), marginRight: spacing.xs },
   // R2-12: the safe wrapping idiom inside a row.
   choiceLabelInRow: { flex: 1, minWidth: 0 },
-  choiceLabel: { ...type.label },
+  choiceLabel: { ...roleText('label') },
   episodeActions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   // Both used to add ANOTHER spacing.lg on top of the page's own lg
   // padding, so the intro copy and the primary action stood 32dp in while
@@ -1639,17 +1640,17 @@ const styles = StyleSheet.create({
   addWrap: { paddingTop: spacing.sm, paddingBottom: spacing.sm },
   // D133: the plan status sentence and the per-card state pills.
   statusBlock: { padding: spacing.lg, paddingBottom: spacing.sm },
-  statusText: { ...type.body },
+  statusText: { ...roleText('body') },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
-  statusPill: { ...type.captionTight, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, overflow: 'hidden' },
+  statusPill: { ...roleText('detail'), paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, overflow: 'hidden' },
   // D133 slice C: the card's one question, two answers, and the options row.
   askBlock: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs },
-  askHeading: { ...type.h3 },
+  askHeading: { ...roleText('labelStrong') },
   askButtons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   askButton: { flex: 1 },
   optionsRowWrap: { borderTopWidth: 1 },
   sheetBody: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
-  sheetTitle: { ...type.h3 },
+  sheetTitle: { ...roleText('sheetTitle') },
   // D112 R4 (closes audit T2-23): one row of the "Choose per exercise"
   // review - the line's own from/to text, then its Apply/Keep toggle.
   reviewLine: { marginBottom: spacing.sm },

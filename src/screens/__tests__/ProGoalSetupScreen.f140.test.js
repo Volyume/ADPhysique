@@ -24,7 +24,7 @@ describe('F-140 headings and the one main action', () => {
   });
 
   test('"Adjust training" is a hairline row, not a second big button; one Button remains', () => {
-    expect(SRC).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training"/);
+    expect(SRC).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training plan"/);
     expect(SRC).not.toMatch(/variant="secondary"/);
     expect((SRC.match(/<Button\b/g) || []).length).toBe(1);
     expect(SRC).toMatch(/title=\{primaryLabel\}/);

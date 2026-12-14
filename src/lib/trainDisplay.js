@@ -36,9 +36,9 @@ export function buildWorkoutSequence(position, exerciseCounts = {}) {
       const count = Number(exerciseCounts?.[s.routineId]);
       let detail = Number.isFinite(count) && count > 0 ? `${count} exercise${count === 1 ? '' : 's'}` : '';
       if (s.state === SESSION_STATE.SKIPPED_BY_USER) detail = detail ? `Skipped · ${detail}` : 'Skipped';
-      else if (s.state === SESSION_STATE.ENDED_EARLY) detail = detail ? `Done, ended early · ${detail}` : 'Done, ended early';
-      else if (done) detail = detail ? `Done · ${detail}` : 'Done';
-      else if (isNext) detail = detail ? `Next · ${detail}` : 'Next';
+      else if (s.state === SESSION_STATE.ENDED_EARLY) detail = detail ? `Completed, ended early · ${detail}` : 'Completed, ended early';
+      else if (done) detail = detail ? `Completed · ${detail}` : 'Completed';
+      else if (isNext) detail = detail ? `Next workout · ${detail}` : 'Next workout';
       return {
         key: `${s.routineId ?? 'workout'}-${s.order ?? i}`,
         routineId: s.routineId ?? null,
@@ -72,11 +72,16 @@ export function blockProgress(blockStatus) {
  * printed as zero or as a placeholder.
  * @param {object} workout a completed workout row
  * @param {number} [setCount] logged sets in it
+ * @param {number} [now] the clock, for "Today" and "Yesterday" in place of the date
  */
-export function recentSessionDetail(workout, setCount) {
+export function recentSessionDetail(workout, setCount, now = Date.now()) {
   const at = workout?.startedAt ?? workout?.createdAt ?? workout?.created_at ?? 0;
   const parts = [];
-  if (at && safeDate(at)) parts.push(safeFormatDate(at, 'EEE d MMM'));
+  if (at && safeDate(at)) {
+    const day = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    const ago = Math.round((day(now) - day(at)) / 86400000);
+    parts.push(ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : safeFormatDate(at, 'EEE d MMM'));
+  }
   const minutes = Number(workout?.durationMinutes);
   if (Number.isFinite(minutes) && minutes > 0) parts.push(`${Math.round(minutes)} min`);
   const sets = Number(setCount);

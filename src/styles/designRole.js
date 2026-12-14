@@ -29,3 +29,14 @@ export function designRoleSize(role) {
   const { fontSize, lineHeight, cap } = redesignTokens.text[role] || redesignTokens.text.body;
   return { fontSize, lineHeight, cap };
 }
+
+/**
+ * A role's face, size and line height as one flat style object, for a screen that still builds its text styles in a
+ * StyleSheet. The cap and the tabular flag are dropped: they are props of Text, not style keys. Prefer `Type`.
+ * @param {keyof typeof redesignTokens.text} role
+ */
+export function roleText(role) {
+  // eslint-disable-next-line no-unused-vars
+  const { cap, tabular, ...face } = redesignTokens.text[role] || redesignTokens.text.body;
+  return face;
+}

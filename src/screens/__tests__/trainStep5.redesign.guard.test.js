@@ -78,13 +78,23 @@ describe('one programme name on every screen (items 11, 43, 47)', () => {
 
   test.each([
     ['screens/PlanDetailScreen.js', /name=\{planHeadingName\(plan\.name\)\}/],
-    ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(activePlan\.name\)\}/],
-    ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(active\.name\)\}/],
   ])('%s draws the redesigned heading as a ClampedName of the shared heading string', (file, re) => {
     const src = read(file);
     expect(src).toMatch(/import ClampedName from '\.\.\/components\/ClampedName';/);
     expect(src).toMatch(re);
     expect(src).toMatch(/t\.redesign \? \(/);
+  });
+
+  // LOC-1117: Training blocks and the active Plan draw the open approved header unconditionally (the flag is on for
+  // 4.0.0), so they have no `t.redesign ?` branch to pin.
+  test.each([
+    ['screens/PlanDetailScreen.js', /name=\{planHeadingName\(plan\.name\)\}/],
+    ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(activePlan\?\.name \?\? activeMeso\.name\)\}/],
+    ['screens/MesocycleBuilderScreen.js', /name=\{planHeadingName\(activePlan\.name\)\}/],
+  ])('%s draws the open heading as a ClampedName of the shared heading string', (file, re) => {
+    const src = read(file);
+    expect(src).toMatch(/import ClampedName from '\.\.\/components\/ClampedName';/);
+    expect(src).toMatch(re);
   });
 
   // Today and the mini bar (plan Step 4: "Today and the mini bar are covered there too"). What the live code does,

@@ -591,7 +591,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title="Adjust training" /></PageHeader>
+      <PageHeader><BackHeader title="Adjust training plan" /></PageHeader>
 
       <ScrollView
         ref={scrollRef}
