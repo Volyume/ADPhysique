@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { roleText } from '../styles/designRole';
+import { FIELD_LABEL_ROLE, FIELD_VALUE_ROLE } from '../styles/fieldIdiom';
 import InfoTooltip from './InfoTooltip';
 import FieldError from './FieldError';
 
@@ -16,7 +18,8 @@ import FieldError from './FieldError';
 // label; omitted by default so existing usages are unchanged.
 // error (D146): a string renders the trigger border in the error colour and
 // a FieldError line under the control.
-export default function Dropdown({ label, hint, value, options, onChange, placeholder = 'Choose…', tip, error }) {
+// style: the wrapper's own style, for a screen that already spaces its fields (a gap or a margin of its own).
+export default function Dropdown({ label, hint, value, options, onChange, placeholder = 'Choose…', tip, error, style }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -25,7 +28,7 @@ export default function Dropdown({ label, hint, value, options, onChange, placeh
   const [open, setOpen] = useState(false);
   const selected = options.find(o => o.value === value);
   return (
-    <View style={styles.dropdownWrap}>
+    <View style={[styles.dropdownWrap, live.dropdownWrap, style]}>
       {label ? (
         tip ? (
           <View style={styles.labelRow}>
@@ -126,7 +129,20 @@ const styles = StyleSheet.create({
 // override for the frozen `styles` block above, same "frozen base + live
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
 function buildLiveStyles(t) {
-  return {
+  // The approved frames draw a choice as a hairline field (a muted label over the value, a rule under it),
+  // not a boxed control: no fill, no outline, no radius (loc742-samples PlanUpdate, kit Field).
+  const hairline = t.redesign ? {
+    // The approved field: a muted `detail` label over the value in the `label` role (fieldIdiom), not the legacy caption.
+    fieldLabel: { ...roleText(FIELD_LABEL_ROLE), color: t.colors.textMuted, marginBottom: 0 },
+    dropdownValue: { ...roleText(FIELD_VALUE_ROLE), color: t.colors.textPrimary },
+    // The same gap under every field as the screens' own field blocks (redesign space.xl).
+    dropdownWrap: { marginBottom: redesignTokens.space.xl },
+    dropdownTrigger: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
+    dropdownTriggerFilled: { borderColor: t.colors.borderSubtle },
+    dropdownTriggerOpen: { borderColor: t.colors.borderSubtle },
+    dropdownList: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 },
+  } : null;
+  const base = {
     fieldLabel: { ...t.type.captionStrong, color: t.colors.textMuted },
     fieldHint: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
     dropdownTrigger: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
@@ -141,4 +157,5 @@ function buildLiveStyles(t) {
     dropdownItemLabelActive: { color: t.colors.textPrimary },
     dropdownItemSub: { ...t.type.captionTight, color: t.colors.textMuted },
   };
+  return { ...base, ...(hairline || {}) };
 }

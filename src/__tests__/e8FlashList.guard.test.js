@@ -52,10 +52,10 @@ describe('E8: lists render through FlashList', () => {
     expect(src).not.toMatch(/FlatList/);
   });
 
-  test('PlanLibrary: plans list is FlashList, only the chip row stays FlatList', () => {
+  test('PlanLibrary: plans list is FlashList, and no FlatList is left (LOC-1117: the chip scroller became a picker row)', () => {
     const src = read('src/screens/PlanLibraryScreen.js');
     expect(src).toMatch(/<FlashList\s+ref=\{listRef\}/);
-    expect(src.match(/<FlatList/g)).toHaveLength(1);
+    expect(src).not.toMatch(/<FlatList/);
   });
 
   test('the only other FlatList in src/ is the YearOfLifts pager', () => {
@@ -69,10 +69,7 @@ describe('E8: lists render through FlashList', () => {
       .filter((p) => /<FlatList/.test(fs.readFileSync(p, 'utf8')))
       .map((p) => path.relative(root, p).split(path.sep).join('/'))
       .sort();
-    expect(offenders).toEqual([
-      'src/screens/PlanLibraryScreen.js',
-      'src/screens/YearOfLiftsScreen.js',
-    ]);
+    expect(offenders).toEqual(['src/screens/YearOfLiftsScreen.js']);
   });
 
   test('the dependency is pinned and tests map it to the manual mock', () => {

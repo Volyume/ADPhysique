@@ -9,12 +9,12 @@ import Icon from '../components/Icon';
 import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
-import Card from '../components/Card';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import Stepper from '../components/Stepper';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
+import Dropdown from '../components/Dropdown';
+import FieldLabel from '../components/FieldLabel';
 import Press from '../components/Press';
 import SegmentedControl from '../components/SegmentedControl';
 import TextField from '../components/TextField';
@@ -23,7 +23,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 
-import { colors, fontSize, spacing, radius, hitSlop } from '../styles/theme';
+import { colors, fontSize, spacing, radius, hitSlop, redesignTokens } from '../styles/theme';
 import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import {
@@ -65,6 +65,9 @@ const GOALS = [
   { key: 'strength',    label: 'Get stronger' },
   { key: 'recomp',      label: 'Lose fat, keep muscle' },
 ];
+
+// The person's coaching phase, read as the nearest of the goals above.
+const PHASE_TO_GOAL = { lean_gain: 'hypertrophy', bulk: 'hypertrophy', strength_size: 'strength', cut: 'recomp', recomp: 'recomp' };
 
 // Selectable training-days-per-week. F-149: nothing is preselected (no default goal, no default four days), so the
 // plan never starts with days the person did not choose; the button says what is still needed.
@@ -207,7 +210,7 @@ function PlanBalanceCard({ days }) {
   );
 
   return (
-    <Card style={balanceStyles.card}>
+    <View style={[balanceStyles.card, { borderTopColor: t.colors.borderSubtle }]}>
       <View style={balanceStyles.header}>
         <Icon name="pie-chart-outline" role="inline" color={t.colors.textSecondary} />
         <Type role="labelStrong">Plan balance</Type>
@@ -239,7 +242,7 @@ function PlanBalanceCard({ days }) {
       </View>
 
       {warnings.length > 0 && (
-        <Card surface="surface2" radius="md" padding="md" style={balanceStyles.warningBox}>
+        <View style={balanceStyles.warningBox}>
           {warnings.map(({ muscle, status }) => (
             <View key={muscle} style={balanceStyles.warningRow}>
               <Icon
@@ -255,11 +258,11 @@ function PlanBalanceCard({ days }) {
               </Type>
             </View>
           ))}
-        </Card>
+        </View>
       )}
 
       {sessionNotes.length > 0 && (
-        <Card surface="surface2" radius="md" padding="md" style={balanceStyles.warningBox}>
+        <View style={balanceStyles.warningBox}>
           {sessionNotes.map(({ muscle, dayName, direct, line }) => (
             <View key={`${muscle}-${dayName}`} style={balanceStyles.warningRow}>
               <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
@@ -268,9 +271,9 @@ function PlanBalanceCard({ days }) {
               </Type>
             </View>
           ))}
-        </Card>
+        </View>
       )}
-    </Card>
+    </View>
   );
 }
 
@@ -323,8 +326,9 @@ function TargetStepper({
 export default function ManualBuilderScreen({ navigation, route }) {
   const { planId } = route?.params || {};
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user } = useAppStore(useShallow(s => ({
+  const { user, trainingPhase } = useAppStore(useShallow(s => ({
     user: s.user,
+    trainingPhase: s.userProfile?.trainingPhase ?? null,
   })));
   const toast = useToast();
   // D35: edge auto-scroll for page 2's day-exercise drag-reorder lists
@@ -336,7 +340,9 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // Page 1 state
   const [page, setPage]               = useState(1);
   const [planName, setPlanName]       = useState('');
-  const [selectedGoal, setGoal]       = useState(null);
+  // Owner ruling (LOC-1117 Q23): the Goal field starts at the goal the person already has, where it names one of
+  // these five; a phase with no match (maintain, weak points) leaves it to be chosen.
+  const [selectedGoal, setGoal]       = useState(() => PHASE_TO_GOAL[trainingPhase] ?? null);
   const [daysPerWeek, setDaysPerWeek] = useState(null);
 
   // Page 2 state
@@ -1134,17 +1140,14 @@ export default function ManualBuilderScreen({ navigation, route }) {
             contentContainerStyle={[styles.page1Content, { paddingHorizontal: t.screenPadding }]}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={[styles.subtitle, live.subtitle]}>
-              Set up the basics, then add your workouts day by day.
-            </Text>
-
             {/* Plan name */}
             <View style={styles.section}>
               <TextField
                 label="Plan name"
                 accessibilityLabel="Plan name"
-                fieldStyle={[styles.textField, live.textField]}
-                inputStyle={[styles.textInput, live.textInput]}
+                containerStyle={styles.hairlineContainer}
+                fieldStyle={[styles.planNameField, styles.hairlineField, live.planNameField]}
+                inputStyle={[styles.textInput, live.textInput, styles.hairlineInput]}
                 value={planName}
                 onChangeText={setPlanName}
                 placeholder="e.g. My Push Pull Legs"
@@ -1154,27 +1157,21 @@ export default function ManualBuilderScreen({ navigation, route }) {
               />
             </View>
 
-            {/* Goal */}
+            {/* Goal: one plain field, pre-filled with the goal the person already has. */}
             <View style={styles.section}>
-              <Text style={[styles.label, live.label]}>Goal</Text>
-              <View style={styles.pillWrap}>
-                {GOALS.map(g => (
-                  <Chip
-                    key={g.key}
-                    label={g.label}
-                    selected={selectedGoal === g.key}
-                    onPress={() => { haptics.selection(); setGoal(g.key); }}
-                    accessibilityLabel={g.label}
-                    style={styles.pill}
-                    labelStyle={[styles.pillText, live.pillText]}
-                  />
-                ))}
-              </View>
+              <Dropdown
+                style={styles.fieldNoMargin}
+                label="Goal"
+                value={selectedGoal}
+                options={GOALS.map((g) => ({ value: g.key, label: g.label }))}
+                onChange={(v) => { haptics.selection(); setGoal(v); }}
+                placeholder="Choose your goal"
+              />
             </View>
 
             {/* Days per week */}
-            <View style={styles.section}>
-              <Text style={[styles.label, live.label]}>Training days per week</Text>
+            <View style={[styles.section, styles.fieldLabelGap]}>
+              <FieldLabel>Training days per week</FieldLabel>
               <SegmentedControl
                 options={DAY_COUNT_OPTIONS.map((n) => ({ label: String(n), value: n, accessibilityLabel: `${n} training days per week` }))}
                 value={daysPerWeek}
@@ -1189,14 +1186,13 @@ export default function ManualBuilderScreen({ navigation, route }) {
             </View>
 
             <Button variant="emphatic"
-              title="Create plan and add workouts"
-              icon="add-circle"
+              title="Save plan"
               size="lg"
               style={styles.createAction}
               onPress={handleCreatePlan}
               disabled={!selectedGoal || !daysPerWeek}
               disabledReason={!selectedGoal && !daysPerWeek ? 'Choose a goal and the training days to continue.' : !selectedGoal ? 'Choose a goal to continue.' : 'Choose the training days to continue.'}
-              accessibilityLabel="Create plan and add workouts"
+              accessibilityLabel="Save plan"
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -1243,7 +1239,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
         {/* Day cards */}
         {days.map((day, dayIdx) => (
-          <Card key={day.localId} style={styles.dayCard}>
+          <View key={day.localId} style={[styles.dayCard, { borderTopColor: t.colors.borderSubtle }]}>
             {/* Day header */}
             <View style={[styles.dayHeader, live.dayHeader]}>
               <View style={styles.dayHeaderLabel}>
@@ -1545,7 +1541,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               style={styles.addExerciseAction}
               accessibilityLabel="Add exercise"
             />
-          </Card>
+          </View>
         ))}
 
         {/* Add day */}
@@ -1666,6 +1662,10 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.md,
   },
+  // The page spaces its fields with the column gap, so the shared Dropdown's own bottom margin is dropped here,
+  // and a label sits the same distance over its control as TextField's and Dropdown's do.
+  fieldNoMargin: { marginBottom: 0 },
+  fieldLabelGap: { gap: spacing.sm },
   label: {
     ...roleText('label'),
     color: colors.textSecondary,
@@ -1688,6 +1688,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
+    maxWidth: '100%',
   },
   pillText: {
     ...roleText('label'),
@@ -1717,6 +1718,10 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     minHeight: 48,
   },
+  // The approved hairline field (the shared Dropdown's): the value sits `space.xxs` under its label, `space.sm` over the rule.
+  hairlineContainer: { gap: 0 },
+  hairlineField: { minHeight: 0, alignItems: 'flex-start' },
+  hairlineInput: { paddingHorizontal: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
   planNameInput: {
     ...roleText('section'),
     paddingBottom: spacing.sm,
@@ -1724,7 +1729,7 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
   dayCard: {
-    padding: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   dayHeader: {
@@ -1936,8 +1941,11 @@ function buildLiveStyles(t) {
 }
 
 const balanceStyles = StyleSheet.create({
+  // LOC-1117: a plain section under a hairline, no card (the approved Create your own draws none).
   card: {
     gap: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -1969,7 +1977,6 @@ const balanceStyles = StyleSheet.create({
     minWidth: 24,
     textAlign: 'right',
   },
-  // Card owns background/radius/padding here.
   warningBox: {
     gap: spacing.sm,
   },

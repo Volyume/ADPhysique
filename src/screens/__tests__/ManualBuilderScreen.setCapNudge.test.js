@@ -95,9 +95,9 @@ async function buildOneExercisePlan() {
   let tree;
   act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
   setPlanName(tree, 'Nudge Plan');
-  press(tree, 'Build muscle');
+  press(tree, 'Goal'); press(tree, 'Build muscle');
   press(tree, '2 training days per week');
-  await act(async () => { press(tree, 'Create plan and add workouts'); });
+  await act(async () => { press(tree, 'Save plan'); });
 
   const picker = tree.root.findAll(n => n.props && typeof n.props.onSelect === 'function')[0];
   press(tree, 'Add exercise');

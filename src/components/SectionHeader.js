@@ -56,5 +56,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   title: { flexShrink: 1 },
   link: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, justifyContent: 'center' },
-  group: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm },
+  group: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
 });

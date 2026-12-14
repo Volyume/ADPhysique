@@ -18,7 +18,8 @@ import SectionHeader from '../components/SectionHeader';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { SegmentBar } from '../components/WorkoutMarks';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
-import { getBlockStatus, BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
+import { BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
+import { blockWeekFacts } from '../lib/blockWeek';
 import SvgBarSparkline from '../components/SvgBarSparkline';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -141,7 +142,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
       if (!active?.startDate) { setActiveStats(null); return true; }
 
       const startMs = new Date(active.startDate).getTime();
-      const totalWeeks = active.durationWeeks || 4;
+      const totalWeeks = blockWeekFacts(active).totalWeeks;
 
       // Per-week tonnage since start
       const tonnageBars = Array.from({ length: totalWeeks }, (_, wk) => {
@@ -191,8 +192,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
   // how overdue blocks are actually detected elsewhere (blockAdvisor).
   function getCurrentWeek(mesocycle) {
     if (!mesocycle?.startDate) return 1;
-    const totalWeeks = mesocycle.plannedWeeks || mesocycle.durationWeeks || 4;
-    const { currentWeek } = getBlockStatus(mesocycle.startDate, totalWeeks);
+    const { currentWeek, totalWeeks } = blockWeekFacts(mesocycle);
     return Math.min(Math.max(currentWeek, 1), totalWeeks);
   }
 
@@ -202,8 +202,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
   // BlockShapeCard's finished state).
   function isBlockFinished(mesocycle) {
     if (!mesocycle?.startDate) return false;
-    const totalWeeks = mesocycle.plannedWeeks || mesocycle.durationWeeks || 4;
-    return !!getBlockStatus(mesocycle.startDate, totalWeeks).awaitingDecision;
+    return !!blockWeekFacts(mesocycle).awaitingDecision;
   }
 
   return (
@@ -220,7 +219,7 @@ export default function MesocycleBuilderScreen({ navigation }) {
               // The approved Training blocks: eyebrow, name, week line, the segment bar, one action.
               const activeMeso = activeStats.active;
               const currentWeek = getCurrentWeek(activeMeso);
-              const totalWeeks = activeMeso.durationWeeks || 4;
+              const totalWeeks = blockWeekFacts(activeMeso).totalWeeks;
               const finished = isBlockFinished(activeMeso);
               const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
               return (
@@ -229,9 +228,9 @@ export default function MesocycleBuilderScreen({ navigation }) {
                   <ClampedName
                     testID="mesocycle-plan-name"
                     name={planHeadingName(activePlan?.name ?? activeMeso.name)}
-                    role="subject"
+                    role="section"
                   />
-                  <Type role="labelStrong" style={styles.weekLine}>
+                  <Type role="sub" tone="muted" style={styles.weekLine}>
                     {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}${isDeload ? ' · recovery week' : ''}`}
                   </Type>
                   <SegmentBar total={totalWeeks} done={finished ? totalWeeks : currentWeek - 1} current={!finished} />
@@ -390,7 +389,7 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
 const styles = StyleSheet.create({
   safe:  { flex: 1, backgroundColor: colors.background },
   list:  { paddingBottom: spacing.xxl },
-  block: { gap: spacing.sm, marginBottom: spacing.lg },
+  block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
   dash: { gap: spacing.lg, marginBottom: spacing.lg },
   tonnageWrap: { gap: spacing.xs },

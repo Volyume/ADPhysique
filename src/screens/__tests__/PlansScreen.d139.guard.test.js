@@ -31,8 +31,13 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
     const emptyStateIdx = source.indexOf('icon="barbell-outline"');
     expect(emptyStateIdx).toBeGreaterThan(-1);
     const block = source.slice(emptyStateIdx, source.indexOf("{/* The coach's block decision"));
-    expect(block).toContain('onAction={handleStartWithPlanPress}');
-    expect(block).toContain('actionLabel="Start with a plan"');
+    // LOC-1117 Q1 (owner ruling): the one main button is "Choose programme"; the list it opens starts with the
+    // plan built from the person's answers, which runs the same preview step.
+    expect(block).toContain('onAction={handleChooseProgramme}');
+    expect(block).toContain('actionLabel="Choose programme"');
+    const chooser = source.slice(source.indexOf('function handleChooseProgramme()'), source.indexOf('async function handleChoosePlanOption'));
+    expect(chooser).toContain('onPress: handleStartWithPlanPress');
+    expect(chooser.indexOf('Plan built from your answers')).toBeLessThan(chooser.indexOf("'Plan library'"));
     // LOC-864 (F-155): the library is one door, the "Plan library" row, with or without a plan; the empty state
     // no longer carries a second "Browse plans" door to it.
     expect(block).not.toContain('secondaryLabel="Browse plans"');

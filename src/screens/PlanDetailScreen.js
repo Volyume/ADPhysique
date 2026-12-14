@@ -20,7 +20,7 @@ import {
   getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
   updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock, getActiveBlock,
 } from '../lib/database';
-import { getBlockStatus, BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
+import { blockWeekFacts } from '../lib/blockWeek';
 import { blockProgress } from '../lib/trainDisplay';
 import { planTrainingStyleLabel } from '../lib/trainingArchetypes';
 import { styleLockFromTags } from '../lib/exercise/styleLock';
@@ -61,6 +61,7 @@ import { getSplitRationale } from '../lib/whyThisTemplates';
 import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuitRound';
 import { track } from '../lib/telemetry';
 import Card from '../components/Card';
+import BottomSheet from '../components/BottomSheet';
 import SectionLabel from '../components/SectionLabel';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
@@ -124,6 +125,8 @@ export default function PlanDetailScreen({ navigation, route }) {
   const [circuitGroups, setCircuitGroups] = useState({});
   const [activePlan, setActivePlanData] = useState(null);
   const [whyThis, setWhyThis] = useState(null);
+  // Owner ruling (LOC-1117 Q9): "Why this plan" is one row that opens its text.
+  const [whyOpen, setWhyOpen] = useState(false);
   // D219 lane B5 (design section 6): for a plan the new planner built, the lines
   // that say what the plan did and why, computed from its own facts, each with
   // its source on tap. Null for every other plan: "Why this plan" is as before.
@@ -283,9 +286,7 @@ export default function PlanDetailScreen({ navigation, route }) {
       try {
         if (user?.id && active?.id === planId) {
           const block = await getActiveBlock(user.id);
-          setBlockInfo(block?.startDate
-            ? blockProgress(getBlockStatus(block.startDate, block.plannedWeeks || block.durationWeeks || BLOCK_PLANNED_WEEKS))
-            : null);
+          setBlockInfo(block?.startDate ? blockProgress(blockWeekFacts(block)) : null);
           const styleFacts = await getProgrammePlanFacts(planId).catch(() => null);
           setStyleLabel(planTrainingStyleLabel(styleFacts, { styleLocked: !!styleLockFromTags(p?.tags) }));
         } else {
@@ -516,7 +517,9 @@ export default function PlanDetailScreen({ navigation, route }) {
   async function handleArchive() {
     appAlert(
       'Archive plan?',
-      'The plan will be hidden. Session history remains intact.',
+      isActive
+        ? 'Train will then have no plan and your current block ends. Session history remains intact.'
+        : 'The plan will be hidden. Session history remains intact.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -559,12 +562,17 @@ export default function PlanDetailScreen({ navigation, route }) {
   );
   // C5-P10-02 (D96): days a week, read from the plan's existing days:N tag.
   const planDays = getPlanDays(plan);
+  const weeklyWorkouts = planDays ?? (workouts.length || null);
   // D139 (finding: "every preview carries a rationale line"): the split
   // rationale, for library, saved and manual plans alike -- copyPlanFromLibrary
   // and the manual/auto-gen createProgramme calls never carry a split type
   // onto the PROGRAMME row (it stays null there), but duplicateRoutine does
   // carry it onto each ROUTINE row, so this reads the routine, not the plan.
   const splitRationale = workouts[0]?.splitType ? getSplitRationale(workouts[0].splitType) : null;
+
+  const hasWhy = !!explainLines
+    || !!(isActive && !isLibrary && whyThis && WHY_ORDER.some(k => whyThis[k]))
+    || !!splitRationale;
 
   if (!plan) {
     // Mirror the loaded layout (header block, primary button, workout rows)
@@ -607,10 +615,13 @@ export default function PlanDetailScreen({ navigation, route }) {
           <View style={styles.activeHeader}>
             <SectionLabel>Active programme</SectionLabel>
             <ClampedName testID="plan-detail-name" name={planHeadingName(plan.name)} role="subject" />
+            {/* The frame draws one sub line, "Week 3 of 8 · 4 workouts per week"; a plan with no days tag
+                counts its own workouts. */}
             <View style={styles.weekRow}>
-              {blockInfo ? <Type role="labelStrong" testID="plan-block-week">{blockInfo.label}</Type> : null}
+              <Type role="sub" tone="muted" testID="plan-block-week">
+                {[blockInfo?.label, weeklyWorkouts ? `${weeklyWorkouts} workout${weeklyWorkouts !== 1 ? 's' : ''} per week` : null].filter(Boolean).join(' · ')}
+              </Type>
               {blockInfo ? <InfoTooltip text={BLOCK_DEFINITION} size={13} /> : null}
-              {planDays != null ? <Type role="sub" tone="muted">{`${planDays} workout${planDays !== 1 ? 's' : ''} per week`}</Type> : null}
             </View>
             {styleLabel ? <Type role="sub" tone="muted" testID="active-plan-style">{`Training style: ${styleLabel}`}</Type> : null}
             {blockInfo && blockInfo.total > 0 ? <SegmentBar total={blockInfo.total} done={blockInfo.done} current={blockInfo.current} /> : null}
@@ -730,7 +741,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         {/* Workouts list */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <SectionLabel>Workouts</SectionLabel>
+            <SectionHeader title="Workouts" />
           </View>
           {workouts.length === 0 ? (
             <Card padding="xl" style={styles.emptyCard}>
@@ -744,7 +755,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             // drag handle is hidden from screen readers, see
             // DragReorderList's own header comment). No blocks at the
             // day level, so this degrades to a plain single-item reorder.
-            <Card padding="none" style={styles.panel} testID="plan-detail-workout-panel">
+            <View testID="plan-detail-workout-panel">
               <DragReorderList
                 items={workouts}
                 keyExtractor={(w) => w.id}
@@ -755,7 +766,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                 scrollOffset={scrollOffset}
                 renderRow={({ item: routine, index: i }) => (
                   <View>
-                    {i > 0 ? <Divider inPanel /> : null}
+                    {i > 0 ? <Divider /> : null}
                     <View style={styles.workoutRow}>
                       <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
                       <View style={styles.reorderActions}>
@@ -784,15 +795,14 @@ export default function PlanDetailScreen({ navigation, route }) {
                   </View>
                 )}
               />
-            </Card>
+            </View>
           ) : (
-            // LOC-918 piece 7b: ONE panel for the list, hairline-divided rows (the approved Train form), not a
-            // card per workout. A library plan's row is read-only; the user's own plan opens the workout on the
-            // row body and starts it from a sibling control (never nested pressables).
-            <Card padding="none" style={styles.panel} testID="plan-detail-workout-panel">
+            // Owner ruling (LOC-1117 Q9): plain hairline numbered rows, no panel and no per-row Start link. A library
+            // plan's row is read-only; the user's own plan opens the workout on the row, which has Start.
+            <View testID="plan-detail-workout-panel">
               {workouts.map((routine, i) => (
                 <View key={routine.id}>
-                  {i > 0 ? <Divider inPanel /> : null}
+                  {i > 0 ? <Divider /> : null}
                   <View style={styles.workoutRow}>
                     {isLibrary ? (
                       <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
@@ -805,20 +815,12 @@ export default function PlanDetailScreen({ navigation, route }) {
                         >
                           <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
                         </Press>
-                        <Press
-                          style={styles.workoutStart}
-                          onPress={() => handleStartWorkout(routine)}
-                          visual={20}
-                          label={`Start ${routine.name}`}
-                        >
-                          <Type role="link" tone="muted">Start</Type>
-                        </Press>
                       </>
                     )}
                   </View>
                 </View>
               ))}
-            </Card>
+            </View>
           )}
         </View>
 
@@ -835,36 +837,31 @@ export default function PlanDetailScreen({ navigation, route }) {
         {/* Why this plan, for you. Only on the active auto-generated plan,
             mirroring the enrollment reveal so the rationale is here any
             time, not just right after setup. */}
-        {explainLines ? (
-          // D219 lane B5: a plan the new planner built explains itself from its
-          // own facts (lib/plan/explain.js); the static notes below are for every
-          // other plan.
+        {hasWhy ? (
           <View style={styles.section}>
-            <SectionLabel>Why this plan, for you</SectionLabel>
-            <PlanExplainLines lines={explainLines} />
-          </View>
-        ) : isActive && !isLibrary && whyThis && WHY_ORDER.some(k => whyThis[k]) ? (
-          <View style={styles.section}>
-            <SectionLabel>Why this plan, for you</SectionLabel>
-            <View style={styles.whyLines}>
-              {WHY_ORDER.filter(k => whyThis[k]).map((k) => (
-                <Type key={k} role="sub" tone="muted">{whyThis[k]}</Type>
-              ))}
-            </View>
-          </View>
-        ) : splitRationale ? (
-          // D139 (finding: "every preview carries a rationale line"): the
-          // richer per-plan whyThis reveal is only ever recorded for the
-          // active auto-generated plan, so a library plan, a saved-but-not-
-          // active copy or a manual build never carried any rationale at
-          // all. The split's own template line (whyThisTemplates.js, the
-          // same source the auto-generated reveal itself draws on) fills
-          // that gap for every plan that has a split type.
-          <View style={styles.section}>
-            <SectionLabel>Why this plan, for you</SectionLabel>
-            <Type role="sub" tone="muted">{splitRationale}</Type>
+            <NavGroup>
+              <NavRow first label="Why this plan, for you" onPress={() => setWhyOpen(true)} />
+            </NavGroup>
           </View>
         ) : null}
+        <BottomSheet visible={whyOpen} onClose={() => setWhyOpen(false)} accessibilityLabel="Why this plan, for you" scroll>
+          <View style={styles.whyLines}>
+            <Type role="sheetTitle" accessibilityRole="header">Why this plan, for you</Type>
+            {explainLines ? (
+              // D219 lane B5: a plan the new planner built explains itself from its own facts (lib/plan/explain.js);
+              // the static notes are for every other plan.
+              <PlanExplainLines lines={explainLines} />
+            ) : isActive && !isLibrary && whyThis && WHY_ORDER.some(k => whyThis[k]) ? (
+              WHY_ORDER.filter(k => whyThis[k]).map((k) => (
+                <Type key={k} role="sub" tone="muted">{whyThis[k]}</Type>
+              ))
+            ) : splitRationale ? (
+              // D139: a library plan, a saved copy or a manual build carried no rationale; the split's own template
+              // line (whyThisTemplates.js) fills that gap for every plan that has a split type.
+              <Type role="sub" tone="muted">{splitRationale}</Type>
+            ) : null}
+          </View>
+        </BottomSheet>
 
         {/* RC-1 (D96, Review C): Edit and Archive show to every account (the
             builder is a free feature). FOUNDER DECISION (fully free, no
@@ -882,7 +879,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                   onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
                 />
               ) : null}
-              {!isActive ? <NavRow label="Archive plan" onPress={handleArchive} /> : null}
+              <NavRow label="Archive plan" onPress={handleArchive} />
             </NavGroup>
           </View>
         )}

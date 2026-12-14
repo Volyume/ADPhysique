@@ -10,6 +10,8 @@ import Type from './Type';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { InsideBottomSheetContext } from './BottomSheet';
 import { touchTarget } from '../styles/layout';
+import { roleText } from '../styles/designRole';
+import { FIELD_LABEL_ROLE } from '../styles/fieldIdiom';
 
 // CP-10 stage 1: SURFACES (colour) and SIZES (fontSize) were module-scope
 // consts baked at import time (class 2, CP-10 plan section 1.4). Built
@@ -142,7 +144,7 @@ const TextField = forwardRef(function TextField({
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? (
-        <Text style={[styles.label, { ...t.type.label, color: t.colors.textSecondary }, labelStyle]} numberOfLines={labelNumberOfLines}>
+        <Text style={[styles.label, t.redesign ? { ...roleText(FIELD_LABEL_ROLE), color: t.colors.textMuted } : { ...t.type.label, color: t.colors.textSecondary }, labelStyle]} numberOfLines={labelNumberOfLines}>
           {label}
         </Text>
       ) : null}
