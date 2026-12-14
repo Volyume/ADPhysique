@@ -16,6 +16,7 @@
  *     itself the moment anything is set up.
  * The Settings row and every need-moment entry stay as they were.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -84,7 +85,7 @@ describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
     expect(coach).not.toContain('howYouTrainSummary');
   });
   test('HowYouTrain is still registered in the Coach stack', () => {
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const stack = nav.slice(nav.indexOf('function ProfileStack('), nav.indexOf('\nfunction MainTabs'));
     expect(stack).toContain('<Stack.Screen name="HowYouTrain"');
   });

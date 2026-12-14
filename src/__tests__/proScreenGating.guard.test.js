@@ -20,13 +20,14 @@
  * Pure fs.readFileSync + regex against the real source; no rendering, no
  * React Navigation instantiation.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 
-const NAV = fs.readFileSync(
+const NAV = expandSharedScreens(fs.readFileSync(
   path.join(__dirname, '..', 'navigation', 'RootNavigator.js'),
   'utf8'
-);
+));
 
 // Isolate the fenced "Formerly Pro-only screens" block: from its header
 // comment to the `heroZoomTransition` declaration that immediately follows

@@ -17,6 +17,7 @@
  * That replaces the standing order above for this screen; the old single
  * block keeps the ratings first.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -27,7 +28,7 @@ const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', '..', p), 'utf
 const PROGRESS = read('components/coach/CoachProgress.js');
 const CONSISTENCY = read('screens/ConsistencyScreen.js');
 const RECOVERY = read('screens/RecoveryScreen.js');
-const NAV = read('navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('navigation/RootNavigator.js'));
 const CARDS = read('components/ReadinessCards.js');
 
 describe('the Recovery row in Your progress (Coach)', () => {

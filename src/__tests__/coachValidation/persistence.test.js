@@ -162,6 +162,9 @@ preloadForResettingSuite(() => { mockPlatformModules(); require('../../screens/C
 // (computed once via jest.requireActual and handed back as a canned
 // result) rather than being hand-stubbed field-by-field, which would risk
 // silently drifting from what the real engine actually produces.
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../helpers/autoUnmount').installAutoUnmount();
+
 describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped value', () => {
   jest.setTimeout(15000);
 

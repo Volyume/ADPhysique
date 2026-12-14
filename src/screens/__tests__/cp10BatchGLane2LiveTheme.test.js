@@ -251,6 +251,9 @@ preloadModuleGraph(require.resolve('../ImportScreen'));
 preloadModuleGraph(require.resolve('../GoalChangeSummaryScreen'));
 preloadModuleGraph(require.resolve('../MesocycleBuilderScreen'));
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('CP-10 batch G lane 2: screen chrome follows the live theme, no remount (flag on: one light palette)', () => {
   test('WelcomeScreen: safe-area background is the one light palette, unchanged by a dark -> light flip on the same instance', async () => {
     const Screen = require('../WelcomeScreen').default;

@@ -13,6 +13,7 @@
  *     screen reader, and draws "Back" with no navigator; the chevron is the approved BackBar's (20, muted, stroke 1.7);
  *   - that the header family has no second place that draws a back control without it.
  */
+const { expandSharedScreens } = require('../expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 import { Text } from 'react-native';
@@ -40,6 +41,9 @@ const BackHeader = require('../../components/BackHeader').default;
 
 const STACK = { routes: [{ key: 'p', name: 'Plans' }, { key: 'h', name: 'WorkoutHistory' }, { key: 's', name: 'WorkoutSummary' }] };
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('backLabelFor: the previous route of the same stack', () => {
   test('History reached from Train reads "Train"; the summary reached from History reads "All sessions"', () => {
     expect(backLabelFor(STACK, 'h')).toBe('Train');
@@ -63,7 +67,7 @@ describe('backLabelFor: the previous route of the same stack', () => {
 });
 
 describe('every registered route has a label', () => {
-  const nav = fs.readFileSync(path.join(__dirname, '..', 'RootNavigator.js'), 'utf8');
+  const nav = expandSharedScreens(fs.readFileSync(path.join(__dirname, '..', 'RootNavigator.js'), 'utf8'));
   const routes = [...new Set([...nav.matchAll(/<Stack\.Screen\s+name="([A-Za-z0-9]+)"/g)].map((m) => m[1]))];
 
   test('the navigator registers screens (the scan found them)', () => {

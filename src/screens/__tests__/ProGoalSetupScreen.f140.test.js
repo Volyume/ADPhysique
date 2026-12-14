@@ -49,7 +49,7 @@ describe('F-140 headings and the one main action', () => {
 
 describe('F-140 protein cards', () => {
   test('range and the Suggested tag are on separate lines, and Suggested is text, not colour', () => {
-    expect(SRC).toMatch(/<Type role="detail" tone="muted">\{approach\.range\}<\/Type>/);
+    expect(SRC).toMatch(/<Type role="detail" tone="muted">\{keepRangeUnbroken\(approach\.range\)\}<\/Type>/); // LOC-1085 (M8)
     expect(SRC).toMatch(/\{suggested \? <Type role="detail">Suggested<\/Type> : null\}/);
     expect(SRC).not.toMatch(/suggestedBadge/);
     // The spoken name carries the tag too.

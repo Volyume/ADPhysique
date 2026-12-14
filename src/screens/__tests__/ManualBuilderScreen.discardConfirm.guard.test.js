@@ -19,6 +19,8 @@ const path = require('path');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'ManualBuilderScreen.js'), 'utf8');
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('page 2 (create mode) confirms before discarding unsaved exercises', () => {
   test('a beforeRemove listener intercepts navigation away from page 2', () => {
     expect(src).toContain("navigation.addListener('beforeRemove'");

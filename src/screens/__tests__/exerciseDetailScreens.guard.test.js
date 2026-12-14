@@ -18,6 +18,7 @@
  *  - light only (no dark mode), no new dependency, the cloud migration is written
  *    and NOT applied, British English, no em dash in what a person reads.
  */
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -26,7 +27,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('routes', () => {
-  const nav = read('src/navigation/RootNavigator.js');
+  const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
 
   test('the detail and the management screens are registered next to Settings > Workout and in the workout stack', () => {
     const settingsStacks = (nav.match(/name="SettingsWorkout"/g) || []).length;

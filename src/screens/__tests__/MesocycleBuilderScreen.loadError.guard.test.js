@@ -82,6 +82,8 @@ async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 beforeEach(() => {
   jest.clearAllMocks();
   capturedListProps = null;
@@ -90,6 +92,19 @@ beforeEach(() => {
   getActivePlan.mockResolvedValue(null);
   getRoutinesForPlan.mockResolvedValue([]);
 });
+
+// LOC-1115: the first mount pays its one-off cold cost (module graph, first render). Pay it in the hook's own 30 s
+// budget so no test's 5 s budget carries it on a loaded machine.
+beforeAll(async () => {
+  getActivePlan.mockResolvedValue(null);
+  getRoutinesForPlan.mockResolvedValue([]);
+  getAllMesocycles.mockResolvedValue([]);
+  getAllWorkouts.mockResolvedValue([]);
+  getCompletedWorkoutSets.mockResolvedValue([]);
+  useAppStore.mockImplementation((selector) => (typeof selector === 'function' ? selector(store) : store));
+  await act(async () => { create(<MesocycleBuilderScreen navigation={nav} />); });
+  await flush();
+}, 30000);
 
 describe('MesocycleBuilderScreen load failure never reads as a genuine empty account (Wave A)', () => {
   test('a rejected getAllMesocycles shows the retryable error state, not "Your training blocks start here"', async () => {

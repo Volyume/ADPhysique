@@ -57,6 +57,9 @@ function pressables(tree) {
   return tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function');
 }
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('ActiveSessionMiniBar', () => {
   test('absent with no live workout', () => {
     setStore({ activeWorkout: null });

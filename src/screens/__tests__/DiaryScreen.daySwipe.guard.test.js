@@ -28,6 +28,8 @@ const SRC = fs.readFileSync(
   'utf8',
 );
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('DiaryScreen day-swipe gesture wiring', () => {
   test('react-native-gesture-handler is used, not a new dependency', () => {
     expect(SRC).toMatch(

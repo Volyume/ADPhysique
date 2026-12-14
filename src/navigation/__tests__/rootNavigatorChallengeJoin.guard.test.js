@@ -10,10 +10,11 @@
  *   otherwise on StartChoice.
  * - The onboarded-user effect is gated on healthConsent === true.
  */
+const { expandSharedScreens } = require('../expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'RootNavigator.js'), 'utf8');
+const src = expandSharedScreens(fs.readFileSync(path.join(__dirname, '..', 'RootNavigator.js'), 'utf8'));
 
 function fnBody(name) {
   const at = src.indexOf(`function ${name}(`);

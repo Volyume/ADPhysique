@@ -95,7 +95,8 @@ describe('F-296 / F-295 source guard: no door builds its own start', () => {
   });
 
   test('Train\'s stack registers ActiveWorkout, so a Train start stays in Train', () => {
-    const nav = SRC('navigation/RootNavigator.js');
+    // LOC-1026: shared routes are mounted by name, so read the expanded source.
+    const nav = require('../../navigation/expandSharedScreens').expandSharedScreens(SRC('navigation/RootNavigator.js'));
     const plans = nav.slice(nav.indexOf('function PlansStack'), nav.indexOf('function ProgressStack'));
     expect(plans).toContain('<Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen}');
   });

@@ -23,6 +23,8 @@
 const fs = require('fs');
 const path = require('path');
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('SettingsProfileScreen diet row: source guard', () => {
   const source = fs.readFileSync(path.join(__dirname, '../SettingsProfileScreen.js'), 'utf8');
   const editor = fs.readFileSync(path.join(__dirname, '../../components/food/DietaryPreferencesEditor.js'), 'utf8');

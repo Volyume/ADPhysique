@@ -64,7 +64,16 @@ async function render() {
   return tree;
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('BlockReflectionScreen tonnage/volume figures respect the store unit (lbs fixture)', () => {
+  // LOC-1115: the first mount of the screen pays its one-off cold cost (module graph, first render). Pay it here, in
+  // the hook's own 30 s budget, so no test's 5 s budget carries it on a loaded machine.
+  beforeAll(async () => {
+    getBlockReflectionData.mockResolvedValue({ meso: { name: 'Warm-up', plannedWeeks: 1 }, narrative: [], prs: [] });
+    await render();
+  }, 30000);
+
   beforeEach(() => {
     jest.clearAllMocks();
     getBlockReflectionData.mockResolvedValue({

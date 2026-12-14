@@ -30,7 +30,9 @@ describe('CLAUDE.md facts match the code (F-392, F-395)', () => {
   const nav = read('src', 'navigation', 'RootNavigator.js');
 
   test('"about N registered screens" is within 5 of the screens RootNavigator registers', () => {
-    const names = new Set([...nav.matchAll(/<(?:Stack|Tab)\.Screen\s+name="(\w+)"/g)].map((m) => m[1]));
+    // LOC-1026: shared routes are mounted by name, so count the expanded source.
+    const expanded = require('../navigation/expandSharedScreens').expandSharedScreens(nav);
+    const names = new Set([...expanded.matchAll(/<(?:Stack|Tab)\.Screen\s+name="(\w+)"/g)].map((m) => m[1]));
     const claimed = Number(/about (\d+) registered screens/.exec(claude)[1]);
     expect(Math.abs(claimed - names.size)).toBeLessThanOrEqual(5);
   });

@@ -87,6 +87,9 @@ beforeEach(() => {
   getAllCompletedSetsForExercise.mockImplementation(async (id) => SETS[id]);
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 test('lists every logged exercise, newest record first, each with its record named in words and its date', async () => {
   const tree = await mount();
   const list = rows(tree);

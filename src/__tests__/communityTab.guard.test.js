@@ -16,11 +16,12 @@
  * tabs; the tab-bar dot reads only the `community.unseen` slice, and the
  * unseen module never reads the ED flag or the tier.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
-const NAV = read('src/navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('src/navigation/RootNavigator.js'));
 
 function fnBody(name) {
   const start = NAV.indexOf(`function ${name}(`);

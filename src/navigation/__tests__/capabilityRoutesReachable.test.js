@@ -30,12 +30,13 @@
  * registrations and resolvable screen files, so a broken parse fails loudly
  * instead of reporting a clean sweep over nothing.
  */
+const { expandSharedScreens } = require('../expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
 const NAV_DIR = path.join(__dirname, '..');
 const ROOT_NAVIGATOR = path.join(NAV_DIR, 'RootNavigator.js');
-const source = fs.readFileSync(ROOT_NAVIGATOR, 'utf8');
+const source = expandSharedScreens(fs.readFileSync(ROOT_NAVIGATOR, 'utf8'));
 
 // The capability lane is free by law (CAP-19) and is offered from inside
 // onboarding, so these are the routes whose silent loss is a user-visible

@@ -355,7 +355,7 @@ jest.setTimeout(20_000);
 const { pinClock } = require('../../__tests__/helpers/pinClock');
 const restoreClock = pinClock();
 afterAll(restoreClock);
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../HomeScreen'));
 
 const React = require('react');
@@ -677,10 +677,11 @@ const LIMITATION_ROW = (over = {}) => ({
 // required it lazily, so on a cold transform cache the first test paid the whole
 // Home graph. After every mock and fixture above, so the screen sees the same
 // modules a test would (src/__tests__/mountGuards.js).
-const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../HomeScreen'));
 
 // ─── 1. The Today line takes over three cards ─────────────────────────────
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('D231: the plan update choice is a Today line occupant, not a card', () => {
   test('shows the spec sentence; the old card is not in the scroll', async () => {
     useAppStore.setState(PRO_USER);

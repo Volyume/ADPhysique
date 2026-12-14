@@ -11,7 +11,9 @@ const fs = require('fs');
 const path = require('path');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', '..', p), 'utf8');
-const NAV = read('navigation/RootNavigator.js');
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
+// LOC-1026: shared routes are mounted by name, so the guard reads the expanded source, as the older source guards do.
+const NAV = expandSharedScreens(read('navigation/RootNavigator.js'));
 const HOOK = read('hooks/useSessionOptions.js');
 const HISTORY = read('screens/WorkoutHistoryScreen.js');
 const SCREEN = read('screens/SessionEditScreen.js');

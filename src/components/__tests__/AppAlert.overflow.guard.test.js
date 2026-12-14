@@ -46,6 +46,8 @@ function findByLabel(tree, label) {
     && typeof n.props.onPress === 'function');
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('AppAlert overflow contract (D42)', () => {
   test('the card style caps maxHeight and clips overflow to it', () => {
     const cardBlock = SOURCE.match(/card:\s*\{[^}]*\}/)?.[0] ?? '';

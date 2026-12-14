@@ -33,6 +33,8 @@ const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 
 // RENDERED tree - the caller's layout style must sit on the outermost
 // rendered element (the one the parent lays out), with no styled wrapper
 // between it and the children.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('PressableCard rendered shape (R6)', () => {
   test("the caller's style lands on the outermost rendered element", () => {
     act(() => { useAppStore.setState({ accessibility: { reduceMotion: true } }); });

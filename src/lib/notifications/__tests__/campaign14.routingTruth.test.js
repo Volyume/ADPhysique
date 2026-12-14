@@ -53,6 +53,7 @@
  * against the real listeners + real telemetry modules.
  */
 
+const { expandSharedScreens } = require('../../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 
@@ -228,7 +229,7 @@ const SAMPLE_DATA = {
 
 // ─────────────────── registered routes, read from the navigator ─────────────
 
-const NAV = read('src/navigation/RootNavigator.js');
+const NAV = expandSharedScreens(read('src/navigation/RootNavigator.js'));
 
 /** tab route name -> the stack component that tab renders, for a shell. */
 function tabToStack(redesign = false) {

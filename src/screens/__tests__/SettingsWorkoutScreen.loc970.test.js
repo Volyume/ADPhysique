@@ -72,6 +72,9 @@ const textIn = (node) => node.findAll((n) => host(n) && n.type === 'Text').map((
 beforeEach(() => { jest.clearAllMocks(); });
 afterEach(() => { jest.restoreAllMocks(); });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('session length: five equal choices on their own row', () => {
   test.each([[360], [412]])('at %i wide and normal text all five sit in one row, as a radio group', async (width) => {
     const tree = await mount({ width });

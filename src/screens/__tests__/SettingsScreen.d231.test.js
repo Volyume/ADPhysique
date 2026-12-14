@@ -17,6 +17,7 @@
  *     the row needs no non-member branch.
  */
 
+const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -65,6 +66,9 @@ function headingsOf(tree) {
 }
 
 beforeEach(() => { jest.clearAllMocks(); });
+
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('D231: Settings loses two rows', () => {
   test('no Injuries & limitations row and no Nutrition targets row, and nothing opens either screen', () => {
@@ -129,7 +133,7 @@ describe('D231: the Community row opens Community privacy and sharing', () => {
   });
 
   test('the destination is registered in the Coach stack (so the row opens it in place) and still in the Community tab\'s stack, with the same options', () => {
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const body = (name) => nav.slice(nav.indexOf(`function ${name}(`), nav.indexOf('\nfunction ', nav.indexOf(`function ${name}(`) + 1));
     const reg = (src) => (src.match(/<Stack\.Screen name="CommunityPrivacy"[^>]*\/>/) || [''])[0].replace(/\s+/g, ' ');
     expect(reg(body('CommunityStack'))).toContain('component={CommunityPrivacyScreen}');

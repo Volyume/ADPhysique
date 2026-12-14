@@ -155,6 +155,9 @@ beforeEach(() => {
   getExerciseGoal.mockResolvedValue(null);
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('F-236: the lift\'s own numbers first, the metadata last and closed', () => {
   test('order: Best set, History, Strength trend, Personal records, then About this exercise', async () => {
     const { tree } = await mount({ sets: FOUR() });
@@ -195,7 +198,7 @@ describe('F-236: the lift\'s own numbers first, the metadata last and closed', (
     expect(text).toContain('4 of 5');
     expect(text).toContain('3 of 5');
     expect(text).toContain('Rep range');
-    expect(text).toContain('6–12');
+    expect(text).toContain('6\u2060–\u206012'); // LOC-1085 (M8): the dash carries U+2060 so the range never breaks
     expect(text).not.toMatch(/\d\/5/);
     expect(text).not.toMatch(/\bcompound\b/);
   });

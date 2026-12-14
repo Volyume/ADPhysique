@@ -5,6 +5,7 @@
  * guard convention: fs.readFileSync + targeted assertions, so a violating
  * edit fails mechanically and the break is a decision, not an accident.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
@@ -35,7 +36,7 @@ const CAPABILITY_FILES = [
 
 describe('CAP-19: core capability accommodation is never Pro-gated', () => {
   test('HowYouTrain registers UNGUARDED in the navigator', () => {
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const reg = nav.match(/const HowYouTrainScreen = [^\n]+/)?.[0] ?? '';
     expect(reg).not.toMatch(/withProGuard/);
     expect(nav).toMatch(/name="HowYouTrain" component=\{HowYouTrainScreen\}/);
@@ -50,7 +51,7 @@ describe('CAP-19: core capability accommodation is never Pro-gated', () => {
     // RootNavigator, so the capability lane's "never Pro-gated" law is no
     // longer a special case carved out of a gated navigator -- there is no
     // gated route left for it to be an exception to.
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     expect(nav).not.toMatch(/withProGuard\(|withReadOnlyProGuard\(/);
     expect(nav).not.toMatch(/from '\.\.\/components\/ProGate'/);
   });

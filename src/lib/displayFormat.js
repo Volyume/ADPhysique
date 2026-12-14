@@ -72,6 +72,11 @@ export function formatSet(kg, reps, units = 'kg') {
   return `${formatLoad(kg, units)} × ${reps}`;
 }
 
+/** "3 × 6–10": a set count by a rep range or figure (the logger's subtitle). `reps` is already written (see formatRange). */
+export function formatSetsByReps(sets, reps) {
+  return `${sets} × ${reps}`;
+}
+
 /** The parts of one line joined with the one separator; empty parts are dropped. */
 export function joinSep(...parts) {
   return parts.flat().filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(SEP);

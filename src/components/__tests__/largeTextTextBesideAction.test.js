@@ -99,6 +99,9 @@ function Text_({ label }) {
   return <View accessibilityLabel={label} />;
 }
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('K4: a point scale at large text puts the word and its number on one line', () => {
   const OPTIONS = [
     { value: 1, label: 'Low' }, { value: 2, label: 'Below normal' }, { value: 3, label: 'Normal' },

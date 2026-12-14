@@ -40,6 +40,8 @@ function flattenStyle(style) {
   return style;
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('Toast host offset derives from the safe-area inset (D2 pin)', () => {
   beforeEach(() => {
     jest.useFakeTimers();

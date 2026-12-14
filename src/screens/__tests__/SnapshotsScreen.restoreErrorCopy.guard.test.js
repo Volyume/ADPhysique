@@ -65,6 +65,8 @@ async function flush() {
   });
 }
 
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('SnapshotsScreen restore-failure copy (C2 pin)', () => {
   beforeEach(() => {
     jest.clearAllMocks();

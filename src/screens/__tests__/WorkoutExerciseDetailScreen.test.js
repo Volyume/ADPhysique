@@ -146,6 +146,9 @@ afterEach(() => {
   while (trees.length) { const t = trees.pop(); act(() => { t.unmount(); }); }
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('the tabs', () => {
   test.each([['guide', 'volyume-guide-body'], ['history', 'volyume-history-body'], ['records', 'volyume-records-body']])('the route opens the %s tab', async (tab, id) => {
     setLogger();
@@ -315,7 +318,7 @@ describe('Records', () => {
     const tree = await mount({ tab: 'records' });
     expect(byId(tree, 'volyume-records-reps-8')).toBeTruthy();
     expect(byId(tree, 'volyume-records-reps-10')).toBeTruthy();
-    expect(textOf(tree.toJSON())).toContain('Prioritises your current 6–10 rep range');
+    expect(textOf(tree.toJSON())).toContain('Prioritises your current 6\u2060–\u206010 rep range'); // LOC-1085 (M8): U+2060 round the dash
     await act(async () => { press(tree, 'volyume-records-reps-8').props.onPress(); });
     expect(byId(tree, 'volyume-history-body')).toBeTruthy();
   });

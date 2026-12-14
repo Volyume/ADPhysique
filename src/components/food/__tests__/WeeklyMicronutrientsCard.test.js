@@ -38,6 +38,9 @@ beforeEach(() => {
   resolveFoodRefs.mockReset();
 });
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('WeeklyMicronutrientsCard', () => {
   test('no userId -> nothing loads, no crash', async () => {
     const tree = await mount({ userId: null, startDate: '2026-07-01', endDate: '2026-07-07' });
@@ -105,7 +108,7 @@ describe('WeeklyMicronutrientsCard', () => {
     expect(text).not.toContain('uppercase');
   });
 
-  test('F-011, F-221: each nutrient is a shared LabelValueRow that stacks at large text and keeps its spoken label', async () => {
+  test('F-011, F-221: each nutrient is a shared LabelValueRow that stays one row at large text (wrapping by fit) and keeps its spoken label', async () => {
     getFoodEntriesForRange.mockResolvedValue([
       { entry_date: '2026-07-01', food_ref: 'global:1', quantity_g: 100, kcal: 200, is_planned: 0 },
     ]);
@@ -119,13 +122,14 @@ describe('WeeklyMicronutrientsCard', () => {
     expect(iron.props.accessibilityLabel).toMatch(/^Iron, .+ mg a day on average$/);
     const rowStyle = (r) => StyleSheet.flatten(r.findByProps({ accessible: true }).props.style);
     expect(rowStyle(iron).flexDirection).toBe('row');
-    // Twice the text size: the value drops under the label instead of overflowing the panel.
+    // Twice the text size: RE-POINTED (LOC-1074, M3/M5/M6): still one row, wrapping by fit rather than by a text-size
+    // switch, so the value goes under the label only when the two do not fit, never overflowing the panel.
     const RN = require('react-native');
     const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 2 });
     try {
       const big = await mount(props);
       const ironBig = big.root.findAllByType(LabelValueRow).find((r) => r.props.label === 'Iron');
-      expect(rowStyle(ironBig).flexDirection).toBe('column');
+      expect(rowStyle(ironBig)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
     } finally {
       spy.mockRestore();
     }

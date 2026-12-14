@@ -52,6 +52,9 @@ const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.pro
 const glyphs = (tree) => tree.root.findAllByType(Text).filter((n) => n.props.accessibilityLabel === 'More information');
 const styleOf = (n) => Object.assign({}, ...[].concat(n.props.style).flat(3).filter(Boolean));
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('WeekRow', () => {
   test('name and value, and one spoken sentence for them', () => {
     const tree = render(<WeekRow label="Sessions" value="2 of 4" first />);

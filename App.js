@@ -64,6 +64,14 @@ installGlobalHandlers();
   initSentry({});
 }
 
+// Progress photos are encrypted at rest; the plain view copies a viewer needs
+// live in the cache for one process only. Sweep whatever a killed process left
+// (best-effort, never throws, lazy so no screen module loads here).
+{
+  // eslint-disable-next-line global-require
+  require('./src/lib/progressPhotos').sweepProgressPhotoViewCopies();
+}
+
 // Store billing wiring (Free / Pro model). Lazy-loads
 // react-native-iap; no-ops cleanly if the native module isn't linked
 // in this build. Safe to call at module scope — listeners are

@@ -10,6 +10,7 @@
  * the minimal fingerprint of each fix; behavioural coverage lives in
  * the sibling focused suites.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 import fs from 'fs';
 import path from 'path';
 import { BLOCK_PLANNED_WEEKS, BLOCK_DELOAD_WEEK } from '../lib/mesocycle';
@@ -85,7 +86,7 @@ describe('QUIZ-FIRST ONBOARDING: removed, and it stays removed (founder 2026-10-
       'screens/QuizScreen.js', 'screens/PlanPreviewScreen.js']) {
       expect(fs.existsSync(SRC(f))).toBe(false);
     }
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     expect(nav).not.toMatch(/QuizTraining|PlanPreviewScreen|QuizScreen/);
     expect(read('screens/WelcomeScreen.js')).not.toMatch(/ONBOARDING_QUIZ_FIRST|QuizTraining/);
     expect(read('store/useAppStore.js')).not.toMatch(/onboardingQuiz/);
@@ -205,7 +206,7 @@ describe('ACCOUNT: Back cannot bypass consent or required-safe data (C5-P30-01/0
   });
 
   test('the consent stack gains no back affordance of any kind', () => {
-    const nav = stripComments(read('navigation/RootNavigator.js'));
+    const nav = stripComments(expandSharedScreens(read('navigation/RootNavigator.js')));
     const start = nav.indexOf('function Article9ConsentStack()');
     const stack = nav.slice(start, nav.indexOf('function ProOnboardingStack()', start));
     expect(start).toBeGreaterThan(-1);
@@ -225,7 +226,7 @@ describe('ACCOUNT: Back cannot bypass consent or required-safe data (C5-P30-01/0
 
 describe('ACCOUNT: the consent latch failsafe fails CLOSED (C5-P29-04, D96)', () => {
   test('it resolves the latch to null (the gate), and can never grant consent', () => {
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const start = nav.indexOf('C5-P29-04 (D96)');
     const block = nav.slice(start, nav.indexOf('const bootGateResolved', start));
     expect(start).toBeGreaterThan(-1);
@@ -243,7 +244,7 @@ describe('ACCOUNT: the consent latch failsafe fails CLOSED (C5-P29-04, D96)', ()
     // The failsafe's only escape is the gate itself, which is the existing
     // consentUnresolvedForNewUser rule (pinned in full by
     // onboardingConsentRouting.guard.test.js).
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     expect(nav).toMatch(/const consentUnresolvedForNewUser = healthConsent == null && !firstRunComplete;/);
   });
 });
@@ -1162,7 +1163,7 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     expect(section).toContain("navigation.navigate('WellbeingCheck')");
     expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel[^>]*>Safety checks<\/SectionLabel>/);
     // Both destinations are registered ungated, so the rows cannot dead-end.
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     expect(nav).toMatch(/name="WellbeingCheck" component=\{WellbeingCheckScreen\}/);
     expect(nav).toMatch(/name="GoalLockConsent" component=\{GoalLockConsentScreen\}/);
     expect(nav).not.toMatch(/withProGuard\(WellbeingCheckScreen/);
@@ -1216,7 +1217,7 @@ describe('PRO: setup hands over live features only, and no removed one (D96)', (
 
   test('every hand-off destination is a registered, live route', () => {
     const src = read('screens/ProSetupCompleteScreen.js');
-    const nav = read('navigation/RootNavigator.js');
+    const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const routes = [...src.matchAll(/navigation\.navigate\('([A-Za-z]+)'/g)].map(m => m[1]);
     expect(routes.length).toBeGreaterThan(0);
     for (const route of new Set(routes)) {

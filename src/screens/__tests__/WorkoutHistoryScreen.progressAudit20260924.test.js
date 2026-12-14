@@ -211,6 +211,9 @@ const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../WorkoutHistoryScreen'));
 
 
+// LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
+require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
 describe('A3(a): header shows the TRUE completed count', () => {
   afterEach(() => jest.clearAllMocks());
 

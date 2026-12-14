@@ -14,13 +14,14 @@
  *  4. The OTHER path renders its route note so no search dead-ends into
  *     a medical-looking wall.
  */
+const { expandSharedScreens } = require('../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
 
 const read = (p) => fs.readFileSync(path.resolve(__dirname, p), 'utf8');
 const screen = read('../screens/TrainingConsiderationsScreen.js');
 const hyt = read('../screens/HowYouTrainScreen.js');
-const nav = read('../navigation/RootNavigator.js');
+const nav = expandSharedScreens(read('../navigation/RootNavigator.js'));
 
 describe('GC-D1: the discovery surface is stateless', () => {
   test('no write, consent, telemetry or storage imports', () => {

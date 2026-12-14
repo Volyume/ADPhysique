@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
+const { expandSharedScreens } = require(path.join(SRC, 'navigation', 'expandSharedScreens'));
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -21,7 +22,7 @@ function walk(dir, out = []) {
 
 // --- 1. registrations -------------------------------------------------
 const navPath = path.join(SRC, 'navigation', 'RootNavigator.js');
-const navSrc = fs.readFileSync(navPath, 'utf8');
+const navSrc = expandSharedScreens(fs.readFileSync(navPath, 'utf8'));
 const navLines = navSrc.split('\n');
 const stacks = {}; // stackFn -> [{route, component, line}]
 let current = null;

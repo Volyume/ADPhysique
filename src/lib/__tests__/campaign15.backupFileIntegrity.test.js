@@ -334,10 +334,12 @@ describe('C15-5 the restore never claims an image came back (21)', () => {
     expect(result.missingFiles.profile_avatar_uri).toBe(1);
   });
 
-  test('image files are still never carried BY a backup (the local-only promise)', () => {
-    // Expected local loss, not a restore failure. If a backup ever started
-    // embedding photo bytes, that would be a privacy and storage decision,
-    // not a bug fix, and this is where it would be noticed.
+  test('exportBackup itself never reads or embeds image bytes (the media half lives in deviceOnlyMediaBackup)', () => {
+    // Changed by owner card e8cd6940 p1 (11 Dec 2026, F-056): photos, scan
+    // scores and clips now join the backup. They go beside the data file in
+    // the picked folder through deviceOnlyMediaBackup, which reads each photo
+    // through the encrypting producer. The data file itself still never holds
+    // photo bytes, and this is where embedding them would be noticed.
     const src = fs.readFileSync(path.resolve(__dirname, '../dataBackup.js'), 'utf8');
     const exportFn = src.slice(src.indexOf('export async function exportBackup'));
     const body = exportFn.slice(0, exportFn.indexOf('\n}\n'));

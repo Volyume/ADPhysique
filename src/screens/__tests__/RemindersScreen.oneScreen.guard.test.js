@@ -17,7 +17,8 @@ const path = require('path');
 const SCREENS = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(SCREENS, 'NotificationSettingsScreen.js'), 'utf8');
 const CODE = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const NAV = fs.readFileSync(path.join(SCREENS, '..', 'navigation', 'RootNavigator.js'), 'utf8');
+// LOC-1026: shared routes are mounted by name, so the guard reads the expanded source.
+const NAV = require('../../navigation/expandSharedScreens').expandSharedScreens(fs.readFileSync(path.join(SCREENS, '..', 'navigation', 'RootNavigator.js'), 'utf8'));
 
 describe('F-039 one Reminders screen', () => {
   test('the second screen file is gone and nothing imports it', () => {
