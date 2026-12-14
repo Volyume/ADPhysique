@@ -64,7 +64,7 @@ const FOCUS_BODY_DELAY_MS = 350;
 
 const pv = redesignTokens;
 
-/** The approved "Personal best" card: the label, the lift, its best set, and the chevron that says it opens the exercise. */
+/** The approved "Personal best" card: the label, the lift, its best set, and the chevron that says it opens the all-time records list (F-237). */
 function PersonalBest({ card, onPress }) {
   const t = useTheme();
   return (
@@ -73,7 +73,7 @@ function PersonalBest({ card, onPress }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={card.spoken}
-      accessibilityHint="Opens the exercise"
+      accessibilityHint="Opens your personal records for every exercise"
     >
       <View style={styles.pbText}>
         <Role role="detail" muted>{card.label}</Role>
@@ -231,7 +231,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
             {trainingCopy.evidence ? <Role role="detail" muted style={styles.tight}>{trainingCopy.evidence}</Role> : null}
           </View>
         ) : null}
-        {bestCard ? <View style={styles.gap}><PersonalBest card={bestCard} onPress={go('ExerciseDetail', { exerciseId: bestCard.exerciseId })} /></View> : null}
+        {bestCard ? <View style={styles.gap}><PersonalBest card={bestCard} onPress={go('AllRecords')} /></View> : null}
       </View>
 
       <Rule />

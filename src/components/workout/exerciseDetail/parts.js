@@ -14,7 +14,7 @@ import DisplayFigure from '../../DisplayFigure';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
-import { kg, kgByReps } from '../../../lib/format';
+import { showLoad, showSet } from '../../../lib/gymLoad';
 
 /** The layouts stack at the app's one large-text switch (hooks/useStackAtLargeText). */
 export function useLargeText() {
@@ -53,12 +53,15 @@ export function trim(n) {
 // A lifted weight is written by the ONE producer (lib/format kg / kgByReps: no-break space between figure and
 // unit, grouped thousands, a 1.25 kg plate keeps its second decimal), never by hand here. The guard in
 // SetLockup.test.js pins that no screen or component joins a figure and its units label itself.
+// LOC-1090 (F-174): `weight` is always the stored kilograms. When the lifter's gym unit is pounds (the
+// logger passes 'lbs') the figure is converted here, in the one producer of this folder, and written 'lb';
+// every other caller passes 'kg' and is unchanged.
 export function weightText(weight, units = 'kg') {
-  return kg(weight, { units });
+  return showLoad(weight, units);
 }
 
 export function setText(weight, reps, units = 'kg') {
-  return kgByReps(weight, reps, { units });
+  return showSet(weight, reps, units);
 }
 
 /**

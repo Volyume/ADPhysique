@@ -211,13 +211,13 @@ function computeKindRecords(kind, rows, now) {
       const value = g.rows.reduce((acc, s) => acc + sum(s), 0);
       if (!b || value > b.value || (value === b.value && g.latest > b.latest)) b = { value, latest: g.latest };
     }
-    return b ? { value: Math.round(b.value * 10) / 10, dateLabel: formatDateLabel(b.latest, now) } : null;
+    return b ? { value: Math.round(b.value * 10) / 10, dateLabel: formatDateLabel(b.latest, now), at: b.latest } : null;
   };
   if (kind === 'reps_only') {
     let m = null;
     for (const s of valid) if (!m || s.reps > m.reps || (s.reps === m.reps && s.createdAt > m.createdAt)) m = s;
     return {
-      mostReps: { reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now) },
+      mostReps: { reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now), at: m.createdAt },
       bestSessionReps: bestSession((s) => s.reps),
     };
   }
@@ -225,7 +225,7 @@ function computeKindRecords(kind, rows, now) {
     let m = null;
     for (const s of valid) if (!m || s.reps > m.reps || (s.reps === m.reps && s.createdAt > m.createdAt)) m = s;
     return {
-      longestSet: { reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now) },
+      longestSet: { reps: m.reps, dateLabel: formatDateLabel(m.createdAt, now), at: m.createdAt },
       longestSession: bestSession((s) => s.reps),
     };
   }
@@ -235,7 +235,7 @@ function computeKindRecords(kind, rows, now) {
     if (!f || s.weight > f.weight || (s.weight === f.weight && (s.reps < f.reps || (s.reps === f.reps && s.createdAt > f.createdAt)))) f = s;
   }
   return {
-    farthestSet: { weight: f.weight, reps: f.reps, dateLabel: formatDateLabel(f.createdAt, now) },
+    farthestSet: { weight: f.weight, reps: f.reps, dateLabel: formatDateLabel(f.createdAt, now), at: f.createdAt },
     bestSessionDistance: bestSession((s) => s.weight),
   };
 }
@@ -358,7 +358,7 @@ function computeAssistedRecords(rows, todayWeight, now) {
     leastAssistance: { weight: least.weight, reps: least.reps, dateLabel: formatDateLabel(least.createdAt, now), at: least.createdAt, workoutId: least.workoutId },
     mostRepsAtWeight: atWeight ? { weight: todayWeight, reps: atWeight.reps, dateLabel: formatDateLabel(atWeight.createdAt, now), workoutId: atWeight.workoutId } : null,
     mostRepsInSet: { reps: mostReps.reps, weight: mostReps.weight, dateLabel: formatDateLabel(mostReps.createdAt, now), at: mostReps.createdAt, workoutId: mostReps.workoutId },
-    bestSessionReps: { value: bestSession.reps, dateLabel: formatDateLabel(bestSession.latest, now) },
+    bestSessionReps: { value: bestSession.reps, dateLabel: formatDateLabel(bestSession.latest, now), at: bestSession.latest },
   };
 }
 

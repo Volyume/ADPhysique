@@ -125,7 +125,8 @@ describe('item 2: Share is the personal-best toast\'s action, and opens the PR c
 
   test('the hand-off: this record with its exercise and set, the session list led by it, the video, no sessionData', () => {
     const note = NOTE();
-    expect(note).toMatch(/const prData = \{ \.\.\.record, exerciseId: ex\.id, exerciseName: ex\.name, units: live\.units, setId: record\.setId, setNumber: record\.setNumber \};/);
+    expect(note).toContain('const { displayUnits: _wording, ...plainRecord } = record;');
+    expect(note).toMatch(/const prData = \{ \.\.\.plainRecord, exerciseId: ex\.id, exerciseName: ex\.name, units: live\.units, setId: record\.setId, setNumber: record\.setNumber \};/);
     expect(note).toContain('const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];');
     expect(note).toContain("live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });");
     const code = note.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
@@ -155,7 +156,9 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     const complete = block('async function handleCompleteSet(', '\n  }\n');
     expect(complete).toContain('const shownSetNumber = countProgressSets(loggedSets) + 1;');
     expect(complete.indexOf('const shownSetNumber')).toBeLessThan(complete.indexOf('setLoggedSets(newLoggedSets);'));
-    expect(complete).toContain('noteRecord({ ...prs[0], units, setId: setData.id, setNumber: shownSetNumber });');
+    // LOC-1090 (F-174): the record also carries `displayUnits` (the logger's wording in pounds, null for kg). The share
+    // payload strips it, so the card and Community still get the plain kilogram record.
+    expect(complete).toContain("noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });");
     expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber })),');
   });
 
@@ -163,7 +166,9 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     const edit = block('async function handleSaveEditedSet()', '\n  }\n');
     expect(edit).toContain('const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);');
     expect(edit).toContain('const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;');
-    expect(edit).toContain('noteRecord({ ...editedPrs[0], units, setId: editingSet.id, setNumber: editedSetNumber });');
+    // LOC-1090 (F-174): the record also carries `displayUnits` (the logger's wording in pounds, null for kg). The share
+    // payload strips it, so the card and Community still get the plain kilogram record.
+    expect(edit).toContain("noteRecord({ ...editedPrs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber });");
     expect(edit).toContain('...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber })),');
   });
 

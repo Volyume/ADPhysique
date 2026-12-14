@@ -158,6 +158,10 @@ jest.mock('../../lib/database', () => ({
   deleteWorkoutAndSets: jest.fn(),
 }));
 jest.mock('../../lib/syncQueue', () => ({ enqueueSyncOp: jest.fn() }));
+// LOC-1091: commitDelete refreshes the home-screen widget after the Undo window. This suite is about what History
+// shows, not the widget, so the writer is replaced; left real it loaded and ran its whole read path inside the
+// delete test's 5 s budget (about 0.7 s of 2 s when idle, enough to time out under load).
+jest.mock('../../lib/widgets/writer', () => ({ writeWidgetSnapshot: jest.fn(() => Promise.resolve()) }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 
 import { create, act } from 'react-test-renderer';
@@ -205,6 +209,7 @@ async function mount(navigate = jest.fn()) {
 // the screen sees the same modules a test would (src/__tests__/mountGuards.js).
 const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../WorkoutHistoryScreen'));
+
 
 describe('A3(a): header shows the TRUE completed count', () => {
   afterEach(() => jest.clearAllMocks());
@@ -415,7 +420,16 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
     expect(appAlert).toHaveBeenCalled();
     const [, , buttons] = appAlert.mock.calls[appAlert.mock.calls.length - 1];
     const deleteAction = buttons.find((b) => b.text === 'Delete');
-    await act(async () => { await deleteAction.onPress(); });
+    // LOC-1091 (F-228): the session is hidden at once, and the rows go (then the month is read again) when the
+    // five-second Undo window closes.
+    jest.useFakeTimers();
+    try {
+      await act(async () => { await deleteAction.onPress(); });
+      expect(findCardsWithLabel(tree, '77 min').length).toBe(0);
+      await act(async () => { jest.advanceTimersByTime(5000); });
+    } finally {
+      jest.useRealTimers();
+    }
     await flush();
     await flush();
 

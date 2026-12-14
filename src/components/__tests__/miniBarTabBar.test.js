@@ -190,7 +190,7 @@ describe('VolyumeTabBar', () => {
   // own "Return to workout" footer, so the tab row and the mini-bar must not draw under it (two ways back, and a tab
   // tap would leave the workout from a screen that should only pop back to it). Outside a workout (opened from
   // Settings > Manage all records) there is nothing to return to, so the tab row stays, as on the Settings page.
-  describe.each(['WorkoutExerciseDetail', 'ManageRecords'])('LOC-970: %s over a live workout', (screenName) => {
+  describe.each(['WorkoutExerciseDetail', 'ManageRecords', 'AllRecords'])('LOC-970: %s over a live workout', (screenName) => {
     const focusedOn = (name) => ({
       key: 'home-1', name: 'HomeTab',
       state: { index: 1, routes: [{ name: 'Home' }, { name }] },

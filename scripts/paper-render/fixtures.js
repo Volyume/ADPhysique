@@ -40,7 +40,8 @@ function personaStoreState(seed, a11y, overrides = {}) {
     // already gives the persona, just for the field Community reads.
     healthConsent: true,
     units: 'kg',
-    bodyWeightUnits: 'kg',
+    // LOC-1090: PAPER_RENDER_BODY_UNITS=lbs renders the persona as a pound user (the logger then shows pounds).
+    bodyWeightUnits: process.env.PAPER_RENDER_BODY_UNITS || 'kg',
     userProfile: {
       firstName: 'Alex', sex: 'male', goal: 'lean_gain', trainingFocus: 'hypertrophy',
       units: 'kg', coachAutonomy: 'collaborative', coachTone: 'automatic',

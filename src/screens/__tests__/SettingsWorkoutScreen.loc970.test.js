@@ -134,7 +134,8 @@ describe('session length: five equal choices on their own row', () => {
 
 describe('default rest timer: the stepper is at the right at normal text and under its sentence at large text', () => {
   const rowOf = (tree) => tree.root.findAll((n) => host(n) && n.props?.accessibilityLabel === 'Default rest timer' && flat(n.props.style).minHeight != null)[0];
-  const stepper = (tree) => tree.root.findByType(NumericStepper);
+  // LOC-1090 (F-175) adds a second stepper (Bar weight) to this screen, so the default rest stepper is picked by its label.
+  const stepper = (tree) => tree.root.findAll((n) => n.type === NumericStepper && n.props.label === 'default rest timer')[0];
 
   test('normal text: a row with the compact stepper beside its words', async () => {
     const tree = await mount({ fontScale: 1 });

@@ -4202,6 +4202,8 @@ export async function createWorkout(
 
 async function _updateWorkoutOnDb(d, id, data, now = Date.now(), identity = null) {
   const fieldMap = {
+    // LOC-1091 (F-228): a corrected session date moves the existing column.
+    startedAt: 'started_at',
     endedAt: 'ended_at',
     durationMinutes: 'duration_minutes',
     isCompleted: 'is_completed',
@@ -4715,6 +4717,7 @@ export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2, u
 // first, for the all-records management screen's "View earlier records" list.
 // A deleted set (tombstone) does not count; a set from an unfinished workout
 // does (it is on record). Returns [{ exerciseId, setCount, lastAt }].
+// `limit` null reads every exercise (the all-time records list); a number is clamped to 1..200.
 export async function getLoggedExerciseIds(userId, limit = 60) {
   if (!userId) return [];
   const d = await db();
@@ -4725,7 +4728,7 @@ export async function getLoggedExerciseIds(userId, limit = 60) {
       GROUP BY exercise_id
       ORDER BY lastAt DESC
       LIMIT ?`,
-    [userId, Math.max(1, Math.min(200, Number(limit) || 60))],
+    [userId, limit === null ? -1 : Math.max(1, Math.min(200, Number(limit) || 60))],
   );
   return Array.isArray(rows) ? rows : [];
 }
@@ -4807,6 +4810,11 @@ export async function createWorkoutSet(input) {
   const d = await db();
   const id = uid();
   const now = Date.now();
+  // LOC-1091 (F-172): a set added to a session that happened on another day
+  // is stamped inside that day, because every window and record order in the
+  // app reads a set's created_at as when it was lifted. Anyone who says
+  // nothing gets now, as before.
+  const createdAt = Number.isFinite(data.createdAt) && data.createdAt > 0 ? data.createdAt : now;
   // Look up the exercise name once and denormalise it onto the set row.
   // The sync layer ships this alongside exercise_id so a new device can
   // recover the row's identity even if the exercise_id doesn't resolve
@@ -4861,15 +4869,56 @@ export async function createWorkoutSet(input) {
       // live screen); every other caller says nothing and the set is stored
       // NULL = unknown, never guessed. Anything but 1/0/true/false is NULL.
       normaliseEntryTyped(data.entryTyped),
-      now,
+      createdAt,
       now,
     ],
   ));
-  return { id, ...data, createdAt: now, updatedAt: now };
+  return { id, ...data, createdAt, updatedAt: now };
 }
 
 // Update the post-set stimulus rating on the most recently logged set for an exercise.
 // pump: 1–5, muscleConnection: 1–5
+// LOC-1091 (F-172): a workout that was done on another day and is logged
+// afterwards. It is stored finished, on the day it happened, and is NOT linked
+// to the active block or its week: a past session must not move the plan's
+// position, and the same fields stay NULL as for any session started without a
+// plan. Every other reader (history, volume, records, sync) reads it like any
+// finished session. Local write only; the caller syncs through syncWorkout.
+export async function createCompletedWorkout(
+  userId,
+  { startedAt, durationMinutes = null, name = null, notes = null, setCount = 0, totalVolume = 0 } = {},
+) {
+  if (!userId) throw new Error('createCompletedWorkout needs a user');
+  const start = Number(startedAt);
+  if (!Number.isFinite(start) || start <= 0) throw new Error('createCompletedWorkout needs a start time');
+  const d = await db();
+  const id = uid();
+  const now = Date.now();
+  const endedAt = Number.isFinite(durationMinutes) && durationMinutes > 0 ? start + durationMinutes * 60000 : start;
+  await d.runAsync(
+    `INSERT INTO workouts (id, user_id, routine_id, mesocycle_id, mesocycle_week_id, started_at, ended_at,
+        duration_minutes, name, notes, set_count, total_volume, is_completed, created_at, updated_at)
+     VALUES (?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    [id, userId, start, endedAt, durationMinutes ?? null, name, notes || null, setCount, totalVolume, start, now],
+  );
+  return { id, userId, startedAt: start, endedAt, durationMinutes, name, notes: notes || null, isCompleted: 1 };
+}
+
+// LOC-1091 (F-228): when a finished session's date is corrected, its sets move
+// by the same distance, so each set still sits inside the session's day for
+// every reader that orders or windows by a set's own time. updated_at is bumped
+// so the per-set push carries the move. Returns the number of rows moved.
+export async function shiftWorkoutSetTimes(workoutId, deltaMs) {
+  if (!workoutId || !Number.isFinite(deltaMs) || deltaMs === 0) return 0;
+  const d = await db();
+  const now = Date.now();
+  const res = await queuedWrite(() => d.runAsync(
+    'UPDATE workout_sets SET created_at = created_at + ?, updated_at = ? WHERE workout_id = ?',
+    [deltaMs, now, workoutId],
+  ));
+  return res?.changes ?? 0;
+}
+
 export async function updateWorkoutSetPostRating(setId, pump, muscleConnection) {
   const d = await db();
   await d.runAsync(

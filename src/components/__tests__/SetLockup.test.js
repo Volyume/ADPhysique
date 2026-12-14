@@ -186,23 +186,28 @@ describe('the sites that write or draw a set use the one helper and the one comp
   test('the logger banners no longer hand-build "reps @ 20kg"', () => {
     const src = read('screens/ActiveWorkoutScreen.js');
     expect(src).not.toMatch(/reps @|\} reps\$\{[^}]*@/);
-    expect(src).toContain('kgByReps(perSide.weight, perSide.reps');
-    expect(src).toContain('kgByReps(cluster.weight');
+    // RE-POINTED (LOC-1090, F-174): the banners write the stored kilograms through showSet (lib/gymLoad), which
+    // converts for a pound user and calls kgByReps for the writing, so the set is still written by the one producer.
+    expect(src).toContain('showSet(perSide.weight, perSide.reps');
+    expect(src).toContain('showSet(cluster.weight');
   });
 
   test('weight-only strings in History, the exercise page, block review, Year of Lifts and the logger go through kg()', () => {
     // RE-POINTED (LOC-970): HistorySheet is retired. The exercise detail (History and Records tabs) writes every
     // weight and set through its one local producer, which is lib/format's kg and kgByReps.
-    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return kg(weight, { units });');
-    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return kgByReps(weight, reps, { units });');
+    // RE-POINTED (LOC-1090, F-174): the producer converts stored kilograms for a pound user (gymLoad showLoad and
+    // showSet), and those call kg and kgByReps for the writing; a kilogram user gets the same text as before.
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return showLoad(weight, units);');
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('return showSet(weight, reps, units);');
     expect(read('screens/ExerciseDetailScreen.js')).toContain('kg(Math.round(raw), { units })');
     // RE-POINTED (LOC-868, F-245): the narrative's own `kg(tonnage, { units })` sentence is gone (it
     // restated the stat); the "Total weight lifted" stat is the one tonnage figure.
     expect(read('screens/BlockReflectionScreen.js')).toContain('kg(data.tonnage, { units })');
     expect(read('screens/LiftProgressScreen.js')).toContain('kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })');
     expect(read('screens/YearOfLiftsScreen.js')).toContain('kg(lifetime.tonnage, { units: u })');
-    expect(read('components/workout/session/SessionSheets.js')).toContain('kg(working, { units })');
-    expect(read('screens/ActiveWorkoutScreen.js')).toContain('kg(warmupEntryWeight, { units })');
+    // RE-POINTED (LOC-1090, F-174): the warm-up words go through showLoad (gymLoad), which writes with kg().
+    expect(read('components/workout/session/SessionSheets.js')).toContain('showLoad(working, units)');
+    expect(read('screens/ActiveWorkoutScreen.js')).toContain('showLoad(warmupEntryWeight, loadUnit)');
   });
 
   test('no screen or component writes a lifted weight as "<figure> <units>" by hand (plain space, no grouping)', () => {
@@ -248,7 +253,8 @@ describe('the sites that write or draw a set use the one helper and the one comp
   test('weight-only strings in Community and History go through kg()', () => {
     expect(read('components/community/PostCard.js')).toContain('kg(p.previousBest');
     expect(read('components/community/PostRow.js')).toContain('kg(p.previousBest');
-    expect(read('components/workout/exerciseDetail/parts.js')).toContain('kg(weight, { units })');
+    // RE-POINTED (LOC-1090, F-174): the exercise detail's one producer is showLoad (gymLoad), which writes with kg().
+    expect(read('components/workout/exerciseDetail/parts.js')).toContain('showLoad(weight, units)');
   });
 
   test('no screen or component glues the units label straight onto a figure ("33.3kg")', () => {

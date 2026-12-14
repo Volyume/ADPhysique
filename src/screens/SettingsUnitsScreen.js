@@ -14,7 +14,7 @@ import * as haptics from '../lib/haptics';
 // stores, keys and behaviour unchanged. There is no height unit setting
 // (Profile takes feet and inches or cm and saves cm either way, F-043, so the
 // choice there is the unit it is typed in; the metric/imperial switch in
-// onboarding is form-local state only), so no height row. Gym weights stay in kg by design.
+// onboarding is form-local state only), so no height row. LOC-1090 (F-174): gym weights follow the body unit in the logger: pounds when it is lb, kg for kg and stone.
 //
 // LOC-742 Step 10 (review items 41 and 44): the unit is written in lower case
 // everywhere else in the app ("204 lb", "kg"), so the labels are "Stone",
@@ -60,7 +60,7 @@ export default function SettingsUnitsScreen() {
         <View style={local.block}>
           <Text style={[local.title, liveText.title]}>Body weight</Text>
           <Text style={[local.sub, liveText.sub]}>
-            How your own body weight is shown. Gym weights stay in kg.
+            How your own body weight is shown. In the workout logger, gym weights follow it: pounds when you choose lb, kg otherwise.
           </Text>
           <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
             {BODY_WEIGHT_UNIT_OPTIONS.map((opt) => {
