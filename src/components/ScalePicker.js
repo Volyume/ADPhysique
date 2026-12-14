@@ -133,7 +133,7 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                           changes a cell's height or squeezes its word. */}
                       <View style={styles.inner}>
                         {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
-                        {opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                        {opt.label != null ? <Type role="valueSmall" tone="muted">{String(opt.value)}</Type> : null}
                       </View>
                     </>
                   ) : pointScale ? (
@@ -142,7 +142,7 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                     <View style={styles.inner}>
                       {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
                       <Type role={s.labelRole} style={styles.word}>{word}</Type>
-                      {opt.label != null ? <Type role="detail" tone="muted">{String(opt.value)}</Type> : null}
+                      {opt.label != null ? <Type role="valueSmall" tone="muted">{String(opt.value)}</Type> : null}
                     </View>
                   ) : (
                     <>

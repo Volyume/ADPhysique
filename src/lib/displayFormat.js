@@ -78,12 +78,26 @@ export function joinSep(...parts) {
 }
 
 /**
- * A number range such as reps or protein per kilo: "8–10", "2.2–3.0". The en
- * dash, never a hyphen (LOC-872, D7); equal ends collapse to one figure, so a
- * plan of "8 to 8" reads "8".
+ * U+2060 WORD JOINER: zero width, invisible, and forbids a line break on
+ * either side of it. Chosen over a no-break hyphen or a different dash
+ * because it keeps the en dash glyph the approved frames show; U+2011 would
+ * draw a hyphen. (LOC-1085, render finding M8: "3 × 6–" / "10 reps" at 360dp
+ * and 2.0x text.)
+ */
+export const WORD_JOINER = '\u2060';
+const UNBROKEN_DASH = `${WORD_JOINER}${DASH}${WORD_JOINER}`;
+
+/**
+ * A number range such as reps or protein per kilo: "8–10", "2.2–3.0". The en dash, never a hyphen (LOC-872, D7), with no
+ * line break at it (LOC-1085); equal ends collapse to one figure, so a plan of "8 to 8" reads "8".
  */
 export function formatRange(a, b) {
-  return String(a) === String(b) ? `${a}` : `${a}${DASH}${b}`;
+  return String(a) === String(b) ? `${a}` : `${a}${UNBROKEN_DASH}${b}`;
+}
+
+/** Text that already holds a range ("2.2–3.0 g/kg"): the same no-break dash, for copy that is not built from two numbers. */
+export function keepRangeUnbroken(text) {
+  return typeof text === 'string' ? text.replace(/(\d)–(\d)/g, `$1${UNBROKEN_DASH}$2`) : text;
 }
 
 /** A date range: "Mon 16 Nov – Sun 22 Nov". */

@@ -313,6 +313,7 @@ async function mountHome(props = {}) {
     errors.push(text);
   };
   const HomeScreen = require('../HomeScreen').default;
+  assertPreloaded(HomeScreen, 'HomeScreen');
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -508,6 +509,12 @@ beforeEach(() => {
   mockStartWorkout.mockReset();
   mockToastShow.mockClear();
 });
+
+// LOC-1093: load HomeScreen and the modules it requires lazily here, while Jest collects the file, not inside the first
+// test's budget (a cold transform cache timed it out). After every mock above,
+// so the screens see the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
 
 // ─── F-8: the computed week stats ───────────────────────────────────────────
 // RE-ANCHORED D224 (founder order 2026-10-11, on Today: "Remove the recovery

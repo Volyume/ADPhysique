@@ -8,7 +8,7 @@
  *
  *   T1 NavRow's "Repeat" on Train (and every NavRow with a trailing action);
  *   L3 and N7 HintCaption: "Got it" under the first-time hint (logger rest, the Nutrition water card);
- *   H4 SearchBar: the glyph on its own line, the placeholder on the bar's full width (All sessions);
+ *   H4 SearchBar: LOC-1074 restored ONE row at every size (glyph, field, clear), the glyph scaled with the text;
  *   K4 ScalePicker's point scale: "Low 1" on ONE line at large text, where label and number took two.
  *
  * Each pin is written to fail on `38b3f9cb1`, where the five producers kept a row (or two lines) at 2.0x, and each
@@ -68,11 +68,22 @@ describe.each([[1.0, 'row'], [1.29, 'row'], [1.3, 'column'], [2.0, 'column']])('
     expect(directionBetween(hostText(tree, /Wed 16 Sep/), hostLabelled(tree, 'Repeat Lower A'))).toBe(direction);
   });
 
-  test(`H4: the search glyph and the placeholder lay out as a ${direction === 'row' ? 'row' : 'column'}`, () => {
+  // LOC-1074 (H4 / M2): the search glyph, the field and the clear cross are one row at every text size.
+  test('H4: the search glyph and the placeholder are one row', () => {
     const tree = mountAt(scale, <SearchBar value="" onChangeText={() => {}} placeholder="Search by exercise or workout name" />);
     const glyph = tree.root.find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
     const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search by exercise or workout name');
-    expect(directionBetween(glyph, input)).toBe(direction);
+    expect(directionBetween(glyph, input)).toBe('row');
+    // The glyph is drawn at the text's scale (16 at 1.0x, up to 32 at 2.0x), and the field is one line.
+    expect(Number(glyph.props.width)).toBe(Math.round(16 * Math.min(Math.max(scale, 1), 2)));
+    expect(input.props.multiline).toBe(false);
+  });
+
+  test('H4: the clear cross stays on the same row as the field', () => {
+    const tree = mountAt(scale, <SearchBar value="squat" onChangeText={() => {}} placeholder="Search" />);
+    const clear = tree.root.find((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Clear search');
+    const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search');
+    expect(directionBetween(clear, input)).toBe('row');
   });
 
   test(`TextBesideAction puts a ${direction === 'row' ? 'trailing action beside' : 'trailing action under'} its text`, () => {

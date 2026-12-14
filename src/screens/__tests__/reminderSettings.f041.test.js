@@ -118,6 +118,13 @@ import path from 'path';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../../store/useAppStore';
 import { resolveTheme } from '../../styles/theme';
+import { preloadModuleGraph, assertPreloaded } from '../../__tests__/mountGuards';
+
+// LOC-1093: load the Reminders screen and the modules they require lazily here, while
+// Jest collects the file, not inside the first mounting test's 5 s budget (17.9 s
+// measured on a cold transform cache). After every mock above
+// (src/__tests__/mountGuards.js).
+preloadModuleGraph(require.resolve('../NotificationSettingsScreen'));
 
 // Loaded once here, not inside the first test: the cold first load of this screen's module graph is the slow part and
 // is not what the test measures (the house preload rule, src/__tests__/screenMountHarness.js).
@@ -200,6 +207,7 @@ describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never am
       missedCheckinEnabled: false,
       activationNudgeEnabled: false,
     }));
+    assertPreloaded(RemindersScreen, _name);
     const tree = await mount(RemindersScreen);
     const switches = tree.root.findAllByType(Switch);
     expect(switches.length).toBeGreaterThan(2);

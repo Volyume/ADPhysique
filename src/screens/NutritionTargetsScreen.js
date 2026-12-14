@@ -12,7 +12,7 @@ import useTheme from '../hooks/useTheme';
 import { gramText } from '../lib/food/gramText';
 import DisplayFigure from '../components/DisplayFigure';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
-import { joinSep, formatGrams } from '../lib/displayFormat';
+import { joinSep, formatGrams, keepRangeUnbroken } from '../lib/displayFormat';
 import BackHeader from '../components/BackHeader';
 import Card from '../components/Card';
 import Type from '../components/Type';
@@ -1303,7 +1303,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               >
                 {key !== 'custom' ? (
                   <Type role="detail" tone="muted">
-                    {joinSep(ap.range, key === 'optimised' ? 'Recommended' : null)}
+                    {joinSep(keepRangeUnbroken(ap.range), key === 'optimised' ? 'Recommended' : null)}
                   </Type>
                 ) : null}
                 <Type role="detail" tone="muted">{ap.description}</Type>

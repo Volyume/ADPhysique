@@ -18,7 +18,7 @@
  * to the logger through workoutDetailBridge.
  */
 import { buildExerciseMetricSeries } from './liftProgress';
-import { formatDate } from './displayFormat';
+import { formatDate, formatRange } from './displayFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -185,7 +185,7 @@ export function repRecordRows(records, band, showAll) {
   const hasBand = !!band && Number.isFinite(band.min) && Number.isFinite(band.max) && band.max >= band.min;
   if (!hasBand) return { rows: listed, hasMore: false, inRangeCount: listed.length, rangeLabel: null };
   const inRange = listed.filter((r) => r.reps >= band.min && r.reps <= band.max);
-  const rangeLabel = band.min === band.max ? `${band.min}` : `${band.min}–${band.max}`;
+  const rangeLabel = band.min === band.max ? `${band.min}` : formatRange(band.min, band.max);
   return {
     rows: showAll ? listed : inRange,
     hasMore: listed.length > inRange.length,

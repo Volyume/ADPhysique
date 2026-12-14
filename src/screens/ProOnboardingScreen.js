@@ -103,6 +103,7 @@ import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
+import { keepRangeUnbroken } from '../lib/displayFormat';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
@@ -3478,7 +3479,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     <InfoTooltip text={GLOSSARY.proteinTier} />
                   </View>
                   <Text style={[styles.fieldHint, live.fieldHint]}>
-                    {PROTEIN_APPROACHES[proteinApproach]?.label}{DOT_JOIN}{PROTEIN_APPROACHES[proteinApproach]?.range}. Set for you, tap to change.
+                    {PROTEIN_APPROACHES[proteinApproach]?.label}{DOT_JOIN}{keepRangeUnbroken(PROTEIN_APPROACHES[proteinApproach]?.range)}. Set for you, tap to change.
                   </Text>
                 </View>
                 <Icon name={proteinOpen ? 'chevron-up' : 'chevron-down'} role="row" color={t.colors.textMuted} />
@@ -3500,7 +3501,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       >
                         <View style={styles.proteinOptTop}>
                           <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{opt.label}</Text>
-                          <Text style={[styles.proteinOptRange, live.proteinOptRange]}>{opt.range}</Text>
+                          <Text style={[styles.proteinOptRange, live.proteinOptRange]}>{keepRangeUnbroken(opt.range)}</Text>
                           {recommended ? <Text style={[styles.recNote, live.recNote]}>Recommended</Text> : null}
                         </View>
                         <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{PROTEIN_SHORT[key]}</Text>

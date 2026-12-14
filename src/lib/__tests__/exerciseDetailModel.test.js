@@ -117,7 +117,7 @@ describe('rep-count rows', () => {
     const out = repRecordRows(records, { min: 6, max: 10 }, false);
     expect(out.rows.map((r) => r.reps)).toEqual([8, 10]);
     expect(out.hasMore).toBe(true);
-    expect(out.rangeLabel).toBe('6–10');
+    expect(out.rangeLabel).toBe('6\u2060–\u206010');
   });
 
   test('All reps adds the rest, still without the dominated count', () => {

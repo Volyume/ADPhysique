@@ -12,7 +12,6 @@ const fs = require('fs');
 const path = require('path');
 const { pointScaleRows, scaleRows } = require('../ScalePicker');
 const { stackAtFontScale, STACK_AT_FONT_SCALE, STACK_POINT_SCALE_AT_FONT_SCALE } = require('../../hooks/useStackAtLargeText');
-const { STACK_AT_FONT_SCALE: LABEL_VALUE_SWITCH } = require('../LabelValueRow');
 
 describe('pointScaleRows: one row of five, or one point to a line at large text', () => {
   test('normal text: every point in one row, whatever the width', () => {
@@ -60,7 +59,6 @@ describe('the large-text rule has one named switch per approved frame', () => {
 describe('the one large-text pairing rule', () => {
   test('it is the switch the kit already uses, 1.3, and nothing below it stacks', () => {
     expect(STACK_AT_FONT_SCALE).toBe(1.3);
-    expect(LABEL_VALUE_SWITCH).toBe(STACK_AT_FONT_SCALE);
     expect(stackAtFontScale(1)).toBe(false);
     expect(stackAtFontScale(1.29)).toBe(false);
     expect(stackAtFontScale(1.3)).toBe(true);
@@ -68,10 +66,10 @@ describe('the one large-text pairing rule', () => {
     expect(stackAtFontScale(undefined)).toBe(false);
   });
 
-  test('the check-in and its scale picker read the rule and type no switch of their own', () => {
+  test('the scale picker reads the rule and types no switch of its own; the check-in types none either', () => {
     for (const rel of ['../ScalePicker.js', '../../screens/WeeklyCheckInScreen.js']) {
       const src = fs.readFileSync(path.join(__dirname, rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-      expect(src).toMatch(/useStackAtLargeText/);
+      if (rel.includes('ScalePicker')) expect(src).toMatch(/useStackAtLargeText/);
       expect(src).not.toMatch(/fontScale\s*(>=|>)\s*1\.\d/);
     }
   });

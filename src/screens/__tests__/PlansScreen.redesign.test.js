@@ -293,6 +293,7 @@ async function mountTrain(props = {}) {
     errors.push(text);
   };
   const PlansScreen = require('../PlansScreen').default;
+  assertPreloaded(PlansScreen, 'PlansScreen');
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -536,6 +537,15 @@ beforeEach(() => { mockRedesign = true; });
 
 const { planHeadingName } = require('../../lib/planDisplay');
 const { redesignTokens: dt } = require('../../styles/theme');
+
+// LOC-1093: load PlansScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's 20 s budget. mountTrain required
+// it lazily, so on a cold transform cache under load the first test paid the whole
+// Train graph, timed out, and left an act() scope open that failed the tests after
+// it. After every mock above, so the screen sees what a test would
+// (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../PlansScreen'));
 
 // One stored active programme, named as the plan generator stores it: a frequency suffix and a date suffix.
 const STORED = "Men's Physique Off Season 4×/week, 9 Jul";
