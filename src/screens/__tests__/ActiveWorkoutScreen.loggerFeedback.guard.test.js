@@ -28,7 +28,7 @@ describe('keep screen awake setting', () => {
 describe('one interaction, one haptic', () => {
   test('the log defers the tick and a record cancels it', () => {
     expect(SCREEN).toMatch(/recordNotedRef\.current = true;/);
-    expect(SCREEN).toMatch(/if \(recordNotedRef\.current\) return;\n\s+if \(\(currentSet\.setType \?\? 'straight'\) === 'warmup'\) hapticsVocab\.warmupLogged\(\);/);
+    expect(SCREEN).toMatch(/if \(!setPersisted \|\| recordNotedRef\.current\) return;\n\s+playSetLoggedSound\(\);[^\n]*\n\s+if \(\(currentSet\.setType \?\? 'straight'\) === 'warmup'\) hapticsVocab\.warmupLogged\(\);/);
     // No unconditional tick at the tap any more.
     expect(SCREEN).not.toMatch(/setSaving\(true\);[\s\S]{0,400}\n\s+else hapticsVocab\.setLogged\(\);\n\n\s+try \{/);
   });
@@ -37,13 +37,18 @@ describe('one interaction, one haptic', () => {
     const noteIdx = SCREEN.indexOf("noteRecord({ ...prs[0], units, setId: setData.id");
     expect(noteIdx).toBeGreaterThan(0);
     expect(after).toBeGreaterThan(noteIdx);
-    expect(SCREEN).toMatch(/fireSetHaptic\(\); \/\/ a save or record check that ended early/);
+    expect(SCREEN).toMatch(/fireSetHaptic\(\); \/\/ a stored set whose record check ended early/);
   });
   test('edits and type changes skip the tick when a record fired', () => {
     expect(SCREEN.match(/if \(!recordNotedRef\.current\) hapticsVocab\.setLogged\(\);/g)).toHaveLength(2);
   });
-  test('the set-logged sound is requested once at the log', () => {
+  test('the tick and the sound need a stored set and no record feedback, once', () => {
     expect(SCREEN.match(/playSetLoggedSound\(\);/g)).toHaveLength(1);
+    expect(SCREEN).toMatch(/if \(!setPersisted \|\| recordNotedRef\.current\) return;\n\s+playSetLoggedSound\(\);/);
+  });
+  test('restVibrates sits below the imports in RestTimer', () => {
+    const lastImport = [...REST.matchAll(/^import [^\n]*;$/gm)].pop().index;
+    expect(REST.indexOf('const restVibrates')).toBeGreaterThan(lastImport);
   });
 });
 
