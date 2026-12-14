@@ -83,3 +83,42 @@ describe('workout prefs: default rest + auto-start', () => {
     expect(withPerExercise).toBe(75);
   });
 });
+
+describe('workout prefs: logger feedback switches (stage 1)', () => {
+  beforeEach(() => {
+    useAppStore.setState({ keepScreenAwake: true, restVibrationEnabled: true, restSoundsEnabled: true, setCompleteSoundEnabled: false });
+  });
+
+  test('defaults: keep awake on, rest vibration on, set-logged sound off', () => {
+    const s = useAppStore.getState();
+    expect(s.keepScreenAwake).toBe(true);
+    expect(s.restVibrationEnabled).toBe(true);
+    expect(s.setCompleteSoundEnabled).toBe(false);
+  });
+
+  test('each setter persists, and loadWorkoutPrefs restores them', async () => {
+    await useAppStore.getState().setKeepScreenAwake(false);
+    await useAppStore.getState().setRestVibrationEnabled(false);
+    await useAppStore.getState().setSetCompleteSoundEnabled(true);
+    const saved = JSON.parse(await AsyncStorage.getItem(WORKOUT_PREFS_KEY));
+    expect(saved).toMatchObject({ keepScreenAwake: false, restVibrationEnabled: false, setCompleteSoundEnabled: true });
+    useAppStore.setState({ keepScreenAwake: true, restVibrationEnabled: true, setCompleteSoundEnabled: false });
+    await useAppStore.getState().loadWorkoutPrefs();
+    const s = useAppStore.getState();
+    expect([s.keepScreenAwake, s.restVibrationEnabled, s.setCompleteSoundEnabled]).toEqual([false, false, true]);
+  });
+
+  test('older saved prefs without the new keys keep the defaults', async () => {
+    await AsyncStorage.setItem(WORKOUT_PREFS_KEY, JSON.stringify({ defaultRestSeconds: 60 }));
+    await useAppStore.getState().loadWorkoutPrefs();
+    const s = useAppStore.getState();
+    expect([s.keepScreenAwake, s.restVibrationEnabled, s.setCompleteSoundEnabled]).toEqual([true, true, false]);
+  });
+
+  test('rest vibration is independent of rest sounds', async () => {
+    await useAppStore.getState().setRestSoundsEnabled(false);
+    expect(useAppStore.getState().restVibrationEnabled).toBe(true);
+    await useAppStore.getState().setRestVibrationEnabled(false);
+    expect(useAppStore.getState().restSoundsEnabled).toBe(false);
+  });
+});

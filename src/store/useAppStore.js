@@ -2166,6 +2166,14 @@ const useAppStore = create((set, get) => ({
   // want either without the other. Defaults ON, so existing behaviour is
   // unchanged for everyone who never opens the setting.
   restSoundsEnabled: true,
+  // Logger enhancements stage 1. Vibration at the end of a rest has its own
+  // switch, independent of restSoundsEnabled (default on: today's behaviour).
+  restVibrationEnabled: true,
+  // A short, subtle sound when a set is logged. Off by default.
+  setCompleteSoundEnabled: false,
+  // Keep the screen awake while the logger is on screen. On by default: it
+  // is what the logger has always done.
+  keepScreenAwake: true,
   // D220 (12-BUILD-SPEC section 1.7): open the full rest view by itself the
   // moment a logged set starts a rest. Off by default: the 44 dp strip is
   // the always-on surface and the Rest tool opens the view on demand.
@@ -2181,6 +2189,9 @@ const useAppStore = create((set, get) => ({
         if (typeof parsed.autoStartRestTimer === 'boolean') next.autoStartRestTimer = parsed.autoStartRestTimer;
         if (typeof parsed.restEndAlertEnabled === 'boolean') next.restEndAlertEnabled = parsed.restEndAlertEnabled;
         if (typeof parsed.restSoundsEnabled === 'boolean') next.restSoundsEnabled = parsed.restSoundsEnabled;
+        if (typeof parsed.restVibrationEnabled === 'boolean') next.restVibrationEnabled = parsed.restVibrationEnabled;
+        if (typeof parsed.setCompleteSoundEnabled === 'boolean') next.setCompleteSoundEnabled = parsed.setCompleteSoundEnabled;
+        if (typeof parsed.keepScreenAwake === 'boolean') next.keepScreenAwake = parsed.keepScreenAwake;
         if (typeof parsed.openRestViewAfterLog === 'boolean') next.openRestViewAfterLog = parsed.openRestViewAfterLog;
         set({ ...next, workoutPrefsLoaded: true });
         if (next.restEndAlertEnabled === false) {
@@ -2208,6 +2219,9 @@ const useAppStore = create((set, get) => ({
         autoStartRestTimer: get().autoStartRestTimer,
         restEndAlertEnabled: get().restEndAlertEnabled,
         restSoundsEnabled: get().restSoundsEnabled,
+        restVibrationEnabled: get().restVibrationEnabled,
+        setCompleteSoundEnabled: get().setCompleteSoundEnabled,
+        keepScreenAwake: get().keepScreenAwake,
         openRestViewAfterLog: get().openRestViewAfterLog,
       }));
     } catch (_) { /* offline-friendly: tolerate */ }
@@ -2230,6 +2244,18 @@ const useAppStore = create((set, get) => ({
   // nothing, so it cannot touch the OS alert, the timer, or the haptics.
   setRestSoundsEnabled: async (value) => {
     set({ restSoundsEnabled: !!value });
+    await get()._persistWorkoutPrefs();
+  },
+  setRestVibrationEnabled: async (value) => {
+    set({ restVibrationEnabled: !!value });
+    await get()._persistWorkoutPrefs();
+  },
+  setSetCompleteSoundEnabled: async (value) => {
+    set({ setCompleteSoundEnabled: !!value });
+    await get()._persistWorkoutPrefs();
+  },
+  setKeepScreenAwake: async (value) => {
+    set({ keepScreenAwake: !!value });
     await get()._persistWorkoutPrefs();
   },
   setRestEndAlertEnabled: async (value) => {

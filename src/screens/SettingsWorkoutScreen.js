@@ -91,6 +91,10 @@ export default function SettingsWorkoutScreen() {
     openRestViewAfterLog, setOpenRestViewAfterLog,
     restEndAlertEnabled, setRestEndAlertEnabled,
     restSoundsEnabled, setRestSoundsEnabled,
+    restVibrationEnabled, setRestVibrationEnabled,
+    setCompleteSoundEnabled, setSetCompleteSoundEnabled,
+    keepScreenAwake, setKeepScreenAwake,
+    accessibility, setAccessibilityPref,
     workoutPrefsLoaded, loadWorkoutPrefs,
     barWeight, setBarWeight, bodyWeightUnits,
   } = useAppStore(useShallow(s => ({
@@ -106,6 +110,14 @@ export default function SettingsWorkoutScreen() {
     restEndAlertEnabled: s.restEndAlertEnabled,
     restSoundsEnabled: s.restSoundsEnabled,
     setRestSoundsEnabled: s.setRestSoundsEnabled,
+    restVibrationEnabled: s.restVibrationEnabled,
+    setRestVibrationEnabled: s.setRestVibrationEnabled,
+    setCompleteSoundEnabled: s.setCompleteSoundEnabled,
+    setSetCompleteSoundEnabled: s.setSetCompleteSoundEnabled,
+    keepScreenAwake: s.keepScreenAwake,
+    setKeepScreenAwake: s.setKeepScreenAwake,
+    accessibility: s.accessibility,
+    setAccessibilityPref: s.setAccessibilityPref,
     setRestEndAlertEnabled: s.setRestEndAlertEnabled,
     workoutPrefsLoaded: s.workoutPrefsLoaded,
     loadWorkoutPrefs: s.loadWorkoutPrefs,
@@ -298,6 +310,63 @@ export default function SettingsWorkoutScreen() {
               onValueChange={v => { haptics.selection(); setRestSoundsEnabled(v); }}
               trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
               thumbColor={restSoundsEnabled ? t.colors.primary : t.colors.textMuted}
+            />
+          }
+        />
+
+        <SettingRow
+          icon="phone-portrait-outline"
+          label="Rest timer vibration"
+          sub="Vibrate when your rest ends. Separate from the sounds."
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={restVibrationEnabled !== false}
+              onValueChange={v => { haptics.selection(); setRestVibrationEnabled(v); }}
+              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+              thumbColor={restVibrationEnabled !== false ? t.colors.primary : t.colors.textMuted}
+            />
+          }
+        />
+        <SettingRow
+          icon="musical-note-outline"
+          label="Set logged sound"
+          sub="Play a short, quiet sound when you log a set. Off by default."
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={!!setCompleteSoundEnabled}
+              onValueChange={v => { haptics.selection(); setSetCompleteSoundEnabled(v); }}
+              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+              thumbColor={!!setCompleteSoundEnabled ? t.colors.primary : t.colors.textMuted}
+            />
+          }
+        />
+        <SettingRow
+          icon="phone-portrait-outline"
+          label="Haptics"
+          sub="Small vibrations when you log a set or hit a PR. Same setting as in Display."
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={accessibility?.hapticsEnabled !== false}
+              onValueChange={v => { haptics.selection(); setAccessibilityPref('hapticsEnabled', v); }}
+              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+              thumbColor={accessibility?.hapticsEnabled !== false ? t.colors.primary : t.colors.textMuted}
+            />
+          }
+        />
+        <SettingRow
+          icon="sunny-outline"
+          label="Keep screen awake"
+          sub="Prevent your screen from locking during an active workout."
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={keepScreenAwake !== false}
+              onValueChange={v => { haptics.selection(); setKeepScreenAwake(v); }}
+              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+              thumbColor={keepScreenAwake !== false ? t.colors.primary : t.colors.textMuted}
             />
           }
         />
