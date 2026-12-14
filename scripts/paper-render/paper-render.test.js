@@ -765,6 +765,119 @@ test('seed the persona and paper-render every registered screen in dark theme', 
   REPORT.diaryTotalKcal = seed.diaryTotalKcal;
   console.log('[paper-render] seed complete, userId =', seed.userId);
 
+  // LOC-1118: PAPER_RENDER_PLAN_WEEK closes the plan week's outstanding sessions the way the Finish prompt does,
+  // so the plan-week card, Train and Today can be seen for the owner's case ("2 of 4" with four sessions trained).
+  //   ended: every outstanding session recorded ended_early (the persona's one completed + the rest ended early)
+  //   skip:  the first two outstanding ended early, the last skipped
+  //   owner: the owner's case (LOC-1118 review round 3): four sessions trained on four days this week, as real
+  //          finished workouts. The persona's own completed session is the first; each outstanding session is
+  //          then done on its own day with every planned exercise but the last, and recorded ended_early WITH its
+  //          workoutId, exactly as the Finish prompt records it.
+  if (process.env.PAPER_RENDER_PLAN_WEEK === 'owner') {
+    const database = require('../../src/lib/database');
+    const programmePosition = require('../../src/lib/programmePosition');
+    const { storedTotalsFromReport } = require('./seedPersona');
+    const { buildSessionReport } = require('../../src/lib/sessionReport');
+    const pos = await programmePosition.resolveProgrammePosition(seed.userId);
+    const open = (pos?.sessions ?? []).filter((x) => x.state === 'outstanding');
+    const dayStart = new Date(NOW_MS);
+    for (let i = 0; i < open.length; i += 1) {
+      // One day each, Thursday backwards (the render clock is a Thursday evening): Thu, Wed, Tue.
+      const startedAt = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - i, 7, 30, 0).getTime();
+      jest.setSystemTime(startedAt);
+      const workout = await database.createWorkout(seed.userId, open[i].routineId, { mesocycleWeekId: pos.activeWeekId });
+      const list = await database.getRoutineExercisesWithDetails(open[i].routineId);
+      const done = list.slice(0, Math.max(1, list.length - 1));
+      for (const ex of done) {
+        for (let n = 1; n <= 3; n += 1) {
+          await database.createWorkoutSet({
+            userId: seed.userId, workoutId: workout.id, exerciseId: ex.exercise?.id ?? ex.exerciseId, setNumber: n,
+            setType: 'straight', actualReps: 8, weight: 60, rir: 2,
+          });
+        }
+      }
+      const report = buildSessionReport(await database.getWorkoutSetsForWorkout(workout.id), await database.getExerciseLookup());
+      await database.updateWorkout(workout.id, {
+        isCompleted: true, endedAt: startedAt + 50 * 60 * 1000, durationMinutes: 50, ...storedTotalsFromReport(report),
+      });
+      await database.recordSessionResolution(seed.userId, {
+        mesocycleWeekId: pos.activeWeekId, routineId: open[i].routineId, mesocycleId: pos.blockId,
+        resolution: 'ended_early', workoutId: workout.id,
+      });
+    }
+    jest.setSystemTime(NOW_MS);
+    console.log('[paper-render] owner case: finished workouts with one planned exercise untouched:', open.length);
+  } else if (process.env.PAPER_RENDER_PLAN_WEEK === 'carried' || process.env.PAPER_RENDER_PLAN_WEEK === 'blank') {
+    // LOC-1118 round 4, the ruled case ('carried'): the plan's week 1 had one session still owed; it is done on
+    // THIS Monday (attributed to week 1 by the ledger, so week 1 closes and the programme sits on week 2), then two
+    // more sessions of week 2 are done in full on Tue and Thu. 'blank': two sessions of week 2 done in full on Tue
+    // and Thu and a blank workout (no routine) on Wed.
+    const database = require('../../src/lib/database');
+    const programmePosition = require('../../src/lib/programmePosition');
+    const { storedTotalsFromReport } = require('./seedPersona');
+    const { buildSessionReport } = require('../../src/lib/sessionReport');
+    const pos = await programmePosition.resolveProgrammePosition(seed.userId);
+    const weeks = await database.getMesocycleWeeks(pos.blockId);
+    const weekOne = weeks.find((x) => (x.week_index ?? x.weekIndex) === 1);
+    const weekOneId = weekOne.id ?? weekOne.week_id;
+    const open = (pos?.sessions ?? []).filter((x) => x.state === 'outstanding');
+    const base = new Date(NOW_MS);
+    const dayAt = (back) => new Date(base.getFullYear(), base.getMonth(), base.getDate() - back, 7, 30, 0).getTime();
+    const doWorkout = async ({ routineId, weekId, back, exercises }) => {
+      jest.setSystemTime(dayAt(back));
+      const workout = await database.createWorkout(seed.userId, routineId, weekId ? { mesocycleWeekId: weekId } : {});
+      const list = exercises ?? await database.getRoutineExercisesWithDetails(routineId);
+      for (const ex of list) {
+        for (let n = 1; n <= 3; n += 1) {
+          await database.createWorkoutSet({
+            userId: seed.userId, workoutId: workout.id, exerciseId: ex.exercise?.id ?? ex.exerciseId, setNumber: n,
+            setType: 'straight', actualReps: 8, weight: 60, rir: 2,
+          });
+        }
+      }
+      const report = buildSessionReport(await database.getWorkoutSetsForWorkout(workout.id), await database.getExerciseLookup());
+      await database.updateWorkout(workout.id, {
+        isCompleted: true, endedAt: dayAt(back) + 50 * 60 * 1000, durationMinutes: 50, ...storedTotalsFromReport(report),
+      });
+      return workout;
+    };
+    if (process.env.PAPER_RENDER_PLAN_WEEK === 'carried') {
+      // Reopen one week-1 session (soft delete its workout), then do it again on Monday under week 1.
+      const training = await database.getBlockTrainingData(seed.userId, pos.blockId);
+      const wk1 = (training.workouts ?? []).filter((x) => (x.mesocycle_week_id ?? x.mesocycleWeekId) === weekOneId && (x.routine_id ?? x.routineId));
+      const owed = wk1[wk1.length - 1];
+      const owedRoutine = owed.routine_id ?? owed.routineId;
+      await database.deleteWorkoutAndSets(seed.userId, owed.id);
+      // The week comes from the start path's own producer (no door passes one), so this renders the Plan detail /
+      // Routine detail / Repeat start of the routine the plan owes, not a hand-picked week.
+      const { owedWeekIdForRoutine } = require('../../src/lib/sessionStart');
+      const owedWeek = await owedWeekIdForRoutine(seed.userId, owedRoutine);
+      if (owedWeek !== weekOneId) throw new Error(`the owed routine was filed under ${owedWeek}, not week 1 (${weekOneId})`);
+      await doWorkout({ routineId: owedRoutine, weekId: owedWeek, back: 3 });
+      await doWorkout({ routineId: open[0].routineId, weekId: pos.activeWeekId, back: 2 });
+      await doWorkout({ routineId: open[1].routineId, weekId: pos.activeWeekId, back: 0 });
+    } else {
+      await doWorkout({ routineId: open[0].routineId, weekId: pos.activeWeekId, back: 2 });
+      await doWorkout({ routineId: open[1].routineId, weekId: pos.activeWeekId, back: 0 });
+      const some = (await database.getRoutineExercisesWithDetails(open[2].routineId)).slice(0, 3);
+      await doWorkout({ routineId: null, weekId: null, back: 1, exercises: some });
+    }
+    jest.setSystemTime(NOW_MS);
+    console.log('[paper-render] ruled case seeded:', process.env.PAPER_RENDER_PLAN_WEEK);
+  } else if (process.env.PAPER_RENDER_PLAN_WEEK) {
+    const programmePosition = require('../../src/lib/programmePosition');
+    const pos = await programmePosition.resolveProgrammePosition(seed.userId);
+    const open = (pos?.sessions ?? []).filter((x) => x.state === 'outstanding');
+    for (let i = 0; i < open.length; i += 1) {
+      const skip = process.env.PAPER_RENDER_PLAN_WEEK === 'skip' && i === open.length - 1;
+      await require('../../src/lib/database').recordSessionResolution(seed.userId, {
+        mesocycleWeekId: pos.activeWeekId, routineId: open[i].routineId, mesocycleId: pos.blockId,
+        resolution: skip ? 'skipped_by_user' : 'ended_early',
+      });
+    }
+    console.log('[paper-render] plan week closed:', process.env.PAPER_RENDER_PLAN_WEEK, open.length);
+  }
+
   // Ids the screens' params need that the seed does not hand back.
   const database = require('../../src/lib/database');
   const dayKey = require('../../src/lib/dayKey');

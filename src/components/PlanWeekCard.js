@@ -116,8 +116,8 @@ export default function PlanWeekCard({ summary, testID = 'plan-week-card', child
 // The embedded subline: only what the plan card's own block line does not say.
 function embeddedSubline(summary) {
   if (!summary.hasPlan) return null;
-  if (summary.weekComplete) return 'Every session done';
-  return summary.nextName ? `${summary.nextName} is next` : null;
+  const lead = summary.weekComplete ? 'Every session done' : (summary.nextName ? `${summary.nextName} is next` : null);
+  return [lead, summary.accountNote].filter(Boolean).join(' · ') || null;
 }
 
 const styles = StyleSheet.create({

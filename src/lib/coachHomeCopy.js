@@ -4,14 +4,8 @@
  * I/O, no engine. Display only: nothing here changes what is read, stored or
  * withheld.
  *
- *  - Progress is its own tab, so Coach holds ONE row that opens it and none of
- *    its figures (review item 26). The row names only what the Progress tab
- *    shows. The Body figure and the Progress photos row are withheld there
- *    under calm mode and an open ED flag (components/coach/CoachProgress.js,
- *    `pillarFigure`, `useVisualPillar`), under a positive screening score
- *    (YouScreen's own `edSuppressed`), and while the state is unknown. Coach
- *    cannot say "body" or "photos" in any of those states, so it fails closed:
- *    the quiet line is drawn unless the state is known and clear.
+ *  - Progress is its own tab, so Coach holds no row and none of its figures
+ *    (owner brief section 7: remove the redundant Progress shortcut).
  *  - The Injuries and limitations line (S7) exists only when one is recorded.
  *  - The status block is the approved "Current training status" (LOC-866, owner brief section 7): a verdict read from
  *    the saved decision, neutral under calm mode, an open ED flag, a positive screening score and a failed read.
@@ -20,40 +14,28 @@
 import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
 
-export const PROGRESS_ROW_LABEL = 'Progress';
 /**
- * Where the Progress and Community rows go: a tab and the root screen of that
+ * Where the Community row goes: a tab and the root screen of that
  * tab, as `navigateCrossTab(navigation, tab, screen)` takes them. Naming the
  * screen makes the helper pop the destination tab to its root first, so a row
  * never lands on a stale screen from an earlier visit.
  *
- * These are the one place the Coach home names the shell's routes. Step 3's
- * five-tab shell (LOC-808, `shellTabs.js`) calls the Progress tab
- * `ProgressTab` with root screen `Progress`, and Community `CommunityTab` with
- * root screen `Community`. This step is built on the LOC-807 base, where the
- * Progress tab does not exist, and the old guard `coachStackBatch4.test.js`
- * forbids that tab's name in code until Step 3 rewrites it, so the tab entry
- * below is the one line the combine of Steps 3 and 8 sets to Step 3's name.
- * The press tests in YouScreen.redesign.test.js read these constants, so they
- * pass with either value and fail if a row stops opening its target.
+ * Step 3's five-tab shell (`shellTabs.js`) calls the Community tab `CommunityTab` with root screen `Community`.
+ * The press test in YouScreen.redesign.test.js reads this constant, so it fails if the row stops opening its target.
  */
-export const PROGRESS_TAB_ROUTE = 'ProgressTab';
-export const PROGRESS_TARGET = Object.freeze({ tab: PROGRESS_TAB_ROUTE, screen: 'Progress' });
 export const COMMUNITY_TARGET = Object.freeze({ tab: 'CommunityTab', screen: 'Community' });
-export const PROGRESS_ROW_OPEN = 'Training, body, photos and recovery';
-export const PROGRESS_ROW_QUIET = 'Training and recovery';
 export const PROFILE_ROW_LABEL = 'Your profile';
 export const PROFILE_ROW_SUB = 'Account, settings and privacy';
 /**
- * The row lines under Your week, Nutrition targets and the two Safety checks, as the approved Coach frame
- * words them (`src/preview/b/coach/data.js`, tag loc742-samples): each is the app's own sentence, kept whole.
- * LOC-866 shortened them ("The limit for cutting goals", "Update your answers"); LOC-978 (render pass 2, C2)
- * restores the approved wording. Wording only: no row, screen, floor, flag or gate changes with it.
+ * The row lines under Your week, Nutrition targets and the two Safety checks. Owner brief section 7 asks for the
+ * unnecessarily verbose descriptions to be reduced, so each is one short line naming only what the row holds
+ * (LOC-1118; LOC-866 had them short, LOC-978 had put the long frame sentences back). Wording only: no row,
+ * screen, floor, flag or gate changes with it.
  */
-export const YOUR_WEEK_ROW_SUB = "Your training, eating, weigh-ins and your coach's decision, in one place.";
-export const TARGETS_ROW_SUB = 'Your daily calories, protein, carbs and fat, and why they are set where they are.';
-export const GOAL_LOCK_ROW_SUB = 'Set the conservative limit for cutting goals.';
-export const WELLBEING_ROW_SUB = 'Update the questions behind your safety checks.';
+export const YOUR_WEEK_ROW_SUB = 'Training, eating and weigh-ins in one place.';
+export const TARGETS_ROW_SUB = 'Calories, protein, carbs and fat.';
+export const GOAL_LOCK_ROW_SUB = 'The limit for cutting goals.';
+export const WELLBEING_ROW_SUB = 'Update your answers.';
 export const REVIEW_BUTTON_LABEL = 'View coaching review';
 /**
  * The name of the list of every weekly decision, on the decision's "Plan ahead" row and as the title of the screen that row
@@ -79,16 +61,6 @@ export const STATUS_NONE_SUB = 'Your first one follows your first check-in.';
 export const REVIEW_DECISION_THIS_WEEK = "This week's decision \u00B7 See why";
 export const REVIEW_DECISION_EARLIER = 'Coaching decision \u00B7 See why';
 export const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The Progress row's line. `known` is true once the read that decides it has
- * settled; `suppressed` is the same verdict the check-in line uses (calm mode,
- * an open ED flag, a positive screening score, a failed read).
- * @param {{ known: boolean, suppressed: boolean }} state
- */
-export function progressRowDetail({ known, suppressed }) {
-  return known && !suppressed ? PROGRESS_ROW_OPEN : PROGRESS_ROW_QUIET;
-}
 
 /** "1 limitation applied", "3 limitations applied"; null when none is recorded or the read failed. */
 export function limitationsLine(count) {

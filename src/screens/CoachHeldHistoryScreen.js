@@ -87,7 +87,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
       : `Calorie target ${signedEnergyChange(adj.calories.change, energyUnit)}`;
     rows.push(withOutcome({
       type: 'changed',
-      icon: 'checkmark-circle-outline',
+      icon: 'check',
       label,
       detail: adj.calories.note,
     }, 'calories'));
@@ -97,7 +97,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   if (trainingSignal && trainingSignal !== 'hold' && adj.training?.note) {
     rows.push(withOutcome({
       type: 'changed',
-      icon: 'checkmark-circle-outline',
+      icon: 'check',
       label: trainingLabel(week),
       detail: adj.training.note,
     }, 'training'));
@@ -106,7 +106,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   if (week.deloadSuggested && week.deloadNote) {
     rows.push({
       type: 'changed',
-      icon: 'moon-outline',
+      icon: 'moon',
       label: isApplied(week, 'deload') ? 'Recovery week set for next week' : 'Take a recovery week',
       detail: week.deloadNote,
     });
@@ -115,7 +115,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   for (const d of (week.heldDecisions ?? [])) {
     rows.push({
       type: 'held',
-      icon: 'pause-circle-outline',
+      icon: 'pause',
       label: null,
       detail: d.reason,
     });
@@ -238,7 +238,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
             check-in gate itself is untouched. */}
         {isEmpty && (
           <EmptyState
-            icon="book-outline"
+            icon="calendar"
             title="No entries yet"
             text="After your first weekly check-in, each week's decisions will appear here, including what stayed the same. Your first check-in opens once your coach has a few days of training and weigh-ins to go on."
             compact

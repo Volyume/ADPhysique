@@ -52,6 +52,7 @@ jest.mock('../../lib/database', () => ({
   }),
   getRecentCheckins: jest.fn(() => Promise.resolve([])),
   getCurrentMesocycleWeek: jest.fn(() => Promise.resolve(null)),
+  getWeeklySessionStats: jest.fn(() => Promise.resolve({ completed: 1 })),
 }));
 
 // Force the deload signal to fire regardless of the crafted workout data
@@ -167,7 +168,7 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     expect(text).not.toContain('Consider making next week a lighter recovery week');
     // The rest of the review still renders (non-deload alternative state,
     // not a screen-wide suppression).
-    expect(text).toContain('This week'); // RE-PINNED (LOC-866, F-136): the stats panel's heading
+    expect(text).toContain('Week so far'); // RE-PINNED (LOC-1118): the current week says it is not finished
   });
 
   test('in a finished block awaiting its decision, the suggestion is suppressed', async () => {

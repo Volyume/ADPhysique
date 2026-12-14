@@ -90,7 +90,12 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
     // RE-POINTED (LOC-872, F-429): the redesigned Coach screen draws one "Injuries & limitations" row
     // (suggestion S7), only when a limitation is recorded, so the feature has ONE name everywhere.
     // howYouTrainEntries.guard pins that the row is gated and is the only door.
-    expect(read('screens/YouScreen.js').split(`label="${NAME}"`)).toHaveLength(2);
+    // RE-POINTED (LOC-1118, R226): the Coach row carries the approved frame's wording "Injuries and limitations".
+    // The "&" against "and" question for the whole app is an open owner question (owner question 3), so the Coach
+    // row may carry either spelling, exactly once, until the owner rules.
+    const youSrc = read('screens/YouScreen.js');
+    const coachRows = youSrc.split(`label="${NAME}"`).length - 1 + youSrc.split('label="Injuries and limitations"').length - 1;
+    expect(coachRows).toBe(1);
     // RE-POINTED (D231, app layout rework batch 2): the Train row is a NavRow in
     // Your setup now (it was a hand-built Card with a Text child).
     expect(read('screens/PlansScreen.js')).toContain(`label="${NAME}"`);

@@ -62,7 +62,7 @@ import TextField from '../components/TextField';
 import { SkeletonPage } from '../components/States';
 import { getRollupsForRange, getPlannedDaysInRange, confirmPlannedDay } from '../lib/food/db';
 import { getCycleTracking, shouldShowCycleQuestion } from '../lib/cyclePrefs';
-import { spacing } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { requestNotificationPermissions, getNotificationPermissionStatus, scheduleNextCheckinReminder, scheduleWeeklyCoachReady, scheduleMissedCheckinFollowups } from '../lib/notifications';
 import { logError, logWarn } from '../lib/errorLog';
@@ -698,8 +698,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
         // verdicts rather than pre-selecting a downgrade the user cannot have
         // earned.
         const hasPriorWeek = Number.isFinite(volLastWeek) && volLastWeek > 0;
+        // LOC-1118: the lifter's own count (every session finished), so one ended early is not read as a missed one.
+        const sessionsFinished = sessions?.finished ?? sessions?.completed ?? 0;
         const trainingPerf = deriveTrainingPerformance({
-          completed: sessions?.completed ?? 0,
+          completed: sessionsFinished,
           planned: sessions?.planned ?? 0,
           prs: prCount ?? 0,
           volDeltaPct,
@@ -725,7 +727,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           setUnconfirmedPlannedDays(plannedDays);
           setAutoDerived({
             trainingPerformance: trainingPerf,
-            trainingMeta: { completed: sessions?.completed ?? 0, planned: sessions?.planned ?? 0, prs: prCount ?? 0, volDeltaPct, volThisWeek, volLastWeek },
+            trainingMeta: { completed: sessionsFinished, planned: sessions?.planned ?? 0, prs: prCount ?? 0, volDeltaPct, volThisWeek, volLastWeek },
             calsAdherence: calsAdh,
             calsMeta: targets?.targetKcal ? {
               daysLogged: loggedRollups.length,
@@ -1842,7 +1844,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         onBack={leave}
         icon="check"
         heading="You're all caught up"
-        primary={{ title: 'View your coach review', onPress: () => navigation.navigate('CoachOutput', { weekStart: localWeekStartMs(weekAnchorMs) }) }}
+        primary={{ title: 'View coaching decision', onPress: () => navigation.navigate('CoachOutput', { weekStart: localWeekStartMs(weekAnchorMs) }) }}
       >
         <Type role="body" tone="muted">
           Your {dayName} check-in went in and your coach has reviewed the week. There&apos;s nothing you need to do here.
@@ -2078,50 +2080,51 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
 // --- Styles -------------------------------------------------------------------
 
+const S = redesignTokens.space;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  scrollContent: { paddingTop: spacing.md, paddingBottom: spacing.xl },
+  scrollContent: { paddingTop: S.md, paddingBottom: S.xl },
 
   // -- Gate screens ------------------------------------------------------------
-  gateCard: { alignItems: 'flex-start', gap: spacing.md, marginTop: spacing.md },
-  gateActions: { marginTop: spacing.lg, gap: spacing.sm, alignItems: 'stretch' },
+  gateCard: { alignItems: 'flex-start', gap: S.md, marginTop: S.md },
+  gateActions: { marginTop: S.lg, gap: S.sm, alignItems: 'stretch' },
 
-  stepBar: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md },
+  stepBar: { flexDirection: 'row', gap: S.xs, marginBottom: S.md },
   stepDot: { width: 24, height: 4, borderRadius: 2 },
 
-  intro: { marginBottom: spacing.md },
-  stepHeading: { marginTop: spacing.md },
-  stepSubtitle: { marginTop: spacing.xs },
+  intro: { marginBottom: S.md },
+  stepHeading: { marginTop: S.md },
+  stepSubtitle: { marginTop: S.xs },
 
-  question: { marginTop: spacing.xl },
-  hint: { marginTop: spacing.xs },
-  questionBody: { marginTop: spacing.md },
-  note: { marginBottom: spacing.sm },
+  question: { marginTop: S.xl },
+  hint: { marginTop: S.xs },
+  questionBody: { marginTop: S.md },
+  note: { marginBottom: S.sm },
 
-  panel: { marginTop: spacing.xl },
-  panelBody: { marginTop: spacing.xs },
-  panelActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, marginTop: spacing.xs },
-  tickRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  panel: { marginTop: S.xl },
+  panelBody: { marginTop: S.xs },
+  panelActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, marginTop: S.xs },
+  tickRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   flexText: { flex: 1 },
 
-  summary: { marginTop: spacing.lg },
-  summaryRow: { paddingVertical: spacing.xs },
-  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: spacing.xs },
+  summary: { marginTop: S.lg },
+  summaryRow: { paddingVertical: S.xs },
+  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: S.xs },
   // Figures in the value keep their width from row to row (P107: a value column draws its figures tabular).
   summaryValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  provenance: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
+  provenance: { paddingTop: S.xs, paddingBottom: S.sm },
 
-  backstopAction: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  backstopAction: { alignSelf: 'flex-start', marginTop: S.sm },
 
   shortFieldContainer: { width: 120 },
   notesFieldContainer: { gap: 0 },
   notesField: { minHeight: 96 },
-  charCount: { textAlign: 'right', marginTop: spacing.xs },
-  muscleChipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  muscleChip: { paddingVertical: spacing.xs },
+  charCount: { textAlign: 'right', marginTop: S.xs },
+  muscleChipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  muscleChip: { paddingVertical: S.xs },
 
-  cta: { marginTop: spacing.xl },
-  addMore: { marginTop: spacing.sm, alignItems: 'center' },
-  bottomPad: { height: spacing.xl },
+  cta: { marginTop: S.xl },
+  addMore: { marginTop: S.sm, alignItems: 'center' },
+  bottomPad: { height: S.xl },
 });

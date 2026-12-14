@@ -192,6 +192,20 @@ export async function resolveProgrammePosition(userId) {
       nextSession: nextOutstandingSession(sessions),
       weekResolved: weekProgressionResolved(sessions),
       execution: executionSummary(sessions),
+      // LOC-1118: display-only ledger, no effect on any state above. Every completed workout of the block with its
+      // start time, the plan week the ledger attributes it to (null when none) and its routine (null for a blank
+      // workout). The plan-week card accounts for every lit cell and every counted session from it, in words
+      // (this plan week, an earlier plan week, or outside the plan), so the count and the seven day
+      // cells never read as a contradiction.
+      blockWorkouts: workouts
+        .filter((x) => x.isCompleted === 1 && x.deletedAt == null && x.startedAt != null)
+        .map((x) => ({
+          id: x.id,
+          startedAt: Number(x.startedAt),
+          routineId: x.routineId ?? null,
+          weekIndex: weeks.find((wk) => wk.id === x.mesocycleWeekId)?.weekIndex ?? null,
+        }))
+        .filter((x) => Number.isFinite(x.startedAt)),
       // THE RECOVERY GATE. The planned recovery week may not become the active
       // phase while any required pre-recovery session is still outstanding.
       preRecoveryOutstanding,

@@ -547,7 +547,7 @@ function TrainingNextWeekCard({
               title="See your updated plan"
               variant="secondary"
               size="sm"
-              icon="barbell-outline"
+              icon="train"
               fullWidth={false}
               style={styles.quietActionSpace}
               onPress={() => navigation.navigate('PlansTab', { screen: 'Plans', initial: false })}
@@ -690,7 +690,7 @@ export function HeldDecisionsCard({ decisions, energyUnit }) {
           <TextRow
             key={i}
             first={i === 0 && !hasSafetyBlocks}
-            icon="pause-circle-outline"
+            icon="pause"
             title={title}
             sub={sub}
           />
@@ -836,7 +836,7 @@ function InsufficientDataView({ dataNote, receipt, onClose }) {
     <View style={styles.stack}>
       <Card style={styles.insufficientCard}>
         <View style={styles.insufficientIconRow}>
-          <Icon name="time-outline" role="feature" color={redesignTokens.color.muted} />
+          <Icon name="clock" role="feature" color={redesignTokens.color.muted} />
         </View>
         <Type role="section" accessibilityRole="header" style={styles.centred}>Not enough to go on yet.</Type>
         {/* A3 (audit 04 §4): the hold is a decision, so it renders as a full
@@ -881,7 +881,7 @@ function LoadErrorView({ onRetry, onClose }) {
   // Card/icon/title/body/Button/quiet-link layout.
   return (
     <EmptyState
-      icon="cloud-offline-outline"
+      icon="alert"
       title="Couldn't load your coach."
       text="Something went wrong fetching this week's data, usually a dropped connection. Everything you've logged is safe. Try again in a moment."
       actionLabel="Try again"
@@ -977,6 +977,8 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   const [output, setOutput] = useState(null);
   const [checkin, setCheckin] = useState(null);
+  // LOC-1118: the lifter's own session count for the week (every finished session). The engine keeps `completed`.
+  const [sessionsFinished, setSessionsFinished] = useState(null);
   const [loading, setLoading] = useState(true);
   // Distinguishes a load failure (network/cloud threw) from a genuine
   // not-enough-data result, so a transient error shows a retry instead of the
@@ -1709,6 +1711,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         }
       } catch (_) { /* forward line falls back to "the next check-in" */ }
       const sessionStats = await getWeeklySessionStats(user.id, weekStart);
+      setSessionsFinished(sessionStats.finished ?? sessionStats.completed ?? null);
       const prs = await getWeeklyPRCount(user.id, weekStart);
       const nutrition = await getNutritionTargets(user.id);
 
@@ -2544,7 +2547,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           setHoldReceipt(buildHoldReceipt({
             dataNote: result.dataNote ?? null,
             weighIns7d,
-            completedSessions: sessionStats.completed ?? 0,
+            completedSessions: sessionStats.finished ?? sessionStats.completed ?? 0,
             firstWeightAt: Number.isFinite(earliest) ? earliest : null,
             checkinDay: checkinDayNum,
             edFlagOpen: edPatternOpen,
@@ -3094,7 +3097,6 @@ export default function CoachOutputScreen({ navigation, route }) {
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (
         <View style={styles.decisionOutcome}>
-          <Icon name="refresh-outline" role="inline" color={t.colors.textMuted} />
           <Type role="sub" tone="muted" style={styles.decisionOutcomeText}>{weeklyStory.outcome.text}</Type>
         </View>
       ) : null}
@@ -3227,7 +3229,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     // flag, a failed read or the unknown state) and this week's held
     // decision, which can lead the stored flag.
     suppressed: safety.suppressed || edPatternOpen,
-    sessionsCompleted,
+    sessionsCompleted: sessionsFinished ?? sessionsCompleted,
     sessionsPlanned,
     prsThisWeek,
     weight: {
@@ -3336,7 +3338,7 @@ export default function CoachOutputScreen({ navigation, route }) {
                 title={planEditNote.deepLink.label}
                 variant="secondary"
                 size="sm"
-                icon="restaurant-outline"
+                icon="nutrition"
                 fullWidth={false}
                 onPress={() => navigation.navigate('DiaryTab', { screen: 'MealPlan', initial: false })}
                 accessibilityLabel={planEditNote.deepLink.label}
@@ -3368,7 +3370,6 @@ export default function CoachOutputScreen({ navigation, route }) {
                 (advisory; only for a female user who flagged her period). */}
             {cyclePhaseNote?.note ? (
               <View style={styles.coachNoteRow}>
-                <Icon name="water-outline" role="inline" color={t.colors.textMuted} />
                 <Type role="detail" tone="muted" style={styles.coachNoteText}>{cyclePhaseNote.note}</Type>
               </View>
             ) : null}
