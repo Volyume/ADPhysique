@@ -13,12 +13,13 @@ import useAppStore from '../store/useAppStore';
 // silences them (the old raw expo-haptics calls bypassed it).
 import { restCountdown, restDone, selection as hapticSelection } from '../lib/haptics';
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
+import { clampRestDelta } from '../lib/restTimerMath';
 
 // The rest cues' vibration has its own switch (Workout Settings), independent
 // of the rest sounds. Read at fire time so a change applies mid-rest. Absent
 // counts as on (today's behaviour).
 const restVibrates = () => useAppStore.getState().restVibrationEnabled !== false;
-import { clampRestDelta } from '../lib/restTimerMath';
+
 // Live lock-screen rest-timer notification (U1 / 13-engagement R3). The old
 // "Set N of M" bug that disabled the workout notification is solved by
 // countProgressSets (workoutHelpers); this surface shows only the rest
