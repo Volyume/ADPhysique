@@ -22,6 +22,7 @@ jest.mock('@react-navigation/native', () => ({
 // SvgBarSparkline pulls in react-native-svg (native-only); stub it like
 // LiftProgressScreen.test.js stubs Sparkline.
 jest.mock('../../components/SvgBarSparkline', () => () => null);
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
 jest.mock('../../components/InfoTooltip', () => () => null);
 jest.mock('../../components/Button', () => {
   const { Text, TouchableOpacity } = require('react-native');

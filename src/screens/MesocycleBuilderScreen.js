@@ -10,22 +10,20 @@ import { useState, useCallback, useMemo } from 'react';
 import {
   View, StyleSheet,
 } from 'react-native';
-import Text from '../components/Text';
 import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from '../components/Icon';
+import SectionLabel from '../components/SectionLabel';
+import SectionHeader from '../components/SectionHeader';
+import { NavRow, NavGroup } from '../components/NavRow';
+import { SegmentBar } from '../components/WorkoutMarks';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
 import { getBlockStatus, BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
-// D139: the block definition lives once, shared with the Train tab's own
-// active-plan card tooltip (PlansScreen.js).
-import { BLOCK_DEFINITION } from '../lib/blockExplain';
 import SvgBarSparkline from '../components/SvgBarSparkline';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, fontSize, spacing, radius, type, withAlpha } from '../styles/theme';
+import { colors, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import InfoTooltip from '../components/InfoTooltip';
 import { SkeletonCard } from '../components/Skeleton';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -40,7 +38,7 @@ import { calculateTonnage } from '../lib/algorithms';
 import { setMapsFor } from '../lib/sessionReport';
 import { computeRecoveryEMAs } from '../lib/recoveryEMA';
 import { planHeadingName } from '../lib/planDisplay';
-import { splitName, focusName, recoveryReading } from '../lib/trainDisplay';
+import { focusName, recoveryReading } from '../lib/trainDisplay';
 import Type from '../components/Type';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -212,187 +210,91 @@ export default function MesocycleBuilderScreen({ navigation }) {
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Training blocks" /></PageHeader>
       <FlashList
-        // The active block is already shown via ActiveMesoDashboard
-        // in the header; "All blocks" is the archive of past blocks.
+        // The active block is the open header; "Past blocks" are hairline rows below it.
         data={mesocycles.filter(m => !(m.isActive === 1 || m.isActive === true))}
         keyExtractor={m => m.id}
         contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
         ListHeaderComponent={
           <>
-            {/* ── Active plan (coach / manual built) ───── */}
-            {activePlan && (
-              <View style={[styles.planCard, live.planCard]}>
-                <View style={styles.planCardHead}>
-                  <Icon name="barbell" role="row" color={t.colors.primary} />
-                  <Type role="labelStrong">Your active plan</Type>
-                  {/* C5-P11-03 / C5-P11-05 / FB-20 (D96): this was the one
-                      place on the Train side that defined a block, and it
-                      described a product that does not exist -- an
-                      "optional layer you add on top", archived "in Past
-                      blocks below" as soon as it ends. Activation always
-                      creates a block (activatePlanWithBlock), there is no
-                      control for one, and a finished block stays active
-                      until the NEXT one is created, which is why it is
-                      missing from Past blocks during the decision window.
-                      The two facts worth keeping (your plan keeps going;
-                      you start the next block) are kept. */}
-                  <InfoTooltip
-                    size={14}
-                    text={BLOCK_DEFINITION}
+            {activeStats?.active ? (() => {
+              // The approved Training blocks: eyebrow, name, week line, the segment bar, one action.
+              const activeMeso = activeStats.active;
+              const currentWeek = getCurrentWeek(activeMeso);
+              const totalWeeks = activeMeso.durationWeeks || 4;
+              const finished = isBlockFinished(activeMeso);
+              const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
+              return (
+                <View style={styles.block}>
+                  <SectionLabel>Current block</SectionLabel>
+                  <ClampedName
+                    testID="mesocycle-plan-name"
+                    name={planHeadingName(activePlan?.name ?? activeMeso.name)}
+                    role="subject"
                   />
-                </View>
-                {t.redesign ? (
-                  // LOC-742 Step 5 (items 11, 43, 47): the same clamped heading as Train.
-                  <ClampedName testID="mesocycle-plan-name" name={planHeadingName(activePlan.name)} role="subject" />
-                ) : (
-                  <Text style={[styles.planCardName, live.planCardName]}>{planHeadingName(activePlan.name)}</Text>
-                )}
-                <Text style={[styles.planCardMeta, live.planCardMeta]}>
-                  {activePlan.splitType ? `${splitName(activePlan.splitType)} · ` : ''}
-                  {activePlan.workoutCount} workout{activePlan.workoutCount !== 1 ? 's' : ''}
-                </Text>
-                {activeStats?.active && (() => {
-                  const activeMeso = activeStats.active;
-                  const currentWeek = getCurrentWeek(activeMeso);
-                  const totalWeeks = activeMeso.durationWeeks || 4;
-                  const finished = isBlockFinished(activeMeso);
-                  const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
-                  return (
-                    <View style={styles.planWeekRow}>
-                      <Text style={[styles.planWeekLabel, live.planWeekLabel]}>
-                        {finished ? 'Block finished · choose your next block' : `Week ${currentWeek} of ${totalWeeks}${isDeload ? ' · recovery week' : ''}`}
-                      </Text>
-                      <View style={styles.planWeekBar}>
-                        {Array.from({ length: totalWeeks }, (_, i) => (
-                          <View
-                            key={i}
-                            style={[
-                              styles.planWeekDot,
-                              live.planWeekDot,
-                              i < currentWeek && [styles.planWeekDotActive, live.planWeekDotActive],
-                              i + 1 === activeMeso.deloadWeek && [styles.planWeekDotDeload, live.planWeekDotDeload],
-                            ]}
-                          />
-                        ))}
-                      </View>
-                      {/* FB-15 (D96): a finished block stays is_active = 1
-                          until the NEXT block is created, so it is neither
-                          in Past blocks nor offered the "View block
-                          summary" button below -- the one screen that
-                          answers "what did this block show" was unreachable
-                          for the whole decision window it exists to inform.
-                          isBlockFinished is the same predicate the label
-                          above already uses. */}
-                      {finished && (
-                        <Button
-                          title="View block summary"
-                          icon="document-text-outline"
-                          variant="tertiary"
-                          size="sm"
-                          fullWidth={false}
+                  <Type role="labelStrong" style={styles.weekLine}>
+                    {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}${isDeload ? ' · recovery week' : ''}`}
+                  </Type>
+                  <SegmentBar total={totalWeeks} done={finished ? totalWeeks : currentWeek - 1} current={!finished} />
+                  {/* FB-15 (D96): a finished block stays is_active = 1 until the NEXT block is created, so it is
+                      neither in Past blocks nor offered a summary; the one screen that answers "what did this
+                      block show" is reachable here for the whole decision window it exists to inform. */}
+                  {finished ? (
+                    <>
+                      <NavGroup>
+                        <NavRow
+                          first
+                          label="View block summary"
                           onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeMeso.id })}
-                          accessibilityLabel={`View summary of ${activeMeso.name ?? 'this block'}`}
                         />
-                      )}
-                    </View>
-                  );
-                })()}
-                {/* C5-P11-03 (D96): the old note told the user to "set a
-                    start date, duration and recovery week" -- three
-                    controls that do not exist anywhere in the app. The
-                    block is created with the plan, at a fixed length. */}
-                {!activeStats?.active && (
-                  <Text style={[styles.planCardNote, live.planCardNote]}>
-                    This is the training your coach built. Making a plan active also starts
-                    a training block of {BLOCK_PLANNED_WEEKS} weeks, the last of them a lighter
-                    recovery week. There is nothing to set up.
-                  </Text>
-                )}
+                      </NavGroup>
+                      <Button
+                        variant="primary"
+                        title="Start next block"
+                        onPress={() => navigation.goBack()}
+                        accessibilityLabel="Start next block, choose it on Train"
+                      />
+                    </>
+                  ) : null}
+                </View>
+              );
+            })() : activePlan ? (
+              // C5-P11-03 (D96): the block is created with the plan, at a fixed length; there is nothing to set up.
+              <View style={styles.block}>
+                <SectionLabel>Active programme</SectionLabel>
+                <ClampedName testID="mesocycle-plan-name" name={planHeadingName(activePlan.name)} role="subject" />
+                <Type role="sub" tone="muted">
+                  {`Making a plan active also starts a training block of ${BLOCK_PLANNED_WEEKS} weeks, the last of them a lighter recovery week.`}
+                </Type>
               </View>
-            )}
+            ) : null}
 
-            {/* ── Active block dashboard ───────────────── */}
-            {activeStats && (
-              <ActiveMesoDashboard
-                stats={activeStats}
-                currentWeek={getCurrentWeek(activeStats.active)}
-                finished={isBlockFinished(activeStats.active)}
-                showIdentity={!activePlan}
-              />
-            )}
+            {/* The block's weekly load and recovery: plain sections, no card. */}
+            {activeStats ? (
+              <ActiveMesoDashboard stats={activeStats} currentWeek={getCurrentWeek(activeStats.active)} />
+            ) : null}
 
-            {mesocycles.some(m => !(m.isActive === 1 || m.isActive === true)) && (
-              <Text style={[styles.historyLabel, live.historyLabel]}>Past blocks</Text>
-            )}
+            {mesocycles.some(m => !(m.isActive === 1 || m.isActive === true)) ? (
+              <SectionHeader title="Past blocks" />
+            ) : null}
           </>
         }
-        renderItem={({ item: meso }) => {
-          const isActive = meso.isActive === 1 || meso.isActive === true;
-          const currentWeek = getCurrentWeek(meso);
-          const totalWeeks = meso.durationWeeks || 4;
+        renderItem={({ item: meso, index }) => {
+          const dates = meso.startDate && safeDate(meso.startDate)
+            ? `${safeFormatDate(meso.startDate, 'MMM d')}${meso.endDate && safeDate(meso.endDate) ? ` · ${safeFormatDate(meso.endDate, 'MMM d')}` : ''}`
+            : '';
+          const detail = [dates, meso.focus ? focusName(meso.focus) : ''].filter(Boolean).join(' · ');
           return (
-            <View style={[styles.mesoCard, live.mesoCard]}>
-              <Text style={[styles.mesoName, live.mesoName]}>{meso.name}</Text>
-              <View style={styles.mesoMeta}>
-                {meso.startDate && safeDate(meso.startDate) && (
-                  <Text style={[styles.metaItem, live.metaItem]}>
-                    {safeFormatDate(meso.startDate, 'MMM d')}
-                    {meso.endDate && safeDate(meso.endDate) ? ` · ${safeFormatDate(meso.endDate, 'MMM d')}` : ''}
-                  </Text>
-                )}
-                {meso.focus ? <Text style={[styles.metaItem, live.metaItem]}>{focusName(meso.focus)}</Text> : null}
-              </View>
-              {!isActive && (
-                <Button
-                  title="View block summary"
-                  icon="document-text-outline"
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  // BlockReflection is a ProfileStack route and this screen is
-                  // PlansStack-only, so the bare navigate was silently dropped
-                  // and this button did nothing (D95, AUDIT-ROUTES 5.6 / 6).
-                  onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: meso.id })}
-                  accessibilityLabel={`View summary of ${meso.name}`}
-                />
-              )}
-              {isActive && (
-                <View style={styles.weekProgress}>
-                  <View style={styles.weekProgressHeader}>
-                    <Text style={[styles.weekLabel, live.weekLabel]}>Week {currentWeek} of {totalWeeks}</Text>
-                    <InfoTooltip
-                      size={13}
-                      text={
-                        `This block runs for ${totalWeeks} weeks` +
-                        (meso.deloadWeek ? `. Week ${meso.deloadWeek} is your lighter recovery week.` : '.') +
-                        '\n\nEach week your sets increase slightly until the recovery week, where the load drops so your body can absorb all the progress you have been making.\n\n' +
-                        // FB-20 (D96): it does NOT move to Past blocks when
-                        // the last week completes; it waits, still active,
-                        // until the next block is created.
-                        `When Week ${totalWeeks} is complete, the block is finished and waits for your decision. ` +
-                        'Your plan keeps running. It moves to Past blocks once your next block starts.'
-                      }
-                    />
-                  </View>
-                  <View style={styles.weekBar}>
-                    {Array.from({ length: totalWeeks }, (_, i) => (
-                      <View
-                        key={i}
-                        style={[
-                          styles.weekDot,
-                          live.weekDot,
-                          i < currentWeek && [styles.weekDotActive, live.weekDotActive],
-                          i + 1 === meso.deloadWeek && [styles.weekDotDeload, live.weekDotDeload],
-                        ]}
-                      />
-                    ))}
-                  </View>
-                  {meso.deloadWeek && (
-                    <Text style={[styles.deloadLabel, live.deloadLabel]}>Week {meso.deloadWeek} = recovery week · {currentWeek < meso.deloadWeek ? `${meso.deloadWeek - currentWeek} week${meso.deloadWeek - currentWeek !== 1 ? 's' : ''} away` : currentWeek === meso.deloadWeek ? 'this week' : 'done'}</Text>
-                  )}
-                </View>
-              )}
-            </View>
+            <NavGroup>
+              <NavRow
+                first={index === 0}
+                label={meso.name}
+                sub={detail || undefined}
+                // BlockReflection is a ProfileStack route and this screen is PlansStack-only, so the bare navigate
+                // was silently dropped (D95, AUDIT-ROUTES 5.6 / 6).
+                onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: meso.id })}
+                accessibilityLabel={`View summary of ${meso.name}`}
+              />
+            </NavGroup>
           );
         }}
         ListEmptyComponent={
@@ -426,79 +328,38 @@ export default function MesocycleBuilderScreen({ navigation }) {
             />
           )
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
       />
 
     </SafeAreaView>
   );
 }
 
-// ─── Active meso dashboard card ──────────────────────────────────────────────
+// ─── Active block: weekly load and recovery ──────────────────────────────────
 
-// CP-10 batch G (2026-07-11): ActiveMesoDashboard is a sibling function-
-// component scope (rendered via ListHeaderComponent, not prop-drilled
-// `live`/`t` from MesocycleBuilderScreen), so its own useTheme() call is
-// cleaner than threading two extra props through. Same shared
-// buildLiveStyles(t) as the parent screen.
-function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentity = false }) {
+// A sibling function-component scope (rendered via ListHeaderComponent), so its own useTheme() call is cleaner than
+// threading `t` through. Plain sections under the block header: no card, one muted caption each.
+function ActiveMesoDashboard({ stats, currentWeek }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
   const { tonnageBars, recovery, active } = stats;
-  const totalWeeks = active.durationWeeks || 4;
-  const progress = Math.min(1, (currentWeek - 1) / Math.max(totalWeeks - 1, 1));
-  const progressPct = `${Math.round(progress * 100)}%`;
   // A bar's fill (not text): the recovery week in the warning tone, this week in amber.
   const barInk = (i) => {
     if (i + 1 === active.deloadWeek) return t.colors.warning;
     return i + 1 === currentWeek ? t.colors.primary : t.colors.primaryDim;
   };
   const hasTonnage = tonnageBars.some(b => b.value > 0);
+  const readings = [
+    ['Soreness', recovery.soreness],
+    ['Fatigue', recovery.fatigue],
+    ['Joints', recovery.joint],
+  ].filter(([, v]) => v != null);
 
   return (
-    <View style={[styles.dashCard, live.dashCard]}>
-      {/* F-158: with a plan on screen the plan card above already names the plan and its week, so this card carries
-          only what is new (the block's weekly load and recovery) and no longer repeats the name, an Active badge
-          and the week. A block with no plan card (the plan was archived or removed) keeps its name and week here,
-          so nothing is lost. */}
-      {showIdentity ? (
-        <>
-          {t.redesign ? (
-            // The block's name is the plan's heading name (activatePlanWithBlock is given planHeadingName), so it reads
-            // the same here as on Train and Plan detail, and is no longer cut to one line.
-            <ClampedName testID="mesocycle-block-name" name={planHeadingName(active.name)} role="section" />
-          ) : (
-            <Text style={[styles.dashName, live.dashName]} numberOfLines={1}>{active.name}</Text>
-          )}
-          <Text style={[styles.dashWeek, live.dashWeek]}>
-            {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}`}
-            {active.focus ? `  ·  ${focusName(active.focus)}` : ''}
-          </Text>
-          <View style={[styles.progTrack, live.progTrack]}>
-            <View style={[styles.progFill, live.progFill, { width: progressPct }]} />
-          </View>
-        </>
-      ) : (
-        <Type role="label" accessibilityRole="header">{active.focus ? `This block: ${focusName(active.focus).toLowerCase()}` : 'This block'}</Type>
-      )}
-
-      {/* Weekly tonnage BarChart */}
+    <View style={styles.dash}>
       {hasTonnage && (
         <View style={styles.tonnageWrap}>
           <Type role="detail" tone="muted">Weekly load (kg moved)</Type>
-          {/* CP-10 batch G: the bar colour ternary resolves HERE, at render
-              time, from the live theme -- the same deload/current/rest
-              mapping loadActiveStats() bakes into frontColor (left in place
-              but unused), the same wk+1 indexing, and the same
-              getCurrentWeek(active) value (the parent passes it from the
-              identical stats.active object). The mapping is byte-identical,
-              only WHERE the colour resolves changes, so a theme flip
-              recolours the chart without waiting for a data reload. */}
           <SvgBarSparkline
-            data={tonnageBars.map((b, i) => ({
-              value: b.value,
-              label: b.label,
-              color: barInk(i),
-            }))}
+            data={tonnageBars.map((b, i) => ({ value: b.value, label: b.label, color: barInk(i) }))}
             width={tonnageBars.length * 30}
             height={60}
             barWidth={24}
@@ -509,38 +370,15 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
         </View>
       )}
 
-      {/* Recovery row */}
-      {(recovery.soreness != null || recovery.fatigue != null) && (
+      {readings.length > 0 && (
         <View style={styles.recovWrap}>
-          <View style={styles.recovHeaderRow}>
-            <Type role="detail" tone="muted">Recovery</Type>
-            {/* O25: bare decimals with no scale or direction; wording aligned
-                with ReadinessCards.js's own corrected tooltip (T21/O9 fix). */}
-            <InfoTooltip
-              size={13}
-              text="Scored 1–5, where lower is better for Soreness and Fatigue (1 = fresh, 5 = very sore or tired). Joints is the same scale, where 1 = comfortable. It is an average in which your most recent week counts most and older sessions count less and less."
-            />
-          </View>
-          <View style={styles.recovRow}>
-            {recovery.soreness != null && (
-              <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.soreness)}</Text>
-                <Text style={[styles.recovLabel, live.recovLabel]}>Soreness</Text>
-              </View>
-            )}
-            {recovery.fatigue != null && (
-              <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.fatigue)}</Text>
-                <Text style={[styles.recovLabel, live.recovLabel]}>Fatigue</Text>
-              </View>
-            )}
-            {recovery.joint != null && (
-              <View style={styles.recovItem}>
-                <Text style={[styles.recovValue, live.recovValue]}>{recoveryReading(recovery.joint)}</Text>
-                <Text style={[styles.recovLabel, live.recovLabel]}>Joints</Text>
-              </View>
-            )}
-          </View>
+          {/* O25: scored 1 to 5 with the direction said, as ReadinessCards.js does. */}
+          <Type role="detail" tone="muted">Recovery, 1 is fresh and 5 is very sore or tired</Type>
+          <NavGroup>
+            {readings.map(([label, value], i) => (
+              <NavRow key={label} first={i === 0} label={label} sub={recoveryReading(value)} chevron={false} />
+            ))}
+          </NavGroup>
         </View>
       )}
     </View>
@@ -551,115 +389,18 @@ function ActiveMesoDashboard({ stats, currentWeek, finished = false, showIdentit
 
 const styles = StyleSheet.create({
   safe:  { flex: 1, backgroundColor: colors.background },
-  list:  { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-
-  historyLabel: {
-    ...type.label, color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-
-  // Active dashboard
-  dashCard: {
-    backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg,
-    gap: spacing.md, marginBottom: spacing.xl,
-  },
-  dashHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dashName:   { ...type.title, color: colors.textPrimary },
-  dashWeek:   { ...type.num('caption'), color: colors.textSecondary },
-  progTrack:  { height: 4, borderRadius: radius.xs, backgroundColor: colors.surface2, overflow: 'hidden' },
-  progFill:   { height: '100%', borderRadius: radius.xs, backgroundColor: colors.primary },
+  list:  { paddingBottom: spacing.xxl },
+  block: { gap: spacing.sm, marginBottom: spacing.lg },
+  weekLine: { marginTop: spacing.xs },
+  dash: { gap: spacing.lg, marginBottom: spacing.lg },
   tonnageWrap: { gap: spacing.xs },
   recovWrap: { gap: spacing.xs },
-  recovHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  // F-158: each reading is a label and its figure on one row (the figure now carries its scale and a word, which
-  // did not fit three across at the largest text size), the label first, wrapping rather than cutting.
-  recovRow:   { gap: spacing.sm },
-  recovItem:  { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
-  recovValue: { ...type.num('bodyStrong'), color: colors.textPrimary },
-  recovLabel: { fontSize: fontSize.micro, color: colors.textMuted },
-
-  // Meso list cards
-  mesoCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg,
-    gap: spacing.md,
-  },
-  mesoName:   { ...type.title, color: colors.textPrimary },
-  mesoMeta:   { flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' },
-  metaItem:   { fontSize: fontSize.sm, color: colors.textSecondary },
-
-  planCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.lg, gap: spacing.xs, marginBottom: spacing.lg,
-  },
-  planCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'space-between' },
-  planCardName: { ...type.h3, color: colors.textPrimary },
-  planCardMeta: { fontSize: fontSize.sm, color: colors.textSecondary },
-  planCardNote: {
-    ...type.bodySm, color: colors.textMuted, marginTop: spacing.sm,
-  },
-  weekProgress: { gap: spacing.sm },
-  weekProgressHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  weekLabel:  { ...type.num('label'), color: colors.textSecondary },
-  weekBar:    { flexDirection: 'row', gap: spacing.sm },
-  weekDot:    { flex: 1, height: 8, borderRadius: radius.xs, backgroundColor: colors.surface2 },
-  weekDotActive: { backgroundColor: colors.primary },
-  weekDotDeload: { backgroundColor: withAlpha(colors.warning, 0.502) },
-  deloadLabel: { ...type.num('caption'), color: colors.textSecondary },
-
-  // Empty
   skeletonWrap: { gap: spacing.md },
-
-  // Plan card week indicator
-  planWeekRow:       { gap: spacing.xs, marginTop: spacing.sm },
-  planWeekLabel:     { ...type.num('label'), color: colors.primary },
-  planWeekBar:       { flexDirection: 'row', gap: spacing.xs },
-  planWeekDot:       { flex: 1, height: 6, borderRadius: radius.hair, backgroundColor: colors.surface2 },
-  planWeekDotActive: { backgroundColor: colors.primary },
-  planWeekDotDeload: { backgroundColor: withAlpha(colors.warning, 0.502) },
 });
 
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this screen's two function-component scopes (MesocycleBuilderScreen
-// and ActiveMesoDashboard) so they can never drift out of step with each
-// other or the frozen block. Pure layout keys (flex/gap/padding/height/
-// borderRadius/borderWidth/fontWeight, no colour/fontSize/type token) are
-// correctly omitted -- there is nothing to unfreeze for them.
-//
-// NOTE (flag resolved at lead review, batch G): loadActiveStats() above
-// bakes colors.warning/colors.primary/colors.primaryDim into each
-// tonnageBars[].frontColor at DATA-LOAD time. Converting those literals in
-// place would have left the chart on stale colours until the next screen
-// focus, so instead the SvgBarSparkline call site in ActiveMesoDashboard
-// resolves the identical ternary at RENDER time from t.colors; frontColor
-// stays baked (byte-identical loader) but is no longer read.
+// The one colour-bearing style that moves with the live theme.
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    historyLabel: { ...t.type.label, color: t.colors.textSecondary },
-    dashCard: { backgroundColor: t.colors.surface },
-    dashName: { ...t.type.title, color: t.colors.textPrimary },
-    dashWeek: { ...t.type.num('caption'), color: t.colors.textSecondary },
-    progTrack: { backgroundColor: t.colors.surface2 },
-    progFill: { backgroundColor: t.colors.primary },
-    recovValue: { ...t.type.num('bodyStrong'), color: t.colors.textPrimary },
-    recovLabel: { fontSize: t.fontSize.micro, color: t.colors.textMuted },
-    mesoCard: { backgroundColor: t.colors.surface },
-    mesoName: { ...t.type.title, color: t.colors.textPrimary },
-    metaItem: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    planCard: { backgroundColor: t.colors.surface },
-    planCardName: { ...t.type.h3, color: t.colors.textPrimary },
-    planCardMeta: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    planCardNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    weekLabel: { ...t.type.num('label'), color: t.colors.textSecondary },
-    weekDot: { backgroundColor: t.colors.surface2 },
-    weekDotActive: { backgroundColor: t.colors.primary },
-    weekDotDeload: { backgroundColor: withAlpha(t.colors.warning, 0.502) },
-    deloadLabel: { ...t.type.num('caption'), color: t.colors.textSecondary },
-    planWeekLabel: { ...t.type.num('label'), color: t.colors.primary },
-    planWeekDot: { backgroundColor: t.colors.surface2 },
-    planWeekDotActive: { backgroundColor: t.colors.primary },
-    planWeekDotDeload: { backgroundColor: withAlpha(t.colors.warning, 0.502) },
   };
 }

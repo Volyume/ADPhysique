@@ -535,7 +535,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         </Type>
         <NavRow
           icon="train"
-          label="Adjust training"
+          label="Adjust training plan"
           sub="Opens the Train tab"
           onPress={() => navigateCrossTab(navigation, 'PlansTab', 'PlanUpdate')}
         />

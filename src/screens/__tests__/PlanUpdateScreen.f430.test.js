@@ -27,8 +27,8 @@ describe('F-430 the intro and the goal row agree', () => {
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
   });
 
-  test('the header is "Adjust training", the name the Coach row now uses', () => {
-    expect(SRC).toContain('<BackHeader title="Adjust training" />');
+  test('the header is "Adjust training plan", the name the Train and Coach rows use', () => {
+    expect(SRC).toContain('<BackHeader title="Adjust training plan" />');
   });
 });
 
