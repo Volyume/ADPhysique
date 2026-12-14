@@ -193,7 +193,7 @@ describe('PHASES 9 + 44: plan lifecycle laws (D97-11..17)', () => {
     expect(ins.slice(0, 3600)).toMatch(/is_library, is_active, is_archived, source_programme_id/);
     for (const fn of ['archivePlan', 'unarchivePlan', 'archiveOtherUserPlans']) {
       const f = db.slice(db.indexOf(`export async function ${fn}`));
-      expect(f.slice(0, 800)).toMatch(/_scheduleSync\(\)/);
+      expect(f.slice(0, 1400)).toMatch(/_scheduleSync\(\)/); // window widened for LOC-1117 (archivePlan also ends the block)
     }
   });
 

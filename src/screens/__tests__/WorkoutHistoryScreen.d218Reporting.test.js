@@ -278,6 +278,12 @@ test('fixture sanity: the retired id really resolves to its survivor', () => {
   expect(RETIRED_ID).not.toBe(SURVIVOR_ID);
 });
 
+// LOC-1117 (CEO ruling c): the filter is one plain row that opens a picker; choose a filter by opening it and tapping the option.
+async function pickFilter(tree, label) {
+  await act(async () => { tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Filter: ') && typeof n.props.onPress === 'function')[0].props.onPress(); });
+  await act(async () => { tree.root.findByProps({ accessibilityLabel: label }).props.onPress(); });
+}
+
 describe('F-2: the session names every exercise that has a logged set (in the summary payload, not on the row: LOC-976 D9)', () => {
   test('a deleted custom exercise, a retired id and a snapshot-only exercise are all named, in first-logged order', async () => {
     const navigate = jest.fn();
@@ -331,9 +337,9 @@ describe('F-2: search and the Upper / Lower chips read the same names and muscle
   test('the Lower chip finds a session made only of a deleted custom exercise (muscle from its row)', async () => {
     getWorkoutSetsForWorkoutIds.mockResolvedValue([setRow('d1', 'w1', 'ex-custom-gone', 1000)]);
     const tree = await mount();
-    await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Filter: Lower' }).props.onPress(); });
+    await pickFilter(tree, 'Lower');
     expect(sessionRows(tree).length).toBe(1);
-    await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Filter: Upper' }).props.onPress(); });
+    await pickFilter(tree, 'Upper');
     expect(sessionRows(tree).length).toBe(0);
   });
 });

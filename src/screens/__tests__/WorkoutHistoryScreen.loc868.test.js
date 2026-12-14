@@ -203,7 +203,7 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(text).toContain('1 session');
   });
 
-  test('F-225: sessions sit under month headings ("This month", a month name, a month and year)', async () => {
+  test('F-225: sessions sit under month headings (the month name, a month and year, a month and year)', async () => {
     const lastYear = new Date(new Date().getFullYear() - 1, 5, 14, 10).getTime();
     getRecentCompletedWorkouts.mockResolvedValue([
       workout('w-new'),
@@ -213,11 +213,12 @@ describe('the frame: header, month sections, hairline rows', () => {
     getWorkoutSetsForWorkoutIds.mockResolvedValue([]);
     const tree = await mount();
     const text = textOf(tree);
-    expect(text.indexOf('This month')).toBeGreaterThan(-1);
+    const thisMonth = new Date().toLocaleString('en-GB', { month: 'long' });
+    expect(text.indexOf(thisMonth)).toBeGreaterThan(-1);
     expect(text).toContain(`June ${new Date().getFullYear() - 1}`);
-    expect(text.indexOf('This month')).toBeLessThan(text.indexOf(`June ${new Date().getFullYear() - 1}`));
+    expect(text.indexOf(thisMonth)).toBeLessThan(text.indexOf(`June ${new Date().getFullYear() - 1}`));
     const headings = tree.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.type === 'Text');
-    expect(headings.map((h) => flattenText(h.props.children))).toEqual(expect.arrayContaining(['This month', `June ${new Date().getFullYear() - 1}`]));
+    expect(headings.map((h) => flattenText(h.props.children))).toEqual(expect.arrayContaining([thisMonth, `June ${new Date().getFullYear() - 1}`]));
   });
 
   test('F-231, D9: a row has no View summary, Repeat or Delete button and no control beside its chevron; one tap opens the summary and a hold holds the actions', async () => {
@@ -234,13 +235,14 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
   });
 
-  test('F-212: a row prints each fact once, in one line ("50 min · 20 sets · 17,192 kg lifted"), with no repeated word', async () => {
+  test('F-212: a row prints each fact once, in one line ("50 min · 20 sets"; the load lifted is on the summary, LOC-1117), with no repeated word', async () => {
     getWorkoutSetsForWorkoutIds.mockResolvedValue(
       Array.from({ length: 20 }, (_, i) => setRow(`s${i}`, 'w1', 'ex-bench', { weight: 85.96, actualReps: 10 })),
     );
     const tree = await mount();
     const text = textOf(tree);
-    expect(text).toMatch(/50 min · 20 sets · 17,192 kg lifted/);
+    expect(text).toMatch(/50 min · 20 sets/);
+    expect(text).not.toMatch(/lifted/);
     expect(text.replace(/ \| /g, ' ')).not.toMatch(REPEATED_WORD);
     expect((text.match(/\bmin\b/g) || [])).toHaveLength(1);
     expect((text.match(/\bsets\b/g) || [])).toHaveLength(1);
@@ -262,20 +264,12 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(roots.map((r) => r.props.first)).toEqual([true, false]);
   });
 
-  // LOC-976 D8: the chips were drawn as 48 dp outlined boxes in a 3 + 2 grid (a local `filterChip` style of flexGrow 1 and
-  // flexBasis 30%), a container the kit does not draw, and their labels stayed under the chrome cap while the page read at 2.0x.
-  test('D8: the filter chips are the shared Chip at its own width, wrapping, with no local container style and a label that scales with the page', async () => {
+  // LOC-1117 (CEO ruling c): the five filter chips became one plain Filter row that opens a picker; no chip is drawn on the page.
+  test('the filter is one plain row that opens a picker, with no chip row and no horizontal scroller', async () => {
     const tree = await mount();
-    const chips = tree.root.findAllByType(Chip);
-    expect(chips).toHaveLength(5);
-    for (const c of chips) {
-      expect(c.props.style).toBeUndefined();
-      // the 2.0x label cap is Chip's own redesign default (components/__tests__/chipContainer.loc976.guard.test.js), not a prop here
-      expect(c.props.maxFontSizeMultiplier).toBeUndefined();
-    }
-    expect(SCREEN_SOURCE).toMatch(/filterRow: \{[^}]*flexWrap: 'wrap'/);
-    expect(SCREEN_SOURCE).not.toMatch(/filterChip|flexBasis/);
-    // no horizontal scroller is left for the chips (one that scrolls can cut a chip at the page edge)
+    expect(tree.root.findAllByType(Chip)).toHaveLength(0);
+    expect(SCREEN_SOURCE).toContain('<ChoiceSheet');
+    expect(SCREEN_SOURCE).not.toMatch(/filterChip|flexBasis|filterRow/);
     expect(tree.root.findAllByType(ScrollView).filter((s) => s.props.horizontal)).toHaveLength(0);
   });
 });

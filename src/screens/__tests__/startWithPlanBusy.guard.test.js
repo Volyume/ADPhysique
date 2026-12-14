@@ -40,7 +40,7 @@ function checkScreen(name, source) {
   });
 
   test(`${name} passes preparingPlan to the no-plan EmptyState as busy`, () => {
-    expect(source).toMatch(/onAction=\{handleStartWithPlanPress\}[\s\S]{0,200}busy=\{preparingPlan\}/);
+    expect(source).toMatch(/onAction=\{(handleStartWithPlanPress|handleChooseProgramme)\}[\s\S]{0,200}busy=\{preparingPlan\}/);
   });
 }
 

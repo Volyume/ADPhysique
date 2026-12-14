@@ -23,7 +23,7 @@
  *
  * The facts line is `date · minutes` (Train passes only the workout). Given
  * `stats` (All sessions: the session report's counts) it also prints the
- * working sets and the load lifted, each once, and "No sets logged" for a
+ * working sets, once, and "No sets logged" for a
  * session with none (src/lib/historyGroups.js, `sessionFactParts`).
  *
  * At the phone's largest text size the text wraps whole and the row grows; no
@@ -51,13 +51,12 @@ const DIFFICULTY_WORDS = ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal']
  *   onRepeat?: Function|null,
  *   onOptions?: Function|null,
  *   stats?: { setCount?: number, workingSetCount?: number, tonnage?: number }|null,
- *   units?: string,
  *   atMs?: number|null,
  *   first?: boolean,
  * }} props
  */
 export default function RecentSessionCard({
-  workout, onPress, onRepeat = null, onOptions = null, stats = null, units = 'kg', atMs = null, first = false,
+  workout, onPress, onRepeat = null, onOptions = null, stats = null, atMs = null, first = false,
 }) {
   const t = useTheme();
   // D214 (PR-9): the routine's name, else the session's own `name`, else
@@ -72,7 +71,7 @@ export default function RecentSessionCard({
   const diff = Number(workout.sessionDifficulty);
   const diffWord = Number.isInteger(diff) && diff >= 1 && diff <= 5 ? DIFFICULTY_WORDS[diff] : null;
   const factParts = stats
-    ? sessionFactParts({ durationMinutes: workout.durationMinutes, ...stats }, units)
+    ? sessionFactParts({ durationMinutes: workout.durationMinutes, ...stats })
     : (workout.durationMinutes ? [`${workout.durationMinutes} min`] : []);
   const facts = factParts.join(SEP);
   const hasNotes = typeof workout.notes === 'string' && workout.notes.trim().length > 0;

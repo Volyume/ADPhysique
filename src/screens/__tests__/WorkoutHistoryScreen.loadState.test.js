@@ -157,6 +157,12 @@ function deferred() {
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
+// LOC-1117 (CEO ruling c): the filter is one plain row that opens a picker; choose a filter by opening it and tapping the option.
+async function pickFilter(tree, label) {
+  await act(async () => { tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Filter: ') && typeof n.props.onPress === 'function')[0].props.onPress(); });
+  await act(async () => { tree.root.findByProps({ accessibilityLabel: label }).props.onPress(); });
+}
+
 describe('WorkoutHistoryScreen load states', () => {
   afterEach(() => {
     jest.clearAllMocks();
@@ -239,9 +245,7 @@ describe('WorkoutHistoryScreen load states', () => {
     });
     await flush();
 
-    act(() => {
-      tree.root.findByProps({ accessibilityLabel: 'Filter: Upper' }).props.onPress();
-    });
+    await pickFilter(tree, 'Upper');
 
     let text = flattenText(tree.toJSON());
     expect(text).toContain('No upper sessions found');
@@ -379,9 +383,7 @@ describe('WorkoutHistoryScreen load states', () => {
     // filter being bypassed.
     act(() => { search.props.onChangeText('PUSH pull LEGS'); });
     expect(flattenText(tree.toJSON())).not.toContain('No matches for');
-    act(() => {
-      tree.root.findByProps({ accessibilityLabel: 'Filter: This month' }).props.onPress();
-    });
+    await pickFilter(tree, 'This month');
     expect(flattenText(tree.toJSON())).toContain('No matches for "PUSH pull LEGS"');
   });
 

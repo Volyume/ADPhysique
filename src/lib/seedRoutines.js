@@ -2505,8 +2505,20 @@ export const LIBRARY_PLANS = [
 LIBRARY_PLANS.push(...BAND_LIBRARY_PLANS);
 // ─── Seed function ────────────────────────────────────────────────────────────
 
-export async function seedRoutinesIfNeeded(userId) {
-  if (!userId) return;
+// LOC-1117: Today and the Plan library both call this when they open. The
+// name dedupe below reads the library before it writes, so two overlapping runs
+// both saw an empty library and created every plan twice. Overlapping calls
+// now share the one run in flight.
+let seedInFlight = null;
+export function seedRoutinesIfNeeded(userId) {
+  if (!userId) return Promise.resolve();
+  if (!seedInFlight) {
+    seedInFlight = seedRoutinesOnce(userId).finally(() => { seedInFlight = null; });
+  }
+  return seedInFlight;
+}
+
+async function seedRoutinesOnce(userId) {
 
   // One try/catch spans the whole of this function, so until now a throw
   // anywhere in roughly a hundred lines reported as the same context-free

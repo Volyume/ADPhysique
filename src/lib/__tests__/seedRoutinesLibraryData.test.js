@@ -41,7 +41,7 @@ const SOURCE = path.resolve(__dirname, '../seedRoutines.js');
 function loadSeedData() {
   const src = fs.readFileSync(SOURCE, 'utf8');
   const start = src.indexOf('export const LIBRARY_PLANS = [');
-  const end = src.indexOf('export async function seedRoutinesIfNeeded');
+  const end = src.indexOf('let seedInFlight = null;');
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   // eslint-disable-next-line no-new-func

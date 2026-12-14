@@ -28,7 +28,8 @@
  */
 
 import { getRecentCheckins } from './database';
-import { getBlockStatus, blockCompletionState, BLOCK_COMPLETION } from './mesocycle';
+import { blockCompletionState, BLOCK_COMPLETION } from './mesocycle';
+import { blockWeekFacts } from './blockWeek';
 import { planHeadingName } from './planDisplay';
 import { structureSignature } from './programmeEpoch';
 
@@ -667,10 +668,7 @@ async function buildProgrammeReview(userId, activeBlock) {
     const n = typeof v === 'number' ? v : new Date(v).getTime();
     return Number.isFinite(n) ? n : null;
   };
-  const activeStatus = getBlockStatus(
-    activeBlock?.startDate ?? activeBlock?.createdAt ?? Date.now(),
-    activeBlock?.plannedWeeks ?? activeBlock?.durationWeeks ?? 5,
-  );
+  const activeStatus = blockWeekFacts(activeBlock ?? {});
   // C18 adversarial closure A1: ONE definition of "this historical block was
   // genuinely completed", shared with the structure memory. It used to accept
   // any ledger-bearing row, which counted a block the user WALKED AWAY from
@@ -791,15 +789,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
   }
 
   const blockStatus = activeBlock
-    ? getBlockStatus(
-        activeBlock.startDate ?? activeBlock.createdAt ?? Date.now(),
-        // Wave 2 (2026-07-30): plannedWeeks is the authoritative schedule-
-        // length field; durationWeeks is kept in lockstep with it, so it is
-        // only a fallback here, never plannedWeeks' own hardcoded default
-        // (that was root cause #2 of the "Week 2 of 5" vs "of 6" bug --
-        // getBlockStatus no longer accepts a default at all).
-        activeBlock.plannedWeeks ?? activeBlock.durationWeeks ?? 5,
-      )
+    ? blockWeekFacts(activeBlock) // LOC-1117: the one reading every screen shares (mesocycle.js)
     : null;
 
   // C6 Phase 1 seam 2 (D97): every signal detectSignals produces speaks

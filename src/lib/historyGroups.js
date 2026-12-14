@@ -8,14 +8,13 @@
  *   - what a tap on a calendar day means: nothing trained, one session (open
  *     it), several (show how many and list them);
  *   - the one detail line of a session row, each fact printed once, joined with
- *     the one separator: "50 min · 20 sets · 17,192 kg lifted";
+ *     the one separator: "50 min · 20 sets";
  *   - the scope line of a search that has only read the loaded page.
  *
  * Pure: no I/O, no store, no randomness. Display only; stored sessions are never
  * changed. Dates are read in the phone's own local day (dayKey.js).
  */
 import { formatDate, joinSep } from './displayFormat';
-import { formatNumber, formatWithUnit } from './format';
 import { workoutDayMs } from './workoutDate';
 import { localDayKey } from './dayKey';
 
@@ -28,8 +27,8 @@ export function monthKeyOf(ms) {
 }
 
 /**
- * The heading of a month section: "This month" for the month `nowMs` is in, the
- * month's name for another month of the same year, name and year for an earlier
+ * The heading of a month section: the month's name ("December") for a month of the
+ * same year as `nowMs` (the current month too: the approved frame names it), name and year for an earlier
  * year.
  * @param {number} ms
  * @param {number} [nowMs]
@@ -37,8 +36,7 @@ export function monthKeyOf(ms) {
 export function monthTitleOf(ms, nowMs = Date.now()) {
   const d = new Date(validMs(ms) ? ms : nowMs);
   const now = new Date(validMs(nowMs) ? nowMs : Date.now());
-  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) return 'This month';
-  const name = formatDate(d, 'month');
+    const name = formatDate(d, 'month');
   return d.getFullYear() === now.getFullYear() ? name : `${name} ${d.getFullYear()}`;
 }
 
@@ -120,15 +118,15 @@ export function sessionCountLabel(count) {
 
 /**
  * The facts of one session row, each printed once, in the one order: minutes,
- * working sets, load lifted. A session with no sets says so in place of the
- * sets and the load, never "0 sets · 0 kg lifted"; a session with only warm-ups
- * says that.
+ * working sets. (The load lifted is on the session summary, not the row: LOC-1117.)
+ * A session with no sets says so in place of the sets, never "0 sets"; a session
+ * with only warm-ups says that.
  * @param {{ durationMinutes?: number|null, setCount?: number, workingSetCount?: number, tonnage?: number }} facts
  * @param {string} [units]
  * @returns {string[]}
  */
-export function sessionFactParts(facts, units = 'kg') {
-  const { durationMinutes, setCount = 0, workingSetCount = 0, tonnage = 0 } = facts || {};
+export function sessionFactParts(facts) {
+  const { durationMinutes, setCount = 0, workingSetCount = 0 } = facts || {};
   const parts = [];
   const minutes = Number(durationMinutes);
   if (Number.isFinite(minutes) && minutes > 0) parts.push(`${Math.round(minutes)} min`);
@@ -138,14 +136,14 @@ export function sessionFactParts(facts, units = 'kg') {
     parts.push('Warm-ups only');
   } else {
     parts.push(`${workingSetCount} set${workingSetCount === 1 ? '' : 's'}`);
-    if (tonnage > 0) parts.push(`${formatWithUnit(formatNumber(Math.round(tonnage)), units)} lifted`);
+    // LOC-1117 (CEO ruling c, R297): the load lifted is not on the list row; the session summary it opens carries it.
   }
   return parts;
 }
 
-/** The facts of a session row as the one line: "50 min · 20 sets · 17,192 kg lifted". */
-export function sessionFactLine(facts, units = 'kg') {
-  return joinSep(sessionFactParts(facts, units));
+/** The facts of a session row as the one line: "50 min · 20 sets". */
+export function sessionFactLine(facts) {
+  return joinSep(sessionFactParts(facts));
 }
 
 /**

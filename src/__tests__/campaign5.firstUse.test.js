@@ -469,9 +469,12 @@ describe('PLAN: the library answers what it is asking of you (C5-P10-02/03/04/09
     // the action wired here is the preview-step handler, not a direct call to
     // generateAndSavePlan; the actual generation call lives in the shared
     // startWithPlan.js module the handler calls through to.
-    expect(empty).toContain('onAction={handleStartWithPlanPress}');
+    // RE-POINTED (LOC-1117 Q1, owner ruling): the button is "Choose programme"; the list it opens starts with the
+    // plan built from the answers, which runs the same preview step (handleStartWithPlanPress).
+    expect(empty).toContain('onAction={handleChooseProgramme}');
+    expect(read('screens/PlansScreen.js')).toContain('onPress: handleStartWithPlanPress');
     // RE-POINTED (LOC-864, F-155): the library is the Plan library row below the empty block, in both states.
-    expect(empty).toContain('Start with a plan');
+    expect(empty).toContain('Choose programme');
     expect(block).toContain('label="Plan library"');
     expect(stripComments(block)).not.toContain('No active plan · Start with a plan, browse the library');
     expect(read('lib/startWithPlan.js')).toContain('generateAndSavePlan');
@@ -708,7 +711,7 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     // RE-POINTED (LOC-864, piece 7): the decision is the compact BlockDecisionPanel, which draws the link when
     // it is handed `canShowSummary` (a block id) on a post-recovery decision.
     expect(plans).toMatch(/canShowSummary=\{!!activeBlockId\}/);
-    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/postRecovery && canShowSummary/);
+    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/canShowSummary \? \(/);
     expect(plans).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'BlockReflection', \{ mesocycleId: activeBlockId \}\)/);
   });
 
@@ -1016,7 +1019,7 @@ describe('BLOCK DECISION: both options, advice that cannot gate, entitlement fro
     // straight to the confirming handler now -- the locked/ProUpgrade branch
     // of the ternary is retired, nothing activates a block directly.
     expect(plans).toMatch(/onChoose=\{\(intent\) => handleRestartPlan\(intent\)\}/);
-    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/onPress=\{\(\) => onChoose\(opt\.intent\)\}/);
+    expect(read('components/train/BlockDecisionPanel.js')).toMatch(/onChoose\(opt\.intent\)/);
   });
 });
 

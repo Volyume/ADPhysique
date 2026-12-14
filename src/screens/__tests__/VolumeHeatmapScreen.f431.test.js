@@ -62,15 +62,16 @@ describe('F-431 the same fact once', () => {
 });
 
 describe('F-431 period chips fit and the mini charts say what they are', () => {
-  test('both window controls are ScalePicker, with their spoken prefixes', () => {
-    expect((SRC.match(/<ScalePicker/g) || []).length).toBe(2);
+  test('both window controls are the one SegmentedControl, with their spoken prefixes', () => {
+    expect((SRC.match(/<SegmentedControl/g) || []).length).toBe(2);
     expect(SRC).not.toMatch(/<WindowChips/);
     expect(SRC).toContain('accessibilityLabel: `volume window: ${w.label}`');
     expect(SRC).toContain('accessibilityLabel: `volume trend window: ${w.label}`');
   });
 
   test('a line says once that each bar is a week, and each chart\'s spoken name says what it shows', () => {
-    expect(SRC).toContain('Each bar is one week of sets for that muscle. The last bar is this week so far.');
+    // LOC-1117 Q21 (owner ruling): the paragraph is gone; each chart's spoken name keeps saying what it shows.
+    expect(SRC).not.toContain('Each bar is one week of sets for that muscle.');
     expect(SRC).toMatch(/accessibilityLabel=\{`\$\{MUSCLE_DISPLAY_NAMES\[muscle\]\} sets a week, last \$\{weeks\} weeks, one bar a week/);
   });
 });

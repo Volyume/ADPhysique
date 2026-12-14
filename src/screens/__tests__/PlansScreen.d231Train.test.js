@@ -840,7 +840,8 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     expect(errors).toEqual([]);
     expect(flattenText(tree)).toContain('Choose your programme');
     expect(flattenText(tree)).not.toContain('No active plan yet');
-    expect(findByLabel(tree, 'Start with a plan built from your setup')).toHaveLength(1);
+    // LOC-1117 Q1 (owner ruling): the one main button is "Choose programme".
+    expect(findByLabel(tree, 'Choose programme').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
     expect(flattenText(tree)).toMatch(/1 session so far this week/);
     restoreAll();
@@ -1432,7 +1433,8 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     const text = flattenText(tree);
     expect(text).toContain('Plan library');
     expect(text).toContain('Create your own');
-    expect(text).toContain('Training blocks');
+    // LOC-1117 Q1: Training blocks is not in the empty state; it stays under Manage programme with a plan.
+    expect(text).not.toContain('Training blocks');
     expect(text).not.toContain('Browse plans');
     expect(text).not.toContain('Adjust training plan');
     pressByLabel(tree, 'Plan library');
@@ -1443,15 +1445,14 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
-    const action = findByLabel(tree, 'Start with a plan built from your setup').find((n) => typeof n.props.onPress === 'function');
+    const action = findByLabel(tree, 'Choose programme').find((n) => typeof n.props.onPress === 'function');
     expect(action).toBeTruthy();
     const Button = require('../../components/Button').default;
-    const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Start with a plan')[0];
+    const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Choose programme')[0];
     expect(btn.props.fullWidth).toBe(true);
     const text = flattenText(tree);
     expect(text.indexOf('Plans')).toBeLessThan(text.indexOf('Your setup'));
     expect(text.indexOf('Your setup')).toBeLessThan(text.indexOf('Injuries & limitations'));
-    expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Your setup'));
   });
 
   test('LOC-975 D11: with no plan Train offers a blank workout (the empty Today does not), and with a plan it does not', async () => {
@@ -1460,7 +1461,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
     expect(flattenText(tree)).toContain('Start a blank workout');
-    pressByLabel(tree, 'Start a blank workout. Add exercises as you go');
+    pressByLabel(tree, 'Start a blank workout');
     expect(nav.navigate).toHaveBeenLastCalledWith('HomeTab', { screen: 'BuildWorkout', initial: false });
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });

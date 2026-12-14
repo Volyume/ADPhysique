@@ -6461,10 +6461,29 @@ export async function ensureAuthoredPlanFacts(programmeId) {
 
 export async function archivePlan(planId) {
   const d = await db();
-  await d.runAsync(
-    'UPDATE programmes SET is_active = 0, is_archived = 1, updated_at = ? WHERE id = ?',
-    [Date.now(), planId],
+  const now = Date.now();
+  // LOC-1117 Q11: archiving the ACTIVE plan ends its block too (as a switch does).
+  const programme = await d.getFirstAsync(
+    'SELECT user_id AS userId, is_active AS isActive FROM programmes WHERE id = ?',
+    [planId],
   );
+  await runInTransaction(d, async () => {
+    await d.runAsync(
+      'UPDATE programmes SET is_active = 0, is_archived = 1, updated_at = ? WHERE id = ?',
+      [now, planId],
+    );
+    if (Number(programme?.isActive) === 1 && programme?.userId) {
+      await d.runAsync(
+        `UPDATE mesocycles SET end_date = date('now'), updated_at = ?
+          WHERE user_id = ? AND is_active = 1 AND end_date > date('now')`,
+        [now, programme.userId],
+      );
+      await d.runAsync(
+        'UPDATE mesocycles SET is_active = 0, updated_at = ? WHERE user_id = ? AND is_active = 1',
+        [now, programme.userId],
+      );
+    }
+  });
   _scheduleSync(); // C6 P44-03 (D97): archived state travels now
 }
 
