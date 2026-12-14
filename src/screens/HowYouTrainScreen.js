@@ -49,6 +49,7 @@ import {
 // library read.
 import { familyLabel } from '../lib/exercise/movementFamily';
 import { shortDate } from '../lib/capability/addFlow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import {
   demandLabel, CONSTRAINT_ROLE, CONSTRAINT_SOURCE,
   CONSTRAINT_RULE_KIND, CONSTRAINT_STATE, EPISODE_STATUS,
@@ -1258,13 +1259,6 @@ export default function HowYouTrainScreen() {
           sits here, first, on every visit - never fifth behind two empty
           cards. Banked research still holds: plain words, permission-first,
           no self-classification at the door. */}
-      <View style={styles.introWrap}>
-        <Text style={[styles.body, { color: t.colors.textPrimary }]}>
-          If you have an injury, pain, a long-term condition or a disability, tell
-          Volyume about it here. It takes that into account when it picks
-          exercises and builds your training.
-        </Text>
-      </View>
       <View style={styles.addWrap}>
         <Button
           title="Add an injury or limitation"
@@ -1412,49 +1406,27 @@ export default function HowYouTrainScreen() {
       })}
 
       <SectionHeader title="Related" />
-      <View style={[settingsStyles.section, live.section]}>
-        {/* Gap-closure Phase D (order section 25): the optional named-
-            condition and injury directory. Discovery only - selecting a
-            profile stores nothing (GC-D1); its questions land back here. */}
-        <SettingRow
-          icon="search-outline"
-          label="Looking for a specific condition or injury?"
-          sub="Optional. Finding it brings up the questions that matter for it; you never need a name to get the same support."
-          accessibilityLabel="Looking for a specific condition or injury? Optional. Finding it brings up the questions that matter for it; you never need a name to get the same support."
+      {/* Owner ruling (LOC-1117 Q10): the three Related doors are plain rows, no panel, no explanatory lines.
+          Discovery only for the directory (GC-D1: selecting a profile stores nothing); Workout holds the session
+          length; Avoided movements holds plain preference, so neither lane absorbs the other's entries. */}
+      <NavGroup>
+        <NavRow
+          first
+          label="Find a condition or injury"
+          accessibilityLabel="Find a condition or injury. Optional."
           onPress={() => { haptics.selection(); navigation.navigate('TrainingConsiderations'); }}
         />
-        {/* CC28 (section 33.12): energy-limited training's honest v1 home.
-            No energy axis, no pacing computation - the card maps to the two
-            EXISTING deterministic levers (session length, now free-editable
-            in Workout settings; the episode machinery for bad spells) and
-            says so plainly. T2-27 (closes audit): the row used to imply the
-            session-length lever takes effect straight away: it only shapes
-            the NEXT plan build (planEngine consumes it at generation only -
-            confirmed against S2-T2-LIVE-TRACE.md's T2-27 evidence), so the
-            copy says that plainly instead of over-claiming. */}
-        <SettingRow
-          icon="battery-half-outline"
-          label="Your energy varies, or you keep sessions short"
-          sub="Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch."
-          accessibilityLabel="Your energy varies, or you keep sessions short. Two things help here: set a session length under Workout, which shapes the next time your plan is built, and add a temporary change here for a rough patch. Opens Workout."
+        <NavRow
+          label="Energy and session length"
+          accessibilityLabel="Energy and session length. Opens Workout."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
-
-        {/* CC33 D112 (closes audit T1-20, this side): the lanes name each
-            other in both directions. AvoidedMovementsScreen points here for
-            things the body needs training built around; this points there
-            for plain preference, so neither lane quietly absorbs the
-            other's entries. Registered alongside HowYouTrain in every
-            stack that carries it (RootNavigator), so the tap never
-            silently drops. */}
-        <SettingRow
-          icon="remove-circle-outline"
+        <NavRow
           label="Movements you would rather not do"
-          sub="Preferences live under Avoided movements, so they never mix with what your body needs."
-          accessibilityLabel="Movements you would rather not do. Preferences live under Avoided movements, so they never mix with what your body needs. Opens Avoided movements."
+          accessibilityLabel="Movements you would rather not do. Opens Avoided movements."
           onPress={() => { haptics.selection(); navigation.navigate('AvoidedMovements'); }}
         />
-      </View>
+      </NavGroup>
 
       {state.history.length > 0 ? (
         <>
@@ -1636,7 +1608,6 @@ const styles = StyleSheet.create({
   // every card beside them stood 16dp in - a visible ragged left edge down
   // the whole screen. They sit on the page's inset now, xs to match the
   // Settings family's own copy blocks.
-  introWrap: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.md },
   addWrap: { paddingTop: spacing.sm, paddingBottom: spacing.sm },
   // D133: the plan status sentence and the per-card state pills.
   statusBlock: { padding: spacing.lg, paddingBottom: spacing.sm },

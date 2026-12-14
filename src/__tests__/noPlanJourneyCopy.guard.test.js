@@ -66,13 +66,19 @@ describe('no-plan / start-plan copy', () => {
     // not the same "No active plan yet" paragraph Today carries), with the one action; the library is the Plan
     // library row below it in both states, so there is no second "Browse plans" door.
     expect(block).toContain('Choose your programme');
-    expect(block).toContain('Start with a plan');
+    // RE-POINTED (LOC-1117 Q1, owner ruling): the one main button is "Choose programme" and opens the list that
+    // starts with the plan built from the user's answers; the generator is reached through that list.
+    expect(block).toContain('actionLabel="Choose programme"');
+    expect(block).toContain('onAction={handleChooseProgramme}');
     expect(block).not.toContain('No active plan yet');
     // RE-ANCHORED (D139): the action may reach the generator directly or
     // through the shared prepare/commit helper that previews first
     // (lib/startWithPlan.js). Either way the CTA must actually generate a
     // plan, which is what this line has always been guarding.
-    expect(block).toMatch(/generateAndSavePlan|handleStartWithPlanPress|prepareStartWithPlan/);
+    const chooser = PLANS.slice(PLANS.indexOf('function handleChooseProgramme()'));
+    expect(chooser.slice(0, chooser.indexOf('\n  }\n'))).toMatch(
+      /label: 'Plan built from your answers', onPress: handleStartWithPlanPress/,
+    );
     expect(block).not.toContain('icon="compass-outline"');
     expect(block).not.toContain('Browse the library');
     expect(block).not.toContain('Find my plan');

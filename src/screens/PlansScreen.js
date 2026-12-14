@@ -516,6 +516,19 @@ export default function PlansScreen({ navigation }) {
     }
   }
 
+  // Owner ruling (LOC-1117 Q1): the one main button on an empty Train opens the list of ways to a first plan.
+  // It starts with the plan built from the person's own answers (the D139 preview flow, unchanged), then the library.
+  function handleChooseProgramme() {
+    haptics.selection();
+    peekRef.current?.open({
+      title: 'Choose programme',
+      items: [
+        { icon: 'sparkles-outline', label: 'Plan built from your answers', onPress: handleStartWithPlanPress },
+        { icon: 'library-outline', label: 'Plan library', onPress: () => navigation.navigate('PlanLibrary') },
+      ],
+    });
+  }
+
   // D222 phase 7 (R83): one of the structure engine's choices (more days, a
   // longer session, without a focus pick): the plan is prepared again from
   // the changed profile, read only, and the sheet shows it. Nothing is saved
@@ -1427,12 +1440,20 @@ export default function PlansScreen({ navigation }) {
             <EmptyState
               icon="barbell-outline"
               title="Choose your programme"
-              text="Build a plan from your setup or pick one from the library."
-              actionLabel="Start with a plan"
-              onAction={handleStartWithPlanPress}
-              actionAccessibilityLabel="Start with a plan built from your setup"
+              text="Build a plan or pick one from the library."
+              actionLabel="Choose programme"
+              onAction={handleChooseProgramme}
+              actionAccessibilityLabel="Choose programme"
               busy={preparingPlan}
               stretch
+            />
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title="Start a blank workout"
+              onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
+              accessibilityLabel="Start a blank workout"
             />
             {noPlanWeekText ? <Type role="sub" tone="muted" testID="train-plan-week">{noPlanWeekText}</Type> : null}
           </View>
@@ -1547,19 +1568,7 @@ export default function PlansScreen({ navigation }) {
                 <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
               ) : null}
               <NavRow first={!activePlan} label="Plan library" sub={activePlan ? 'Ready-made plans to start' : undefined} onPress={() => navigation.navigate('PlanLibrary')} />
-              <NavRow label="Create your own" sub="Build a plan from scratch" onPress={() => navigation.navigate('ManualBuilder')} />
-              {/* LOC-975 (D11): the empty Today no longer offers a blank workout, so with no plan Train does (a
-                  person with no plan can still train). With a plan it is on Today's week-complete hero. */}
-              {!activePlan ? (
-                <NavRow
-                  label="Start a blank workout"
-                  sub="Add exercises as you go"
-                  onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
-                />
-              ) : null}
-              {!activePlan ? (
-                <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
-              ) : null}
+              <NavRow label="Create your own" sub={activePlan ? 'Build a plan from scratch' : undefined} onPress={() => navigation.navigate('ManualBuilder')} />
               {hasPrevious ? (
                 <NavRow
                   label="Previous plans"

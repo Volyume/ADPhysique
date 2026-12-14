@@ -86,7 +86,7 @@ describe('the retired "ranges come from" sentences are gone with the landmark ve
   test('the Volume heatmap has no "Volume targets" door any more: its scroll content ends with the trend card', () => {
     const heatmap = fs.readFileSync(path.resolve(__dirname, '..', 'VolumeHeatmapScreen.js'), 'utf8');
     expect(heatmap).not.toContain('label="Volume targets"');
-    expect(code(heatmap)).toMatch(/<\/Card>\s*\)\}\s*<\/ScrollView>/);
+    expect(code(heatmap)).toMatch(/<\/(Card|View)>\s*\)\}\s*<\/ScrollView>/);
   });
 });
 

@@ -140,7 +140,10 @@ async function renderScreen(params = { planId: 'prog1', isLibrary: false }) {
     await new Promise((r) => setImmediate(r));
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
-  return { tree, text: flattenText(tree.toJSON()) };
+  // LOC-1117 Q9 (owner ruling): "Why this plan, for you" is one row that opens its text, so the text is read after it opens.
+  const row = tree.root.findAll((n) => n.props && n.props.label === 'Why this plan, for you' && typeof n.props.onPress === 'function')[0];
+  if (row) await act(async () => { row.props.onPress(); });
+  return { tree, text: flattenText(tree.toJSON()), hasWhyRow: !!row };
 }
 
 function setUp({ activeId = 'prog1', facts = FACTS } = {}) {

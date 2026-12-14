@@ -11,9 +11,8 @@ import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Dropdown from '../components/Dropdown';
 import SegmentedControl from '../components/SegmentedControl';
-import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
-import { NavRow } from '../components/NavRow';
+import FieldRow from '../components/FieldRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import { weakPointDisplayLabel } from '../lib/weakPointLabels';
 import BackHeader from '../components/BackHeader';
@@ -23,8 +22,10 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import Chip from '../components/Chip';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
-import { archetypeApplies, normaliseArchetype } from '../lib/trainingArchetypes';
-import SectionLabel from '../components/SectionLabel';
+import { TRAINING_PHASES } from '../lib/coachingGoals';
+import { archetypeApplies, normaliseArchetype, ARCHETYPE_OPTIONS } from '../lib/trainingArchetypes';
+import BottomSheet from '../components/BottomSheet';
+import FieldLabel from '../components/FieldLabel';
 import { useToast } from '../components/Toast';
 import { logError, logWarn } from '../lib/errorLog';
 import {
@@ -121,10 +122,13 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
   const [selectedGoal, setSelectedGoal] = useState(userProfile?.trainingGoal ?? null);
   // Telemetry: the training-style cards were shown (first sighting only).
-  const archetypeCardsShown = archetypeApplies(selectedGoal);
+  // The cards now live in the picker sheet, so they are "shown" when it opens.
+  // Owner ruling (LOC-1117 Q13, Q14): training style and focus muscles are one field each that opens a picker.
+  const [stylePickerOpen, setStylePickerOpen] = useState(false);
   useEffect(() => {
-    if (archetypeCardsShown) trackFeatureSeen('archetype_cards');
-  }, [archetypeCardsShown]);
+    if (stylePickerOpen) trackFeatureSeen('archetype_cards');
+  }, [stylePickerOpen]);
+  const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [planWeakPoints, setPlanWeakPoints] = useState(userProfile?.planWeakPoints ?? []);
   // Founder ruling 2026-10-19: the training style. A person who never chose
   // one has been on the balanced plan, so that is what shows as theirs.
@@ -637,22 +641,19 @@ export default function PlanUpdateScreen({ navigation, route }) {
         <Type role="sub" tone="muted">
           Adjust your training setup and rebuild the plan around it.
         </Type>
-        <View style={styles.goalRow}>
-          <NavRow
-            icon="coach"
-            label="Update goal and phase"
+        {/* Owner ruling (LOC-1117 Q12): a plain Goal field that opens the same goal setting. */}
+        <View style={[styles.field, styles.firstField]}>
+          <FieldRow
+            label="Goal"
+            value={TRAINING_PHASES.find((ph) => ph.value === userProfile?.trainingPhase)?.label ?? 'Not set'}
             onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'ProGoalSetup')}
-            sub="Your goal, phase, protein target and calorie and macro targets are set on the Coach tab."
+            accessibilityLabel="Goal. Opens goal and phase on the Coach tab."
           />
         </View>
 
         {/* ── Physique category (optional) ── */}
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Competing in a category?</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          Optional. Only matters if you are training for a physique competition. It shifts more of your plan's work to the muscles that category is judged on.
-        </Type>
-
         <Dropdown
+          label="Competing in a category?"
           value={selectedGoal}
           options={PHYSIQUE_GOALS.map(g => ({ value: g.value, label: g.label, sub: g.subtitle }))}
           onChange={setSelectedGoal}
@@ -665,43 +666,36 @@ export default function PlanUpdateScreen({ navigation, route }) {
             testID="plan-update-style-section"
             onLayout={(e) => { styleYRef.current = e.nativeEvent.layout.y; scrollToStyleOnce(); }}
           >
-            <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Your training style</SectionLabel>
-            <Type role="detail" tone="muted" style={styles.sectionSub}>
-              How your plan shares out its work. The muscle map shows where the extra work goes.
-            </Type>
-            <ArchetypePicker
-              value={trainingArchetype}
-              onChange={(v) => { trackNow('archetype_chosen', { archetype: v, surface: 'plan_update' }); setTrainingArchetype(v); }}
-            />
+            {/* Owner ruling (LOC-1117 Q13): one field; the six styles and their body maps open in a sheet. */}
+            <View style={styles.field}>
+              <FieldRow
+                label="Training style"
+                value={ARCHETYPE_OPTIONS.find((o) => o.value === trainingArchetype)?.label ?? 'Not chosen'}
+                onPress={() => setStylePickerOpen(true)}
+                accessibilityLabel="Training style. Opens the six styles."
+              />
+            </View>
           </View>
         ) : null}
 
         {/* ── Weak points (only for goals that support them) ── */}
         {weakPointsApplicable && (
           <>
-            <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Weak points</SectionLabel>
-            <Type role="detail" tone="muted" style={styles.sectionSub}>
-              Optional, up to 3. Muscles you want to bring up. Your plan puts extra work into them.
-            </Type>
-            <View style={styles.weakPointGrid}>
-              {WEAK_POINT_MUSCLES.map(muscle => (
-                <Chip
-                  key={muscle}
-                  label={weakPointDisplayLabel(muscle)}
-                  selected={planWeakPoints.includes(muscle)}
-                  onPress={() => toggleWeakPoint(muscle)}
-                />
-              ))}
+            {/* Owner ruling (LOC-1117 Q14): one "Focus muscles" field that opens the picker (up to 3). */}
+            <View style={styles.field}>
+              <FieldRow
+                label="Focus muscles"
+                value={planWeakPoints.length ? planWeakPoints.map(weakPointDisplayLabel).join(', ') : 'None chosen'}
+                onPress={() => setFocusPickerOpen(true)}
+                accessibilityLabel="Focus muscles. Opens the muscle picker, up to 3."
+              />
             </View>
           </>
         )}
 
         {/* ── Training experience ── */}
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Experience</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          This sets your starting volume and exercise selection. Change it as you get more experience.
-        </Type>
         <Dropdown
+          label="Experience"
           value={experience}
           options={EXPERIENCE_OPTIONS}
           onChange={setExperience}
@@ -709,16 +703,15 @@ export default function PlanUpdateScreen({ navigation, route }) {
         />
 
         {/* ── Training schedule ── */}
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Training days per week</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          Changing how many days you train changes the exercise mix. Your plan rebuilds around it.
-        </Type>
+        <View style={styles.field}>
+        <FieldLabel style={styles.fieldLabel}>Training days per week</FieldLabel>
         <SegmentedControl
           options={DAYS_OPTIONS.map(d => ({ label: String(d), value: d }))}
           value={daysPerWeek}
           onChange={setDaysPerWeek}
           accessibilityLabel="Training days per week"
         />
+        </View>
         {targetsMayBeOutOfStep ? (
           <>
             <Type role="detail" tone="muted" style={styles.sectionSub}>
@@ -735,22 +728,21 @@ export default function PlanUpdateScreen({ navigation, route }) {
           </>
         ) : null}
 
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Session length</SectionLabel>
+        <View style={styles.field}>
+        <FieldLabel style={styles.fieldLabel}>Session length</FieldLabel>
         {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
-        <ScalePicker
+        <SegmentedControl
           options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
           value={sessionLengthMinutes}
           onChange={setSessionLengthMinutes}
           accessibilityLabel="Session length"
         />
+        </View>
 
         {/* ── Equipment ── */}
         <View onLayout={(e) => { equipmentYRef.current = e.nativeEvent.layout.y; }}>
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Equipment</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          What you have access to. The exercises adapt to your equipment.
-        </Type>
         <Dropdown
+          label="Equipment"
           value={equipment}
           options={EQUIPMENT_OPTIONS}
           onChange={setEquipment}
@@ -765,11 +757,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
         ) : null}
 
         {/* ── Recovery ── */}
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Recovery</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          How well you are recovering between sessions. This sets how cautious your coach is with your training volume.
-        </Type>
         <Dropdown
+          label="Recovery"
           value={recoveryRating}
           options={RECOVERY_OPTIONS}
           onChange={setRecoveryRating}
@@ -798,6 +787,30 @@ export default function PlanUpdateScreen({ navigation, route }) {
         </>
         ) : null}
       </ScrollView>
+
+      <BottomSheet visible={stylePickerOpen} onClose={() => setStylePickerOpen(false)} accessibilityLabel="Training style" scroll>
+        <ArchetypePicker
+          value={trainingArchetype}
+          onChange={(v) => {
+            trackNow('archetype_chosen', { archetype: v, surface: 'plan_update' });
+            setTrainingArchetype(v);
+            setStylePickerOpen(false);
+          }}
+        />
+      </BottomSheet>
+      <BottomSheet visible={focusPickerOpen} onClose={() => setFocusPickerOpen(false)} accessibilityLabel="Focus muscles, up to 3" scroll>
+        <View style={styles.weakPointGrid}>
+          {WEAK_POINT_MUSCLES.map(muscle => (
+            <Chip
+              key={muscle}
+              label={weakPointDisplayLabel(muscle)}
+              selected={planWeakPoints.includes(muscle)}
+              onPress={() => toggleWeakPoint(muscle)}
+            />
+          ))}
+        </View>
+        <Button title="Done" variant="secondary" onPress={() => setFocusPickerOpen(false)} accessibilityLabel="Done" />
+      </BottomSheet>
 
       {/* Plan diff/preview (ULTIMATE-PLANDIFF-01, shared out under D139): the
           before/after of what the rebuild would change, shown BEFORE the
@@ -833,8 +846,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
-  goalRow: { marginTop: S.sm },
-  sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
+  // One field gap for every field on the form: each field block ends with S.xl, the same gap the shared Dropdown
+  // leaves under itself (spacing.xl).
+  field: { marginBottom: S.xl },
+  firstField: { marginTop: S.md },
+  fieldLabel: { marginBottom: S.sm },
   sectionSub: { marginBottom: S.md },
 
   weakPointGrid: {

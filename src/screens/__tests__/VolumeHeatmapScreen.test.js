@@ -371,7 +371,7 @@ describe('D214 (7.4 item 2, amending D200 ruling 1): the window control sits abo
       expect(VOLUME_HEATMAP_SOURCE).toContain(`label: '${label}'`);
     }
     // RE-PINNED (LOC-866, F-431): the picker is ScalePicker (it wraps instead of splitting "4 weeks").
-    const chips = VOLUME_HEATMAP_SOURCE.indexOf('<ScalePicker\n          options={WINDOW_OPTIONS.map');
+    const chips = VOLUME_HEATMAP_SOURCE.indexOf('<SegmentedControl\n          options={WINDOW_OPTIONS.map');
     const figure = VOLUME_HEATMAP_SOURCE.indexOf('<BodyDiagramHeatmap');
     expect(chips).toBeGreaterThan(-1);
     expect(figure).toBeGreaterThan(chips);
@@ -581,10 +581,10 @@ describe('D214 (7.4 item 2): the summary counts logged sets, never credits', () 
   });
 
   test('the (i) carries the one sum a reader could trip on', () => {
-    expect(VOLUME_HEATMAP_SOURCE).toContain(
-      'A set counts once for the muscle it works most and half for each muscle that helps, '
-      + "'\n  + 'so the rows add up to more than the sets you logged.",
-    );
+    // RE-POINTED (LOC-1117 Q20, owner ruling): the glyph by the summary line is removed; the one glyph is by the
+    // legend (BodyDiagramHeatmap). The summary still counts logged sets only.
+    expect(VOLUME_HEATMAP_SOURCE).not.toContain('SUMMARY_TOOLTIP');
+    expect(VOLUME_HEATMAP_SOURCE).not.toContain('<InfoTooltip');
   });
 
   test('at 2 and 4 weeks the summary is a weekly average of logged sets', async () => {
@@ -788,7 +788,8 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
 
   test('one fixed line under the list says where the bands come from, whoever once set their own targets', async () => {
     // RE-ANCHORED 2026-10-11 (founder: "No 'ai talk'"): no "studies" line.
-    const note = 'A muscle you picked as a focus in your plan is read against the higher range.';
+    // RE-POINTED (LOC-1117 Q21, owner ruling: one line under the list): the focus sentence is the end of the one line.
+    const note = 'a focus muscle is read against the higher range.';
     let tree = await mount();
     expect(flattenText(tree.toJSON())).toContain(note);
     expect(flattenText(tree.toJSON())).not.toContain('use your own targets');
@@ -806,7 +807,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
   // LOC-867 (F-401): the screen judges against the general weekly ranges and the plan generator keeps its own
   // per-muscle ceilings on purpose (planEngine.js GENERATOR_LANDMARK_OVERRIDES), so one plain line says they can differ.
   test('one plain line says the plan keeps its own ceiling, which can differ from the ranges shown (F-401)', async () => {
-    const line = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, which can differ from them.';
+    const line = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, and a focus muscle is read against the higher range.';
     const tree = await mount();
     const text = flattenText(tree.toJSON());
     expect(text).toContain(line);
@@ -1308,9 +1309,9 @@ describe('D214 (7.4 item 6): the trend card', () => {
     const bare = tree.root.findAll((n) => n.type === 'Text' && ['4W', '8W', '3M', '6M'].includes(flattenText(n.props.children)));
     expect(bare).toHaveLength(0);
     // The screen hands the card's chips the ink variant (the top control is amber: pinned in WindowChips.inkSelected.test.js).
-    // RE-PINNED (LOC-866, F-431): both pickers are ScalePicker, whose chosen option is always the one shared
-    // selected grammar (ink, a tick), so the "one amber chip" arrangement needs no special variant any more.
-    const pickers = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'ScalePicker');
+    // RE-PINNED (LOC-866, F-431): both pickers are the SegmentedControl, whose chosen option is always the one shared
+    // selected grammar (ink, the amber underline, as the approved Volume frame draws it), so the "one amber chip" arrangement needs no special variant any more.
+    const pickers = tree.root.findAll((n) => typeof n.type === 'function' && n.type.name === 'SegmentedControl');
     expect(pickers).toHaveLength(2);
     expect(pickers[1].props.accessibilityLabel).toBe('Volume trend window');
   });

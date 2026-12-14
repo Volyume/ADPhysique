@@ -15,16 +15,15 @@ describe('PlanLibraryScreen shared empty states', () => {
     expect(source).not.toMatch(/styles\.empty(?:Title|Text)?/);
   });
 
-  test('keeps search and category chips in one compact filter band', () => {
+  test('keeps search and the collection row in one compact filter band, with no sideways chip scroller', () => {
     // CP-10 batch G: filterPanel gained its live-theme override; the
-    // pinned structure (filter band wraps SearchBar then the chip FlatList)
+    // pinned structure (filter band wraps SearchBar then the Collection row; LOC-1117 CEO ruling a: the 14 scrolling chips became one row that opens a picker)
     // is unchanged, so the pattern accepts either spelling.
-    expect(source).toMatch(/<View style=\{(?:styles\.filterPanel|\[styles\.filterPanel, live\.filterPanel\])\}>[\s\S]*<SearchBar[\s\S]*<FlatList/);
+    expect(source).toMatch(/<View style=\{(?:styles\.filterPanel|\[styles\.filterPanel, live\.filterPanel\])\}>[\s\S]*<SearchBar[\s\S]*label="Collections"/);
+    expect(source).not.toMatch(/<FlatList|chipsList/);
     expect(source).toMatch(/filterPanel: \{[\s\S]*backgroundColor: colors\.surface[\s\S]*borderBottomColor: colors\.borderSubtle/);
     expect(source).toMatch(/paddingTop: spacing\.xxs/);
     expect(source).toMatch(/paddingBottom: spacing\.xs/);
-    expect(source).toMatch(/chipsList: \{ minHeight: 40, maxHeight: 42, flexShrink: 0 \}/);
-    expect(source).not.toMatch(/chipsList: \{ height: 52/);
   });
 
   test('the plan list keeps empty states centred without leaving a heavy surface void', () => {
@@ -37,7 +36,16 @@ describe('PlanLibraryScreen shared empty states', () => {
     // RE-POINTED (LOC-918 rebuild, piece 7b): plans are hairline-divided rows of one panel, not a card per plan
     // with a gap between, so the gap separator is gone and each row draws its own slice of the panel.
     expect(source).not.toMatch(/planSeparator/);
-    expect(source).toMatch(/<Divider inPanel \/>/);
+    // RE-POINTED (LOC-1117, R228): the panel is gone too; plans are plain rows with a plain hairline between them.
+    expect(source).toMatch(/<Divider \/>/);
+    expect(source).not.toMatch(/<Divider inPanel \/>/);
     expect(source).toMatch(/listContent: \{ paddingHorizontal: spacing\.lg, paddingTop: spacing\.sm, paddingBottom: spacing\.xl \}/);
   });
+
+  test('"Your plans" and "Library" headings carry the same section gap as Train (redesign space.xl, one step above the old spacing.lg), not a bare header', () => {
+    expect(source).toMatch(/<SectionHeader title="Your plans" style=\{styles\.sectionGap\} \/>/);
+    expect(source).toMatch(/<SectionHeader title="Library" style=\{styles\.sectionGap\} \/>/);
+    expect(source).toMatch(/sectionGap: \{ marginTop: redesignTokens\.space\.xl \}/);
+  });
 });
+

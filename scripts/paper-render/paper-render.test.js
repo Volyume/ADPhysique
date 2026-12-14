@@ -442,14 +442,48 @@ async function clearRecordsReset(seed) {
   await saveRecordsResets(EMPTY_RECORDS_RESETS, seed.userId);
   await clearWorkoutDetailContext();
 }
-const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset };
+const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingDeferred: true } });
 }
 
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet };
+// LOC-1117: Training blocks in the two states the stored persona does not reach: the block has run its length
+// (so "Block finished" and "Start next block" draw) and with earlier blocks listed. Both write through SQL and
+// the cleanup puts the rows back, so no later screen sees them.
+const NOW_DAYS = 86400000;
+async function prepareBlockEnded(seed) {
+  const d = await require('../../src/lib/database').db();
+  const row = await d.getFirstAsync('SELECT id, start_date FROM mesocycles WHERE user_id = ? AND is_active = 1', [seed.userId]);
+  if (!row) return;
+  global.__PAPER_RENDER_BLOCK_START__ = { id: row.id, start: row.start_date };
+  await d.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [new Date(NOW_MS - 48 * NOW_DAYS).toISOString(), row.id]);
+}
+async function clearBlockEnded(seed) {
+  const saved = global.__PAPER_RENDER_BLOCK_START__;
+  global.__PAPER_RENDER_BLOCK_START__ = null;
+  if (!saved) return;
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [saved.start, saved.id]);
+}
+async function preparePastBlocks(seed) {
+  const d = await require('../../src/lib/database').db();
+  const past = [['Upper Lower 4-Day', 120, 78], ['Push Pull Legs', 200, 130]];
+  for (let i = 0; i < past.length; i += 1) {
+    const [name, startAgo, endAgo] = past[i];
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync(
+      'INSERT INTO mesocycles (id, user_id, name, start_date, end_date, duration_weeks, focus, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 6, ?, 0, ?, ?)',
+      [`paper-render-past-${i}`, seed.userId, name, new Date(NOW_MS - startAgo * NOW_DAYS).toISOString(), new Date(NOW_MS - endAgo * NOW_DAYS).toISOString(), 'hypertrophy', NOW_MS - startAgo * NOW_DAYS, NOW_MS - endAgo * NOW_DAYS],
+    );
+  }
+}
+async function clearPastBlocks(seed) {
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("DELETE FROM mesocycles WHERE user_id = ? AND id LIKE 'paper-render-past-%'", [seed.userId]);
+}
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the

@@ -89,7 +89,7 @@ describe('the editor is gone from the Volume heatmap screen', () => {
     // The trend window is a per-viewer preference the screen still keeps.
     expect(HEATMAP).toContain('@volyume_chart_window_volume');
     // The last thing inside the scroll view is the trend card: no door after it.
-    expect(HEATMAP).toMatch(/<\/Card>\s*\)\}\s*<\/ScrollView>\s*<\/SafeAreaView>/);
+    expect(HEATMAP).toMatch(/<\/View>\s*\)\}\s*<\/ScrollView>\s*<\/SafeAreaView>/);
   });
 });
 

@@ -8,13 +8,11 @@ import useTheme from '../hooks/useTheme';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
-import ScalePicker from '../components/ScalePicker';
+import SegmentedControl from '../components/SegmentedControl';
 import { usePageSide, PageHeader } from '../components/Page';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import BackHeader from '../components/BackHeader';
-import InfoTooltip from '../components/InfoTooltip';
-import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
 import EmptyState from '../components/EmptyState';
 import RangeBar from '../components/RangeBar';
@@ -138,14 +136,11 @@ const BAND_GROUPS = [
 ];
 const BAND_LABEL = Object.fromEntries(BAND_GROUPS.map(g => [g.status, g.label]));
 
-const SUMMARY_TOOLTIP = 'A set counts once for the muscle it works most and half for each muscle that helps, '
-  + 'so the rows add up to more than the sets you logged.';
-
 // F-401 (LOC-867): the screen judges every muscle against the general weekly ranges (plan/bands.js), while the plan
 // generator programs each muscle to its own ceiling (planEngine.js GENERATOR_LANDMARK_OVERRIDES: the direct-set ceilings
 // it keeps on purpose, algorithms.js VOLUME_LANDMARKS header). The two are meant to differ, so the screen says so once,
 // in words that describe and never instruct (D204).
-const PLAN_CEILING_LINE = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, which can differ from them.';
+const PLAN_CEILING_LINE = 'The ranges above are the general weekly ranges. Your plan keeps to its own ceiling for each muscle, and a focus muscle is read against the higher range.';
 
 const RECOVERY_WEEK_LINE = 'Recovery week: sets are planned lower this week';
 
@@ -700,7 +695,7 @@ export default function VolumeHeatmapScreen({ route }) {
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         {/* The window control sits ABOVE the figure it changes (VH-7). F-431: the wrapping picker, so a
             label such as "4 weeks" is never split over two lines; each chip keeps its spoken name. */}
-        <ScalePicker
+        <SegmentedControl
           options={WINDOW_OPTIONS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume window: ${w.label}` }))}
           value={String(windowWeeks)}
           onChange={(key) => setWindowWeeks(normaliseWindowWeeks(key))}
@@ -720,7 +715,6 @@ export default function VolumeHeatmapScreen({ route }) {
         <View style={styles.summaryBlock}>
           <View style={styles.summaryRow}>
             <Type role="label" style={styles.summaryText} accessibilityRole="header">{summaryText}</Type>
-            {view && view.loggedRows > 0 ? <InfoTooltip size={14} text={SUMMARY_TOOLTIP} /> : null}
           </View>
           {recoveryWeek ? (
             <>
@@ -781,7 +775,7 @@ export default function VolumeHeatmapScreen({ route }) {
         {/* The rows, grouped by band with counts, so the strip's count lands on
             a list (VH-13). F-431: borderless panel, headers in sentence case. */}
         <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}>
-        <Card style={styles.listCard}>
+        <View style={styles.listCard}>
           {groups.map(group => (
             <View
               key={group.key}
@@ -815,30 +809,24 @@ export default function VolumeHeatmapScreen({ route }) {
               ))}
             </View>
           ))}
-        </Card>
+        </View>
         </View>
 
-        <Type role="detail" tone="muted">
-          {'A muscle you picked as a focus in your plan is read against the higher range.'}
-        </Type>
+        {/* Owner ruling (LOC-1117 Q21): one line under the list. */}
         <Type role="detail" tone="muted">{PLAN_CEILING_LINE}</Type>
 
         {/* Sets a week: the trend card. The chips name the window, and a chip
             reloads only this card. */}
         {trainedMuscles.length > 0 && (
-          <Card style={styles.section}>
+          <View style={styles.section}>
             <SectionLabel variant="title" heading>{`Sets a week, last ${trendWeeks} weeks`}</SectionLabel>
-            <ScalePicker
+            <SegmentedControl
               options={VOLUME_WINDOWS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume trend window: ${w.label}` }))}
               value={trendWindowKey}
               onChange={selectTrendWindow}
               accessibilityLabel="Volume trend window"
             />
             {!!volTakeaway && <Type role="sub" tone="muted">{volTakeaway}</Type>}
-            {/* F-431: what the little charts are, said once, so no chart is an unexplained row of bars. */}
-            <Type role="detail" tone="muted">
-              Each bar is one week of sets for that muscle. The last bar is this week so far.
-            </Type>
             {trainedMuscles.map(muscle => (
               <MuscleTrendRow
                 key={muscle}
@@ -848,7 +836,7 @@ export default function VolumeHeatmapScreen({ route }) {
                 weeks={trendWeeks}
               />
             ))}
-          </Card>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>

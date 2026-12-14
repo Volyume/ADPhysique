@@ -21,9 +21,10 @@ describe('F-430 the intro and the goal row agree', () => {
     expect(SRC).toContain('Adjust your training setup and rebuild the plan around it.');
     // The old intro opened with the sentence that sent the goal to another tab, then offered a button for it.
     expect(SRC).not.toMatch(/Adjust your training setup and rebuild the plan around it\. Your goal/);
-    expect(SRC).toMatch(/<NavRow\s+icon="coach"\s+label="Update goal and phase"/);
+    // LOC-1117 Q12 (owner ruling): a plain Goal field, no icon and no paragraph, opening the same goal setting.
+    expect(SRC).toMatch(/<FieldRow\s+label="Goal"/);
     expect(SRC).not.toMatch(/title="Update goal and phase"/);
-    expect(SRC).toContain('Your goal, phase, protein target and calorie and macro targets are set on the Coach tab.');
+    expect(SRC).not.toContain('are set on the Coach tab.');
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
   });
 
@@ -36,9 +37,12 @@ describe('F-430 labels are sentence case, "optional" is a hint line', () => {
   test('no parenthetical "(optional...)" and no caps label', () => {
     expect(SRC).not.toMatch(/\(optional/i);
     expect(SRC).not.toMatch(/uppercase|textTransform|toUpperCase/);
-    expect(SRC).toMatch(/<SectionLabel variant="title"[^>]*>Competing in a category\?<\/SectionLabel>/);
-    expect(SRC).toContain('Optional. Only matters if you are training for a physique competition.');
-    expect(SRC).toContain('Optional, up to 3.');
+    // LOC-1117 Q15: Competing is one labelled field like the others, no heading of its own.
+    expect(SRC).toMatch(/<Dropdown\s+label="Competing in a category\?"/);
+    // LOC-1117 Q15, Q16 (owner ruling): no paragraph under a heading; the picker for focus muscles holds up to 3.
+    expect(SRC).not.toContain('Optional. Only matters if you are training for a physique competition.');
+    expect(SRC).toContain('label="Focus muscles"');
+    expect(SRC).toContain('accessibilityLabel="Focus muscles, up to 3"');
   });
 });
 
@@ -63,9 +67,9 @@ describe('F-430 weak-point chips', () => {
 });
 
 describe('F-430 session length matches Workout settings', () => {
-  test('"45 min" wording, in the wrapping picker', () => {
+  test('"45 min" wording, in the one segmented control', () => {
     expect(SRC).toMatch(/\{ label: '45 min', value: 45 \}/);
-    expect(SRC).toMatch(/<ScalePicker[\s\S]{0,200}SESSION_LENGTH_OPTIONS/);
+    expect(SRC).toMatch(/<SegmentedControl[\s\S]{0,200}SESSION_LENGTH_OPTIONS/);
   });
 });
 
