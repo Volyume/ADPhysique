@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as hapticsVocab from '../lib/haptics';
+import { playSetLoggedSound } from '../lib/restSound';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { colors, spacing, redesignTokens } from '../styles/theme';
@@ -376,6 +377,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return startRestTimerStore(seconds);
   };
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
+  // Workout Settings > Keep screen awake (default on, absent counts as on).
+  const keepScreenAwake = useAppStore(s => s.keepScreenAwake !== false);
   // D229: the Film action and the PR offer. usePhotoSuppression starts
   // suppressed and is true under calm mode, an open ED flag or any failed
   // read, so Film is hidden until BOTH reads confirm it may show (fail
@@ -544,9 +547,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // from shareCtxRef, which every render refreshes (it is set below, once the
   // exercise is known), so the callback reads them as they are when it fires.
   const shareCtxRef = useRef(null);
+  // One interaction, one haptic: set true when a record's own feedback fires,
+  // so the plain set-logged tick for that same interaction is skipped.
+  const recordNotedRef = useRef(false);
   const noteRecord = useCallback((record) => {
     if (!record) return;
     celebrateRecord(record, { reduceMotion: !!reduceMotion });
+    recordNotedRef.current = true;
     const ctx = shareCtxRef.current;
     const ex = ctx?.exercise;
     const clip = ctx && ctx.suppressed === false && record.type !== 'first_lift' && ex?.id
@@ -918,6 +925,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   useFocusEffect(
     useCallback(() => {
+      // Off in Workout Settings: never activate. Wait for the stored
+      // preference to load so an off switch is not briefly overridden.
+      if (!keepScreenAwake || !workoutPrefsLoaded) return undefined;
       const tag = keepAwakeTagRef.current;
       activateKeepAwakeAsync(tag).catch(() => {});
       return () => {
@@ -925,7 +935,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           Promise.resolve(deactivateKeepAwake(tag)).catch(() => {});
         } catch (_) { /* best-effort */ }
       };
-    }, [])
+    }, [keepScreenAwake, workoutPrefsLoaded])
   );
 
   // A ramp anchored to one exercise means nothing for the next.
@@ -3540,8 +3550,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // so a throw in the work after it must never claim the set was not stored.
     let setPersisted = false;
     // D2: warm-ups get the softer tick, working sets the standard beat.
-    if ((currentSet.setType ?? 'straight') === 'warmup') hapticsVocab.warmupLogged();
-    else hapticsVocab.setLogged();
+    // One interaction, one haptic: a personal best fires only its own
+    // feedback (noteRecord), so the tick waits until the record check below
+    // has decided; it fires once, after that check or when the log ends.
+    recordNotedRef.current = false;
+    let setHapticPending = true;
+    const fireSetHaptic = () => {
+      if (!setHapticPending) return;
+      setHapticPending = false;
+      if (recordNotedRef.current) return;
+      if ((currentSet.setType ?? 'straight') === 'warmup') hapticsVocab.warmupLogged();
+      else hapticsVocab.setLogged();
+    };
+    playSetLoggedSound(); // off by default; gated inside
 
     try {
       // WK-3: number sets within their own kind so working sets read 1,2,3
@@ -3793,6 +3814,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           ...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records })),
         ]));
       }
+
+      fireSetHaptic();
 
       // The first-warm-up hint is shown once per session: any logged warm-up
       // has been seen, whoever loads the next entry (a lined-up ramp or the
@@ -4129,6 +4152,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         );
       }
     } finally {
+      fireSetHaptic(); // a save or record check that ended early still gets its tick
       setSaving(false);
     }
   }
@@ -4258,8 +4282,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       setEditField(null);
       setEditValue(null);
       updateLastActivity();
-      // Visual + tactile ack consistent with the log-set flash.
-      hapticsVocab.setLogged();
+      // Visual + tactile ack consistent with the log-set flash. A record's
+      // own feedback replaces the tick (one interaction, one haptic).
+      if (!recordNotedRef.current) hapticsVocab.setLogged();
+      recordNotedRef.current = false;
       // P9 TalkBack: spoken counterpart of the ack above.
       try { AccessibilityInfo.announceForAccessibility('Set updated'); } catch (_) {}
       return true;
@@ -4500,7 +4526,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       await renumberWorkoutSets(activeWorkout.id, exercise.id);
       renumberLocalSets(exercise.id);
       updateLastActivity();
-      hapticsVocab.setLogged();
+      if (!recordNotedRef.current) hapticsVocab.setLogged();
+      recordNotedRef.current = false;
       const label = SET_TYPE_OPTIONS.find((o) => o.value === newType)?.label ?? 'that type';
       try { AccessibilityInfo.announceForAccessibility(`Set changed to ${label}`); } catch (_) { /* best-effort */ }
     } catch (e) {

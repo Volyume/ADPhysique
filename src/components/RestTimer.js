@@ -13,6 +13,11 @@ import useAppStore from '../store/useAppStore';
 // silences them (the old raw expo-haptics calls bypassed it).
 import { restCountdown, restDone, selection as hapticSelection } from '../lib/haptics';
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
+
+// The rest cues' vibration has its own switch (Workout Settings), independent
+// of the rest sounds. Read at fire time so a change applies mid-rest. Absent
+// counts as on (today's behaviour).
+const restVibrates = () => useAppStore.getState().restVibrationEnabled !== false;
 import { clampRestDelta } from '../lib/restTimerMath';
 // Live lock-screen rest-timer notification (U1 / 13-engagement R3). The old
 // "Set N of M" bug that disabled the workout notification is solved by
@@ -279,7 +284,7 @@ export default function RestTimer({ controlsHidden = false } = {}) {
         // The OS already played the go tone while we were away; returning to
         // a finished rest should not play it a second time. The visual
         // confirmation and the haptic still fire.
-        restDone();
+        if (restVibrates()) restDone();
         setShowDone(true);
         const t = setTimeout(() => setShowDone(false), 3000);
         timeoutsRef.current.push(t);
@@ -339,18 +344,18 @@ export default function RestTimer({ controlsHidden = false } = {}) {
     if (!restTimerActive) return;
     if (restTimerRemaining === 3) {
       playRestBeep('three');
-      restCountdown(3);
+      if (restVibrates()) restCountdown(3);
     } else if (restTimerRemaining === 2) {
       playRestBeep('two');
-      restCountdown(2);
+      if (restVibrates()) restCountdown(2);
     } else if (restTimerRemaining === 1) {
       playRestBeep('one');
-      restCountdown(1);
+      if (restVibrates()) restCountdown(1);
     } else if (restTimerRemaining === 0) {
       playRestBeep('go');
       // D2: the GO haptic signature now lives in the vocabulary (restDone),
       // so reduce-motion silences it like every other haptic.
-      restDone();
+      if (restVibrates()) restDone();
       // P9 TalkBack: one spoken edge; the beeps and haptics carry the 3-2-1.
       try { AccessibilityInfo.announceForAccessibility('Rest over. Start your next set.'); } catch (_) {}
       setShowDone(true);
