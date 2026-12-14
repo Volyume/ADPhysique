@@ -297,6 +297,9 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
       for (let i = 0; i < 25; i++) await Promise.resolve();
       await new Promise((r) => setImmediate(r));
     });
+    // LOC-1093: fail loudly if the warm-up did not load or render the screen, so a silent no-op cannot pass.
+    if (!Screen) throw new Error('CoachOutputScreen did not load in the warm-up (persistence.test.js)');
+    if (!warm.toJSON()) throw new Error('CoachOutputScreen warm-up mount rendered nothing (persistence.test.js)');
     TestRenderer.act(() => { warm.unmount(); });
     mockApplyCoachTrainingAdjustmentAtomically.mockClear();
   }, 300_000);

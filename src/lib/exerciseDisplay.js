@@ -17,6 +17,9 @@
  * Voice rules: CLAUDE.md. No em dashes.
  */
 
+import { muscleDisplayName } from './algorithms';
+import { joinSep } from './displayFormat';
+
 // Friendly labels per derived equipment category.
 const EQUIPMENT_LABELS = {
   barbell: 'Barbell',
@@ -145,6 +148,16 @@ export function equipmentDisplayLabel(exercise) {
     return s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
   }
   return null;
+}
+
+/**
+ * The muscle group and the equipment of an exercise as the one line under its name: "Back · Barbell". Either part
+ * is left out when unknown; null when both are. The one producer for the exercise detail's header and the logger's
+ * subtitle (LOC-1083, X1), so the two never word the same facts twice.
+ */
+export function exerciseMetaLine(exercise) {
+  const muscle = exercise?.primaryMuscle ? muscleDisplayName(exercise.primaryMuscle) : null;
+  return joinSep(muscle, exercise ? equipmentDisplayLabel(exercise) : null) || null;
 }
 
 /**

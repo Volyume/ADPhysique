@@ -293,6 +293,13 @@ const useAppStore = require('../../store/useAppStore').default;
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 const database = require('../../lib/database');
 const { WELLBEING_KEY } = require('../../lib/wellbeing');
+
+// LOC-1093: load YouScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's 20 s budget. mountCoach required
+// it lazily, so on a cold transform cache the first test paid the whole Coach
+// graph. After every mock above (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../YouScreen'));
 const { localWeekStartMs } = require('../../lib/dayKey');
 const { PHASE_LABELS } = require('../../lib/coachingGoals');
 const { PROGRESS_TARGET, COMMUNITY_TARGET } = require('../../lib/coachHomeCopy');
@@ -336,6 +343,7 @@ async function settle() {
 
 async function mountCoach({ route = { params: {} }, nav = makeNav(), options } = {}) {
   const YouScreen = require('../YouScreen').default;
+  assertPreloaded(YouScreen, 'YouScreen');
   let tree = null;
   await TestRenderer.act(async () => {
     tree = TestRenderer.create(React.createElement(YouScreen, { navigation: nav, route }), options);

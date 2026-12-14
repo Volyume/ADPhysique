@@ -30,6 +30,7 @@
  * user never sees "family", "role", "slot", "verdict" or "canonicality".
  */
 
+import { formatRange } from './displayFormat';
 import { SELECTION_REASON } from './planEngine';
 import { SLOT_REASON } from './programmeEpoch';
 import { SLOT_OUTCOME } from './exercise/continuity';

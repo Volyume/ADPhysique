@@ -43,6 +43,7 @@ import {
 import { ageYearsFromDateOfBirth } from '../lib/profileAge';
 import { computeEWMA } from '../lib/weeklyCoach';
 import { formatBodyWeight } from '../lib/units';
+import { keepRangeUnbroken } from '../lib/displayFormat';
 
 const APPROACH_SHORT = {
   standard:  'Enough for consistent training. Easy to sustain day to day.',
@@ -615,7 +616,7 @@ function ApproachOption({ approach, detail, active, suggested, onPress, theme })
     >
       <View style={styles.optionBody}>
         <Type role={choice.labelRole}>{approach.label}</Type>
-        <Type role="detail" tone="muted">{approach.range}</Type>
+        <Type role="detail" tone="muted">{keepRangeUnbroken(approach.range)}</Type>
         {suggested ? <Type role="detail">Suggested</Type> : null}
         <Type role="detail" tone="muted" style={styles.optionDetail}>{detail}</Type>
       </View>

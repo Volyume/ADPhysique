@@ -311,6 +311,7 @@ async function mountScreen(screenFile, props = {}) {
     errors.push(text);
   };
   const Screen = require(`../${screenFile}`).default;
+  assertPreloaded(Screen, screenFile);
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -329,6 +330,17 @@ async function mountScreen(screenFile, props = {}) {
   currentTree = tree;
   return { tree, errors };
 }
+
+// LOC-1093: load both screens, the modules they require lazily and the widget
+// writer here, while Jest collects the file, not inside the first test's
+// budget. On a cold transform cache the first test paid the whole graph inside
+// its own 30 s limit (47.1 s cold, 6 of 8 failed; 3.8 s warm). After every mock
+// above, so the screens see the same modules a test would
+// (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
+preloadModuleGraph(require.resolve('../PlansScreen'));
+preloadModuleGraph(require.resolve('../../lib/widgets/writer'));
 
 afterEach(() => {
   if (currentTree) {

@@ -173,7 +173,8 @@ describe('ActiveWorkoutScreen with active workout state', () => {
       // repeats the range as a placeholder.
       // RE-POINTED (LOC-872, D7): a rep range is written with the en dash, as the approved frames do.
       expect(collapsed.match(/8\s*–\s*12/g)).toHaveLength(1);
-      expect(collapsed).toMatch(/2\s+sets\s+·\s+8–12\s+reps/);
+      // RE-PINNED (LOC-1083, X1): "… · 2 × 8–12 reps", the PDF subtitle (sets × range, en dash).
+      expect(collapsed).toMatch(/2\s+×\s+8–12\s+reps/);
       expect(collapsed).not.toMatch(/once you reach/);
 
       // Expand: tap the chip; the folded banner content then appears.

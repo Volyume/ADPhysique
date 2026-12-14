@@ -16,6 +16,7 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { instructionsFor } from '../../../lib/exerciseInstructions';
 import { redesignTokens as pv } from '../../../styles/theme';
+import { formatRange } from '../../../lib/displayFormat';
 import { Panel } from './parts';
 
 function Block({ label, text, first }) {
@@ -62,7 +63,7 @@ export default function GuideBody({
   const instructions = instructionsFor(exercise);
   const routineNotes = routineExercise?.notes || null;
   const prescription = routineExercise?.recommendedSets
-    ? `${adjustedSetCount || routineExercise.recommendedSets} sets · ${routineExercise.recommendedRepsMin}–${routineExercise.recommendedRepsMax} reps`
+    ? `${adjustedSetCount || routineExercise.recommendedSets} sets · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
     : null;
   const lastTrained = sessionAdjustment?.signals?.lastTrainedAt
     ? `Last trained ${new Date(sessionAdjustment.signals.lastTrainedAt).toLocaleDateString(undefined, { weekday: 'long' })}.`
@@ -70,10 +71,7 @@ export default function GuideBody({
   return (
     <View testID="volyume-guide-body">
       {prescription ? (
-        <Panel style={{ flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, marginBottom: pv.space.md }}>
-          <Icon name="check" role="inline" />
-          <Type role="label">{prescription}</Type>
-        </Panel>
+        <Type role="label" style={{ marginBottom: pv.space.md }} testID="volyume-guide-prescription">{prescription}</Type>
       ) : null}
 
       {/* COMP-015: Adjusted today, the reason, the plain-words signals and the

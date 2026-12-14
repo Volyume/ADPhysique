@@ -316,6 +316,7 @@ async function mountHome(props = {}) {
     errors.push(text);
   };
   const HomeScreen = require('../HomeScreen').default;
+  assertPreloaded(HomeScreen, 'HomeScreen');
   let tree = null;
   try {
     await TestRenderer.act(async () => {
@@ -515,6 +516,14 @@ const LEGACY_SWAP_RESULT = {
     { routineId: 'push', line: 'Ready now.' },
   ],
 };
+
+// LOC-1093: load HomeScreen and the modules it requires lazily here, while Jest
+// collects the file, not inside the first test's 20 s budget. mountHome
+// required it lazily, so on a cold transform cache the first test paid the whole
+// Home graph. After every mock and fixture above, so the screen sees the same
+// modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../HomeScreen'));
 
 // RE-ANCHORED D224 (founder order 2026-10-11, on Today: "Remove the recovery
 // data from today. I don't want it there full stop."): Today no longer reads

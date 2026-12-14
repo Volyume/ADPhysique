@@ -410,12 +410,23 @@ afterEach(() => {
 // a stored name; Apple's name only fills an empty field) is visible
 // unchanged in source at ProOnboardingScreen.js:1396-1400 and :856.
 
+// LOC-1093: load ProOnboardingScreen and the modules it requires lazily here,
+// while Jest collects the file, not inside the first mounting test's 5 s budget
+// (a cold transform cache timed it out). After every mock above
+// (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
+preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
+
 // ── The Pro route ───────────────────────────────────────────────────────────
 const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../ProOnboardingScreen'));
 
 describe('ProOnboardingScreen (Pro onboarding)', () => {
-  const Screen = () => require('../ProOnboardingScreen').default;
+  const Screen = () => {
+    const Loaded = require('../ProOnboardingScreen').default;
+    assertPreloaded(Loaded, 'ProOnboardingScreen');
+    return Loaded;
+  };
 
   test('CONTROL: a Google user still gets the name field', async () => {
     const tree = await mount(Screen(), { user: googleUser(), proOnboardingAccountCreated: true });

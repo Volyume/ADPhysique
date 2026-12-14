@@ -223,6 +223,7 @@ const PRO_STATE = {
 };
 
 async function expectSafeAreaFlips(Screen, props = {}) {
+  assertPreloaded(Screen, 'screen');
   setTheme('dark');
   useAppStore.setState(PRO_STATE);
   const tree = await mount(Screen, props);
@@ -240,7 +241,10 @@ async function expectSafeAreaFlips(Screen, props = {}) {
   await act(async () => { tree.unmount(); });
 }
 
-const { preloadModuleGraph } = require('../../__tests__/mountGuards');
+// LOC-1093: load the five screens and the modules they require lazily here, while Jest collects the file, not inside the first
+// test's budget (a cold transform cache timed it out). After every mock above,
+// so the screens see the same modules a test would (src/__tests__/mountGuards.js).
+const { preloadModuleGraph, assertPreloaded } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../WelcomeScreen'));
 preloadModuleGraph(require.resolve('../PlanUpdateScreen'));
 preloadModuleGraph(require.resolve('../ImportScreen'));
