@@ -252,14 +252,18 @@ function buildPlan(ctx) {
     // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).
     ActiveWorkoutScreen: [
       // LOC-1100: first use of an exercise in the session: nothing logged, no rest running, every row still to do.
-      { suffix: 'first', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
+      { suffix: 'first', viewport: true, storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
       // LOC-1100 (PDF p02): the rest card with the countdown running, Previous and Next exercise docked under it.
-      { suffix: 'rest', storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, Adjust) above Previous and Next exercise' },
+      { suffix: 'rest', viewport: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, Adjust) above Previous and Next exercise' },
+      // LOC-1170: the last exercise (no Next exercise), rest running, at a phone-height viewport.
+      { suffix: 'last', viewport: true, storeOverride: { currentExerciseIndex: 5, restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger on the last exercise (no Next exercise) with a rest running' },
+      // LOC-1170: the warm-up ramp queued on an exercise with nothing logged: "Skip warm-ups" joins the row under the table.
+      { suffix: 'warmups', viewport: true, interactKey: 'queueWarmups', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger with the warm-up ramp queued: Skip warm-ups, Add set, Notes and Swap exercise under the table' },
       // LOC-1162: the same exercise the exercise detail journey is about (Barbell Bench Press), at a phone-height viewport.
       { suffix: 'bench', viewport: true, storeOverride: { currentExerciseIndex: 0 }, note: 'the logger on Barbell Bench Press (the journey exercise), first set logged' },
       { suffix: 'bench-pr', viewport: true, storeOverride: { currentExerciseIndex: 0 }, interactKey: 'typeAndLogPersonalBest', realToast: true, note: 'the logger on Barbell Bench Press the moment a personal best is logged' },
-      { suffix: 'toast', interactKey: 'showSuggestionToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
-      { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker (the toast comes only with a saved video, so none here)' },
+      { suffix: 'toast', viewport: true, interactKey: 'showSuggestionToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
+      { suffix: 'pr', viewport: true, interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker (the toast comes only with a saved video, so none here)' },
     ],
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },

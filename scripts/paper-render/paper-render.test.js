@@ -606,6 +606,24 @@ async function showSuggestionToast(tree) {
   await settle();
   if (!JSON.stringify(tree.toJSON()).includes('These numbers are a suggestion')) throw new Error('showSuggestionToast: no toast is showing');
 }
+// LOC-1170: the logger with the warm-up ramp queued. Taps the screen's own "Add warm-up sets", so the row of actions under
+// the table also draws "Skip warm-ups". A step that finds no such control fails loudly.
+async function queueWarmups(tree) {
+  // The persona's logger exercises carry no compound/isolation tag, and the ramp is offered on a compound lift only, so the
+  // exercise on screen is tagged compound for this state (what the exercise library says of every barbell press and row).
+  await ENV.TestRenderer.act(async () => {
+    ENV.useAppStore.setState((st) => ({
+      workoutExercises: st.workoutExercises.map((we, i) => (i === st.currentExerciseIndex ? { ...we, exercise: { ...we.exercise, compoundIsolation: 'compound' } } : we)),
+    }));
+  });
+  await settle();
+  const find = () => tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
+    && n.props.accessibilityLabel.startsWith('Add warm-up sets before') && typeof n.props.onPress === 'function');
+  if (!find().length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
+  await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
+  await settle();
+  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Skip warm-ups" after the ramp was queued');
+}
 // LOC-1086: the workout summary with a toast showing. Taps the screen's own "Save this workout to reuse", then
 // confirms the name sheet it opens (its onConfirm), so the app's own "saved to Saved workouts" toast is on screen.
 async function saveSummaryTemplate(tree) {
@@ -620,7 +638,7 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { queueWarmups, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
