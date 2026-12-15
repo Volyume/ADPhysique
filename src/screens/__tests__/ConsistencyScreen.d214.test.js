@@ -212,7 +212,7 @@ describe('Your plan week: first, from the one shared card (item 2)', () => {
     // RE-ANCHORED D214 addendum 6 (lane 4 review S2): the finished flag rides along.
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 6.13): so do the grid's own day keys, the cells' input.
     expect(SRC).toMatch(
-      /buildPlanWeekSummary\(\{\s*position,\s*sets: allSets,\s*completedDays: calValues\.map\(\(v\) => v\.date\),\s*finished: !!currentMesoWeek\?\.awaitingDecision,\s*\}\)/,
+      /buildPlanWeekSummary\(\{\s*position,\s*sets: allSets,\s*completedDays: calValues\.map\(\(v\) => v\.date\),\s*finished: !!currentMesoWeek\?\.awaitingDecision,\s*calendarCount: calendarWeekCount,\s*\}\)/,
     );
     // The cells and the grid are fed the SAME list: one definition of a trained day.
     expect(SRC).toContain('trainedDayKeys={calValues.map(v => v.date)}');

@@ -95,7 +95,7 @@ export default function ConsistencyScreen({ navigation }) {
     units: s.units,
   })));
   const {
-    activeMeso, mesoTonnage, workloadData, loadComparison, position,
+    activeMeso, mesoTonnage, workloadData, loadComparison, position, calendarWeekCount,
     blockProgress, blockWeek, currentMesoWeek, deloadAlert, calValues, earliestWorkoutAt,
     typicalSessionMinutes,
     refreshing, loading, loadError, hasData, allSets, handleRefresh,
@@ -125,8 +125,9 @@ export default function ConsistencyScreen({ navigation }) {
       sets: allSets,
       completedDays: calValues.map((v) => v.date),
       finished: !!currentMesoWeek?.awaitingDecision,
+      calendarCount: calendarWeekCount,
     }),
-    [position, allSets, calValues, currentMesoWeek],
+    [position, allSets, calValues, currentMesoWeek, calendarWeekCount],
   );
   const block = blockReading({ position, currentMesoWeek });
   const sessionsLine = typicalSessionsLine(typicalSessionMinutes);

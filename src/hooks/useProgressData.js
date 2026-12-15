@@ -29,6 +29,7 @@ import { mondayWeekLoadSeries, acuteChronicFromSeries, likeForLikeLoad } from '.
 // with the other loaders, so the plan-week card never paints its no-plan
 // reading and then flips: `loading` covers the read, and a refresh re-reads it.
 import { resolveProgrammePosition } from '../lib/programmePosition';
+import { readCalendarWeekWorkouts } from '../lib/progress/calendarWeekWorkouts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // "Sessions usually last about N minutes" reads the sessions of the last six
@@ -127,6 +128,8 @@ export default function useProgressData() {
   // D214: resolveProgrammePosition's result (the gated recovery state, the plan
   // week's sessions and what is next), or null with no block or on a failed read.
   const [position, setPosition]             = useState(null);
+  // The calendar week's finished workouts, the no-plan figure of the one shared weekly count (weeklyWorkoutCount.js).
+  const [calendarWeekCount, setCalendarWeekCount] = useState(null);
   const [blockProgress, setBlockProgress]     = useState([]);   // planned vs actual per muscle
   // D214 addendum 6 (lane 4 review S1): the block week the screen prints its
   // effort and plan rows for. The PROGRAMME's week when the position names
@@ -155,6 +158,7 @@ export default function useProgressData() {
     setWorkloadData(null);
     setLoadComparison(null);
     setPosition(null);
+    setCalendarWeekCount(null);
     setBlockProgress([]);
     setBlockWeek(null);
     setEarliestWorkoutAt(null);
@@ -307,7 +311,8 @@ export default function useProgressData() {
       logError('useProgressData.loadPosition', e, { userId: user?.id });
       resolved = null;
     }
-    if (isCurrentRequest()) setPosition(resolved ?? null);
+    const calendar = await readCalendarWeekWorkouts(user.id);
+    if (isCurrentRequest()) { setPosition(resolved ?? null); setCalendarWeekCount(calendar); }
     return resolved ?? null;
   }
 
@@ -513,7 +518,7 @@ export default function useProgressData() {
     activeMeso, mesoTonnage, weeklyVolume,
     calValues, recentSessions, allSets, exerciseMap, exerciseLookup, deloadAlert,
     typicalSessionMinutes,
-    workloadData, loadComparison, position, blockProgress, blockWeek, earliestWorkoutAt,
+    workloadData, loadComparison, position, calendarWeekCount, blockProgress, blockWeek, earliestWorkoutAt,
     completedWorkoutCount,
     currentMesoWeek,
     hasData, sessionCount, enoughForTrends,

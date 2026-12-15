@@ -34,7 +34,7 @@ function withWindow(width, fontScale, fn) {
 describe('Your week (C2)', () => {
   test('both rings, each a labelled figure, with the link to Progress', () => {
     const onView = jest.fn();
-    const r = render(<TodayWeekStats sessions={{ done: 2, of: 4 }} weighIns={{ done: 3, of: 5 }} onViewProgress={onView} />);
+    const r = render(<TodayWeekStats sessions={{ value: '2 of 4', label: 'Workouts done', ring: [2, 4] }} weighIns={{ done: 3, of: 5 }} onViewProgress={onView} />);
     expect(text(r)).toContain('Your week');
     expect(text(r)).toContain('2 of 4');
     expect(text(r)).toContain('3 of 5');
@@ -45,19 +45,21 @@ describe('Your week (C2)', () => {
   });
 
   test('no weigh-ins ring when it is not handed over (every withheld state)', () => {
-    const r = render(<TodayWeekStats sessions={{ done: 1, of: 3 }} weighIns={null} onViewProgress={() => {}} />);
+    const r = render(<TodayWeekStats sessions={{ value: '1 of 3', label: 'Workouts done', ring: [1, 3] }} weighIns={null} onViewProgress={() => {}} />);
     expect(hosts(r, (n) => n.props.testID === 'today-week-weighIns')).toHaveLength(0);
     expect(text(r)).not.toMatch(/Weigh-ins/);
     expect(hosts(r, (n) => n.props.testID === 'today-week-sessions')).toHaveLength(1);
   });
 
-  test('nothing to show draws nothing, and a week with no planned sessions has no sessions ring', () => {
+  test('nothing to show draws nothing; with no plan the calendar count is drawn with no "of N" (LOC-1163)', () => {
     expect(render(<TodayWeekStats sessions={null} weighIns={null} onViewProgress={() => {}} />).toJSON()).toBeNull();
-    expect(render(<TodayWeekStats sessions={{ done: 0, of: 0 }} weighIns={null} onViewProgress={() => {}} />).toJSON()).toBeNull();
+    const r = render(<TodayWeekStats sessions={{ value: '3', label: 'Workouts this week', ring: null }} weighIns={null} onViewProgress={() => {}} />);
+    expect(JSON.stringify(r.toJSON())).toContain('Workouts this week');
+    expect(JSON.stringify(r.toJSON())).not.toContain(' of ');
   });
 
   test('at large text the two figures stack, one per row, so neither is squeezed', () => {
-    const r = withWindow(360, 2, () => render(<TodayWeekStats sessions={{ done: 2, of: 4 }} weighIns={{ done: 3, of: 5 }} onViewProgress={() => {}} />));
+    const r = withWindow(360, 2, () => render(<TodayWeekStats sessions={{ value: '2 of 4', label: 'Workouts done', ring: [2, 4] }} weighIns={{ done: 3, of: 5 }} onViewProgress={() => {}} />));
     const cells = hosts(r, (n) => /^today-week-/.test(n.props.testID || '') && n.props.testID !== 'today-week');
     const flat = (n) => [].concat(n.props.style).flat(Infinity).reduce((a, x) => ({ ...a, ...(x || {}) }), {});
     expect(cells).toHaveLength(2);

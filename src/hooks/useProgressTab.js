@@ -24,6 +24,7 @@ import { resolveProgrammePosition } from '../lib/programmePosition';
 import { planTrainedMuscles } from '../lib/volumeLogged';
 import { logError } from '../lib/errorLog';
 import { buildPlanWeekSummary } from '../lib/progress/planWeek';
+import { weeklyWorkoutCount } from '../lib/progress/weeklyWorkoutCount';
 import { buildVolumeStrip, isStripRecoveryWeek } from '../lib/progress/volumeStrip';
 import { computeStrengthLifts } from '../lib/progress/pillars';
 
@@ -36,7 +37,7 @@ export default function useProgressTab() {
   const userProfile = useAppStore(s => s.userProfile);
   const data = useProgressData();
   const {
-    loading, loadError, allSets, exerciseMap, exerciseLookup, calValues, currentMesoWeek, handleRefresh,
+    loading, loadError, allSets, exerciseMap, exerciseLookup, calValues, currentMesoWeek, calendarWeekCount, handleRefresh,
   } = data;
 
   const [planContext, setPlanContext] = useState(undefined);
@@ -76,9 +77,18 @@ export default function useProgressTab() {
   const completedDays = useMemo(() => (calValues || []).map((v) => v.date), [calValues]);
   const planWeek = useMemo(
     () => (planContext
-      ? buildPlanWeekSummary({ position: planContext.position, sets: allSets, completedDays, finished: !!currentMesoWeek?.awaitingDecision })
+      ? buildPlanWeekSummary({ position: planContext.position, sets: allSets, completedDays, finished: !!currentMesoWeek?.awaitingDecision, calendarCount: calendarWeekCount })
       : null),
-    [planContext, allSets, completedDays, currentMesoWeek],
+    [planContext, allSets, completedDays, currentMesoWeek, calendarWeekCount],
+  );
+  // The week's workout count is the one shared producer's (weeklyWorkoutCount.js), the same one Today reads.
+  const weekWorkouts = useMemo(
+    () => weeklyWorkoutCount({
+      position: planContext?.position ?? null,
+      finished: !!currentMesoWeek?.awaitingDecision,
+      calendarCount: calendarWeekCount ?? 0,
+    }),
+    [planContext, currentMesoWeek, calendarWeekCount],
   );
   const recoveryWeek = useMemo(
     () => isStripRecoveryWeek({ position: planContext?.position ?? null, currentMesoWeek }),
@@ -97,5 +107,5 @@ export default function useProgressTab() {
   // A week card built from nothing would claim "0 workouts": nothing until both reads have landed, nothing after a failed load.
   const showWeek = !loadError && !loading && planContext !== undefined && !!planWeek;
 
-  return { ...data, exercisesForSets, strength, planWeek, strip, showWeek, refresh };
+  return { ...data, exercisesForSets, strength, planWeek, weekWorkouts, strip, showWeek, refresh };
 }

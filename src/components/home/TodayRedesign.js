@@ -40,7 +40,7 @@ import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { localWeekStartMs } from '../../lib/dayKey';
 import { formatDate, joinSep, plural } from '../../lib/displayFormat';
-import { PLAN_WORKOUTS_LABEL } from '../../lib/progress/progressHome';
+import { weeklyWorkoutCount } from '../../lib/progress/weeklyWorkoutCount';
 import { resolveTodayExtra } from '../../lib/home/offerSlot';
 import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
 import { sessionSummaryParams } from '../../lib/sessionReport';
@@ -63,6 +63,7 @@ export default function TodayRedesign({ v }) {
     setShowChangeWorkout,
     hasActiveWorkout,
     blockAwaitingDecision,
+    calendarWeekCount,
     currentMesoWeek,
     weekComplete,
     planAllWorkouts,
@@ -133,13 +134,11 @@ export default function TodayRedesign({ v }) {
   const blockLink = blockLinkLine
     ? { line: blockLinkLine, onPress: () => { haptics.selection(); setShowBlockShape(true); } }
     : null;
-  // The week's count is the resolver's own (programmePosition.execution, executionSummary in
-  // blockProgression.js), the one Train and Coach read, never counted again here.
-  // Labelled for what it counts (plan sessions), as Progress labels it; once the block is finished
-  // the hero says so and no plan count is drawn (Progress shows the calendar week's own count then).
-  const doneOfWeek = programmePosition?.execution?.required > 0 && !blockAwaitingDecision
-    ? { done: programmePosition.execution.finished ?? programmePosition.execution.completed, of: programmePosition.execution.required, label: PLAN_WORKOUTS_LABEL }
-    : null;
+  // The week's count is the one shared producer's (weeklyWorkoutCount.js), the same one Progress reads: the plan
+  // week's "<done> of <N>" with a live plan, the calendar week's count with no "of N" without one or once the
+  // block is finished and awaits a decision.
+  const weekCount = weeklyWorkoutCount({ position: programmePosition, finished: !!currentMesoWeek?.awaitingDecision, calendarCount: calendarWeekCount ?? 0 });
+  const doneOfWeek = weekCount.hasPlan ? weekCount : null;
   const anotherSession = {
     label: 'Do another session',
     onPress: () => { haptics.selection(); setShowChangeWorkout(true); },
@@ -369,9 +368,9 @@ export default function TodayRedesign({ v }) {
   const DAY_MS = 86400000;
   const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
   const daysIntoWeek = Math.min(7, Math.max(1, Math.round((todayMidnight.getTime() - localWeekStartMs()) / DAY_MS) + 1));
-  const week = !initialLoading && !emptyToday && (weeklyShown || doneOfWeek) ? (
+  const week = !initialLoading && !emptyToday && (weeklyShown || weekCount.hasPlan || calendarWeekCount != null) ? (
     <TodayWeekStats
-      sessions={doneOfWeek}
+      sessions={weekCount.hasPlan || calendarWeekCount != null ? weekCount : null}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
       onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProgressTab', 'Progress'); }}
     />
