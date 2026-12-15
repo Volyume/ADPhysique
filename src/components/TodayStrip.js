@@ -26,10 +26,10 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
+import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { designRole } from '../styles/designRole';
 import * as haptics from '../lib/haptics';
 import { unitLabel } from '../lib/format';
 import { appAlert } from './AppAlert';
@@ -67,13 +67,6 @@ export default function TodayStrip({
   onLogWeight,
   onOpenTrend,
   openWeightSignal = null,
-  // Campaign 22 Phase 2 Stage 2 (HOME-TODAY-UX-SPEC.md §11 / FOUNDER-RULINGS-
-  // PHASE2 R1): "The explanatory sentence shows only until the FIRST ever
-  // log, then retires permanently (currently daily copy)." Owned by the
-  // caller (HomeScreen knows the user's real logging history); defaults to
-  // true so a not-yet-loaded caller never flashes the tutorial line to an
-  // established user for a frame.
-  everLogged = true,
   // LOC-742 Step 4: on the redesigned Today the rows sit in a grey panel the
   // screen owns (the Nutrition row shares it), so the strip draws its rows
   // without its own panel.
@@ -92,7 +85,6 @@ export default function TodayStrip({
     loggedPill: { borderColor: t.colors.success, backgroundColor: t.colors.surface2 },
     loggedPillText: { ...t.type.caption, color: t.colors.textPrimary },
     logPrompt: { ...t.type.label, color: t.colors.textPrimary },
-    logWhy: { ...t.type.captionTight, color: t.colors.textMuted },
     unit: { ...t.type.caption, color: t.colors.textMuted },
     logBtnText: { ...t.type.label, color: t.colors.textPrimary },
   };
@@ -235,23 +227,6 @@ export default function TodayStrip({
             <DesignText role="detail" muted style={styles.unit}>{unitLabel(bwu)}</DesignText>
           </View>
         )}
-        <Button
-          title={t.redesign ? 'Save weight' : 'Log'}
-          size="sm"
-          // LOC-742 Step 4: Start workout is the only dark button on Today, so
-          // the entry's Log button is the outlined one while the redesign is on.
-          variant={t.redesign ? 'secondary' : 'primary'}
-          // F-370: the button ticked as a primary; demoting it to the outlined
-          // button must not take its haptic away.
-          tick
-          fullWidth={false}
-          style={[styles.logBtn, (!hasDraft || savingWeight) && styles.logBtnDisabled]}
-          textStyle={t.redesign ? designRole('action', t.colors.textPrimary).style : [styles.logBtnText, live.logBtnText]}
-          onPress={submitWeight}
-          disabled={!hasDraft || savingWeight}
-          accessibilityLabel={t.redesign ? 'Save weight' : 'Log morning weight'}
-          accessibilityState={{ disabled: !hasDraft || savingWeight }}
-        />
       </View>
     );
   }
@@ -304,22 +279,6 @@ export default function TodayStrip({
           <View style={styles.metricCopy}>
             <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
             <Text style={[styles.logPrompt, live.logPrompt]} numberOfLines={1}>Not logged yet</Text>
-            {/* C5-P22-04 (D96): the surface a user touches every morning said
-                only "Morning weight / Not logged yet / Log". The why lives
-                three screens away. One caption, in the register already
-                approved on the hand-off card, on the EMPTY state only: never
-                on the logged state, never a count, never a streak or a
-                frequency, so nothing here can read as pressure to weigh.
-                Campaign 22 Phase 2 Stage 2 (§11/R1): first-use education,
-                not a daily fixture -- retires for good once the caller
-                reports a real weigh-in has ever been logged. */}
-            {!everLogged && (
-              // Campaign 27 Pillar A (D104): sentence-length copy never
-              // carries a line clamp - it wraps, and the row grows.
-              <Text style={[styles.logWhy, live.logWhy]}>
-                Before breakfast, after the bathroom, so each reading is comparable.
-              </Text>
-            )}
           </View>
         </View>
         {/* C5-P37-01 (D96, applied by the lead at the Wave D/E landing): this
@@ -341,36 +300,43 @@ export default function TodayStrip({
     );
   }
 
+  // The sheet: the title, one plain line, the entry with the last weight in it (empty when Home withholds it),
+  // and one "Save weight" action. It closes on the backdrop, a swipe or the back button, which cancels the draft.
+  const carriesLast = todayWeight == null && prefillLastWeight && lastWeightKg;
+  const ownHidden = todayWeight != null && withholdFigures;
+  const sheet = (
+    <BottomSheet visible={editing} onClose={cancelEdit} keyboardAvoiding accessibilityLabel="Morning weight">
+      <View style={styles.designEdit} testID="today-weight-sheet">
+        <DesignText role="sheetTitle" accessibilityRole="header">Morning weight</DesignText>
+        <DesignText role="sub" muted>Log today's weight.</DesignText>
+        {renderWeightInputRow()}
+        {todayWeight == null || ownHidden ? (
+          <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
+        ) : null}
+        <Button
+          title="Save weight"
+          tick
+          style={(!hasDraft || savingWeight) && styles.logBtnDisabled}
+          onPress={submitWeight}
+          disabled={!hasDraft || savingWeight}
+          accessibilityLabel="Save weight"
+          accessibilityState={{ disabled: !hasDraft || savingWeight }}
+        />
+      </View>
+    </BottomSheet>
+  );
+
   if (t.redesign) {
-    // LOC-742 Step 4 (the approved Morning weight row on the grey panel). The
-    // behaviour is the legacy strip's: the same draft, the same plausibility
-    // prompt, the same prefill rule (`prefillLastWeight`), and the entry stays
-    // inline so the keyboard keeps one TextInput identity (see the header).
-    // Under Home's own withhold (`withholdFigures`: calm mode, an open flag, a
-    // positive screening score or a failed read) the row carries no
-    // "not logged" prompt line (S15, the silent weigh-in line).
+    // LOC-742 Step 4 (the approved Morning weight row on the grey panel), with the entry in the frame's
+    // Morning weight sheet (LOC-855 ruling Q3, R216, R225, R228, R235, R287): "Log weight" and "Edit" open the
+    // sheet, and no entry box stands on Today. The behaviour is the legacy strip's: the same draft, the same
+    // plausibility prompt, the same prefill rule (`prefillLastWeight`) and the same save path. The TextField
+    // inside the sheet picks gorhom's own input (BottomSheet's context), so the keyboard keeps one identity.
+    // Under Home's own withhold (`withholdFigures`: calm mode, an open flag, a positive screening score or a
+    // failed read) the row carries no "not logged" prompt line (S15, the silent weigh-in line).
     const Wrap = asRows ? View : TodayPanel;
     const wrapProps = { testID: 'today-weigh-in' };
-    if (editing) {
-      // The approved weigh-in look (the frame's "Morning weight" box): the
-      // title, one plain line, the entry with the last weight in it (empty
-      // when Home withholds it), and one "Save weight" action.
-      const carriesLast = todayWeight == null && prefillLastWeight && lastWeightKg;
-      const ownHidden = todayWeight != null && withholdFigures;
-      return (
-        <Wrap {...wrapProps}>
-          <View style={styles.designEdit}>
-            <DesignText role="label">Morning weight</DesignText>
-            <DesignText role="sub" muted>Log today's weight.</DesignText>
-            {renderWeightInputRow()}
-            {todayWeight == null || ownHidden ? (
-              <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
-            ) : null}
-            <TodayTextAction label="Cancel" icon={null} onPress={cancelEdit} accessibilityLabel="Cancel weigh-in" />
-          </View>
-        </Wrap>
-      );
-    }
+    let row;
     if (todayWeight != null) {
       // F-093: the row stays once the weight is in, with its own Edit, so a
       // wrong reading is fixed here and not four taps away on Body metrics. The
@@ -379,25 +345,7 @@ export default function TodayStrip({
       // says it is logged. The trend is one tap away under "View progress".
       const shown = formatBodyWeightShort(todayWeight, bwu);
       const detail = withholdFigures ? 'Logged today' : shown;
-      return (
-        <Wrap {...wrapProps}>
-          <TodayRow
-            first
-            inPanel
-            chevron={false}
-            leadingIcon="weight"
-            label="Morning weight"
-            detail={detail}
-            trailing={<TodayTextAction label="Edit" icon={null} onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel={withholdFigures ? 'Edit morning weight' : `Edit morning weight, ${shown}`} testID="today-weight-edit" />}
-            testID="today-weight-logged"
-          />
-        </Wrap>
-      );
-    }
-    let detail;
-    if (!withholdFigures) detail = everLogged ? 'Not logged today' : 'Not logged today. Before breakfast, after the bathroom, so each reading is comparable.';
-    return (
-      <Wrap {...wrapProps}>
+      row = (
         <TodayRow
           first
           inPanel
@@ -405,30 +353,40 @@ export default function TodayStrip({
           leadingIcon="weight"
           label="Morning weight"
           detail={detail}
+          trailing={<TodayTextAction label="Edit" icon={null} onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel={withholdFigures ? 'Edit morning weight' : `Edit morning weight, ${shown}`} testID="today-weight-edit" />}
+          testID="today-weight-logged"
+        />
+      );
+    } else {
+      row = (
+        <TodayRow
+          first
+          inPanel
+          chevron={false}
+          leadingIcon="weight"
+          label="Morning weight"
+          detail={withholdFigures ? undefined : 'Not logged today'}
           trailing={<TodayTextAction label="Log weight" onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel="Log morning weight" />}
         />
-      </Wrap>
-    );
-  }
-
-  if (editing) {
+      );
+    }
     return (
-      <View style={[styles.card, live.card]}>
-        <View style={styles.editHeader}>
-          <View style={[styles.metricIcon, live.metricIcon]}>
-            <Ionicons name="scale-outline" size={16} color={t.colors.textPrimary} />
-          </View>
-          <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
-        </View>
-        {renderWeightInputRow()}
-      </View>
+      <>
+        <Wrap {...wrapProps}>{row}</Wrap>
+        {sheet}
+      </>
     );
   }
 
+  // The flag-off layout enters the weight in the same Morning weight sheet (LOC-855 Q3, CEO ruling C: the
+  // inline entry box goes on this path too).
   return (
-    <View style={[styles.card, live.card]}>
-      {todayWeight != null ? renderWeightLogged() : renderWeightEmpty()}
-    </View>
+    <>
+      <View style={[styles.card, live.card]}>
+        {todayWeight != null ? renderWeightLogged() : renderWeightEmpty()}
+      </View>
+      {sheet}
+    </>
   );
 }
 
@@ -490,7 +448,6 @@ const styles = StyleSheet.create({
   },
   loggedPillText: { ...type.caption, color: colors.textPrimary },
   logPrompt: { ...type.label, color: colors.textPrimary },
-  logWhy: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.xxs },
   // R9/D70: fill/radius/label now come from the shared <Button
   // variant="primary">; the compact strip keeps its own minHeight/vertical
   // padding so the pill stays this row's height, not Button's roomier default.

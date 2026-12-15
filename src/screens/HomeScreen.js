@@ -68,7 +68,6 @@ import * as haptics from '../lib/haptics';
 import { buildCoachBrief } from '../lib/homeCoachBrief';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
 import { resolveHasUnseenCoachChange, COACH_OUTPUT_VIEWED_KEY_FOR } from '../lib/home/unseenCoachChange';
-import { isEnrolmentSeedWeight } from '../lib/checkinDerive';
 // D214 addendum 4 (Body metrics, lane 7): the quick weigh-in shares the Body
 // metrics form's 20 kg floor (it had none) and its plausibility rule.
 import { BODY_WEIGHT_MIN_KG, BODY_WEIGHT_MAX_KG, BODY_WEIGHT_RANGE_MESSAGE } from '../lib/bodyMetricValidate';
@@ -206,7 +205,6 @@ export default function HomeScreen({ navigation, route }) {
     workoutOptionsText: { color: t.colors.textSecondary },
     // Campaign 22 Phase 2 Stage 2 (§7/§17 R5): the "Progress at a glance"
     // card is removed (3-way duplication fix); its live styles go with it.
-    coachBriefLineText: { ...t.type.bodySm, color: t.colors.textSecondary },
     coachingNudge: { backgroundColor: t.colors.surface, borderColor: withAlpha(t.colors.primary, alpha.edge) },
     coachingNudgeLeft: { backgroundColor: t.colors.primaryBg },
     coachingNudgeTitle: { ...t.type.label, color: t.colors.textPrimary },
@@ -381,11 +379,6 @@ export default function HomeScreen({ navigation, route }) {
   const [todayWeight, setTodayWeight] = useState(null);       // logged weight for today
   const [recentWeights, setRecentWeights] = useState([]);     // last 14 entries for sparkline
   const [savingWeight, setSavingWeight] = useState(false);
-  // Campaign 22 Phase 2 Stage 2 (§11/R1): has the user EVER logged a real
-  // (non-enrolment-seed) morning weight. Gates TodayStrip's first-use
-  // tutorial sentence -- defaults true so the line never flashes for an
-  // established user while this loads.
-  const [hasEverLoggedWeight, setHasEverLoggedWeight] = useState(true);
   // The old welcome-card flag. D231 (app layout rework, batch 1): the Welcome
   // card is gone (the main card already says "Start your first workout"), but
   // the stored flag is still read, because the injuries question keeps its
@@ -1155,12 +1148,6 @@ export default function HomeScreen({ navigation, route }) {
         const recent14 = await getMorningWeights(user.id, 14);
         if (reqId !== loadReqRef.current) return;
         setRecentWeights(recent14.map(w => w.weightKg).filter(Number.isFinite));
-        // Campaign 22 Phase 2 Stage 2 (§11/R1): TodayStrip's first-use
-        // tutorial sentence retires once a REAL weigh-in has ever been
-        // logged -- the Pro-enrolment seed row (a typed starting point, not
-        // a morning the user weighed) never counts, mirroring the same
-        // isEnrolmentSeedWeight filter used for todayWeight above.
-        setHasEverLoggedWeight(recent14.some((w) => !isEnrolmentSeedWeight(w)));
       } catch (e) {
         logWarn('HomeScreen.loadTodayWeight.recentWeights', e?.message);
       }
@@ -2409,7 +2396,6 @@ export default function HomeScreen({ navigation, route }) {
         firstReviewFacts,
         savingWeight,
         handleLogWeight,
-        hasEverLoggedWeight,
         shownOfferKey,
         dismissHytOffer,
         dismissCommunityIntro,
@@ -2513,7 +2499,6 @@ export default function HomeScreen({ navigation, route }) {
             // here with a fresh timestamp; the strip opens its weight input.
             openWeightSignal={route?.params?.openWeightLog ?? null}
             onOpenTrend={() => navigateCrossTab(navigation, 'ProfileTab', 'You', { focusWeightTrend: true })}
-            everLogged={hasEverLoggedWeight}
           />
         )}
 
@@ -2749,34 +2734,6 @@ export default function HomeScreen({ navigation, route }) {
                 line composed by buildReadinessSummary. D224: it reads no
                 recovery signal (no soreness, sleep, energy or fatigue). */}
             {readinessChipEl}
-            {/* Campaign 22 Phase 2 Stage 2 (HOME-TODAY-UX-SPEC.md §8/§16/§17
-                R3, hero merge): CoachBriefCard's card-in-card render is
-                retired -- this is the SAME coachBrief content (A-job,
-                session-relevant coaching context, per §8), now one quiet
-                line inline in the hero instead of a nested bordered card.
-                Dismissal key, gating and content are byte-identical
-                (dismissBrief / @volyume_brief_dismissed_date, once per day). */}
-            {coachBrief && (
-              <View style={styles.coachBriefLineRow}>
-                {/* Campaign 27 Pillar A (D104): sentence-length coach copy never
-                    carries a line clamp - it wraps in full, row grows. */}
-                <Text style={[styles.coachBriefLineText, live.coachBriefLineText]}>
-                  {coachBrief.headline}. {coachBrief.body}
-                  {/* CC31 (BD-D8): the pre-workout quiet line rides the
-                      same sentence flow - one mention per surface
-                      (section 33.16). */}
-                  {coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}
-                </Text>
-                <TouchableOpacity
-                  onPress={dismissBrief}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Dismiss coaching brief"
-                >
-                  <Ionicons name="close" size={14} color={t.colors.textMuted} />
-                </TouchableOpacity>
-              </View>
-            )}
             {/* The full planned session is the primary action for everyone
                 (founder 2026-06-30: the old first-run variant highlighted a
                 cut-down "short session" with the full one demoted below, which
@@ -3282,17 +3239,6 @@ const styles = StyleSheet.create({
   // card-in-card render becomes one quiet line inline in the hero, no
   // border, no nested surface -- the "card-in-card is eliminated" container
   // target.
-  coachBriefLineRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  coachBriefLineText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-
   // Block progress card
   // Pro coaching discovery nudge
   coachingNudge: {

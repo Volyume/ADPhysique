@@ -1078,7 +1078,7 @@ describe('State matrix — O: lb-unit user, unit strings correct throughout', ()
     // WeightTrendCard.js's sibling hard-coded literal (BodyMetrics detail
     // surface, off this landing) is on record in the campaign notes, not
     // fixed here (touch only what the task requires).
-    expect(body[0].props.accessibilityLabel).toMatch(/lb a week/); // census P10
+    expect(body[0].props.accessibilityLabel).toMatch(/lb a week/); // census P10; the approximate form keeps the figure's "lb"
     expect(body[0].props.accessibilityLabel).not.toMatch(/kg\/week/);
   });
 });

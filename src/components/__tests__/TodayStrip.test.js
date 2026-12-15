@@ -21,6 +21,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 import TodayStrip from '../TodayStrip';
+import BottomSheet from '../BottomSheet';
 import { appAlert } from '../AppAlert';
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'TodayStrip.js'), 'utf8');
@@ -60,13 +61,13 @@ describe('weight cell', () => {
     expect(findByLabel(tree, 'Edit morning weight, 82.4 kg')).toBeTruthy();
   });
 
-  test('logged: Edit opens the entry with today\'s own reading in it, and Cancel closes it without a save', async () => {
+  test('logged: Edit opens the sheet with today\'s own reading in it, and closing it saves nothing', async () => {
     const onLogWeight = jest.fn();
     const tree = await render({ todayWeight: 82.4, onLogWeight });
     act(() => findByLabel(tree, 'Edit morning weight, 82.4 kg').props.onPress());
     expect(kgBox(tree).props.value).toBe('82.4');
     expect(findByLabel(tree, 'Save weight')).toBeTruthy();
-    act(() => findByLabel(tree, 'Cancel weigh-in').props.onPress());
+    act(() => tree.root.findByType(BottomSheet).props.onClose());
     expect(findByLabel(tree, 'Save weight')).toBeFalsy();
     expect(findByLabel(tree, 'Edit morning weight, 82.4 kg')).toBeTruthy();
     expect(onLogWeight).not.toHaveBeenCalled();
@@ -181,23 +182,18 @@ describe('R2 radius cohesion (2026-07-11)', () => {
   });
 });
 
-describe('Campaign 22 Phase 2 Stage 2: first-use tutorial copy retires after the first ever log', () => {
-  test('everLogged=false (default): the why-line shows on the empty state', async () => {
-    const tree = await render({ todayWeight: null, everLogged: false });
-    expect(json(tree)).toContain('each reading is comparable');
-  });
-
-  test('everLogged=true: the why-line never renders once a real weigh-in exists', async () => {
-    const tree = await render({ todayWeight: null, everLogged: true });
+describe('no first-time weight sentence (LOC-855 ruling Q4, R232)', () => {
+  test('the empty state never explains how to weigh, whatever the history', async () => {
+    const tree = await render({ todayWeight: null });
     expect(json(tree)).not.toContain('each reading is comparable');
-    // The rest of the empty state is unaffected: label, prompt and Log stay.
+    expect(json(tree)).not.toContain('Before breakfast');
     expect(json(tree)).toContain('Morning weight');
     expect(json(tree)).toContain('Not logged today');
     expect(findByLabel(tree, 'Log morning weight')).toBeTruthy();
   });
 
-  test('the logged state never shows the tutorial line either way', async () => {
-    const tree = await render({ todayWeight: 82.4, everLogged: false });
+  test('the logged state shows no tutorial line either', async () => {
+    const tree = await render({ todayWeight: 82.4 });
     expect(json(tree)).not.toContain('each reading is comparable');
   });
 });

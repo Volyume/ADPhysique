@@ -25,7 +25,7 @@ import { calculate1RM, isEstimatedMaxRow } from '../algorithms';
 import {
   exerciseNameFor, resolveExerciseFor, exerciseTypeOf, loadSemanticsOf,
 } from '../exercise/lookup';
-import { formatBodyWeight, formatBodyWeightRate } from '../units';
+import { formatBodyWeight, formatBodyWeightRate, formatApproxBodyWeightRate } from '../units';
 import { localDayKey } from '../dayKey';
 import { formatNumber, unitLabel } from '../format';
 import { twoWeekWindowPhrase } from '../weightTrend';
@@ -374,7 +374,9 @@ export function bodyPillarCopy(weightTrend, bodyWeightUnits) {
     if (twoWeek && twoWeek.enough && Number.isFinite(twoWeek.ratePerWeek)) {
       // The rate follows the user's display units (section 15 single-system
       // rule), never a kg rate beside an lbs/stone weight on the same row.
-      parts.push(`${formatBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits)} ${twoWeekWindowPhrase(twoWeek)}`);
+      // A short-window slope, said as the scale's own resolution and an estimate (LOC-855 Q2, R156). The sign is
+      // always kept: the headline beside it does not always name a direction ("Moving at the planned rate").
+      parts.push(`${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits)} ${twoWeekWindowPhrase(twoWeek)}`);
     } else if (twoWeek === undefined && weightTrend.showRate && Number.isFinite(weightTrend.weeklyChange)) {
       // A derivation without the two-week reading (a caller that predates
       // it) prints the engine's own rate as before.

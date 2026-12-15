@@ -72,9 +72,9 @@ export default function TodayRedesign({ v }) {
     circuitLine,
     isStartingWorkout,
     handleStartNextWorkout,
+    planHasNoSessions,
     coachBrief,
     dismissBrief,
-    planHasNoSessions,
     initialLoading,
     startBlankSession,
     user,
@@ -86,7 +86,6 @@ export default function TodayRedesign({ v }) {
     firstReviewFacts,
     savingWeight,
     handleLogWeight,
-    hasEverLoggedWeight,
     shownOfferKey,
     dismissHytOffer,
     dismissCommunityIntro,
@@ -287,7 +286,6 @@ export default function TodayRedesign({ v }) {
       onLogWeight={handleLogWeight}
       openWeightSignal={route?.params?.openWeightLog ?? null}
       onOpenTrend={() => navigateCrossTab(navigation, 'ProfileTab', 'You', { focusWeightTrend: true })}
-      everLogged={hasEverLoggedWeight}
       asRows
     />
   ) : null;
@@ -393,6 +391,7 @@ export default function TodayRedesign({ v }) {
   const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
     ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface }
     : null;
+  // The coach's brief is not drawn on Today (LOC-855 Q1); it is read in full from the "Latest review" row when that row is drawn, and is otherwise left off Today (CEO ruling, LOC-1154).
   const brief = coachBrief && !hasActiveWorkout && !blockAwaitingDecision && !weekComplete
     ? {
       text: `${coachBrief.headline}. ${coachBrief.body}${coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}`,
