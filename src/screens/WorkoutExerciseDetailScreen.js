@@ -49,7 +49,7 @@ import { formatSeconds } from '../lib/workoutHelpers';
 import {
   getExerciseById,
 } from '../lib/database';
-import { loadExerciseRecordSources, recordSetsOf } from '../lib/exerciseRecordSources';
+import { loadExerciseRecordSources, recordSetsOf, sessionRecordFocus } from '../lib/exerciseRecordSources';
 import { setsBefore } from '../lib/recordsResets';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { formatDate } from '../lib/displayFormat';
@@ -205,6 +205,17 @@ export default function WorkoutExerciseDetailScreen() {
     });
   }, [priorSets, todaySets, unit, kind, loadSemantics, todayWeight, floorMs, viewBefore, activeWorkout?.id]);
 
+  // The set's own records when the route handed none (LOC-1167, ruling B): the logger links only a celebrated set,
+  // so a set that merely moves the Heaviest lift card or a rep row is marked here, from the same producer.
+  const recordFocus = useMemo(() => {
+    if (focus?.record) return focus.record;
+    if (viewBefore || !activeWorkout?.id) return null;
+    return sessionRecordFocus({
+      todaySets, priorSets, loadSemantics, units: kind === 'weight_reps' ? 'kg' : unit, floorMs,
+      displayUnits: kind === 'weight_reps' && unit === 'lbs' ? 'lbs' : null,
+    });
+  }, [focus, viewBefore, activeWorkout?.id, todaySets, priorSets, loadSemantics, kind, unit, floorMs]);
+
   const [metric, setMetric] = useState(null);
   const [rangeKey, setRangeKey] = useState('3m');
   const chart = useMemo(() => buildChartModel({
@@ -317,7 +328,7 @@ export default function WorkoutExerciseDetailScreen() {
         onWeightsOpen={setWeightsOpen}
         sinceLabel={sinceLabel}
         viewingBefore={viewBefore}
-        recordFocus={focus?.record ?? null}
+        recordFocus={recordFocus}
         units={unit}
         onOpenRecord={openRecord}
         onManage={openManage}

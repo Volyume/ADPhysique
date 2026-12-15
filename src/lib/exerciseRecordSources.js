@@ -11,7 +11,9 @@
 import {
   getAllCompletedSetsForExercise, getWorkoutSetsForWorkout, getRecordsResets, exerciseIdsFor,
 } from './database';
-import { recordsFloor } from './recordsResets';
+import { recordsFloor, setsSince } from './recordsResets';
+import { detectSetRecords } from './algorithms';
+import { withSetRecords } from '../components/workout/session/recordFeedback';
 
 /**
  * @param {object} args
@@ -41,4 +43,29 @@ export function recordSetsOf({ priorSets, todaySets, activeWorkoutId = null }) {
     ...(todaySets || []).map((x) => ({ ...x, workoutId: x.workoutId ?? activeWorkoutId })),
     ...(priorSets || []),
   ];
+}
+
+/**
+ * The record focus Records opens with when no route handed one in (LOC-1167, CEO ruling B): the records the LATEST
+ * working set of the running workout broke, celebrated by the logger or not. The logger only links a celebrated set
+ * ("Personal best" row), so a set that moves the Heaviest lift card or a rep row without a detectPR record would be
+ * marked nowhere; this reads the same producer (detectSetRecords, no `celebratedOnly`) against the same history the
+ * logger judges by (working sets since the reset floor, the set itself out of its own bar).
+ * Returns null when there is no such set or it broke nothing.
+ * @returns {object|null} a record as withSetRecords builds it, or null
+ */
+export function sessionRecordFocus({ todaySets, priorSets, loadSemantics = 'total', units = 'kg', displayUnits = null, floorMs = 0 } = {}) {
+  const isWorking = (s) => (s?.setType ?? s?.set_type ?? 'straight') !== 'warmup';
+  const failed = (s) => { const f = s?.failed ?? s?.isFailed ?? s?.is_failed; return f === true || Number(f) === 1; };
+  const today = Array.isArray(todaySets) ? todaySets : [];
+  let latest = null;
+  for (const s of today) if (isWorking(s) && !failed(s) && s.weight > 0 && (s.actualReps ?? s.actual_reps) > 0) latest = s;
+  if (!latest) return null;
+  const bar = [...today.filter((s) => s !== latest), ...(Array.isArray(priorSets) ? priorSets : [])]
+    .filter(isWorking)
+    .filter((row) => setsSince([row], floorMs).length > 0);
+  if (bar.length === 0) return null;
+  const set = { ...latest, actualReps: latest.actualReps ?? latest.actual_reps };
+  const prs = detectSetRecords(set, bar, { loadSemantics }, units, { floorMs });
+  return withSetRecords(prs, { units, displayUnits, setId: latest.id ?? null });
 }

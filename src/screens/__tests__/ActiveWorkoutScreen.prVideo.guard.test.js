@@ -57,7 +57,8 @@ describe('the threshold line stays gone (D220 addendum 9)', () => {
     expect(offer).toContain('return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units, { floorMs: recordsFloorMs }).length > 0;');
     expect(offer).not.toMatch(/calculate1RM|Math\.|previousValue|\.value\b/);
     // The screen as a whole: the log, the edit, the offer and the re-check after a logged set's type changes.
-    expect(SRC.split('detectPR(').length - 1).toBe(4);
+    expect(SRC.split('detectPR(').length - 1).toBe(1);
+    expect(SRC.split('detectSetRecords(').length - 1).toBe(3);
   });
 });
 
@@ -69,7 +70,7 @@ describe('nothing is drawn under the set table for a record (LOC-1016, L2)', () 
   });
 
   test('the feedback is still raised where a record is earned: noteRecord announces, buzzes and toasts', () => {
-    expect(SRC).toContain("import { celebrateRecord, toastRecord } from '../components/workout/session/recordFeedback';");
+    expect(SRC).toContain("import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';");
     expect(SRC).toMatch(/const noteRecord = useCallback\(\(record\) => \{\s*if \(!record\) return;\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
     expect(SRC).toContain('if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });');
   });
@@ -87,7 +88,7 @@ describe('item 1: "This set would be a new PR" is the Film row\'s wording, judge
     expect(SRC).toMatch(/const recordOfferHistory = useMemo\(\(\) => setsSince\(\[\s*\.\.\.allTimeSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\], recordsFloorMs\), \[allTimeSets, loggedSets, recordsFloorMs\]\);/);
     // The log path it mirrors.
     expect(SRC).toMatch(/const prHistory = \[\s*\.\.\.priorSets\.filter\(isWorkingSetRow\),\s*\.\.\.loggedSets\.filter\(isWorkingSetRow\),\s*\]\.filter\(\(row\) => setsSince\(\[row\], recordsFloorRef\.current\)\.length > 0\);/);
-    expect(SRC).toContain('? detectPR(setData, prHistory, exercise, units, { floorMs: recordsFloorRef.current }) : [];');
+    expect(SRC).toContain('? detectSetRecords(setData, prHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];');
   });
 
   test('the numbers through the log\'s own validation, the dialled set\'s type and evidence class, the same exercise argument', () => {
@@ -96,7 +97,7 @@ describe('item 1: "This set would be a new PR" is the Film row\'s wording, judge
     expect(offer).toContain('if (!isE1rmEligibleRow(offerSet)) return false;');
     expect(offer).toContain('const entry = validateSetEntryValue({ value: currentSet, exercise, units });');
     expect(offer).toContain('if (!entry.ok || !entry.isWeightReps || recordOfferHistory.length === 0) return false;');
-    expect(SRC).toMatch(/import \{\s*detectPR,\s*bestPRPerExercise,\s*generateDeloadPrescription,\s*isE1rmEligibleRow,\s*\} from '\.\.\/lib\/algorithms';/);
+    expect(SRC).toMatch(/import \{\s*detectPR,\s*detectSetRecords,\s*bestPRPerExercise,\s*generateDeloadPrescription,\s*isE1rmEligibleRow,\s*\} from '\.\.\/lib\/algorithms';/);
   });
 
   test('no history, a failed read, or another exercise\'s history means no wording', () => {
@@ -125,7 +126,7 @@ describe('item 2: Share is the personal-best toast\'s action, and opens the PR c
 
   test('the hand-off: this record with its exercise and set, the session list led by it, the video, no sessionData', () => {
     const note = NOTE();
-    expect(note).toContain('const { displayUnits: _wording, ...plainRecord } = record;');
+    expect(note).toContain('const { displayUnits: _wording, records: _all, ...plainRecord } = record;');
     expect(note).toMatch(/const prData = \{ \.\.\.plainRecord, exerciseId: ex\.id, exerciseName: ex\.name, units: live\.units, setId: record\.setId, setNumber: record\.setNumber \};/);
     expect(note).toContain('const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];');
     expect(note).toContain("live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });");
@@ -158,8 +159,9 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     expect(complete.indexOf('const shownSetNumber')).toBeLessThan(complete.indexOf('setLoggedSets(newLoggedSets);'));
     // LOC-1090 (F-174): the record also carries `displayUnits` (the logger's wording in pounds, null for kg). The share
     // payload strips it, so the card and Community still get the plain kilogram record.
-    expect(complete).toContain("noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });");
-    expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber })),');
+    expect(complete).toContain("const earned = withSetRecords(prs, { units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });");
+    expect(complete).toContain('noteRecord(earned);');
+    expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records })),');
   });
 
   test('the edit path: the edited set\'s own number, in the record and in the session list', () => {
@@ -168,8 +170,9 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     expect(edit).toContain('const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;');
     // LOC-1090 (F-174): the record also carries `displayUnits` (the logger's wording in pounds, null for kg). The share
     // payload strips it, so the card and Community still get the plain kilogram record.
-    expect(edit).toContain("noteRecord({ ...editedPrs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber });");
-    expect(edit).toContain('...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber })),');
+    expect(edit).toContain("withSetRecords(editedPrs, { units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber })");
+    expect(edit).toContain('if (editedEarned) noteRecord(editedEarned);');
+    expect(edit).toContain('...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber, records: editedEarned.records })),');
   });
 
   test('the same count the rows, the Now card and the video use', () => {

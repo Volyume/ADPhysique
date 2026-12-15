@@ -56,7 +56,7 @@ import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';
 import SetRowSheet from '../components/workout/session/SetRowSheet';
 import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import { publishWorkoutDetailContext } from '../lib/workoutDetailBridge';
-import { celebrateRecord, toastRecord } from '../components/workout/session/recordFeedback';
+import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
@@ -95,6 +95,7 @@ import { audit } from '../lib/observability';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import {
   detectPR,
+  detectSetRecords,
   bestPRPerExercise,
   generateDeloadPrescription,
   isE1rmEligibleRow,
@@ -561,7 +562,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const live = shareCtxRef.current;
       if (!live?.workoutId) return;
       // `displayUnits` is the logger's wording only; the share card and Community get the plain kilogram record.
-      const { displayUnits: _wording, ...plainRecord } = record;
+      const { displayUnits: _wording, records: _all, ...plainRecord } = record;
       const prData = { ...plainRecord, exerciseId: ex.id, exerciseName: ex.name, units: live.units, setId: record.setId, setNumber: record.setNumber };
       const prList = [prData, ...(live.detectedPRs || []).filter((p) => p?.exerciseId !== ex.id)];
       live.navigation.navigate('ShareCard', { workoutId: live.workoutId, prData, prList, clipId: clip.id, units: live.units });
@@ -1583,8 +1584,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // The "Personal best" row's tap (LOC-960 D4, ruled onto the row in LOC-1070): Records, with the record this set
   // earned highlighted and named. Only plain fields travel in the route params. A first lift is not a record.
   function openRecordRow(r) {
+    const plain = (x) => ({ type: x.type, weight: x.weight ?? null, reps: x.reps ?? null, value: x.value ?? null, units: x.units || 'kg', displayUnits: loadLb ? 'lbs' : null, label: x.label ?? null });
+    // Every record the set broke travels, not only the one the row's marker is drawn for (LOC-1167).
     openExerciseDetail('records', {
-      record: { type: r.type, weight: r.weight ?? null, reps: r.reps ?? null, value: r.value ?? null, units: r.units || 'kg', displayUnits: loadLb ? 'lbs' : null, label: r.label ?? null },
+      record: { ...plain(r), records: (Array.isArray(r.records) && r.records.length > 0 ? r.records : [r]).map(plain) },
     });
   }
   // A LAST value opens the exact session it came from (its workout id, never just "the latest"), at the set the
@@ -3757,7 +3760,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // 1RM/heaviest detector over them would report meaningless "PRs".
       // A warm-up never runs it at all (C5-P15-01).
       const prs = isWeightReps && !isWarmupSet && prHistory.length > 0 && !priorUnknown
-        ? detectPR(setData, prHistory, exercise, units, { floorMs: recordsFloorRef.current }) : [];
+        ? detectSetRecords(setData, prHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];
       if (isWeightReps && !isWarmupSet && !priorUnknown && prHistory.length === 0) {
         // Wave A A1: the first working set on record beats nothing, so
         // "PERSONAL RECORD" would be a false claim in the very session that
@@ -3774,7 +3777,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setId: setData.id,
         });
       } else if (prs.length > 0) {
-        noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });
+        // detectPR returns EVERY record the set broke; all of them travel on the record (`records`), so the
+        // announcement, the row's Records link and its banner name each one (LOC-1167).
+        const earned = withSetRecords(prs, { units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });
+        noteRecord(earned);
         // Keep one PR per exercise (the most significant), so a multi-set,
         // multi-exercise session reports a handful of PRs, not dozens. The
         // per-set celebration above still fires each time a new best lands.
@@ -3784,7 +3790,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // touching detectPR itself.
         setDetectedPRs(prev => bestPRPerExercise([
           ...prev,
-          ...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber })),
+          ...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records })),
         ]));
       }
 
@@ -4231,19 +4237,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           ? editingSet.evidenceClass
           : (editedType === 'warmup' ? null : currentEvidenceClass);
         const editedPrs = editPrHistory.length > 0 && editedType !== 'warmup'
-          ? detectPR({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current }) : [];
+          ? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];
         // D229 addendum 9: the edited set's own number, as its row shows it.
         const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);
         const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;
-        if (editedPrs.length > 0 && editPrHistory.length > 0) {
-          noteRecord({ ...editedPrs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber });
-        }
+        const editedEarned = editedPrs.length > 0 && editPrHistory.length > 0
+          ? withSetRecords(editedPrs, { units, displayUnits: loadLb ? 'lbs' : null, setId: editingSet.id, setNumber: editedSetNumber }) : null;
+        if (editedEarned) noteRecord(editedEarned);
         setDetectedPRs(prev => {
           const withoutThisSet = prev.filter(p => p.setId !== editingSet.id);
           if (editedPrs.length === 0 || editPrHistory.length === 0) return withoutThisSet;
           return bestPRPerExercise([
             ...withoutThisSet,
-            ...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber })),
+            ...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber, records: editedEarned.records })),
           ]);
         });
       }
@@ -4474,20 +4480,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ], recordsFloorRef.current);
         prHistoryLength = history.length;
         if (history.length > 0) {
-          prs = detectPR({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units, { floorMs: recordsFloorRef.current });
+          prs = detectSetRecords({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true });
         }
       }
       const at = loggedSets.findIndex((x) => x.id === target.id);
       const shownNumber = at >= 0 ? countProgressSets(loggedSets.slice(0, at)) + 1 : undefined;
-      if (prs.length > 0 && prHistoryLength > 0) {
-        noteRecord({ ...prs[0], units, displayUnits: loadLb ? 'lbs' : null, setId: target.id, setNumber: shownNumber });
-      }
+      const typeEarned = prs.length > 0 && prHistoryLength > 0
+        ? withSetRecords(prs, { units, displayUnits: loadLb ? 'lbs' : null, setId: target.id, setNumber: shownNumber }) : null;
+      if (typeEarned) noteRecord(typeEarned);
       setDetectedPRs((prev) => {
         const without = prev.filter((r) => r.setId !== target.id);
         if (prs.length === 0 || prHistoryLength === 0) return without;
         return bestPRPerExercise([
           ...without,
-          ...prs.map((r) => ({ ...r, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: target.id, setNumber: shownNumber })),
+          ...prs.map((r) => ({ ...r, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: target.id, setNumber: shownNumber, records: typeEarned.records })),
         ]);
       });
 

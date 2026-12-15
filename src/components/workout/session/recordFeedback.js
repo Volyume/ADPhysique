@@ -25,6 +25,13 @@
  * record is detectPR's record ({ type, weight, reps, value, label }) plus
  * units, or { type: 'first_lift', weight, reps, units } for the honest
  * starting point.
+ *
+ * One set can break several records at once (85 kg × 7 can break the heaviest
+ * lift, the best at 85 kg, the 7-rep row and the estimated max together). detectPR
+ * returns all of them; `withSetRecords` keeps all of them on the record the
+ * screen hands on (`records`), and `recordTexts` names every one, so the
+ * announcement, the Records banner and the highlights never name only the first
+ * (LOC-1167, owner section 4 and R37).
  */
 import { AccessibilityInfo } from 'react-native';
 import * as haptics from '../../../lib/haptics';
@@ -69,11 +76,39 @@ export function recordText(record) {
     }
     case 'most_reps_at_weight':
       return w != null && r != null ? `Most reps at ${lb ? showLoad(record.weight, 'lbs') : kg(record.weight, { units: u })} ${MIDDLE_DOT} ${r}` : record.label;
+    case 'heaviest_lift':
+      return set ? `New heaviest lift ${MIDDLE_DOT} ${set}` : record.label;
+    case 'best_weight_at_reps':
+      return w != null && r != null ? `${record.assisted ? 'Least assistance at' : 'Best at'} ${r} ${r === '1' ? 'rep' : 'reps'} ${MIDDLE_DOT} ${lb ? showLoad(record.weight, 'lbs') : kg(record.weight, { units: u })}` : record.label;
     case 'least_assistance':
       return set ? `Least assistance ${MIDDLE_DOT} ${set}` : record.label;
     default:
       return record.label || '';
   }
+}
+
+/**
+ * Every record the one set broke, each carrying the fields the screen adds (units, setId, ...), the first (the most
+ * significant, detectPR's order) as the record handed on with the whole list as `records`.
+ * @param {Array<object>} prs  detectPR's records for one set
+ * @param {object} fields      added to each (units, displayUnits, setId, setNumber)
+ * @returns {object|null}
+ */
+export function withSetRecords(prs, fields = {}) {
+  if (!Array.isArray(prs) || prs.length === 0) return null;
+  const records = prs.map((p) => ({ ...p, ...fields }));
+  return { ...records[0], records };
+}
+
+/** The records a handed-on record stands for: all that its set broke, or just itself. */
+export function recordsOf(record) {
+  if (!record) return [];
+  return Array.isArray(record.records) && record.records.length > 0 ? record.records : [record];
+}
+
+/** The words of every record the set broke, one line each, in the logger's grammar. */
+export function recordTexts(record) {
+  return recordsOf(record).map((r) => recordText({ displayUnits: record.displayUnits, units: record.units, ...r })).filter(Boolean);
 }
 
 /**
@@ -129,7 +164,7 @@ export function toastRecord(record, show, action = null) {
 export function celebrateRecord(record, { reduceMotion = false } = {}) {
   if (!record) return;
   const isFirstLift = record.type === 'first_lift';
-  const text = recordText(record);
+  const text = recordTexts(record).join('. ');
   try {
     AccessibilityInfo.announceForAccessibility(
       isFirstLift ? `First lift logged. ${text}.` : `Personal record. ${text}.`,

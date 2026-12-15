@@ -107,7 +107,7 @@ describe('the screen must not treat an unread history as an empty one', () => {
     // steps out of the logger and back in.
     expect(/const prHistory = \[[^\]]*\]/.exec(SRC)?.[0] ?? '').not.toMatch(/sessionSetsRef/);
     // LOC-970: the same call, now handed the person's reset floor so a reset record is not the one to beat.
-    expect(SRC).toMatch(/detectPR\(setData, prHistory, exercise, units, \{ floorMs: recordsFloorRef\.current \}\)/);
+    expect(SRC).toMatch(/detectSetRecords\(setData, prHistory, exercise, units, \{ floorMs: recordsFloorRef\.current, celebratedOnly: true \}\)/);
     // The first-exposure gate that silenced every set after the opening
     // one on a new exercise is gone, and must not come back.
     expect(SRC).not.toMatch(/hadPriorExposure/);

@@ -603,6 +603,87 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
   return prs;
 }
 
+/**
+ * Every record one set breaks, as the logger and the Records tab name them (LOC-1167): detectPR's records, unchanged
+ * and first, then up to two COMPANION records for figures the Records tab holds that a record-breaking set can move
+ * without any detectPR type naming them:
+ *  - `heaviest_lift` (not assisted): a heavier weight at any reps that detectPR did not name (F-177), or a tie at the
+ *    heaviest weight with more reps. The Heaviest lift card is the heaviest
+ *    weight, then the most reps at it (exerciseHistory.pickHeaviest: not failed, not ballistic, after the reset floor,
+ *    myo-reps and rest-pause rows included), so it changes though the heaviest WEIGHT did not.
+ *  - `best_weight_at_reps`: the set's own row in the rep table (a first set at a rep count makes the row, previousValue
+ *    null). The comparison is exerciseHistory.repRecords itself, the function that draws the table, so the row the
+ *    banner names and the row the table moves cannot disagree (not failed, myo-reps and rest-pause out, whole reps,
+ *    after the floor). On an assisted exercise less assistance is better and the record carries `assisted: true`.
+ * A companion is a record in its own right (CEO ruling B, LOC-1167 comment 7d2e55bb: a set that moves a Records figure
+ * has broken that record, celebrated by detectPR or not), so it is returned even when detectPR reported nothing. Each
+ * carries `companion: true`; detectPR's records, when there are any, stay first so prs[0] is still the headline, and
+ * bestPRPerExercise ranks a companion below every detectPR type. A set the Records tab would not count at all (no
+ * weight or reps, a cluster or ballistic row, no history since the floor) returns []. detectPR itself is untouched.
+ */
+export function detectSetRecords(newSet, historicalSets, exercise, units = 'kg', opts = null) {
+  const out = detectSetRecordsAll(newSet, historicalSets, exercise, units, opts);
+  // `celebratedOnly` (the logger's celebration paths and the pre-set record line): a set the Records tab moves but
+  // detectPR does not celebrate (F-177: a heavier set for fewer reps is no "personal best") stays quiet there. The
+  // Records tab itself reads the whole list.
+  return opts?.celebratedOnly && !out.some((p) => !p.companion) ? [] : out;
+}
+
+function detectSetRecordsAll(newSet, historicalSets, exercise, units, opts) {
+  const prs = detectPR(newSet, historicalSets, exercise, units, opts);
+  const assisted = (exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total') === 'assisted';
+  const weight = newSet.weight || 0;
+  const reps = newSet.actualReps || newSet.actual_reps || 0;
+  if (!weight || !reps || !isE1rmEligibleRow(newSet) || setsSince(historicalSets, opts?.floorMs).length === 0) return prs;
+  const repsOf = (s) => s.actualReps || s.actual_reps || 0;
+  const out = prs.slice();
+  if (!assisted) {
+    // pickHeaviest's rows: the floor, ballistic and failed rows out.
+    const isFailed = (s) => { const f = s.failed ?? s.isFailed ?? s.is_failed; return f === true || Number(f) === 1; };
+    const strengthSets = setsSince(historicalSets, opts?.floorMs).filter(s => !isBallisticEvidenceRow(s) && !isFailed(s));
+    const heaviestEver = strengthSets.reduce((best, s) => ((s.weight || 0) > best ? s.weight || 0 : best), 0);
+    // Exact comparisons, as pickHeaviest makes them (a heavier weight wins at any reps, then more reps at the same weight).
+    const repsAtHeaviest = heaviestEver > 0
+      ? strengthSets.filter(s => (s.weight || 0) === heaviestEver).reduce((best, s) => Math.max(best, repsOf(s)), 0)
+      : 0;
+    // detectPR's heaviest_weight refuses a heavier set with fewer reps (F-177), so that gap is covered here; skipped
+    // when it already named one.
+    const heavier = weight > heaviestEver && !prs.some((p) => p.type === 'heaviest_weight');
+    const tieMoreReps = weight === heaviestEver && reps > repsAtHeaviest;
+    if (heaviestEver > 0 && (heavier || tieMoreReps)) {
+      out.push({
+        type: 'heaviest_lift',
+        companion: true,
+        weight,
+        value: weight,
+        previousValue: repsAtHeaviest,   // the reps of the lift it replaces
+        reps,
+        label: `New heaviest lift: ${kgByReps(weight, `${reps} reps`, { units })}`,
+      });
+    }
+  }
+  if (Number.isInteger(reps)) {
+    // Lazy: exerciseHistory imports this module.
+    const { repRecords } = require('./exerciseHistory');
+    const row = repRecords(historicalSets, { loadSemantics: assisted ? 'assisted' : 'total', floorMs: opts?.floorMs || 0 })
+      .find((r) => r.reps === reps);
+    const beats = !row || (assisted ? weight < row.weight : weight > row.weight);
+    if (beats) {
+      out.push({
+        type: 'best_weight_at_reps',
+        companion: true,
+        weight,
+        value: weight,
+        previousValue: row ? row.weight : null,
+        reps,
+        ...(assisted ? { assisted: true } : {}),
+        label: `${assisted ? 'Least assistance' : 'Best'} at ${reps} ${reps === 1 ? 'rep' : 'reps'}: ${formatKg(weight, { units })}`,
+      });
+    }
+  }
+  return out;
+}
+
 // Significance order for collapsing a session's PRs: an estimated-1RM PR
 // is the headline strength gain, then a new heaviest weight, then most
 // reps at a weight.

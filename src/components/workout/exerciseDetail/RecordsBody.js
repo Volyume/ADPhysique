@@ -19,8 +19,8 @@ import Press from '../../Press';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { keepRangeTogether } from '../../../lib/displayFormat';
-import { repRecordRows, recordHighlight } from '../../../lib/exerciseDetailModel';
-import { recordText } from '../session/recordFeedback';
+import { repRecordRows, recordHighlights } from '../../../lib/exerciseDetailModel';
+import { recordTexts } from '../session/recordFeedback';
 import {
   Panel, Hairline, Section, Choice, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
@@ -43,6 +43,7 @@ function RecordCard({ label, value, date, testID, highlighted = false }) {
           {value.node}
         </View>
         {date ? <Type role="detailSmall" tone="muted" style={{ marginTop: 2 }}>{date}</Type> : null}
+        {highlighted ? <Type role="detailSmall" style={{ marginTop: 2 }} testID={`${testID}-reason`}>New record</Type> : null}
       </Panel>
     </View>
   );
@@ -127,10 +128,14 @@ export default function RecordsBody({
   const byWeight = scopeKey === 'lifetime' ? model.repsAtWeightLifetime : model.repsAtWeight;
   const empty = !hasAnyRecord(model.records.lifetime) && !hasAnyRecord(model.records.threeMonths);
 
-  // The record line's tap (D4): name the record and outline the card and rep row that hold it.
-  const hl = recordHighlight(recordFocus);
-  const recordNamed = hl.cardKey ? recordText(recordFocus) : '';
-  const isHighlightedRow = (r) => !!hl.cardKey && hl.reps === r.reps && (hl.weight == null || hl.weight === Number(r.weight));
+  // The record line's tap (D4): name every record the set broke and outline each card and the rep row that hold
+  // them (LOC-1167), each outline saying why in words (the banner's lines, the card's "New record").
+  const hls = recordHighlights(recordFocus);
+  const recordLines = hls.length > 0 ? recordTexts(recordFocus) : [];
+  const cardKeys = new Set(hls.map((h) => h.cardKey));
+  // The rep row is marked by its own record (the best weight at this rep count), not borrowed from another one.
+  const rowHl = hls.find((h) => h.cardKey === 'repRow') || null;
+  const isHighlightedRow = (r) => !!rowHl && rowHl.reps === r.reps && (rowHl.weight == null || rowHl.weight === Number(r.weight));
   const pairs = [];
   for (let i = 0; i < cards.length; i += 2) pairs.push(cards.slice(i, i + 2));
 
@@ -148,10 +153,10 @@ export default function RecordsBody({
         </Panel>
       ) : null}
 
-      {recordNamed ? (
+      {recordLines.length > 0 ? (
         <Panel tint style={{ marginBottom: pv.space.md }} testID="volyume-records-new-record">
-          <Type role="labelStrong">New record</Type>
-          <Type role="detail" style={{ marginTop: 2 }}>{recordNamed}</Type>
+          <Type role="labelStrong">{recordLines.length > 1 ? 'New records' : 'New record'}</Type>
+          {recordLines.map((line) => <Type key={line} role="detail" style={{ marginTop: 2 }}>{line}</Type>)}
         </Panel>
       ) : null}
 
@@ -169,7 +174,7 @@ export default function RecordsBody({
 
       {pairs.map((pair, i) => (
         <View key={`pair-${i}`} style={{ flexDirection: large ? 'column' : 'row', gap: pv.space.sm, marginTop: i === 0 ? pv.space.md : pv.space.sm }}>
-          {pair.map((c) => <RecordCard key={c.key} label={c.label} value={c.value} date={c.date} highlighted={c.key === hl.cardKey} testID={`volyume-records-card-${c.key}`} />)}
+          {pair.map((c) => <RecordCard key={c.key} label={c.label} value={c.value} date={c.date} highlighted={cardKeys.has(c.key)} testID={`volyume-records-card-${c.key}`} />)}
         </View>
       ))}
       {kind === 'weight_reps' && !assisted ? (
@@ -226,6 +231,7 @@ export default function RecordsBody({
                       <Type role="detail" tone="muted" style={{ width: dateW, textAlign: 'right' }}>{r.dateLabel}</Type>
                       <View style={{ width: 28, alignItems: 'flex-end' }}><Icon name="chevron" role="inline" /></View>
                     </Press>
+                    {isHighlightedRow(r) ? <Type role="detailSmall" style={{ paddingBottom: pv.space.xs }} testID="volyume-records-reps-highlight-reason">{`New record: ${assisted ? 'least assistance' : 'best'} at ${r.reps} ${r.reps === 1 ? 'rep' : 'reps'}`}</Type> : null}
                   </View>
                   <Hairline />
                 </View>

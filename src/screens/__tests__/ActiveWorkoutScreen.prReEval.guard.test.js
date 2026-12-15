@@ -148,12 +148,12 @@ describe('L07-F2 contract 2: the screen wires edit/delete back into PR state', (
     // type and evidence class, and an edited warm-up is never judged.
     expect(window).toContain("const editedPrs = editPrHistory.length > 0 && editedType !== 'warmup'");
     // RE-POINTED (LOC-970): the same call, handed the reset floor the log uses.
-    expect(window).toContain('? detectPR({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current }) : [];');
+    expect(window).toContain('? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];');
   });
 
   test('editing mirrors the log-time first-lift exclusion (empty history never celebrates or joins the PR list)', () => {
     const window = ACTIVE_WORKOUT.match(/async function handleSaveEditedSet\(\)[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(window).toContain('if (editedPrs.length > 0 && editPrHistory.length > 0)');
+    expect(window).toContain('const editedEarned = editedPrs.length > 0 && editPrHistory.length > 0');
     expect(window).toContain('if (editedPrs.length === 0 || editPrHistory.length === 0) return withoutThisSet;');
   });
 
@@ -174,7 +174,7 @@ describe('L07-F2 contract 2: the screen wires edit/delete back into PR state', (
   });
 
   test('detectPR itself is not reimplemented on the screen (reused import only)', () => {
-    expect(ACTIVE_WORKOUT).toContain("detectPR,\n  bestPRPerExercise,");
+    expect(ACTIVE_WORKOUT).toContain("detectPR,\n  detectSetRecords,\n  bestPRPerExercise,");
     // No local redefinition of the PR-detection rule set.
     expect(ACTIVE_WORKOUT).not.toMatch(/function\s+detectPR\s*\(/);
   });

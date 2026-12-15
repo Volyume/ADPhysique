@@ -67,7 +67,7 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
     const fn = between('async function handleCompleteSet(overrides = {})', '// ─── Edit / delete an already-logged set');
     expect(fn).toContain('let setPersisted = false;');
     expect(fn.indexOf('setPersisted = true;')).toBeGreaterThan(fn.indexOf('await createWorkoutSet('));
-    expect(fn.indexOf('setPersisted = true;')).toBeLessThan(fn.indexOf('detectPR('));
+    expect(fn.indexOf('setPersisted = true;')).toBeLessThan(fn.indexOf('detectSetRecords('));
     expect(fn).toContain("logError('ActiveWorkout.postSave', postSaveError");
     // The inner try closes before the rest timer starts, so a PR or
     // prescription throw cannot stop it.

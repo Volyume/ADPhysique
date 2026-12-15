@@ -118,10 +118,10 @@ function setLogger(over = {}) {
   return ctx;
 }
 
-async function mount(params, { sets = SESSIONS, resets = { all: null, byExercise: {} }, exercise = BENCH } = {}) {
+async function mount(params, { sets = SESSIONS, today = [], resets = { all: null, byExercise: {} }, exercise = BENCH } = {}) {
   mockRoute = { key: 'detail-1', name: 'WorkoutExerciseDetail', params: { exerciseId: 'ex1', exerciseName: BENCH.name, ...params } };
   getAllCompletedSetsForExercise.mockResolvedValue(sets);
-  getWorkoutSetsForWorkout.mockResolvedValue([]);
+  getWorkoutSetsForWorkout.mockResolvedValue(today);
   getExerciseById.mockResolvedValue(exercise);
   getRecordsResets.mockResolvedValue(resets);
   let tree;
@@ -283,6 +283,31 @@ describe('opened from a Last value: the highlighted set is captioned and Use is 
 });
 
 describe('Records', () => {
+  // LOC-1167 (CEO ruling B, 7d2e55bb): the logger links only a celebrated set, so a set that merely moves the Heaviest
+  // lift card and a rep row (75 kg x 2 after 72.5 x 8: detectPR celebrates nothing, F-177) reached Records with no
+  // record to mark. With no route record, Records now derives the running workout's latest set's records itself.
+  test('LOC-1167: opened with no record from the route, Records names and marks the latest set\'s non-celebrated records', async () => {
+    setLogger();
+    const today = [row('wToday', 75, 2, 0)];
+    const tree = await mount({ tab: 'records' }, { today });
+    const banner = textOf(byId(tree, 'volyume-records-new-record'));
+    expect(banner).toContain('New heaviest lift');
+    expect(banner).toContain('Best at 2 reps');
+    expect(byId(tree, 'volyume-records-card-heaviest').props.accessibilityLabel).toMatch(/^New record\. /);
+    // The 2-rep row is outside the prescribed 6 to 10, so it sits behind "All reps".
+    await act(async () => { press(tree, 'volyume-records-all-reps').props.onPress(); });
+    expect(byId(tree, 'volyume-records-reps-highlight')).toBeTruthy();
+    expect(textOf(byId(tree, 'volyume-records-reps-highlight-reason'))).toContain('New record: best at 2 reps');
+  });
+
+  test('LOC-1167: a set that breaks nothing, and no set at all, show no banner', async () => {
+    setLogger();
+    const quiet = await mount({ tab: 'records' }, { today: [row('wToday', 60, 8, 0)] });
+    expect(byId(quiet, 'volyume-records-new-record')).toBeUndefined();
+    const none = await mount({ tab: 'records' });
+    expect(byId(none, 'volyume-records-new-record')).toBeUndefined();
+  });
+
   test('Lifetime | 3 months, the four cards, the estimate caveat and Manage records', async () => {
     setLogger();
     const tree = await mount({ tab: 'records' });
@@ -310,7 +335,9 @@ describe('Records', () => {
   // LOC-970 (plan D4): the record line's tap opens Records with the broken record named and outlined.
   test('a record from the record line is named in a banner and outlined on its card and rep row', async () => {
     setLogger();
-    const record = { type: 'most_reps_at_weight', weight: 65, reps: 10, units: 'kg' };
+    // The logger hands on every record the set broke (LOC-1167); the rep row is marked by its own record, the best at 10 reps.
+    const most = { type: 'most_reps_at_weight', weight: 65, reps: 10, units: 'kg' };
+    const record = { ...most, records: [most, { type: 'best_weight_at_reps', weight: 65, reps: 10, units: 'kg' }] };
     const tree = await mount({ tab: 'records', focus: { record } });
     expect(textOf(tree.toJSON())).toContain('New record');
     expect(textOf(tree.toJSON())).toContain('Most reps at 65 kg');

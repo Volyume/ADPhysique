@@ -11,7 +11,7 @@
  *    and the first-ever set of an exercise (which beats nothing).
  */
 import { buildRecordLine } from '../workoutRecordLine';
-import { detectPR } from '../algorithms';
+import { detectSetRecords as detectPR } from '../algorithms';  // LOC-1167: the logger's own call, companions included
 
 // A history where the best set is 90kg x 12 (est. max ~126kg).
 // C10L re-anchor: this bar was ~128kg while calculate1RM blended Epley and
@@ -60,7 +60,7 @@ describe('agreement with the celebration (the contract that matters)', () => {
   for (const [weight, reps] of entries) {
     test(`${weight}kg x ${reps}: isRecord matches detectPR exactly`, () => {
       const line = buildRecordLine({ ...base, weight, reps });
-      const prs = detectPR({ weight, actualReps: reps }, HISTORY, null, 'kg');
+      const prs = detectPR({ weight, actualReps: reps }, HISTORY, null, 'kg', { celebratedOnly: true });
       expect(line.isRecord).toBe(prs.length > 0);
       // Every record detectPR found is named on the line.
       expect(line.reasons).toHaveLength(prs.length);
@@ -116,13 +116,14 @@ describe('D150 copy contract: natural language, one pattern per line, never raw 
     // AND heaviest-weight records fall together. Two is the most detectPR
     // can award at once (a heaviest weight has no prior set at that weight,
     // so a most-reps record cannot coincide with it); two records, two
-    // lines, one shape.
+    // lines, one shape. LOC-1167 adds the companion record of the rep row (Best at 13 reps), named on the line
+    // like the rest: a first set at a rep count has no number to beat, so that line ends "yet" instead.
     const history = [...HISTORY, { weight: 95, actualReps: 12 }];
     const line = buildRecordLine({ ...base, historySets: history, weight: 100, reps: 13 });
     expect(line.isRecord).toBe(true);
-    expect(line.reasons).toHaveLength(2);
+    expect(line.reasons).toHaveLength(3);
     for (const reason of line.reasons) {
-      expect(reason).toMatch(/ · Previous best /);
+      expect(reason).toMatch(/ · Previous best | yet$/);
     }
   });
 

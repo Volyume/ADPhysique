@@ -454,8 +454,8 @@ async function clearLoggedSets(seed) {
     await database.deleteWorkoutSet(seed.userId, set.id);
   }
 }
-const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, showSuggestionToast: clearLoggedSets };
-const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
+const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
+const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -546,7 +546,7 @@ async function logPersonalBest(tree) {
 // wells are tapped (the screen's own onPress), the numbers go in through the field the well becomes, and the set is
 // logged by the screen's own Log set button. 85 kg for 7 beats the persona's heaviest bench (82.5 kg) and best estimated 1RM, so the row earns
 // "Personal best" and the rest timer starts (the screen's own startRest), exactly as a person's would.
-async function typeAndLogPersonalBest(tree) {
+async function typeAndLogSet(tree, weightText, repsText, { expectMarker }) {
   const find = (testID) => tree.root.findAll((n) => n.props && n.props.testID === testID && typeof n.props.onPress === 'function');
   const typeInto = async (testID, value) => {
     const well = find(testID);
@@ -558,8 +558,8 @@ async function typeAndLogPersonalBest(tree) {
     await ENV.TestRenderer.act(async () => { await fields[0].props.onChangeText(String(value)); });
     await settle();
   };
-  await typeInto('volyume-well-weight', '85');
-  await typeInto('volyume-well-reps', '7');
+  await typeInto('volyume-well-weight', weightText);
+  await typeInto('volyume-well-reps', repsText);
   const logOnce = async () => {
     const buttons = pressAll(tree, 'volyume-btn-complete-set');
     if (!buttons.length) throw new Error('typeAndLogPersonalBest: no "Log set" button');
@@ -575,11 +575,16 @@ async function typeAndLogPersonalBest(tree) {
     await settle();
   }
   const texts = JSON.stringify(tree.toJSON());
-  if (!texts.includes('Personal best')) {
+  if (expectMarker && !texts.includes('Personal best')) {
     const leaves = []; const walk = (n) => { if (typeof n === 'string') leaves.push(n); else if (n && n.children) n.children.forEach(walk); }; walk(tree.toJSON());
     throw new Error(`typeAndLogPersonalBest: the logged set drew no "Personal best" marker :: ${leaves.join('|').slice(0, 900)}`);
   }
 }
+const typeAndLogPersonalBest = (tree) => typeAndLogSet(tree, '85', '7', { expectMarker: true });
+// LOC-1167 (CEO ruling B): a heavier set for fewer reps (85 kg for 2 after the persona's 82.5 kg for 6). detectPR does not
+// celebrate it (F-177), so the row carries no "Personal best" and no Records link; it still takes the Heaviest lift card
+// and a 2-rep row, which Records must name and mark when opened from the logger's own Records button.
+const typeAndLogCompanionSet = (tree) => typeAndLogSet(tree, '85', '2', { expectMarker: false });
 // LOC-1119: a barcode read on the Scan barcode screen, with the lookup left pending, so the screen draws its
 // "Looking it up" state. The camera mock's code scanner is the screen's own `onCodeScanned`.
 async function scanResolving(tree) {
@@ -615,7 +620,7 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { logPersonalBest, typeAndLogPersonalBest, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
@@ -697,6 +702,7 @@ const VARIANT_JOURNEY = {
   journeyLastCell: journeyPrepare('lastCell'),
   journeyRecords: journeyPrepare('records'),
   journeyRecordLine: journeyPrepare('recordLine', { logFirst: 'typeAndLogPersonalBest' }),
+  journeyRecordsCompanion: journeyPrepare('records', { logFirst: 'typeAndLogCompanionSet' }),
 };
 // The real, deterministic day-plan generator, from the persona's saved
 // nutrition target (fixed seed so the plan is the same on every run).

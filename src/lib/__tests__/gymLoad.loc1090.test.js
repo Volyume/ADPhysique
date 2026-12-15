@@ -118,7 +118,7 @@ describe('scope: the logger only', () => {
   });
   test('only the words of a record change; the record, its units and the share and Community payloads stay kilograms', () => {
     expect(SCREEN).toMatch(/displayUnits: loadLb \? 'lbs' : null/);
-    const share = SCREEN.slice(SCREEN.indexOf('const { displayUnits: _wording, ...plainRecord } = record;'), SCREEN.indexOf('const prList ='));
+    const share = SCREEN.slice(SCREEN.indexOf('const { displayUnits: _wording, records: _all, ...plainRecord } = record;'), SCREEN.indexOf('const prList ='));
     expect(share).toMatch(/const prData = \{ \.\.\.plainRecord,/);
     expect(share).not.toMatch(/\.\.\.record\b/);
   });

@@ -96,7 +96,7 @@ describe('the module draws nothing (LOC-1016, L2)', () => {
 
   test('no component, no animation, no glyph map', () => {
     expect(exportsOf.default).toBeUndefined();
-    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordSetText', 'recordText', 'toastRecord']);
+    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordSetText', 'recordText', 'recordTexts', 'recordsOf', 'toastRecord', 'withSetRecords']);
     expect(src).not.toMatch(/Animated|Easing|StyleSheet|recordGlyph|volyume-record-line|RecordLine\b/);
   });
 });

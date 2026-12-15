@@ -264,9 +264,32 @@ export function recordHighlight(record) {
     '1rm_estimate': 'bestEstimatedMax',
     most_reps_at_weight: 'mostRepsAtWeight',
     least_assistance: 'leastAssistance',
+    // LOC-1167: a tie at the heaviest weight with more reps (the Heaviest lift card), and the best weight at this
+    // rep count (the rep row, which has no card: 'repRow' is the pseudo-key RecordsBody reads for it).
+    heaviest_lift: 'heaviest',
+    best_weight_at_reps: 'repRow',
   }[record.type] || null;
   if (!cardKey) return none;
   const reps = record.reps != null && Number.isFinite(Number(record.reps)) && Number(record.reps) > 0 ? Number(record.reps) : null;
   const weight = record.weight != null && Number.isFinite(Number(record.weight)) ? Number(record.weight) : null;
   return { cardKey, reps, weight };
+}
+
+/**
+ * Every record a set broke, as the highlights Records draws: one entry per record ({ cardKey, reps, weight }), none
+ * for a type with no card. `focus` is the record the screen handed on: its `records` list when the set broke several
+ * (LOC-1167), else the record itself. Each highlight is for its own record, so a set that broke the heaviest lift,
+ * the best at that weight and the estimated max marks all three cards.
+ * @param {object|null|undefined} focus
+ * @returns {Array<{type: string, cardKey: string, reps: number|null, weight: number|null}>}
+ */
+export function recordHighlights(focus) {
+  if (!focus) return [];
+  const list = Array.isArray(focus.records) && focus.records.length > 0 ? focus.records : [focus];
+  const out = [];
+  for (const r of list) {
+    const h = recordHighlight(r);
+    if (h.cardKey && !out.some((o) => o.cardKey === h.cardKey)) out.push({ type: r.type, ...h });
+  }
+  return out;
 }

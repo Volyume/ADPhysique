@@ -240,6 +240,7 @@ function buildPlan(ctx) {
         { suffix: 'journey-strip', prepareKey: 'journeyStrip', note: 'the "Last session · best set" strip on the logger card' },
         { suffix: 'history-lastcell', prepareKey: 'journeyLastCell', note: 'the LAST value in the second set row of the logger card' },
         { suffix: 'journey-records', prepareKey: 'journeyRecords', note: 'the Records button on the logger card' },
+        { suffix: 'journey-records-companion', prepareKey: 'journeyRecordsCompanion', note: 'LOC-1167: Records from the logger after a set detectPR does not celebrate (85 kg x 2): the Heaviest lift card and the 2-rep row are named and marked' },
         { suffix: 'journey-record-line', prepareKey: 'journeyRecordLine', note: 'the record line under a logged personal best (the set is logged first, so the rest timer is running)' },
       ].map((v) => ({ ...v, params: 'journey', behind: ['ActiveWorkout'], viewport: true, storeOverride: { currentExerciseIndex: 0 } })),
     ],

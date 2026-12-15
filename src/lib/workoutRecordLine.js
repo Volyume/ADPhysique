@@ -25,7 +25,7 @@
  *   - an empty history: the first-ever set of an exercise beats nothing
  *     (Wave A A1's honest first-lift rule).
  */
-import { calculate1RM, detectPR } from './algorithms';
+import { calculate1RM, detectSetRecords } from './algorithms';
 import { kg, kgByReps } from './format';
 
 function repsOf(set) {
@@ -118,7 +118,7 @@ export function buildRecordLine({
   // The same call, with the same history, that runs on log. loadSemantics
   // rides on the exercise argument so the assisted inversion (D107-2) is
   // the SAME branch on both sides of the D87 agreement contract.
-  const prs = detectPR({ weight: w, actualReps: r }, history, { loadSemantics }, units);
+  const prs = detectSetRecords({ weight: w, actualReps: r }, history, { loadSemantics }, units, { celebratedOnly: true });
   if (!prs.length) {
     return { isRecord: false, bestLabel, reasons: [], headline: '', a11y: bestLabel };
   }
@@ -129,7 +129,7 @@ export function buildRecordLine({
   // smaller achievement as the bigger one. Every line follows one pattern,
   // "<what this set would be> · Previous best <the number it beats>", so
   // simultaneous records stack cleanly under the headline (D150; two is the
-  // most detectPR awards at once, since a heaviest weight has no prior set
+  // most detectPR awards at once before the LOC-1167 companion records, since a heaviest weight has no prior set
   // at that weight for a most-reps record to coincide with). The numbers
   // are detectPR's own value/previousValue, never a second calculation; the
   // estimated max keeps the app's hedged whole-number form (D88 item 5).
@@ -145,6 +145,14 @@ export function buildRecordLine({
         : `Most reps at ${kg(w, { units })} · Previous best ${pr.previousValue} reps`);
     } else if (pr.type === '1rm_estimate') {
       reasons.push(`Est. max ~${kg(Math.round(pr.value), { units })} · Previous best ~${kg(Math.round(pr.previousValue), { units })}`);
+    } else if (pr.type === 'heaviest_lift') {
+      // LOC-1167: a tie at the heaviest weight with more reps is the new Heaviest lift card (a companion record).
+      reasons.push(`Heaviest lift yet · Previous best ${pr.previousValue} ${pr.previousValue === 1 ? 'rep' : 'reps'} at ${kg(w, { units })}`);
+    } else if (pr.type === 'best_weight_at_reps') {
+      const rowName = `${pr.assisted ? 'Least assistance' : 'Best'} at ${r} ${r === 1 ? 'rep' : 'reps'}`;
+      reasons.push(pr.previousValue
+        ? `${rowName} · Previous best ${kg(pr.previousValue, { units })}`
+        : `${rowName} yet`);
     } else if (pr.type === 'least_assistance') {
       reasons.push(`Least assistance yet · Previous best ${kg(pr.previousValue, { units })}`);
     }
