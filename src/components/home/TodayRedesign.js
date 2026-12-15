@@ -13,9 +13,8 @@
  * the grey panel with the morning weight and the Nutrition row (the remaining
  * calories, opening food search), "Your week", "Coaching" (with the block link,
  * the review rows and the coach's brief) and the last workout. The "Since your
- * check-in" pane is not drawn here: its weigh-in line rides the Next check-in
- * row, its weight is the morning-weight row and the rest is on the readiness
- * surface that row opens.
+ * check-in" pane is not drawn here: its weigh-in count is under "Your week", its weight is the
+ * morning-weight row and the rest is on the readiness surface that row opens.
  *
  * It lives apart from HomeScreen.js so the legacy render stays byte-for-byte
  * what it was, and so the redesigned regions can be tested without mounting
@@ -41,6 +40,8 @@ import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
 import { localWeekStartMs } from '../../lib/dayKey';
 import { formatDate, joinSep, plural } from '../../lib/displayFormat';
+import { PLAN_WORKOUTS_LABEL } from '../../lib/progress/progressHome';
+import { resolveTodayExtra } from '../../lib/home/offerSlot';
 import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
 import { sessionSummaryParams } from '../../lib/sessionReport';
 import { getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../../lib/database';
@@ -134,8 +135,10 @@ export default function TodayRedesign({ v }) {
     : null;
   // The week's count is the resolver's own (programmePosition.execution, executionSummary in
   // blockProgression.js), the one Train and Coach read, never counted again here.
-  const doneOfWeek = programmePosition?.execution?.required > 0
-    ? { done: programmePosition.execution.finished ?? programmePosition.execution.completed, of: programmePosition.execution.required }
+  // Labelled for what it counts (plan sessions), as Progress labels it; once the block is finished
+  // the hero says so and no plan count is drawn (Progress shows the calendar week's own count then).
+  const doneOfWeek = programmePosition?.execution?.required > 0 && !blockAwaitingDecision
+    ? { done: programmePosition.execution.finished ?? programmePosition.execution.completed, of: programmePosition.execution.required, label: PLAN_WORKOUTS_LABEL }
     : null;
   const anotherSession = {
     label: 'Do another session',
@@ -210,9 +213,9 @@ export default function TodayRedesign({ v }) {
         onOptions={() => { haptics.selection(); setShowChangeWorkout(true); }}
         name={sessionName}
         siblings={planAllWorkouts.map((r) => r.name)}
-        sub={joinSep(circuitLine || (exerciseTotal ? `${exerciseTotal} exercises` : null), recoveryLabel) || null}
+        sub={joinSep(circuitLine || (exerciseTotal ? `${exerciseTotal} ${plural(exerciseTotal, 'exercise')}` : null), recoveryLabel) || null}
         primary={{
-          title: isStartingWorkout ? 'Starting...' : 'Start workout',
+          title: isStartingWorkout ? 'Starting' : 'Start workout',
           icon: 'play',
           onPress: () => handleStartNextWorkout(false),
           disabled: isStartingWorkout,
@@ -301,6 +304,10 @@ export default function TodayRedesign({ v }) {
     nutritionDetail = `${formatEnergy(Math.abs(left), energy)} ${energyUnitLabel(energy)} ${left < 0 ? 'over' : 'remaining'}`;
   } else if (remainingToday?.eatenKcal > 0) {
     nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
+  } else {
+    // No stored target and nothing logged, or a failed read: a plain line, never a bare label and
+    // never an invented target (R23).
+    nutritionDetail = 'No food logged today';
   }
   const foodRow = !initialLoading && user?.id ? (
     <TodayRow
@@ -344,7 +351,6 @@ export default function TodayRedesign({ v }) {
       <View testID="home-activation-offer">
         <TodayRow
           first
-          leadingIcon="barbell-outline"
           label={nudge?.title}
           detail={nudge?.body}
           accessibilityLabel={nudge?.title}
@@ -367,7 +373,7 @@ export default function TodayRedesign({ v }) {
     <TodayWeekStats
       sessions={doneOfWeek}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
-      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'You'); }}
+      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProgressTab', 'Progress'); }}
     />
   ) : null;
   // Coaching rows (CEO ruling D2): "Latest review" is its title and a date and
@@ -382,14 +388,11 @@ export default function TodayRedesign({ v }) {
       onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); },
     }
     : null;
-  // "Next check-in": the one set of check-in words (coachLedger.js). The ruled
-  // weigh-in line joins it only while the weekly facts are not withheld and the
-  // weigh-ins are short (the resolver builds both; this adds no rule of its own).
-  const weighInNeed = evidencePanelItem?.variant === 'full'
-    ? (evidencePanelItem.rows.find((row) => row.key === 'weighIns' && !row.done)?.label ?? null)
-    : null;
+  // "Next check-in": the one set of check-in words (coachLedger.js), the countdown alone. The weigh-in
+  // count is stated once on Today, under "Your week" (R27, R231); the check-in's own minimum is said on
+  // the readiness surface this row opens.
   const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
-    ? { countdown: evidencePanelItem.countdown, need: weighInNeed, onPress: openFirstReviewSurface }
+    ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface }
     : null;
   const brief = coachBrief && !hasActiveWorkout && !blockAwaitingDecision && !weekComplete
     ? {
@@ -440,7 +443,6 @@ export default function TodayRedesign({ v }) {
     <View testID="home-plateau-note">
       <TodayRow
         first
-        leadingIcon="analytics-outline"
         label={plateauBanner.line}
         accessibilityLabel={plateauBanner.line}
         onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId }); }}
@@ -448,6 +450,9 @@ export default function TodayRedesign({ v }) {
       <TodayTextAction label="Dismiss" icon={null} onPress={dismissPlateauBanner} accessibilityLabel="Dismiss plateau banner" />
     </View>
   ) : null;
+  // One extra row at a time under the panel, as the approved frame draws (R33): the offer, else the
+  // plateau note, else the Community row. The others wait; none is dismissed by waiting.
+  const extra = resolveTodayExtra({ offer: !!offer, plateau: !!plateau, community: !!community });
   return (
     <TodayRedesignBody
       navigation={navigation}
@@ -455,12 +460,12 @@ export default function TodayRedesign({ v }) {
       line={todayLineItem}
       hero={hero}
       weighIn={panel}
-      offer={offer}
+      offer={extra === 'offer' ? offer : null}
       week={week}
       coaching={coaching}
       lastWorkout={lastWorkout}
-      community={community}
-      plateau={plateau}
+      community={extra === 'community' ? community : null}
+      plateau={extra === 'plateau' ? plateau : null}
       loadError={!!loadFailed}
       onRetry={retryLoad}
     />

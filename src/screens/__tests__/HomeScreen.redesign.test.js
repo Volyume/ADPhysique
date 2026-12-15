@@ -780,7 +780,8 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     // LOC-869 (F-300): the "Since your check-in" pane is not drawn; its weigh-in line rides the Next check-in row.
     expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
     expect(text).not.toContain('Since your check-in');
-    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/weigh-ins? this week/);
+    // The check-in row is the countdown alone (R27): the weigh-in count is stated once, in "Your week".
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).not.toMatch(/weigh-ins? this week/);
     // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
     expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
@@ -866,7 +867,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       expect({ name, errors }).toEqual({ name, errors: [] });
       const row = foodRow(tree);
       expect({ name, shown: !!row }).toEqual({ name, shown: true });
-      expect(rowText(row)).toBe('Nutrition|Log food'); // no stored target and nothing logged: no figure to show
+      expect(rowText(row)).toBe('Nutrition|No food logged today|Log food'); // no stored target and nothing logged: a plain line, no figure (R23)
       await TestRenderer.act(async () => { row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Log food')[0].props.onPress(); });
       const calls = [...nav.navigate.mock.calls, ...nav.getParent().navigate.mock.calls];
       const food = calls.find((c) => c[0] === 'DiaryTab');
@@ -940,7 +941,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     });
     const { tree } = await mountHome({});
     const stat = byTestID(tree, 'today-week-sessions')[0];
-    expect(stat.props.accessibilityLabel).toBe('Workouts done, 2 of 4');
+    expect(stat.props.accessibilityLabel).toBe('2 of 4. Plan workouts done');
   });
 
   test('D2: "Latest review" is only a COMPLETED decision (the Coach tab and the Today line agree)', async () => {

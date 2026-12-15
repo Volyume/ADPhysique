@@ -50,7 +50,7 @@ export default function HomeCommunityTodayRow({
       <TodayRow
         first
         testID="home-community-today-row"
-        leadingIcon="people-outline"
+        leadingIcon="community"
         label={line}
         accessibilityLabel={line}
         chevron={n > 0 || findPeople}

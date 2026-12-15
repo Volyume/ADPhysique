@@ -17,6 +17,7 @@ import ScreenHeader from '../ScreenHeader';
 import { SkeletonCard } from '../Skeleton';
 import TodayLine from './TodayLine';
 import { TodayAttentionRow } from './TodayDesign';
+import { Rule } from '../progress/PageParts';
 import { TodayCommunityEntry, TodayOfflineNotice } from './TodayHeaderParts';
 import { formatDate } from '../../lib/displayFormat';
 import { redesignTokens } from '../../styles/theme';
@@ -34,6 +35,11 @@ export const LOAD_ERROR_TEXT = 'Some of Today did not load.';
 export default function TodayRedesignBody({
   navigation, loading, line, hero, weighIn, offer, week, coaching, lastWorkout, community, plateau, loadError = false, onRetry = null, now,
 }) {
+  const blocks = [
+    { key: 'week', node: week },
+    { key: 'coaching', node: coaching },
+    { key: 'last', node: lastWorkout },
+  ].filter((b) => b.node);
   return (
     <View testID="today-redesign">
       <ScreenHeader
@@ -57,9 +63,13 @@ export default function TodayRedesignBody({
       {offer ? <View style={styles.gap}>{offer}</View> : null}
       {plateau ? <View style={styles.gap}>{plateau}</View> : null}
       {community ? <View style={styles.gap}>{community}</View> : null}
-      {week ? <View style={styles.gapLg}>{week}</View> : null}
-      {coaching ? <View style={styles.gapLg}>{coaching}</View> : null}
-      {lastWorkout ? <View style={styles.gapLg}>{lastWorkout}</View> : null}
+      {/* One rule between the blocks that follow the panel, as the approved frame draws them (R218). */}
+      {blocks.map((block, i) => (
+        <View key={block.key} style={styles.gapLg}>
+          {i > 0 ? <Rule style={styles.ruleGap} /> : null}
+          {block.node}
+        </View>
+      ))}
     </View>
   );
 }
@@ -69,5 +79,6 @@ const styles = StyleSheet.create({
   afterLine: { marginTop: pv.space.lg },
   gap: { marginTop: pv.space.lg },
   gapLg: { marginTop: pv.space.xl },
+  ruleGap: { marginBottom: pv.space.lg },
   skeleton: { gap: pv.space.md, marginTop: pv.space.lg },
 });
