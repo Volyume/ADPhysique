@@ -567,6 +567,13 @@ async function typeAndLogPersonalBest(tree) {
     await settle();
   };
   await logOnce();
+  // The typed wells leave the keyboard bar up, which a phone shows only with its keyboard. The person taps OK (the
+  // bar's own dismiss) so the keyboard is down: the rest card shows Adjust again and the record line stays (LOC-1168).
+  const ok = pressAll(tree, 'volyume-bar-ok');
+  if (ok.length) {
+    await ENV.TestRenderer.act(async () => { await ok[0].props.onPress(); });
+    await settle();
+  }
   const texts = JSON.stringify(tree.toJSON());
   if (!texts.includes('Personal best')) {
     const leaves = []; const walk = (n) => { if (typeof n === 'string') leaves.push(n); else if (n && n.children) n.children.forEach(walk); }; walk(tree.toJSON());
