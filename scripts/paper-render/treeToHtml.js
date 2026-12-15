@@ -492,6 +492,15 @@ function renderSwitch(node, ctx) {
   return `<div style="${cssToString(style)}"><div style="${cssToString(knobStyle)}"></div></div>`;
 }
 
+// React Native's textAlignVertical (Android) places the text inside a box that is taller than it: top, center or
+// bottom. A browser div always starts its text at the top, so the focused reps well drew its "7" at the top of its
+// box (LOC-1168). The box becomes a column flex container and the text moves to an inner block.
+const VERTICAL_ALIGN_JUSTIFY = { top: 'flex-start', center: 'center', bottom: 'flex-end', auto: 'flex-start' };
+function verticalAlignJustify(style) {
+  const v = style && style.textAlignVertical;
+  return Object.prototype.hasOwnProperty.call(VERTICAL_ALIGN_JUSTIFY, v) ? VERTICAL_ALIGN_JUSTIFY[v] : null;
+}
+
 function renderTextInput(node, ctx) {
   const style = flattenStyle(node.props.style);
   const mult = textScaleMultiplier(textScaleAttrs(node, ctx), ctx.fontScale);
@@ -505,6 +514,11 @@ function renderTextInput(node, ctx) {
   // placeholder shows as an ellipsis. Drawing it as a wrapping block made a long placeholder run to three lines
   // (LOC-1083, M7), a layout the app never produces.
   const oneLine = node.props.multiline ? {} : { 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis', 'min-width': '0' };
+  const justify = verticalAlignJustify(style);
+  if (justify) {
+    const outer = { ...containerCss, display: 'flex', 'flex-direction': 'column', 'justify-content': justify };
+    return `<div style="${cssToString(outer)}"><div style="${cssToString({ ...textCss, ...oneLine, 'min-width': '0', 'text-align': textCss['text-align'] || 'left' })}">${escapeHtml(text)}</div></div>`;
+  }
   return `<div style="${cssToString({ ...containerCss, ...textCss, ...oneLine })}">${escapeHtml(text)}</div>`;
 }
 
@@ -718,6 +732,11 @@ function renderNode(node, ctx, forceInlineText) {
           return `<div style="${cssToString({ ...box, display: 'block' })}"><div style="${cssToString(inner)}">${renderTextChildren(node.children, textCtx)}</div></div>`;
         }
       }
+    }
+    const justify = forceInlineText ? null : verticalAlignJustify(style);
+    if (justify) {
+      const outer = { ...box, display: 'flex', 'flex-direction': 'column', 'justify-content': justify };
+      return `<div style="${cssToString(outer)}"><div style="${cssToString({ ...textCss, display: 'block' })}">${renderTextChildren(node.children, textCtx)}</div></div>`;
     }
     return `<${tag} style="${cssToString(css)}">${renderTextChildren(node.children, textCtx)}</${tag}>`;
   }
