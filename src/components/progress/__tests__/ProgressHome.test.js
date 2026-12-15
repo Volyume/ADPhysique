@@ -101,7 +101,7 @@ const STATES = {
 function data(overrides = {}) {
   return {
     loading: false, loadError: false, allSets: SETS, strength: computeStrengthLifts(SETS, EX, { windowDays: 30 }),
-    planWeek: { hasPlan: true, done: 2, required: 4 }, strip: { loggedSets: 40, musclesWorked: 9 }, showWeek: true,
+    planWeek: { hasPlan: true, done: 2, required: 4 }, weekWorkouts: { value: '2 of 4', label: 'Plan workouts done', ring: [2, 4] }, strip: { loggedSets: 40, musclesWorked: 9 }, showWeek: true,
     earliestWorkoutAt: NOW - 30 * DAY_MS, completedWorkoutCount: 12, sessionCount: 12, refresh: jest.fn(), ...overrides,
   };
 }

@@ -35,6 +35,7 @@ import { localWeekStartMs, todayLocalKey } from '../dayKey';
 // Home's Start and Plans' "Start next workout" read (programmePosition.js).
 import { resolveProgrammePosition } from '../programmePosition';
 import { sessionDisplayName } from '../blockProgression';
+import { weeklyWorkoutCount } from '../progress/weeklyWorkoutCount';
 import { WELLBEING_KEY } from '../wellbeing';
 import { buildWidgetSnapshot, emptyWidgetSnapshot } from './snapshot';
 import { persistWidgetSnapshot } from './storage';
@@ -50,6 +51,7 @@ export async function gatherWidgetInputs(userId) {
   const mesoWeek = await getCurrentMesocycleWeek(userId).catch(() => null);
 
   let nextSession = null;
+  let position = null;
   if (plan?.id && Array.isArray(routines) && routines.length > 0) {
     // D219 (founder 2026-10-04, "Next workout should be planned as the plan
     // builds it"): the session the widget names is the plan's own next one,
@@ -62,7 +64,7 @@ export async function gatherWidgetInputs(userId) {
     // with every session resolved (the session the plan week turns on), or an
     // unreadable position. A read failure is not evidence of anything, so it
     // takes the same fallback, never a throw.
-    const position = await resolveProgrammePosition(userId).catch(() => null);
+    position = await resolveProgrammePosition(userId).catch(() => null);
     const upNext = position?.nextSession ?? null;
     const upNextName = upNext ? sessionDisplayName(upNext, position?.sessions ?? []) : '';
     nextSession = {
@@ -106,7 +108,14 @@ export async function gatherWidgetInputs(userId) {
   // session is no longer over-counted as planned. plannedIsEstimate keeps
   // RD6-9's contract: the trailing-average fallback still shows as no
   // denominator, never smuggled in as though a plan prescribed it.
-  const planned = (!stats?.plannedIsEstimate && Number.isFinite(stats?.planned)) ? stats.planned : null;
+  // LOC-1163: the figure is the shared weekly count's (weeklyWorkoutCount.js), the one Today and Progress draw: the
+  // plan week's finished of required with a live plan week, the calendar week's finished count and no denominator
+  // without one (so no estimate is ever smuggled in as a denominator, D97-25).
+  const weekCount = weeklyWorkoutCount({
+    position,
+    finished: !!mesoWeek?.awaitingDecision,
+    calendarCount: stats?.finished ?? stats?.completed ?? 0,
+  });
 
   // CR-14 (24-PHASE4-SPEC.md section 1 rule 6): offline-first stays intact
   // -- this is a local cache read only, never the network. Included only
@@ -124,7 +133,7 @@ export async function gatherWidgetInputs(userId) {
   // the factual session count for the week.
   return {
     nextSession,
-    consistency: { completed: stats?.finished ?? stats?.completed ?? 0, planned },
+    consistency: { completed: weekCount.done, planned: weekCount.of },
     friends,
     // Review 2026-09-11 finding 6a: the second stage below reads this to
     // skip a network call while today's count is fresh enough.

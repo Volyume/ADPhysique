@@ -21,11 +21,12 @@ import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
 const pv = redesignTokens;
 
 /**
- * @param {{ sessions: {done:number,of:number}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
+ * @param {{ sessions: {value:string,label:string,ring:?Array}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
  */
 export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
   const items = [
-    sessions && sessions.of > 0 ? { key: 'sessions', value: `${sessions.done} of ${sessions.of}`, label: sessions.label ?? 'Workouts done', ring: [sessions.done, sessions.of] } : null,
+    // weeklyWorkoutCount's own figure (value, label, ring), the same one Progress draws.
+    sessions ? { key: 'sessions', value: sessions.value, label: sessions.label, ring: sessions.ring } : null,
     weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins logged', ring: [weighIns.done, weighIns.of] } : null,
   ].filter(Boolean);
   if (items.length === 0) return null;

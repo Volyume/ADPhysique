@@ -111,7 +111,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
   const recoveryCopy = useMemo(() => buildRecoveryPillarCopy(recoveryLoad), [recoveryLoad]);
 
   const {
-    loading, loadError, allSets, strength, planWeek, strip, showWeek,
+    loading, loadError, allSets, strength, weekWorkouts, strip, showWeek,
     earliestWorkoutAt, completedWorkoutCount, sessionCount, refresh,
   } = data;
 
@@ -127,7 +127,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
   const headline = useMemo(() => strengthHeadline(strength), [strength]);
   const bestCard = useMemo(() => personalBestCard(strength, units), [strength, units]);
   const body = useMemo(() => bodyweightSection(weightTrend, bodyWeightUnits), [weightTrend, bodyWeightUnits]);
-  const week = useMemo(() => trainingWeekFigures(planWeek, strip), [planWeek, strip]);
+  const week = useMemo(() => trainingWeekFigures(weekWorkouts, strip), [weekWorkouts, strip]);
   const visualCopy = useMemo(() => buildVisualPillarCopy({
     hasScan: visualPillar.hasScan,
     hasNote: visualPillar.hasNote,

@@ -41,7 +41,7 @@ export default function useTrainWeek() {
   const user = useAppStore(s => s.user);
   const {
     loading, refreshing, loadError,
-    recentSessions, allSets, exerciseLookup, calValues, currentMesoWeek,
+    recentSessions, allSets, exerciseLookup, calValues, currentMesoWeek, calendarWeekCount,
     hasData,
     handleRefresh,
   } = useProgressData();
@@ -70,9 +70,9 @@ export default function useTrainWeek() {
   const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);
   const planWeekSummary = useMemo(
     () => (planContext
-      ? buildPlanWeekSummary({ position: planContext.position, sets: allSets, completedDays, finished: !!currentMesoWeek?.awaitingDecision })
+      ? buildPlanWeekSummary({ position: planContext.position, sets: allSets, completedDays, finished: !!currentMesoWeek?.awaitingDecision, calendarCount: calendarWeekCount })
       : null),
-    [planContext, allSets, completedDays, currentMesoWeek],
+    [planContext, allSets, completedDays, currentMesoWeek, calendarWeekCount],
   );
 
   // Pull to refresh re-reads the plan context beside the progress data.

@@ -36,6 +36,7 @@
  * never an instruction. "Every session done" is the complete-week fact Home
  * reads through `isWeekComplete` (inlined here to keep this module pure).
  */
+import { weeklyWorkoutCount } from './weeklyWorkoutCount';
 import { localWeekStartMs, localWeekEndMs, localDayKeysEndingAt } from '../dayKey';
 import { sessionDisplayName, SESSION_STATE } from '../blockProgression';
 import { RECOVERY_STATE } from '../recoveryState';
@@ -207,7 +208,8 @@ export function weekAccountNotes(position, now = Date.now()) {
  *   only this week's are read, for the no-plan count); completedDays: the local
  *   day keys of the completed workouts' start days (the grid's input), which
  *   the seven cells read (a caller that passes none gets the cells from the set
- *   rows' own times, the old reading); finished: the block is over and awaits the
+ *   rows' own times, the old reading); calendarCount: the calendar week's finished workouts
+ *   (readCalendarWeekWorkouts), the no-plan count; finished: the block is over and awaits the
  *   athlete's decision (the calendar row's awaitingDecision), so no live
  *   plan week is claimed (D214 addendum 6, lane 4 review S2: the card used
  *   to read "in week 6 of your plan · Upper B is next" over a block card
@@ -215,7 +217,7 @@ export function weekAccountNotes(position, now = Date.now()) {
  * @returns {PlanWeekSummary}
  */
 export function buildPlanWeekSummary({
-  position = null, sets = [], completedDays, now = Date.now(), finished = false,
+  position = null, sets = [], completedDays, now = Date.now(), finished = false, calendarCount,
 } = {}) {
   const trainedDays = Array.isArray(completedDays)
     ? sessionDayKeysThisWeek(completedDays, now)
@@ -224,7 +226,9 @@ export function buildPlanWeekSummary({
   const sessions = Array.isArray(position?.sessions) ? position.sessions : [];
 
   if (!position || sessions.length === 0 || finished) {
-    const n = sessionsThisWeek(sets, now);
+    // LOC-1163: the no-plan count is the shared producer's calendar count (finished workouts), the figure Today and
+    // Progress draw. Only a caller that has not read it (calendarCount undefined) falls back to the sets' own count.
+    const n = calendarCount == null ? sessionsThisWeek(sets, now) : weeklyWorkoutCount({ position: null, calendarCount }).done;
     const words = n === 1 ? 'session so far this week' : 'sessions so far this week';
     const subline = finished ? 'Block finished' : null;
     return {
@@ -250,8 +254,8 @@ export function buildPlanWeekSummary({
   // skipped or outstanding one does not.
   const endedEarlyCount = sessions.filter((s) => s?.state === SESSION_STATE.ENDED_EARLY).length;
   const skippedCount = sessions.filter((s) => s?.state === SESSION_STATE.SKIPPED_BY_USER).length;
-  const done = sessions.filter((s) => s?.state === SESSION_STATE.COMPLETED).length + endedEarlyCount;
-  const required = sessions.length;
+  // LOC-1163: done / of are the shared weekly count's own, the one Today and Progress read.
+  const { done, of: required } = weeklyWorkoutCount({ position });
   const next = position.nextSession ?? null;
   const nextName = next ? (sessionDisplayName(next, sessions) || null) : null;
   // isWeekComplete (programmePosition.js), inlined: nothing next and the

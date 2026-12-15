@@ -559,6 +559,8 @@ const richDb = () => ({
   getAllWorkouts: threeWorkouts,
   getCompletedWorkoutSets: improvingTrainingSets,
   getAllExercises: EXERCISES,
+  // LOC-1163: the no-plan count is the shared calendar reader's (one finished workout this week in this fixture).
+  getWeeklySessionStats: async () => ({ completed: 1, finished: 1 }),
 });
 
 // The active plan and its facts (the Train screen's own reads).
@@ -845,7 +847,7 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
     expect(flattenText(tree)).toMatch(/1 session so far this week/);
     restoreAll();
-    applyFixture({ db: { ...richDb(), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    applyFixture({ db: { ...richDb(), getWeeklySessionStats: async () => ({ completed: 0, finished: 0 }), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const empty = await mountTrain({});
     expect(byTestID(empty.tree, 'train-plan-week')).toHaveLength(0);
     expect(flattenText(empty.tree)).not.toMatch(/so far this week/);
@@ -920,7 +922,7 @@ describe('D231 Train: Volume is one navigation row (the strip and its legend mov
 
   test('with no plan and nothing logged there is no Volume row', async () => {
     useAppStore.setState(USER);
-    applyFixture({ db: { ...richDb(), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    applyFixture({ db: { ...richDb(), getWeeklySessionStats: async () => ({ completed: 0, finished: 0 }), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
     expect(findByLabel(tree, 'Volume. Weekly sets per muscle')).toHaveLength(0);
   });

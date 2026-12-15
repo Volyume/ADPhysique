@@ -25,6 +25,7 @@ import { formatCount, formatDate, joinFigureUnit } from '../displayFormat';
 import { formatBodyWeight, formatBodyWeightRate } from '../units';
 import { bodyPillarCopy } from './pillars';
 import { twoWeekWindowPhrase } from '../weightTrend';
+import { PLAN_WORKOUTS_LABEL, WEEK_WORKOUTS_LABEL } from './weeklyWorkoutCount';
 
 /** S12 (LOC-754): says what "stronger" means in the Strength section. */
 export const STRENGTH_EXPLAINER = 'Exercises where your best set improved in the last 30 days';
@@ -186,21 +187,17 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
  * Training this week from the plan-week summary and the volume strip (the two
  * builders Train reads). `workouts` is "2 of 4" with a plan and "2" without;
  * the ring is drawn only with a plan's denominator.
- * @param {{ done: number, required: number|null, hasPlan: boolean }|null} planWeek
+ * @param {{ value: string, label: string, ring: [number, number]|null }} workouts weeklyWorkoutCount's result
  * @param {{ loggedSets: number, musclesWorked: number }|null} strip
  */
-/** What "N of M" counts, said the same on Today and Progress: sessions of the current plan week (programmePosition). */
-export const PLAN_WORKOUTS_LABEL = 'Plan workouts done';
-/** Without a plan (or once the block is finished) the figure is the calendar week's count, and says so. */
-export const WEEK_WORKOUTS_LABEL = 'Workouts this week';
+// The labels and the count itself live in the one producer, weeklyWorkoutCount.js (LOC-1163).
+export { PLAN_WORKOUTS_LABEL, WEEK_WORKOUTS_LABEL };
 
-export function trainingWeekFigures(planWeek, strip) {
-  const done = Number(planWeek?.done) || 0;
-  const required = planWeek?.hasPlan && Number(planWeek?.required) > 0 ? Number(planWeek.required) : null;
+export function trainingWeekFigures(workouts, strip) {
   const sets = Number(strip?.loggedSets) || 0;
   const muscles = Number(strip?.musclesWorked) || 0;
   return {
-    workouts: { value: required ? `${done} of ${required}` : String(done), label: required ? PLAN_WORKOUTS_LABEL : WEEK_WORKOUTS_LABEL, ring: required ? [done, required] : null },
+    workouts: { value: workouts.value, label: workouts.label, ring: workouts.ring },
     sets: {
       value: formatCount(sets),
       label: `Sets across ${muscles} muscle${muscles === 1 ? '' : 's'}`,

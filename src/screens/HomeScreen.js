@@ -33,6 +33,7 @@ import TodayStrip from '../components/TodayStrip';
 import RecoveryStateCard from '../components/RecoveryStateCard';
 import { appAlert } from '../components/AppAlert';
 import { resolveProgrammePosition, isWeekComplete } from '../lib/programmePosition';
+import { readCalendarWeekWorkouts } from '../lib/progress/calendarWeekWorkouts';
 import {
   reEntryCheckDue, reEntryPrompt, reEntryOutcome, RE_ENTRY_ANSWER,
 } from '../lib/reEntryCheck';
@@ -452,6 +453,8 @@ export default function HomeScreen({ navigation, route }) {
   const [recoveryRead, setRecoveryRead] = useState(false);
   // C18: the authoritative programme position, so Home never re-derives it.
   const [programmePosition, setProgrammePosition] = useState(null);
+  // The calendar week's finished workouts: the no-plan figure of the shared weekly count (weeklyWorkoutCount.js).
+  const [calendarWeekCount, setCalendarWeekCount] = useState(null);
   // C18 long-gap re-entry: asked once per return, never on every screen.
   const [reEntryAsked, setReEntryAsked] = useState(false);
   // Campaign 22 Phase 2 Stage 1 (spec §13 rank 6): the re-entry question's
@@ -1218,6 +1221,7 @@ export default function HomeScreen({ navigation, route }) {
       const completed = allWorkouts.filter(w => w.isCompleted).sort((a, b) => b.startedAt - a.startedAt);
       setLastSession(completed[0] || null);
       setTotalSessions(completed.length);
+      setCalendarWeekCount(await readCalendarWeekWorkouts(user.id));
       setLastSessionParams(null);
       if (completed[0]) {
         try {
@@ -2375,6 +2379,7 @@ export default function HomeScreen({ navigation, route }) {
         route,
         displayWorkout,
         programmePosition,
+        calendarWeekCount,
         effectiveSessionCount,
         exerciseCounts,
         readinessSummary,

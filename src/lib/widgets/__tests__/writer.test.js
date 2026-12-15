@@ -46,7 +46,11 @@ beforeEach(() => {
   db.getCurrentMesocycleWeek.mockResolvedValue({ weekIndex: 2, plannedWeeks: 5 });
   db.getWeeklySessionStats.mockResolvedValue({ completed: 2, planned: 4 });
   db.getOpenEdPatternFlag.mockResolvedValue(null);
-  resolveProgrammePosition.mockResolvedValue(null);
+  // A live plan week of four required sessions, two finished: the widget draws the shared weekly count (LOC-1163).
+  resolveProgrammePosition.mockResolvedValue({ sessions: [
+    { routineId: 'a', state: 'completed' }, { routineId: 'b', state: 'completed' },
+    { routineId: 'c', state: 'outstanding' }, { routineId: 'd', state: 'outstanding' },
+  ] });
   AsyncStorage.getItem.mockResolvedValue(null); // wellbeing unspecified
   // CR-14 defaults: no cached friends, no fetched friends -- existing
   // tests below (none of which care about friends) stay unaffected.
@@ -162,32 +166,32 @@ describe('gatherWidgetInputs', () => {
     expect((await gatherWidgetInputs('u1')).edFlagOpen).toBe(true);
   });
 
-  // D112 R2 (closes audit T2-16): consistency.planned now reads the
-  // EFFECTIVE planned figure (CC29, getWeeklySessionStats' own planned),
-  // not a raw routine count - §18 claimed this already, it did not.
-  describe('T2-16: the effective planned figure flows through, not a raw routine count', () => {
-    test('a constrained week: 4 routines exist, but the effective planned figure is 3 (one session fully blocked) - the widget shows 3, not 4', async () => {
-      db.getWeeklySessionStats.mockResolvedValue({ completed: 3, planned: 3, plannedIsEstimate: false });
+  // LOC-1163 (R158, R200, R202): consistency is the one shared weekly count (weeklyWorkoutCount.js), the figure
+  // Today and Progress draw, not the stats function's own planned figure (T2-16 / D112 R2 re-anchored).
+  describe('the widget draws the shared weekly count', () => {
+    test('an active plan week: the plan sessions finished of the plan sessions required, an extra off-plan workout is not counted', async () => {
+      db.getWeeklySessionStats.mockResolvedValue({ completed: 3, finished: 3, planned: 3, plannedIsEstimate: false });
       const inputs = await gatherWidgetInputs('u1');
-      // db.getRoutinesForPlan's mock (beforeEach) still returns 4 routines -
-      // the widget's own routines read is no longer what planned derives
-      // from; it defers entirely to the stats function's own figure.
-      expect(inputs.consistency).toEqual({ completed: 3, planned: 3 });
+      expect(inputs.consistency).toEqual({ completed: 2, planned: 4 });
     });
 
-    test('plannedIsEstimate true (no active plan, trailing-average fallback): the honest null denominator stands (RD6-9)', async () => {
-      db.getWeeklySessionStats.mockResolvedValue({ completed: 2, planned: 3, plannedIsEstimate: true });
+    test('no plan position: the calendar count and the honest null denominator (RD6-9)', async () => {
+      resolveProgrammePosition.mockResolvedValue(null);
+      db.getWeeklySessionStats.mockResolvedValue({ completed: 2, finished: 2, planned: 3, plannedIsEstimate: true });
       const inputs = await gatherWidgetInputs('u1');
       expect(inputs.consistency).toEqual({ completed: 2, planned: null });
     });
 
-    test('a getWeeklySessionStats read failure never smuggles a raw routine count in as the denominator', async () => {
+    test('a finished block awaiting a decision claims no plan week', async () => {
+      db.getCurrentMesocycleWeek.mockResolvedValue({ weekIndex: 5, plannedWeeks: 5, awaitingDecision: true });
+      db.getWeeklySessionStats.mockResolvedValue({ completed: 3, finished: 3 });
+      expect((await gatherWidgetInputs('u1')).consistency).toEqual({ completed: 3, planned: null });
+    });
+
+    test('a getWeeklySessionStats read failure with no plan reads as 0 and no denominator', async () => {
+      resolveProgrammePosition.mockResolvedValue(null);
       db.getWeeklySessionStats.mockRejectedValue(new Error('db down'));
-      const inputs = await gatherWidgetInputs('u1');
-      // The catch fallback marks itself an estimate too, so a read failure
-      // reads the same honest "cannot say" as the no-plan case, never a
-      // bare zero presented as a real prescribed count.
-      expect(inputs.consistency).toEqual({ completed: 0, planned: null });
+      expect((await gatherWidgetInputs('u1')).consistency).toEqual({ completed: 0, planned: null });
     });
   });
 });
