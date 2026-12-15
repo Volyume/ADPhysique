@@ -411,6 +411,7 @@ export default function MyMealsScreen({ navigation, route }) {
             // instruction for a gesture-only flow must name the gesture.
             // F-291: the button names are quoted so the sentence reads as a sentence.
             text={'Tap an entry in your diary and choose "Select entries", or press and hold one, then tap "Save as meal".'}
+            stretch
             actionLabel="Back to diary"
             onAction={() => navigation.goBack()}
           />

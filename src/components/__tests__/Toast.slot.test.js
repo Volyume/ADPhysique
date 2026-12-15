@@ -236,9 +236,9 @@ describe('every screen with docked bottom controls puts a slot directly above th
     expect(strip(read(file))).toMatch(pattern);
   });
 
-  test('the barcode scanner: an inline slot is the first child of the bottom column that holds the links', () => {
+  test('the barcode scanner: an inline slot sits directly above the links, in the bottom column', () => {
     const src = strip(read('screens/ScanBarcodeScreen.js'));
-    expect(src).toMatch(/<View style=\{styles\.manualLinkWrap\} pointerEvents="box-none">\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<Press\s+label="Enter barcode number"/);
+    expect(src).toMatch(/<View style=\{styles\.camBottom\} pointerEvents="box-none">[\s\S]*?<ToastSlot inline navigation=\{navigation\} \/>\s*<Press\s+label="Enter barcode number"/);
   });
 
   test('the food search: an inline slot sits directly above the plate bar', () => {

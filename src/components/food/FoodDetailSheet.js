@@ -17,7 +17,7 @@ import CollapsibleSection from '../CollapsibleSection';
 import SectionLabel from '../SectionLabel';
 import Stepper from '../Stepper';
 import TextField from '../TextField';
-import SourceChip from './SourceChip';
+import { sourceLine } from './SourceChip';
 import { useToast } from '../Toast';
 import { mealSlotLabel } from '../../lib/food/mealSlots';
 import useMealSlotChoices from './useMealSlotChoices';
@@ -443,19 +443,20 @@ export default function FoodDetailSheet({
     ? formatLastVerified(food.fetched_at)
     : null;
 
+  const sourceText = food.source ? sourceLine(food.source) : null;
+  const sourceLabel = sourceText ? sourceText.split('. ')[0] : null;
+
   return (
     <>
     <BottomSheet visible={visible} onClose={handleClose} keyboardAvoiding scroll accessibilityLabel={food.name}>
-          {/* (1) The title, a heading, with the brand and the source on one
-              line beneath it. A6: the shared SourceChip carries CoFID's
-              verified treatment and every source's gloss at the point of use. */}
+          {/* (1) The title, a heading, with the brand and the source sentence
+              beneath it. A6: the source sentence carries the gloss
+              of every source at the point of use. */}
           <View style={styles.block} testID="food-sheet-title">
             <Type role="sheetTitle" accessibilityRole="header" numberOfLines={2}>{food.name}</Type>
-            {food.brand || food.source ? (
-              <View style={styles.titleMeta}>
-                {food.brand ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.brand}>{food.brand}</Type> : null}
-                {food.source ? <SourceChip source={food.source} /> : null}
-              </View>
+            {food.brand ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.brand}>{food.brand}</Type> : null}
+            {sourceText ? (
+              <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
             ) : null}
           </View>
 
@@ -508,6 +509,7 @@ export default function FoodDetailSheet({
                   <TextField
                     size="sm"
                     containerStyle={styles.amountField}
+                    fieldStyle={styles.amountFieldBare}
                     inputStyle={styles.amountInput}
                     value={amount}
                     onChangeText={v => setAmount(v.replace(/[^0-9.,]/g, ''))}
@@ -631,6 +633,7 @@ export default function FoodDetailSheet({
             <SectionLabel>Note</SectionLabel>
             <TextField
               size="sm"
+              well
               value={note}
               onChangeText={setNote}
               maxLength={FOOD_NOTE_MAX_LENGTH}
@@ -727,8 +730,6 @@ export default function FoodDetailSheet({
 const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
-  // The brand and the source chip share one line beneath the title.
-  titleMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   brand: { flexShrink: 1 },
   // Unit selector (household serving vs grams) and the weigh-basis row that shares its shape.
   unitRow: { flexDirection: 'row', gap: spacing.xs },
@@ -748,6 +749,8 @@ const styles = StyleSheet.create({
   // The Stepper spans the row; its centre slot holds the field.
   amountStepper: { alignSelf: 'stretch' },
   amountField: { flexGrow: 1 },
+  // The approved frame draws the amount as plain text between the buttons; it stays a typed field.
+  amountFieldBare: { backgroundColor: 'transparent', borderColor: 'transparent' },
   amountInput: { textAlign: 'center' },
   // Food Diary audit 2026-10-16, item 7: the meal chips wrap, so six meals,
   // a 24-character meal name or the largest text size never clip a chip.

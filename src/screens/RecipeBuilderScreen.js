@@ -410,20 +410,21 @@ export default function RecipeBuilderScreen({ navigation, route }) {
       <PageHeader>
         <ModalHeader
           title={recipeId ? 'Edit recipe' : 'New recipe'}
-          closePosition="left"
           onClose={() => navigation.goBack()}
-          rightAccessory={(
-            <TextAction
-              label="Save"
-              onPress={onSave}
-              loading={saving}
-              disabled={!canSave}
-              accessibilityLabel="Save recipe"
-              accessibilityHint={saveHint || undefined}
-            />
-          )}
         />
       </PageHeader>
+
+      {/* The approved frame draws Save as one right-aligned text action under the header, Close keeping the right of the title row. */}
+      <View style={[side, styles.saveRow]}>
+        <TextAction
+          label="Save"
+          onPress={onSave}
+          loading={saving}
+          disabled={!canSave}
+          accessibilityLabel="Save recipe"
+          accessibilityHint={saveHint || undefined}
+        />
+      </View>
 
       {loading ? (
         <View style={[side, styles.loading]}>
@@ -458,7 +459,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             onChangeText={setImportUrl}
             placeholder="Paste a recipe link"
             placeholderTextColor={t.colors.textMuted}
-            surface="surface"
+            well
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
@@ -485,7 +486,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             onChangeText={setName}
             placeholder="e.g. Sunday chilli"
             placeholderTextColor={t.colors.textMuted}
-            surface="surface"
+            well
             maxLength={80}
             autoFocus={!recipeId}
             accessibilityLabel="Name"
@@ -500,7 +501,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             onChangeText={setTotalServings}
             placeholder="4"
             placeholderTextColor={t.colors.textMuted}
-            surface="surface"
+            well
             keyboardType="decimal-pad"
             maxLength={5}
             accessibilityLabel="Total servings"
@@ -514,7 +515,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             onChangeText={setCookedWeight}
             placeholder="Optional"
             placeholderTextColor={t.colors.textMuted}
-            surface="surface"
+            well
             keyboardType="decimal-pad"
             maxLength={7}
             accessibilityLabel="Cooked weight in grams, optional"
@@ -531,7 +532,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             onChangeText={setNotes}
             placeholder="Optional"
             placeholderTextColor={t.colors.textMuted}
-            surface="surface"
+            well
             multiline
             fieldStyle={styles.notesField}
             inputStyle={styles.notesInput}
@@ -557,7 +558,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
                 value={qtyValue(i, String(ing.quantity_g ?? 0))}
                 onChangeText={(v) => onChangeQty(i, v)}
                 onBlur={() => onBlurQty(i)}
-                surface="surface"
+                well
                 keyboardType="decimal-pad"
                 maxLength={5}
                 accessibilityLabel={`${ing.food?.name ?? ing.food_ref} quantity in grams`}
@@ -596,32 +597,34 @@ export default function RecipeBuilderScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
-  loading: { paddingTop: spacing.lg },
-  loadError: { paddingVertical: spacing.lg },
+  saveRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+  loading: { paddingTop: redesignTokens.space.lg },
+  loadError: { paddingVertical: redesignTokens.space.lg },
+  // 32 dp is not on the design token scale, so it reads the legacy table.
   scrollBody: { paddingBottom: spacing.xxl },
 
-  section: { paddingTop: spacing.lg },
-  hint: { marginTop: spacing.xs },
-  importAction: { marginTop: spacing.sm },
+  section: { paddingTop: redesignTokens.space.lg },
+  hint: { marginTop: redesignTokens.space.xs },
+  importAction: { marginTop: redesignTokens.space.sm },
   notesField: { minHeight: 72 },
   notesInput: { minHeight: 72 },
 
   ingHeader: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    columnGap: spacing.sm, rowGap: spacing.xs, marginBottom: spacing.sm,
+    columnGap: redesignTokens.space.sm, rowGap: redesignTokens.space.xs, marginBottom: redesignTokens.space.sm,
   },
-  ingEmpty: { paddingVertical: spacing.sm },
+  ingEmpty: { paddingVertical: redesignTokens.space.sm },
   ingRow: {
-    flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm,
-    paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'center', columnGap: redesignTokens.space.sm,
+    paddingVertical: redesignTokens.space.sm, borderBottomWidth: StyleSheet.hairlineWidth,
   },
   ingName: { flex: 1, minWidth: 0 },
   qtyFieldContainer: { width: 72, gap: 0 },
   qtyField: { minHeight: 40 },
-  qtyInput: { textAlign: 'right', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, minHeight: 40 },
+  qtyInput: { textAlign: 'right', paddingHorizontal: redesignTokens.space.sm, paddingVertical: redesignTokens.space.sm, minHeight: 40 },
   remove: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 
-  macros: { marginTop: spacing.xl, padding: spacing.lg, borderRadius: redesignTokens.round.panel },
-  macrosFigure: { marginTop: spacing.xs },
-  macrosSub: { marginTop: spacing.sm },
+  macros: { marginTop: redesignTokens.space.xl, padding: redesignTokens.space.lg, borderRadius: redesignTokens.round.panel },
+  macrosFigure: { marginTop: redesignTokens.space.xs },
+  macrosSub: { marginTop: redesignTokens.space.sm },
 });

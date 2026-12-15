@@ -102,7 +102,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   // narrow device, same aspect ratio throughout. Guide overlay sizing only,
   // no scanning/camera-logic change.
   const { width: windowWidth } = useWindowDimensions();
-  const frameW = Math.min(FRAME_DESIGN_W, windowWidth - 2 * spacing.xl);
+  const frameW = Math.min(FRAME_DESIGN_W, windowWidth - 2 * redesignTokens.space.xl);
   const frameH = frameW / FRAME_ASPECT;
 
   const [permission, setPermission] = useState(Camera.getCameraPermissionStatus());
@@ -309,7 +309,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   if (permission !== 'granted') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan label" onClose={closeScan} />
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="camera" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>Camera access needed</Type>
@@ -331,7 +331,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   if (!device) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan label" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan label" onClose={closeScan} />
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>No camera available</Type>
@@ -351,25 +351,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   const scrimPill = { backgroundColor: t.colors.scrim };
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <ModalHeader
-        title="Scan label"
-        closePosition="left"
-        onClose={closeScan}
-        rightAccessory={(
-        <Press
-          label={torch ? 'Torch on' : 'Torch off'}
-          onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          accessibilityState={{ selected: torch }}
-          style={styles.glyph}
-        >
-          <Icon
-            name={torch ? 'flashlight' : 'flashlight-outline'}
-            role="control"
-            color={t.colors.textPrimary}
-          />
-        </Press>
-        )}
-      />
+      <ModalHeader title="Scan label" onClose={closeScan} />
 
       <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
@@ -397,6 +379,20 @@ export default function ScanLabelScreen({ navigation, route }) {
             </Type>
           </View>
         ) : null}
+        <View style={styles.torchWrap} pointerEvents="box-none">
+          <Press
+            label={torch ? 'Torch on' : 'Torch off'}
+            onPress={() => { hapticSelection(); setTorch(v => !v); }}
+            accessibilityState={{ selected: torch }}
+            style={styles.glyph}
+          >
+            <Icon
+              name={torch ? 'flashlight' : 'flashlight-outline'}
+              role="control"
+              color={t.colors.onPrimary}
+            />
+          </Press>
+        </View>
         {ocrAvailable ? (
           <View style={styles.overlay} pointerEvents="none">
             <View style={[styles.frame, { borderColor: t.colors.onPrimary, width: frameW, height: frameH }]} />
@@ -486,31 +482,32 @@ const styles = StyleSheet.create({
   // The approved sheet: page colour, rounded top, 24 side padding.
   choiceCard: {
     borderTopLeftRadius: redesignTokens.round.sheet, borderTopRightRadius: redesignTokens.round.sheet,
-    padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md,
+    padding: redesignTokens.space.xl, paddingBottom: spacing.xxl, gap: redesignTokens.space.md,
   },
   choiceLink: { alignSelf: 'center' },
   // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
   cameraWrap: {
     flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
-    marginTop: spacing.xs, marginBottom: spacing.lg,
+    marginTop: redesignTokens.space.xs, marginBottom: redesignTokens.space.lg,
   },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  overlay: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
   // sweep-allow container-border: the alignment guide over the live camera, a marker and not a container
   frame: {
     width: 280, height: 360, borderWidth: 2,
     borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
-  hint: { marginTop: spacing.lg, marginHorizontal: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm },
+  hint: { marginTop: redesignTokens.space.lg, marginHorizontal: redesignTokens.space.md, paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.sm, borderRadius: radius.sm },
   centred: { textAlign: 'center' },
   // The barcode-miss line, a grey panel on the picture's top edge (the approved banner).
   missBanner: {
-    position: 'absolute', top: spacing.lg, left: spacing.lg, right: spacing.lg,
+    // In the flow, under the torch's 48 dp row, so the glyph and the camera text below never sit on it.
+    marginTop: touchTarget.minimum, marginHorizontal: redesignTokens.space.lg,
     borderRadius: redesignTokens.round.panel,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.xs,
+    paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.md, gap: redesignTokens.space.xs,
   },
   captureRow: {
-    position: 'absolute', bottom: spacing.md, left: 0, right: 0,
-    alignItems: 'center',
+    // In the flow under the camera text, so the two never draw on each other at any text size.
+    paddingBottom: redesignTokens.space.md, alignItems: 'center',
   },
   // sweep-allow container-border: the shutter ring, a camera control outline and not a container
   shutter: {
@@ -521,10 +518,12 @@ const styles = StyleSheet.create({
   shutterBusy: { opacity: 0.6 },
   shutterInner: { width: 48, height: 48, borderRadius: circle(48) },
   // A full 48 dp target around each quiet link.
-  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
-  linkPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm },
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
+  linkPill: { paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm },
+  // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
+  torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  fallbackTitle: { marginTop: spacing.sm },
-  fallbackBody: { textAlign: 'center', marginBottom: spacing.md },
+  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
+  fallbackTitle: { marginTop: redesignTokens.space.sm },
+  fallbackBody: { textAlign: 'center', marginBottom: redesignTokens.space.md },
 });

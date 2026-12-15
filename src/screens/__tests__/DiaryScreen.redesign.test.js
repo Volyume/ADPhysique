@@ -264,22 +264,25 @@ describe('Scan is one outlined button in the action row (S9)', () => {
   });
 });
 
-describe('the legacy path is untouched', () => {
-  test('flag off: the rings card is drawn and the redesigned summary is not', async () => {
+describe('the legacy rings card is gone from the Diary (LOC-1119, D2)', () => {
+  test('flag off: the same approved summary is drawn, never the rings card', async () => {
     mockRedesign = false;
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
-    expect(byId(tree, 'macro-summary').length).toBeGreaterThan(0);
-    expect(byId(tree, 'nutrition-summary-compact')).toHaveLength(0);
-    expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
+    expect(byId(tree, 'macro-summary')).toHaveLength(0);
+    expect(byId(tree, 'nutrition-summary-compact').length).toBeGreaterThan(0);
   });
 
-  test('redesign with no targets set: nothing is "remaining", so the rings card stays', async () => {
+  test('no targets set: nothing is "remaining", so the totals form of the approved panel is drawn', async () => {
     mockGetNutritionTargets.mockResolvedValue(null);
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
+    expect(byId(tree, 'macro-summary')).toHaveLength(0);
     expect(byId(tree, 'nutrition-summary-compact')).toHaveLength(0);
-    expect(byId(tree, 'macro-summary').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-totals').length).toBeGreaterThan(0);
+    expect(heroLabel(tree)).toBe('1,200');
+    expect(textOf(tree)).toContain('kcal eaten');
+    expect(textOf(tree)).not.toContain('to go');
   });
 });
 

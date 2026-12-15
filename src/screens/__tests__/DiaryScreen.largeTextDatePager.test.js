@@ -234,12 +234,12 @@ require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('N7: the date row at large text', () => {
   test.each([[1.0, 16], [1.29, 21], [2.0, null]])(
-    'at %fx the date, the arrows and the day tools share one row, and the calendar glyph is %s dp (dropped at large text)',
+    'at %fx the date and the arrows share one row, and the calendar glyph is %s dp (dropped at large text)',
     async (scale, glyph) => {
       dayWith({ today: [] });
       const tree = await mountDiaryAt(scale);
       const date = hostByLabelStart(tree, 'Today');
-      for (const l of ['Previous day', 'Next day', 'Open diary tools']) {
+      for (const l of ['Previous day', 'Next day']) {
         expect(lcaDirection(date, hostByLabelStart(tree, l))).toBe('row');
         // The same parent, so one row: the nearest common ancestor is the pager's own row.
       }
@@ -257,10 +257,10 @@ describe('N7: the date row at large text', () => {
     expect(st.minWidth).toBe(0);
   });
 
-  test('every pager control is still there at 2.0x: previous, next, tools and the date', async () => {
+  test('every pager control is still there at 2.0x: previous, next and the date (the tools are a row near the foot, LOC-1119)', async () => {
     dayWith({ today: [] });
     const tree = await mountDiaryAt(2.0);
-    ['Previous day', 'Next day', 'Open diary tools'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
+    ['Previous day', 'Next day'].forEach((l) => expect(byLabel(tree, l)).toHaveLength(1));
     expect(byLabelStart(tree, 'Today')).toHaveLength(1);
   });
 });
@@ -287,7 +287,7 @@ describe('N7 (round 2): a day that is not today at 2.0x', () => {
     // Not a sibling inside the pager row: the nearest common ancestor is the column, not the pager row.
     const hostParent = (n) => chain(n).slice(1).find((x) => typeof x.type === 'string');
     expect(hostParent(host)).not.toBe(hostParent(prev));
-    for (const l of ['Previous day', 'Next day', 'Open diary tools']) {
+    for (const l of ['Previous day', 'Next day']) {
       expect(lcaDirection(hostByLabelStart(tree, 'Yesterday'), hostByLabelStart(tree, l))).toBe('row');
     }
   });
