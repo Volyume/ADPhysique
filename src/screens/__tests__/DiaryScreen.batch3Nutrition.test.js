@@ -367,7 +367,8 @@ describe('the calorie card: its target is a button of its own', () => {
     const tree = await mountDiary();
     expect(tree.root.findAllByProps({ testID: 'macro-target' })).toHaveLength(0);
     expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
-    expect(tree.root.findAllByType(NutritionSummary)).toHaveLength(0);
+    // LOC-1119 (D2): the totals form of the one approved panel; it has no target to press or to name.
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-totals' }).length).toBeGreaterThan(0);
     expect(textOf(tree)).not.toContain('of 2,600 kcal');
   });
 
@@ -693,7 +694,9 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
   const PLAN_SRC = fs.readFileSync(path.join(__dirname, '..', 'MealPlanScreen.js'), 'utf8');
 
   test('the target is wired only with coaching set up and targets present, through the cross-tab door Day tools used', () => {
-    expect(SRC).toMatch(/onTargetPress=\{coachingSetUp && effectiveTargets \? openNutritionTargets : undefined\}/);
+    // RE-POINTED (LOC-1119): the summary carries no target link; the Nutrition targets row is shown only with coaching set up.
+    expect(SRC).not.toMatch(/onTargetPress=/);
+    expect(SRC).toMatch(/\{loaded && coachingSetUp \? <NavRow label="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
     expect(SRC).toMatch(
       /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets'\);\s*\}, \[navigation\]\);/,
     );

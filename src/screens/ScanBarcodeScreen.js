@@ -63,7 +63,7 @@ import {
 } from 'react-native-vision-camera';
 import NetInfo from '@react-native-community/netinfo';
 import { planReady as hapticScanSuccess, selection as hapticSelection } from '../lib/haptics';
-import { spacing, radius, redesignTokens } from '../styles/theme';
+import { radius, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
@@ -308,7 +308,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   if (permission !== 'granted') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan barcode" onClose={closeScan} />
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="camera" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>Camera access needed</Type>
@@ -335,7 +335,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   if (!device) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-        <ModalHeader title="Scan barcode" closePosition="left" onClose={closeScan} />
+        <ModalHeader title="Scan barcode" onClose={closeScan} />
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>No camera available</Type>
@@ -353,25 +353,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <ModalHeader
-        title="Scan barcode"
-        closePosition="left"
-        onClose={closeScan}
-        rightAccessory={(
-        <Press
-          label={torch ? 'Torch on' : 'Torch off'}
-          onPress={() => { hapticSelection(); setTorch(v => !v); }}
-          accessibilityState={{ selected: torch }}
-          style={styles.glyph}
-        >
-          <Icon
-            name={torch ? 'flashlight' : 'flashlight-outline'}
-            role="control"
-            color={t.colors.textPrimary}
-          />
-        </Press>
-        )}
-      />
+      <ModalHeader title="Scan barcode" onClose={closeScan} />
 
       <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
@@ -382,50 +364,68 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           torch={torch ? 'on' : 'off'}
           enableZoomGesture
         />
-        <View style={styles.overlay} pointerEvents="none">
-          <View style={[styles.reticle, { borderColor: t.colors.onPrimary }]} />
-          <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-            <Type role="body" tone="onInk">
-              {resolving ? 'Looking it up' : 'Point at a barcode'}
-            </Type>
+        <View style={styles.torchWrap} pointerEvents="box-none">
+          <Press
+            label={torch ? 'Torch on' : 'Torch off'}
+            onPress={() => { hapticSelection(); setTorch(v => !v); }}
+            accessibilityState={{ selected: torch }}
+            style={styles.glyph}
+          >
+            <Icon
+              name={torch ? 'flashlight' : 'flashlight-outline'}
+              role="control"
+              color={t.colors.onPrimary}
+            />
+          </Press>
+        </View>
+        {/* The camera layer is one column so nothing can sit on another at any text size: the reticle and its hint
+            take the room above, the disclosure, the toast and the two links stack below in the flow; the top
+            inset keeps the reticle clear of the torch. */}
+        <View style={styles.camContent} pointerEvents="box-none">
+          <View style={styles.reticleArea} pointerEvents="none">
+            <View style={[styles.reticle, { borderColor: t.colors.onPrimary }]} />
+            <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+              <Type role="body" tone="onInk">
+                {resolving ? 'Looking it up' : 'Point at a barcode'}
+              </Type>
+            </View>
           </View>
-          {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
-          <View style={[styles.scrimPill, styles.disclosurePill, { backgroundColor: t.colors.scrim }]}>
-            <Type role="detail" tone="onInk" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
+          <View style={styles.camBottom} pointerEvents="box-none">
+            {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
+            <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
+              <Type role="detail" tone="onInk" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
+            </View>
+            {!resolving ? (
+              <>
+              {/* LOC-1016 (L1): a toast sits in the flow of this bottom column, directly above the two links. */}
+              <ToastSlot inline navigation={navigation} />
+              <Press
+                label="Enter barcode number"
+                onPress={openManual}
+                style={styles.camLink}
+              >
+                <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+                  <Type role="label" tone="onInk">Enter barcode number</Type>
+                </View>
+              </Press>
+              {/* F2: a second quiet link, same visual grammar as the manual-entry
+                  one above, for a food with no barcode at all. */}
+              <Press
+                label="No barcode? Scan the label"
+                onPress={gotoLabelScan}
+                style={styles.camLink}
+              >
+                <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
+                  <Type role="label" tone="onInk">No barcode? Scan the label</Type>
+                </View>
+              </Press>
+              </>
+            ) : null}
           </View>
         </View>
         {resolving ? (
           <View style={[styles.resolvingBadge, { backgroundColor: t.colors.scrim }]}>
             <ActivityIndicator size="small" color={t.colors.onPrimary} />
-          </View>
-        ) : null}
-        {/* L05-SB2: escape hatch for a damaged/curved barcode the camera
-            can't read. Quiet, bottom-anchored, matches ScanLabelScreen's
-            equivalent capture-row links (scrim text over the live preview). */}
-        {!resolving ? (
-          <View style={styles.manualLinkWrap} pointerEvents="box-none">
-            {/* LOC-1016 (L1): a toast sits in the flow of this bottom column, directly above the two links. */}
-            <ToastSlot inline navigation={navigation} />
-            <Press
-              label="Enter barcode number"
-              onPress={openManual}
-              style={styles.camLink}
-            >
-              <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                <Type role="label" tone="onInk">Enter barcode number</Type>
-              </View>
-            </Press>
-            {/* F2: a second quiet link, same visual grammar as the manual-entry
-                one above, for a food with no barcode at all. */}
-            <Press
-              label="No barcode? Scan the label"
-              onPress={gotoLabelScan}
-              style={styles.camLink}
-            >
-              <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                <Type role="label" tone="onInk">No barcode? Scan the label</Type>
-              </View>
-            </Press>
           </View>
         ) : null}
       </View>
@@ -471,31 +471,32 @@ const styles = StyleSheet.create({
   // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
   cameraWrap: {
     flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
-    marginTop: spacing.xs, marginBottom: spacing.lg,
+    marginTop: redesignTokens.space.xs, marginBottom: redesignTokens.space.lg,
   },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  camContent: { flex: 1 },
+  // Clear of the torch (48 dp) above and below, so the reticle never sits on it.
+  reticleArea: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingTop: touchTarget.minimum, gap: redesignTokens.space.md },
+  camBottom: { alignItems: 'center', gap: redesignTokens.space.xs, paddingHorizontal: redesignTokens.space.lg, paddingBottom: redesignTokens.space.sm },
   // sweep-allow container-border: the viewfinder frame over the live camera, a marker and not a container
   reticle: {
-    width: 240, height: 160, borderWidth: 2,
+    width: 240, height: 160, flexShrink: 1, minHeight: 48, borderWidth: 2,
     borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
   // Text over a live picture keeps a scrim behind it so it can always be read.
   scrimPill: {
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm,
+    paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm,
   },
-  disclosurePill: { marginTop: spacing.md, marginHorizontal: spacing.lg },
   resolvingBadge: {
-    position: 'absolute', top: spacing.lg, right: spacing.lg,
-    padding: spacing.sm, borderRadius: radius.sm,
-  },
-  manualLinkWrap: {
-    position: 'absolute', bottom: spacing.sm, left: 0, right: 0,
-    alignItems: 'center',
+    // Top left: the torch owns the top right.
+    position: 'absolute', top: redesignTokens.space.lg, left: redesignTokens.space.lg,
+    padding: redesignTokens.space.sm, borderRadius: radius.sm,
   },
   // A full 48 dp target around each quiet link.
-  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
+  // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
+  torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  permissionWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  permissionTitle: { marginTop: spacing.sm },
-  permissionBody: { textAlign: 'center', marginBottom: spacing.md },
+  permissionWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
+  permissionTitle: { marginTop: redesignTokens.space.sm },
+  permissionBody: { textAlign: 'center', marginBottom: redesignTokens.space.md },
 });

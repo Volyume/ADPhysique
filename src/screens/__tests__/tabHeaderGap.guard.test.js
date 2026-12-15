@@ -60,11 +60,12 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     expect(src).toMatch(afterHeader);
     // RE-POINTED (LOC-1074, N7): the day pager is one row at every text size, so the first block after the header is
     // the single dayPagerCard view (the stacked layout and its dayPagerStack are gone); it carries the margin.
+    // RE-POINTED (LOC-1119): the token step is the same 16 as the legacy `spacing.lg` it replaced.
     expect(src).toMatch(/dayPagerNav/);
     // One-line styles: pin the line itself, not a slice to the next closing brace.
-    expect(src).toMatch(/^ {2}dayPagerCard: \{[^\n]*marginTop: spacing\.lg,/m);
+    expect(src).toMatch(/^ {2}dayPagerCard: \{[^\n]*marginTop: redesignTokens\.space\.lg,/m);
     // The scroll content has no gap of its own, which is why the margin is
     // needed. If a gap is ever added there, this margin must be revisited.
-    expect(src).toMatch(/^ {2}scrollContent: \{ padding: spacing\.lg, paddingBottom:/m);
+    expect(src).toMatch(/^ {2}scrollContent: \{ padding: redesignTokens\.space\.lg, paddingBottom:/m);
   });
 });

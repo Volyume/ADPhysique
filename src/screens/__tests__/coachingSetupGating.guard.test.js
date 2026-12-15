@@ -49,7 +49,8 @@ describe('coaching setup gating', () => {
     expect(src).not.toMatch(/if \(!coachingSetUp\) \{\n\s+return/);
     expect(src).not.toMatch(/CoachingSetupCard/);
     expect(src).toMatch(/targets=\{coachingSetUp \? effectiveTargets : null\}/);
-    expect(src).toMatch(/totalsOnly=\{!coachingSetUp\}/);
+    // LOC-1119: the legacy rings card is gone; the one summary draws totals only when targets is null.
+    expect(src).not.toMatch(/<MacroRings/);
     expect(src).toMatch(/\{loaded && coachingSetUp && !effectiveTargets \? \(/);
     // Safety reads are untouched.
     // LOC-876 F-256: calm mode now also withholds banking (a stricter withhold, never a weaker one).

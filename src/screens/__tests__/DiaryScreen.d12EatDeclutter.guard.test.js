@@ -53,8 +53,9 @@ describe('D12 item 1: diary micronutrient panel removed', () => {
     expect(fs.existsSync(componentTestPath)).toBe(false);
   });
 
-  test('MacroRings, the calorie/macro display, is untouched', () => {
-    expect(SRC).toMatch(/<MacroRings\b/);
+  test('the calorie/macro display is the one approved NutritionSummary, the legacy MacroRings card is gone (LOC-1119)', () => {
+    expect(SRC).toMatch(/<NutritionSummary\b/);
+    expect(SRC).not.toMatch(/<MacroRings\b/);
   });
 });
 

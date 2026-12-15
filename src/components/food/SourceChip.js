@@ -63,6 +63,16 @@ const TOOLTIPS = {
   recipe: 'A recipe you built yourself.',
 };
 
+// LOC-1119 (R143): the amount sheet states the source as one muted sentence, as the approved
+// frame does ("Volyume. A basic food from ..."). Same label and same gloss as the chip and its
+// tooltip, so the point-of-use explanation is unchanged; an unknown source prints nothing.
+export function sourceLine(source) {
+  const label = LABELS[source];
+  if (!label) return null;
+  const gloss = TOOLTIPS[source];
+  return gloss ? `${label}. ${gloss}` : label;
+}
+
 // LOC-865 (F-321, F-008): the chip is a borderless grey tag, not a bordered box. The CoFID
 // "verified" treatment is its tick, which is a shape and not a colour.
 export default function SourceChip({ source }) {

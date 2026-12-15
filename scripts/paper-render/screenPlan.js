@@ -252,11 +252,19 @@ function buildPlan(ctx) {
       { suffix: 'block', route: 'RecapStory', params: { variant: 'block', mesocycleId: ids.mesocycleId, blockName: 'Upper Lower 4-Day' },
         note: 'the block recap (RecapStory route)' },
     ],
+    FoodSearchScreen: [
+      // LOC-1119 (R143): the amount sheet, opened the way a scan opens it (a routed food).
+      { suffix: 'amount', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:egg', name: 'Egg', source: 'off', serving_g: 50, serving_label: 'egg', kcal_100g: 140, protein_100g: 12, carbs_100g: 1, fat_100g: 10 } }, note: 'the amount sheet for one food (portion editing and meal)' },
+    ],
     ScanBarcodeScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },
+      // LOC-1119: the lookup state, the "Looking it up" badge drawn beside the torch.
+      { suffix: 'resolving', interactKey: 'scanResolving', note: 'a barcode read and being looked up (the badge and the torch share the camera top)' },
     ],
     ScanLabelScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },
+      // LOC-1119: the barcode-miss state, the banner drawn along the camera top beside the torch.
+      { suffix: 'miss', params: { mealSlot: 'lunch', prefillBarcode: '5000112637922' }, note: 'after a barcode miss: the banner and the torch share the camera top' },
     ],
     WelcomeScreen: [
       { suffix: 'signup', params: { sheet: 'signup' }, note: 'the sign-up sheet' },

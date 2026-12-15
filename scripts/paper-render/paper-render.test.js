@@ -492,7 +492,18 @@ async function logPersonalBest(tree) {
     if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker and the toast are the state this variant renders)`);
   }
 }
-const VARIANT_INTERACT = { logPersonalBest };
+// LOC-1119: a barcode read on the Scan barcode screen, with the lookup left pending, so the screen draws its
+// "Looking it up" state. The camera mock's code scanner is the screen's own `onCodeScanned`.
+async function scanResolving(tree) {
+  const waterfall = require('../../src/lib/food/waterfall');
+  jest.spyOn(waterfall, 'resolveBarcode').mockImplementation(() => new Promise(() => {}));
+  const cam = tree.root.findAll((n) => n.props && n.props.codeScanner && typeof n.props.codeScanner.onCodeScanned === 'function')[0];
+  if (!cam) throw new Error('scanResolving: no camera with a code scanner on the Scan barcode screen');
+  await ENV.TestRenderer.act(async () => { cam.props.codeScanner.onCodeScanned([{ value: '5000112637922', type: 'ean-13' }]); });
+  await settle();
+  if (!JSON.stringify(tree.toJSON()).includes('Looking it up')) throw new Error('scanResolving: the screen did not draw "Looking it up"');
+}
+const VARIANT_INTERACT = { logPersonalBest, scanResolving };
 // The real, deterministic day-plan generator, from the persona's saved
 // nutrition target (fixed seed so the plan is the same on every run).
 async function prepareDayMealPlan(seed) {
