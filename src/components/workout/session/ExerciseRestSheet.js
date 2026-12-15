@@ -29,15 +29,15 @@
  * PressableCard. Nothing here knows about the rest timer or the store.
  */
 
-import { useMemo, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from '../../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import Type from '../../Type';
+import Icon from '../../Icon';
+import Press from '../../Press';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
 import Chip from '../../Chip';
-import useTheme from '../../../hooks/useTheme';
-import { spacing, iconSize } from '../../../styles/theme';
+import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { formatRoundRestWords } from '../../../lib/circuitRound';
@@ -63,31 +63,22 @@ function seedSeconds(value) {
 // 20 dp remove or add glyph and the step as a semibold label, primary ink,
 // no box and no amber.
 function StepButton({ icon, label, accessibilityLabel, disabled, onPress, testID }) {
-  const t = useTheme();
-  const ink = disabled ? t.colors.textDisabled : t.colors.textPrimary;
   return (
-    <TouchableOpacity
+    <Press
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      label={accessibilityLabel}
       accessibilityState={{ disabled }}
       testID={testID}
       style={[styles.step, disabled && styles.stepDisabled]}
     >
-      <Ionicons name={icon} size={iconSize.md} color={ink} />
-      <Text style={{ ...t.type.w(t.type.num('label'), 'semibold'), color: ink }}>{label}</Text>
-    </TouchableOpacity>
+      <Icon name={icon} role="inline" />
+      <Type role="action">{label}</Type>
+    </Press>
   );
 }
 
 export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
-  const t = useTheme();
-  const live = useMemo(() => ({
-    title: { ...t.type.title, color: t.colors.textPrimary },
-    readout: { ...t.type.num('display'), color: t.colors.textPrimary },
-  }), [t]);
-
   const [seconds, setSeconds] = useState(() => seedSeconds(value));
   // Reseed the draft on the closed-to-open edge, during render, so the first
   // painted frame of an open sheet already shows the saved length.
@@ -122,7 +113,7 @@ export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Rest between sets">
       <View style={styles.content}>
-        <Text style={[styles.center, live.title]} accessibilityRole="header">Rest between sets</Text>
+        <Type role="sheetTitle" style={styles.center} accessibilityRole="header">Rest between sets</Type>
 
         <View style={styles.stepRow}>
           <StepButton
@@ -133,15 +124,16 @@ export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
             onPress={() => nudge(-STEP_SECONDS)}
             testID="volyume-exercise-rest-remove"
           />
-          <Text
-            style={[styles.readout, styles.center, live.readout]}
+          <Type
+            role="stat"
+            style={[styles.readout, styles.center]}
             accessibilityLabel={`Rest ${formatRoundRestWords(seconds)}`}
             testID="volyume-exercise-rest-readout"
           >
             {formatSeconds(seconds)}
-          </Text>
+          </Type>
           <StepButton
-            icon="add"
+            icon="plus"
             label="15"
             accessibilityLabel="Add 15 seconds"
             disabled={atMax}
@@ -189,8 +181,8 @@ export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
   );
 }
 
-// Layout only (theme-invariant). Type roles and colours come from the live
-// theme above and inside StepButton.
+// Layout only. Type roles and colours come from the
+// shared Type and Icon parts.
 const styles = StyleSheet.create({
   content: { gap: spacing.lg },
   center: { textAlign: 'center' },

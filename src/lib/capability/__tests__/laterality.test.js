@@ -295,7 +295,8 @@ describe('the app never PROPOSES work the user has just ruled out', () => {
     const sheets = fs.readFileSync(
       path.resolve(__dirname, '../../../components/workout/session/SessionSheets.js'), 'utf8',
     );
-    expect(sheets).toMatch(/accessibilityLabel=\{unilateralExercises\.has\(exercise\.id\) \? 'Stop logging this exercise per side'/);
+    // RE-PINNED (LOC-1120, D2): the kit row carries the same spoken label.
+    expect(sheets).toMatch(/a11y=\{isUnilateral \? 'Stop logging this exercise per side'/);
   });
 
   it('no capability copy claims Volyume programmes the unaffected side or records sides apart', () => {

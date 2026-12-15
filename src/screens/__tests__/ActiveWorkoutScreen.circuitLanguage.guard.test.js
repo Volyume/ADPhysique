@@ -50,7 +50,8 @@ describe('F-13 (a): the pre-set heads-up has a circuit branch, with no Unlink', 
 
   test('the title says "Circuit coming up" and the icon is the circuit repeat, not the link', () => {
     expect(SHEETS).toContain("? 'Circuit coming up'");
-    expect(SHEETS).toContain('<Ionicons name={headsUpIsCircuit ? \'repeat\' : \'link\'} size={24}');
+    // RE-PINNED (LOC-1120, D2): the glyph is the sheet's `icon`, read by the shared Icon part.
+    expect(SHEETS).toContain("icon={headsUpIsCircuit ? 'repeat' : 'link'}");
   });
 
   test('the body names the stations, the absence of rest between them, the round rest and the rounds', () => {
@@ -65,8 +66,9 @@ describe('F-13 (a): the pre-set heads-up has a circuit branch, with no Unlink', 
   });
 
   test('Unlink is withheld on a circuit and still offered on a superset or giant set', () => {
-    expect(SHEETS).toContain('{headsUpIsCircuit ? null : (');
-    expect(SHEETS).toContain('accessibilityLabel="Unlink the superset"');
+    // RE-PINNED (LOC-1120, D2): the action list leaves Unlink out for a circuit.
+    expect(SHEETS).toContain('...(headsUpIsCircuit ? [] : [{');
+    expect(SHEETS).toContain("a11y: 'Unlink the superset'");
   });
 
   test('the circuit tip never tells the athlete to unlink', () => {

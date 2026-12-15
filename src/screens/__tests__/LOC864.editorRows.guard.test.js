@@ -106,9 +106,10 @@ describe('F-428: the camera', () => {
 describe('F-413: the reorder sheet chevrons are 48 dp each, side by side, with no overlapping slop', () => {
   const src = read('components/workout/session/SessionSheets.js');
   test('geometry', () => {
-    expect(src).toMatch(/reorderSheetChevrons: \{ flexDirection: 'row'/);
-    expect(src).toMatch(/reorderSheetChevronBtn: \{[^}]*width: 48, height: 48/);
-    const sheet = src.slice(src.indexOf('<View style={styles.reorderSheetChevrons}>'), src.indexOf('</View>', src.indexOf('<View style={styles.reorderSheetChevrons}>') + 1500));
+    // RE-PINNED (LOC-1120, D2): the chevrons are two shared Press controls of 48 by 48.
+    expect(src).toMatch(/chevrons: \{ flexDirection: 'row' \}/);
+    expect(src).toMatch(/moveControl: \{[^}]*minWidth: 48, minHeight: 48/);
+    const sheet = src.slice(src.indexOf('<View style={styles.chevrons}>'), src.indexOf('</View>', src.indexOf('<View style={styles.chevrons}>') + 1500));
     expect(sheet).not.toContain('hitSlop');
   });
 });

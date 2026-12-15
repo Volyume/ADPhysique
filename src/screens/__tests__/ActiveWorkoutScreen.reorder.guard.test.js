@@ -72,7 +72,8 @@ describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43
 
   test('D32: the overflow menu opens the reorder sheet (only when there is more than one exercise)', () => {
     expect(ACTIVE_WORKOUT).toContain('const [showReorderSheet, setShowReorderSheet] = useState(false);');
-    expect(SHEETS).toContain('{workoutExercises.length > 1 && (');
+    // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow behind the same condition.
+    expect(SHEETS).toContain('{workoutExercises.length > 1 ? (');
     expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
     expect(SHEETS).toContain('accessibilityLabel="Reorder exercises"');
   });

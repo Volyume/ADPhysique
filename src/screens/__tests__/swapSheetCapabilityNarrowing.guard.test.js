@@ -142,7 +142,8 @@ describe('ActiveWorkoutScreen swap sheet: quiet line + capability-aware empty st
 
   test('the count line renders only when swapNarrowedCount > 0, singular/plural handled', () => {
     expect(modalBlock).toContain('{swapNarrowedCount > 0 ? (');
-    expect(modalBlock).toContain("{swapNarrowedCount} movement{swapNarrowedCount === 1 ? '' : 's'} left out for your limitations.");
+    // RE-PINNED (LOC-1120, D2): the plural is the shared helper's, as everywhere else.
+    expect(modalBlock).toContain("{swapNarrowedCount} {plural(swapNarrowedCount, 'movement')} left out for your limitations.");
   });
 
   test('the empty-state title swaps to the capability-aware line, with "Search the full library instead." kept beneath', () => {

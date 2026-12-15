@@ -21,7 +21,7 @@
  */
 import { create, act } from 'react-test-renderer';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { resolveTheme, type } from '../../../../styles/theme';
+import { resolveTheme, redesignTokens } from '../../../../styles/theme';
 
 // Flag on (LOC-852): the sheet reads the one live light palette, so the ink is the
 // resolver's textPrimary (charcoal), not the frozen dark-boot `colors` export.
@@ -110,7 +110,9 @@ describe('ExerciseRestSheet, rendering', () => {
   test('the length reads at display size in tabular figures, and is spoken in words', () => {
     const tree = render({ value: 90 });
     const node = byTestId(tree, 'volyume-exercise-rest-readout');
-    expect(flat(node)).toMatchObject({ ...type.num('display'), color: colors.textPrimary });
+    // RE-PINNED (LOC-1120, D2): the readout is the shared `stat` role, tabular.
+    expect(flat(node)).toMatchObject({ fontSize: redesignTokens.text.stat.fontSize, color: colors.textPrimary });
+    expect(flat(node).fontVariant).toContain('tabular-nums');
     expect(node.props.accessibilityLabel).toBe('Rest 1 minute 30 seconds');
     expect(readout(render({ value: 30 }))).toBe('0:30');
     expect(readout(render({ value: 600 }))).toBe('10:00');
@@ -124,15 +126,15 @@ describe('ExerciseRestSheet, rendering', () => {
     const add = byTestId(tree, 'volyume-exercise-rest-add');
     expect(remove.props.accessibilityLabel).toBe('Remove 15 seconds');
     expect(add.props.accessibilityLabel).toBe('Add 15 seconds');
-    for (const [node, icon] of [[remove, 'remove'], [add, 'add']]) {
+    for (const [node, icon] of [[remove, 'remove'], [add, 'plus']]) {
       expect(node.props.accessibilityRole).toBe('button');
       expect(flat(node).borderWidth).toBeUndefined();
       expect(flat(node).backgroundColor).toBeUndefined();
       expect(flat(node).minHeight).toBeGreaterThanOrEqual(48);
       const glyph = node.findAll((n) => n.props && n.props.name === icon);
       expect(glyph.length).toBeGreaterThanOrEqual(1);
-      expect(glyph[0].props.size).toBe(20);
-      expect(glyph[0].props.color).toBe(colors.textPrimary);
+      // RE-PINNED (LOC-1120, D2): the glyph is the shared Icon at its `inline` role, ink by default.
+      expect(glyph.some((g) => g.props.role === 'inline')).toBe(true);
       const label = node.findAll((n) => n.type === 'Text')[0];
       expect(flat(label).color).toBe(colors.textPrimary);
     }

@@ -117,9 +117,10 @@ describe('the hand-rolled fills on the reviewed screens follow the same rule', (
     // local button style of its own; the sheets keep theirs.
     const awScreen = read('screens/ActiveWorkoutScreen.js');
     const awSheets = read('components/workout/session/SessionSheets.js');
-    for (const k of ['supPrimaryBtn', 'staleResume']) {
-      expect(awSheets).toMatch(new RegExp(`  ${k}: \\{[^\\n]*backgroundColor: colors\\.surface2, borderWidth: 1, borderColor: colors\\.border`));
-    }
+    // RE-PINNED (LOC-1120, D2): the sheets' prompts draw their one primary through the shared
+    // Button (InfoSheet); the local supPrimaryBtn and staleResume styles are gone.
+    expect(awSheets).toMatch(/<Button\s+variant="primary"\s+title=\{primaryLabel\}/);
+    expect(awSheets).not.toMatch(/supPrimaryBtn|staleResume/);
     expect(awScreen).not.toMatch(/completeBtn/);
     expect(awScreen).toMatch(/<PrimaryButton[\s\S]{0,200}testID="volyume-btn-next-exercise"/);
   });

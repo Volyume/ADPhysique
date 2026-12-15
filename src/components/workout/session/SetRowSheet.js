@@ -37,18 +37,40 @@
  * swaps to the library's own sheet input inside a BottomSheet.
  */
 
-import { useMemo, useState } from 'react';
-import { View, StyleSheet, Keyboard, TouchableOpacity } from 'react-native';
-import Text from '../../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState } from 'react';
+import { View, StyleSheet, Keyboard } from 'react-native';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
 import TextField from '../../TextField';
-import useTheme from '../../../hooks/useTheme';
-import { spacing, iconSize } from '../../../styles/theme';
-import { touchTarget } from '../../../styles/layout';
+import Type from '../../Type';
+import Icon from '../../Icon';
+import Press from '../../Press';
+import { redesignTokens } from '../../../styles/theme';
 
-const ROW_GLYPH = iconSize.md;
+const pv = redesignTokens;
+
+/** One hairline row of the sheet: glyph, label, optional detail, optional trailing text or tick. */
+function Row({ icon, label, detail, trailing, onPress, a11y, testID, selected, accessibilityRole = 'button', accessibilityState }) {
+  return (
+    <Press
+      style={styles.row}
+      onPress={onPress}
+      visual={56}
+      label={a11y || label}
+      testID={testID}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState ?? (selected != null ? { selected } : undefined)}
+    >
+      {icon ? <View style={styles.rowIcon}><Icon name={icon} role="row" /></View> : null}
+      <View style={styles.rowGrow}>
+        <Type role="label">{label}</Type>
+        {detail ? <Type role="detail" tone="muted">{detail}</Type> : null}
+      </View>
+      {trailing ? <Type role="sub" tone="muted">{trailing}</Type> : null}
+      {selected ? <Icon name="check" role="row" /> : null}
+    </Press>
+  );
+}
 
 export default function SetRowSheet({
   visible,
@@ -63,16 +85,6 @@ export default function SetRowSheet({
   setType,
   onChangeType,
 }) {
-  const t = useTheme();
-  const live = useMemo(() => ({
-    title: { ...t.type.title, color: t.colors.textPrimary },
-    noteLabel: { ...t.type.captionStrong, color: t.colors.textSecondary },
-    noteText: { ...t.type.body, color: t.colors.textPrimary },
-    row: { borderBottomColor: t.colors.border },
-    rowLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    deleteLabel: { ...t.type.bodyStrong, color: t.colors.error },
-  }), [t]);
-
   const saved = note ?? '';
   const [draft, setDraft] = useState(saved);
   // Reseed the draft on the closed-to-open edge, during render, so the first
@@ -121,113 +133,90 @@ export default function SetRowSheet({
       keyboardAvoiding
       accessibilityLabel="Set options"
     >
-      <Text style={live.title} accessibilityRole="header">{title}</Text>
+      <View style={styles.sheet}>
+        <Type role="sheetTitle" accessibilityRole="header">{title}</Type>
 
-      {canEditNote ? (
-        <View style={styles.noteBlock}>
-          <TextField
-            label="Note for this set"
-            value={draft}
-            onChangeText={setDraft}
-            multiline
-            placeholder="Anything worth remembering"
-            testID="volyume-setrow-sheet-input"
-          />
-          <Button
-            title="Save note"
-            variant="primary"
-            disabled={unchanged}
-            onPress={handleSaveNote}
-            accessibilityLabel="Save note for this set"
-            testID="volyume-setrow-sheet-save"
-          />
-        </View>
-      ) : saved.length > 0 ? (
-        <View style={styles.noteBlock}>
-          <Text style={live.noteLabel}>Note</Text>
-          <Text style={live.noteText} testID="volyume-setrow-sheet-note">{saved}</Text>
-        </View>
-      ) : null}
+        {canEditNote ? (
+          <View style={styles.noteBlock}>
+            <TextField
+              label="Note for this set"
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              placeholder="Anything worth remembering"
+              testID="volyume-setrow-sheet-input"
+            />
+            <Button
+              title="Save note"
+              variant="primary"
+              disabled={unchanged}
+              disabledReason="Change the note to save it"
+              onPress={handleSaveNote}
+              accessibilityLabel="Save note for this set"
+              testID="volyume-setrow-sheet-save"
+            />
+          </View>
+        ) : saved.length > 0 ? (
+          <View style={styles.noteBlock}>
+            <Type role="detail" tone="muted">Note</Type>
+            <Type role="body" testID="volyume-setrow-sheet-note">{saved}</Type>
+          </View>
+        ) : null}
 
-      {onChangeType && typeOptions?.length ? (
-        <>
-          <TouchableOpacity
-            style={[styles.row, live.row]}
-            onPress={() => setTypeOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: typeOpen }}
-            accessibilityLabel={`Set type, ${currentTypeLabel}`}
-            testID="volyume-setrow-sheet-type"
-          >
-            <Ionicons name="swap-vertical-outline" size={ROW_GLYPH} color={t.colors.textSecondary} />
-            <Text style={[live.rowLabel, styles.rowGrow]}>Set type</Text>
-            <Text style={live.noteText}>{currentTypeLabel}</Text>
-          </TouchableOpacity>
-          {typeOpen ? (
-            <View accessibilityRole="radiogroup">
-              {typeOptions.map((opt) => (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.row, live.row]}
-                  onPress={() => handleChooseType(opt.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: currentType === opt.value }}
-                  accessibilityLabel={`${opt.label}. ${opt.description ?? ''}`.trim()}
-                  testID={`volyume-setrow-sheet-type-${opt.value}`}
-                >
-                  <View style={styles.rowGrow}>
-                    <Text style={live.rowLabel}>{opt.label}</Text>
-                    {opt.description ? <Text style={live.noteLabel}>{opt.description}</Text> : null}
-                  </View>
-                  {currentType === opt.value ? (
-                    <Ionicons name="checkmark" size={ROW_GLYPH} color={t.colors.primary} />
-                  ) : null}
-                </TouchableOpacity>
-              ))}
-            </View>
-          ) : null}
-        </>
-      ) : null}
+        {onChangeType && typeOptions?.length ? (
+          <>
+            <Row
+              icon="swap-vertical-outline"
+              label="Set type"
+              trailing={currentTypeLabel}
+              onPress={() => setTypeOpen((v) => !v)}
+              a11y={`Set type, ${currentTypeLabel}`}
+              accessibilityState={{ expanded: typeOpen }}
+              testID="volyume-setrow-sheet-type"
+            />
+            {typeOpen ? (
+              <View accessibilityRole="radiogroup">
+                {typeOptions.map((opt) => (
+                  <Row
+                    key={opt.value}
+                    label={opt.label}
+                    detail={opt.description}
+                    selected={currentType === opt.value}
+                    accessibilityRole="radio"
+                    a11y={`${opt.label}. ${opt.description ?? ''}`.trim()}
+                    onPress={() => handleChooseType(opt.value)}
+                    testID={`volyume-setrow-sheet-type-${opt.value}`}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </>
+        ) : null}
 
-      {onEdit ? (
-        <TouchableOpacity
-          style={[styles.row, live.row]}
-          onPress={handleEdit}
-          accessibilityRole="button"
-          accessibilityLabel="Edit set"
-          testID="volyume-setrow-sheet-edit"
-        >
-          <Ionicons name="create-outline" size={ROW_GLYPH} color={t.colors.textSecondary} />
-          <Text style={live.rowLabel}>Edit set</Text>
-        </TouchableOpacity>
-      ) : null}
-      {onDelete ? (
-        <TouchableOpacity
-          style={[styles.row, live.row]}
-          onPress={handleDelete}
-          accessibilityRole="button"
-          accessibilityLabel="Delete set"
-          testID="volyume-setrow-sheet-delete"
-        >
-          <Ionicons name="trash-outline" size={ROW_GLYPH} color={t.colors.error} />
-          <Text style={live.deleteLabel}>Delete set</Text>
-        </TouchableOpacity>
-      ) : null}
+        {onEdit ? (
+          <Row icon="create-outline" label="Edit set" onPress={handleEdit} testID="volyume-setrow-sheet-edit" />
+        ) : null}
+        {onDelete ? (
+          <Row icon="trash-outline" label="Delete set" onPress={handleDelete} testID="volyume-setrow-sheet-delete" />
+        ) : null}
+      </View>
     </BottomSheet>
   );
 }
 
-// Layout only (theme-invariant). Type roles and colours come from the live
-// theme above.
+// Layout only. Type, colour and glyph sizes come from the shared parts above.
 const styles = StyleSheet.create({
-  noteBlock: { gap: spacing.sm },
+  sheet: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
+  noteBlock: { gap: pv.space.sm, marginTop: pv.space.sm },
   row: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: touchTarget.minimum,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
+    gap: pv.space.md,
+    borderTopWidth: 1,
+    borderTopColor: pv.color.line,
+    paddingVertical: pv.space.sm,
   },
-  rowGrow: { flex: 1 },
+  rowIcon: { width: 24, alignItems: 'center' },
+  rowGrow: { flex: 1, minWidth: 0 },
 });

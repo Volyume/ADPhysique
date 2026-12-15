@@ -1662,16 +1662,47 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // exercise changes.
   function handleLogRemaining(count) {
     if (!(count > 0) || saving) return;
+    // R111 (LOC-1120 D4): a pending row shows the coach's rep RANGE, but a set
+    // is saved as one number. So the run saves exactly the numbers in the next
+    // row's entry for every remaining set, the dialog states those numbers, and
+    // nothing is logged that the person has not been shown.
+    const entry = { weight: currentSet.weight, reps: currentSet.reps };
+    // The numbers each set of the run is saved at. Plain run: the entry for
+    // every set. With "Use last session" on, the rows show last session's
+    // numbers for their own position, so each set is saved at what its row
+    // shows (the row's number, not the first entry's).
+    const followLast = useLastRunId != null && useLastRunId === (exercise?.id ?? null);
+    const plan = [entry];
+    for (let n = workingLogged + 2; plan.length < count; n += 1) {
+      const lc = followLast ? lastCellFor(n - 1) : null;
+      // Otherwise the row shows the coach's weight for its own position
+      // (a back-off or deload figure differs from the first row's), so that
+      // weight is what is saved; the reps stay the one number the dialog states.
+      const pw = !followLast && setTableKind === 'weight_reps' ? prescriptions[n - 1]?.weight : null;
+      plan.push(lc
+        ? { weight: setTableKind === 'reps_only' || setTableKind === 'duration' ? '' : String(lc.set.weight ?? 0), reps: String(lc.set.actualReps ?? lc.set.reps ?? '') }
+        : (pw != null && pw !== '' && parseDecimalInput(pw) > 0 ? { weight: pw, reps: entry.reps } : entry));
+    }
+    const phrase = (e) => {
+      if (setTableKind === 'duration') return formatSeconds(Number(e.reps));
+      if (setTableKind === 'distance') return `${e.weight || 0} ${units === 'kg' ? 'm' : 'yd'}, ${formatSeconds(Number(e.reps))}`;
+      const repsWord = `${e.reps} ${plural(Number(e.reps), 'rep')}`;
+      if (setTableKind === 'reps_only') return repsWord;
+      return `${showLoad(parseDecimalInput(e.weight), units)} for ${repsWord}`;
+    };
+    const phrases = plan.map(phrase);
+    const same = phrases.every((x) => x === phrases[0]);
+    const numbers = same ? `each at ${phrases[0]}` : phrases.map((x, i) => `set ${i + 1} at ${x}`).join('; ');
     appAlert(
       'Log the remaining sets?',
-      `Logs the ${count} remaining ${plural(count, 'set')} with the numbers shown, one after another.`,
+      `Logs the ${count} remaining ${plural(count, 'set')}, ${numbers}, one after another.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Log them',
           onPress: () => {
             tickAllRemainingRef.current = count;
-            tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count };
+            tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count, entry, plan };
             tickAllStep();
           },
         },
@@ -3867,6 +3898,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         if (useLastRunId != null && useLastRunId === (exercise?.id ?? null) && !isClusterType(currentSet.setType)) {
           const lc = lastCellFor(seedPosForCompletedSet);
           if (lc) applyLastSetToEntry(lc);
+        }
+        // R111: while a "Log remaining sets" run is mid-flight the entry stays
+        // on the numbers the person confirmed in its dialog, not the next
+        // resolver seed, so what is saved is what they were shown.
+        const tickRun = tickAllRunRef.current;
+        if (tickAllRemainingRef.current > 1 && tickRun?.entry && tickRun.exerciseId === (exercise?.id ?? null)) {
+          const nextPlanned = tickRun.plan?.[tickRun.total - tickAllRemainingRef.current + 1] ?? tickRun.entry;
+          setCurrentSet(cs => ({ ...cs, weight: nextPlanned.weight, reps: nextPlanned.reps }));
+          seededEntryRef.current = { weight: nextPlanned.weight, reps: nextPlanned.reps };
         }
       } else if (warmupAdvance.handled) {
         // A lined-up warm-up was logged: the next one loads, and after the
@@ -6190,6 +6230,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     rampAnchorRef.current = warmupEntryWeight;
     loadWarmupRows(rows, 0);
   }
+  // R116 (LOC-1120 D3): the lined-up warm-ups stay until each is logged or the
+  // person skips them. Skip drops the whole ramp, this entry included, and puts
+  // the working entry back exactly as it was before the ramp was lined up.
+  function handleSkipWarmups() {
+    if (!warmupQueued) return;
+    const resume = warmupQueue.resume;
+    hapticsVocab.selection();
+    setWarmupQueue(null);
+    if (resume) {
+      setCurrentSet((cs) => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: 'straight', isGhost: !!resume.isGhost }));
+      seededEntryRef.current = { weight: resume.weight, reps: resume.reps };
+    } else {
+      setCurrentSet((cs) => ({ ...cs, setType: 'straight', isGhost: false }));
+    }
+    try { AccessibilityInfo.announceForAccessibility('Warm-ups skipped'); } catch (_) { /* best-effort */ }
+  }
   // The bar's last action on the next row names what it does (audit C11).
   const barLogLabel = cluster ? 'Finish'
     : perSide ? 'Other side'
@@ -6936,6 +6992,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               set, Swap and Film live in the exercise menu, so the four are no
               longer drawn with the same weight. */}
           <View style={styles.underTable}>
+            {warmupQueued ? (
+              <TextAction
+                label="Skip warm-ups"
+                onPress={handleSkipWarmups}
+                testID="volyume-btn-skip-warmups"
+                accessibilityLabel="Skip the remaining warm-up sets"
+              />
+            ) : null}
             <TextAction
               label="Add set"
               icon="add"
@@ -6965,6 +7029,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               <Type role="label">Plan note</Type>
               <Type role="detail" tone="muted">{routineExercise.notes}</Type>
             </View>
+          ) : null}
+
+          {/* R69 (LOC-1120 D1): the saved note is drawn under the table as the
+              approved frame's compact grey panel; a tap opens the note sheet. */}
+          {sessionNote.trim().length > 0 ? (
+            <Press
+              style={styles.notePanel}
+              onPress={() => setShowNotesSheet(true)}
+              label={`Note: ${sessionNote.trim()}. Edit note`}
+              testID="volyume-note-panel"
+            >
+              <Type role="detail" tone="muted">Note</Type>
+              <Type role="sub" numberOfLines={3}>{sessionNote.trim()}</Type>
+            </Press>
           ) : null}
 
           {/* R4 (D64): the between-sides banner. Appears only mid-pair
@@ -7285,11 +7363,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           swapUnavailable={swapUnavailable}
           setPickerMode={setPickerMode}
           setShowExercisePicker={setShowExercisePicker}
-          t={t}
           UNILATERAL_WALKTHROUGH_SEEN_KEY={UNILATERAL_WALKTHROUGH_SEEN_KEY}
           SET_TYPE_OPTIONS={SET_TYPE_OPTIONS}
-          sharedStyles={styles}
-          sharedLive={live}
         />
         {/* D229: the video primer and the videos sheet (at three videos). */}
         {clipFlow.sheets}
@@ -7315,7 +7390,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 // shared kit parts (Type, Press, Button, Notice, the session components), so
 // this screen keeps only the few layout keys the page itself needs: the old
 // card, toolbar, banner and button styles are gone with the layout they drew.
-const detailFace = StyleSheet.flatten(designRole('detail').style);
 const valueFace = StyleSheet.flatten(designRole('valueSmall').style);
 
 const styles = StyleSheet.create({
@@ -7332,6 +7406,7 @@ const styles = StyleSheet.create({
   focus: { gap: spacing.md },
   warmupAction: { alignSelf: 'flex-start' },
   platesLine: { marginTop: redesignTokens.space.xs },
+  notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
   underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },
   planNote: { marginTop: spacing.md, padding: redesignTokens.space.md, borderRadius: redesignTokens.round.panel, gap: redesignTokens.space.xs },
   advance: { marginTop: spacing.sm },
@@ -7348,7 +7423,6 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.secondary, borderWidth: 1, borderColor: pv.color.outline,
     paddingHorizontal: spacing.md, ...valueFace,
   },
-  sheetOptionDesc: { ...detailFace, color: colors.textMuted },
 });
 
 // CP-10 stage 3 (theming FINAL batch, 2026-07-10): buildLiveStyles is the
@@ -7359,6 +7433,5 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    sheetOptionDesc: { color: t.colors.textMuted },
   };
 }
