@@ -61,12 +61,11 @@ describe('the Button tick prop', () => {
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', '..', '..', f), 'utf8');
 
 describe('the call site whose tier changed carries its earlier tick', () => {
-  test('Today weigh-in "Save weight" ticks in both looks', () => {
+  test('Today weigh-in "Save weight" (the Morning weight sheet action, both looks) ticks', () => {
     const src = read('src/components/TodayStrip.js');
-    const at = src.indexOf("title={t.redesign ? 'Save weight' : 'Log'}");
+    const at = src.indexOf('title="Save weight"');
     expect(at).toBeGreaterThan(-1);
     const element = src.slice(at, src.indexOf('/>', at));
-    expect(element).toMatch(/variant=\{t\.redesign \? 'secondary' : 'primary'\}/);
     expect(element).toMatch(/^\s*tick\s*$/m);
   });
 

@@ -1891,8 +1891,8 @@ describe('WEIGH-IN: day 0 never claims a weigh-in the user did not take (C5-P22-
     const home = read('screens/HomeScreen.js');
     expect(home).toMatch(/setTodayWeight\(entry\?\.weightKg \?\? null\);/);
     expect(home).not.toMatch(/isEnrolmentSeedWeight\(entry\) \? null :/);
-    // The first-use sentence still retires only on a REAL weigh-in.
-    expect(home).toMatch(/setHasEverLoggedWeight\(recent14\.some\(\(w\) => !isEnrolmentSeedWeight\(w\)\)\)/);
+    // The first-use sentence is gone (LOC-855 ruling Q4, R232), and with it the history read that gated it.
+    expect(home).not.toMatch(/HasEverLoggedWeight/);
   });
 
   test('what counts toward the check-in gate is deliberately unchanged', () => {
@@ -1911,11 +1911,11 @@ describe('WEIGH-IN: day 0 never claims a weigh-in the user did not take (C5-P22-
     expect(copies).not.toMatch(/you haven't logged|you missed|behind/i);
   });
 
-  test('the weigh-in strip says why, on the empty state only, with no count', () => {
+  test('the weigh-in strip draws no first-time explanation, and no count (LOC-855 ruling Q4, R232)', () => {
     const src = stripComments(read('components/TodayStrip.js'));
     // Keyboard fix 2026-10-02 (register D214 addendum 3): the rows are render helpers now, so the anchors are their new names.
-    const empty = src.slice(src.indexOf('function renderWeightEmpty'), src.indexOf('if (editing)'));
-    expect(empty).toMatch(/each reading is comparable/);
+    const empty = src.slice(src.indexOf('function renderWeightEmpty'), src.indexOf('if (t.redesign)'));
+    expect(src).not.toMatch(/each reading is comparable|everLogged/);
     expect(empty).not.toMatch(/streak|days in a row|of 3/i);
     const logged = src.slice(src.indexOf('function renderWeightLogged'), src.indexOf('function renderWeightEmpty'));
     expect(logged).not.toMatch(/several mornings/);

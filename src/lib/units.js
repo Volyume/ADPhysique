@@ -147,6 +147,34 @@ export function formatBodyWeightRate(kgPerWeek, bodyWeightUnits) {
 }
 
 /**
+ * A weekly rate read off a short window, said as an estimate (LOC-855 ruling Q2 in loc1116-rulings, R156):
+ * "about 5.2 lb a week". A slope over a fortnight or less, stretched to a week, cannot support more than the
+ * person's scale can show, so the figure is rounded to that resolution and nothing finer, and carries "about".
+ * The step is 0.1 lb or 0.05 kg (the latter needs two decimals), confirmed by the CEO on LOC-1154 (15 Dec).
+ * The unit word is the one the trend figure beside it prints ("lb", as formatBodyWeight and
+ * formatBodyWeightRate spell it): one unit form per line. Two rates the old display told apart (0.16 and
+ * 0.22 kg, closing review S1) stay apart: 0.15 and 0.2 kg, or 0.4 and 0.5 lb. The sign is dropped only when
+ * the caller says the words beside it already name the direction. The engine's own rate, and
+ * formatBodyWeightRate (the coaching review and the nutrition targets), are unchanged.
+ *
+ * @param {number} kgPerWeek - signed weekly change in kg
+ * @param {'st'|'lbs'|'kg'} bodyWeightUnits
+ * @param {{ signed?: boolean }} [opts] signed keeps a "+" or "-" (default true)
+ * @returns {string} e.g. "about 5.2 lb a week", "" for bad input
+ */
+export function formatApproxBodyWeightRate(kgPerWeek, bodyWeightUnits, { signed = true } = {}) {
+  if (kgPerWeek == null || isNaN(kgPerWeek)) return '';
+  const chosen = resolveBodyWeightUnit(bodyWeightUnits);
+  const inLbs = chosen === 'st' || chosen === 'lbs';
+  const value = inLbs ? kgToLbs(kgPerWeek) : kgPerWeek;
+  const step = inLbs ? 0.1 : 0.05;
+  const rounded = Math.round(Math.abs(value) / step) * step;
+  const text = parseFloat(rounded.toFixed(2));
+  const sign = signed && rounded > 0 ? (value > 0 ? '+' : '-') : '';
+  return `about ${sign}${text} ${inLbs ? 'lb' : 'kg'} a week`;
+}
+
+/**
  * Returns the unit label suffix for body weight (e.g. for input placeholders).
  */
 export function bodyWeightUnitLabel(bodyWeightUnits) {

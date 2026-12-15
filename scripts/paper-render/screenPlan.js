@@ -292,6 +292,10 @@ function buildPlan(ctx) {
       // LOC-1119: the barcode-miss state, the banner drawn along the camera top beside the torch.
       { suffix: 'miss', params: { mealSlot: 'lunch', prefillBarcode: '5000112637922' }, note: 'after a barcode miss: the banner and the torch share the camera top' },
     ],
+    HomeScreen: [
+      // LOC-1154 (Q3): "Log weight" opens the Morning weight sheet; the route's own openWeightLog signal does what the tap does.
+      { suffix: 'weight-sheet', params: { openWeightLog: 1 }, note: 'the Morning weight sheet, opened from "Log weight" or "Edit"' },
+    ],
     WelcomeScreen: [
       { suffix: 'signup', params: { sheet: 'signup' }, note: 'the sign-up sheet' },
     ],

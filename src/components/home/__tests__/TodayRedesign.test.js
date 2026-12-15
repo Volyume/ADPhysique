@@ -265,12 +265,14 @@ describe('the weigh-in panel (S15, Today row 1)', () => {
     expect(byLabel(r, 'Log morning weight')).toHaveLength(1); // logging itself stays available
   });
 
-  test('the entry opens inline, keeps the prefill rule, and its Log button is not a dark one', () => {
+  test('the entry opens in the Morning weight sheet, keeps the prefill rule, and no box stands on Today (LOC-855 Q3)', () => {
     let r = strip({ prefillLastWeight: true });
+    expect(hosts(r, (n) => n.props.accessibilityLabel === 'Morning weight in kg')).toHaveLength(0);
+    expect(filledInk(r)).toHaveLength(0);
     act(() => byLabel(r, 'Log morning weight')[0].props.onPress());
     const field = hosts(r, (n) => n.props.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
     expect(field.props.value).toBe('82.4');
-    expect(filledInk(r)).toHaveLength(0);
+    expect(hosts(r, (n) => n.props.testID === 'today-weight-sheet')).toHaveLength(1);
     r = strip({ prefillLastWeight: false });
     act(() => byLabel(r, 'Log morning weight')[0].props.onPress());
     const empty = hosts(r, (n) => n.props.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
@@ -385,11 +387,18 @@ describe('source guards', () => {
   });
 
   test('Start workout is the only place the redesigned Today draws a filled button (item 50)', () => {
-    // Every Button in the redesigned path: the hero's one primary, the weigh-in entry's outlined Log, EmptyState's own.
+    // Every Button in the redesigned path: the hero's one primary, the weigh-in sheet's Save weight, EmptyState's own.
     expect(read('components/home/TodayHero.js').match(/<Button\b/g)).toHaveLength(1);
     expect(read('components/home/TodayRedesign.js')).not.toMatch(/<Button\b/);
     expect(read('components/home/TodayDesign.js')).not.toMatch(/<Button\b/);
-    expect(read('components/TodayStrip.js')).toMatch(/variant=\{t\.redesign \? 'secondary' : 'primary'\}/);
+    // The redesigned strip draws no Button in its rows; its one Button is the Morning weight sheet's "Save weight"
+    // (the frame's sheet action), inside the BottomSheet and never on the Today page itself (LOC-855 Q3). The other
+    // Buttons in the file belong to the flag-off layout's own rows.
+    const strip = read('components/TodayStrip.js');
+    const redesignRows = strip.slice(strip.indexOf('  if (t.redesign) {'), strip.indexOf('// The flag-off layout enters'));
+    expect(redesignRows).not.toMatch(/<Button\b/);
+    const sheetAt = strip.indexOf('<BottomSheet visible={editing}');
+    expect(strip.indexOf('<Button', sheetAt)).toBeLessThan(strip.indexOf('</BottomSheet>', sheetAt));
     for (const rel of ['components/HomeCommunityIntroCard.js', 'components/HomeHowYouTrainOfferCard.js']) {
       // the redesigned branch returns before any Button is drawn
       const src = read(rel);
